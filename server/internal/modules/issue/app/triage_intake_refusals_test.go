@@ -8,13 +8,14 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // unmoved checks a triage's refusal over w (wantRefusal): no intake row
 // written, no activity, the work item not changed, no event.
-func unmoved(t *testing.T, w *triageWorld, err, want error, calls []string) {
+func unmoved(t *testing.T, w *triageWorld, err, want error, steps ...string) {
 	t.Helper()
-	wantRefusal(t, w.world, err, want, calls)
+	wantRefusal(t, w.world, err, want, steps...)
 	if len(w.intake.triages) != 0 || len(w.intake.written) != 0 || w.issues.changed != nil || len(w.events.rows) != 0 {
 		t.Errorf("after the refusal: the triages %+v, the activity %+v, the fields %+v, the events %+v; want none", w.intake.triages,
 			w.intake.written, w.issues.changed, w.events.rows)
@@ -34,7 +35,6 @@ func unmoved(t *testing.T, w *triageWorld, err, want error, calls []string) {
 // issue.intake_transition_not_allowed; then the 422s that need the moment
 // or a read under the lock. Each 404 is the one value a random id answers.
 func TestTriageIntakeIssueRefusalOrder(t *testing.T) {
-	precheck, lockWaited := lockedUpTo(2), lockedUpTo(5)
 	stale := func(w *triageWorld) { w.intake.facts[w.id] = domain.IntakeFacts{Status: domain.IntakeDeclined} }
 	shut := func(w *triageWorld) { stale(w); w.project.locked.Archived, w.project.locked.IntakeView = true, false }
 	off := func(w *triageWorld) { stale(w); w.project.locked.IntakeView = false }
@@ -46,33 +46,33 @@ func TestTriageIntakeIssueRefusalOrder(t *testing.T) {
 		random bool
 		asked  domain.Triage
 		want   error
-		calls  func(id uuid.UUID) []string
+		at     string // as wantGotTo has it
 	}{
 		{"a status not one of the five, of a work item not there", plain, true, domain.Triage{Status: "Accepted"},
 			shared.Invalid(shared.FieldError{Field: "status", Code: "invalid_format", Message: "must be one of pending, snoozed, accepted, declined, duplicate"}),
-			func(uuid.UUID) []string { return nil }},
-		{"a work item not there", plain, true, late, domain.ErrIntakeNotFound, func(id uuid.UUID) []string { return []string{line("GetIssue", id, "outside tx")} }},
-		{"a project not seen", func(w *triageWorld) { plain(w); w.auth.answers = []error{shared.ErrNotVisible} }, false, late, domain.ErrIntakeNotFound, precheck},
+			sharedtest.AtItsInput},
+		{"a work item not there", plain, true, late, domain.ErrIntakeNotFound, "GetIssue outside tx"},
+		{"a project not seen", func(w *triageWorld) { plain(w); w.auth.answers = []error{shared.ErrNotVisible} }, false, late, domain.ErrIntakeNotFound, "Authorize outside tx"},
 		{"hidden by the guest rule, a role not allowed", func(w *triageWorld) {
 			plain(w)
 			w.auth.answers, w.auth.grants = []error{shared.Forbidden()}, []shared.Grant{ownOnly}
-		}, false, late, domain.ErrIntakeNotFound, precheck},
+		}, false, late, domain.ErrIntakeNotFound, "Authorize outside tx"},
 		{"a role not allowed, no intake row", func(w *triageWorld) { plain(w); w.auth.answers = []error{shared.Forbidden()} }, false, late, shared.Forbidden(),
-			precheck},
-		{"no intake row", plain, false, late, domain.ErrIntakeNotFound, precheck},
+			"Authorize outside tx"},
+		{"no intake row", plain, false, late, domain.ErrIntakeNotFound, "Authorize outside tx"},
 		{"deleted while the lock waited", func(w *triageWorld) { shut(w); w.project.waited = func() { w.issues.issue = nil } }, false, late,
-			domain.ErrIntakeNotFound, lockWaited},
+			domain.ErrIntakeNotFound, sharedtest.UnderTheLock},
 		{"no longer allowed", func(w *triageWorld) { shut(w); w.auth.answers = []error{nil, shared.Forbidden()} }, false, late, shared.Forbidden(),
-			lockedOn},
+			sharedtest.UnderTheLock},
 		{"its intake row deleted while the lock waited", func(w *triageWorld) {
 			shut(w)
 			w.project.waited = func() { delete(w.intake.facts, w.id) }
-		}, false, late, domain.ErrIntakeNotFound, lockedOn},
-		{"archived, its intake off", shut, false, late, domain.ErrProjectArchived, lockedOn},
-		{"its intake off", off, false, late, domain.ErrIntakeDisabled, lockedOn},
-		{"from declined", stale, false, late, domain.ErrIntakeTransitionNotAllowed, triaged},
+		}, false, late, domain.ErrIntakeNotFound, sharedtest.UnderTheLock},
+		{"archived, its intake off", shut, false, late, domain.ErrProjectArchived, sharedtest.UnderTheLock},
+		{"its intake off", off, false, late, domain.ErrIntakeDisabled, sharedtest.UnderTheLock},
+		{"from declined", stale, false, late, domain.ErrIntakeTransitionNotAllowed, "Now"},
 		{"a snooze not in the future", func(*triageWorld) {}, false, late,
-			shared.Invalid(shared.FieldError{Field: "snoozed_till", Code: "must_be_future", Message: "must be in the future"}), triaged},
+			shared.Invalid(shared.FieldError{Field: "snoozed_till", Code: "must_be_future", Message: "must be in the future"}), "Now"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			w := newTriage(t)
@@ -82,26 +82,13 @@ func TestTriageIntakeIssueRefusalOrder(t *testing.T) {
 				id = uuid.NewV7()
 			}
 			_, err := w.uc.Execute(as(alice), id, tt.asked)
-			unmoved(t, w, err, tt.want, tt.calls(id))
+			unmoved(t, w, err, tt.want, tt.at)
 			var se *shared.Error
 			if tt.want == domain.ErrIntakeNotFound && (!errors.As(err, &se) || se != domain.ErrIntakeNotFound) {
 				t.Errorf("Execute() = %#v, want the very value a random id answers, %#v", err, domain.ErrIntakeNotFound)
 			}
 		})
 	}
-}
-
-// lockedUpTo are the first n calls of a triage of a work item by alice
-// up to the decision under the lock (lockedOn): 2, its precheck's; 5, up
-// to the work item read again under the lock.
-func lockedUpTo(n int) func(id uuid.UUID) []string {
-	return func(id uuid.UUID) []string { return lockedOn(id)[:n] }
-}
-
-// lockedOn are the calls of a triage of the work item id by alice up to
-// the decision under the lock (lockedAs, on intake.triage).
-func lockedOn(id uuid.UUID) []string {
-	return lockedAs(domain.ActionTriageIntake, id)
 }
 
 // No triage moves an intake row from a terminal status, accepted, declined
@@ -122,7 +109,7 @@ func TestTriageIntakeIssueRefusesTheTransition(t *testing.T) {
 				w := newTriage(t)
 				w.intake.facts[w.id] = stored
 				_, err := w.uc.Execute(as(alice), w.id, a)
-				unmoved(t, w, err, domain.ErrIntakeTransitionNotAllowed, triaged(w.id))
+				unmoved(t, w, err, domain.ErrIntakeTransitionNotAllowed, triaged(w.id)...)
 			})
 		}
 	}
@@ -133,7 +120,7 @@ func TestTriageIntakeIssueRefusesTheTransition(t *testing.T) {
 		w.intake.facts[w.id] = domain.IntakeFacts{Status: domain.IntakeAccepted}
 		w.issues.archivedAt = &earlier
 		_, err := w.uc.Execute(as(alice), w.id, domain.Triage{Status: domain.IntakeAccepted})
-		unmoved(t, w, err, domain.ErrIntakeTransitionNotAllowed, triaged(w.id))
+		unmoved(t, w, err, domain.ErrIntakeTransitionNotAllowed, triaged(w.id)...)
 	})
 }
 
@@ -188,7 +175,7 @@ func TestTriageIntakeIssueChecksTheDuplicatesTarget(t *testing.T) {
 			if !tt.self {
 				calls = append(calls, line("GetIssue", dup))
 			}
-			unmoved(t, w, err, tt.want, calls)
+			unmoved(t, w, err, tt.want, calls...)
 		})
 	}
 }

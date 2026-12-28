@@ -2,7 +2,6 @@ package bootstrap
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"testing"
@@ -163,8 +162,7 @@ func TestTwoProjectAdminsLeavingLeaveAnAdmin(t *testing.T) {
 				left := run(func() error { return w.leaveProjectOn(ctx, first, w.ops, l.holding(projectpg.New(w.pool), g), firstTx) })
 				held(t, ctx, g, left, "the first leaving")
 				refused := run(func() error { return w.leaveProjectOn(ctx, second, w.ops, projectpg.New(w.pool), secondTx) })
-				// The second leaving's own wait, behind the first's transaction: a
-				// start-time run queues on Ops too (waitForStartupRuns).
+				// The second leaving's own wait, behind the first's transaction.
 				requestBlocked(t, w.pool, secondTx, requestPID(t, firstTx), "projects")
 				if got := w.standing(t); got != worldStanding {
 					t.Errorf("while the first holds Ops: %s; want %s", got, worldStanding)
@@ -262,17 +260,4 @@ func TestALeavingAndAnEndingOfAWorkspaceMembershipSerialize(t *testing.T) {
 type serialized struct {
 	leave, remove      error
 	standing, ops, web string
-}
-
-// sameOutcome is whether err is want: nil for nil, else an error whose
-// first problem in its chain, the one the API would answer, is want's: of
-// its kind, with its code and its detail, so that a problem made anew by
-// each call, as shared.Unauthenticated() is, compares too.
-func sameOutcome(err, want error) bool {
-	if want == nil {
-		return err == nil
-	}
-	var first, problem *shared.Error
-	return errors.As(err, &first) && errors.As(want, &problem) && first.Kind == problem.Kind && first.Code == problem.Code &&
-		first.Detail == problem.Detail
 }

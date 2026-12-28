@@ -1,3 +1,5 @@
+//go:build scale
+
 package bootstrap
 
 import (
@@ -7,7 +9,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -43,13 +44,11 @@ func scaleRequest(t *testing.T, f listScaleFixture, route moduleRoute, trace *li
 	var pid uint32
 	for _, r := range sample.Statements {
 		if r.Error != "" || r.Ended.IsZero() || r.Started.Before(start) || r.Ended.After(start.Add(elapsed)) {
-			if dir := os.Getenv("NERVE_LIST_SCALE_EVIDENCE"); dir != "" {
-				target := filepath.Join(dir, "failed", strings.ReplaceAll(t.Name(), "/", "-"))
-				listEvidence(t, target, id, sample)
-				// Replaying the captured typed SQL is diagnostic only. The failed
-				// request remains failed; its timeout and measured samples are intact.
-				explainListStatements(t, f.w.pool, filepath.Join(target, "plans"), id, sample.Statements)
-			}
+			target := filepath.Join(scaleEvidence(t), "failed", strings.ReplaceAll(t.Name(), "/", "-"))
+			listEvidence(t, target, id, sample)
+			// Replaying the captured typed SQL is diagnostic only. The failed
+			// request remains failed; its timeout and measured samples are intact.
+			explainListStatements(t, f.w.pool, filepath.Join(target, "plans"), id, sample.Statements)
 			t.Fatal("invalid trace boundary", r)
 		}
 		if pid != 0 && pid != r.PID {
@@ -77,14 +76,7 @@ func scaleRequest(t *testing.T, f listScaleFixture, route moduleRoute, trace *li
 
 func TestIssueListScale(t *testing.T) {
 	alone(t, timesItself)
-	if os.Getenv("NERVE_LIST_SCALE") != "1" {
-		t.Skip("NERVE_LIST_SCALE=1 required: default skip is not performance validation")
-	}
-	dir := os.Getenv("NERVE_LIST_SCALE_EVIDENCE")
-	if dir == "" {
-		dir = t.TempDir()
-	}
-	t.Log("evidence:", dir)
+	dir := scaleEvidence(t)
 	for _, n := range []int{10000, 20000, 100000} {
 		t.Run(strconv.Itoa(n), func(t *testing.T) {
 			target := filepath.Join(dir, strconv.Itoa(n))

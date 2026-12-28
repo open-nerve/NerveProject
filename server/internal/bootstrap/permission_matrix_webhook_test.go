@@ -118,13 +118,9 @@ func seedMatrixWebhooks(t *testing.T, _ caller, s seeded, url string) {
 		if deletedAt != nil {
 			updatedAt = *deletedAt
 		}
-		tag, err := pool.Exec(pgtest.Soon(t), `INSERT INTO webhooks (id, workspace_id, url, secret_ciphertext, secret_key_id, owner_id, issue,
-				created_by_id, updated_by_id, created_at, updated_at, deleted_at)
-			VALUES ($1, $2, $3, $4, $5, $6, true, $6, $6, $7, $8, $9)`, id, workspace, matrixWebhookURL(w.slug, w.owner),
-			sealer.Seal([]byte(matrixWebhookSecret), id[:]), keyID[:], owner, createdAt, updatedAt, deletedAt)
-		if err != nil || tag.RowsAffected() != 1 {
-			t.Fatalf("seeding %s's webhook in %s: %d rows, %v; want 1", w.owner, w.slug, tag.RowsAffected(), err)
-		}
+		insertWebhook(t, pool, id, workspace, owner, matrixWebhookURL(w.slug, w.owner), columns{"issue": true,
+			"secret_ciphertext": sealer.Seal([]byte(matrixWebhookSecret), id[:]), "secret_key_id": keyID[:],
+			"created_at": createdAt, "updated_at": updatedAt, "deleted_at": deletedAt})
 	}
 }
 

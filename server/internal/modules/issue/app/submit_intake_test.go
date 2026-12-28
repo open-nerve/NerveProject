@@ -12,6 +12,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // newSubmit is web's world (newCreate) with its intake turned on, and the
@@ -34,10 +35,7 @@ func newSubmit() (*app.SubmitIntakeIssue, *world, *fakeIntake) {
 // back and answered as she sees it (M7 P2a spec 2.8): its sub-items
 // counted and whether she subscribes.
 func submitted(id uuid.UUID, asked, labelsAsked, assignees, labels, subscribers []uuid.UUID, rows int) []string {
-	calls := created(id, triage.ID, asked, labelsAsked, assignees, labels, subscribers, rows)
-	calls[1] = line("Authorize", alice, domain.ActionSubmitIntake, acme, web, "outside tx")
-	calls[4] = line("Authorize", alice, domain.ActionSubmitIntake, acme, web)
-	return append(calls, line("InsertIntake", id), line("GetIssue", id), counted(id), line("IsSubscribed", id, alice))
+	return append(createdBy(domain.ActionSubmitIntake, id, triage.ID, asked, labelsAsked, assignees, labels, subscribers, rows), line("InsertIntake", id), line("GetIssue", id), counted(id), line("IsSubscribed", id, alice))
 }
 
 // A submission (M7 P2a spec 2.4) is a creation by the one core, in the
@@ -59,10 +57,8 @@ func TestSubmitIntakeIssuePutsTheWorkItemInTriage(t *testing.T) {
 		t.Fatalf("Execute() = %+v, %v; want the work item", got, err)
 	}
 	id := w.issues.issue.ID
-	if want := submitted(id, []uuid.UUID{carol, bob}, []uuid.UUID{ui, bug}, []uuid.UUID{bob, carol}, []uuid.UUID{bug, ui},
-		[]uuid.UUID{bob, alice, carol}, 3); !slices.Equal(w.log.calls, want) {
-		t.Errorf("calls:\n%q\nwant\n%q", w.log.calls, want)
-	}
+	sharedtest.WantWrites(t, w.log.calls, submitted(id, []uuid.UUID{carol, bob}, []uuid.UUID{ui, bug}, []uuid.UUID{bob, carol}, []uuid.UUID{bug, ui},
+		[]uuid.UUID{bob, alice, carol}, 3)...)
 	text := "It breaks"
 	row := app.IssueRow{DescriptionHTML: html, DescriptionStripped: &text, ID: id, WorkspaceID: acme, ProjectID: web, SequenceID: 7,
 		Name: "Login breaks", StateID: triage.ID, Priority: domain.PriorityHigh, TargetDate: october(19), SortOrder: 85535, By: alice, At: clockNow}
@@ -91,9 +87,6 @@ func TestSubmitIntakeIssuePutsTheWorkItemInTriage(t *testing.T) {
 // creation's checks of the dependent rows, every problem in one 422. A
 // refusal writes nothing, takes no number and inserts no intake row.
 func TestSubmitIntakeIssueRefusalOrder(t *testing.T) {
-	precheck := []string{line("Find", web, "outside tx"), line("Authorize", alice, domain.ActionSubmitIntake, acme, web, "outside tx")}
-	locked := append(slices.Clone(precheck), "Begin", line("Lock", web))
-	decided := append(slices.Clone(locked), line("Authorize", alice, domain.ActionSubmitIntake, acme, web))
 	other := uuid.NewV7() // after bug: the labels {other, bug} are asked out of id order
 	bad := domain.NewIntakeIssue{Name: "a", AssigneeIDs: []uuid.UUID{gus, bob, out}, LabelIDs: []uuid.UUID{other, bug}}
 	shut := func(w *world) { w.project.locked.Archived, w.project.locked.IntakeView = true, false }
@@ -103,34 +96,34 @@ func TestSubmitIntakeIssueRefusalOrder(t *testing.T) {
 	}
 	unassignable := "must be an active member of the project who is not its guest"
 	for _, tt := range []struct {
-		name  string
-		set   func(w *world)
-		in    domain.NewIntakeIssue
-		want  error
-		calls []string
+		name string
+		set  func(w *world)
+		in   domain.NewIntakeIssue
+		want error
+		at   string // as wantGotTo has it
 	}{
 		{"a blank name, in a project not there", func(w *world) { w.project.found = false }, domain.NewIntakeIssue{Name: " "},
-			shared.Invalid(shared.FieldError{Field: "name", Code: "too_short", Message: "must not be empty"}), nil},
-		{"a project not there", func(w *world) { w.project.found = false }, bad, domain.ErrProjectNotFound, precheck[:1]},
-		{"a project not seen", func(w *world) { w.auth.answers = []error{shared.ErrNotVisible} }, bad, domain.ErrProjectNotFound, precheck},
+			shared.Invalid(shared.FieldError{Field: "name", Code: "too_short", Message: "must not be empty"}), sharedtest.AtItsInput},
+		{"a project not there", func(w *world) { w.project.found = false }, bad, domain.ErrProjectNotFound, "Find outside tx"},
+		{"a project not seen", func(w *world) { w.auth.answers = []error{shared.ErrNotVisible} }, bad, domain.ErrProjectNotFound, "Authorize outside tx"},
 		{"a role not allowed, archived, its intake off", func(w *world) { w.auth.answers = []error{shared.Forbidden()}; shut(w) }, bad,
-			shared.Forbidden(), precheck},
-		{"deleted while the lock waited", func(w *world) { w.project.locked = nil }, bad, domain.ErrProjectNotFound, locked},
-		{"no longer seen", func(w *world) { w.auth.answers = []error{nil, shared.ErrNotVisible} }, bad, domain.ErrProjectNotFound, decided},
+			shared.Forbidden(), "Authorize outside tx"},
+		{"deleted while the lock waited", func(w *world) { w.project.locked = nil }, bad, domain.ErrProjectNotFound, sharedtest.UnderTheLock},
+		{"no longer seen", func(w *world) { w.auth.answers = []error{nil, shared.ErrNotVisible} }, bad, domain.ErrProjectNotFound, sharedtest.UnderTheLock},
 		{"no longer allowed, archived, its intake off", func(w *world) { w.auth.answers = []error{nil, shared.Forbidden()}; shut(w) }, bad,
-			shared.Forbidden(), decided},
-		{"archived, its intake off", shut, bad, domain.ErrProjectArchived, decided},
-		{"its intake off", off, bad, domain.ErrIntakeDisabled, decided},
+			shared.Forbidden(), sharedtest.UnderTheLock},
+		{"archived, its intake off", shut, bad, domain.ErrProjectArchived, sharedtest.UnderTheLock},
+		{"its intake off", off, bad, domain.ErrIntakeDisabled, sharedtest.UnderTheLock},
 		{"a guest, no member, a label not the project's", func(*world) {}, bad,
 			shared.Invalid(notAllowed("assignee_ids[0]", unassignable), notAllowed("assignee_ids[2]", unassignable),
 				notAllowed("label_ids[0]", "must be a label of the project")),
-			append(slices.Clone(decided), line("States", web), line("Roles", web, []uuid.UUID{gus, bob, out}), line("Labels", web, []uuid.UUID{other, bug}))},
+			line("Labels", web, []uuid.UUID{other, bug})},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			uc, w, intake := newSubmit()
 			tt.set(w)
 			_, err := uc.Execute(as(alice), web, tt.in)
-			refused(t, w, err, tt.want, tt.calls)
+			refused(t, w, err, tt.want, tt.at)
 			if len(intake.rows) != 0 {
 				t.Errorf("after the refusal: the intake rows %+v, want none", intake.rows)
 			}

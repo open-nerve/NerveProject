@@ -35,16 +35,16 @@ import (
 //
 // Nor does it see what has failed parallel tests and asks for care, not for
 // alone:
-//   - The periodic jobs that run once as the app starts do so one to three
-//     seconds later, in the middle of a test or after it, as the machine has
-//     it: a test whose rows such a run would change or wait for waits for
-//     them first (waitForStartupRuns).
+//   - A job a request enqueues runs beside the test: one that then holds a
+//     row the notifications' fan-out would lock, or reads what it writes,
+//     waits for it first (waitForFanouts). What the app runs by itself it
+//     does not run unless the test asks for it (idleSchedules).
 //   - Dropping a database wakes every backend of the server, and one that
 //     waits for a lock then reads as not waiting for a moment: a single
 //     reading of a wait asks pg_locks (readRequestLock).
 //   - A commit that notifies, as an insert of a job does, may wait for one in
-//     another database: a wait for "any lock" may be that one
-//     (awaitLockWait).
+//     another database: a wait for "any lock" may be that one. A probe names
+//     the statement that waits (pgtest.WaitForStatementLockWaitBehind).
 
 // parallelTests is how many of the package's tests, and of the cells of
 // TestPermissionMatrix, run at once, unless go test is given -parallel: the

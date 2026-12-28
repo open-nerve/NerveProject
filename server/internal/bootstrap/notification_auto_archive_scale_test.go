@@ -1,25 +1,20 @@
+//go:build scale
+
 package bootstrap
 
 import (
 	"context"
 	"fmt"
-	"slices"
 	"testing"
 	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/open-nerve/NerveProject/server/internal/modules/asset"
-	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
-	"github.com/open-nerve/NerveProject/server/internal/modules/notification"
 	notificationriver "github.com/open-nerve/NerveProject/server/internal/modules/notification/adapter/river"
-	"github.com/open-nerve/NerveProject/server/internal/modules/planning"
 	"github.com/open-nerve/NerveProject/server/internal/platform/clock/clocktest"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
-	"github.com/open-nerve/NerveProject/server/internal/platform/jobs"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
-	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
 // archiveScaleItems are the work items one round of the auto-archive
@@ -60,8 +55,7 @@ type archiveScaleRound struct {
 // which it makes dearer, if anything.
 func TestTheAutoArchiveRoundWithAndWithoutNotifications(t *testing.T) {
 	alone(t, timesItself)
-	dir := measuredScale(t)
-	t.Log("auto-archive scale evidence:", dir)
+	dir := scaleEvidence(t)
 	db := pgtest.NewDatabase(t)
 	pool := openPool(t, db)
 	holdFanouts(t, pool)
@@ -70,7 +64,6 @@ func TestTheAutoArchiveRoundWithAndWithoutNotifications(t *testing.T) {
 		c.Auth.AccessTokenTTL = time.Hour
 		effective = *c
 	})
-	waitForStartupRuns(t, w.pool)
 	environment := scaleEnvironment(t, w, effective)
 	environment["base"] = "9a3a388a7a3be57df0c4da76d539ed7a5cead34a"
 	environment["seed_version"] = fmt.Sprintf("auto-archive-v1: four projects of acme, %d done work items each, inactive 60 days at the round", archiveScaleItems)
@@ -171,26 +164,4 @@ func turnAutoArchive(t *testing.T, pool *pgxpool.Pool, project uuid.UUID, months
 	if _, err := pool.Exec(pgtest.Soon(t), "UPDATE projects SET archive_in = $2 WHERE id = $1", project, months); err != nil {
 		t.Fatal(err)
 	}
-}
-
-// archivePublishers are the app's publisher over pool, its subscribers as
-// newApp registers them, and the same without the notification module's.
-func archivePublishers(t *testing.T, pool *pgxpool.Pool) (without, with shared.EventBatchPublisher) {
-	t.Helper()
-	client, err := jobs.NewInserter(pool)
-	if err != nil {
-		t.Fatal(err)
-	}
-	inserter := jobInserter{client: client}
-	others := slices.Concat(issue.Subscribers(issue.Provide(pool, protectedAssetReferences()), inserter), planning.Subscribers(inserter),
-		asset.Subscribers(asset.Provide(pool), inserter))
-	plain, err := newDispatcher(eventTypes(), others)
-	if err != nil {
-		t.Fatal(err)
-	}
-	full, err := newDispatcher(eventTypes(), slices.Concat(others, notification.Subscribers(notification.Provide(pool), inserter)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return plain, full
 }

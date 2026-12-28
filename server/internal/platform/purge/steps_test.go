@@ -58,7 +58,9 @@ func (q protectedQueries) Delete(ctx context.Context, p deleteParams) ([]uuid.UU
 // The production algorithm runs on a real NO ACTION leaf below two CASCADE
 // edges, including a self edge. A failed batch may not consume its middle row.
 func TestProtectedPurgeProgress(t *testing.T) {
-	ctx := pgtest.Soon(t)
+	// No transaction is held open here, so nothing waits for a lock: a deadline
+	// would time the container's start.
+	ctx := t.Context()
 	pool, err := pgxpool.New(ctx, pgtest.NewEmptyDatabase(t))
 	if err != nil {
 		t.Fatal(err)

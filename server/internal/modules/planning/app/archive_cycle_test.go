@@ -11,6 +11,7 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 func (w *lockWorld) SetCycleArchived(ctx context.Context, c domain.Cycle) error {
@@ -51,11 +52,7 @@ func TestArchiveCycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"GetCycle outside tx", "Facts outside tx", "Authorize cycle.write outside tx", "Enter 1 outside tx", "Begin", "Lock",
-		"GetCycle", "Authorize cycle.write", "Now", "SetCycleArchived true", "Publish planning.cycle_archived", "End", "Leave"}
-	if !slices.Equal(w.calls, want) {
-		t.Fatalf("calls\n%q\nwant\n%q", w.calls, want)
-	}
+	sharedtest.WantWrites(t, w.calls, decided(domain.ActionCycleWrite, "Now", "SetCycleArchived true", "Publish planning.cycle_archived")...)
 	stored := w.updated[0]
 	if stored.ArchivedAt == nil || !stored.ArchivedAt.Equal(w.now) || !stored.UpdatedAt.Equal(w.now) || *stored.UpdatedByID != lockEditor ||
 		stored.Name != "Sprint" || *stored.OwnedByID != lockCreator {

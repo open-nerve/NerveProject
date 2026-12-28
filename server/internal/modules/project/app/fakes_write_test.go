@@ -10,6 +10,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // fakeProject is a project as fakeStore holds it: its workspace, whether it
@@ -102,22 +103,26 @@ func (f *fakeWorkspaces) ShareWorkspaceByID(ctx context.Context, id uuid.UUID) (
 	return acme, true, nil
 }
 
-// lockedTo are the calls of Locks on project before its own lock: the
-// transaction, the project's workspace, acme's row FOR SHARE.
-func lockedTo(project uuid.UUID) []string {
-	return []string{"Begin", "FindProject " + project.String(), "ShareWorkspaceByID " + acme.ID.String()}
-}
+// lockPath are the calls of Locks in a write's transaction, and the reads of
+// the row a write names among them; their order is lock_test.go's.
+var lockPath = sharedtest.LockPath{"FindProject", "ShareWorkspaceByID", "ShareMembers", "LockProject", "ShareProject", "MemberByID", "StateByID",
+	"LabelByID", "Authorize"}
 
-// lockedDecision are the calls of a write on project by user before its
-// checks: its locks (the workspace's, the project's FOR NO KEY UPDATE) and
-// the decision on action.
-func lockedDecision(user, project uuid.UUID, action shared.Action) []string {
-	return append(lockedTo(project), "LockProject "+project.String(), fmt.Sprintf("Authorize %s %s on %s/%s", user, action, acme.ID, project))
-}
+// How far a write got that Locks refused, or that refuses what they read,
+// before a call of its own after them (lockPath.WantGotTo): underTheLock, of a
+// write that begins with them; underHisLock, of one that locks its caller's
+// account first, checked at a first reading of the clock.
+var (
+	underTheLock = []string{sharedtest.UnderTheLock}
+	underHisLock = []string{"Now", "LockCaller", sharedtest.UnderTheLock}
+)
 
-// noProject are the calls of a write on a project that is not there: the
-// transaction, the project's workspace, which finds none.
-var noProject = []string{"Begin", "FindProject " + uuid.Nil().String()}
+// decided are the steps of a write by user on project, or on a row under it,
+// up to its decision on action: in its transaction, the project's lock, FOR
+// NO KEY UPDATE, then the decision.
+func decided(user, project uuid.UUID, action shared.Action) []string {
+	return []string{"Begin", "LockProject " + project.String(), fmt.Sprintf("Authorize %s %s on %s/%s", user, action, acme.ID, project)}
+}
 
 // fakeStore is the project store of the writes on a project: it logs each
 // call with its arguments, holds the projects by id, writes what it is
@@ -192,12 +197,6 @@ func readRow[R any](ctx context.Context, f *fakeStore, name string, id uuid.UUID
 		*rowID = f.answersAs
 	}
 	return row, true, nil
-}
-
-// rowLocked are the calls of lockRowAndDecide by caller on the row id of project, read by read, up to its decision.
-func rowLocked(read string, id, project, caller uuid.UUID, action shared.Action) []string {
-	return []string{"Begin", read + " " + id.String(), "ShareWorkspaceByID " + acme.ID.String(), "LockProject " + project.String(),
-		read + " " + id.String(), fmt.Sprintf("Authorize %s %s on %s/%s", caller, action, acme.ID, project)}
 }
 
 func (f *fakeStore) fail(name string) error {

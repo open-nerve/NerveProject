@@ -396,3 +396,11 @@ func requestBlockerChain(t *testing.T, pool *pgxpool.Pool, pid uint32) []int32 {
 	t.Logf("requestPID=%d live same-database blocker edges=%v", pid, edges)
 	return chain
 }
+
+// listStatementName is the name sqlc gives sql, the whole of one without.
+func listStatementName(sql string) string {
+	if strings.HasPrefix(sql, "-- name: ") {
+		return strings.Fields(sql)[2]
+	}
+	return strings.TrimSpace(sql)
+}

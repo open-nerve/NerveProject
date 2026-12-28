@@ -12,6 +12,7 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // The lock world's module link store: an update keeps the stored metadata unless the address changes, as the
@@ -103,11 +104,8 @@ func TestCreateModuleLink(t *testing.T) {
 		!l.CreatedAt.Equal(w.now) || !l.UpdatedAt.Equal(w.now) || len(w.insertedLinks) != 1 || w.insertedLinks[0].ID != l.ID {
 		t.Fatalf("created %+v, stored %+v", l, w.insertedLinks)
 	}
-	want := []string{"GetModule outside tx", "Facts outside tx", "Authorize module.write outside tx", "Enter 1 outside tx", "Begin", "Lock",
-		"GetModule", "Authorize module.write", "Now", "InsertModuleLink", fmt.Sprint("Enqueue ", l.ID, " http://nerve.dev/spec"), "End", "Leave"}
-	if !slices.Equal(w.calls, want) {
-		t.Fatalf("calls\n%q\nwant\n%q", w.calls, want)
-	}
+	sharedtest.WantWrites(t, w.calls, decided(domain.ActionModuleWrite, "Now", "InsertModuleLink", fmt.Sprint("Enqueue ", l.ID,
+		" http://nerve.dev/spec"))...)
 }
 
 // A link's values are checked before anything is read; an archived module, which the lock reads again, takes none
@@ -196,14 +194,13 @@ func TestUpdateModuleLink(t *testing.T) {
 				}
 				return
 			}
-			want := []string{"GetModuleLink outside tx", "GetModule outside tx", "Facts outside tx", "Authorize module.write outside tx",
-				"Enter 1 outside tx", "Begin", "Lock", "GetModuleLink", "GetModule", "Authorize module.write", "Now",
-				"UpdateModuleLink by " + lockCreator.String(), "End", "Leave"}
+			own := []string{"Now", "UpdateModuleLink by " + lockCreator.String()}
 			if tt.url != url {
-				want = slices.Insert(want, len(want)-2, fmt.Sprint("Enqueue ", lockLink, " ", tt.url))
+				own = append(own, fmt.Sprint("Enqueue ", lockLink, " ", tt.url))
 			}
-			if !slices.Equal(w.calls, want) || len(w.updatedLinks) != 1 || !w.updatedLinks[0].UpdatedAt.Equal(w.now) {
-				t.Fatalf("calls\n%q\nwant\n%q\nstored %+v", w.calls, want, w.updatedLinks)
+			sharedtest.WantWrites(t, w.calls, decided(domain.ActionModuleWrite, own...)...)
+			if len(w.updatedLinks) != 1 || !w.updatedLinks[0].UpdatedAt.Equal(w.now) {
+				t.Fatalf("stored %+v; want one change, at %v", w.updatedLinks, w.now)
 			}
 		})
 	}
@@ -237,9 +234,7 @@ func TestDeleteModuleLink(t *testing.T) {
 	if want := []string{fmt.Sprint(lockLink, " 2026-11-07T01:00:00Z ", lockCreator)}; !slices.Equal(w.deletedLinks, want) {
 		t.Fatalf("deleted %q; want %q", w.deletedLinks, want)
 	}
-	if lock, deleted := slices.Index(w.calls, "Lock"), slices.Index(w.calls, "DeleteModuleLink"); lock < 0 || deleted < lock {
-		t.Fatalf("calls %q", w.calls)
-	}
+	sharedtest.WantWrites(t, w.calls, decided(domain.ActionModuleWrite, "Now", "DeleteModuleLink")...)
 	w = newModuleWorld()
 	w.onLock = w.archiveModule
 	if err := NewDeleteModuleLink(w.moduleLinks()).Execute(asCreator(), lockLink); !errors.Is(err, domain.ErrArchived) || len(w.deletedLinks) != 0 {
@@ -258,9 +253,7 @@ func TestListModuleLinks(t *testing.T) {
 	if len(got) != 1 || got[0].ID != lockLink {
 		t.Fatalf("listed %+v", got)
 	}
-	if want := []string{"Begin", "GetModule", "Facts", "Authorize module.read", "ListModuleLinks", "End"}; !slices.Equal(w.calls, want) {
-		t.Fatalf("calls\n%q\nwant\n%q", w.calls, want)
-	}
+	w.wantRead(t, domain.ActionModuleRead, "ListModuleLinks")
 	w = newModuleWorld()
 	delete(w.modules, lockModule)
 	if _, err := NewListModuleLinks(ListModuleLinksDeps{Reads: w.reads(), Links: w}).Execute(asCreator(), lockModule); !errors.Is(err, domain.ErrModuleNotFound) ||

@@ -10,17 +10,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// targetNamed is the id of Web's row of table, cycles or modules, named
-// name, deleted or not.
-func (w issueWorld) targetNamed(t *testing.T, table, name string) uuid.UUID {
-	t.Helper()
-	var id uuid.UUID
-	if err := w.pool.QueryRow(pgtest.Soon(t), "SELECT id FROM "+table+" WHERE project_id = $1 AND name = $2", w.web, name).Scan(&id); err != nil {
-		t.Fatal(err)
-	}
-	return id
-}
-
 // deletesTarget is alice's deletion of Web's cycle or module named name,
 // table cycles or modules, through the planning module's route, its
 // deletion published to the issue module's subscribers in its transaction.

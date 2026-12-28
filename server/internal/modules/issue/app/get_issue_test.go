@@ -3,13 +3,13 @@ package app_test
 import (
 	"context"
 	"reflect"
-	"slices"
 	"testing"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // newGet is getIssue over web's world (newCreate's), its write gate one
@@ -47,10 +47,7 @@ func TestGetIssueReadsTheWorkItem(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("Execute() = %+v, %v; want %+v", got, err, want)
 	}
-	if calls := []string{line("GetIssue", id, "outside tx"), line("Authorize", alice, domain.ActionRead, acme, web, "outside tx"),
-		counted(id) + " outside tx"}; !slices.Equal(w.log.calls, readCalls(calls)) {
-		t.Errorf("calls:\n%q\nwant\n%q", w.log.calls, calls)
-	}
+	sharedtest.WantOrder(t, w.log.calls, "Begin", line("GetIssue", id), line("Authorize", alice, domain.ActionRead, acme, web), counted(id))
 }
 
 // A work item that is not there, or whose project the caller does not
@@ -59,22 +56,21 @@ func TestGetIssueReadsTheWorkItem(t *testing.T) {
 // without a caller, unauthenticated before any read. Each answer is
 // compared whole, not by its code alone.
 func TestGetIssueRefusals(t *testing.T) {
-	decided := line("Authorize", alice, domain.ActionRead, acme, web, "outside tx")
 	for _, tt := range []struct {
-		name  string
-		set   func(w *world, id *uuid.UUID)
-		ctx   context.Context
-		want  error
-		calls int // of read, decided, counted
+		name string
+		set  func(w *world, id *uuid.UUID)
+		ctx  context.Context
+		want error
+		at   string // as wantGotTo has it
 	}{
-		{"no work item", func(_ *world, id *uuid.UUID) { *id = uuid.NewV7() }, as(alice), domain.ErrIssueNotFound, 1},
+		{"no work item", func(_ *world, id *uuid.UUID) { *id = uuid.NewV7() }, as(alice), domain.ErrIssueNotFound, "GetIssue"},
 		{"a project not seen", func(w *world, _ *uuid.UUID) { w.auth.answers = []error{shared.ErrNotVisible} }, as(alice),
-			domain.ErrIssueNotFound, 2},
-		{"a role not allowed", func(w *world, _ *uuid.UUID) { w.auth.answers = []error{shared.Forbidden()} }, as(alice), shared.Forbidden(), 2},
-		{"the read fails", func(w *world, _ *uuid.UUID) { w.log.fail = "GetIssue" }, as(alice), errDisk, 1},
-		{"the decision fails", func(w *world, _ *uuid.UUID) { w.log.fail = "Authorize" }, as(alice), errDisk, 2},
-		{"the count fails", func(w *world, _ *uuid.UUID) { w.log.fail = "SubIssueCounts" }, as(alice), errDisk, 3},
-		{"no caller", func(*world, *uuid.UUID) {}, context.Background(), shared.Unauthenticated(), 0},
+			domain.ErrIssueNotFound, "Authorize"},
+		{"a role not allowed", func(w *world, _ *uuid.UUID) { w.auth.answers = []error{shared.Forbidden()} }, as(alice), shared.Forbidden(), "Authorize"},
+		{"the read fails", func(w *world, _ *uuid.UUID) { w.log.fail = "GetIssue" }, as(alice), errDisk, "GetIssue"},
+		{"the decision fails", func(w *world, _ *uuid.UUID) { w.log.fail = "Authorize" }, as(alice), errDisk, "Authorize"},
+		{"the count fails", func(w *world, _ *uuid.UUID) { w.log.fail = "SubIssueCounts" }, as(alice), errDisk, "SubIssueCounts"},
+		{"no caller", func(*world, *uuid.UUID) {}, context.Background(), shared.Unauthenticated(), sharedtest.AtItsInput},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			uc, w, id := newGet()
@@ -83,10 +79,7 @@ func TestGetIssueRefusals(t *testing.T) {
 			if !reflect.DeepEqual(err, tt.want) || got.ID != (uuid.UUID{}) {
 				t.Errorf("Execute() = %+v, %v; want no work item and %v", got, err, tt.want)
 			}
-			calls := []string{line("GetIssue", id, "outside tx"), decided, counted(id) + " outside tx"}[:tt.calls]
-			if !slices.Equal(w.log.calls, readCalls(calls)) {
-				t.Errorf("calls:\n%q\nwant\n%q", w.log.calls, calls)
-			}
+			wantGotTo(t, w, tt.at)
 		})
 	}
 }

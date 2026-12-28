@@ -2,7 +2,6 @@ package app_test
 
 import (
 	"reflect"
-	"slices"
 	"testing"
 	"time"
 	"uuid"
@@ -10,6 +9,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // web's cycles, drawn in this order, ascending: Sprint 1 and Sprint 2,
@@ -76,9 +76,7 @@ func TestCreateIssueJoinsACycle(t *testing.T) {
 	calls := append(creating(), line("Targets", web, []uuid.UUID{cycleNow.ID}, []uuid.UUID(nil)), line("States", web), line("Next", web),
 		line("GreatestSortOrder", web, backlog.ID), "Now", completedAt(cycleNow.ID), line("InsertIssue", id), line("InsertCycle", []uuid.UUID{cycleNow.ID}),
 		line("InsertSubscribers", []uuid.UUID{alice}), line("InsertActivities", 2), line("GetIssue", id))
-	if !slices.Equal(w.log.calls, calls) {
-		t.Errorf("calls:\n%q\nwant\n%q", w.log.calls, calls)
-	}
+	sharedtest.WantWrites(t, w.log.calls, calls...)
 	wantActivity(t, w, id, append(domain.CreationActivity(nil), domain.CreationJoins(namedCycle(cycleNow))...))
 	if len(events.rows) != 1 {
 		t.Fatalf("events %+v, want issue.created", events.rows)
@@ -103,10 +101,10 @@ func TestCreateIssueRefusesTheCycle(t *testing.T) {
 		set   func(w *world, p *fakePlanning)
 		in    domain.NewIssue
 		want  error
-		calls []string
+		steps []string // as wantGotTo has them
 	}{
 		{"an archived project, cycles off", func(w *world, p *fakePlanning) { w.project.locked.Archived, p.off = true, true },
-			domain.NewIssue{Name: "Fix", CycleID: &cycleNow.ID}, domain.ErrProjectArchived, nil},
+			domain.NewIssue{Name: "Fix", CycleID: &cycleNow.ID}, domain.ErrProjectArchived, []string{sharedtest.UnderTheLock}},
 		{"cycles off, the cycle archived", func(_ *world, p *fakePlanning) { p.off = true }, domain.NewIssue{Name: "Fix", CycleID: &cycleOld.ID},
 			domain.ErrCyclesDisabled, []string{targets(cycleOld.ID)}},
 		{"an archived cycle, a label not the project's", func(*world, *fakePlanning) {},
@@ -124,7 +122,7 @@ func TestCreateIssueRefusesTheCycle(t *testing.T) {
 			p := planningOf(w)
 			tt.set(w, p)
 			_, err := joinCreate(w, p, discardEvents{}).Execute(as(alice), web, tt.in)
-			wantRefusal(t, w, err, tt.want, append(creating(), tt.calls...))
+			wantRefusal(t, w, err, tt.want, tt.steps...)
 			if w.issues.issue != nil || w.issues.cycle != nil {
 				t.Errorf("wrote the work item %+v in %v", w.issues.issue, w.issues.cycle)
 			}
@@ -186,9 +184,7 @@ func TestUpdateIssueChangesTheCycle(t *testing.T) {
 			if err != nil || !reflect.DeepEqual(got.CycleID, p.CycleID) || got.UpdatedByID == nil || *got.UpdatedByID != alice || !got.UpdatedAt.Equal(clockNow) {
 				t.Fatalf("Execute() = %+v, %v; want it in %v, changed by alice at the moment", got, err, p.CycleID)
 			}
-			if !slices.Equal(w.log.calls, calls) {
-				t.Errorf("calls:\n%q\nwant\n%q", w.log.calls, calls)
-			}
+			sharedtest.WantWrites(t, w.log.calls, calls...)
 			wantActivity(t, w, id, domain.UpdateActivity(domain.Update{Cycle: &change}))
 			row := w.issues.activities[0].Activity
 			wantIssueEvent(t, events, domain.EventIssueUpdated, id, []shared.Change{{Field: "cycles", Old: row.OldValue, New: row.NewValue,
@@ -209,9 +205,11 @@ func TestUpdateIssueKeepingTheCycleWritesNothing(t *testing.T) {
 			if from != nil {
 				patch.CycleID = &from.ID
 			}
-			if _, err := uc.Execute(as(alice), id, patch); err != nil || !slices.Equal(w.log.calls, append(locked(id), counted(id))) {
-				t.Errorf("Execute() = %v; calls %q, want none after the decision", err, w.log.calls)
+			if _, err := uc.Execute(as(alice), id, patch); err != nil {
+				t.Errorf("Execute() = %v", err)
 			}
+			sharedtest.WantWrites(t, w.log.calls, locked(id)...)
+			sharedtest.WantNone(t, w.log.calls, "Targets")
 		})
 	}
 }
@@ -230,10 +228,10 @@ func TestUpdateIssueRefusesTheCycle(t *testing.T) {
 		from  *app.PlanningTarget
 		p     domain.IssuePatch
 		want  error
-		calls []string
+		steps []string // as wantGotTo has them
 	}{
 		{"an archived work item, cycles off", func(w *world, p *fakePlanning) { w.issues.archivedAt, p.off = &earlier, true }, nil,
-			domain.IssuePatch{SetCycleID: true, CycleID: &cycleNow.ID}, domain.ErrIssueArchived, nil},
+			domain.IssuePatch{SetCycleID: true, CycleID: &cycleNow.ID}, domain.ErrIssueArchived, []string{sharedtest.UnderTheLock}},
 		{"cycles off, leaving", func(_ *world, p *fakePlanning) { p.off = true }, &cycleNow, domain.IssuePatch{SetCycleID: true},
 			domain.ErrCyclesDisabled, []string{targets(cycleNow.ID)}},
 		{"cycles off, joining an archived one", func(_ *world, p *fakePlanning) { p.off = true }, nil,
@@ -252,7 +250,7 @@ func TestUpdateIssueRefusesTheCycle(t *testing.T) {
 			uc, w, id, p, _ := in(t, tt.from)
 			tt.set(w, p)
 			_, err := uc.Execute(as(alice), id, tt.p)
-			wantRefusal(t, w, err, tt.want, append(locked(id), tt.calls...))
+			wantRefusal(t, w, err, tt.want, tt.steps...)
 			var kept *uuid.UUID
 			if tt.from != nil {
 				kept = &tt.from.ID

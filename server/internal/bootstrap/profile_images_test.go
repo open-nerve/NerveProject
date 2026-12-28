@@ -9,7 +9,6 @@ import (
 	"reflect"
 	"testing"
 	"time"
-	"uuid"
 
 	assetpg "github.com/open-nerve/NerveProject/server/internal/modules/asset/adapter/postgres"
 )
@@ -74,17 +73,6 @@ func TestProfileImages(t *testing.T) {
 	body = w.send(t, "alice", "PATCH", "/api/v0/me", `{"cover_image_asset_id":null}`, 200)
 	checkNullImageReply(t, body, "avatar")
 	checkNullImageReply(t, body, "cover_image")
-}
-
-func checkImageReply(t *testing.T, w issueWorld, body, field string, id uuid.UUID, data []byte) {
-	t.Helper()
-	var reply map[string]json.RawMessage
-	decodeAnswer(t, body, &reply)
-	var gotID uuid.UUID
-	if err := json.Unmarshal(reply[field+"_asset_id"], &gotID); err != nil || gotID != id {
-		t.Fatalf("wrong %s reference in %s: %v", field, body, err)
-	}
-	checkSignedImageReply(t, w, body, field, data)
 }
 
 func checkSignedImageReply(t *testing.T, w issueWorld, body, field string, data []byte) {

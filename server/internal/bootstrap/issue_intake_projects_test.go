@@ -10,15 +10,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
 )
 
-// IntakeOn is project's answer: intakeOn, or its error, which has none.
-func (f *fakeIssueProjects) IntakeOn(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
-	f.askedContext, f.intakeIDs = ctx, slices.Clone(ids)
-	if f.err != nil {
-		return nil, f.err
-	}
-	return f.intakeOn, nil
-}
-
 // issueProjects hands project the projects issue asks which of have their
 // intake turned on (M7 P2b spec 2.6), in the same context, and issue
 // project's answer as it came, an error with none.

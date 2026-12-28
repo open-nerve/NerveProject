@@ -104,7 +104,6 @@ func TestAssetDeletionFollowsCommentAndDraft(t *testing.T) {
 func TestAssetDraftPublicationDoesNotDeleteAssets(t *testing.T) {
 	t.Parallel()
 	w := newIssueWorld(t)
-	waitForCompletedKinds(t, w.pool, map[string]int{"asset.cleanup": 1}, &lockedBuffer{})
 	draft := createDraftHTTP(t, w, "bob", fmt.Sprintf(`{"project_id":%q,"payload":{"name":"published"}}`, w.web))
 	attached := uploadedAssetHTTP(t, w, "bob", "DRAFT_ISSUE_ATTACHMENT", attachmentScope("draft", draft.ID), "published.txt", "text/plain", []byte("published bytes"))
 	before, err := assetpg.New(w.pool).FindAsset(t.Context(), attached.Asset.ID)
@@ -125,14 +124,4 @@ func TestAssetDraftPublicationDoesNotDeleteAssets(t *testing.T) {
 	if string(actual) != "published bytes" {
 		t.Fatal("publication lost physical bytes")
 	}
-}
-
-// Explicit storage fixture until the asset API story lands in T10.
-func seedIssueAsset(t *testing.T, pool *pgxpool.Pool, item, user uuid.UUID) assetdomain.Asset {
-	t.Helper()
-	p := assetdomain.Placement{UserID: user, IssueID: item, Scope: assetdomain.Scope{Kind: assetdomain.ScopeIssue, ID: item}}
-	if err := pool.QueryRow(t.Context(), "SELECT workspace_id,project_id FROM issues WHERE id=$1", item).Scan(&p.WorkspaceID, &p.ProjectID); err != nil {
-		t.Fatal(err)
-	}
-	return assetRowAtPlacement(t, pool, p, assetdomain.IssueAttachment)
 }

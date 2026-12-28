@@ -1,3 +1,5 @@
+//go:build scale
+
 package bootstrap
 
 import (
@@ -65,6 +67,7 @@ func newFilesDrill(t *testing.T, driver string) *filesDrill {
 	// Pages of two make every sweep advance through several bounded batches. One
 	// periodic worker runs a start's jobs in registration order: cleanup, then purge.
 	d.cfg.Files.CleanupBatch, d.cfg.Cleanup.PurgeBatch, d.cfg.Jobs.PeriodicWorkers = 2, 2, 1
+	everySchedule(&d.cfg)
 	observeJobStates(t, openPool(t, db))
 	d.issueWorld, d.stop = startImageAPIWorld(t, d.cfg, d.factories())
 	addContentMember(t, d.issueWorld)

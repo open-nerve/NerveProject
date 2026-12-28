@@ -1,3 +1,5 @@
+//go:build scale
+
 package bootstrap
 
 import (
@@ -45,10 +47,8 @@ const scaleSpreadProjects = 10
 func seedListScale(t *testing.T, n int, roles splitRoles, pool *pgxpool.Pool, spread bool) listScaleFixture {
 	t.Helper()
 	w := newIssueWorldOn(t, roles.serverURL, pool, func(*config.Config) {})
-	// The fixture deliberately includes expired tombstones. Finish RunOnStart
-	// before inserting them; the configured hourly purge cannot recur during
-	// this suite's 40-minute deadline. Readiness alone does not join workers.
-	waitForCompletedKinds(t, roles.owner, map[string]int{"cleanup.purge_deleted": 1}, &lockedBuffer{})
+	// The fixture deliberately includes expired tombstones: the app does not
+	// purge (idleSchedules).
 	f := listScaleFixture{w: w, owner: roles.owner, spread: spread}
 	if spread {
 		f.projects = spreadListScaleProjects(t, w, pool, n)
@@ -184,10 +184,6 @@ func (f listScaleFixture) seedProject(t *testing.T, ctx context.Context, p int, 
 	if err := tx.Commit(ctx); err != nil {
 		t.Fatal(err)
 	}
-}
-
-func scaleID(p, seq int) uuid.UUID {
-	return uuid.MustParse(fmt.Sprintf("00000000-0000-7000-8000-%012x", (p+1)*1000000-seq))
 }
 
 // Aggregate independent relation tables separately, avoiding join multiplication.

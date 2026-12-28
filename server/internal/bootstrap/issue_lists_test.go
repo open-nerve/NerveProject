@@ -5,52 +5,11 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"slices"
 	"strings"
 	"testing"
 	"uuid"
 )
 
-type issueListHTTP struct {
-	Total     int64  `json:"total"`
-	ListTotal *int64 `json:"list_total"`
-	Data      []struct {
-		ID              uuid.UUID
-		ParentID        *uuid.UUID  `json:"parent_id"`
-		SubIssuesCount  int         `json:"sub_issues_count"`
-		LinkCount       int64       `json:"link_count"`
-		AttachmentCount int64       `json:"attachment_count"`
-		LabelIDs        []uuid.UUID `json:"label_ids"`
-		AssigneeIDs     []uuid.UUID `json:"assignee_ids"`
-	} `json:"data"`
-	NextCursor     *string         `json:"next_cursor"`
-	Groups         []issueListHTTP `json:"groups"`
-	Subgroups      []issueListHTTP `json:"subgroups"`
-	SubgroupTotals []struct {
-		Key   string
-		Total int64
-	} `json:"subgroup_totals"`
-	Key string
-}
-
-// Check complete keys at every envelope level, including [] versus null.
-func listKeys(t *testing.T, raw []byte, keys ...string) map[string]json.RawMessage {
-	t.Helper()
-	var obj map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &obj); err != nil {
-		t.Fatal(err, string(raw))
-	}
-	got := make([]string, 0, len(obj))
-	for k := range obj {
-		got = append(got, k)
-	}
-	slices.Sort(got)
-	slices.Sort(keys)
-	if !slices.Equal(got, keys) {
-		t.Fatalf("keys %v want %v: %s", got, keys, raw)
-	}
-	return obj
-}
 func listArray(t *testing.T, raw json.RawMessage) []json.RawMessage {
 	t.Helper()
 	var a []json.RawMessage
@@ -74,42 +33,7 @@ func checkListRows(t *testing.T, obj map[string]json.RawMessage) {
 		listArray(t, row["module_ids"])
 	}
 }
-func checkListEnvelope(t *testing.T, answer string, grouped, lanes bool) issueListHTTP {
-	t.Helper()
-	var page issueListHTTP
-	decodeAnswer(t, answer, &page)
-	if !grouped {
-		keys := []string{"total", "data", "next_cursor"}
-		if page.ListTotal != nil {
-			// a group's or a cell's page (checkListPages)
-			keys = append(keys, "list_total")
-		}
-		obj := listKeys(t, []byte(answer), keys...)
-		checkListRows(t, obj)
-		return page
-	}
-	keys := []string{"total", "groups"}
-	if lanes {
-		keys = append(keys, "subgroup_totals")
-	}
-	obj := listKeys(t, []byte(answer), keys...)
-	for _, raw := range listArray(t, obj["groups"]) {
-		if !lanes {
-			checkListRows(t, listKeys(t, raw, "key", "total", "data", "next_cursor"))
-			continue
-		}
-		group := listKeys(t, raw, "key", "total", "subgroups")
-		for _, sub := range listArray(t, group["subgroups"]) {
-			checkListRows(t, listKeys(t, sub, "key", "total", "data", "next_cursor"))
-		}
-	}
-	if lanes {
-		for _, raw := range listArray(t, obj["subgroup_totals"]) {
-			listKeys(t, raw, "key", "total")
-		}
-	}
-	return page
-}
+
 func TestIssueListEnvelope(t *testing.T) {
 	t.Parallel()
 	w := newIssueWorld(t)

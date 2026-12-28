@@ -256,7 +256,7 @@ func TestAssetCleanupOpensNoTransactionForAFileWithNothingToDo(t *testing.T) {
 		t.Helper()
 		deps := w.cleanupDeps(objects, nil, w.now)
 		tx := &openedTx{TxManager: deps.Tx}
-		deps.Tx, deps.Budget = tx, time.Minute // of real time
+		deps.Tx = tx
 		result, err := app.NewCleanup(deps).Execute(t.Context(), app.SweepCursor{})
 		if err != nil || !result.Complete || result.Failed != 0 || result.Scanned != 2 || tx.opened != want {
 			t.Fatalf("Execute() = %+v, %v in %d transactions; want the row and its object scanned in %d", result, err, tx.opened, want)

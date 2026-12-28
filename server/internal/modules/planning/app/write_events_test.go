@@ -4,13 +4,13 @@ import (
 	"context"
 	"errors"
 	"reflect"
-	"slices"
 	"testing"
 	"time"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // archivedSprint is sprintWorld with Sprint archived.
@@ -85,9 +85,7 @@ func TestCycleAndModuleWritesPublish(t *testing.T) {
 			read := w.now
 			events := &deletionEvents{lockWorld: w, refusal: refusal}
 			got, err := tt.write(t, w, events)
-			if want := []string{tt.last, "Publish " + tt.kind, "End", "Leave"}; len(w.calls) < 4 || !slices.Equal(w.calls[len(w.calls)-4:], want) {
-				t.Errorf("%s: calls %q, want them to end %q", tt.name, w.calls, want)
-			}
+			sharedtest.WantStoppedAt(t, w.calls, tt.last, "Publish "+tt.kind, "End", "Leave")
 			if refusal != nil {
 				if !errors.Is(err, refusal) {
 					t.Errorf("%s: %v, want the publication's error", tt.name, err)

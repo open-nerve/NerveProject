@@ -1,9 +1,10 @@
+//go:build scale
+
 package bootstrap
 
 import (
 	"encoding/json"
 	"fmt"
-	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -22,9 +23,6 @@ import (
 // prove are not proven again: the P8 stage record names the tests rerun with it.
 func TestFilesCleanupDrill(t *testing.T) {
 	alone(t, timesItself)
-	if os.Getenv("NERVE_FILES_DRILL") != "1" {
-		t.Skip("NERVE_FILES_DRILL=1 required: the drill is acceptance evidence, not a default test")
-	}
 	for _, driver := range []string{"local", "s3"} {
 		t.Run(driver, func(t *testing.T) { runFilesCleanupDrill(t, driver) })
 	}

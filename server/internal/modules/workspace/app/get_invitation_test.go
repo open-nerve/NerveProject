@@ -35,7 +35,7 @@ func TestGetWorkspaceInvitationShowsTheLinksInvitation(t *testing.T) {
 		if err != nil || got != tt.want {
 			t.Errorf("%s: Execute() = %+v, %v; want %+v", tt.inv.Email, got, err, tt.want)
 		}
-		if want := []string{"Verify " + tt.inv.ID.String(), "InvitationPreview " + tt.inv.ID.String()}; !slices.Equal(f.log.calls, want) {
+		if want := []string{"Verify " + tt.inv.ID.String(), "Begin", "InvitationPreview " + tt.inv.ID.String()}; !slices.Equal(f.log.calls, want) {
 			t.Errorf("%s: calls = %q, want %q", tt.inv.Email, f.log.calls, want)
 		}
 	}
@@ -113,7 +113,7 @@ func TestGetWorkspaceInvitationRefusals(t *testing.T) {
 		if !errors.Is(err, tt.want) || got != (domain.InvitationPreview{}) || (tt.want == failure && errors.Is(err, domain.ErrInvitationNotFound)) {
 			t.Errorf("%s: Execute() = %+v, %v; want %v", tt.name, got, err, tt.want)
 		}
-		if want := []string{"Verify " + tt.id.String(), "InvitationPreview " + tt.id.String()}; !slices.Equal(f.log.calls, want) {
+		if want := []string{"Verify " + tt.id.String(), "Begin", "InvitationPreview " + tt.id.String()}; !slices.Equal(f.log.calls, want) {
 			t.Errorf("%s: calls = %q, want %q", tt.name, f.log.calls, want)
 		}
 	}

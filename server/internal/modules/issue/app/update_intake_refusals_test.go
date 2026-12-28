@@ -7,6 +7,7 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // A content edit's refusals, in the order of M7 P2b spec 2.4 (DP-8), each
@@ -41,53 +42,53 @@ func TestUpdateIntakeIssueRefusalOrder(t *testing.T) {
 		edit   *domain.IntakeIssueUpdate // nil for a name, a priority and a label not web's
 		random bool
 		want   error
-		calls  int // of edited's
+		at     string // as wantGotTo has it
 	}{
-		{"a body the domain refuses", plain, &bad, true, invalid, 0},
-		{"a work item not there", plain, nil, true, domain.ErrIntakeNotFound, 1},
+		{"a body the domain refuses", plain, &bad, true, invalid, sharedtest.AtItsInput},
+		{"a work item not there", plain, nil, true, domain.ErrIntakeNotFound, "GetIssue outside tx"},
 		{"a project not seen", func(w *intakeEditWorld) { plain(w); w.auth.answers = []error{shared.ErrNotVisible} }, nil, false,
-			domain.ErrIntakeNotFound, 2},
+			domain.ErrIntakeNotFound, "Authorize outside tx"},
 		{"hidden by the guest rule, a role not allowed", func(w *intakeEditWorld) {
 			plain(w)
 			w.auth.answers, w.auth.grants = []error{shared.Forbidden()}, []shared.Grant{ownOnly}
-		}, nil, false, domain.ErrIntakeNotFound, 2},
+		}, nil, false, domain.ErrIntakeNotFound, "Authorize outside tx"},
 		{"hidden by the guest rule", func(w *intakeEditWorld) { plain(w); w.auth.grants = []shared.Grant{ownOnly} }, nil, false,
-			domain.ErrIntakeNotFound, 2},
+			domain.ErrIntakeNotFound, "Authorize outside tx"},
 		{"a role not allowed, no intake row", func(w *intakeEditWorld) { plain(w); w.auth.answers = []error{shared.Forbidden()} }, nil, false,
-			shared.Forbidden(), 2},
+			shared.Forbidden(), "Authorize outside tx"},
 		{"no intake row, a member who did not submit it", func(w *intakeEditWorld) { plain(w); w.auth.grants = []shared.Grant{webMember} }, nil,
-			false, domain.ErrIntakeNotFound, 2},
+			false, domain.ErrIntakeNotFound, "Authorize outside tx"},
 		{"a member who did not submit it, its intake row", func(w *intakeEditWorld) { shut(w); w.auth.grants = []shared.Grant{webMember} }, nil,
-			false, shared.Forbidden(), 2},
+			false, shared.Forbidden(), "Authorize outside tx"},
 		{"a guest who submitted it, its priority", func(w *intakeEditWorld) {
 			shut(w)
 			w.issues.issue.By, w.auth.grants = alice, []shared.Grant{everyItem}
-		}, nil, false, shared.Forbidden(), 2},
+		}, nil, false, shared.Forbidden(), "Authorize outside tx"},
 		{"deleted while the lock waited", func(w *intakeEditWorld) { shut(w); w.project.waited = func() { w.issues.issue = nil } }, nil, false,
-			domain.ErrIntakeNotFound, 5},
+			domain.ErrIntakeNotFound, sharedtest.UnderTheLock},
 		{"no longer allowed", func(w *intakeEditWorld) { shut(w); w.auth.answers = []error{nil, shared.Forbidden()} }, nil, false,
-			shared.Forbidden(), 6},
+			shared.Forbidden(), sharedtest.UnderTheLock},
 		{"its intake row deleted while the lock waited", func(w *intakeEditWorld) {
 			shut(w)
 			w.project.waited = func() { delete(w.intake.facts, w.id) }
-		}, nil, false, domain.ErrIntakeNotFound, 6},
+		}, nil, false, domain.ErrIntakeNotFound, sharedtest.UnderTheLock},
 		{"a member since the lock waited, carol's", func(w *intakeEditWorld) { shut(w); w.auth.grants = []shared.Grant{webAdmin, webMember} }, nil,
-			false, shared.Forbidden(), 6},
+			false, shared.Forbidden(), sharedtest.UnderTheLock},
 		{"a guest since the lock waited, her own, its priority", func(w *intakeEditWorld) {
 			shut(w)
 			w.issues.issue.By, w.auth.grants = alice, []shared.Grant{webAdmin, everyItem}
-		}, nil, false, shared.Forbidden(), 6},
-		{"archived, its intake off, accepted", shut, nil, false, domain.ErrProjectArchived, 6},
+		}, nil, false, shared.Forbidden(), sharedtest.UnderTheLock},
+		{"archived, its intake off, accepted", shut, nil, false, domain.ErrProjectArchived, sharedtest.UnderTheLock},
 		{"archived while the lock waited", func(w *intakeEditWorld) { w.project.waited = func() { w.project.locked.Archived = true } }, nil,
-			false, domain.ErrProjectArchived, 6},
+			false, domain.ErrProjectArchived, sharedtest.UnderTheLock},
 		{"its intake off, accepted", func(w *intakeEditWorld) { closed(w); w.project.locked.IntakeView = false }, nil, false,
-			domain.ErrIntakeDisabled, 6},
+			domain.ErrIntakeDisabled, sharedtest.UnderTheLock},
 		{"its intake turned off while the lock waited", func(w *intakeEditWorld) {
 			w.project.waited = func() { w.project.locked.IntakeView = false }
-		}, nil, false, domain.ErrIntakeDisabled, 6},
-		{"accepted, a label not web's", closed, nil, false, domain.ErrIntakeClosed, 6},
+		}, nil, false, domain.ErrIntakeDisabled, sharedtest.UnderTheLock},
+		{"accepted, a label not web's", closed, nil, false, domain.ErrIntakeClosed, sharedtest.UnderTheLock},
 		{"accepted while the lock waited", func(w *intakeEditWorld) { w.project.waited = func() { closed(w) } }, nil, false,
-			domain.ErrIntakeClosed, 6},
+			domain.ErrIntakeClosed, sharedtest.UnderTheLock},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			w := newIntakeEdit(t)
@@ -100,7 +101,7 @@ func TestUpdateIntakeIssueRefusalOrder(t *testing.T) {
 				edit = *tt.edit
 			}
 			_, err := w.edit.Execute(as(alice), id, edit)
-			wantRefusal(t, w.world, err, tt.want, edited(id)[:tt.calls])
+			wantRefusal(t, w.world, err, tt.want, tt.at)
 			var se *shared.Error
 			if tt.want == domain.ErrIntakeNotFound && (!errors.As(err, &se) || se != domain.ErrIntakeNotFound) {
 				t.Errorf("Execute() = %#v, want the very value a random id answers, %#v", err, domain.ErrIntakeNotFound)
@@ -117,7 +118,7 @@ func TestUpdateIntakeIssueAnswersTheCoresRefusalsLast(t *testing.T) {
 	w := newIntakeEdit(t)
 	unknown := uuid.NewV7()
 	_, err := w.edit.Execute(as(alice), w.id, domain.IntakeIssueUpdate{LabelIDs: set(bug, unknown)})
-	wantRefusal(t, w.world, err, shared.Invalid(domain.UnknownLabel("label_ids", 1)), append(edited(w.id), line("Labels", web, []uuid.UUID{unknown})))
+	wantRefusal(t, w.world, err, shared.Invalid(domain.UnknownLabel("label_ids", 1)), line("Labels", web, []uuid.UUID{unknown}))
 	untouched(t, w)
 }
 

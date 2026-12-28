@@ -2,19 +2,9 @@ package bootstrap
 
 import (
 	"testing"
-	"uuid"
 
 	assetpg "github.com/open-nerve/NerveProject/server/internal/modules/asset/adapter/postgres"
 )
-
-func attachmentActivityCount(t *testing.T, w issueWorld, item uuid.UUID) int {
-	t.Helper()
-	var count int
-	if err := w.pool.QueryRow(t.Context(), "SELECT count(*) FROM issue_activities WHERE issue_id=$1 AND field='attachment'", item).Scan(&count); err != nil {
-		t.Fatal(err)
-	}
-	return count
-}
 
 func TestAttachmentEvents(t *testing.T) {
 	t.Parallel()

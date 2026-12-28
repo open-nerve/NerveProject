@@ -13,6 +13,7 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // membershipRemovalRows are the memberships' store as fakes: each call in order, as "name target-or-count at by"; the
@@ -78,9 +79,7 @@ func TestMembershipRemovalsOfADeletedCycleOrModule(t *testing.T) {
 			at, by := e.OccurredAt.Format(time.RFC3339Nano), *e.ActorID
 			remove := map[string]string{"cycle": "RemoveCycleMemberships", "module": "RemoveModuleMemberships"}[kind]
 			want := []string{fmt.Sprint(remove, " ", e.Entity.ID, " ", at, " ", by), "InsertActivities 2", fmt.Sprint("MarkChanged 2 ", at, " ", by)}
-			if !slices.Equal(rows.calls, want) {
-				t.Fatalf("calls\n%q\nwant\n%q", rows.calls, want)
-			}
+			sharedtest.WantWrites(t, rows.calls, want...)
 			left := domain.Named{ID: e.Entity.ID, Name: "Sprint"}
 			activity := map[string]domain.Activity{"cycle": domain.CycleLeft(left), "module": domain.ModuleLeft(left)}[kind]
 			for i, item := range []uuid.UUID{a, b} {

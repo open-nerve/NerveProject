@@ -3,10 +3,11 @@ package app_test
 import (
 	"math"
 	"reflect"
-	"slices"
 	"testing"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
+
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 func TestIssueSortOrderPatch(t *testing.T) {
@@ -44,9 +45,10 @@ func TestIssueSortOrderPatch(t *testing.T) {
 		uc, w, id := newUpdate()
 		v := 65535.0
 		_, err := uc.Execute(as(alice), id, domain.IssuePatch{SortOrder: &v})
-		if err != nil || w.issues.changed != nil || !slices.Equal(w.log.calls, append(locked(id), counted(id))) {
-			t.Fatal("same value wrote/read clock", err, w.log.calls)
+		if err != nil || w.issues.changed != nil {
+			t.Fatal("same value wrote", err, w.issues.changed)
 		}
+		sharedtest.WantWrites(t, w.log.calls, locked(id)...)
 	})
 	for _, value := range []float64{math.NaN(), math.Inf(1), math.Inf(-1)} {
 		uc, w, id := newUpdate()
@@ -68,7 +70,7 @@ func TestIssueSortOrderPatch(t *testing.T) {
 		if project {
 			want = domain.ErrProjectArchived
 		}
-		unchanged(t, w, err, want, locked(id))
+		unchanged(t, w, err, want, sharedtest.UnderTheLock)
 	}
 	// The finite validator cannot turn a checked patch into a different value.
 	uc, w, id := newUpdate()

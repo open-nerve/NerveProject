@@ -34,8 +34,7 @@ import (
 func TestAutoArchiveKeepsTheWorkOfOpenCyclesAndModules(t *testing.T) {
 	t.Parallel()
 	// The app's business clock stands on 1 February 2044, before every day
-	// here: the work items join each cycle, and its own start-time runs
-	// neither freeze a cycle nor archive a work item; only the job's clock moves.
+	// here, so that the work items join each cycle; only the job's clock moves.
 	w := newIssueWorldWith(t, func(c *config.Config) { c.Clock.Offset = time.Until(time.Date(2044, 2, 1, 0, 0, 0, 0, time.UTC)) })
 	w.turnCyclesOn(t, w.web)
 	w.turnModulesOn(t, w.web)

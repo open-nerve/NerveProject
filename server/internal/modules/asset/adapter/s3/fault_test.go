@@ -169,7 +169,8 @@ func resourceWaiter(t *testing.T, store *Store, ctx context.Context) <-chan erro
 		default:
 		}
 	}})
-	go func() { _, err := store.Inspect(traced, objectKey(t, 'o')); done <- err }()
+	key := objectKey(t, 'o')
+	go func() { _, err := store.Inspect(traced, key); done <- err }()
 	select {
 	case <-entered:
 	case <-time.After(2 * time.Second):

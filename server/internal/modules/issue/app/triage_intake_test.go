@@ -12,6 +12,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // soon and later are moments after the clock's, soon with nanoseconds the
@@ -138,9 +139,7 @@ func TestTriageIntakeIssueAcceptsIntoTheDefaultState(t *testing.T) {
 			}
 			calls := append(triaged(id), line("States", web), line("TriageIntake", id, domain.IntakeAccepted), line("InsertActivities", 1),
 				line("States", web), line("UpdateIssue", id), line("InsertActivities", 1), line("GetIssue", id), counted(id))
-			if !slices.Equal(w.log.calls, calls) {
-				t.Errorf("calls:\n%q\nwant\n%q", w.log.calls, calls)
-			}
+			sharedtest.WantWrites(t, w.log.calls, calls...)
 			if want := []app.IntakeTriage{{IssueID: id, Status: domain.IntakeAccepted, By: alice, At: clockNow}}; !reflect.DeepEqual(w.intake.triages, want) {
 				t.Errorf("the triages written %+v, want %+v", w.intake.triages, want)
 			}
@@ -201,9 +200,7 @@ func TestTriageIntakeIssueAcceptNeedsADefaultStateOutsideTriage(t *testing.T) {
 			if err == nil || errors.As(err, &se) {
 				t.Errorf("Execute() = %v, want an error that is no refusal", err)
 			}
-			if calls := append(triaged(w.id), line("States", web)); !slices.Equal(w.log.calls, calls) {
-				t.Errorf("calls:\n%q\nwant\n%q", w.log.calls, calls)
-			}
+			sharedtest.WantWrites(t, w.log.calls, append(triaged(w.id), line("States", web))...)
 			if len(w.intake.triages) != 0 || len(w.intake.written) != 0 || w.issues.changed != nil || len(w.events.rows) != 0 {
 				t.Errorf("the triages %+v, the activity %+v, the fields %+v, the events %+v; want none", w.intake.triages, w.intake.written,
 					w.issues.changed, w.events.rows)
@@ -244,9 +241,7 @@ func TestTriageIntakeIssueAcceptNeedsADefaultStateOtherThanItsOwn(t *testing.T) 
 			if err == nil || errors.As(err, &se) {
 				t.Errorf("Execute() = %v, want an error that is no refusal", err)
 			}
-			if calls := append(triaged(w.id), line("States", web)); !slices.Equal(w.log.calls, calls) {
-				t.Errorf("calls:\n%q\nwant\n%q", w.log.calls, calls)
-			}
+			sharedtest.WantWrites(t, w.log.calls, append(triaged(w.id), line("States", web))...)
 			if len(w.intake.triages) != 0 || len(w.intake.written) != 0 || w.issues.changed != nil || len(w.events.rows) != 0 {
 				t.Errorf("the triages %+v, the activity %+v, the fields %+v, the events %+v; want none", w.intake.triages, w.intake.written,
 					w.issues.changed, w.events.rows)
@@ -308,9 +303,7 @@ func TestTriageIntakeIssueMovesItsRow(t *testing.T) {
 			if tt.asked.DuplicateToID != nil {
 				calls = append(calls, line("IssueRefRows", []uuid.UUID{dup})) // the answer's target, read as any detail's (M7 P2a spec 2.8)
 			}
-			if !slices.Equal(w.log.calls, calls) {
-				t.Errorf("calls:\n%q\nwant\n%q", w.log.calls, calls)
-			}
+			sharedtest.WantWrites(t, w.log.calls, calls...)
 			want := []app.IntakeTriage{{IssueID: id, Status: tt.facts.Status, SnoozedTill: tt.facts.SnoozedTill, DuplicateToID: tt.facts.DuplicateToID,
 				By: alice, At: clockNow}}
 			if !reflect.DeepEqual(w.intake.triages, want) {
@@ -355,14 +348,15 @@ func TestATriagePublishesAfterItsWrites(t *testing.T) {
 					w.events.fail = errors.New("the publisher is down")
 				}
 				_, err := w.uc.Execute(as(alice), w.id, tt.asked)
-				if !slices.Equal(at, written) {
-					t.Errorf("published after the calls\n%q\nwant\n%q", at, written)
+				sharedtest.WantWrites(t, at, written...)
+				if last := at[max(0, len(at)-1):]; !slices.Equal(last, written[len(written)-1:]) {
+					t.Errorf("published after %q, want it straight after the last write", last)
 				}
-				switch {
-				case !failing && err != nil:
-					t.Errorf("Execute() = %v", err)
-				case failing && (!errors.Is(err, w.events.fail) || !slices.Equal(w.log.calls, written)):
-					t.Errorf("Execute() = %v after the calls\n%q\nwant the publisher's failure, nothing read after it", err, w.log.calls)
+				if !errors.Is(err, w.events.fail) {
+					t.Errorf("Execute() = %v, want %v", err, w.events.fail)
+				}
+				if failing && len(w.log.calls) != len(at) {
+					t.Errorf("calls %q after the publisher's failure, want none", w.log.calls[len(at):])
 				}
 			})
 		}

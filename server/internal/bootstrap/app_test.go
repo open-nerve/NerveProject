@@ -3,19 +3,14 @@ package bootstrap
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"io/fs"
 	"log/slog"
 	"net"
 	"net/http"
 	"os"
-	"path/filepath"
-	"slices"
 	"strings"
-	"sync"
 	"testing"
-	"testing/fstest"
 	"time"
 
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
@@ -24,217 +19,10 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 )
 
-// sampleMigrations are two probe tables, for the tests of how the app applies
-// and reports migrations, whatever the production set holds.
-var sampleMigrations = fstest.MapFS{
-	"00001_probe_create_widgets.sql": {Data: []byte("-- +goose Up\nCREATE TABLE widgets (id bigint);\n-- +goose Down\nDROP TABLE widgets;\n")},
-	"00002_probe_create_gadgets.sql": {Data: []byte("-- +goose Up\nCREATE TABLE gadgets (id bigint);\n-- +goose Down\nDROP TABLE gadgets;\n")},
-}
-
-// testWebUI stands in for the built frontend, so tests do not depend on make
-// build: index.html and one of Vite's content-hashed assets.
-const testIndexHTML = "<!doctype html><title>Nerve test</title>"
-
 const testAsset = "assets/index-1a2b3c4d.js"
-
-var testWebUI = fstest.MapFS{
-	"index.html": {Data: []byte(testIndexHTML)},
-	testAsset:    {Data: []byte("export {};\n")},
-}
-
-const unreachableDB = "postgres://nobody@127.0.0.1:1/nowhere"
-
-// client is more patient than any world's server: a request that takes too
-// long is ended by the limits of the world it is sent to.
-var client = &http.Client{Timeout: time.Minute}
 
 // roomy is a rate no test here reaches; the tests of a limit set their own.
 var roomy = config.BucketConfig{PerMinute: 600000, Burst: 100000}
-
-// testDatabaseConfig are the timeouts of the tests' transactions, the apps'
-// (testConfig) and those a test begins itself: the lock timeout is under
-// testConfig's request timeout. It is a test-only value, which configuration
-// loading would refuse, the write gate's max_wait (testIssueConfig) and it
-// together not being under the request timeout; the test worlds'
-// configurations are never validated.
-var testDatabaseConfig = config.DatabaseConfig{CommitTimeout: 2 * time.Second, LockTimeout: 4 * time.Second}
-
-// testCleanupConfig is the background deletions' configuration of the tests'
-// apps: the defaults, but the purge hourly.
-var testCleanupConfig = config.CleanupConfig{PurgeAfter: 60 * 24 * time.Hour, PurgeInterval: time.Hour, PurgeBatch: 1000, DeleteBatch: 1000, DeleteBudget: 45 * time.Second, ExpireLogsInterval: time.Hour, ExpireLogsBatch: 1000, ExpireLogsBudget: 30 * time.Second}
-
-// testConfig listens on a port the system picks and reports it through
-// server.addr_file. Password hashing is cheap: the tests hash many times.
-// The session cleanup runs when the app starts and then hourly: only the
-// test of the cleanup waits for a second run. cleanup.expire_logs_interval
-// is an hour too, as every periodic interval here; the webhook keys take the
-// test profile's values (M8 P2c spec §2.3, re-106 I4).
-func testConfig(t *testing.T, dbURL string, autoMigrate bool) config.Config {
-	t.Helper()
-	return config.Config{
-		Env: config.EnvTest,
-		Server: config.ServerConfig{
-			Addr:              "127.0.0.1:0",
-			AddrFile:          filepath.Join(t.TempDir(), "addr"),
-			ReadHeaderTimeout: time.Second,
-			ReadTimeout:       5 * time.Second,
-			WriteTimeout:      5 * time.Second,
-			ShutdownTimeout:   5 * time.Second,
-			RequestTimeout:    5 * time.Second,
-			MaxBodyBytes:      1 << 20,
-		},
-		Database: config.DatabaseConfig{URL: dbURL, MaxConns: 4, AutoMigrate: autoMigrate,
-			CommitTimeout: testDatabaseConfig.CommitTimeout, LockTimeout: testDatabaseConfig.LockTimeout},
-		Auth: config.AuthConfig{
-			SignupEnabled:          true,
-			AccessTokenTTL:         15 * time.Minute,
-			SessionTTL:             720 * time.Hour,
-			RefreshDeadline:        4 * time.Second,
-			SessionCleanupInterval: time.Hour,
-			Password: config.PasswordConfig{
-				Argon2MemoryKiB:     64,
-				Argon2Iterations:    1,
-				Argon2Parallelism:   1,
-				MaxConcurrentHashes: 4,
-				MaxWait:             2 * time.Second,
-			},
-		},
-		RateLimit: config.RateLimitConfig{
-			IPv6PrefixLen: 64,
-			Anonymous:     roomy, AuthFailure: roomy, Authenticated: roomy,
-			LoginIP: roomy, LoginIPEmail: roomy, RegisterIP: roomy, PasswordUser: roomy,
-		},
-		Cleanup:   testCleanupConfig,
-		Jobs:      config.JobsConfig{DefaultWorkers: 10, PeriodicWorkers: 4, WebhookWorkers: 5, ShutdownTimeout: 5 * time.Second},
-		Workspace: config.WorkspaceConfig{CreationEnabled: true},
-		Issue:     testIssueConfig,
-		Planning:  config.PlanningConfig{FreezeInterval: time.Hour},
-		Webhook:   config.WebhookConfig{AllowCIDRs: []string{"127.0.0.1/32"}, DeliveryEnabled: true, RetryDelays: slices.Repeat([]time.Duration{time.Second}, 5), DisableAfter: time.Minute, RelinkInterval: time.Hour, LogRetention: 720 * time.Hour, MaxPerWorkspace: 5},
-		Audit:     config.AuditConfig{Retention: 720 * time.Hour},
-		Files:     testFilesConfig(t),
-		Log:       config.LogConfig{Level: "error", Format: "text"},
-	}
-}
-
-// patientRequests configures the world of a test whose requests wait on
-// purpose, behind rows it holds while it probes them or behind one another at
-// a project's write gate. How long they wait is up to the machine and not what
-// the test is about, so each limit that ends such a request ends it far past
-// the wait: any one left at testConfig's few seconds fails the test on a busy
-// machine. What a limit does when it ends a wait has tests of its own
-// (lock_timeout_test.go, gate_test.go).
-func patientRequests(cfg *config.Config) {
-	const patience = 30 * time.Second
-	cfg.Server.RequestTimeout, cfg.Server.WriteTimeout = patience, patience
-	cfg.Database.LockTimeout, cfg.Issue.WriteGate.MaxWait = patience, patience
-}
-
-// buildApp wires the app, serving testWebUI, and closes it when the test ends.
-func buildApp(t *testing.T, cfg config.Config, migrations fs.FS) *app {
-	t.Helper()
-	return buildAppLogging(t, cfg, migrations, slog.New(slog.DiscardHandler))
-}
-
-// buildAppLogging is buildApp logging to logger.
-func buildAppLogging(t *testing.T, cfg config.Config, migrations fs.FS, logger *slog.Logger) *app {
-	t.Helper()
-	a, err := newApp(context.Background(), cfg, logger, migrations, testWebUI)
-	if err != nil {
-		t.Fatalf("newApp() error = %v", err)
-	}
-	closeAtEnd(t, a)
-	return a
-}
-
-// closeAtEnd closes a when the test ends, and lets go of it: go test keeps a
-// parallel test, its cleanups with it, until its parent has ended, and an app
-// is 2 MiB, of which TestPermissionMatrix alone has thousands.
-func closeAtEnd(t *testing.T, a *app) {
-	t.Helper()
-	t.Cleanup(func() {
-		a.close()
-		a = nil
-	})
-}
-
-// startApp runs the app, serving testWebUI, until the test ends and returns
-// its base URL once it answers /healthz. The cleanup checks that run shut
-// down cleanly.
-func startApp(t *testing.T, cfg config.Config, migrations fs.FS) string {
-	t.Helper()
-	return startAppLogging(t, cfg, migrations, slog.New(slog.DiscardHandler))
-}
-
-// startAppLogging is startApp logging to logger.
-func startAppLogging(t *testing.T, cfg config.Config, migrations fs.FS, logger *slog.Logger) string {
-	t.Helper()
-	return runBuiltApp(t, buildAppLogging(t, cfg, migrations, logger))
-}
-
-func runBuiltApp(t *testing.T, a *app) string {
-	t.Helper()
-	base, _ := runBuiltAppWithStop(t, a)
-	return base
-}
-
-func runBuiltAppWithStop(t *testing.T, a *app) (string, func()) {
-	t.Helper()
-	cfg := a.cfg
-	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan error, 1)
-	go func() {
-		defer close(done)
-		done <- a.run(ctx)
-	}()
-	// Cleanups run last-in first-out: run stops before buildApp's close.
-	var stopOnce sync.Once
-	stop := func() {
-		stopOnce.Do(func() {
-			cancel()
-			if err := <-done; err != nil {
-				t.Errorf("run() = %v, want nil after cancel", err)
-			}
-		})
-	}
-	t.Cleanup(stop)
-
-	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
-		select {
-		case err := <-done:
-			t.Fatalf("run() returned early: %v", err)
-		default:
-		}
-		addr, err := os.ReadFile(cfg.Server.AddrFile)
-		if err != nil {
-			continue
-		}
-		base := "http://" + string(addr)
-		if resp, err := client.Get(base + "/healthz"); err == nil {
-			_ = resp.Body.Close()
-			if resp.StatusCode == http.StatusOK {
-				return base, stop
-			}
-		}
-	}
-	t.Fatal("server did not become healthy")
-	return "", stop
-}
-
-func getReadyz(t *testing.T, base string) (int, httpserver.Problem) {
-	t.Helper()
-	resp, err := client.Get(base + "/readyz")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-	var p httpserver.Problem
-	if resp.StatusCode != http.StatusOK {
-		if err := json.NewDecoder(resp.Body).Decode(&p); err != nil {
-			t.Fatalf("decode problem: %v", err)
-		}
-	}
-	return resp.StatusCode, p
-}
 
 func TestReadyWhenAutoMigrateAppliedEverything(t *testing.T) {
 	t.Parallel()
@@ -330,7 +118,7 @@ func TestServesWhenTheDatabaseDoesNotAnswer(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = silent.Close() })
 	started := time.Now()
-	base := startApp(t, testConfig(t, "postgres://nobody@"+silent.Addr().String()+"/nowhere?sslmode=disable", false), sampleMigrations)
+	base, _ := runAsItIs(t, buildApp(t, testConfig(t, "postgres://nobody@"+silent.Addr().String()+"/nowhere?sslmode=disable", false), sampleMigrations))
 	if took := time.Since(started); took > versionCheckTimeout+3*time.Second {
 		t.Errorf("nerve served after %v, want about %v", took, versionCheckTimeout)
 	}

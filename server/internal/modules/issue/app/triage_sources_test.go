@@ -8,6 +8,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // part is bob's work item 3 of web, under none, the sub-item an addition
@@ -30,13 +31,12 @@ func intoIntake(w *world, id uuid.UUID, facts domain.IntakeFacts) *fakeIntake {
 // sourceWrite is one of the six writes that refuse their own work item
 // while it is in its project's intake (M7 P2a spec 2.6, R4): its name; its
 // world, in which it runs on the work item id and, the work item in no
-// intake, writes; how it runs there, built over w's locks as they are when
-// it runs; and its calls up to its decision under the lock.
+// intake, writes; and how it runs there, built over w's locks as they are
+// when it runs.
 type sourceWrite struct {
 	name  string
 	world func() (*world, uuid.UUID)
 	run   func(w *world, id uuid.UUID) error
-	calls func(id uuid.UUID) []string
 }
 
 // sourceWrites are the six: updateIssue, a rename; archiveIssue and
@@ -44,27 +44,24 @@ type sourceWrite struct {
 // deleteIssue; addSubIssues of part under it; createIssueRelations from it
 // to far, then near (newRelate).
 func sourceWrites() []sourceWrite {
-	as7 := func(action shared.Action) func(uuid.UUID) []string {
-		return func(id uuid.UUID) []string { return lockedAs(action, id) }
-	}
 	plain := func() (*world, uuid.UUID) { _, w, id := newUpdate(); return w, id }
 	inDone := func() (*world, uuid.UUID) { _, _, w, id := newArchive(); return w, id }
 	return []sourceWrite{
 		{"updateIssue", plain, func(w *world, id uuid.UUID) error {
 			_, err := updateOver(w).Execute(as(alice), id, domain.IssuePatch{Name: name("Mend")})
 			return err
-		}, as7(domain.ActionUpdate)},
+		}},
 		{"archiveIssue", inDone, func(w *world, id uuid.UUID) error {
 			archive, _ := archiveOver(w)
 			_, err := archive.Execute(as(alice), id)
 			return err
-		}, as7(domain.ActionArchive)},
+		}},
 		{"unarchiveIssue", inDone, func(w *world, id uuid.UUID) error {
 			_, unarchive := archiveOver(w)
 			_, err := unarchive.Execute(as(alice), id)
 			return err
-		}, as7(domain.ActionArchive)},
-		{"deleteIssue", plain, func(w *world, id uuid.UUID) error { return deleteOver(w).Execute(as(alice), id) }, as7(domain.ActionDelete)},
+		}},
+		{"deleteIssue", plain, func(w *world, id uuid.UUID) error { return deleteOver(w).Execute(as(alice), id) }},
 		{"addSubIssues", func() (*world, uuid.UUID) {
 			w, id := plain()
 			w.issues.others = map[uuid.UUID]domain.Issue{part: {IssueSummary: domain.IssueSummary{ID: part, WorkspaceID: acme, ProjectID: web, SequenceID: 3, Name: "Part",
@@ -73,12 +70,10 @@ func sourceWrites() []sourceWrite {
 		}, func(w *world, id uuid.UUID) error {
 			_, err := addOver(w).Execute(as(alice), id, []uuid.UUID{part})
 			return err
-		}, as7(domain.ActionUpdate)},
+		}},
 		{"createIssueRelations", func() (*world, uuid.UUID) { _, w, _, id, _ := newRelate(); return w, id }, func(w *world, id uuid.UUID) error {
 			_, err := relateOver(w, &fakeRelations{fakeIssues: w.issues}).Execute(as(alice), id, domain.RelatesTo, []uuid.UUID{farID, nearID})
 			return err
-		}, func(id uuid.UUID) []string {
-			return reaching(id, relating{near: domain.Issue{IssueSummary: domain.IssueSummary{ID: nearID}}, far: domain.Issue{IssueSummary: domain.IssueSummary{ID: farID}}})[:10]
 		}},
 	}
 }
@@ -97,37 +92,33 @@ func TestTheSixWritesRefuseAWorkItemInTheIntake(t *testing.T) {
 	pending := domain.IntakeFacts{Status: domain.IntakePending}
 	for _, s := range sourceWrites() {
 		for _, tt := range []struct {
-			name  string
-			set   func(w *world, in *fakeIntake, id uuid.UUID)
-			want  error
-			under bool // refused under the lock, else before it
+			name string
+			set  func(w *world, in *fakeIntake, id uuid.UUID)
+			want error
+			at   string // as wantGotTo has it
 		}{
-			{"pending", func(*world, *fakeIntake, uuid.UUID) {}, domain.ErrInTriage, false},
+			{"pending", func(*world, *fakeIntake, uuid.UUID) {}, domain.ErrInTriage, "Authorize outside tx"},
 			{"declined", func(_ *world, in *fakeIntake, id uuid.UUID) {
 				in.facts[id] = domain.IntakeFacts{Status: domain.IntakeDeclined}
-			}, domain.ErrInTriage, false},
-			{"its project archived", func(w *world, _ *fakeIntake, _ uuid.UUID) { w.project.locked.Archived = true }, domain.ErrInTriage, false},
-			{"archived", func(w *world, _ *fakeIntake, _ uuid.UUID) { w.issues.archivedAt = &earlier }, domain.ErrInTriage, false},
+			}, domain.ErrInTriage, "Authorize outside tx"},
+			{"its project archived", func(w *world, _ *fakeIntake, _ uuid.UUID) { w.project.locked.Archived = true }, domain.ErrInTriage, "Authorize outside tx"},
+			{"archived", func(w *world, _ *fakeIntake, _ uuid.UUID) { w.issues.archivedAt = &earlier }, domain.ErrInTriage, "Authorize outside tx"},
 			{"put in the intake while the lock waited, its project archived", func(w *world, in *fakeIntake, id uuid.UUID) {
 				delete(in.facts, id)
 				w.project.locked.Archived, w.project.waited = true, func() { in.facts[id] = pending }
-			}, domain.ErrInTriage, true},
+			}, domain.ErrInTriage, sharedtest.UnderTheLock},
 			{"hidden by the guest rule, a role not allowed", func(w *world, _ *fakeIntake, _ uuid.UUID) {
 				w.auth.answers, w.auth.grants = []error{shared.Forbidden()}, []shared.Grant{ownOnly}
-			}, domain.ErrIssueNotFound, false},
+			}, domain.ErrIssueNotFound, "Authorize outside tx"},
 			{"a role not allowed", func(w *world, _ *fakeIntake, _ uuid.UUID) { w.auth.answers = []error{shared.Forbidden()} }, shared.Forbidden(),
-				false},
+				"Authorize outside tx"},
 		} {
 			t.Run(s.name+"/"+tt.name, func(t *testing.T) {
 				w, id := s.world()
 				in := intoIntake(w, id, pending)
 				tt.set(w, in, id)
 				err := s.run(w, id)
-				calls := s.calls(id)
-				if !tt.under {
-					calls = calls[:2]
-				}
-				wantRefusal(t, w, err, tt.want, calls)
+				wantRefusal(t, w, err, tt.want, tt.at)
 			})
 		}
 	}

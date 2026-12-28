@@ -7,9 +7,6 @@ import (
 	"testing"
 	"uuid"
 
-	"github.com/open-nerve/NerveProject/server/internal/modules/access"
-	"github.com/open-nerve/NerveProject/server/internal/modules/project"
-	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
@@ -49,10 +46,7 @@ func TestTheAuthorizerSeesNoProjectOfAnotherWorkspace(t *testing.T) {
 	if err := pool.QueryRow(context.Background(), "SELECT id FROM workspaces WHERE slug = 'beta'").Scan(&beta); err != nil {
 		t.Fatal(err)
 	}
-	authorizer := access.New(access.Deps{
-		WorkspaceRoles: workspace.Provide(pool, nil).WorkspaceRoles,
-		ProjectAccess:  accessProjects{projects: project.Provide(pool, nil).ProjectAccess},
-	})
+	authorizer := authorizerOn(pool)
 	actor, read := shared.Actor{UserID: accountID(t, contract, base, alice)}, shared.Action("project.read")
 
 	g, err := authorizer.Authorize(context.Background(), actor, read, shared.Target{WorkspaceID: web.WorkspaceID, ProjectID: web.ID})

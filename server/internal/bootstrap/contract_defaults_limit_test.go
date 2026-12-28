@@ -140,12 +140,9 @@ func (w issueWorld) checkLimit(t *testing.T, row limitDefaultCase, path string) 
 //   - her calls: her writes above, the writer's rows waited for (a traced
 //     write last, awaitCall).
 //
-// The app trims a work item's description versions to twenty as it starts
-// and then daily, so the seeding waits for the start's runs first
-// (waitForStartupRuns); and, last, for the notifications' fan-outs.
+// It waits, last, for the notifications' fan-outs.
 func (w issueWorld) seedPagesPastFifty(t *testing.T) map[string]string {
 	t.Helper()
-	waitForStartupRuns(t, w.pool)
 	alice, web := w.ids["alice"], w.web.String()
 	items := make([]uuid.UUID, pastAPage)
 	for n := range items {

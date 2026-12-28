@@ -68,11 +68,9 @@ func capsAtTwenty(t *testing.T, w recentVisitsWorld, pending uuid.UUID) {
 // workspace: acme's lists neither the deleted project nor its work item;
 // the deleted workspace's answers as a workspace that is none, byte for
 // byte. Released, the job deletes them at the project's deletion's moment,
-// by its deleter. The start-time runs have run first, so none queues on a
-// lock the test holds (P2a review §4).
+// by its deleter.
 func visitsDeletionWindow(t *testing.T, w recentVisitsWorld) {
 	alice := []uuid.UUID{w.ids["alice"]}
-	waitForStartupRuns(t, w.pool)
 	window := func(t *testing.T, slug, name, identifier string, deletion func(project, item uuid.UUID)) {
 		project := createdProject(t, w.contract, w.base, w.tokens["alice"], slug, name, identifier)
 		w.changeProject(t, project, `{"issue_views_view":true}`)

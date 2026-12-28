@@ -4,13 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"testing"
 	"time"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 func (f *invitationsFixture) decline() *app.DeclineWorkspaceInvitation {
@@ -28,11 +28,12 @@ func TestDeclineWorkspaceInvitation(t *testing.T) {
 	}{{frank, frankToAcme}, {bob, invitationTo(bob, beta, shared.RoleAdmin)}} {
 		f := responding(frankToAcme, tt.inv)
 		err := f.decline().Execute(as(tt.user), tt.inv.ID, tokenOf(f.mac, tt.inv.ID))
-		wantCalls := append(respondedCalls(tt.user, tt.inv, "ShareWorkspace"),
+		wantCalls := append(answering(tt.user, tt.inv, "ShareWorkspace"),
 			fmt.Sprintf("DeclineInvitation %s by %s at %s", tt.inv.ID, tt.user.ID, clockNow.Format(time.RFC3339Nano)))
-		if err != nil || !slices.Equal(f.log.calls, wantCalls) || f.tx.calls != 1 {
-			t.Errorf("%s: Execute() = %v, calls = %q in %d transactions; want %q in one", tt.inv.Email, err, f.log.calls, f.tx.calls, wantCalls)
+		if err != nil || f.tx.calls != 1 {
+			t.Errorf("%s: Execute() = %v in %d transactions; want nil in one", tt.inv.Email, err, f.tx.calls)
 		}
+		sharedtest.WantWrites(t, f.log.calls, wantCalls...)
 	}
 }
 
@@ -41,34 +42,32 @@ func TestDeclineWorkspaceInvitation(t *testing.T) {
 // caller it is 401 and nothing is read.
 func TestDeclineWorkspaceInvitationRefusals(t *testing.T) {
 	failure := errors.New("connection reset")
-	cases := append(responseRefusals("ShareWorkspace"), responseFailures(failure, "ShareWorkspace")...)
-	cases = append(cases, responseRefusal{"the write failed", frank, frankToAcme.ID, "",
-		func(f *invitationsFixture) { f.invitations.failing = map[string]error{"DeclineInvitation": failure} }, failure,
-		append(respondedCalls(frank, frankToAcme, "ShareWorkspace"),
-			fmt.Sprintf("DeclineInvitation %s by %s at %s", frankToAcme.ID, frank.ID, clockNow.Format(time.RFC3339Nano)))})
-	for _, tt := range cases {
+	check := func(t *testing.T, tt responseRefusal, steps ...string) {
+		t.Helper()
 		f := responding(frankToAcme)
 		if tt.set != nil {
 			tt.set(f)
 		}
-		token := tt.token
-		if token == "" {
-			token = tokenOf(f.mac, tt.id)
-		}
-		err := f.decline().Execute(as(tt.user), tt.id, token)
+		err := f.decline().Execute(as(tt.user), tt.id, tokenOf(f.mac, tt.id))
 		var se *shared.Error
 		if !errors.Is(err, tt.want) || (tt.want == failure && errors.As(err, &se)) {
-			t.Errorf("%s: Execute() = %v, want %v", tt.name, err, tt.want)
+			t.Errorf("Execute() = %v, want %v", err, tt.want)
 		}
-		wantTx := 1
-		if len(tt.calls) == 1 {
-			wantTx = 0
-		}
-		if !slices.Equal(f.log.calls, tt.calls) || f.tx.calls != wantTx {
-			t.Errorf("%s: calls = %q in %d transactions, want %q in %d", tt.name, f.log.calls, f.tx.calls, tt.calls, wantTx)
-		}
+		lockPath.WantGotTo(t, f.log.calls, steps...)
 	}
+	for _, tt := range append(responseRefusals(), responseFailures(failure)...) {
+		t.Run(tt.name, func(t *testing.T) { check(t, tt, underTheLock...) })
+	}
+	t.Run("the write failed", func(t *testing.T) {
+		check(t, responseRefusal{"", frank, frankToAcme.ID, func(f *invitationsFixture) { f.invitations.failing = map[string]error{"DeclineInvitation": failure} },
+			failure}, append(answering(frank, frankToAcme, "ShareWorkspace"), "DeclineInvitation "+frankToAcme.ID.String())...)
+	})
 	f := responding(frankToAcme)
+	if err := f.decline().Execute(as(frank), frankToAcme.ID, tokenOf(f.mac, carolToAcme.ID)); !errors.Is(err, domain.ErrInvitationNotFound) {
+		t.Errorf("Execute() with another invitation's token = %v, want %v", err, domain.ErrInvitationNotFound)
+	}
+	lockPath.WantGotTo(t, f.log.calls, "Verify")
+	f = responding(frankToAcme)
 	if err := f.decline().Execute(context.Background(), frankToAcme.ID, tokenOf(f.mac, frankToAcme.ID)); !errors.Is(err, shared.Unauthenticated()) ||
 		len(f.log.calls) != 0 {
 		t.Errorf("Execute() without an actor = %v, calls %q; want 401 unauthorized and nothing", err, f.log.calls)

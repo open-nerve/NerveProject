@@ -2,11 +2,8 @@ package bootstrap
 
 import (
 	"context"
-	"io"
 	"log/slog"
 	"net/http"
-	"net/http/httptest"
-	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -15,17 +12,12 @@ import (
 
 	identitypg "github.com/open-nerve/NerveProject/server/internal/modules/identity/adapter/postgres"
 	identityapp "github.com/open-nerve/NerveProject/server/internal/modules/identity/app"
-	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
-	"github.com/open-nerve/NerveProject/server/internal/modules/project"
 	projectapp "github.com/open-nerve/NerveProject/server/internal/modules/project/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
 	workspacepg "github.com/open-nerve/NerveProject/server/internal/modules/workspace/adapter/postgres"
 	workspaceapp "github.com/open-nerve/NerveProject/server/internal/modules/workspace/app"
-	"github.com/open-nerve/NerveProject/server/internal/platform/clock"
-	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
-	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/internal/platform/ratelimit"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
@@ -42,19 +34,6 @@ func (tokenIsAccount) Authenticate(ctx context.Context, token string) (context.C
 	return shared.WithActor(ctx, shared.Actor{UserID: id, SessionID: uuid.NewV7()}), "account:" + token, nil
 }
 
-// moduleRoute is a module as bootstrap wires it, on a pool of the test's,
-// mounted behind an API whose bearer token is an account's id and whose
-// requests end after 3 seconds.
-type moduleRoute struct {
-	router http.Handler
-}
-
-// newRoute mounts the routes register registers so.
-func newRoute(t *testing.T, register func(*httpserver.Router, *httpserver.API)) moduleRoute {
-	t.Helper()
-	return newRouteWithTimeout(t, register, 3*time.Second)
-}
-
 func newRouteWithTimeout(t *testing.T, register func(*httpserver.Router, *httpserver.API), timeout time.Duration) moduleRoute {
 	t.Helper()
 	logger := slog.New(slog.DiscardHandler)
@@ -69,97 +48,11 @@ func newRouteWithTimeout(t *testing.T, register func(*httpserver.Router, *httpse
 	return moduleRoute{router: router}
 }
 
-// newProjectRoute is the project module (project.New) on pool, with auth as
-// its Authorizer, members as its WorkspaceMembers and real event subscribers.
-func newProjectRoute(t *testing.T, pool *pgxpool.Pool, auth shared.Authorizer, members projectapp.WorkspaceMembers) moduleRoute {
-	t.Helper()
-	return newProjectRouteOn(t, pool, postgres.NewTxManager(pool, 2*time.Second), auth, members)
-}
-
 // newProjectRouteOn is newProjectRoute with tx its transactions.
 func newProjectRouteOn(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager, auth shared.Authorizer,
 	members projectapp.WorkspaceMembers) moduleRoute {
 	t.Helper()
 	return newProjectRouteWithPublisher(t, pool, tx, auth, members, projectDeletionPublisher(t, pool))
-}
-
-func newProjectRouteWithPublisher(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager, auth shared.Authorizer, members projectapp.WorkspaceMembers, events shared.EventPublisher) moduleRoute {
-	t.Helper()
-	return newRoute(t, project.New(project.Deps{Caller: imageFixtureCaller{pool: pool}, ImageGate: fixtureProjectImageGate(), ImageBindings: projectFixtureImages{}, Images: projectFixtureImages{}, Events: events, Pool: pool, Tx: tx, Clock: clock.System{}, Authorizer: auth,
-		Workspaces: projectWorkspaces{directory: workspace.Provide(pool, nil).WorkspaceDirectory}, Members: members,
-		Issues: issue.Provide(pool, nil).IssueCascade, ListSettings: issue.Provide(pool, nil).ListSettings}).Register)
-}
-
-// send sends method path as caller, with body when it is not empty, and
-// returns the request and its answer. It touches no test, so another
-// goroutine may send it.
-func (p moduleRoute) send(method, path string, caller uuid.UUID, body string) (*http.Request, *httptest.ResponseRecorder) {
-	return p.sendContext(context.Background(), method, path, caller, body)
-}
-
-func (p moduleRoute) sendContext(ctx context.Context, method, path string, caller uuid.UUID, body string) (*http.Request, *httptest.ResponseRecorder) {
-	var b io.Reader
-	if body != "" {
-		b = strings.NewReader(body)
-	}
-	req := httptest.NewRequestWithContext(ctx, method, path, b)
-	req.Header.Set("Authorization", "Bearer "+caller.String())
-	if body != "" {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	rec := httptest.NewRecorder()
-	p.router.ServeHTTP(rec, req)
-	return req, rec
-}
-
-// answerWithin sends method path as caller, with body when it is not empty,
-// checks the answer against contract and that it is want, and returns its
-// body. A route on a pool of one connection answers within 5 seconds, or a
-// statement waits for a second connection without the request's deadline:
-// the test fails.
-func (p moduleRoute) answerWithin(t *testing.T, contract *apitest.Contract, method, path string, caller uuid.UUID, body string, want int) string {
-	t.Helper()
-	type answer struct {
-		req *http.Request
-		rec *httptest.ResponseRecorder
-	}
-	done := make(chan answer, 1)
-	go func() {
-		req, rec := p.send(method, path, caller, body)
-		done <- answer{req, rec}
-	}()
-	var a answer
-	select {
-	case a = <-done:
-	case <-time.After(5 * time.Second):
-		t.Fatalf("%s %s did not answer within 5s: a statement waits for the pool's one connection without the request's deadline", method, path)
-	}
-	contract.CheckResponse(t, a.req, a.rec.Result())
-	if a.rec.Code != want {
-		t.Fatalf("%s %s = %d %s, want %d", method, path, a.rec.Code, a.rec.Body, want)
-	}
-	return a.rec.Body.String()
-}
-
-// poolOfOne is a pool of one connection to url's database. A statement on a
-// context without a deadline would wait for its connection for ever, and so
-// would closing the pool: the closing has a deadline of its own.
-func poolOfOne(t *testing.T, url string) *pgxpool.Pool {
-	t.Helper()
-	one, err := postgres.NewPool(context.Background(), config.DatabaseConfig{URL: url, MaxConns: 1})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		closed := make(chan struct{})
-		go func() { one.Close(); close(closed) }()
-		select {
-		case <-closed:
-		case <-time.After(5 * time.Second):
-			t.Error("the pool of one connection did not close within 5s: a transaction still holds its connection")
-		}
-	})
-	return one
 }
 
 // Each write on a project runs every statement on its transaction's

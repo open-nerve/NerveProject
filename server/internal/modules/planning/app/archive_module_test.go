@@ -11,6 +11,7 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // moduleArchives is the lock world with its module store for an archive: what SetModuleArchived stored; and its
@@ -64,11 +65,7 @@ func TestArchiveModule(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", status, err)
 		}
-		want := []string{"GetModule outside tx", "Facts outside tx", "Authorize module.write outside tx", "Enter 1 outside tx", "Begin", "Lock",
-			"GetModule", "Authorize module.write", "Now", "SetModuleArchived true", "Publish planning.module_archived", "End", "Leave"}
-		if !slices.Equal(w.calls, want) {
-			t.Fatalf("%s: calls\n%q\nwant\n%q", status, w.calls, want)
-		}
+		sharedtest.WantWrites(t, w.calls, decided(domain.ActionModuleWrite, "Now", "SetModuleArchived true", "Publish planning.module_archived")...)
 		stored := w.modules[lockModule]
 		stored.ArchivedAt, stored.UpdatedAt, stored.UpdatedByID = &w.now, w.now, &lockEditor
 		if len(w.stored) != 1 || !reflect.DeepEqual(w.stored[0], stored) || !reflect.DeepEqual(got, stored) {

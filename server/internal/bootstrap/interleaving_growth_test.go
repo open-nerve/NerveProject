@@ -2,7 +2,6 @@ package bootstrap
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -10,19 +9,11 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
-
-	"github.com/open-nerve/NerveProject/server/internal/modules/access"
-	identitypg "github.com/open-nerve/NerveProject/server/internal/modules/identity/adapter/postgres"
-	identityapp "github.com/open-nerve/NerveProject/server/internal/modules/identity/app"
-	"github.com/open-nerve/NerveProject/server/internal/modules/project"
 	projectpg "github.com/open-nerve/NerveProject/server/internal/modules/project/adapter/postgres"
 	projectapp "github.com/open-nerve/NerveProject/server/internal/modules/project/app"
 	projectdomain "github.com/open-nerve/NerveProject/server/internal/modules/project/domain"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
 	workspacepg "github.com/open-nerve/NerveProject/server/internal/modules/workspace/adapter/postgres"
-	workspaceapp "github.com/open-nerve/NerveProject/server/internal/modules/workspace/app"
 	workspacedomain "github.com/open-nerve/NerveProject/server/internal/modules/workspace/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
@@ -39,83 +30,6 @@ import (
 // the database, and the table is the one design 3.6 says the second side
 // meets first. Every wait has a deadline.
 
-// growthRace is a database with acme, whose admin is alice and whose
-// member is bob, each membership its member's own, as the workspace's
-// creation and an acceptance make them, and alice's public project Web, of
-// which bob has an ended membership as a member when ended is set: alice's
-// removal of him ended it, through the project store's statement
-// (EndMember).
-type growthRace struct {
-	race
-	bob, bobIn, web uuid.UUID
-}
-
-func newGrowthRace(t *testing.T, ended bool) growthRace {
-	t.Helper()
-	r := growthRace{race: newRace(t), bob: uuid.NewV7(), bobIn: uuid.NewV7(), web: uuid.NewV7()}
-	ctx, now := context.Background(), time.Now()
-	users := identitypg.New(r.pool)
-	if err := users.CreateUser(ctx, identityapp.NewUser{ID: r.bob, Email: "bob@example.com", PasswordHash: "x", DisplayName: "bob", Now: now}); err != nil {
-		t.Fatal(err)
-	}
-	if err := users.CreateDefaultProfile(ctx, uuid.NewV7(), r.bob, now); err != nil {
-		t.Fatal(err)
-	}
-	workspaces := workspacepg.New(r.pool)
-	w, err := workspaces.CreateWorkspace(ctx, workspaceapp.WorkspaceRow{ID: uuid.NewV7(), Name: "Acme", Slug: "acme", Timezone: "UTC",
-		CreatedBy: r.alice, Now: now})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for id, m := range map[uuid.UUID]struct {
-		user uuid.UUID
-		role shared.Role
-	}{uuid.NewV7(): {r.alice, shared.RoleAdmin}, r.bobIn: {r.bob, shared.RoleMember}} {
-		if err := workspaces.CreateMember(ctx, workspaceapp.MemberRow{ID: id, WorkspaceID: w.ID, MemberID: m.user, Role: m.role, CreatedBy: m.user,
-			Now: now}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	projects := projectpg.New(r.pool)
-	if err := projects.CreateProject(ctx, projectapp.ProjectRow{ID: r.web, WorkspaceID: w.ID, Name: "Web", Identifier: "WEB",
-		Network: projectdomain.NetworkPublic, Timezone: "UTC", CreatedBy: r.alice, Now: now}); err != nil {
-		t.Fatal(err)
-	}
-	members := []uuid.UUID{r.alice}
-	if ended {
-		members = append(members, r.bob)
-	}
-	for _, user := range members {
-		if err := projects.CreateMember(ctx, projectapp.MemberRow{ID: uuid.NewV7(), WorkspaceID: w.ID, ProjectID: r.web, MemberID: user,
-			Role: map[uuid.UUID]shared.Role{r.alice: shared.RoleAdmin, r.bob: shared.RoleMember}[user], CreatedBy: r.alice, Now: now}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if ended {
-		if err := projects.EndMember(ctx, r.web, r.bob, r.alice, now); err != nil {
-			t.Fatalf("ending bob's membership of Web: %v", err)
-		}
-	}
-	return r
-}
-
-// authorizer is access's Authorizer as bootstrap wires it, on r's pool.
-func (r growthRace) authorizer() shared.Authorizer {
-	return authorizerOn(r.pool)
-}
-
-// authorizerOn is access's Authorizer as bootstrap wires it, on pool.
-func authorizerOn(pool *pgxpool.Pool) shared.Authorizer {
-	return access.New(access.Deps{WorkspaceRoles: workspace.Provide(pool, nil).WorkspaceRoles,
-		ProjectAccess: accessProjects{projects: project.Provide(pool, nil).ProjectAccess}})
-}
-
-// cascadeOn is project's cascade as bootstrap wires it, on pool, over
-// issue's (M4 design 6.6).
-func cascadeOn(pool *pgxpool.Pool) project.Cascade {
-	return project.NewCascade(project.CascadeDeps{Pool: pool})
-}
-
 // gatedShares is workspace's WorkspaceMembers; with a gate, the growth
 // waits at it once its workspace and its targets' memberships of it are
 // held FOR SHARE, before it locks the project (M3 design 3.6 conventions 2
@@ -131,61 +45,6 @@ func (m gatedShares) ShareMembers(ctx context.Context, workspaceID uuid.UUID, us
 		return roles, err
 	}
 	return roles, m.gate.wait(ctx)
-}
-
-// growth is bob's joining Web, or alice's adding him to it as a member,
-// through the project module as bootstrap wires it, its WorkspaceMembers
-// gated by g when g is not nil: a function that sends the request and
-// answers it with its answer, which another goroutine may call.
-func (r growthRace) growth(t *testing.T, add bool, g *gate) func() (*http.Request, *httptest.ResponseRecorder) {
-	t.Helper()
-	route := newProjectRoute(t, r.pool, r.authorizer(), gatedShares{workspace.Provide(r.pool, nil).WorkspaceMembers, g})
-	web := "/api/v0/projects/" + r.web.String()
-	if add {
-		return func() (*http.Request, *httptest.ResponseRecorder) {
-			return route.send(http.MethodPost, web+"/members", r.alice, `{"members":[{"member_id":"`+r.bob.String()+`","role":15}]}`)
-		}
-	}
-	return func() (*http.Request, *httptest.ResponseRecorder) {
-		return route.send(http.MethodPost, web+"/join", r.bob, "")
-	}
-}
-
-// join makes bob Web's member: his joining it, through the project module.
-func (r growthRace) join(t *testing.T) {
-	t.Helper()
-	if _, rec := r.growth(t, false, nil)(); rec.Code != http.StatusOK {
-		t.Fatalf("bob's joining Web = %d %s", rec.Code, rec.Body)
-	}
-}
-
-// demote is alice's change of bob's role in acme to guest, over members
-// and cascade (changeRole).
-func (r growthRace) demote(ctx context.Context, members workspaceapp.MemberUpdater, cascade workspaceapp.ProjectCascade) error {
-	return changeRole(ctx, r.pool, r.alice, r.bobIn, shared.RoleGuest, members, cascade)
-}
-
-// standing is bob's role in acme, "ended" when his membership is, then his
-// membership of Web: its role, "ended" when it is, "deleted" when Web is;
-// "none" when he has none.
-func (r growthRace) standing(t *testing.T) string {
-	t.Helper()
-	var s string
-	if err := r.pool.QueryRow(pgtest.Soon(t), `SELECT (SELECT role || CASE WHEN is_active THEN '' ELSE ' ended' END
-		FROM workspace_members WHERE id = $1) || ', Web ' ||
-		coalesce((SELECT role || CASE WHEN is_active THEN '' ELSE ' ended' END || CASE WHEN deleted_at IS NULL THEN '' ELSE ' deleted' END
-		          FROM project_members WHERE project_id = $2 AND member_id = $3), 'none')`, r.bobIn, r.web, r.bob).Scan(&s); err != nil {
-		t.Fatal(err)
-	}
-	return s
-}
-
-// webFree reports whether no transaction holds Web's row: a FOR UPDATE
-// NOWAIT of it answers lock_not_available (55P03) at once while one does.
-// Its wait for a connection of the pool ends soon.
-func (r growthRace) webFree(t *testing.T) bool {
-	t.Helper()
-	return !pgtest.RowWaits(t, r.pool, "projects", r.web, "FOR UPDATE")
 }
 
 // demotedHolding stops a role change after its write of the membership,
@@ -291,16 +150,6 @@ func TestADemotionAndTheProjectSidesGrowthSerialize(t *testing.T) {
 			}
 		}
 	}
-}
-
-// membershipTimes are bob's membership of Web's created_at and updated_at.
-func (r growthRace) membershipTimes(t *testing.T) (made, written time.Time) {
-	t.Helper()
-	if err := r.pool.QueryRow(pgtest.Soon(t), "SELECT created_at, updated_at FROM project_members WHERE project_id = $1 AND member_id = $2",
-		r.web, r.bob).Scan(&made, &written); err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		t.Fatal(err)
-	}
-	return made, written
 }
 
 // refusedAsAGuest reports whether rec is the growth's refusal of bob as

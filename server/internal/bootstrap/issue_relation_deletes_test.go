@@ -6,42 +6,7 @@ import (
 	"testing"
 	"time"
 	"uuid"
-
-	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 )
-
-// relationPath is the path of the relation id.
-func relationPath(id uuid.UUID) string {
-	return "/api/v0/issue-relations/" + id.String()
-}
-
-// relationDeletion is how the relation id stands (rowDeletion).
-func (w issueWorld) relationDeletion(t *testing.T, id uuid.UUID, at time.Time) string {
-	t.Helper()
-	return w.rowDeletion(t, "issue_relations", id, at)
-}
-
-// rowDeletion is how the row id of table stands: "undeleted", or "deleted
-// by <account> at the moment" when it was deleted and written last at at,
-// else "... at another moment", an account by its name in the world.
-func (w issueWorld) rowDeletion(t *testing.T, table string, id uuid.UUID, at time.Time) string {
-	t.Helper()
-	var deleted *time.Time
-	var by uuid.UUID
-	var written time.Time
-	if err := w.pool.QueryRow(pgtest.Soon(t), "SELECT deleted_at, updated_by_id, updated_at FROM "+table+" WHERE id = $1", id).Scan(
-		&deleted, &by, &written); err != nil {
-		t.Fatal(err)
-	}
-	if deleted == nil {
-		return "undeleted"
-	}
-	when := "at the moment"
-	if !deleted.Equal(at) || !written.Equal(at) {
-		when = "at another moment"
-	}
-	return "deleted by " + w.names()[by] + " " + when
-}
 
 // A relation is deleted from either of its work items, as bootstrap wires
 // it (M4 design 3.5, 3.7, 3.10, 3.13). alice makes Ops, of acme, of which

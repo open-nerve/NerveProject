@@ -24,7 +24,6 @@ func TestContentAssetRetention(t *testing.T) {
 		w := rw.issueWorld
 		// Join the initial cleanup before introducing the explicit age fixture;
 		// the configured hourly sweep must not expire it before publication.
-		waitForCompletedKinds(t, w.pool, map[string]int{"issue.trim_description_versions": 1, "asset.cleanup": 1, "cleanup.purge_deleted": 1}, &lockedBuffer{})
 		d := createDraftHTTP(t, w, "alice", fmt.Sprintf(`{"project_id":%q,"payload":{"name":"Published history"}}`, w.web))
 		history := draftAsset(t, w, d.ID, true)
 		ordinary := draftAsset(t, w, d.ID, false)

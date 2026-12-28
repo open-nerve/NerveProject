@@ -28,16 +28,15 @@ func TestListingTheViews(t *testing.T) {
 		name  string
 		route creating
 		world func(*world)
-		calls []string
+		own   string // its one read, once decided
 	}{
-		{"a project's", onWeb, nil, []string{"begin read", "facts web", "authorize alice view.read acme/web", "project views web owned any", "end read"}},
+		{"a project's", onWeb, nil, "project views web owned any"},
 		{"a project's, own only", onWeb, func(w *world) {
 			w.decide = func(shared.Action, shared.Target, bool) (shared.Grant, error) { return ownOnly, nil }
-		}, []string{"begin read", "facts web", "authorize alice view.read acme/web", "project views web owned alice", "end read"}},
+		}, "project views web owned alice"},
 		{"a project's, views off", onWeb, func(w *world) { w.projects[web] = app.ProjectFacts{WorkspaceID: acme} },
-			[]string{"begin read", "facts web", "authorize alice view.read acme/web", "project views web owned any", "end read"}},
-		{"a workspace's", onAcme, nil, []string{"begin read", "slug acme", "authorize alice workspace_view.read acme/-",
-			"workspace views acme owned any", "end read"}},
+			"project views web owned any"},
+		{"a workspace's", onAcme, nil, "workspace views acme owned any"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			w := newWorld()
@@ -49,7 +48,11 @@ func TestListingTheViews(t *testing.T) {
 			if err != nil || !reflect.DeepEqual(got, w.listed) {
 				t.Errorf("list = %+v, %v; want the store's, in its order", got, err)
 			}
-			wantCalls(t, w, tt.calls...)
+			if tt.route.kind == "project" {
+				wantRead(t, w, "view.read", "acme/web", tt.own)
+			} else {
+				wantRead(t, w, "workspace_view.read", "acme/-", tt.own)
+			}
 		})
 	}
 }

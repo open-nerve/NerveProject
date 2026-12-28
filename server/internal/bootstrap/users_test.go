@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"uuid"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -119,13 +120,10 @@ func TestUsersCommands(t *testing.T) {
 	// An account registered with a Unicode domain before rule P cannot sign in
 	// any more; set-email finds it by its address as stored and moves it to the
 	// xn-- form (M8 P5 spec §2.6 item 7).
-	var legacy string
-	if err := pool.QueryRow(context.Background(), `INSERT INTO users (id, email, password, display_name)
-		VALUES (uuidv7(), 'ab@bücher.de', 'x', 'ab') RETURNING id`).Scan(&legacy); err != nil {
-		t.Fatal(err)
-	}
+	legacy := uuid.NewV7()
+	insertUser(t, pool, legacy, "ab", columns{"email": "ab@bücher.de"})
 	out, _, err = runUsers(t, url, SetEmail("ab@bücher.de", "ab@xn--bcher-kva.de"))
-	if got := stateOf(t, pool, legacy); err != nil || out != "email changed from ab@bücher.de to ab@xn--bcher-kva.de: revoked 0 sessions\n" ||
+	if got := stateOf(t, pool, legacy.String()); err != nil || out != "email changed from ab@bücher.de to ab@xn--bcher-kva.de: revoked 0 sessions\n" ||
 		got.email != "ab@xn--bcher-kva.de" {
 		t.Errorf("set-email from a Unicode domain = %q, %v leaving %+v; want it moved to the xn-- form", out, err, got)
 	}

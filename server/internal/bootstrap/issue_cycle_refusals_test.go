@@ -6,54 +6,7 @@ import (
 	"testing"
 	"time"
 	"uuid"
-
-	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 )
-
-// cycleWritten is what a refused write must leave as it was: the number of
-// work items, of their cycle and module rows and of their activity rows,
-// and the last change of each work item.
-func (w issueWorld) cycleWritten(t *testing.T) string {
-	t.Helper()
-	var written string
-	if err := w.pool.QueryRow(pgtest.Soon(t), `SELECT concat_ws(' ', (SELECT count(*) FROM issues), (SELECT count(*) FROM cycle_issues),
-		(SELECT count(*) FROM module_issues), (SELECT count(*) FROM issue_activities),
-		(SELECT string_agg(updated_at::text, ',' ORDER BY id) FROM issues))`).Scan(&written); err != nil {
-		t.Fatal(err)
-	}
-	return written
-}
-
-// refusedJoin has the account name send method path with body, checks it
-// is refused with status and the refusal (refusalOf: the code, then each
-// field's), and that nothing was written.
-func (w issueWorld) refusedJoin(t *testing.T, name, method, path, body string, status int, want string) {
-	t.Helper()
-	before := w.cycleWritten(t)
-	if got := refusalOf(t, []byte(w.send(t, name, method, path, body, status)), false); got != want {
-		t.Errorf("%s %s %s as %s = %s, want %s", method, path, body, name, got, want)
-	}
-	if after := w.cycleWritten(t); after != before {
-		t.Errorf("%s %s %s as %s wrote: %s, was %s", method, path, body, name, after, before)
-	}
-}
-
-// refusedShape is refusedJoin of a body the contract does not take, sent
-// without checking it against the contract: refused as bad_request, with
-// the refusal want, writing nothing.
-func (w issueWorld) refusedShape(t *testing.T, name, method, path, body, want string) {
-	t.Helper()
-	before := w.cycleWritten(t)
-	req := newRequest(t, method, w.base+path, w.tokens[name], []byte(body))
-	res, answer := send(t, req)
-	w.contract.CheckResponse(t, req, res)
-	if got := refusalOf(t, answer, false); res.StatusCode != http.StatusBadRequest || got != want {
-		t.Errorf("%s %s %s as %s = %d %s, want 400 %s", method, path, body, name, res.StatusCode, got, want)
-	}
-	if after := w.cycleWritten(t); after != before {
-		t.Errorf("%s %s %s as %s wrote: %s, was %s", method, path, body, name, after, before)
-	}
-}
 
 // The app refuses a work item's cycle as spec R2 orders it, on a creation
 // and a change alike, writing nothing: a cycle ended on Shanghai's day,

@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -53,20 +52,6 @@ func marksWebDefault(name string) racingWrite {
 	}, "")
 }
 
-// serializeAtStatement is serialize, the second write's wait for the
-// first's row of projects pinned to the second's own statement, the sqlc
-// query named statement: LockProjects for a write on the work-item
-// side, LockProject for one on the project or its states.
-func (w issueWorld) serializeAtStatement(t *testing.T, statement string, first, second racingWrite, a, b *exchange) {
-	t.Helper()
-	w.serializeAtObserved(t, "projects", first, second, a, b, func(_, waiter *requestProbe) {
-		sample, waiting := readRequestLock(t, pgtest.Soon(t), w.pool, waiter)
-		if f := strings.Fields(sample.query); !waiting || len(f) < 3 || f[0] != "--" || f[1] != "name:" || f[2] != statement {
-			t.Fatalf("the second write waits (%v) running %q; want it waiting at %s", waiting, sample.query, statement)
-		}
-	})
-}
-
 // pastItsPrecheck sends write with its transaction held once begun: after
 // the write's precheck and its place in the write gate, before its first
 // lock (requestProbe.before). It runs meanwhile, then lets the write go on,
@@ -88,22 +73,6 @@ func (w issueWorld) pastItsPrecheck(t *testing.T, write racingWrite, meanwhile f
 	requestOpen(g)
 	collect()
 	return e
-}
-
-// triageTrail is what triages left of the work item item: its intake row's
-// status and its state's name, then its activities of the intake and of
-// the state, deleted ones too, each with the account it names as its
-// actor, the intake's first.
-func (w issueWorld) triageTrail(t *testing.T, item uuid.UUID) string {
-	t.Helper()
-	var trail string
-	if err := w.pool.QueryRow(pgtest.Soon(t), `SELECT ii.status || ' in ' || s.name || coalesce((
-			SELECT string_agg(format('; %s: %s → %s by %s', a.field, a.old_value, a.new_value, split_part(u.email, '@', 1)), '' ORDER BY a.field, a.id)
-			FROM issue_activities a JOIN users u ON u.id = a.actor_id WHERE a.issue_id = i.id AND a.field IN ('intake', 'state')), '')
-		FROM issues i JOIN intake_issues ii ON ii.issue_id = i.id JOIN states s ON s.id = i.state_id WHERE i.id = $1`, item).Scan(&trail); err != nil {
-		t.Fatal(err)
-	}
-	return trail
 }
 
 // updatesOf counts the issue.updated events of the work item item that

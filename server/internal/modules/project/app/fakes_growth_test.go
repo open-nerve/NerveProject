@@ -77,7 +77,7 @@ func newGrowth() *writeFixture {
 	return f
 }
 
-// grown are the calls of one account's growth, by by: his membership,
+// grown are the steps of one account's growth, by by: his membership,
 // restored when ended is set, or made; his display settings at sortOrder.
 func grown(user uuid.UUID, ended *app.Membership, role shared.Role, sortOrder float64, by uuid.UUID) []string {
 	write := fmt.Sprintf("CreateMember %s in %s/%s as %d by %s at %s", user, acme.ID, webID, role, by, clockNow.Format(timeFormat))

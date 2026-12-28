@@ -11,16 +11,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 )
 
-// pinged is the delivery id of the test delivery of the webhook hook the account name asks for: 202.
-func (w issueWorld) pinged(t *testing.T, name string, hook uuid.UUID) uuid.UUID {
-	t.Helper()
-	var accepted struct {
-		DeliveryID uuid.UUID `json:"delivery_id"`
-	}
-	decodeAnswer(t, w.send(t, name, http.MethodPost, hookPath(hook)+"/ping", "", http.StatusAccepted), &accepted)
-	return accepted.DeliveryID
-}
-
 // A test delivery (M8 design 3.7, M8 P2c spec §2.11, §2.12, R13; T11's ruling: it counts nothing, a success neither;
 // M8 P2d spec R10: the head of its webhook's chain, which it starts) of alice's webhook of acme, one failure in a row on
 // it:

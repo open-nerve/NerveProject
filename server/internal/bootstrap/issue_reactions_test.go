@@ -20,7 +20,6 @@ type answeredReaction struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
-func reactionsOf(id uuid.UUID) string { return "/api/v0/issues/" + id.String() + "/reactions" }
 func reactionSnapshot(t *testing.T, w issueWorld, id uuid.UUID, table string) string {
 	t.Helper()
 	var s string
@@ -122,13 +121,6 @@ func TestIssueReactionsListOrdersAndFilters(t *testing.T) {
 	if !slices.Equal(got, ids[:2]) {
 		t.Fatal(got, ids[:2])
 	}
-}
-
-func (w issueWorld) newReactionPath(t *testing.T) string {
-	t.Helper()
-	id := w.newWorkItem(t)
-	w.send(t, "alice", http.MethodPost, reactionsOf(id), `{"reaction":"128077"}`, http.StatusCreated)
-	return reactionsOf(id) + "/128077"
 }
 
 // An emoji is one reaction however its code is written: with the variation

@@ -35,12 +35,8 @@ func newLogWorld(t *testing.T) logWorld {
 	pool := openPool(t, pgtest.NewDatabase(t))
 	w := logWorld{pool: pool, owner: uuid.NewV7(), workspace: uuid.NewV7(), now: time.Now().UTC().Truncate(time.Microsecond).Add(10 * 24 * time.Hour),
 		ports: webhook.Provide(pool, webhook.Scheduling{})}
-	if _, err := pool.Exec(pgtest.Soon(t), "INSERT INTO users (id, email, password, display_name) VALUES ($1, 'logs@example.com', 'x', 'Logs')", w.owner); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := pool.Exec(pgtest.Soon(t), "INSERT INTO workspaces (id, name, slug) VALUES ($1, 'Logs', 'logs')", w.workspace); err != nil {
-		t.Fatal(err)
-	}
+	insertUser(t, pool, w.owner, "Logs")
+	insertWorkspace(t, pool, w.workspace, "Logs")
 	return w
 }
 

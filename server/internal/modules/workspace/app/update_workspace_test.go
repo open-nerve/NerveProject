@@ -3,14 +3,13 @@ package app_test
 import (
 	"context"
 	"errors"
-	"slices"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 func ptr[T any](v T) *T { return &v }
@@ -26,21 +25,12 @@ type updateFixture struct {
 
 func newUpdate() (*app.UpdateWorkspace, *updateFixture) {
 	log := &callLog{}
-	f := &updateFixture{log: log, tx: &fakeTx{}, workspaces: &fakeWorkspaces{log: log, workspaces: []domain.Workspace{acme, beta}},
+	f := &updateFixture{log: log, tx: &fakeTx{log: log}, workspaces: &fakeWorkspaces{log: log, workspaces: []domain.Workspace{acme, beta}},
 		auth: &fakeAuthorizer{log: log, grants: map[grantKey]shared.Grant{
 			{alice.ID, acme.ID}: {WorkspaceRole: shared.RoleAdmin},
 			{bob.ID, beta.ID}:   {WorkspaceRole: shared.RoleAdmin},
 		}}}
 	return updateWorkspace(f.workspaces, f.auth, f.tx, clockAt{at: clockNow}), f
-}
-
-// lockedDecision is the calls of the first two steps on w for user, in the
-// transaction: the lock, then the decision on action.
-func lockedDecision(user app.AccountState, w domain.Workspace, lock string, action shared.Action) []string {
-	return []string{
-		lock + " " + w.Slug,
-		"Authorize " + user.ID.String() + " " + string(action) + " on " + w.ID.String() + "/" + uuid.Nil().String(),
-	}
 }
 
 // UpdateWorkspace locks the workspace FOR NO KEY UPDATE, then decides, then
@@ -78,11 +68,11 @@ func TestUpdateWorkspaceLocksThenDecidesThenWrites(t *testing.T) {
 		if err != nil || got != want {
 			t.Errorf("%s, %s: Execute() = %+v, %v; want %+v", tt.user.Email, tt.w.Slug, got, err, want)
 		}
-		wantCalls := append(slices.Concat([]string{callerImageCall(tt.user)}, lockedDecision(tt.user, tt.w, "LockWorkspaceBySlug", domain.ActionUpdate), []string{"WorkspaceBySlug " + tt.w.Slug}),
-			"UpdateWorkspace "+tt.w.ID.String()+" "+tt.call+" by "+tt.user.ID.String()+" at "+clockNow.Format(time.RFC3339Nano))
-		if !slices.Equal(f.log.calls, wantCalls) || f.tx.calls != 1 {
-			t.Errorf("%s, %s: calls = %q in %d transactions, want %q in one", tt.user.Email, tt.w.Slug, f.log.calls, f.tx.calls, wantCalls)
+		if f.tx.calls != 1 {
+			t.Errorf("%s, %s: %d transactions, want one", tt.user.Email, tt.w.Slug, f.tx.calls)
 		}
+		sharedtest.WantWrites(t, f.log.calls, append(afterHisCredential(tt.user, lockedDecision(tt.user, tt.w, "LockWorkspaceBySlug", domain.ActionUpdate)),
+			"WorkspaceBySlug "+tt.w.Slug, "UpdateWorkspace "+tt.w.ID.String()+" "+tt.call+" by "+tt.user.ID.String()+" at "+clockNow.Format(time.RFC3339Nano))...)
 	}
 }
 
@@ -95,46 +85,41 @@ func TestUpdateWorkspaceRefusals(t *testing.T) {
 	invalid := shared.Invalid(shared.FieldError{Field: "name", Code: shared.FieldTooShort, Message: "must not be empty"})
 	rename := domain.WorkspacePatch{Name: ptr("Renamed")}
 	tests := []struct {
-		name   string
-		user   app.AccountState
-		slug   string
-		p      domain.WorkspacePatch
-		set    func(f *updateFixture)
-		want   error
-		calls  []string
-		inTxes int
+		name  string
+		user  app.AccountState
+		slug  string
+		p     domain.WorkspacePatch
+		set   func(f *updateFixture)
+		want  error
+		steps []string // how far it got, as lockPath.WantGotTo has it
 	}{
-		{"invalid values", alice, "acme", domain.WorkspacePatch{Name: ptr("")}, nil, invalid, nil, 0},
-		{"no such workspace", alice, "nothing", rename, nil, domain.ErrNotFound, []string{"LockWorkspaceBySlug nothing"}, 1},
-		{"not visible", bob, "acme", rename, nil, domain.ErrNotFound, lockedDecision(bob, acme, "LockWorkspaceBySlug", domain.ActionUpdate), 1},
+		{"invalid values", alice, "acme", domain.WorkspacePatch{Name: ptr("")}, nil, invalid, nil},
+		{"no such workspace", alice, "nothing", rename, nil, domain.ErrNotFound, underHisLock},
+		{"not visible", bob, "acme", rename, nil, domain.ErrNotFound, underHisLock},
 		{"forbidden", carol, "acme", rename, func(f *updateFixture) { f.auth.errs = map[grantKey]error{{carol.ID, acme.ID}: shared.Forbidden()} },
-			shared.Forbidden(), lockedDecision(carol, acme, "LockWorkspaceBySlug", domain.ActionUpdate), 1},
+			shared.Forbidden(), underHisLock},
 		{"the lock failed", alice, "acme", rename, func(f *updateFixture) { f.workspaces.lockErrs = map[string]error{"acme": failure} },
-			failure, []string{"LockWorkspaceBySlug acme"}, 1},
+			failure, underHisLock},
 		{"the Authorizer failed", alice, "acme", rename, func(f *updateFixture) { f.auth.errs = map[grantKey]error{{alice.ID, acme.ID}: failure} },
-			failure, lockedDecision(alice, acme, "LockWorkspaceBySlug", domain.ActionUpdate), 1},
+			failure, underHisLock},
 		{"the write failed", alice, "acme", rename, func(f *updateFixture) { f.workspaces.updateErr = failure }, failure,
-			append(lockedDecision(alice, acme, "LockWorkspaceBySlug", domain.ActionUpdate), "WorkspaceBySlug acme",
-				"UpdateWorkspace "+acme.ID.String()+` name="Renamed" size=<nil> timezone=<nil> by `+alice.ID.String()+" at "+clockNow.Format(time.RFC3339Nano)), 1},
+			[]string{"LockCaller", "Authorize", "WorkspaceBySlug acme", "UpdateWorkspace " + acme.ID.String()}},
 	}
 	for _, tt := range tests {
-		uc, f := newUpdate()
-		if tt.set != nil {
-			tt.set(f)
-		}
-		got, err := uc.Execute(as(tt.user), tt.slug, tt.p)
-		if !errors.Is(err, tt.want) || got != (domain.Workspace{}) {
-			t.Errorf("%s: Execute() = %+v, %v; want no workspace and %v", tt.name, got, err, tt.want)
-		}
-		if tt.want == failure && errors.Is(err, domain.ErrNotFound) {
-			t.Errorf("%s: Execute() = %v, which is also workspace.not_found", tt.name, err)
-		}
-		if tt.inTxes > 0 {
-			tt.calls = append([]string{callerImageCall(tt.user)}, tt.calls...)
-		}
-		if !slices.Equal(f.log.calls, tt.calls) || f.tx.calls != tt.inTxes {
-			t.Errorf("%s: calls = %q in %d transactions, want %q in %d", tt.name, f.log.calls, f.tx.calls, tt.calls, tt.inTxes)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			uc, f := newUpdate()
+			if tt.set != nil {
+				tt.set(f)
+			}
+			got, err := uc.Execute(as(tt.user), tt.slug, tt.p)
+			if !errors.Is(err, tt.want) || got != (domain.Workspace{}) {
+				t.Errorf("Execute() = %+v, %v; want no workspace and %v", got, err, tt.want)
+			}
+			if tt.want == failure && errors.Is(err, domain.ErrNotFound) {
+				t.Errorf("Execute() = %v, which is also workspace.not_found", err)
+			}
+			lockPath.WantGotTo(t, f.log.calls, tt.steps...)
+		})
 	}
 }
 

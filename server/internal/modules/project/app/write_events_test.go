@@ -13,6 +13,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // projectWritten is what a write of a project over the fakes did: its answer, the calls it made, what it published,
@@ -42,13 +43,13 @@ func TestProjectWritesPublish(t *testing.T) {
 	for _, tt := range []struct {
 		name, kind string
 		by         uuid.UUID
-		before     []string // the prefixes of the calls just before the publication
-		after      string   // the prefix of the call just after it
+		before     []string // the steps the publication comes after
+		after      string   // the one that comes after it
 		left       []string // the calls after it when it fails: the gate's, outside the transaction
 		changes    []shared.Change
 		write      func(refusal error) projectWritten
 	}{
-		{"a creation", "project.created", alice, []string{"CreateStates "}, "GetProject ", nil, nil, func(refusal error) projectWritten {
+		{"a creation", "project.created", alice, []string{"CreateStates"}, "GetProject", nil, nil, func(refusal error) projectWritten {
 			_, f := newCreate()
 			clock := &tickingClock{at: now, log: f.log}
 			f.events.err = refusal
@@ -60,7 +61,7 @@ func TestProjectWritesPublish(t *testing.T) {
 			}
 			return projectWritten{err, f.log.calls, f.events.events, f.projects.project.ID, f.projects.project.Now}
 		}},
-		{"a change", "project.updated", bob, []string{"UpdateProject ", "GetProject "}, "Leave ", []string{fmt.Sprintf("Leave [%s]", webID)},
+		{"a change", "project.updated", bob, []string{"UpdateProject", "GetProject"}, "Leave", []string{fmt.Sprintf("Leave [%s]", webID)},
 			[]shared.Change{{Field: "name", Old: ptr(""), New: ptr("Site")}, {Field: "project_lead_id", NewID: &alice},
 				{Field: "cycle_view", Old: ptr("false"), New: ptr("true")}},
 			func(refusal error) projectWritten {
@@ -72,7 +73,7 @@ func TestProjectWritesPublish(t *testing.T) {
 				_, err := uc.Execute(as(bob), webID, domain.ProjectPatch{Name: ptr("Site"), SetLead: true, LeadID: &alice, CycleView: ptr(true)})
 				return newWritten(err, f, webID)
 			}},
-		{"an unarchive of an archived project", "project.unarchived", bob, []string{"SetArchived "}, "GetProject ", nil, nil,
+		{"an unarchive of an archived project", "project.unarchived", bob, []string{"SetArchived"}, "GetProject", nil, nil,
 			func(refusal error) projectWritten {
 				f := newWrites()
 				clock := &tickingClock{at: now, log: f.log}
@@ -86,19 +87,17 @@ func TestProjectWritesPublish(t *testing.T) {
 		for _, refusal := range []error{nil, errors.New("a subscriber failed")} {
 			got := tt.write(refusal)
 			publication := fmt.Sprintf("Publish %s %s by %s at %s", tt.kind, got.project, tt.by, written.Format(timeFormat))
-			i := slices.Index(got.calls, publication)
-			if i < len(tt.before) || !hasPrefixes(got.calls[i-len(tt.before):i], tt.before) {
-				t.Errorf("%s: calls %q; want %q just after calls %q", tt.name, got.calls, publication, tt.before)
-				continue
-			}
+			sharedtest.WantOrder(t, got.calls, append(slices.Clone(tt.before), publication)...)
 			if refusal != nil {
+				i := slices.Index(got.calls, publication)
 				if !errors.Is(got.err, refusal) || !slices.Equal(got.calls[i+1:], tt.left) {
 					t.Errorf("%s: %v, calls after the publication %q; want the publication's error, then %q", tt.name, got.err, got.calls[i+1:], tt.left)
 				}
 				continue
 			}
-			if got.err != nil || len(got.calls) == i+1 || !strings.HasPrefix(got.calls[i+1], tt.after) || len(got.published) != 1 {
-				t.Fatalf("%s: %v, calls %q, published %+v; want the one event, then %q", tt.name, got.err, got.calls, got.published, tt.after)
+			sharedtest.WantOrder(t, got.calls, publication, tt.after)
+			if got.err != nil || len(got.published) != 1 {
+				t.Fatalf("%s: %v, published %+v; want the one event", tt.name, got.err, got.published)
 			}
 			e, by := got.published[0], tt.by
 			want := shared.Event{ID: e.ID, Type: tt.kind, OccurredAt: e.OccurredAt, WorkspaceID: acme.ID, ProjectID: got.project, ActorID: &by,
@@ -108,16 +107,6 @@ func TestProjectWritesPublish(t *testing.T) {
 			}
 		}
 	}
-}
-
-// hasPrefixes reports whether each of calls starts with its prefix.
-func hasPrefixes(calls, prefixes []string) bool {
-	for n, prefix := range prefixes {
-		if !strings.HasPrefix(calls[n], prefix) {
-			return false
-		}
-	}
-	return true
 }
 
 // A change of a project that changes none of its fields still writes it, its last change stamped, but publishes

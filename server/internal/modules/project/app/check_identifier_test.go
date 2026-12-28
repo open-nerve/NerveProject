@@ -11,6 +11,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // fakeIdentifiers holds the identifiers taken, by workspace; it logs each
@@ -51,7 +52,7 @@ func TestCheckProjectIdentifier(t *testing.T) {
 	tests := []struct {
 		identifier string
 		want       bool
-		calls      []string
+		steps      []string
 	}{
 		{"WEB", false, asked("WEB")},
 		{"web", false, asked("WEB")},
@@ -63,9 +64,10 @@ func TestCheckProjectIdentifier(t *testing.T) {
 	for _, tt := range tests {
 		uc, workspaces, _, _ := newCheck()
 		got, err := uc.Execute(as(alice), "acme", tt.identifier)
-		if err != nil || got != tt.want || !slices.Equal(workspaces.log.calls, tt.calls) {
-			t.Errorf("Execute(%q) = %v, %v, calls %q; want %v, calls %q", tt.identifier, got, err, workspaces.log.calls, tt.want, tt.calls)
+		if err != nil || got != tt.want {
+			t.Errorf("Execute(%q) = %v, %v; want %v", tt.identifier, got, err, tt.want)
 		}
+		sharedtest.WantStoppedAt(t, workspaces.log.calls, tt.steps...)
 	}
 }
 
@@ -82,25 +84,28 @@ func TestCheckProjectIdentifierRefuses(t *testing.T) {
 		decideErr error // the Authorizer's answer to alice
 		storeErr  error
 		want      error
-		calls     int // the fakes' calls, in order: the directory's, the decision, the store's
+		at        string // where it stopped, as lockPath.WantGotTo has it
 	}{
-		{"no workspace", as(alice), "gone", nil, nil, nil, domain.ErrWorkspaceNotFound, 1},
-		{"a workspace he is not in", as(dave), "acme", nil, nil, nil, domain.ErrWorkspaceNotFound, 2},
-		{"a guest", as(carol), "acme", nil, nil, nil, shared.Forbidden(), 2},
-		{"the directory failing", as(alice), "acme", failure, nil, nil, failure, 1},
-		{"the decision failing", as(alice), "acme", nil, failure, nil, failure, 2},
-		{"the store failing", as(alice), "acme", nil, nil, failure, failure, 3},
-		{"no caller", context.Background(), "acme", nil, nil, nil, shared.Unauthenticated(), 0},
+		{"no workspace", as(alice), "gone", nil, nil, nil, domain.ErrWorkspaceNotFound, "WorkspaceBySlug outside tx"},
+		{"a workspace he is not in", as(dave), "acme", nil, nil, nil, domain.ErrWorkspaceNotFound, "Authorize outside tx"},
+		{"a guest", as(carol), "acme", nil, nil, nil, shared.Forbidden(), "Authorize outside tx"},
+		{"the directory failing", as(alice), "acme", failure, nil, nil, failure, "WorkspaceBySlug outside tx"},
+		{"the decision failing", as(alice), "acme", nil, failure, nil, failure, "Authorize outside tx"},
+		{"the store failing", as(alice), "acme", nil, nil, failure, failure, "IdentifierTaken outside tx"},
+		{"no caller", context.Background(), "acme", nil, nil, nil, shared.Unauthenticated(), sharedtest.AtItsInput},
 	}
 	for _, tt := range tests {
-		uc, workspaces, projects, auth := newCheck()
-		workspaces.err, projects.err = tt.dirErr, tt.storeErr
-		if tt.decideErr != nil {
-			auth.errs[grantKey{alice, acme.ID}] = tt.decideErr
-		}
-		got, err := uc.Execute(tt.ctx, tt.slug, "NEW")
-		if !errors.Is(err, tt.want) || got || len(workspaces.log.calls) != tt.calls {
-			t.Errorf("%s: Execute() = %v, %v, calls %q; want false, %v after %d calls", tt.name, got, err, workspaces.log.calls, tt.want, tt.calls)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			uc, workspaces, projects, auth := newCheck()
+			workspaces.err, projects.err = tt.dirErr, tt.storeErr
+			if tt.decideErr != nil {
+				auth.errs[grantKey{alice, acme.ID}] = tt.decideErr
+			}
+			got, err := uc.Execute(tt.ctx, tt.slug, "NEW")
+			if !errors.Is(err, tt.want) || got {
+				t.Errorf("Execute() = %v, %v; want false, %v", got, err, tt.want)
+			}
+			lockPath.WantGotTo(t, workspaces.log.calls, tt.at)
+		})
 	}
 }

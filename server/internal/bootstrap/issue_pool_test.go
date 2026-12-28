@@ -2,8 +2,6 @@ package bootstrap
 
 import (
 	"context"
-	"encoding/json"
-	"io"
 	"maps"
 	"net/http"
 	"slices"
@@ -38,54 +36,6 @@ func newPoolWorld(t *testing.T, configure ...func(cfg *config.Config)) issueWorl
 			c(cfg)
 		}
 	})
-}
-
-// reply is the answer to a request replyTo sent: its status, its problem's
-// code, its Retry-After, how long it took and when it came, or the error
-// that ended it.
-type reply struct {
-	status int
-	code   string
-	retry  string
-	took   time.Duration
-	at     time.Time
-	err    error
-}
-
-// String is the reply as the failures name it: its status, code and
-// Retry-After, those it has.
-func (r reply) String() string {
-	if r.err != nil {
-		return r.err.Error()
-	}
-	return strings.TrimSpace(strconv.Itoa(r.status) + " " + r.code + " " + r.retry)
-}
-
-// replyTo sends method path with body as alice. It touches no test: the
-// goroutines that send at once call it.
-func (w issueWorld) replyTo(method, path, body string, observed ...*requestProbe) reply {
-	req, err := http.NewRequest(method, w.base+path, strings.NewReader(body))
-	if err != nil {
-		return reply{err: err}
-	}
-	if len(observed) > 0 {
-		req.Header.Set("X-Request-Id", observed[0].id)
-	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer "+w.tokens["alice"])
-	start := time.Now()
-	res, err := client.Do(req)
-	if err != nil {
-		return reply{took: time.Since(start), err: err}
-	}
-	defer func() { _ = res.Body.Close() }()
-	got, err := io.ReadAll(res.Body)
-	r := reply{status: res.StatusCode, retry: res.Header.Get("Retry-After"), took: time.Since(start), at: time.Now(), err: err}
-	var problem struct{ Code string }
-	if r.status >= 400 && json.Unmarshal(got, &problem) == nil {
-		r.code = problem.Code
-	}
-	return r
 }
 
 // Chained writes on the work items of a workspace's projects hold off none

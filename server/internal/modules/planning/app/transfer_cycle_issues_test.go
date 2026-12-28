@@ -11,6 +11,7 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // transferWorld is the lock world of a transfer: its issue module answers that it moved moved, and records what it was
@@ -99,12 +100,8 @@ func TestTransferCycleIssues(t *testing.T) {
 		if err != nil || got != moved {
 			t.Fatalf("moved %d, %v; want the issue module's %d", got, err, moved)
 		}
-		want := []string{"GetCycle outside tx", "Facts outside tx", "Authorize cycle.write outside tx", "Enter 1 outside tx", "Begin", "Lock",
-			"GetCycle", "Authorize cycle.write", "GetCycle", "Now", "StateGroups", "CycleSnapshotCounts", "CycleItems", "FreezeCycle",
-			"TransferCycleIssues", "End", "Leave"}
-		if !slices.Equal(w.calls, want) {
-			t.Fatalf("calls\n%q\nwant\n%q", w.calls, want)
-		}
+		sharedtest.WantWrites(t, w.calls, decided(domain.ActionCycleWrite, "GetCycle", "Now", "StateGroups", "CycleSnapshotCounts", "CycleItems",
+			"FreezeCycle", "TransferCycleIssues")...)
 		if frozen := w.snapshots[lockCycle]; frozen == nil || !reflect.DeepEqual(*frozen, w.sprintFrozen(t)) {
 			t.Errorf("Sprint frozen as %+v; want every work item's progress before the move, at the clock's reading", frozen)
 		}
@@ -127,11 +124,9 @@ func TestTransferCycleIssuesKeepsAFreeze(t *testing.T) {
 	if got, err := w.transfer(transferNext); err != nil || got != 3 {
 		t.Fatalf("moved %d, %v; want 3", got, err)
 	}
-	want := []string{"GetCycle outside tx", "Facts outside tx", "Authorize cycle.write outside tx", "Enter 1 outside tx", "Begin", "Lock",
-		"GetCycle", "Authorize cycle.write", "GetCycle", "Now", "StateGroups", "CycleSnapshotCounts", "TransferCycleIssues", "End", "Leave"}
-	if !slices.Equal(w.calls, want) {
-		t.Fatalf("calls\n%q\nwant\n%q", w.calls, want)
-	}
+	sharedtest.WantWrites(t, w.calls, decided(domain.ActionCycleWrite, "GetCycle", "Now", "StateGroups", "CycleSnapshotCounts",
+		"TransferCycleIssues")...)
+	sharedtest.WantNone(t, w.calls, "CycleItems")
 	if w.snapshots[lockCycle] != &progressFrozen || len(w.transfers) != 1 {
 		t.Errorf("Sprint's freeze %+v, moves %d; want the one it had, and the move", w.snapshots[lockCycle], len(w.transfers))
 	}

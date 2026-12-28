@@ -38,10 +38,10 @@ func (noWorkspaceImages) ReadWorkspaceImages(_ context.Context, _ uuid.UUID, ref
 	return nil, nil
 }
 func getWorkspace(store *fakeWorkspaces, auth shared.Authorizer) *app.GetWorkspace {
-	return app.NewGetWorkspace(app.GetWorkspaceDeps{Workspaces: store, Auth: auth, Caller: &fakeCallerCheck{log: store.log}, Images: noWorkspaceImages{}, ReadTx: &fakeTx{}, Clock: clockAt{at: clockNow}})
+	return app.NewGetWorkspace(app.GetWorkspaceDeps{Workspaces: store, Auth: auth, Caller: &fakeCallerCheck{log: store.log}, Images: noWorkspaceImages{}, ReadTx: &fakeTx{log: store.log}, Clock: clockAt{at: clockNow}})
 }
 func listWorkspaces(store *fakeWorkspaces) *app.ListWorkspaces {
-	return app.NewListWorkspaces(app.ListWorkspacesDeps{Workspaces: store, Caller: &fakeCallerCheck{log: store.log}, Images: noWorkspaceImages{}, ReadTx: &fakeTx{}, Clock: clockAt{at: clockNow}})
+	return app.NewListWorkspaces(app.ListWorkspacesDeps{Workspaces: store, Caller: &fakeCallerCheck{log: store.log}, Images: noWorkspaceImages{}, ReadTx: &fakeTx{log: store.log}, Clock: clockAt{at: clockNow}})
 }
 func updateWorkspace(store *fakeWorkspaces, auth shared.Authorizer, tx shared.TxManager, clock app.Clock) *app.UpdateWorkspace {
 	return app.NewUpdateWorkspace(app.UpdateWorkspaceDeps{Workspaces: store, Auth: auth, Caller: &fakeCallerLock{log: store.log}, Images: noWorkspaceImages{}, Bindings: noWorkspaceImages{clock: clock}, Tx: tx, Clock: clock})

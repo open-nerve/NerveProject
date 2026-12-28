@@ -10,6 +10,7 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // The lock world's module store, for the creation.
@@ -70,11 +71,8 @@ func TestCreateModuleAlone(t *testing.T) {
 	if !m.CreatedAt.Equal(w.now) || !m.UpdatedAt.Equal(w.now) || len(w.createdModules) != 1 || w.createdModules[0].ID != m.ID {
 		t.Fatalf("stored %+v at %s/%s", w.createdModules, m.CreatedAt, m.UpdatedAt)
 	}
-	want := []string{"Facts outside tx", "Authorize module.write outside tx", "Enter 1 outside tx", "Begin", "Lock", "Authorize module.write",
-		"LowestModuleSortOrder", "Now", "CreateModule", "Publish planning.module_created", "End", "Leave"}
-	if !slices.Equal(w.calls, want) {
-		t.Fatalf("calls\n%q\nwant\n%q", w.calls, want)
-	}
+	sharedtest.WantWrites(t, w.calls, decided(domain.ActionModuleWrite, "LowestModuleSortOrder", "Now", "CreateModule",
+		"Publish planning.module_created")...)
 }
 
 // A module with every value: its lead and its members held to the project's roles read after the lock and the decision
@@ -114,11 +112,8 @@ func TestCreateModuleWithLeadAndMembers(t *testing.T) {
 	if slices.Contains(r.IDs, uuid.UUID{}) || r.IDs[0] == r.IDs[1] || r.IDs[1] == r.IDs[2] || r.IDs[0] == r.IDs[2] {
 		t.Fatalf("member row ids %v; want one of each", r.IDs)
 	}
-	want := []string{"Facts outside tx", "Authorize module.write outside tx", "Enter 1 outside tx", "Begin", "Lock", "Authorize module.write",
-		"Roles", "LowestModuleSortOrder", "Now", "CreateModule", "InsertModuleMembers", "Publish planning.module_created", "End", "Leave"}
-	if !slices.Equal(w.calls, want) {
-		t.Fatalf("calls\n%q\nwant\n%q", w.calls, want)
-	}
+	sharedtest.WantWrites(t, w.calls, decided(domain.ActionModuleWrite, "Roles", "LowestModuleSortOrder", "Now", "CreateModule",
+		"InsertModuleMembers", "Publish planning.module_created")...)
 }
 
 // A lead or members the project's roles under the lock refuse — a guest, no active member (one never in it, or one who
@@ -157,10 +152,7 @@ func TestCreateModuleRefusesWhoMayNotJoin(t *testing.T) {
 			if len(w.createdModules) != 0 || len(w.memberRows) != 0 || slices.Contains(w.calls, "CreateModule") {
 				t.Fatalf("written %+v %+v, calls %q", w.createdModules, w.memberRows, w.calls)
 			}
-			// The decision under the lock, not the precheck's ("… outside tx").
-			if roles, decided := slices.Index(w.calls, "Roles"), slices.Index(w.calls, "Authorize module.write"); decided < 0 || roles < decided {
-				t.Fatalf("calls %q: want the roles read under the lock, after its decision", w.calls)
-			}
+			sharedtest.WantOrder(t, w.calls, "Lock", "Authorize module.write", "Roles")
 		})
 	}
 }

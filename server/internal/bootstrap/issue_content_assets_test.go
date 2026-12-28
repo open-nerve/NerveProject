@@ -10,18 +10,6 @@ import (
 	assetpg "github.com/open-nerve/NerveProject/server/internal/modules/asset/adapter/postgres"
 )
 
-func issueImageHTML(ids ...uuid.UUID) string {
-	html := "<p>Body</p>"
-	for _, id := range ids {
-		html += fmt.Sprintf(`<image-component src="%s"></image-component>`, id)
-	}
-	return html
-}
-func saveIssueImage(t *testing.T, w issueWorld, who string, item uuid.UUID, html string, status int) string {
-	t.Helper()
-	return w.send(t, who, "PATCH", "/api/v0/issues/"+item.String(), fmt.Sprintf(`{"description_html":%q}`, html), status)
-}
-
 func TestIssueContentAssets(t *testing.T) {
 	t.Parallel()
 	t.Run("bind current and retain history and another author's bound image", func(t *testing.T) {

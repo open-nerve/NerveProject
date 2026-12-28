@@ -21,21 +21,6 @@ func accountApp(t *testing.T, email string) (contract *apitest.Contract, base, t
 	return contract, base, createPAT(t, contract, base, registerAccount(t, contract, base, email).AccessToken).Token
 }
 
-// call sends a request that the contract allows and returns its status and
-// body.
-func call(t *testing.T, contract *apitest.Contract, method, url, token, body string) (int, string) {
-	t.Helper()
-	var b []byte
-	if body != "" {
-		b = []byte(body)
-	}
-	req := newRequest(t, method, url, token, b)
-	contract.CheckRequest(t, req)
-	res, out := send(t, req)
-	contract.CheckResponse(t, req, res)
-	return res.StatusCode, string(out)
-}
-
 // Changing the password with a personal access token revokes every
 // session, the token keeps working, and only the new password signs in (M2
 // design 3.5, story A7).

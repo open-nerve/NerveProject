@@ -31,19 +31,6 @@ type listProjectAnswers struct {
 	stateProjects, labelProjects     []uuid.UUID
 }
 
-func (f *fakeIssueProjects) VisibleIssueProjects(ctx context.Context, wid, actor uuid.UUID) ([]project.VisibleIssueProject, error) {
-	f.visibleCtx, f.workspace, f.actor = ctx, wid, actor
-	return f.visible, f.err
-}
-func (f *fakeIssueProjects) IssueListStates(ctx context.Context, pids []uuid.UUID) ([]project.IssueState, error) {
-	f.statesCtx, f.stateProjects = ctx, slices.Clone(pids)
-	return f.listStates, f.err
-}
-func (f *fakeIssueProjects) IssueListLabels(ctx context.Context, pids []uuid.UUID) ([]project.IssueLabel, error) {
-	f.labelsCtx, f.labelProjects = ctx, slices.Clone(pids)
-	return f.listLabels, f.err
-}
-
 func TestVisibleIssueProjectsConversion(t *testing.T) {
 	t.Parallel()
 	wid, actor, first, second := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()

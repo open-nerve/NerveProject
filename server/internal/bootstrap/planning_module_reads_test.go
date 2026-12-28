@@ -11,26 +11,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// listModules is the account name's list of Web's modules with query, its ids in its order.
-func (w issueWorld) listModules(t *testing.T, name, query string) []uuid.UUID {
-	t.Helper()
-	var list struct{ Data []moduleAnswer }
-	decodeAnswer(t, w.send(t, name, http.MethodGet, "/api/v0/projects/"+w.web.String()+"/modules"+query, "", http.StatusOK), &list)
-	ids := []uuid.UUID{}
-	for _, m := range list.Data {
-		ids = append(ids, m.ID)
-	}
-	return ids
-}
-
-// getModule is the account name's read of the module id.
-func (w issueWorld) getModule(t *testing.T, name string, id uuid.UUID) moduleAnswer {
-	t.Helper()
-	var m moduleAnswer
-	decodeAnswer(t, w.send(t, name, http.MethodGet, "/api/v0/modules/"+id.String(), "", http.StatusOK), &m)
-	return m
-}
-
 // The app reads Web's modules as the contract says (M6 P2 spec 2.3, R9): the list leaves the archived ones out, in its
 // default order (sort order, then creation, then id), or, with archived=true, lists them alone, the latest archived
 // first; each read answers the module as created, an archived one too, its members ascending without one removed; a

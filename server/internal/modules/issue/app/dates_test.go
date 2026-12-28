@@ -2,7 +2,6 @@ package app_test
 
 import (
 	"reflect"
-	"slices"
 	"testing"
 	"time"
 	"uuid"
@@ -10,6 +9,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // october is the day d of October 2026, a work item's date.
@@ -53,11 +53,8 @@ func TestUpdateIssueWritesTheDates(t *testing.T) {
 				t.Fatalf("Execute() = %+v, %v; want it from %v to %v", got, err, tt.start, tt.target)
 			}
 			rows := domain.UpdateActivity(tt.rows)
-			if calls := append(locked(id), "Now", line("UpdateIssue", id), line("InsertActivities", len(rows)), line("GetIssue", id),
-				counted(id)); !slices.Equal(
-				w.log.calls, calls) {
-				t.Errorf("calls:\n%q\nwant\n%q", w.log.calls, calls)
-			}
+			sharedtest.WantWrites(t, w.log.calls, append(locked(id), "Now", line("UpdateIssue", id), line("InsertActivities", len(rows)), line("GetIssue", id),
+				counted(id))...)
 			if fields := (app.IssueFields{SortOrder: 65535, ID: id, Name: "Fix", StateID: backlog.ID, Priority: domain.PriorityHigh, StartDate: tt.start,
 				TargetDate: tt.target, By: alice, At: clockNow}); w.issues.changed == nil || !reflect.DeepEqual(*w.issues.changed, fields) {
 				t.Errorf("the fields written %+v, want %+v", w.issues.changed, fields)
@@ -79,26 +76,26 @@ func TestUpdateIssueHoldsTheMergedDatesInOrder(t *testing.T) {
 	start := shared.FieldError{Field: "start_date", Code: "not_allowed", Message: "must not be after the target date"}
 	target := shared.FieldError{Field: "target_date", Code: "not_allowed", Message: "must not be before the start date"}
 	for _, tt := range []struct {
-		name  string
-		p     domain.IssuePatch
-		want  []shared.FieldError
-		calls []string // after locked's
+		name string
+		p    domain.IssuePatch
+		want []shared.FieldError
+		at   string // as wantGotTo has it
 	}{
-		{"a start date alone after the target date", domain.IssuePatch{SetStartDate: true, StartDate: october(20)}, []shared.FieldError{start}, nil},
+		{"a start date alone after the target date", domain.IssuePatch{SetStartDate: true, StartDate: october(20)}, []shared.FieldError{start}, sharedtest.UnderTheLock},
 		{"a target date alone before the start date", domain.IssuePatch{SetTargetDate: true, TargetDate: october(11)}, []shared.FieldError{target},
-			nil},
+			sharedtest.UnderTheLock},
 		{"both out of order, each in order with the date it had",
 			domain.IssuePatch{SetStartDate: true, StartDate: october(15), SetTargetDate: true, TargetDate: october(14)}, []shared.FieldError{target},
-			nil},
+			sharedtest.UnderTheLock},
 		{"a label not the project's, and a start date alone after the target date",
 			domain.IssuePatch{LabelIDs: set(bug, other), SetStartDate: true, StartDate: october(20)},
-			[]shared.FieldError{domain.UnknownLabel("label_ids", 1), start}, []string{line("Labels", web, []uuid.UUID{other})}},
+			[]shared.FieldError{domain.UnknownLabel("label_ids", 1), start}, line("Labels", web, []uuid.UUID{other})},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			uc, w, id := newUpdate()
 			w.issues.issue.StartDate, w.issues.issue.TargetDate = october(12), october(19)
 			_, err := uc.Execute(as(alice), id, tt.p)
-			unchanged(t, w, err, shared.Invalid(tt.want...), append(locked(id), tt.calls...))
+			unchanged(t, w, err, shared.Invalid(tt.want...), tt.at)
 		})
 	}
 }

@@ -12,6 +12,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // intakeLister is the intake list's store as a fake: each read logged
@@ -167,8 +168,9 @@ func TestListIntakeIssuesReadsAPageAsTheProjectListTrimsIt(t *testing.T) {
 				calls = append(calls, line("IssueRefRows", ascendingIDs(tt.parents)))
 			}
 			calls = append(calls, line("CountIssueAttachments", ascendingIDs([]uuid.UUID{a, b, c, d})), line("IssueRefRows", ascendingIDs([]uuid.UUID{targetHidden, targetOwn})))
-			if !slices.Equal(w.log.calls, calls) {
-				t.Errorf("calls:\n%q\nwant\n%q", w.log.calls, calls)
+			sharedtest.WantWrites(t, w.log.calls, calls...)
+			if tt.parents == nil {
+				sharedtest.WantStoppedAt(t, w.log.calls, "IssueRefRows") // the duplicates' targets alone
 			}
 			q, _ := domain.ParseIntakeQuery(raw, alice)
 			if want := []app.IntakeListRead{{ProjectID: web, ActorID: alice, OwnOnly: tt.grant.OwnOnly, Query: q, Now: clockNow}}; !reflect.DeepEqual(w.rows.reads, want) {
@@ -238,29 +240,29 @@ func TestListIntakeIssuesPastTheLastRow(t *testing.T) {
 // unauthenticated. A failing port ends the list with its failure, as
 // itself. None answers a page.
 func TestListIntakeIssuesRefusals(t *testing.T) {
-	decided := []string{"Begin", line("Find", web), line("Authorize", alice, domain.ActionReadIntake, acme, web)}
 	for _, tt := range []struct {
-		name  string
-		ctx   context.Context
-		raw   map[string][]string
-		set   func(w *intakeListWorld)
-		want  error
-		calls []string
+		name string
+		ctx  context.Context
+		raw  map[string][]string
+		set  func(w *intakeListWorld)
+		want error
+		at   string // as wantGotTo has it
 	}{
-		{"no caller", context.Background(), nil, func(*intakeListWorld) {}, shared.Unauthenticated(), nil},
+		{"no caller", context.Background(), nil, func(*intakeListWorld) {}, shared.Unauthenticated(), sharedtest.AtItsInput},
 		{"a status not listed", as(alice), map[string][]string{"status": {"open"}}, func(w *intakeListWorld) { w.project.found = false },
-			shared.Invalid(shared.FieldError{Field: "status", Code: "not_allowed", Message: "is not allowed for this list"}), nil},
-		{"no project", as(alice), nil, func(w *intakeListWorld) { w.project.found = false }, domain.ErrProjectNotFound, decided[:2]},
-		{"a project not seen", as(alice), nil, func(w *intakeListWorld) { w.auth.answers = []error{shared.ErrNotVisible} }, domain.ErrProjectNotFound, decided},
-		{"a role not allowed", as(alice), nil, func(w *intakeListWorld) { w.auth.answers = []error{shared.Forbidden()} }, shared.Forbidden(), decided},
+			shared.Invalid(shared.FieldError{Field: "status", Code: "not_allowed", Message: "is not allowed for this list"}), sharedtest.AtItsInput},
+		{"no project", as(alice), nil, func(w *intakeListWorld) { w.project.found = false }, domain.ErrProjectNotFound, "Find"},
+		{"a project not seen", as(alice), nil, func(w *intakeListWorld) { w.auth.answers = []error{shared.ErrNotVisible} }, domain.ErrProjectNotFound, "Authorize"},
+		{"a role not allowed", as(alice), nil, func(w *intakeListWorld) { w.auth.answers = []error{shared.Forbidden()} }, shared.Forbidden(), "Authorize"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			w := newIntakeList(loggedNow)
 			tt.set(w)
 			page, err := w.uc.Execute(tt.ctx, web, tt.raw)
-			if !reflect.DeepEqual(err, tt.want) || !reflect.DeepEqual(page, app.IntakeIssuePage{}) || !slices.Equal(w.log.calls, tt.calls) {
-				t.Errorf("Execute() = %+v, %v, calls %q; want %v, calls %q", page, err, w.log.calls, tt.want, tt.calls)
+			if !reflect.DeepEqual(err, tt.want) || !reflect.DeepEqual(page, app.IntakeIssuePage{}) {
+				t.Errorf("Execute() = %+v, %v; want %v", page, err, tt.want)
 			}
+			wantGotTo(t, w.world, tt.at)
 		})
 	}
 	cursor, _ := domain.EncodeIntakeCursor(domain.IntakeCursor{Order: "-created_at", At: clockNow, ID: bob})

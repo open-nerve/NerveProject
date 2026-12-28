@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook"
@@ -96,3 +98,20 @@ func TestTheAppDoesNotStartWithoutAWorkerForWhatItEnqueues(t *testing.T) {
 		t.Errorf("a job of a kind no port said: %v, want it refused", err)
 	}
 }
+
+// composedOn is the composition newApp builds from cfg, on a test's own pool
+// and without what only a running app has: its keys, its storage of files, its
+// clients of the outside. A test of a module takes the module's Deps from it
+// (issueDeps and the like), and changes the ports it replaces or watches: the
+// rest are wired as nerve serve wires them.
+func composedOn(pool *pgxpool.Pool, cfg config.Config) composition {
+	c, err := compose(base{cfg: cfg, logger: slog.New(slog.DiscardHandler), pool: pool, businessClock: newClock(cfg), tx: newTransactions(pool, cfg.Database)})
+	if err != nil {
+		panic(err)
+	}
+	return c
+}
+
+// moduleConfig is the configuration of a module on a test's own pool.
+var moduleConfig = config.Config{Server: config.ServerConfig{RequestTimeout: 3 * time.Second}, Database: testDatabaseConfig, Issue: testIssueConfig,
+	Cleanup: testCleanupConfig}

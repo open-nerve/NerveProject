@@ -12,19 +12,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-func contentAssetState(t *testing.T, w issueWorld) map[string]string {
-	t.Helper()
-	out := collaborationState(t, w)
-	for _, table := range []string{"projects", "file_assets"} {
-		var rows string
-		if err := w.pool.QueryRow(t.Context(), "SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY id),'[]'::jsonb)::text FROM "+table+" r").Scan(&rows); err != nil {
-			t.Fatal(err)
-		}
-		out[table] = rows
-	}
-	return out
-}
-
 func TestIssueContentAssetsRollback(t *testing.T) {
 	t.Parallel()
 	for _, stage := range []string{"body", "version", "asset", "commit", "subscriber"} {
@@ -144,9 +131,12 @@ func TestIssueContentAssetsUnchangedLegacyReference(t *testing.T) {
 	if _, err := w.pool.Exec(t.Context(), "UPDATE issues SET description_html=$2 WHERE id=$1", id, html); err != nil {
 		t.Fatal(err)
 	}
-	old := collaborationState(t, w)
+	old := allItemRows(t, w)
 	saveIssueImage(t, w, "bob", id, html, 200)
-	if after := collaborationState(t, w); !reflect.DeepEqual(old, after) {
+	after := allItemRows(t, w)
+	delete(old, "file_assets")
+	delete(after, "file_assets")
+	if !reflect.DeepEqual(old, after) {
 		t.Fatal("unchanged content wrote an issue version or audit")
 	}
 	row, err := assetpg.New(w.pool).FindAsset(t.Context(), img.Asset.ID)

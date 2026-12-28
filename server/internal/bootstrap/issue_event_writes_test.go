@@ -1,102 +1,20 @@
 package bootstrap
 
 import (
-	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"reflect"
 	"slices"
-	"sync/atomic"
 	"testing"
 	"time"
 	"uuid"
 
-	"github.com/riverqueue/river"
-
-	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
-	"github.com/open-nerve/NerveProject/server/internal/platform/jobs"
-	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-type eventCountingClock struct {
-	base  interface{ Now() time.Time }
-	calls atomic.Int32
-}
-
-func (c *eventCountingClock) Now() time.Time { c.calls.Add(1); return c.base.Now() }
-
-type issueEventProbeArgs struct {
-	Event shared.Event `json:"event"`
-}
-
-func (issueEventProbeArgs) Kind() string { return "issue_test.event_probe" }
-func eventValue[T any](v T) *T           { return &v }
-
-// Real dispatcher -> transaction bridge -> River insert. The independent pool
-// observes no job until the HTTP business write commits.
-func issueEventRoute(t *testing.T, w issueWorld, c interface{ Now() time.Time }, received *[]shared.Event, fail *error) moduleRoute {
-	t.Helper()
-	return issueEventRouteFor(t, w, c, received, fail, []string{"issue.created", "issue.updated"}, func(ctx context.Context, e shared.Event) error {
-		var html, version string
-		if err := postgres.DB(ctx, w.pool).QueryRow(ctx, `SELECT i.description_html,v.description_html FROM issues i JOIN LATERAL (SELECT description_html FROM issue_description_versions WHERE issue_id=i.id AND deleted_at IS NULL ORDER BY last_saved_at DESC,id DESC LIMIT 1) v ON true WHERE i.id=$1`, e.Entity.ID).Scan(&html, &version); err != nil {
-			return err
-		}
-		if html != version {
-			t.Errorf("event preceded version write: issue=%q version=%q", html, version)
-		}
-		return nil
-	})
-}
-
-func issueEventRouteFor(t *testing.T, w issueWorld, c interface{ Now() time.Time }, received *[]shared.Event, fail *error, types []string, inspect func(context.Context, shared.Event) error) moduleRoute {
-	t.Helper()
-	client, err := jobs.NewInserter(w.pool)
-	if err != nil {
-		t.Fatal(err)
-	}
-	inserter := jobInserter{client: client}
-	dispatcher, err := newDispatcher(issue.EventTypes(), []shared.EventSubscriber{{Name: "transaction probe", Types: types, Handle: func(ctx context.Context, e shared.Event) error {
-		if _, ok := postgres.Tx(ctx); !ok {
-			t.Error("event lost request transaction")
-		}
-		if inspect != nil {
-			if err := inspect(ctx, e); err != nil {
-				return err
-			}
-		}
-
-		*received = append(*received, e)
-		var before, after int
-		if err := w.pool.QueryRow(pgtest.Soon(t), "SELECT count(*) FROM river_job WHERE kind='issue_test.event_probe'").Scan(&before); err != nil {
-			return err
-		}
-		if err := inserter.InsertTx(ctx, issueEventProbeArgs{Event: e}, &river.InsertOpts{Queue: "issue_events"}); err != nil {
-			return err
-		}
-		if err := w.pool.QueryRow(pgtest.Soon(t), "SELECT count(*) FROM river_job WHERE kind='issue_test.event_probe'").Scan(&after); err != nil {
-			return err
-		}
-		if before != after {
-			t.Errorf("uncommitted event job visible outside transaction: %d -> %d", before, after)
-		}
-		return *fail
-	}}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return newIssueRouteWithPublisher(t, w.pool, postgres.NewTxManager(w.pool, 2*time.Second), c, dispatcher)
-}
-func issueEventCount(t *testing.T, w issueWorld) int {
-	t.Helper()
-	var n int
-	if err := w.pool.QueryRow(pgtest.Soon(t), "SELECT count(*) FROM river_job WHERE kind='issue_test.event_probe'").Scan(&n); err != nil {
-		t.Fatal(err)
-	}
-	return n
-}
 func TestIssueCreatedEventComposition(t *testing.T) {
 	t.Parallel()
 	w := newIssueWorld(t)
@@ -247,17 +165,11 @@ func TestIssueUpdatedEventComposition(t *testing.T) {
 		}
 		seen[e.ID] = true
 	}
-	tables := []string{"issues", "issue_assignees", "issue_labels", "issue_subscribers", "issue_mentions", "issue_activities", "issue_description_versions"}
-	snapshot := map[string]string{}
-	for _, table := range tables {
-		snapshot[table] = descriptionRows(t, w, table, id)
-	}
+	before := itemRows(t, w, id)
 	failure = errors.New("subscriber failed")
 	send(fmt.Sprintf(`{"name":"Rejected","description_html":"<p>Rejected</p>","assignee_ids":[%q],"label_ids":[%q]}`, w.ids["bob"], w.bug), 500)
-	for _, table := range tables {
-		if snapshot[table] != descriptionRows(t, w, table, id) {
-			t.Error("subscriber failure did not rollback", table)
-		}
+	if after := itemRows(t, w, id); !maps.Equal(before, after) {
+		t.Errorf("the subscriber's failure left %v, want the rows as before it: %v", after, before)
 	}
 	if issueEventCount(t, w) != 7 {
 		t.Fatal("subscriber failure committed job")

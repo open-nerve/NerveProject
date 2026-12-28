@@ -12,7 +12,6 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	webhookpg "github.com/open-nerve/NerveProject/server/internal/modules/webhook/adapter/postgres"
@@ -35,73 +34,11 @@ type hookLog struct {
 	ErrorKind, Answer   *string
 }
 
-// awaitLogs returns the webhook hook's log rows, by attempt, once it has at least n, failing the test when it has not
-// within 15 s.
-func awaitLogs(t *testing.T, pool *pgxpool.Pool, hook uuid.UUID, n int) []hookLog {
-	t.Helper()
-	deadline := time.Now().Add(15 * time.Second)
-	for {
-		rows, err := pool.Query(pgtest.Soon(t), `SELECT owner_id, delivery_id, event_type, attempt, request_headers, request_body, response_status,
-			error_kind, response_body FROM webhook_logs WHERE webhook_id = $1 ORDER BY attempt, created_at, id`, hook)
-		if err != nil {
-			t.Fatal(err)
-		}
-		got, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (hookLog, error) {
-			var l hookLog
-			var headers []byte
-			if err := row.Scan(&l.OwnerID, &l.DeliveryID, &l.EventType, &l.Attempt, &headers, &l.Body, &l.Status, &l.ErrorKind, &l.Answer); err != nil {
-				return l, err
-			}
-			return l, json.Unmarshal(headers, &l.Headers)
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(got) >= n {
-			return got
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("webhook %s logged %d requests within 15s; want %d", hook, len(got), n)
-		}
-		time.Sleep(25 * time.Millisecond)
-	}
-}
-
-// awaitCompleted returns once the webhook hook has no pending row and no chain, failing the test when it has either
-// within 15 s: its deliveries made, given up or ended, and its chain ended (M8 P2d spec §2.8, re-107 I8 ③). A write
-// that answered committed its rows and their chain, so none of its deliveries is missed; none needs a log row.
-func awaitCompleted(t *testing.T, pool *pgxpool.Pool, hook uuid.UUID) {
-	t.Helper()
-	deadline := time.Now().Add(15 * time.Second)
-	for {
-		var pending int
-		var chained bool
-		if err := pool.QueryRow(pgtest.Soon(t), `SELECT (SELECT count(*) FROM webhook_deliveries WHERE webhook_id = $1),
-			coalesce((SELECT chain_id IS NOT NULL FROM webhooks WHERE id = $1), false)`, hook).Scan(&pending, &chained); err != nil {
-			t.Fatal(err)
-		}
-		if pending == 0 && !chained {
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("webhook %s has %d pending rows, a chain %t, after 15s; want none of either", hook, pending, chained)
-		}
-		time.Sleep(25 * time.Millisecond)
-	}
-}
-
 // sentHeaders are the headers a delivery's request may carry (M8 P2c spec §2.12, re-106 o2): its five and those
 // net/http adds itself, Connection among them, as the outbound transport keeps no connection alive, but no
 // Accept-Encoding, as Post turns compression off; no Cookie, no Authorization, nothing of the app's.
 var sentHeaders = []string{"Content-Type", "User-Agent", "X-Nerve-Event", "X-Nerve-Delivery", "X-Nerve-Signature", "Host",
 	"Content-Length", "Connection"}
-
-// hookTo is the webhook alice makes in the workspace slug taking kinds, the members of its body's object, as
-// `"issue":true`, its URL r's (M8 P2c spec R18).
-func (w issueWorld) hookTo(t *testing.T, slug, kinds string, r *receiver) hookAnswer {
-	t.Helper()
-	return w.newHook(t, "alice", slug, fmt.Sprintf(`{"url":%q,%s}`, r.url("/hook"), kinds))
-}
 
 // The first delivery end to end (M8 design 3.3, 3.4, 3.7, M8 P2c spec §2.10): alice's webhook of acme takes the work
 // items' events, its URL a receiver on a 127.0.0.1 literal (R18). Her PATCH of a work item is one issue.updated
@@ -275,13 +212,8 @@ func TestWebhookDeliveryRendersInOneSnapshotAfterTheRecheck(t *testing.T) {
 	}
 	t.Cleanup(one.Close)
 	owner, workspace := uuid.NewV7(), uuid.NewV7()
-	if _, err := beside.Exec(pgtest.Soon(t), "INSERT INTO users (id, email, password, display_name) VALUES ($1, 'owner@example.com', 'x', 'Owner')",
-		owner); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := beside.Exec(pgtest.Soon(t), "INSERT INTO workspaces (id, name, slug) VALUES ($1, 'Acme', 'acme')", workspace); err != nil {
-		t.Fatal(err)
-	}
+	insertUser(t, beside, owner, "Owner")
+	insertWorkspace(t, beside, workspace, "Acme")
 	seedWebhook(t, beside, workspace, owner)
 	var hook uuid.UUID
 	if err := beside.QueryRow(pgtest.Soon(t), "SELECT id FROM webhooks").Scan(&hook); err != nil {
@@ -311,28 +243,6 @@ func TestWebhookDeliveryRendersInOneSnapshotAfterTheRecheck(t *testing.T) {
 	}
 }
 
-// awaitLockWait returns once a backend of the database waits for a table's lock, failing the test when none does within
-// 15 s. A wait of another kind is not it: a commit that notifies, as an insert of a job does, waits for the commits of
-// the other databases' that notify, one lock of the whole PostgreSQL's.
-func awaitLockWait(t *testing.T, pool *pgxpool.Pool) {
-	t.Helper()
-	deadline := time.Now().Add(15 * time.Second)
-	for {
-		var waiting int
-		if err := pool.QueryRow(pgtest.Soon(t), `SELECT count(*) FROM pg_stat_activity WHERE datname = current_database()
-			AND wait_event_type = 'Lock' AND wait_event = 'relation'`).Scan(&waiting); err != nil {
-			t.Fatal(err)
-		}
-		if waiting > 0 {
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("no backend waited for a table's lock within 15s")
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-}
-
 // The app's deliveries render in the webhook module's read-only snapshot, REPEATABLE READ, as app_modules.go wires its
 // ReadTx (M8 P2c spec §2.10 step 4, R6; the wiring's guard, the controller's ruling after T10, P2b re-105 I5). A
 // delivery of an issue.updated of Ship, of Bug, is worked by the app while a transaction beside it holds issue_labels:
@@ -343,7 +253,6 @@ func awaitLockWait(t *testing.T, pool *pgxpool.Pool) {
 func TestWebhookDeliveryRendersInTheAppsReadOnlySnapshot(t *testing.T) {
 	t.Parallel()
 	w := newIssueWorld(t)
-	waitForStartupRuns(t, w.pool)
 	item := w.newWorkItemIn(t, w.web, fmt.Sprintf(`{"name":"Ship","label_ids":[%q]}`, w.bug))
 	r := newReceiver(t, answers(http.StatusOK, ""))
 	hook := w.hookTo(t, "acme", `"issue":true`, r)
@@ -356,7 +265,7 @@ func TestWebhookDeliveryRendersInTheAppsReadOnlySnapshot(t *testing.T) {
 		t.Fatal(err)
 	}
 	seedPending(t, w.pool, hook.ID, item, w.ids["alice"], 1)
-	awaitLockWait(t, w.pool)
+	pgtest.WaitForStatementLockWaitBehind(t, w.pool, beside.Conn().PgConn(), 15*time.Second, "GetIssue")
 	if _, err := beside.Exec(pgtest.Soon(t), "UPDATE issue_labels SET deleted_at = now() WHERE issue_id = $1", item); err != nil {
 		t.Fatal(err)
 	}

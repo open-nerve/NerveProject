@@ -7,18 +7,18 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
-// P4 checks credential time after BEGIN, then obtains one binding time
-// after the owner/candidate locks. Every project row uses that final time.
+// A creation reads the clock for the caller's credential first in its
+// transaction, then once more after its last lock, the memberships'
+// (TestCreateProject has no third): every row of the project takes that time.
 func TestCreatingAProjectUsesBindingTimeAfterItsLocks(t *testing.T) {
 	uc, f := newCreate()
 	if _, err := uc.Execute(as(alice), "acme", domain.NewProject{Name: "Web", Identifier: "WEB", LeadID: &bob}); err != nil {
 		t.Fatal(err)
 	}
-	if len(f.log.calls) < 9 || f.log.calls[2] != "Begin" || f.log.calls[3] != "Now" || f.log.calls[4] != "LockCaller "+alice.String() || f.log.calls[8] != "Now" || slices.Contains(f.log.calls[9:], "Now") {
-		t.Errorf("calls %q; want credential time first, then one binding time after owner locks", f.log.calls)
-	}
+	sharedtest.WantOrder(t, f.log.calls, "Begin", "Now", "LockCaller "+alice.String(), "ShareMembers", "Now", "CreateProject")
 	for _, r := range f.projects.members {
 		if r.Now != clockNow {
 			t.Errorf("a membership at %v, want %v", r.Now, clockNow)
@@ -114,7 +114,7 @@ func TestEachWriteReadsTheClockUnderItsLock(t *testing.T) {
 			uc, f, _ := newUpdateState()
 			_, err := uc.Execute(as(bob), webReview, domain.StatePatch{Group: ptr(domain.GroupBacklog)})
 			return f.log.calls, err
-		}, stateUpdated(bob, webReview, domain.StatePatch{Group: ptr(domain.GroupBacklog)}, domain.GroupStarted)},
+		}, stateUpdated(bob, webReview, webID, domain.StatePatch{Group: ptr(domain.GroupBacklog)}, domain.GroupStarted)},
 		{"deleteState", func() ([]string, error) {
 			uc, f, _ := newDeleteState()
 			err := uc.Execute(as(bob), webReview)
@@ -142,8 +142,12 @@ func TestEachWriteReadsTheClockUnderItsLock(t *testing.T) {
 		}, labelDeleted(bob, webBug, webID, webBug, webUI)},
 	}
 	for _, tt := range tests {
-		if calls, err := tt.run(); err != nil || !slices.Equal(calls, tt.want) {
-			t.Errorf("%s: calls = %q, %v; want %q", tt.name, calls, err, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			calls, err := tt.run()
+			if err != nil {
+				t.Errorf("Execute() = %v", err)
+			}
+			sharedtest.WantWrites(t, calls, tt.want...)
+		})
 	}
 }

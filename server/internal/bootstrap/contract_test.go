@@ -1,10 +1,8 @@
 package bootstrap
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"slices"
 	"strings"
@@ -333,63 +331,6 @@ func TestEveryProblemResponseDeclaresItsHeaders(t *testing.T) {
 	}
 }
 
-// authTokens is the AuthTokens answer.
-type authTokens struct {
-	AccessToken  string `json:"access_token"`
-	RefreshToken string `json:"refresh_token"`
-}
-
-// registerAccount signs up email through the app and returns its tokens.
-func registerAccount(t *testing.T, contract *apitest.Contract, base, email string) authTokens {
-	t.Helper()
-	req := newRequest(t, http.MethodPost, base+"/api/v0/auth/register", "",
-		[]byte(`{"email":"`+email+`","password":"Tr0ub4dor&3"}`))
-	contract.CheckRequest(t, req)
-	res, body := send(t, req)
-	contract.CheckResponse(t, req, res)
-	var tokens authTokens
-	if res.StatusCode != http.StatusCreated || json.Unmarshal(body, &tokens) != nil {
-		t.Fatalf("register %s = %d %s, want 201 with tokens", email, res.StatusCode, body)
-	}
-	return tokens
-}
-
-// newRequest builds a request with an optional bearer token and JSON body.
-func newRequest(t *testing.T, method, url, token string, body []byte) *http.Request {
-	t.Helper()
-	var r io.Reader
-	if body != nil {
-		r = bytes.NewReader(body)
-	}
-	req, err := http.NewRequest(method, url, r)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	if token != "" {
-		req.Header.Set("Authorization", "Bearer "+token)
-	}
-	return req
-}
-
-// send sends req and returns the response with its body read.
-func send(t *testing.T, req *http.Request) (*http.Response, []byte) {
-	t.Helper()
-	res, err := client.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	body, err := io.ReadAll(res.Body)
-	_ = res.Body.Close()
-	if err != nil {
-		t.Fatal(err)
-	}
-	res.Body = io.NopCloser(bytes.NewReader(body))
-	return res, body
-}
-
 // problemOf is body, a problem, decoded: the readers below read it.
 func problemOf(t *testing.T, body []byte) httpserver.Problem {
 	t.Helper()
@@ -398,42 +339,4 @@ func problemOf(t *testing.T, body []byte) httpserver.Problem {
 		t.Fatalf("decode problem %s: %v", body, err)
 	}
 	return p
-}
-
-func problemCode(t *testing.T, body []byte) string {
-	t.Helper()
-	return problemOf(t, body).Code
-}
-
-// oneError is the one error of a problem body, as "field code"; "" when
-// the body holds none or more than one, which no refusal matches.
-func oneError(t *testing.T, body []byte) string {
-	t.Helper()
-	p := problemOf(t, body)
-	if len(p.Errors) != 1 {
-		return ""
-	}
-	return p.Errors[0].Field + " " + p.Errors[0].Code
-}
-
-// refusalOf is a problem body as a refusal is compared: its code, then each
-// of its field errors as "field code", followed, when messages is true, by
-// ": " and its message, the errors apart by "; ". So
-// "project.label_name_taken", "validation_failed parent_id not_allowed",
-// or with messages "validation_failed parent_id not_allowed: must be a
-// label without a parent: labels have two levels".
-func refusalOf(t *testing.T, body []byte, messages bool) string {
-	t.Helper()
-	p := problemOf(t, body)
-	if len(p.Errors) == 0 {
-		return p.Code
-	}
-	errs := make([]string, len(p.Errors))
-	for i, e := range p.Errors {
-		errs[i] = e.Field + " " + e.Code
-		if messages {
-			errs[i] += ": " + e.Message
-		}
-	}
-	return p.Code + " " + strings.Join(errs, "; ")
 }

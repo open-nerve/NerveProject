@@ -41,18 +41,18 @@ func TestGettingAViewChoosesItsActionByItsKind(t *testing.T) {
 	w.projects[web] = app.ProjectFacts{WorkspaceID: acme}
 	pv, wv := webView(w), acmeView(w)
 	for _, tt := range []struct {
-		view  domain.View
-		calls []string
+		view           domain.View
+		action, target string
 	}{
-		{pv, []string{"begin read", "view webView", "authorize alice view.read acme/web", "end read"}},
-		{wv, []string{"begin read", "view acmeView", "authorize alice workspace_view.read acme/-", "end read"}},
+		{pv, "view.read", "acme/web"},
+		{wv, "workspace_view.read", "acme/-"},
 	} {
 		w.calls = nil
 		got, err := get(t, w, tt.view.ID)
 		if err != nil || !reflect.DeepEqual(got, tt.view) {
 			t.Errorf("get %s = %+v, %v; want the view", tt.view.Name, got, err)
 		}
-		wantCalls(t, w, tt.calls...)
+		wantRead(t, w, tt.action, tt.target)
 	}
 }
 
@@ -104,9 +104,8 @@ func TestGettingAViewNotSeen(t *testing.T) {
 		})
 	}
 	w := newWorld()
-	_, err := get(t, w, uuid.NewV7())
+	none := uuid.NewV7()
+	_, err := get(t, w, none)
 	wantSame(t, err, domain.ErrViewNotFound)
-	if len(w.calls) != 3 || w.calls[2] != "end read" {
-		t.Errorf("a view that is not there: calls %q; want its read alone", w.calls)
-	}
+	wantStoppedAt(t, w, "begin read", "view "+none.String())
 }

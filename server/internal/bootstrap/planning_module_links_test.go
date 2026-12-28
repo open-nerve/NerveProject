@@ -22,38 +22,12 @@ type moduleLinkAnswer struct {
 	UpdatedAt   time.Time          `json:"updated_at"`
 }
 
-// linkedModule is a module alice creates in Web through the API, its
-// modules turned on first, named name.
-func (w issueWorld) linkedModule(t *testing.T, name string) uuid.UUID {
-	t.Helper()
-	w.turnModulesOn(t, w.web)
-	return w.createModule(t, "alice", `{"name":"`+name+`"}`, http.StatusCreated).ID
-}
-
-// addLink has the account name add a link with body to module through the
-// API, checks the answer is want, and returns the link.
-func (w issueWorld) addLink(t *testing.T, name string, module uuid.UUID, body string, want int) moduleLinkAnswer {
-	t.Helper()
-	var l moduleLinkAnswer
-	decodeAnswer(t, w.send(t, name, http.MethodPost, "/api/v0/modules/"+module.String()+"/links", body, want), &l)
-	return l
-}
-
 // moduleLinks are module's links as the account name lists them.
 func (w issueWorld) moduleLinks(t *testing.T, name string, module uuid.UUID) []moduleLinkAnswer {
 	t.Helper()
 	var list struct{ Data []moduleLinkAnswer }
 	decodeAnswer(t, w.send(t, name, http.MethodGet, "/api/v0/modules/"+module.String()+"/links", "", http.StatusOK), &list)
 	return list.Data
-}
-
-// refusedLink has the account name send method path with body and checks
-// it is refused with status and the refusal (refusalOf).
-func (w issueWorld) refusedLink(t *testing.T, name, method, path, body string, status int, refusal string) {
-	t.Helper()
-	if got := refusalOf(t, []byte(w.send(t, name, method, path, body, status)), false); got != refusal {
-		t.Errorf("%s %s as %s with %s = %s, want %s", method, path, name, body, got, refusal)
-	}
 }
 
 // The app adds, lists, changes and removes a module's links as the

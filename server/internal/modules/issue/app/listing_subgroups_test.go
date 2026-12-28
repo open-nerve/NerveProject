@@ -8,6 +8,8 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
+
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 func cellRecord(id uuid.UUID, group, lane string, parent *uuid.UUID) app.ListRecord {
@@ -48,9 +50,10 @@ func TestIssueSubgroupsListing(t *testing.T) {
 			t.Fatalf("independent cursor %+v %v", c, err)
 		}
 	}
-	if page.Groups[1].Subgroups[1].NextCursor != "" || !slices.Equal(f.parentIDs, []uuid.UUID{parent}) || !slices.Equal(f.calls, []string{"states", "subgroups", "parents"}) {
-		t.Fatalf("output-only parent read / cursors: %+v %v", page, f.calls)
+	if page.Groups[1].Subgroups[1].NextCursor != "" || !slices.Equal(f.parentIDs, []uuid.UUID{parent}) {
+		t.Fatalf("output-only parent read / cursors: %+v %v", page, f.parentIDs)
 	}
+	sharedtest.WantOrder(t, f.calls, "states", "subgroups", "parents")
 	page.Groups[0].Subgroups[0].Data[0].AssigneeIDs[0] = carol
 	if f.pages[0][0].Issue.ParentID == nil || f.pages[0][0].Issue.AssigneeIDs[0] != bob {
 		t.Fatal("mutated repository row")

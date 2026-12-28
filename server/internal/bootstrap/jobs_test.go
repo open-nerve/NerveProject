@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"os"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 	"uuid"
@@ -18,24 +17,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/migrations"
 )
-
-// lockedBuffer collects the log lines that the app's goroutines write.
-type lockedBuffer struct {
-	mu  sync.Mutex
-	buf bytes.Buffer
-}
-
-func (b *lockedBuffer) Write(p []byte) (int, error) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.buf.Write(p)
-}
-
-func (b *lockedBuffer) String() string {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.buf.String()
-}
 
 // cleanupRuns counts the cleanup jobs that River has completed.
 func cleanupRuns(t *testing.T, pool *pgxpool.Pool) int {
@@ -69,7 +50,7 @@ func TestTheSessionCleanupRunsAsConfigured(t *testing.T) {
 		runs               int // within 3 seconds after the first
 	}{
 		{time.Second, 2 * time.Second, 2},
-		{time.Hour, 3 * time.Second, 1},
+		{atStart, 3 * time.Second, 1},
 	}
 	for _, tt := range tests {
 		t.Run(tt.interval.String(), func(t *testing.T) {
@@ -77,18 +58,9 @@ func TestTheSessionCleanupRunsAsConfigured(t *testing.T) {
 			url := pgtest.NewDatabase(t)
 			pool := openPool(t, url)
 			user, expired, live := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
-			for _, insert := range []struct {
-				sql  string
-				args []any
-			}{
-				{"INSERT INTO users (id, email, password, display_name) VALUES ($1, 'cleanup@example.com', 'x', 'cleanup')", []any{user}},
-				{`INSERT INTO auth_sessions (id, user_id, token_hash, expires_at) VALUES
-					($1, $3, sha256('a'), now() - interval '1 minute'), ($2, $3, sha256('b'), now() + interval '1 hour')`, []any{expired, live, user}},
-			} {
-				if _, err := pool.Exec(context.Background(), insert.sql, insert.args...); err != nil {
-					t.Fatal(err)
-				}
-			}
+			insertUser(t, pool, user, "cleanup")
+			insertSession(t, pool, expired, user, time.Now().Add(-time.Minute))
+			insertSession(t, pool, live, user, time.Now().Add(time.Hour))
 			cfg := testConfig(t, url, false)
 			cfg.Auth.SessionCleanupInterval, cfg.Jobs.ShutdownTimeout = tt.interval, tt.shutdown
 			var logs lockedBuffer
@@ -194,11 +166,7 @@ func TestRunStopsTheJobsAfterHTTP(t *testing.T) {
 	if _, err := holder.Exec(context.Background(), "SELECT 1 FROM users WHERE email = 'drain@example.com' FOR UPDATE"); err != nil {
 		t.Fatal(err)
 	}
-	answered := make(chan int, 1)
-	go func() {
-		status, _ := login(t, base, "drain@example.com", "Tr0ub4dor&3")
-		answered <- status
-	}()
+	answered := sendInBackground(newRequest(t, http.MethodPost, base+"/api/v0/auth/login", "", []byte(`{"email":"drain@example.com","password":"Tr0ub4dor&3"}`)))
 	// The login is in flight: it waits on drain's row. River runs its jobs
 	// on the same database, and they wait for rows too (M7 P1b spec R10), so
 	// only the login's lock of the account's row counts.
@@ -214,7 +182,11 @@ func TestRunStopsTheJobsAfterHTTP(t *testing.T) {
 	if err := holder.Rollback(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	status := receiveWithin(t, answered, 10*time.Second, "login answer")
+	login := receiveWithin(t, answered, 10*time.Second, "login answer")
+	if login.err != nil {
+		t.Fatal(login.err)
+	}
+	status := login.res.StatusCode
 	if err := receiveWithin(t, done, 10*time.Second, "return from run"); err != nil {
 		t.Fatalf("run() = %v", err)
 	}
@@ -225,17 +197,4 @@ func TestRunStopsTheJobsAfterHTTP(t *testing.T) {
 		t.Errorf("jobs stopped while the login was in flight: %v; the login %d; want the jobs stopped after HTTP, the login 200:\n%s",
 			stoppedEarly, status, out)
 	}
-}
-
-// receiveWithin fails the test unless ch yields within limit.
-func receiveWithin[T any](t *testing.T, ch <-chan T, limit time.Duration, what string) T {
-	t.Helper()
-	select {
-	case v := <-ch:
-		return v
-	case <-time.After(limit):
-		t.Fatalf("no %s within %s", what, limit)
-	}
-	var zero T
-	return zero
 }

@@ -96,11 +96,6 @@ func nervesArchive(t *testing.T, w issueWorld, item uuid.UUID) {
 	}
 }
 
-// insertNotifyGap paces the writes whose deliveries a test awaits in turn: River's inserter tells the webhook queue's
-// workers of a job it inserts only when it told them of none in the 100 ms before (its FetchCooldown,
-// river@v0.47.0/client.go:865, internal/notifylimiter); a job inserted sooner waits for their next poll, up to a second.
-const insertNotifyGap = 120 * time.Millisecond
-
 // signedV1 is the v1 of a signature over body at the moment t, as given, with secret: "v1=" and the lower-case hex
 // HMAC-SHA256 over "<t>.<body>" (M8 design 3.4), as a receiver computes it.
 func signedV1(secret, t string, body []byte) string {

@@ -125,15 +125,15 @@ func TestNotificationIssueRefsNameWhatTheReaderSees(t *testing.T) {
 		}
 	}
 	for id, name := range map[uuid.UUID]string{gail: "gail", alice: "alice"} {
-		exec("INSERT INTO users (id, email, password, display_name) VALUES ($1, $2, 'x', $3)", id, name+"@example.com", name)
+		insertUser(t, pool, id, name)
 	}
 	for _, w := range []struct {
 		id   uuid.UUID
 		slug string
 	}{{acme, "acme"}, {beta, "beta"}} {
-		exec("INSERT INTO workspaces (id, name, slug) VALUES ($1, $2, $2)", w.id, w.slug)
-		exec("INSERT INTO workspace_members (id, workspace_id, member_id, role) VALUES ($1, $2, $3, $4), ($5, $2, $6, $7)",
-			uuid.NewV7(), w.id, alice, int(shared.RoleAdmin), uuid.NewV7(), gail, int(shared.RoleMember))
+		insertWorkspace(t, pool, w.id, w.slug)
+		insertWorkspaceMember(t, pool, w.id, alice, shared.RoleAdmin)
+		insertWorkspaceMember(t, pool, w.id, gail, shared.RoleMember)
 	}
 	for _, p := range []struct {
 		id, workspace uuid.UUID
@@ -141,22 +141,18 @@ func TestNotificationIssueRefsNameWhatTheReaderSees(t *testing.T) {
 		gail          shared.Role
 	}{{web, acme, "WEB", shared.RoleGuest}, {old, acme, "OLD", shared.RoleMember}, {secret, acme, "SEC", 0}, {site, beta, "SITE", shared.RoleMember}} {
 		states[p.id] = uuid.NewV7()
-		exec("INSERT INTO projects (id, workspace_id, name, identifier) VALUES ($1, $2, $3, $3)", p.id, p.workspace, p.identifier)
-		exec(`INSERT INTO states (id, workspace_id, project_id, name, color, "default") VALUES ($1, $2, $3, 'Backlog', '#60646C', true)`,
-			states[p.id], p.workspace, p.id)
-		exec("INSERT INTO project_members (id, workspace_id, project_id, member_id, role) VALUES ($1, $2, $3, $4, $5)",
-			uuid.NewV7(), p.workspace, p.id, alice, int(shared.RoleAdmin))
+		insertProject(t, pool, p.id, p.workspace, p.identifier)
+		insertState(t, pool, states[p.id], p.workspace, p.id, "Backlog", columns{"default": true})
+		insertProjectMember(t, pool, p.workspace, p.id, alice, shared.RoleAdmin)
 		if p.gail != 0 {
-			exec("INSERT INTO project_members (id, workspace_id, project_id, member_id, role) VALUES ($1, $2, $3, $4, $5)",
-				uuid.NewV7(), p.workspace, p.id, gail, int(p.gail))
+			insertProjectMember(t, pool, p.workspace, p.id, gail, p.gail)
 		}
 	}
 	exec("UPDATE projects SET archived_at = now() WHERE id = $1", old)
 	item := func(p, workspace uuid.UUID, sequence int, name string, creator *uuid.UUID) uuid.UUID {
 		t.Helper()
 		id := uuid.NewV7()
-		exec(`INSERT INTO issues (id, workspace_id, project_id, state_id, name, sequence_id, created_by_id) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-			id, workspace, p, states[p], name, sequence, creator)
+		insertIssue(t, pool, id, issuePlace{workspace, p, states[p]}, sequence, name, columns{"created_by_id": creator})
 		return id
 	}
 	hers, shelved, alices, unknown, deleted := item(web, acme, 1, "Hers", &gail), item(web, acme, 2, "Shelved", &gail),

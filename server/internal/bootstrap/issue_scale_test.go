@@ -1,10 +1,10 @@
+//go:build scale
+
 package bootstrap
 
 import (
 	"context"
 	"encoding/json"
-	"os"
-	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -15,22 +15,10 @@ import (
 )
 
 // SP2 measures the intact app and production Runner on six interleaved
-// 660,000-row projects. Default skips are not scale validation.
+// 660,000-row projects.
 func TestTheDeletionsAtTheScaleTarget(t *testing.T) {
 	alone(t, timesItself)
-	if os.Getenv("NERVE_MEASURE_SCALE") == "" {
-		t.Skip("NERVE_MEASURE_SCALE is not set: explicit scale measurement required")
-	}
-	dir := os.Getenv("NERVE_SCALE_EVIDENCE")
-	if dir == "" {
-		dir = filepath.Join("..", "..", "..", ".superpowers", "sdd", "P9-purge", "scale", time.Now().UTC().Format("20060102T150405.000000000"))
-	}
-	absolute, err := filepath.Abs(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	dir = absolute
-	t.Log("SP2 evidence:", dir)
+	dir := scaleEvidence(t)
 	db := pgtest.NewDatabase(t)
 	pool := openPool(t, db)
 	observeJobStates(t, pool)

@@ -2,7 +2,6 @@ package bootstrap
 
 import (
 	"bytes"
-	"encoding/json"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -20,58 +19,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/migrations"
 )
 
-// hookAnswer is a webhook as the API answers it; Secret is nil when the
-// answer has no secret.
-type hookAnswer struct {
-	ID                  uuid.UUID  `json:"id"`
-	WorkspaceID         uuid.UUID  `json:"workspace_id"`
-	URL                 string     `json:"url"`
-	OwnerID             uuid.UUID  `json:"owner_id"`
-	Project             bool       `json:"project"`
-	Issue               bool       `json:"issue"`
-	Cycle               bool       `json:"cycle"`
-	Module              bool       `json:"module"`
-	IssueComment        bool       `json:"issue_comment"`
-	IsActive            bool       `json:"is_active"`
-	DisabledReason      *string    `json:"disabled_reason"`
-	ConsecutiveFailures int        `json:"consecutive_failures"`
-	FailingSince        *time.Time `json:"failing_since"`
-	SecretAvailable     bool       `json:"secret_available"`
-	Secret              *string    `json:"secret"`
-}
-
-func hooksOf(slug string) string                        { return "/api/v0/workspaces/" + slug + "/webhooks" }
-func hookPath(id uuid.UUID) string                      { return "/api/v0/webhooks/" + id.String() }
-func hookRegeneration(id uuid.UUID) string              { return hookPath(id) + "/regenerate-secret" }
-func hookOf(t *testing.T, answer string) (h hookAnswer) { decodeAnswer(t, answer, &h); return h }
-
-// hookBody is the JSON body {"url": url}.
-func hookBody(url string) string {
-	b, _ := json.Marshal(map[string]string{"url": url})
-	return string(b)
-}
-
-// newHook is the webhook the account name creates in the workspace slug
-// with body: 201, his, its secret available and answered this once, of the
-// format (secretPattern).
-func (w issueWorld) newHook(t *testing.T, name, slug, body string) hookAnswer {
-	t.Helper()
-	h := hookOf(t, w.send(t, name, http.MethodPost, hooksOf(slug), body, http.StatusCreated))
-	if h.Secret == nil || !secretPattern.MatchString(*h.Secret) || !h.SecretAvailable || h.OwnerID != w.ids[name] {
-		t.Fatalf("%s's new webhook %+v; want his, its secret nrv_whs_ and 43 characters of base64url, available", name, h)
-	}
-	return h
-}
-
-// listedHooks are the webhooks of the workspace slug the account name lists.
-func (w issueWorld) listedHooks(t *testing.T, name, slug string) []hookAnswer {
-	t.Helper()
-	var list struct {
-		Data []hookAnswer `json:"data"`
-	}
-	decodeAnswer(t, w.send(t, name, http.MethodGet, hooksOf(slug), "", http.StatusOK), &list)
-	return list.Data
-}
+func hooksOf(slug string) string { return "/api/v0/workspaces/" + slug + "/webhooks" }
 
 // hookRow is a webhook's row as the database holds it, and as text.
 type hookRow struct {
@@ -86,17 +34,6 @@ type hookRow struct {
 	UpdatedBy     *uuid.UUID
 	DeletedAt     *time.Time
 	Text          string
-}
-
-func storedHook(t *testing.T, pool *pgxpool.Pool, id uuid.UUID) hookRow {
-	t.Helper()
-	var r hookRow
-	if err := pool.QueryRow(pgtest.Soon(t), `SELECT url, owner_id, secret_ciphertext, secret_key_id, is_active, disabled_reason,
-			consecutive_failures, failing_since, updated_at, updated_by_id, deleted_at, h::text FROM webhooks h WHERE id = $1`, id).Scan(&r.URL,
-		&r.OwnerID, &r.Sealed, &r.KeyID, &r.Active, &r.Reason, &r.Failures, &r.FailingSince, &r.UpdatedAt, &r.UpdatedBy, &r.DeletedAt, &r.Text); err != nil {
-		t.Fatalf("reading the webhook %s: %v", id, err)
-	}
-	return r
 }
 
 // hooksIn counts the rows of webhooks, deleted or not, under workspace.

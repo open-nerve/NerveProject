@@ -1,7 +1,6 @@
 package bootstrap
 
 import (
-	"context"
 	"fmt"
 	"net/http"
 	"reflect"
@@ -18,21 +17,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
-
-// collaborationState includes tombstones and audit fields, across all new tables
-// and the existing work-item tables which these operations can affect.
-func collaborationState(t *testing.T, w issueWorld) map[string]string {
-	t.Helper()
-	state := map[string]string{}
-	for _, table := range []string{"issues", "issue_links", "issue_assignees", "issue_labels", "cycle_issues", "module_issues", "issue_relations", "issue_subscribers", "issue_mentions", "issue_comments", "issue_reactions", "comment_reactions", "issue_activities", "issue_description_versions"} {
-		var rows string
-		if err := w.pool.QueryRow(pgtest.Soon(t), "SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY id),'[]'::jsonb)::text FROM "+table+" r").Scan(&rows); err != nil {
-			t.Fatal(err)
-		}
-		state[table] = rows
-	}
-	return state
-}
 
 func TestCollaborationSecurity(t *testing.T) {
 	t.Parallel()
@@ -58,7 +42,7 @@ func TestCollaborationSecurity(t *testing.T) {
 			{"getDescriptionVersion", http.MethodGet, versionPath(version.ID), versionPath(missing), ""},
 		} {
 			t.Run(op.name, func(t *testing.T) {
-				before := collaborationState(t, w)
+				before := allItemRows(t, w)
 				answer := func(path string) wholeAnswer {
 					req := newRequest(t, op.method, w.base+path, w.tokens["walt"], []byte(op.body))
 					res, body := send(t, req)
@@ -72,7 +56,7 @@ func TestCollaborationSecurity(t *testing.T) {
 				if !reflect.DeepEqual(hiddenReply, absentReply) {
 					t.Fatal("not-found differs", hiddenReply, absentReply)
 				}
-				if !reflect.DeepEqual(before, collaborationState(t, w)) {
+				if !reflect.DeepEqual(before, allItemRows(t, w)) {
 					t.Fatal("refused operation changed collaboration state")
 				}
 			})
@@ -94,7 +78,7 @@ func TestCollaborationSecurity(t *testing.T) {
 		// and, inserting, acme's and Web's FOR KEY SHARE: one still running as
 		// the tables are locked in turn would deadlock with them (R10).
 		waitForFanouts(t, w.pool)
-		before := collaborationState(t, w)
+		before := allItemRows(t, w)
 		// Exclusive table locks permit precheck SELECTs while excluding any row
 		// locks or writes. The real authorizer/store share a single-connection pool.
 		held := lockedTables(t, w.pool, issueTables, "EXCLUSIVE")
@@ -109,7 +93,7 @@ func TestCollaborationSecurity(t *testing.T) {
 		if resources.gates != 0 || resources.transactions != 0 || one.Stat().AcquiredConns() != 0 {
 			t.Fatal("403 acquired write resources", resources, one.Stat().AcquiredConns())
 		}
-		if !reflect.DeepEqual(before, collaborationState(t, w)) {
+		if !reflect.DeepEqual(before, allItemRows(t, w)) {
 			t.Fatal("author refusal changed rows")
 		}
 		for _, method := range []string{http.MethodPatch, http.MethodDelete} {
@@ -146,12 +130,12 @@ func TestCollaborationSecurity(t *testing.T) {
 		w.send(t, "alice", http.MethodPost, "/api/v0/issues/"+id.String()+"/archive", "", 200)
 		check := func(want string) {
 			t.Helper()
-			before := collaborationState(t, w)
+			before := allItemRows(t, w)
 			answer := w.send(t, "bob", http.MethodPatch, commentPath(c.ID), fmt.Sprintf(`{"comment_html":%q}`, c.HTML), 409)
 			if refusalOf(t, []byte(answer), false) != want {
 				t.Fatal("archive precedence", answer)
 			}
-			if !reflect.DeepEqual(before, collaborationState(t, w)) {
+			if !reflect.DeepEqual(before, allItemRows(t, w)) {
 				t.Fatal("archived no-op changed rows")
 			}
 		}
@@ -166,13 +150,13 @@ func TestCollaborationSecurity(t *testing.T) {
 		w.send(t, "alice", http.MethodPost, reactionsOf(id), `{"reaction":"128077"}`, 201)
 		addCommentReaction(t, w, "alice", c.ID, "128077")
 		for _, path := range []string{reactionsOf(id), commentReactionsOf(c.ID)} {
-			before := collaborationState(t, w)
+			before := allItemRows(t, w)
 			present := w.send(t, "bob", http.MethodDelete, path+"/128077", "", 404)
 			absent := w.send(t, "bob", http.MethodDelete, path+"/1", "", 404)
 			if present != absent {
 				t.Fatal("other actor reaction leaked", present, absent)
 			}
-			if !reflect.DeepEqual(before, collaborationState(t, w)) {
+			if !reflect.DeepEqual(before, allItemRows(t, w)) {
 				t.Fatal("deleted another actor's reaction")
 			}
 		}
@@ -217,19 +201,6 @@ func TestCollaborationSecurity(t *testing.T) {
 			t.Fatal("unsafe source persisted", got)
 		}
 	})
-}
-
-// These guards observe write-only resources; precheck queries may borrow and
-// return the real pool's connection, which is intentionally not forbidden.
-type collaborationWriteResources struct{ gates, transactions int }
-
-func (r *collaborationWriteResources) Enter(context.Context, ...uuid.UUID) (func(), error) {
-	r.gates++
-	return func() {}, nil
-}
-func (r *collaborationWriteResources) WithinTx(context.Context, func(context.Context) error) error {
-	r.transactions++
-	return fmt.Errorf("precheck acquired write transaction")
 }
 
 var _ shared.TxManager = (*collaborationWriteResources)(nil)

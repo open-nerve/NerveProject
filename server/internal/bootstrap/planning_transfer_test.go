@@ -12,45 +12,11 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 )
 
-// transferPath is the path of a transfer of the cycle from's work items.
-func transferPath(from uuid.UUID) string {
-	return "/api/v0/cycles/" + from.String() + "/transfer-issues"
-}
-
-// transferBody is the body of a transfer to the cycle to.
-func transferBody(to uuid.UUID) string { return `{"target_cycle_id":"` + to.String() + `"}` }
-
-// transfer is how many work items the account name's transfer of the cycle
-// from's to the cycle to moves, through the API.
-func (w issueWorld) transfer(t *testing.T, name string, from, to uuid.UUID) int64 {
-	t.Helper()
-	var answer struct {
-		Transferred int64 `json:"transferred_issues"`
-	}
-	decodeAnswer(t, w.send(t, name, http.MethodPost, transferPath(from), transferBody(to), http.StatusOK), &answer)
-	return answer.Transferred
-}
-
-// refusedTransfer has the account name transfer the cycle from's work items
-// with body and checks it is refused with status and the refusal
-// (refusalOf: the code, then each field's).
-func (w issueWorld) refusedTransfer(t *testing.T, name string, from uuid.UUID, body string, status int, refusal string) {
-	t.Helper()
-	if got := refusalOf(t, []byte(w.send(t, name, http.MethodPost, transferPath(from), body, status)), false); got != refusal {
-		t.Errorf("transfer of %s as %s with %s = %s, want %s", from, name, body, got, refusal)
-	}
-}
-
 // itemTrail is what the transfer test reads of a work item: its cycle
 // rows, its activity and its last change (cycleNames).
 type itemTrail struct {
 	rows, activity []string
 	audit          string
-}
-
-func (n cycleNames) trail(t *testing.T, item uuid.UUID) itemTrail {
-	t.Helper()
-	return itemTrail{rows: n.cycleRows(t, item), activity: n.cycleActivity(t, item), audit: n.audit(t, item)}
 }
 
 // moved is trail after a transfer from Sprint to Next by by at the moment
@@ -87,7 +53,6 @@ func TestTransferCycleIssuesThroughTheApp(t *testing.T) {
 	t.Parallel()
 	w, now := newNoonWorld(t)
 	// The app's run at start finds nothing to freeze, and none runs again.
-	waitForStartupRuns(t, w.pool)
 	w.turnCyclesOn(t, w.web)
 	day := func(days int) string { return shanghaiDay(t, now, days) }
 	sprint := w.newCycle(t, "alice", datesBody("Sprint", day(-10), day(1)))
@@ -179,7 +144,6 @@ func TestTransferCycleIssuesThroughTheApp(t *testing.T) {
 func TestTransferKeepsTheJobsFreeze(t *testing.T) {
 	t.Parallel()
 	w, now := newNoonWorld(t)
-	waitForStartupRuns(t, w.pool)
 	w.turnCyclesOn(t, w.web)
 	day := func(days int) string { return shanghaiDay(t, now, days) }
 	ended := w.newCycle(t, "alice", datesBody("Ended", day(-10), day(1)))

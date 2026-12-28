@@ -69,7 +69,6 @@ func TestAssetStorageDoesNotHoldResources(t *testing.T) {
 						return info, err
 					})
 				})
-				waitForCompletedKinds(t, w.pool, map[string]int{"asset.cleanup": 1, "cleanup.purge_deleted": 1}, &lockedBuffer{})
 				item := w.newWorkItem(t)
 				other := uploadedAssetHTTP(t, w, "bob", "ISSUE_ATTACHMENT", assetScopeBody("issue", item), "other.txt", "text/plain", []byte("other"))
 				file := prepareAssetHTTP(t, w, "bob", "ISSUE_ATTACHMENT", assetScopeBody("issue", item), "x.txt", "text/plain", 3)

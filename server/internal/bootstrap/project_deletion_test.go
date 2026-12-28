@@ -154,27 +154,6 @@ func seedIssues(t *testing.T, pool *pgxpool.Pool, project, by uuid.UUID) {
 	seedIssueAsset(t, pool, blocker, by)
 }
 
-// seedMemberships puts the work item issue in its project's cycle Sprint
-// (seedCycles) and module Platform (seedModules), by by, directly: the
-// membership writes arrive with the work item's fields (M6 P3a spec 2.5), and
-// the deletion and purge guards need a row of each membership table under
-// the work item, its project and its workspace.
-func seedMemberships(t testing.TB, pool *pgxpool.Pool, issue, by uuid.UUID) {
-	t.Helper()
-	for _, sql := range []string{
-		`INSERT INTO cycle_issues (id, workspace_id, project_id, cycle_id, issue_id, created_by_id, updated_by_id)
-			SELECT $1, i.workspace_id, i.project_id, c.id, i.id, $3, $3 FROM issues i
-			JOIN cycles c ON c.project_id = i.project_id AND c.name = 'Sprint' AND c.deleted_at IS NULL WHERE i.id = $2`,
-		`INSERT INTO module_issues (id, workspace_id, project_id, module_id, issue_id, created_by_id, updated_by_id)
-			SELECT $1, i.workspace_id, i.project_id, m.id, i.id, $3, $3 FROM issues i
-			JOIN modules m ON m.project_id = i.project_id AND m.name = 'Platform' AND m.deleted_at IS NULL WHERE i.id = $2`,
-	} {
-		if tag, err := pool.Exec(pgtest.Soon(t), sql, uuid.NewV7(), issue, by); err != nil || tag.RowsAffected() != 1 {
-			t.Fatalf("seeding the memberships of %s: %s: %d rows, %v; want 1", issue, sql, tag.RowsAffected(), err)
-		}
-	}
-}
-
 // noRowLastWrittenBy fails the test when a row under the parent row id, by
 // one of keys, the foreign keys to its table (keysTo), the row itself
 // included, was last written by by: a deletion by by that kept a row's

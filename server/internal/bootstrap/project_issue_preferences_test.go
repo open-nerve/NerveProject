@@ -1,8 +1,6 @@
 package bootstrap
 
 import (
-	"encoding/json"
-	"fmt"
 	"net/http"
 	"reflect"
 	"strings"
@@ -13,29 +11,10 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 )
 
-const defaultDisplay = `{"calendar":{"layout":"month","show_weekends":false},"group_by":null,"layout":"list","order_by":"-created_at","show_empty_groups":true,"sub_group_by":null,"sub_issue":true}`
-const defaultProperties = `{"assignee":true,"attachment_count":true,"created_on":true,"cycle":true,"due_date":true,"key":true,"labels":true,"link":true,"modules":true,"priority":true,"start_date":true,"state":true,"sub_issue_count":true,"updated_on":true}`
 const defaultIssueSettings = `"display_filters":` + defaultDisplay + `,"display_properties":` + defaultProperties + `,"filters":{},`
-const customDisplay = `{"layout":"calendar","group_by":"state_id","sub_group_by":"priority","order_by":"priority","sub_issue":false,"show_empty_groups":false,"calendar":{"layout":"week","show_weekends":true}}`
-const customProperties = `{"assignee":false,"start_date":true,"due_date":false,"labels":true,"key":false,"priority":true,"state":false,"sub_issue_count":true,"link":false,"attachment_count":false,"created_on":true,"updated_on":false,"cycle":false,"modules":true}`
+
 const customFilters = `{"priority":["high"],"label_id":[],"assignee_id":["me"],"start_date":["2026-10-01..2026-10-02","2026-10-04..2026-10-05"],"cycle_id":["none"],"module_id":["0199a2b4-0000-7000-8000-0000000000ff","none"]}`
 
-func preferencesJSON(tab, hidden string, sort int, filters, display, properties string) string {
-	return fmt.Sprintf(`{"navigation":{"default_tab":%q,"hide_in_more_menu":%s},"sort_order":%d,"filters":%s,"display_filters":%s,"display_properties":%s}`, tab, hidden, sort, filters, display, properties)
-}
-func samePreferencesJSON(t *testing.T, got, want string) {
-	t.Helper()
-	var a, b any
-	if err := json.Unmarshal([]byte(got), &a); err != nil {
-		t.Fatal(err)
-	}
-	if err := json.Unmarshal([]byte(want), &b); err != nil {
-		t.Fatal(err)
-	}
-	if !reflect.DeepEqual(a, b) {
-		t.Fatalf("preferences = %s; want %s", got, want)
-	}
-}
 func preferenceRow(t *testing.T, w issueWorld, user uuid.UUID) string {
 	t.Helper()
 	var row string

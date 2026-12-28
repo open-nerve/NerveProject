@@ -5,33 +5,12 @@ import (
 	"net/http"
 	"slices"
 	"testing"
-	"time"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
-
-type answeredComment struct {
-	ID        uuid.UUID  `json:"id"`
-	IssueID   uuid.UUID  `json:"issue_id"`
-	ActorID   uuid.UUID  `json:"actor_id"`
-	HTML      string     `json:"comment_html"`
-	EditedAt  *time.Time `json:"edited_at"`
-	CreatedAt time.Time  `json:"created_at"`
-	UpdatedAt time.Time  `json:"updated_at"`
-	Reactions []any      `json:"reactions"`
-}
-
-func commentsOf(id uuid.UUID) string { return "/api/v0/issues/" + id.String() + "/comments" }
-func mentionHTML(ids ...uuid.UUID) string {
-	html := "<p>Hello</p>"
-	for _, id := range ids {
-		html += `<mention-component entity_name="user_mention" entity_identifier="` + id.String() + `"></mention-component>`
-	}
-	return html
-}
 
 func TestCommentsCreateAndMentionVisibility(t *testing.T) {
 	t.Parallel()
