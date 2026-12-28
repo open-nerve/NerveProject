@@ -47,7 +47,7 @@ func TestEachPortMethodIsAReadOrAWrite(t *testing.T) {
 		used[read], used[write] = used[read] || isRead, used[write] || isWrite
 		switch whole := !strings.HasSuffix(read, "*"); {
 		case !isRead && !isWrite:
-			t.Errorf("%s of %s is neither among the reads nor among the writes: put its first word, or its name, in reads when it changes nothing, else in writes", name, where)
+			t.Errorf("%s of %s is neither among the reads nor among the writes: put its name in reads when it changes nothing, else its first word, or its name, in writes", name, where)
 		case isRead && isWrite && !whole:
 			t.Errorf("%s of %s is a read by %q and a write by %q: the reads' entry is to name its reads whole", name, where, read, write)
 		}

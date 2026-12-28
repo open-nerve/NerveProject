@@ -65,7 +65,7 @@ func TestDraftReadVisibility(t *testing.T) {
 		if err != nil || cursor.ID != w.s.row.ID || !cursor.At.Equal(earlier) {
 			t.Fatalf("cursor=%+v err=%v", cursor, err)
 		}
-		want := []string{"Begin", line("Workspace", "acme"), line("Authorize", alice, domain.ActionDraftWrite, acme, uuid.UUID{}), line("UndeletedIDs", acme), "ListDrafts"}
+		want := []string{"Begin", line("WorkspaceBySlug", "acme"), line("Authorize", alice, domain.ActionDraftWrite, acme, uuid.UUID{}), line("UndeletedIDs", acme), "ListDrafts"}
 		sharedtest.WantOrder(t, w.log.calls, want...)
 		w.s.rows = nil
 		page, err = u.Execute(as(alice), "acme", nil, page.NextCursor)
