@@ -1,10 +1,11 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { JSONContent } from "@tiptap/core";
 import { DOMParser as DocumentParser } from "@tiptap/pm/model";
-import type { NodeType, Schema } from "@tiptap/pm/model";
+import type { Schema } from "@tiptap/pm/model";
 // extensions
-import { startsWithImage } from "@/extensions/image/extension-config";
 import { checkboxOf } from "@/extensions/task-list";
+// helpers
+import { beginItems, elementsOf } from "./list-items";
 
 // The elements ProseMirror's parser starts a new block for without a node of the schema (blockTags in
 // prosemirror-model). Any other element without one is transparent to it: only a space keeps its text apart.
@@ -23,13 +24,6 @@ const INLINE_NODE = "\uFFFC";
 const CHECKBOX = "";
 type Line = (Text | typeof INLINE_NODE | typeof CHECKBOX)[];
 
-const elementsOf = (schema: Schema, kind: (type: NodeType) => boolean): string =>
-  Object.values(schema.nodes)
-    .filter(kind)
-    .flatMap((type) => type.spec.parseDOM ?? [])
-    .flatMap((rule) => rule.tag ?? [])
-    .join(",");
-
 /** Makes the blocks that the parser is transparent to <div>s, so that their texts stay apart from those beside them. */
 const makeBlocks = (body: HTMLElement) => {
   for (const element of body.querySelectorAll(BLOCKS_WITHOUT_A_NODE)) {
@@ -37,27 +31,6 @@ const makeBlocks = (body: HTMLElement) => {
     while (element.firstChild) block.append(element.firstChild);
     element.replaceWith(block);
   }
-};
-
-/** Whether a list item begins with a block that is no paragraph. */
-const startsWithBlock = (item: Element, blocks: string, inlineNodes: string) => {
-  const nodes = item.ownerDocument.createTreeWalker(item, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
-  for (let node = nodes.nextNode(); node; node = nodes.nextNode()) {
-    if (!(node instanceof Element)) {
-      if (node.textContent?.trim()) return false;
-    } else if (node.matches("p")) return startsWithImage(node);
-    else if (node.matches(blocks)) return true;
-    else if (node.matches(inlineNodes)) return false;
-  }
-  return false;
-};
-
-/** Gives an item that begins with another block the paragraph it lacks. The parser would end the list at that block. */
-const beginItems = (body: HTMLElement, schema: Schema) => {
-  const blocks = elementsOf(schema, (type) => type.isInGroup("block"));
-  const inlineNodes = elementsOf(schema, (type) => type.isInline);
-  for (const item of body.querySelectorAll("li"))
-    if (startsWithBlock(item, blocks, inlineNodes)) item.prepend(body.ownerDocument.createElement("p"));
 };
 
 /** Makes a checkbox that is no task's a character of its text. It has no node, and would go with the next edit. */

@@ -3,6 +3,10 @@ import { DOMParser } from "@tiptap/pm/model";
 import type { Slice } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Markdown } from "tiptap-markdown";
+// helpers
+import { beginItems } from "@/helpers/list-items";
+// local imports
+import { isPastedImage } from "./pasted-items";
 
 const isWritten = (line: string) => line.trim() !== "";
 
@@ -69,6 +73,7 @@ export const MarkdownPasteExtension = Markdown.extend({
               while (first.firstChild) first = first.firstChild;
               first.nodeValue = first.nodeValue?.replace(/^ /, "") ?? null;
             }
+            beginItems(content, schema, isPastedImage);
             return DOMParser.fromSchema(schema).parseSlice(content, { preserveWhitespace: true, context });
           },
         },

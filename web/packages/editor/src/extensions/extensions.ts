@@ -30,6 +30,7 @@ import { LineBreakExtension } from "./line-breaks";
 import { MarkdownPasteExtension } from "./markdown-paste";
 import { CustomMentionExtension } from "./mentions";
 import { PanelMarksExtension } from "./panel-marks";
+import { PastedItemsExtension } from "./pasted-items";
 import { CustomPlaceholderExtension } from "./placeholder";
 import { CustomQuoteExtension } from "./quote";
 import { CustomStarterKitExtension } from "./starter-kit";
@@ -92,6 +93,7 @@ export const CoreEditorExtensions = (args: TArguments): Extensions => {
     LineBreakExtension,
     CompositionExtension,
     PanelMarksExtension,
+    PastedItemsExtension,
     MarkdownPasteExtension.configure({
       // in pasted plain text, <T> or <project-id> is text; as a tag the schema would drop it
       html: false,
