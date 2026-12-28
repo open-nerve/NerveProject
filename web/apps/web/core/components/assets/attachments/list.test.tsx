@@ -411,6 +411,7 @@ it("an unknown deletion forces read-only verification before a second explicit a
   expect(document.querySelector('[role="dialog"]')?.textContent).toContain("content_files.unknown_delete");
   await click("content_files.verify");
   await act(async () => until(() => tab.nerve.to(tab.path).length === 2, "verify list"));
+  expect(button("content_files.verify").getAttribute("aria-disabled")).toBe("true");
   tab.nerve.to(tab.path)[1]!.answer(json(200, { data: [], next_cursor: null }));
   await act(async () => until(() => tab.nerve.to("/api/v0/assets/file-a").length === 2, "verify ID"));
   tab.nerve.to("/api/v0/assets/file-a")[1]!.answer(json(200, contentAssetOf("file-a", tab.view.host, "attachment")));

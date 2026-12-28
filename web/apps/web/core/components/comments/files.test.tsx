@@ -2,9 +2,9 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { click } from "@/lib/fake-dom";
+import { button, click, find } from "@/lib/fake-dom";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
-import { json, problem, refusedField } from "@/lib/auth/fake-nerve";
+import { json, problem, refusedField, type Call } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { watchLegacyFileTraffic } from "@/store/asset/fake-assets";
 import { commentFilesTab } from "./fake-comment-files";
@@ -103,6 +103,29 @@ it.each(["network", "proxy"] as const)(
     expect(posts()[1]!.body).toEqual({ comment_html: "<p>possibly sent</p>", attachment_ids: ["asset-1"] });
   }
 );
+it("checks an unknown result once however often it is asked, and sends nothing again meanwhile", async () => {
+  await render();
+  await fill("<p>possibly sent</p>");
+  await enter();
+  await act(async () => until(() => posts().length === 1, "POST"));
+  await act(async () => posts()[0]!.fail());
+  await waitForPickerDOM(() => !!find("button", "content_files.comment.verify"), "unknown result");
+  // checked once, it offers to be sent again; checked again, both wait
+  await click("content_files.comment.verify");
+  await waitForPickerDOM(() => !!find("button", "content_files.comment.allow_resend"), "verified list");
+  const respond = tab.nerve.respond!;
+  const held: Call[] = [];
+  tab.nerve.respond = (call) => (call.method === "GET" ? void held.push(call) : respond(call));
+  await click("content_files.comment.verify");
+  const [verify, allow] = [button("content_files.comment.verify"), button("content_files.comment.allow_resend")];
+  const asked = held.length;
+  expect(asked).toBeGreaterThan(0);
+  expect([verify, allow].map((one) => one.getAttribute("aria-disabled"))).toEqual(["true", "true"]);
+  await click(verify);
+  await click(allow);
+  expect([held.length, posts().length]).toEqual([asked, 1]);
+  expect(find("button", "content_files.comment.allow_resend"), "still to be allowed").toBeDefined();
+});
 it("an unknown create the server committed is verified by its comment list, and the file it bound blocks a resend", async () => {
   await render();
   await fill("<p>committed</p>");

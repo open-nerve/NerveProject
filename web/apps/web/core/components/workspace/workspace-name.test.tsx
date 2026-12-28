@@ -8,7 +8,7 @@ import { act } from "react";
 import { Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { WorkspaceCreate, WorkspaceUpdate } from "@nerve/api-client";
-import { click, settle, type } from "@/lib/fake-dom";
+import { button, click, settle, type } from "@/lib/fake-dom";
 import { profilePage } from "@/components/assets/fake-profile-page";
 import { json } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
@@ -168,6 +168,23 @@ it.each(FORMS)("$form shows nerve's refusal of its name under it, and sends the 
   await form.send();
   expect(sent()).toEqual(["acme.example.com", "Acme"]);
 });
+
+it.each(FORMS.slice(0, CREATIONS.length))(
+  "$form makes one workspace however often it is asked, its button out of use until nerve answers",
+  async ({ show, fill }) => {
+    await show();
+    await fill("Acme");
+    const respond = tab.nerve.respond!;
+    tab.nerve.respond = (call) => {
+      if (call.path !== "/api/v0/workspaces") respond(call);
+    };
+    const makes = button("workspace_creation.button.default");
+    await click(makes);
+    expect(makes.getAttribute("aria-disabled")).toBe("true");
+    await click(makes);
+    expect(sent()).toEqual(["Acme"]);
+  }
+);
 
 it("the settings of a workspace named with punctuation change its size alone", async () => {
   const settings = FORMS.at(-1);
