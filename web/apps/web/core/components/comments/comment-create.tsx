@@ -188,7 +188,7 @@ const CommentCreateForm = observer(function CommentCreateForm(props: TCommentCre
               ref={editorRef}
               initialValue={value ?? "<p></p>"}
               containerClassName="min-h-min"
-              onChange={(_json, comment_html) => {
+              onChange={(comment_html) => {
                 input.change(comment_html);
                 clearErrors("comment_html");
                 onChange(comment_html);

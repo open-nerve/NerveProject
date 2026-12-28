@@ -39,7 +39,7 @@ export const IntakeIssueDescription = observer(function IntakeIssueDescription(p
       workspaceId={workspaceId}
       projectId={projectId}
       dragDropEnabled={false}
-      onChange={(_description, html) => onChange(html)}
+      onChange={onChange}
       placeholder={(isFocused, isEmpty) => t(getDescriptionPlaceholderI18n(isFocused, isEmpty))}
       containerClassName={containerClassName}
     />

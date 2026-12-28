@@ -207,7 +207,7 @@ const DescriptionInputContent = observer(function DescriptionInputContent(props:
             workspaceId={workspaceDetails.id}
             projectId={projectId}
             dragDropEnabled
-            onChange={(_document, description_html) => change(description_html)}
+            onChange={change}
             placeholder={(isFocused, isEmpty) => t(getDescriptionPlaceholderI18n(isFocused, isEmpty))}
             containerClassName={containerClassName}
           />

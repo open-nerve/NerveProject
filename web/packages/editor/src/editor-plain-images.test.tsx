@@ -17,7 +17,7 @@ const CONTENT = `<p>before</p>${ADDRESSES.map((src) => `<img src="${src}">`).joi
 
 const noExtensionsDisabled: never[] = [];
 const mentionHandler = { getMentionedEntityDetails: () => undefined, renderComponent: () => null };
-const onChange = vi.fn<(json: object, html: string) => void>();
+const onChange = vi.fn<(html: string) => void>();
 const ref = createRef<EditorRefApi>();
 let host: HTMLElement;
 let root: Root;
@@ -102,7 +102,7 @@ describe.each(["description", "comment"])("the plain images of a %s", (kind) => 
       typeText(editor, "!");
     });
     expect(host.textContent).toBe("beforeImage unavailableImage unavailableafter!");
-    expect(sources(onChange.mock.lastCall![1])).toEqual(ADDRESSES);
+    expect(sources(onChange.mock.lastCall![0])).toEqual(ADDRESSES);
     expect(asked).toEqual([]);
   });
 
