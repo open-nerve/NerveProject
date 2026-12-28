@@ -282,7 +282,7 @@ it("hands on a change of session during a triage's read again, the counts not fe
   const triaging = triage({ status: "declined" });
   await inTurn(tab.nerve, 0, ["POST", TRIAGE], json(200, triaged(declined)));
   await until(() => tab.nerve.to(ISSUE).length === 1, "the read again");
-  tab.root.retire();
+  tab.app.dispose();
   tab.nerve.to(ISSUE)[0]!.answer(json(200, triaged(declined)));
   await until(() => triaging.settled, "the triage");
   expect(triaging.error).toBeInstanceOf(SessionChangedError);

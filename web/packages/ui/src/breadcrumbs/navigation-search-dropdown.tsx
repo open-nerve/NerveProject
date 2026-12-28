@@ -47,7 +47,7 @@ export function BreadcrumbNavigationSearchDropdown(props: TBreadcrumbNavigationS
   // state
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const titleClassName = cn(
-    "group flex h-full cursor-pointer items-center gap-2 rounded-sm rounded-r-none px-1.5 py-1 text-13 font-medium text-tertiary",
+    "group flex h-full min-w-0 cursor-pointer items-center gap-2 rounded-sm rounded-r-none px-1.5 py-1 text-13 font-medium text-tertiary",
     {
       "hover:bg-layer-1 hover:text-primary": !isLast,
     }
@@ -56,7 +56,7 @@ export function BreadcrumbNavigationSearchDropdown(props: TBreadcrumbNavigationS
     <>
       {shouldTruncate && <div className="flex text-tertiary @4xl:hidden">...</div>}
       <div
-        className={cn("flex gap-2", {
+        className={cn("flex min-w-0 gap-2", {
           "hidden items-center gap-2 @4xl:flex": shouldTruncate,
         })}
       >
@@ -120,7 +120,8 @@ export function BreadcrumbNavigationSearchDropdown(props: TBreadcrumbNavigationS
         </>
       }
       disabled={navigationDisabled}
-      className="h-full rounded-sm"
+      // the last crumb gives way where the row is too short for all of them: its title is cut short, its arrow is not
+      className={cn("h-full rounded-sm", { "min-w-0 shrink": isLast })}
       customButtonClassName={cn(
         "group flex h-full cursor-pointer items-center gap-0.5 rounded-sm outline-none hover:bg-surface-2",
         {

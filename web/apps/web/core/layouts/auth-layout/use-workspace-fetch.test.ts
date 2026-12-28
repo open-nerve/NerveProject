@@ -6,6 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Workspace } from "@nerve/api-client";
 import { emptyStores, stores } from "@/hooks/store/fake-store-hooks";
+import { drawnOnce } from "@/lib/fake-component";
 import { refusal } from "@/lib/fake-refusal";
 import { fetchHanded, handed, response } from "@/lib/fake-session-swr";
 import { workspaceOf } from "@/store/workspace/fake-workspaces";
@@ -38,7 +39,7 @@ const unreachable = new Error("nerve cannot be reached");
 
 describe("useWorkspaceFetch", () => {
   it("fetches the caller's workspaces and, in one of his, its members, his settings, its projects, their states", async () => {
-    useWorkspaceFetch("acme");
+    drawnOnce(() => useWorkspaceFetch("acme"));
     expect(handed.map(([fetch]) => fetch)).toEqual([
       ["WORKSPACES"],
       ["WORKSPACE_MEMBERS", "id-acme", "acme"],
@@ -58,7 +59,7 @@ describe("useWorkspaceFetch", () => {
 
   it("gives the pages inside each directory's read, for them to say one failed: none is dropped", () => {
     response.current = { error: unreachable, mutate: () => Promise.resolve() };
-    const access = useWorkspaceFetch("acme");
+    const access = drawnOnce(() => useWorkspaceFetch("acme"));
     const reads = access.kind === "ready" ? Object.values(access.reads) : [];
     // each fetch but the workspaces', which decides the access
     expect(reads).toHaveLength(handed.length - 1);
@@ -66,7 +67,7 @@ describe("useWorkspaceFetch", () => {
   });
 
   it("fetches only the caller's workspaces where the address names none of his", () => {
-    useWorkspaceFetch("elsewhere");
+    drawnOnce(() => useWorkspaceFetch("elsewhere"));
     expect(handed.map(([fetch]) => fetch)).toEqual([["WORKSPACES"], null, null, null, null]);
   });
 
@@ -106,14 +107,14 @@ describe("useWorkspaceFetch", () => {
   ])("shows the wrapper what to render when $when", ({ workspaces, error, shows }) => {
     stores.workspaces = workspaces;
     response.current = { error };
-    expect(useWorkspaceFetch("acme")).toEqual(shows);
+    expect(drawnOnce(() => useWorkspaceFetch("acme"))).toEqual(shows);
   });
 
   it("fetches the list again when the page's retry asks", () => {
     stores.workspaces = undefined;
     const mutate = vi.fn(() => Promise.resolve(undefined));
     response.current = { error: new Error("nerve cannot be reached"), mutate };
-    const access = useWorkspaceFetch("acme");
+    const access = drawnOnce(() => useWorkspaceFetch("acme"));
     if (access.kind === "unavailable") access.retry();
     expect(mutate).toHaveBeenCalledOnce();
   });

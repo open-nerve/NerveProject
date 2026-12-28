@@ -8,15 +8,13 @@ import * as React from "react";
 import { cn } from "@nerve/utils";
 import type { ButtonProps } from "./helper";
 import { getIconStyling, buttonVariants } from "./helper";
+import { PlainButton } from "./plain-button";
 
 const Button = React.forwardRef(function Button(props: ButtonProps, ref: React.ForwardedRef<HTMLButtonElement>) {
   const {
     variant = "primary",
     size = "base",
     className = "",
-    type = "button",
-    loading = false,
-    disabled = false,
     prependIcon = null,
     appendIcon = null,
     children,
@@ -26,17 +24,11 @@ const Button = React.forwardRef(function Button(props: ButtonProps, ref: React.F
   const buttonIconStyle = getIconStyling(size ?? "base");
 
   return (
-    <button
-      ref={ref}
-      type={type}
-      className={cn(buttonVariants({ variant, size }), className)}
-      disabled={disabled || loading}
-      {...rest}
-    >
+    <PlainButton ref={ref} className={cn(buttonVariants({ variant, size }), className)} {...rest}>
       {prependIcon && React.cloneElement(prependIcon, { className: cn("shrink-0", buttonIconStyle), strokeWidth: 2 })}
       {children}
       {appendIcon && React.cloneElement(appendIcon, { className: cn("shrink-0", buttonIconStyle), strokeWidth: 2 })}
-    </button>
+    </PlainButton>
   );
 });
 

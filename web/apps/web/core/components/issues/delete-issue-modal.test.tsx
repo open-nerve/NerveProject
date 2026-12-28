@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import React, { act } from "react";
+import { act } from "react";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
-import { draw, host, takeDown } from "@/lib/fake-dom";
+import { button, dialog, draw, press, settle, takeDown } from "@/lib/fake-dom";
 import { issueDetailOf } from "@/store/issue/fake-issues";
 import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { noContent, problem } from "@/lib/auth/fake-nerve";
@@ -33,33 +33,6 @@ vi.mock("@nerve/i18n", () => ({
   }),
 }));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws" }) }));
-vi.mock("@nerve/ui", () => ({
-  AlertModalCore: ({
-    handleSubmit,
-    handleClose,
-    isSubmitting,
-    isOpen,
-    content,
-  }: {
-    handleSubmit: () => Promise<void>;
-    handleClose: () => void;
-    isSubmitting: boolean;
-    isOpen: boolean;
-    content: React.ReactNode;
-  }) =>
-    isOpen ? (
-      <>
-        <p>{content}</p>
-        <button data-action="delete" disabled={isSubmitting} onClick={() => void handleSubmit()}>
-          Delete
-        </button>
-        {/* Exercises a close event delivered before the pending render disables the shared modal. */}
-        <button data-action="close" onClick={handleClose}>
-          Cancel
-        </button>
-      </>
-    ) : null,
-}));
 beforeEach(async () => {
   vi.useFakeTimers();
   binding.close.mockReset();
@@ -75,8 +48,8 @@ afterEach(async () => {
   await takeDown();
   binding.tab!.app.dispose();
 });
-const render = (id: string, open = true, creator = "actor") =>
-  draw(
+const render = async (id: string, open = true, creator = "actor") => {
+  await draw(
     <DeleteIssueModal
       isOpen={open}
       handleClose={binding.close}
@@ -85,35 +58,43 @@ const render = (id: string, open = true, creator = "actor") =>
     />,
     binding.tab!.app
   );
+  await settle();
+};
+/** nerve answers the deletion, and the page follows it. */
+const answer = async (response: Response) => {
+  await act(async () => binding.tab!.nerve.calls[0]!.answer(response));
+  await settle();
+};
 it("keeps the delete confirmation open and retryable on refusal", async () => {
   await render("one");
-  await act(async () => host.querySelector("button")!.click());
-  expect(host.querySelector("button")!.disabled).toBe(true);
-  await act(async () => binding.tab!.nerve.calls[0]!.answer(problem(403, "forbidden")));
+  await press("Delete");
+  await press("Deleting");
+  await answer(problem(403, "forbidden"));
+  expect(binding.tab!.nerve.calls, "sent once, nor again once answered").toHaveLength(1);
   expect(binding.close).not.toHaveBeenCalled();
-  expect(host.querySelector("button")!.disabled).toBe(false);
+  expect(document.activeElement).toBe(button("Delete"));
   expect(toasts).toHaveLength(1);
   expect(toasts[0]?.type).toBe("error");
 });
 it("asks nothing of nerve for a member who did not create the work item, and says why", async () => {
   await render("one", true, "other");
-  await act(async () => host.querySelector("button")!.click());
+  await press("Delete");
   expect(binding.tab!.nerve.calls).toEqual([]);
   expect(toasts.map((toast) => toast.type)).toEqual(["error"]);
   expect(binding.close).not.toHaveBeenCalled();
 });
 it("closes once after a confirmed deletion", async () => {
   await render("one");
-  await act(async () => host.querySelector("button")!.click());
+  await press("Delete");
   expect(binding.close).not.toHaveBeenCalled();
-  await act(async () => binding.tab!.nerve.calls[0]!.answer(noContent()));
+  await answer(noContent());
   expect(binding.close).toHaveBeenCalledTimes(1);
 });
 it("says the old deletion is done, and does not close a new issue's modal", async () => {
   await render("one");
-  await act(async () => host.querySelector("button")!.click());
+  await press("Delete");
   await render("two");
-  await act(async () => binding.tab!.nerve.calls[0]!.answer(noContent()));
+  await answer(noContent());
   expect(binding.close).not.toHaveBeenCalled();
   expect(toasts.map((toast) => toast.type)).toEqual(["success"]);
 });
@@ -123,7 +104,7 @@ it.each(["en", "zh"] as const)(
   async (locale) => {
     binding.locale = locale;
     await render("one");
-    const content = host.querySelector("p")!.textContent;
+    const content = dialog()!.textContent;
     expect(content).toContain(locale === "en" ? "all its sub-work items" : "全部子工作项");
     expect(content).toContain(locale === "en" ? "archived descendants" : "已归档的后代");
     expect(binding.tab!.nerve.calls).toHaveLength(0);
@@ -132,32 +113,33 @@ it.each(["en", "zh"] as const)(
 
 it("keeps the owner open under a same-turn double submit and close until confirmation", async () => {
   await render("one");
+  const remove = button("Delete");
   await act(async () => {
-    host.querySelector<HTMLButtonElement>('[data-action="delete"]')!.click();
-    host.querySelector<HTMLButtonElement>('[data-action="delete"]')!.click();
-    host.querySelector<HTMLButtonElement>('[data-action="close"]')!.click();
+    remove.click();
+    remove.click();
+    remove.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
   });
   expect(binding.tab!.nerve.calls).toHaveLength(1);
   expect(binding.close).not.toHaveBeenCalled();
-  await act(async () => binding.tab!.nerve.calls[0]!.answer(noContent()));
+  await answer(noContent());
   expect(binding.close).toHaveBeenCalledTimes(1);
 });
 
 it("says the old deletion is done, and does not close or unlock the reopened same issue", async () => {
   await render("one");
-  await act(async () => host.querySelector("button")!.click());
+  await press("Delete");
   await render("one", false);
   await render("one");
-  await act(async () => binding.tab!.nerve.calls[0]!.answer(noContent()));
+  await answer(noContent());
   expect(binding.close).not.toHaveBeenCalled();
   expect(toasts.map((toast) => toast.type)).toEqual(["success"]);
 });
 
 it.each([true, false])("does not follow an old session's deletion settlement (confirmed=%s)", async (confirmed) => {
   await render("one");
-  await act(async () => host.querySelector("button")!.click());
+  await press("Delete");
   signedIn("two");
-  await act(async () => binding.tab!.nerve.calls[0]!.answer(confirmed ? noContent() : problem(403, "forbidden")));
+  await answer(confirmed ? noContent() : problem(403, "forbidden"));
   expect(binding.close).not.toHaveBeenCalled();
   expect(toasts).toHaveLength(0);
 });

@@ -1,12 +1,11 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { makeObservable, observable, runInAction } from "mobx";
-import type { DetailRegistration } from "@/store/issue/issue-details/resource";
 import type { RootStore } from "@/store/root.store";
 
 export type AssetReadScope = Readonly<{ workspaceID?: string; projectID?: string; member?: boolean }>;
 
-/** A monotonic view lifetime, subscribed only through the issue root's existing permission owner. */
-export class ScopeLifetime implements DetailRegistration {
+/** A monotonic view lifetime, which ends with the caller's permission in its scope: the session tells of that. */
+export class ScopeLifetime {
   private ended = false;
   private readonly permission: number;
   private readonly unregister: () => void;
@@ -17,18 +16,20 @@ export class ScopeLifetime implements DetailRegistration {
     private readonly onEnd: () => void
   ) {
     makeObservable<ScopeLifetime, "ended">(this, { ended: observable });
-    this.permission = root.issue.permissionReads.capture();
-    this.unregister = root.issue.registerResource(this);
+    this.permission = root.session.permissionReads.capture();
+    this.unregister = root.session.watchPermissions((...change) => {
+      if (this.affects(...change)) this.dispose();
+    });
   }
 
   get current(): boolean {
-    return !this.ended && this.root.issue.active && this.allowed() && this.projectPermissionCurrent();
+    return !this.ended && this.root.session.active && this.allowed() && this.projectPermissionCurrent();
   }
 
   private projectPermissionCurrent(): boolean {
     return (
       !this.scope.projectID ||
-      this.root.issue.permissionReads.current(
+      this.root.session.permissionReads.current(
         this.permission,
         this.scope.workspaceID,
         [this.scope.projectID],
@@ -37,16 +38,12 @@ export class ScopeLifetime implements DetailRegistration {
     );
   }
 
-  affects(workspaceID: string, projectID?: string, memberOnly = false): boolean {
+  private affects(workspaceID: string, projectID?: string, memberOnly = false): boolean {
     return (
       this.scope.workspaceID === workspaceID &&
       (!projectID || projectID === this.scope.projectID) &&
       (!memberOnly || !!this.scope.member)
     );
-  }
-
-  invalidate(): void {
-    this.dispose();
   }
 
   dispose(): void {

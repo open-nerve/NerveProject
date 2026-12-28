@@ -21,10 +21,12 @@ type Props = {
   workspaceID: string;
   workspaceSlug: string;
   projectId: string | undefined;
+  /** Of the link: no stop of the Tab key in a text that is edited (TCallbackMentionComponentProps). */
+  tabIndex?: number;
 };
 
 export const EditorUserMention = observer(function EditorUserMention(props: Props) {
-  const { id, workspaceID, workspaceSlug, projectId } = props;
+  const { id, workspaceID, workspaceSlug, projectId, tabIndex } = props;
   // store hooks
   const { data: currentUser } = useUser();
   const { t } = useTranslation();
@@ -55,7 +57,7 @@ export const EditorUserMention = observer(function EditorUserMention(props: Prop
       )}
     >
       <Popover delay={100} openOnHover>
-        <Popover.HoverTrigger className="inline-block" render={<Link to={profileLink} />}>
+        <Popover.HoverTrigger className="inline-block" render={<Link to={profileLink} tabIndex={tabIndex} />}>
           @{userDetails?.display_name}
         </Popover.HoverTrigger>
         <Popover.Panel side="bottom" align="start">

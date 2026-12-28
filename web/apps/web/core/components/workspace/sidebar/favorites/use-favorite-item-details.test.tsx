@@ -1,7 +1,7 @@
-// @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { beforeEach, expect, it, vi } from "vitest";
 import type { LogoProps } from "@nerve/api-client";
+import { drawnOnce } from "@/lib/fake-component";
 import { favoriteOfTarget, loadFavorites } from "@/store/favorites/fake-favorites";
 import type { TargetFavorite } from "@/lib/favorites/favorite-tree";
 import { FavoriteStore } from "@/store/favorites/favorite.store";
@@ -13,8 +13,7 @@ import { useFavoriteItemDetails } from "./use-favorite-item-details";
 // as the views' store holds it (RootStore.views, getViewById) once nerve answered that copy after the favorites' list,
 // and its own name and icon while the store holds no such view (not read yet, deleted here, or of a project the store no
 // longer gives). The store is a views store over a fake nerve that answers each request when the test says
-// (fake-views.ts), the favorites' a favorites store over the same; the store hooks run as plain functions
-// (fake-store-hooks.ts).
+// (fake-views.ts), the favorites' a favorites store over the same; the hook runs in a component drawn once.
 
 type Tab = Awaited<ReturnType<typeof viewsTab>>;
 const held = vi.hoisted(() => ({
@@ -54,7 +53,7 @@ it("a view's favorite shows the name and the icon of the view the views' store h
   await loadFavorites(nerve, held.favorites, [favoriteOf(board.id)]);
   await loadViews(nerve, views, web, [board]);
 
-  const { itemTitle, itemIcon, itemLink } = useFavoriteItemDetails(acme.slug, favoriteOf(board.id));
+  const { itemTitle, itemIcon, itemLink } = drawnOnce(() => useFavoriteItemDetails(acme.slug, favoriteOf(board.id)));
 
   expect(itemTitle).toBe("Sprint board");
   expect(itemIcon?.props).toEqual({ type: "view", logo: rocket });
@@ -67,9 +66,9 @@ it("a view's favorite shows its own name and icon while the views' store holds n
   const gone = favoriteOf("v-web-gone");
 
   // Not read yet, then read without it.
-  expect(useFavoriteItemDetails(acme.slug, gone)).toMatchObject({ itemTitle: "Old board" });
+  expect(drawnOnce(() => useFavoriteItemDetails(acme.slug, gone))).toMatchObject({ itemTitle: "Old board" });
   await loadViews(nerve, views, web, [other]);
-  const { itemTitle, itemIcon } = useFavoriteItemDetails(acme.slug, gone);
+  const { itemTitle, itemIcon } = drawnOnce(() => useFavoriteItemDetails(acme.slug, gone));
 
   expect(itemTitle).toBe("Old board");
   expect(itemIcon?.props).toEqual({ type: "view", logo: star });

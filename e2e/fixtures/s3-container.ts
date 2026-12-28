@@ -19,7 +19,8 @@ function close(): Promise<void> {
     process.disconnect();
   })());
 }
-process.on("message", async (message: { action: string; name?: string; auth?: string; port?: number }) => {
+type Message = { action: string; name?: string; auth?: string; port?: number; labels?: Record<string, string> };
+process.on("message", async (message: Message) => {
   try {
     if (message.action === "close") {
       await close();
@@ -30,7 +31,7 @@ process.on("message", async (message: { action: string; name?: string; auth?: st
     }
     container = await new LoopbackContainer(message.port)
       .withName(message.name)
-      .withLabels({ "nerve.test-owner": message.name })
+      .withLabels({ ...message.labels, "nerve.test-owner": message.name })
       .withTmpFs({ "/data": "rw,size=2g" })
       .withCopyContentToContainer([{ content: message.auth, target: "/etc/nerve-s3.json", mode: 0o600 }])
       .withEntrypoint([

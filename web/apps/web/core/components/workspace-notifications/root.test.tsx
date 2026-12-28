@@ -8,6 +8,7 @@ import { until } from "@/lib/auth/fake-time";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import type { TPeekIssue } from "@/store/issue/issue-details/root.store";
+import type { RootStore } from "@/store/root.store";
 import type { NotificationSelection } from "./page-state";
 import { NotificationPageStateProvider, useNotificationPageState } from "./page-state";
 import { NotificationsRoot } from "./root";
@@ -37,8 +38,6 @@ const fixture = vi.hoisted(() => {
       peekIssue: undefined as TPeekIssue | undefined,
       setPeekIssue: (_: TPeekIssue | undefined) => {},
       rootIssueStore: {
-        rootStore: { workspaceRoot: { getWorkspaceBySlug: (slug: string) => ({ id: "id-acme", slug }) } },
-        permissionReads: { identity: () => "identity-1" },
         issues: { getIssueDetailById: (id: string) => canonical.get(id) },
       },
     },
@@ -103,6 +102,11 @@ beforeEach(() => {
   cache = new Map();
 });
 
+/** The stores, as far as they name the caller's permission. */
+const app = {
+  session: { permissionReads: { identity: () => "identity-1" } },
+  workspaceRoot: { getWorkspaceBySlug: (slug: string) => ({ id: "id-acme", slug }) },
+} as unknown as RootStore;
 const render = () =>
   draw(
     <SWRConfig value={{ provider: () => cache as never }}>
@@ -110,7 +114,8 @@ const render = () =>
         <Read />
         <NotificationsRoot />
       </NotificationPageStateProvider>
-    </SWRConfig>
+    </SWRConfig>,
+    app
   );
 const select = (selection: NotificationSelection) => act(async () => held.state?.select(selection));
 /** The peek's stand-in, inside the preview's region. */

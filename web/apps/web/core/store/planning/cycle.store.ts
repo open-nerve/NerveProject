@@ -41,9 +41,9 @@ export interface ICycleStore extends ICycleChanges {
  */
 export class CycleStore implements ICycleStore {
   /** The cycles' lists and own reads. */
-  readonly copies: PlannedCopies<Cycle, CycleListItem>;
+  private readonly copies: PlannedCopies<Cycle, CycleListItem>;
   /** Each cycle's progress: its status, its live progress, and what it was frozen with. */
-  readonly progress = new ReconciledByKey<CycleProgress>();
+  private readonly progress = new ReconciledByKey<CycleProgress>();
   // services
   private readonly service: CyclesService;
   /** The changes of the cycles, which write nerve's answers into the values above. */
@@ -52,8 +52,10 @@ export class CycleStore implements ICycleStore {
   constructor(rootStore: RootStore, api: ApiClient) {
     this.service = new CyclesService(api);
     this.copies = new PlannedCopies(rootStore, "cycle");
+    const { copies, progress, fetchCycles, fetchProgress } = this;
+    const held = { copies, progress, fetchCycles, fetchProgress };
     // the lists of work items a transfer changes: their store reads then (built after this store)
-    this.changes = new CycleChanges(this, this.service, ({ workspace_id, project_id }) => {
+    this.changes = new CycleChanges(held, this.service, ({ workspace_id, project_id }) => {
       const workspace = rootStore.workspaceRoot.workspaces?.find(({ id }) => id === workspace_id);
       if (workspace) rootStore.issue.markScopeListsStale(rootStore.issue.scope(workspace.slug, project_id));
     });

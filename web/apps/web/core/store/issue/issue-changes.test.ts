@@ -51,7 +51,7 @@ it.each(kinds.flatMap((kind) => (["refused", "retired"] as const).map((outcome) 
     const token = tab.app.issue.captureRead();
     const request = await requestedIssue(tab.nerve, () => operate(kind, lists[0]), endpoint(kind));
     const sent = tab.nerve.calls.length;
-    if (outcome === "retired") tab.app.issue.retire();
+    if (outcome === "retired") tab.app.dispose();
     request.call.answer(
       outcome === "refused" ? problem(403, "forbidden") : kind === "delete" ? noContent() : json(200, after)
     );

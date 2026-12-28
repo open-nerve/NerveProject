@@ -5,3 +5,4 @@
  */
 
 export * from "./extension";
+export * from "./link-attributes";

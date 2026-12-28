@@ -1,10 +1,8 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { IssueFormValues } from "../types";
-import { useId } from "react";
 import { observer } from "mobx-react";
 import type { Control } from "react-hook-form";
-import { Controller, useWatch } from "react-hook-form";
-import { Field, FieldError } from "@makeplane/propel/components/field";
+import { useWatch } from "react-hook-form";
 import { useTranslation } from "@nerve/i18n";
 import { CycleDropdown } from "@/components/dropdowns/cycle/dropdown";
 import { ModuleDropdown } from "@/components/dropdowns/module/dropdown";
@@ -13,6 +11,7 @@ import { useProject } from "@/hooks/store/use-project";
 import { usePlanningNames, type PlanningListRefusal } from "@/hooks/use-planning-names";
 import { setAfter } from "@/lib/set-change";
 import { planningOn, type PlanningDomain } from "@/lib/planning-switch";
+import { PropertyField } from "./property-field";
 
 type Props = {
   control: Control<IssueFormValues>;
@@ -32,12 +31,11 @@ type Props = {
  * picked, none for No cycle; the module added to the form's set or taken out of it (setAfter). The values are the
  * form's start (the modal's, before the form mounts), never filled in here; loading while the form waits for its
  * project's lists; under a field, nerve's refusal of its list, with a retry (the modal holds what it was given of it
- * meanwhile). nerve's refusal of a field's value shows under it and describes it (R17).
+ * meanwhile).
  */
 export const IssuePlanningFields = observer(function IssuePlanningFields(props: Props) {
   const { control, workspaceSlug, projectId, loading, refusals } = props;
   const { t } = useTranslation();
-  const id = useId();
   const { getProjectById } = useProject();
   const project = getProjectById(projectId ?? undefined);
   const cycleId = useWatch({ control, name: "cycle_id" });
@@ -53,59 +51,33 @@ export const IssuePlanningFields = observer(function IssuePlanningFields(props: 
   return (
     <>
       {planningOn(project, "cycles") && (
-        <Controller
-          control={control}
-          name="cycle_id"
-          render={({ field: { value, onChange }, fieldState: { error } }) => (
-            <Field name="cycle_id" invalid={!!error}>
-              <div className="h-7">
-                <CycleDropdown
-                  value={value}
-                  onChange={onChange}
-                  projectId={project.id}
-                  isInitializing={loading}
-                  placeholder={t("cycle.label", { count: 1 })}
-                  buttonVariant="border-with-text"
-                  invalid={!!error}
-                  describedBy={error ? `${id}-cycle_id` : undefined}
-                />
-              </div>
-              {error?.message && (
-                <FieldError id={`${id}-cycle_id`} size="lg" match>
-                  {error.message}
-                </FieldError>
-              )}
-              {refusalOf("cycles")}
-            </Field>
+        <PropertyField control={control} name="cycle_id" footer={refusalOf("cycles")}>
+          {({ value, onChange }, refused) => (
+            <CycleDropdown
+              value={value}
+              onChange={onChange}
+              projectId={project.id}
+              isInitializing={loading}
+              placeholder={t("cycle.label", { count: 1 })}
+              buttonVariant="border-with-text"
+              {...refused}
+            />
           )}
-        />
+        </PropertyField>
       )}
       {planningOn(project, "modules") && (
-        <Controller
-          control={control}
-          name="module_ids"
-          render={({ field: { value, onChange }, fieldState: { error } }) => (
-            <Field name="module_ids" invalid={!!error}>
-              <div className="h-7">
-                <ModuleDropdown
-                  value={value}
-                  onChange={(change) => onChange(setAfter(value, change))}
-                  projectId={project.id}
-                  isInitializing={loading}
-                  buttonVariant="border-with-text"
-                  invalid={!!error}
-                  describedBy={error ? `${id}-module_ids` : undefined}
-                />
-              </div>
-              {error?.message && (
-                <FieldError id={`${id}-module_ids`} size="lg" match>
-                  {error.message}
-                </FieldError>
-              )}
-              {refusalOf("modules")}
-            </Field>
+        <PropertyField control={control} name="module_ids" footer={refusalOf("modules")}>
+          {({ value, onChange }, refused) => (
+            <ModuleDropdown
+              value={value}
+              onChange={(change) => onChange(setAfter(value, change))}
+              projectId={project.id}
+              isInitializing={loading}
+              buttonVariant="border-with-text"
+              {...refused}
+            />
           )}
-        />
+        </PropertyField>
       )}
     </>
   );

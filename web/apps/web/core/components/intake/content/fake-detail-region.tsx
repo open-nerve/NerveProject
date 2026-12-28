@@ -27,6 +27,7 @@ import { afterEach, beforeEach, expect, vi } from "vitest";
 import type { IssueDetail } from "@nerve/api-client";
 import { settle } from "@/lib/fake-dom";
 import { until } from "@/lib/auth/fake-time";
+import { StoreContext } from "@/hooks/store/store-context";
 import { IssueDetailInputContext } from "@/hooks/issue-detail/use-issue-detail-input";
 import { useIntakeLanding } from "../landing";
 import { IntakePageStateProvider } from "../page-state";
@@ -141,7 +142,9 @@ beforeEach(async () => {
   await act(async () =>
     root.render(
       <SWRConfig value={{ provider: () => cache as never }}>
-        <RouterProvider router={router} />
+        <StoreContext.Provider value={tab.app}>
+          <RouterProvider router={router} />
+        </StoreContext.Provider>
       </SWRConfig>
     )
   );

@@ -19,15 +19,14 @@ import { setValueAfterCommit } from "@/hooks/editor/set-value-after-commit";
 // hooks
 import { useWorkspace } from "@/hooks/store/use-workspace";
 import { useEditorAssets } from "@/hooks/editor/use-editor-assets";
-import { contentImageIDs } from "@/hooks/editor/verify-images";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
-import { useIssueDetailInput } from "@/hooks/issue-detail/use-issue-detail-input";
+import { useAwaitedFiles, useIssueDetailForm, useIssueDetailInput } from "@/hooks/issue-detail/use-issue-detail-input";
 import { COMPOSER } from "@/hooks/issue-detail/detail-input-state";
 import { usePermissionScope } from "@/hooks/use-permission-scope";
 // services
 import { useCommentView, useCommentPreparations } from "./use-comment-content";
 import { useCommentFieldError } from "./use-comment-field-error";
-import { useAwaitedFiles, useCommentInput } from "./use-comment-input";
+import { useCommentInput } from "./use-comment-input";
 import { useCommentSubmit } from "./use-comment-submit";
 import { isFocusLost } from "@/lib/focus";
 import { PreparedCommentFiles } from "./prepared-files";
@@ -65,7 +64,7 @@ const CommentCreateForm = observer(function CommentCreateForm(props: TCommentCre
   const view = useCommentView(workspaceSlug, projectId, entityId);
   const images = useEditorAssets(view);
   const preparations = useCommentPreparations(view, input.attachments);
-  useAwaitedFiles(COMPOSER, preparations.awaited || !!images?.awaits(input.value.html));
+  useAwaitedFiles(useIssueDetailForm(COMPOSER), preparations.awaited || !!images?.awaits());
   const detail = useIssueDetail();
   // refs
   const editorRef = useRef<EditorRefApi>(null);
@@ -96,7 +95,7 @@ const CommentCreateForm = observer(function CommentCreateForm(props: TCommentCre
   });
   const formRef = useRefusedFocus<HTMLFormElement>(submitCount);
   useCommentFieldError(input.value.error, setError);
-  const { isSubmitting, imageFailure, submit } = useCommentSubmit({
+  const { isSubmitting, imageFailure, isUnfinished, submit } = useCommentSubmit({
     capture,
     input,
     view,
@@ -195,7 +194,7 @@ const CommentCreateForm = observer(function CommentCreateForm(props: TCommentCre
                 onChange(comment_html);
               }}
               isSubmitting={isSubmitting}
-              submitDisabled={!preparations.ready || input.value.unknown}
+              submitDisabled={!preparations.ready || input.value.unknown || isUnfinished}
               showToolbarInitially={showToolbarInitially}
               parentClassName="p-2"
               displayConfig={{
@@ -210,7 +209,7 @@ const CommentCreateForm = observer(function CommentCreateForm(props: TCommentCre
           </p>
         )}
       </div>
-      {contentImageIDs(input.value.html).incomplete && <p role="status">{t("content_files.image.unfinished")}</p>}
+      {isUnfinished && <p role="status">{t("content_files.image.unfinished")}</p>}
       {imageFailure && <p role="alert">{t("content_files.image.unavailable")}</p>}
       <div inert={isSubmitting}>
         {preparations.files && (

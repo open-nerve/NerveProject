@@ -1,5 +1,6 @@
 {
   "content_files": {
+    "editor_loading": "描述还没载完，请稍后再保存。",
     "choose": "选择或更换文件",
     "drop": "将一个文件拖到这里",
     "upload": "上传文件",
@@ -68,7 +69,13 @@
       "files_after_save": "如需添加文件或图片，请先保存为草稿，再重新打开该草稿。",
       "files_after_create": "创建工作项后才能添加文件和图片。",
       "transfer_busy": "请等待正在进行的上传完成或将其取消，然后再移动或发布此草稿。",
-      "publish_blocked": "此草稿有未完成的文件。请查看未完成的草稿文件，丢弃不再需要的文件后再发布。"
+      "publish_blocked": "此草稿有未完成的文件。请查看未完成的草稿文件，丢弃不再需要的文件后再发布。",
+      "conflict": "打开这份草稿之后，别处改过：{fields}。要保留哪一份？你别的改动都会留着。",
+      "keep_mine": "保留我的",
+      "use_latest": "用最新的",
+      "gone": "这份草稿已在别处发布或删除，这里的内容没有保存。可以另存为新草稿。",
+      "save_as_new": "另存为新草稿",
+      "saved_without_images": "{total, plural, =1 {草稿已创建，但其中的图片没有带过去：图片的文件已经不在了。} other {草稿已创建，但第 {places} 张图片没有带过去（从上往下数，共 {total} 张）：图片的文件已经不在了。}}"
     },
     "copy": {
       "kept": "草稿副本已保留在草稿中。重试会继续使用同一草稿。",
@@ -78,7 +85,9 @@
       "unknown_publish": "可能已经由草稿副本创建了工作项。请先检查草稿，再决定是否重试。",
       "verify": "检查草稿",
       "allow_retry": "我已检查，允许再次尝试",
-      "published": "草稿副本已不在草稿中。请先检查项目的工作项，再决定是否重新创建。"
+      "published": "草稿副本已不在草稿中。请先检查项目的工作项，再决定是否重新创建。",
+      "conflict": "存着这份副本的草稿在别处改过：{fields}。要保留哪一份？",
+      "use_draft": "用草稿里的，关掉这里"
     },
     "title": "附件",
     "count_unit": "个附件",
@@ -102,13 +111,19 @@
         "description": "{name} 的描述没有保存",
         "comment": "{name} 的评论没有保存",
         "change": "{name} 的修改没有保存",
+        "issue": "“{name}”没有建成",
+        "draft": "草稿“{name}”没有保存",
+        "publish": "草稿“{name}”没有添加到项目",
         "upload": "{name} 没有上传完",
         "removal": "{name} 没有删除"
       },
       "not_known": {
         "title": "不知道 {name} 的标题有没有保存",
         "description": "不知道 {name} 的描述有没有保存",
-        "change": "不知道 {name} 的修改有没有保存"
+        "change": "不知道 {name} 的修改有没有保存",
+        "issue": "不知道“{name}”有没有建成",
+        "draft": "不知道草稿“{name}”有没有保存",
+        "publish": "不知道草稿“{name}”有没有添加到项目"
       }
     },
     "comment": {
@@ -123,7 +138,8 @@
     },
     "image": {
       "unavailable": "图片暂不可用",
-      "unfinished": "图片尚未完成，请完成或移除占位节点后再保存。草稿发布前还需检查未完成的准备文件。"
+      "unfinished": "图片尚未完成，请完成或移除占位节点后再保存。草稿发布前还需检查未完成的准备文件。",
+      "unfinished_on_close": "图片尚未完成，请完成或移除占位节点后再关闭。"
     }
   },
   "image_upload": {
@@ -311,7 +327,6 @@
   "update": "更新",
   "updating": "更新中",
   "create_new_issue": "创建新工作项",
-  "editor_is_not_ready_to_discard_changes": "编辑器尚未准备好放弃更改",
   "create_more": "创建更多",
   "add_to_project": "添加到项目",
   "discard": "放弃",

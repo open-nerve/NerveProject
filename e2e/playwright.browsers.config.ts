@@ -13,7 +13,7 @@ export default defineConfig({
     defaultDeployment,
     composeStories,
     /stories\/(?:identity\/(?!k18-)|workspace\/|project\/)/,
-    /stories\/smoke\/(?!s2-web-app|s5-route-file)/,
+    /stories\/smoke\/(?!s2-web-app|s5-route-file|s8-narrow-window)/,
   ],
   grepInvert: [/ \((?:API|CLI)\)/, / files\/.*\[s3\]$/],
   projects: [

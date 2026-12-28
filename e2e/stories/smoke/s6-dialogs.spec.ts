@@ -1,6 +1,8 @@
-import { createWorkspace, slugFor } from "../../fixtures/api";
+import type { Route } from "@playwright/test";
+import { createProject, createWorkspace, slugFor } from "../../fixtures/api";
 import { createPAT, emailFor, shownNameOf } from "../../fixtures/auth";
 import { expectQuietConsole, transitionsEnded, watchPage } from "../../fixtures/browser";
+import { turnCycles } from "../../fixtures/cycle-pages";
 import {
   closedByComposingEscape,
   closedByEscape,
@@ -12,8 +14,10 @@ import {
 } from "../../fixtures/dialogs";
 import { tabCycle } from "../../fixtures/keys";
 import { deleteButton } from "../../fixtures/locators/controls";
-import { registerOnboarded } from "../../fixtures/people";
+import { turnModules } from "../../fixtures/module-pages";
+import { namedPerson, registerOnboarded } from "../../fixtures/people";
 import { selectCommand } from "../../fixtures/power-k";
+import { problem } from "../../fixtures/requests";
 import { chooseByKeyboard } from "../../fixtures/menus";
 import { expect, test } from "../../fixtures/test";
 
@@ -158,4 +162,64 @@ test("S6 (page): a dialog opened over another keeps the focus and Escape its own
   expect(await pageBehindHidden(page)).toBe(false);
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
   await expectQuietConsole(page, watch);
+});
+
+// What a toast covers is out of the pointer's reach for as long as it stays, and one that says a save failed comes just
+// as the button is to be pressed again.
+test("S6 (page): the toast that says a dialog's save failed covers none of its buttons, at whatever height they are", async ({
+  api,
+  signedInPage,
+}, testInfo) => {
+  const user = await namedPerson(api, testInfo, "saver");
+  const slug = slugFor(testInfo);
+  await createWorkspace(api, user.token, { name: "Acme", slug });
+  const project = await createProject(api, user.token, slug, { name: "Web", identifier: "WEB" });
+  await turnCycles(api, user.token, project, true);
+  await turnModules(api, user.token, project, true);
+  const page = await signedInPage(user.tokens);
+  const pages = `/${slug}/projects/${project.id}`;
+  const dialog = modalDialog(page);
+  for (const { path, opener, save } of [
+    { path: `${pages}/issues`, opener: "New work item", save: "Save" },
+    { path: `${pages}/cycles`, opener: "Add cycle", save: "Create cycle" },
+    { path: `${pages}/modules`, opener: "Add Module", save: "Create Module" },
+  ]) {
+    // oxlint-disable-next-line no-await-in-loop -- one dialog after another
+    await test.step(`${save}, of ${opener}`, async () => {
+      await page.setViewportSize({ width: 1280, height: 720 });
+      await page.goto(path);
+      await page.getByRole("button", { name: opener, exact: true }).first().click();
+      await dialog.getByPlaceholder("Title", { exact: true }).fill("Unsaved");
+      const button = dialog.getByRole("button", { name: save, exact: true });
+      await transitionsEnded(dialog);
+      // the window ends just under the button, as it does for a longer form in a higher one
+      const { y, height } = (await button.boundingBox())!;
+      await page.setViewportSize({ width: 1280, height: Math.ceil(y + height) + 24 });
+      let refused = 0;
+      const refuse = async (route: Route) => {
+        if (route.request().method() !== "POST") return route.fallback();
+        refused += 1;
+        return route.fulfill(problem(503, "Service Unavailable", "server_busy"));
+      };
+      await page.route(`**${pages.replace(`/${slug}`, "/api/v0")}/**`, refuse);
+      await button.click();
+      const toasts = page.getByRole("region", { name: "Notifications", exact: true }).getByRole("dialog");
+      await expect(toasts.first()).toBeVisible();
+      await transitionsEnded(toasts.first());
+      // where the button is: the dialog scrolled until it is free, as click() does, would say nothing
+      const at = (await button.boundingBox())!;
+      await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+      await expect.poll(() => refused, { timeout: 2000 }).toBe(2);
+      // the dialog gone, the next one comes where the page's toasts do
+      await page.unroute(`**${pages.replace(`/${slug}`, "/api/v0")}/**`);
+      await page.setViewportSize({ width: 1280, height: 720 });
+      await button.click();
+      await expect(dialog).toHaveCount(0);
+      const made = toasts.first();
+      await expect(made).toBeVisible();
+      await transitionsEnded(made);
+      const box = (await made.boundingBox())!;
+      expect([1280 - box.x - box.width, 720 - box.y - box.height].map(Math.round)).toEqual([12, 12]);
+    });
+  }
 });

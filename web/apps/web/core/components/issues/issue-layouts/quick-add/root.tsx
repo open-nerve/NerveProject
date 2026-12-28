@@ -23,9 +23,9 @@ import { usePermissionIdentity } from "@/hooks/use-permission-identity";
 import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { useSending } from "@/hooks/use-sending";
 import { useFormRefusal } from "@/hooks/use-form-refusal";
+import { useRefusedByTitle } from "@/hooks/use-late-refusal";
 import { allows } from "@/lib/permissions";
 import { useRefusedFocus } from "@/lib/refused-focus";
-import { SessionChangedError } from "@/lib/auth/token-manager";
 import type { Project } from "@nerve/api-client";
 import type { EIssueLayoutTypes, IGroupByColumn } from "@nerve/types";
 import { cn } from "@nerve/utils";
@@ -140,7 +140,8 @@ const QuickAddIssueScope = observer(function QuickAddIssueScope(
   const [isOpen, setIsOpen] = useState(isQuickAddOpen ?? false);
   const { sending: pending, isOut, send } = useSending();
   const capture = usePermissionScope(workspaceSlug, projectId, JSON.stringify([isOpen, prePopulatedData]));
-  const refuse = useFormRefusal(["name"]);
+  const underName = useFormRefusal(["name"]);
+  const refusedCreation = useRefusedByTitle("issue");
   const focusAfterSuccess = useRef<(() => boolean) | null>(null);
   // form info
   const {
@@ -184,6 +185,9 @@ const QuickAddIssueScope = observer(function QuickAddIssueScope(
     const sameSession = sessionGuard();
     const current = () => sameScope() && sameSession();
     if (!quickAddCallback || !current()) return;
+    const refused = refusedCreation(formData.name, { workspaceSlug, projectID: projectId }, sameScope, (error) =>
+      underName(error, (field, message) => setError(field, { type: "server", message }, { shouldFocus: false }))
+    );
     // Only caller-owned editable values enter the existing create input contract.
     const { state_id, priority, assignee_ids, label_ids, start_date, target_date, parent_id, cycle_id, module_ids } =
       prePopulatedData ?? {};
@@ -218,10 +222,7 @@ const QuickAddIssueScope = observer(function QuickAddIssueScope(
             reset(defaultValues);
             focusAfterSuccess.current = current;
           },
-          failed: (error) => {
-            if (!current() || error instanceof SessionChangedError) return;
-            refuse(error, (field, message) => setError(field, { type: "server", message }, { shouldFocus: false }));
-          },
+          failed: refused,
         }
       )
     );

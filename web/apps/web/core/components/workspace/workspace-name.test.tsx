@@ -37,6 +37,7 @@ afterEach(async () => {
 
 const input = (id: string) => tab.container.querySelector<HTMLInputElement>(`#${id}`)!;
 const enter = async (id: string, value: string) => {
+  await act(async () => input(id).focus());
   await type(input(id), value);
   await settle(20);
 };

@@ -125,6 +125,8 @@ describe.each(MENUS)("the $name menu", ({ typed, shown, second, nothing, empty }
       () => press(editor, "Escape"),
       () => act(async () => void document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }))),
       () => press(editor, "Enter"),
+      // the focus goes on to the next control
+      async () => expect((await press(editor, "Tab")).defaultPrevented).toBe(false),
       () => act(async () => void editor.commands.clearContent()),
     ];
     for (const close of closings) {

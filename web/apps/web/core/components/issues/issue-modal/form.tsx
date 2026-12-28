@@ -6,7 +6,7 @@
  */
 
 import { pick } from "lodash-es";
-import { BLANK, ISSUE_FORM_FIELDS, OWN_FIELDS, PROJECT_FIELDS, fieldsLeft } from "./types";
+import { BLANK, ISSUE_FORM_FIELDS, OWN_FIELDS, fieldsLeft } from "./types";
 import type {
   IssueFormCommand,
   IssueFormData,
@@ -36,7 +36,9 @@ import {
   IssueProjectSelect,
   IssueFormTitleInput,
 } from "@/components/issues/issue-modal/components";
+import { DraftConflictNotice, DraftGoneNotice } from "./draft-notices";
 import { DraftFiles, type DraftContent } from "./draft-files";
+import type { StoredDraft } from "./followed-draft";
 import { useFormSubmission } from "./form-submission";
 import { IssueFormFooter } from "./form-footer";
 import type { IssueModalUse } from "./mode";
@@ -70,6 +72,14 @@ export interface IssueFormProps {
   /** A stored draft's files and images; a form without it creates no file request. */
   content?: DraftContent;
   publishBlocked?: boolean;
+  /** The stored draft the form edits, as nerve has it by now. */
+  stored?: StoredDraft;
+  /** nerve has that draft no longer: the form is to be of a new one. */
+  onGone: () => void;
+  /** Whether the form is of a draft that was published or deleted elsewhere. */
+  isGone?: boolean;
+  /** Gives the form up for the draft a copy is kept in, which was changed elsewhere since. */
+  onLeaveCopy: () => void;
   /** The state of a command that outlives one submission, such as a kept copy. */
   notice?: React.ReactNode;
   /** Whether the modal waits for the lists of the project the form opened with (P7a spec 2.6, re-72 F7). */
@@ -99,6 +109,10 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
     onCreateMoreToggleChange,
     content,
     publishBlocked = false,
+    stored,
+    onGone,
+    isGone = false,
+    onLeaveCopy,
     notice,
     planningLoading = false,
     planningRefusals,
@@ -129,9 +143,11 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
     register,
   } = methods;
   const formRef = useRefusedFocus<HTMLFormElement>(formState.submitCount + draftSubmitCount);
-  const { leftProject, submissionData, handleFormSubmit, handleMoveToProjects } = useFormSubmission({
+  const submission = useFormSubmission({
     methods,
     use,
+    stored,
+    onGone,
     data,
     descriptionLoadState,
     editorRef,
@@ -140,6 +156,7 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
     onPublish,
     pending,
   });
+  const { leftProject, backHome, submissionData, handleFormSubmit, handleMoveToProjects } = submission;
 
   const projectId = watch("project_id");
   // The lists of the project the form opened with, while it holds that project (the fields' and the save's).
@@ -148,18 +165,18 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
   // On a change of its project a new work item's form starts over but for a few fields, still edited against what it
   // opened with; a draft's empties those that name something of the project it leaves (fieldsLeft), as edits, which its
   // save sends (P7a spec 2.8, R6): kept, they would have nerve refuse to publish it, and the new project's lists do not
-  // show them to be taken out. Back where it was opened, in its project or in none, they are again what it was opened
-  // with: no edits, which its save leaves as they are stored (re-73 M2), unless the form has sent them before
-  // (useFormSubmission).
+  // show them to be taken out. Back where it was opened, in its project or in none, they are again what it held there
+  // (useFollowedDraft): no edits, which its save leaves as they are stored (re-73 M2), unless its own save has stored
+  // others meanwhile.
   const previousProject = useRef(projectId);
   useEffect(() => {
     const previous = previousProject.current;
+    if (previous === projectId) return;
     previousProject.current = projectId;
     if (isDraft && leftProject()) {
       for (const field of fieldsLeft(previous)) setValue(field, BLANK[field], { shouldDirty: true });
-    } else if (isDraft) {
-      for (const field of PROJECT_FIELDS) resetField(field, { defaultValue: data?.[field] });
-    } else if (isDirty)
+    } else if (isDraft) backHome();
+    else if (isDirty)
       reset(
         { ...BLANK, ...pick(getValues(), OWN_FIELDS), project_id: projectId ?? undefined },
         { keepDefaultValues: true }
@@ -202,7 +219,10 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
     // A loaded description becomes the field's baseline, preserving all other dirty fields, unless the user edited it.
     if (!getFieldState("description_html").isDirty) resetField("description_html", { defaultValue: html });
   };
-  const editDescription = (html: string) => setValue("description_html", html, { shouldDirty: true });
+  const editDescription = (html: string) => {
+    setValue("description_html", html, { shouldDirty: true });
+    if (getFieldState("description_html").error) clearErrors("description_html");
+  };
 
   const parentId = watch("parent_id") ?? null;
   const parent = useParentIssue(workspaceSlug, projectId, parentId);
@@ -273,6 +293,22 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
                   </p>
                 )
               )}
+              {submission.conflict && (
+                <DraftConflictNotice
+                  fields={submission.conflict.fields}
+                  isOfCopy={!stored}
+                  keep={() => {
+                    submission.keepEdits();
+                    issueTitleRef.current?.focus();
+                  }}
+                  take={() => {
+                    if (!stored) return onLeaveCopy();
+                    submission.takeLatest();
+                    issueTitleRef.current?.focus();
+                  }}
+                />
+              )}
+              {isGone && <DraftGoneNotice />}
               {notice && <div className="px-5 text-13">{notice}</div>}
             </div>
             <div className="rounded-b-lg border-t-[0.5px] border-subtle bg-surface-1 px-4 py-3">

@@ -4,22 +4,29 @@ import { isRefusal } from "@/lib/api-error";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { useIssueDetailForm } from "@/hooks/issue-detail/use-issue-detail-input";
 import { isEdited, type RetainedForm } from "@/hooks/issue-detail/detail-input-state";
-/** An input the user has not changed goes over to a new base; a changed one keeps its own, for the user to settle. */
-const rebased = (value: RetainedForm | undefined, baseHTML: string): RetainedForm =>
-  value && isEdited(value) ? value : { ...(value ?? { attachmentIDs: [], revision: 0 }), html: baseHTML, baseHTML };
+/** An input that holds nothing of the user's goes over to a new base; any other keeps its own, for the user to settle. */
+const rebased = (value: RetainedForm | undefined, baseHTML: string, holdsFile: boolean): RetainedForm =>
+  value && (holdsFile || isEdited(value))
+    ? value
+    : { ...(value ?? { attachmentIDs: [], revision: 0 }), html: baseHTML, baseHTML };
 /**
  * The input of a comment being written (key is COMPOSER), or of the edit of the comment whose ID key is. The host of
  * the details keeps the only copy: nerve may answer what one body sent when another draws it. The caller, an observer,
- * puts in its editor what the input becomes; it keeps its own canonical view and command guards.
+ * puts in its editor what the input becomes; it keeps its own canonical view and command guards. With holdsFile the user
+ * has given an image a file which is not there yet: that is his, though the words do not tell.
  */
-export function useCommentInput(key: string, baseHTML: string) {
+export function useCommentInput(key: string, baseHTML: string, holdsFile = false) {
   const kept = useIssueDetailForm(key);
   /** As it is now, not as a render had it: a callback an editor holds may be an earlier render's. */
-  const read = useCallback(() => rebased(kept.read(), baseHTML), [kept, baseHTML]);
+  const read = useCallback(() => rebased(kept.read(), baseHTML, holdsFile), [kept, baseHTML, holdsFile]);
   const update = useCallback(
     (change: (previous: RetainedForm) => RetainedForm) => kept.store(change(read())),
     [kept, read]
   );
+  // the words as they were when he chose it: with none kept, those of a new base would take their place
+  useLayoutEffect(() => {
+    if (holdsFile) update((words) => words);
+  }, [holdsFile, update]);
   const change = (html: string) =>
     update((previous) => ({ ...previous, html, revision: previous.revision + 1, error: undefined }));
   const attachments = useMemo(
@@ -84,7 +91,7 @@ export function useCommentInput(key: string, baseHTML: string) {
     attachments,
     send,
     end,
-    conflict: isEdited(value) && baseHTML !== value.baseHTML && value.html !== baseHTML,
+    conflict: (holdsFile || isEdited(value)) && baseHTML !== value.baseHTML && value.html !== baseHTML,
     verify: () => update((previous) => ({ ...previous, verified: true })),
     allowResend: () =>
       update((previous) =>
@@ -92,13 +99,4 @@ export function useCommentInput(key: string, baseHTML: string) {
       ),
     keep: () => update((previous) => ({ ...previous, baseHTML })),
   };
-}
-/** Has the input kept count the files on their way to it, which end with this body. */
-export function useAwaitedFiles(key: string, awaiting: boolean) {
-  const kept = useIssueDetailForm(key);
-  useLayoutEffect(() => {
-    if (!awaiting) return;
-    kept.awaitFiles(true);
-    return () => kept.awaitFiles(false);
-  }, [kept, awaiting]);
 }

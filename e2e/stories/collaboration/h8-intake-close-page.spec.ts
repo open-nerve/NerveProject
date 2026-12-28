@@ -142,7 +142,7 @@ test("H8 (page): with the editor's chunk held, the new intake form closes when e
     await expectEditorHeld(page, held);
     const path = submitPath(web.id);
     expect(await sentWithin(page, "POST", path, () => modalButton(page, "Create work item").click())).toBe(false);
-    await expect(toast(page, "Editor is not ready to discard changes")).toBeVisible();
+    await expect(toast(page, "The description is still loading. Please save again in a moment.")).toBeVisible();
     await expect(createModal(page)).toHaveCount(1);
     await dismissToasts(page);
 
@@ -197,9 +197,6 @@ test("H8 (page): with the editor built and typed in, Escape, the backdrop and Di
   await expect(modalButton(page, "Creating")).toBeDisabled();
   await expect(modalButton(page, "Discard")).toBeDisabled();
   await expect(createMore(page)).toBeDisabled();
-  // the button pressed is disabled now: the browser takes the focus off it only as it next draws the page, and the modal
-  // takes it then
-  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   await noteFocus(page, testInfo, "submitted by the pointer");
   const before = await focusedName(page);
   expect(await closedByEscape(page)).toBe(false);

@@ -227,16 +227,17 @@ export async function wrote(
   return [writes[at]?.body, answer.status()];
 }
 
+/** nerve's answer that refuses a request, a problem of status and code. */
+export function problem(status: number, title: string, code: string) {
+  const body = JSON.stringify({ type: "about:blank", title, status, code });
+  return { status, contentType: "application/problem+json", body };
+}
+
 /** Has nerve answer the page's next read of path that it is busy; gives how the failed read is said (watchPage). */
 export async function busyOnce(page: Page, path: string): Promise<string> {
   await page.route(
     (url) => url.pathname === path,
-    (route) =>
-      route.fulfill({
-        status: 503,
-        contentType: "application/problem+json",
-        body: JSON.stringify({ type: "about:blank", title: "Service Unavailable", status: 503, code: "server_busy" }),
-      }),
+    (route) => route.fulfill(problem(503, "Service Unavailable", "server_busy")),
     { times: 1 }
   );
   return `503 GET ${path}`;

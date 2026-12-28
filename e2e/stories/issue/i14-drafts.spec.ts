@@ -1,6 +1,6 @@
 import { acmeWorld } from "../../fixtures/acme-world";
 import { expectArrival, moveToWorkspace, moveWithinApp } from "../../fixtures/addresses";
-import type { Page, TestInfo } from "@playwright/test";
+import type { Locator, Page, TestInfo } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
 import {
@@ -17,7 +17,7 @@ import { expectInitialDescription } from "../../fixtures/assert/issue-collaborat
 import { storedRows, storedCount } from "../../fixtures/assert/stored";
 import { accountId, bearer, emailFor, password } from "../../fixtures/auth";
 import { signInPath, submitSignIn } from "../../fixtures/auth-pages";
-import { watchPage } from "../../fixtures/browser";
+import { failedLoads, watchPage } from "../../fixtures/browser";
 import { focusInDialog, modalDialog, pageBehindHidden } from "../../fixtures/dialogs";
 import { expectListPageQuiet, issueListProject, openIssueList } from "../../fixtures/issue-list-page";
 import { cancelButton, deleteButton, deleteItem, retryButton } from "../../fixtures/locators/controls";
@@ -197,6 +197,8 @@ async function openDrafts(page: Page, slug: string, email: string) {
   return watch;
 }
 
+const update = (modal: Locator) => modal.getByRole("button", { name: "Update", exact: true }).click();
+
 // A payload no project would accept as it is: references to nothing.
 const unresolved = (name: string, description_html: string) => ({
   name,
@@ -256,8 +258,9 @@ test("I14 (page): personal unassigned drafts paginate with server totals, preser
   const save = await sentHeld(page, "PATCH", `/api/v0/drafts/${draft.id}`, () =>
     modal.getByRole("button", { name: "Update", exact: true }).dblclick()
   );
+  // its project, left as it is, is not sent: the draft stays in none
+  expect(save.body).not.toHaveProperty("project_id");
   expect(save.body).toMatchObject({
-    project_id: null,
     payload: {
       ...payload,
       name: "Unassigned edited",
@@ -341,7 +344,7 @@ test("I14 (page): publish saves latest form first, retains it on refusal, and co
   const refused = page.waitForResponse((response) => new URL(response.url()).pathname === publishPath);
   const reread = page.waitForResponse((response) => new URL(response.url()).pathname === files);
   const saved = await sentHeld(page, "PATCH", path, () => publish.dblclick());
-  expect(saved.body).toMatchObject({ project_id: seed.project.id, payload: { name: "Latest published" } });
+  expect(saved.body).toMatchObject({ payload: { name: "Latest published" } });
   expect(watch.apiRequests.filter((request) => request === `POST ${publishPath}`)).toHaveLength(0);
   expect((await saved.release()).status()).toBe(200);
   expect((await refused).status()).toBe(409);
@@ -395,6 +398,181 @@ test("I14 (page): publish saves latest form first, retains it on refusal, and co
             "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
           ]
         : [],
+  });
+});
+
+test("I14 (page): a draft saved in another tab keeps what was written there, and the user says which stays of a text written in both", async ({
+  api,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const payload = { name: "Opened in two tabs", description_html: "<p>As opened</p>" };
+  const draft = await createDraft(api, seed.member.token, seed.slug, { project_id: seed.project.id, payload });
+  await openDrafts(page, seed.slug, seed.member.email);
+  const other = await page.context().newPage();
+  await other.goto(`/${seed.slug}/drafts`);
+  /** Opens the draft in the tab, whose list may be older than it. */
+  const open = async (tab: Page, description: string) => {
+    await issueRow(tab, draft.id).locator('button[aria-haspopup="menu"]:visible').last().click();
+    await tab.getByRole("menuitem", { name: "Edit", exact: true }).click();
+    const modal = modalDialog(tab);
+    await expect(editable(modal)).toContainText(description);
+    return modal;
+  };
+  const stored = async () => {
+    const read = await draftRead(api, seed.member.token, draft.id);
+    if (!("draft" in read)) throw new Error("the draft is gone");
+    return read.draft.payload;
+  };
+  const [here, there] = [await open(page, "As opened"), await open(other, "As opened")];
+  await editable(there).fill("Written in the other tab");
+  await update(there);
+  await expect(there).toHaveCount(0);
+  await titleField(here).fill("Named in this one");
+  await update(here);
+  await expect(here).toHaveCount(0);
+  const written = expect.stringContaining("Written in the other tab");
+  expect(await stored()).toEqual({ name: "Named in this one", description_html: written });
+
+  // The title is changed in both, the description here alone: only the title is asked about.
+  await other.reload();
+  const [mine, theirs] = [await open(page, "Written in the other tab"), await open(other, "Written in the other tab")];
+  await titleField(theirs).fill("Theirs");
+  await update(theirs);
+  await expect(theirs).toHaveCount(0);
+  await titleField(mine).fill("Mine");
+  await editable(mine).fill("Written here since");
+  await update(mine);
+  const asks = mine.getByText("Changed elsewhere since you opened this draft: Title. Which should stay?");
+  await expect(asks).toBeVisible();
+  expect(await stored()).toEqual({ name: "Theirs", description_html: written });
+  await mine.getByRole("button", { name: "Use the latest", exact: true }).click();
+  await expect(asks).toHaveCount(0);
+  await expect(titleField(mine)).toHaveValue("Theirs");
+  await expect(titleField(mine)).toBeFocused();
+  await expect(editable(mine)).toHaveText("Written here since");
+  await titleField(mine).fill("Theirs, and mine");
+  await update(mine);
+  await expect(mine).toHaveCount(0);
+  const since = expect.stringContaining("Written here since");
+  expect(await stored()).toEqual({ name: "Theirs, and mine", description_html: since });
+
+  await other.reload();
+  const [kept, given] = [await open(page, "Written here since"), await open(other, "Written here since")];
+  await editable(given).fill("Given up");
+  await update(given);
+  await expect(given).toHaveCount(0);
+  await editable(kept).fill("Kept");
+  await update(kept);
+  await kept.getByRole("button", { name: "Keep mine", exact: true }).click();
+  await expect(editable(kept)).toHaveText("Kept");
+  await update(kept);
+  await expect(kept).toHaveCount(0);
+  expect(await stored()).toMatchObject({ description_html: expect.stringContaining("Kept") });
+});
+
+// The editor writes the text anew, and nerve what it stores of that: neither is a change of another's. A link is.
+test("I14 (page): a save whose answer was lost is known again in whatever format its text is, but not once another changed that text's link alone", async ({
+  api,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const description_html = [
+    '<h2 style="text-align: center">Plan</h2>',
+    '<p>See <strong>the <em>plan</em></strong>, <a href="https://example.test/é?a=1&amp;b=2">the notes</a> &amp; <code>x &lt; y</code></p>',
+    "<ul><li><p>one</p><ol><li><p>two</p></li></ol></li></ul><blockquote><p>said</p></blockquote><hr>",
+    '<ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>done</p></li></ul>',
+    "<pre><code>a\nb</code></pre><table><tbody><tr><th><p>Name</p></th><td><p>Value</p></td></tr></tbody></table>",
+    '<p><span data-text-color="peach">in colour</span></p><p>End</p>',
+  ].join("");
+  const draft = await createDraft(api, seed.member.token, seed.slug, { payload: { name: "Lost", description_html } });
+  await openDrafts(page, seed.slug, seed.member.email);
+  await issueRow(page, draft.id).locator('button[aria-haspopup="menu"]:visible').last().click();
+  await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
+  const modal = modalDialog(page);
+  await expect(editable(modal)).toContainText("End");
+  const write = async (words: string) => {
+    await editable(modal).getByText("End").click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(words);
+  };
+  const stored = async () => {
+    const read = await draftRead(api, seed.member.token, draft.id);
+    if (!("draft" in read)) throw new Error("the draft is gone");
+    return read.draft.payload.description_html ?? "";
+  };
+  const path = `**/api/v0/drafts/${draft.id}`;
+  /** Presses Update; nerve makes the change, and its answer does not come. */
+  const updateUnanswered = async (words: string) => {
+    await page.route(path, async (route) => {
+      if (route.request().method() !== "PATCH") return route.fallback();
+      const response = await route.fetch();
+      // a refusal of a save made on an older draft comes; the page then makes it on the one there is
+      if (response.status() !== 200) return route.fulfill({ response });
+      return route.abort("failed");
+    });
+    await update(modal);
+    await expect.poll(stored).toContain(words);
+    await expect(modal.getByRole("button", { name: "Update", exact: true })).toBeEnabled();
+    await page.unroute(path);
+  };
+  const asks = modal.getByText("Changed elsewhere since you opened this draft: Description. Which should stay?");
+
+  await write(" first");
+  await updateUnanswered("End first");
+  await write(" second");
+  await updateUnanswered("End first second");
+  await expect(asks).toHaveCount(0);
+
+  const linked = (await stored()).replace("https://example.test/", "https://example.test/elsewhere/");
+  expect(
+    await draftUpdated(api, seed.member.token, draft.id, { payload: { name: "Lost", description_html: linked } })
+  ).toMatchObject({ status: 200 });
+  await write(" third");
+  await update(modal);
+  await expect(asks).toBeVisible();
+  expect(await stored()).toBe(linked);
+});
+
+test("I14 (page): what was typed in the form of a draft that is deleted in another tab is saved as a new draft, or asked about as the form closes", async ({
+  api,
+  browserName,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const payload = { name: "Deleted elsewhere", description_html: "<p>As it was</p>" };
+  const draft = await createDraft(api, seed.member.token, seed.slug, { project_id: seed.project.id, payload });
+  const watch = await openDrafts(page, seed.slug, seed.member.email);
+  await issueRow(page, draft.id).locator('button[aria-haspopup="menu"]:visible').last().click();
+  await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
+  const modal = modalDialog(page);
+  await titleField(modal).fill("Typed since");
+  expect(await draftDeleted(api, seed.member.token, draft.id)).toEqual({ status: 204 });
+  await update(modal);
+  await expect(modal.getByText("This draft was published or deleted elsewhere.")).toBeVisible();
+  await expect(issueRow(page, draft.id)).toHaveCount(0);
+
+  await modal.getByRole("button", { name: "Discard", exact: true }).click();
+  const prompt = page.getByRole("dialog", { name: "Save this draft?", exact: true });
+  await expect(cancelButton(prompt)).toBeVisible();
+  await cancelButton(prompt).click();
+  await expect(prompt).toHaveCount(0);
+  await modal.getByRole("button", { name: "Save as new draft", exact: true }).click();
+  await expect(modal).toHaveCount(0);
+  await expect(page.getByText("Typed since", { exact: true })).toBeVisible();
+  const listed = await draftsListed(api, seed.member.token, seed.slug);
+  if (!("page" in listed)) throw new Error("the drafts are not listed");
+  const drafts = listed.page.data.map(({ id, project_id, payload: kept }) => ({
+    isNew: id !== draft.id,
+    project_id,
+    kept,
+  }));
+  const kept = { name: "Typed since", description_html: expect.stringContaining("As it was") };
+  expect(drafts).toEqual([{ isNew: true, project_id: seed.project.id, kept }]);
+  const path = `/api/v0/drafts/${draft.id}`;
+  await expectListPageQuiet(page, watch, {
+    failures: [`404 PATCH ${path}`],
+    errors: failedLoads(browserName, 404),
   });
 });
 

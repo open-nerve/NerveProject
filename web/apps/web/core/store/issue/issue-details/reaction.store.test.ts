@@ -100,7 +100,7 @@ it("uses the issue queue and sends no queued reaction after retirement", async (
   const writing = track(change("add"));
   await vi.advanceTimersByTimeAsync(10);
   expect(tab.nerve.calls).toHaveLength(0);
-  tab.app.issue.retire();
+  tab.app.dispose();
   gate.answer();
   await holding;
   await until(() => writing.settled, "retired issue reaction");

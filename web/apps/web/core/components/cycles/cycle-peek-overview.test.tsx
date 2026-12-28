@@ -5,6 +5,7 @@ import { MemoryRouter, useLocation, type Location } from "react-router";
 import { SWRConfig } from "swr";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { CycleListItem } from "@nerve/api-client";
+import { EmptyStores } from "@/hooks/store/fake-stores";
 import { backOnline, button, draw, host, settle } from "@/lib/fake-dom";
 import { refusal } from "@/lib/fake-refusal";
 import { listedCycles } from "./fake-cycle-lists";
@@ -38,12 +39,16 @@ beforeEach(() => {
 
 async function previewing(search: string) {
   await draw(
-    <SWRConfig value={{ provider: () => new Map() }}>
-      <MemoryRouter initialEntries={[`/acme/projects/p-web/cycles${search}`]}>
-        <CyclePeekOverview workspaceSlug="acme" projectId="p-web" />
-        <Where />
-      </MemoryRouter>
-    </SWRConfig>
+    <EmptyStores>
+      <SWRConfig value={{ provider: () => new Map() }}>
+        <MemoryRouter initialEntries={[`/acme/projects/p-web/cycles${search}`]}>
+          <CyclePeekOverview workspaceSlug="acme" projectId="p-web">
+            The list
+          </CyclePeekOverview>
+          <Where />
+        </MemoryRouter>
+      </SWRConfig>
+    </EmptyStores>
   );
 }
 const sidebar = () => host.querySelector("aside")?.getAttribute("aria-label");
@@ -57,7 +62,7 @@ it("reads the cycle it previews and its progress by the session's store, and sho
 it("reads and shows nothing without a cycle to preview", async () => {
   await previewing("");
   expect(held.cycles.asked()).toEqual([]);
-  expect(host.innerHTML).toBe("");
+  expect(host.textContent).toBe("The list");
 });
 
 it("closes by the sidebar's close, the address keeping the rest of its query", async () => {
@@ -122,7 +127,7 @@ it("closes while it says nerve does not find the cycle", async () => {
   expect(host.querySelector('[role="alert"]')?.textContent).toBe("project_cycles.not_found.title");
   await act(async () => button("close").click());
   expect(location?.search).toBe("");
-  expect(host.innerHTML).toBe("");
+  expect(host.textContent).toBe("The list");
 });
 
 it("says there is no such cycle of the project's, for one of another project, and closes", async () => {

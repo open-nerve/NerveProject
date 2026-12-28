@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import {
+  addressNow,
   autoScrollCount,
   tab,
   sourceDate,
@@ -154,16 +155,28 @@ it("shows a card of the day chosen below the month too, where it is no place tha
   expect(both.map((card) => card.hasAttribute("id"))).toEqual([true, false]);
 });
 it.each([
-  { does: "shows its preview on a computer, and opens in the peek", isMobile: false, previews: 1, peeked: "first" },
-  { does: "shows none on a phone, and opens on its page", isMobile: true, previews: 0, peeked: undefined },
-])("a card $does", async ({ isMobile, previews, peeked }) => {
+  {
+    does: "shows its preview on a computer, and opens in the peek",
+    isMobile: false,
+    previews: 1,
+    peeked: "first",
+    at: "/",
+  },
+  {
+    does: "shows none on a phone, and opens on its page",
+    isMobile: true,
+    previews: 0,
+    peeked: undefined,
+    at: "/ws/browse/A-1",
+  },
+])("a card $does", async ({ isMobile, previews, peeked, at }) => {
   device.isMobile = isMobile;
   await mount();
   const day = dayOf(sourceDate);
   await rest(day.querySelector('[data-issue-id="first"]'));
   expect(all("dialog")).toHaveLength(previews);
   await click(get("link", "first", day));
-  expect(tab.app.issue.issueDetail.peekIssue?.issueId).toBe(peeked);
+  expect([tab.app.issue.issueDetail.peekIssue?.issueId, addressNow()]).toEqual([peeked, at]);
   if (isMobile) expect(all("dialog")).toHaveLength(0);
 });
 it("date drag has no premature highlight or move, confirms only target_date and does not repeat a same-day drop", async () => {

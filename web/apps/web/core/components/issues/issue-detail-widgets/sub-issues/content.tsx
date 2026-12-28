@@ -17,7 +17,9 @@ import { useIssueDetail, useIssueDetailModals } from "@/hooks/store/use-issue-de
 import { CreateUpdateIssueModal } from "../../issue-modal/modal";
 import { useSubIssueOperations } from "./helper";
 import { SubIssuesListRoot } from "./issues-list/root";
+import { useSubIssueGroups } from "./issues-list/use-sub-issue-groups";
 import { DetailResourceError } from "../resource-error";
+import { useLeavingRows } from "../use-leaving-rows";
 
 type Props = {
   workspaceSlug: string;
@@ -26,7 +28,8 @@ type Props = {
   disabled: boolean;
 };
 
-type TRowDialog = { kind: "update" | "delete"; parentIssueId: string; issue: Issue };
+/** The dialog of a row, and the rows there were as it opened: its own is one of them until it is closed. */
+type TRowDialog = { kind: "update" | "delete"; parentIssueId: string; issue: Issue; rows: string[] };
 
 export function SubIssuesCollapsibleContent(props: Props) {
   return (
@@ -39,27 +42,38 @@ const SubIssuesContent = observer(function SubIssuesContent(props: Props) {
   const [rowDialog, setRowDialog] = useState<TRowDialog | null>(null);
   // store hooks
   const {
-    subIssues: { getError, retry },
+    subIssues: { getError, retry, subIssuesByIssueId, subIssueHelpersByIssueId },
   } = useIssueDetail();
   const { toggleEditIssueModal, toggleDeleteIssueModal } = useIssueDetailModals();
 
   // helpers
   const subIssueOperations = useSubIssueOperations(workspaceSlug, projectId, parentIssueId);
 
+  // the rows shown, from the top down: under one that is expanded its own
+  const withItsOwn =
+    (parentId: string) =>
+    (id: string): string[] => {
+      const isExpanded = subIssueHelpersByIssueId(parentId).issue_visibility.includes(id);
+      return [id, ...(isExpanded ? (subIssuesByIssueId(id) ?? []) : []).flatMap(withItsOwn(id))];
+    };
+  const groups = useSubIssueGroups({ workspaceSlug, projectId, parentIssueId, rootIssueId: parentIssueId });
+  const rows = groups.flatMap(({ workItemIds }) => workItemIds).flatMap(withItsOwn(parentIssueId));
+  const leavingRows = useLeavingRows(rowDialog?.rows ?? rows);
+
   // handlers
   const openRowDialog = (kind: TRowDialog["kind"], parentId: string, issue: Issue) => {
-    setRowDialog({ kind, parentIssueId: parentId, issue });
+    setRowDialog({ kind, parentIssueId: parentId, issue, rows });
     if (kind === "update") toggleEditIssueModal(true);
-    else toggleDeleteIssueModal(issue.id);
+    else toggleDeleteIssueModal(true);
   };
   const closeRowDialog = () => {
     setRowDialog(null);
     toggleEditIssueModal(false);
-    toggleDeleteIssueModal(null);
+    toggleDeleteIssueModal(false);
   };
 
   return (
-    <>
+    <div {...leavingRows}>
       <DetailResourceError
         error={getError(parentIssueId)}
         workspaceSlug={workspaceSlug}
@@ -93,6 +107,6 @@ const SubIssuesContent = observer(function SubIssuesContent(props: Props) {
       {rowDialog?.kind === "update" && (
         <CreateUpdateIssueModal kind="edit" isOpen onClose={closeRowDialog} data={rowDialog.issue} />
       )}
-    </>
+    </div>
   );
 });

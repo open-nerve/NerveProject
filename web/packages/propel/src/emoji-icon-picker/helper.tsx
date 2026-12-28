@@ -38,6 +38,8 @@ export type TCustomEmojiPicker = {
   label: React.ReactNode;
   onChange: (value: TChangeHandlerProps) => void;
   searchDisabled?: boolean;
+  /** Of the picker's button. */
+  tabIndex?: number;
   iconType?: "material" | "lucide";
 };
 

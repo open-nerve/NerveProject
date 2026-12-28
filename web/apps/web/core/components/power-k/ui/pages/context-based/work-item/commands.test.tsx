@@ -414,7 +414,7 @@ describe("a toggle that waits for its turn", () => {
   });
   it("ends with its session", async () => {
     signedIn("later-session");
-    tab.app.issue.retire();
+    tab.app.dispose();
     await act(async () => patches()[0]!.answer(first()));
     await settle(0);
     expect(patches()).toHaveLength(1);

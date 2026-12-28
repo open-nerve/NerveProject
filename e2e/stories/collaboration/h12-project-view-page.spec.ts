@@ -257,7 +257,7 @@ test("H12 (page): the header of a view's page gives the crumbs to the project's 
 // Confirming and the conditions, Add filter, Clear all, Save view, the layouts and the display stop; let through, it
 // says so and goes, the controls back, nerve's view the page's words and display, as nerve reads it back; bob, a
 // member, is offered neither Update view nor Edit; her Backlog condition, Web's views turned off meanwhile, is
-// refused: said why, the controls back, the draft and Update view kept.
+// refused: said why, the controls back, the draft and Update view kept, which has the focus again.
 test("H12 (page): alice changes the filters of her view and saves them by Update view, which waits for nerve", async ({
   api,
   baseURL,
@@ -325,12 +325,13 @@ test("H12 (page): alice changes the filters of her view and saves them by Update
   await expect(rowButton(page, "Update view")).toBeVisible();
   await readsSettled(recorded);
   await turnViews(api, w.alice.token, w.web, false);
-  const refused = await sentHeld(page, "PATCH", change, () => rowButton(page, "Update view").click());
+  await rowButton(page, "Update view").focus();
+  const refused = await sentHeld(page, "PATCH", change, () => page.keyboard.press("Enter"));
   await expectDraftControls(page, false, 2);
   expect((await refused.release()).status()).toBe(409);
   await expect(toast(page, "Views are turned off in this project. Turn them on to change them.")).toBeVisible();
   await expectDraftControls(page, true, 2);
-  await expect(rowButton(page, "Update view")).toBeVisible();
+  await expect(rowButton(page, "Update view")).toBeFocused();
   await expect.poll(() => shownItems(page)).toEqual(["Crash"]);
   expect(refused.body).toEqual({ filters: { priority: ["urgent"], state_id: [states.Backlog] } });
   expect(await viewCalls(api).read(w.alice.token, mine.id)).toEqual({ status: 200, view: updated });

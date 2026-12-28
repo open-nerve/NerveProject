@@ -22,7 +22,6 @@ export class RootAssetStore {
   private readonly children = new Set<{ dispose(): void }>();
   private readonly uploads = new Set<UploadSession>();
   private readonly views = new Set<ContentView>();
-  private disposed = false;
   constructor(
     private readonly root: RootStore,
     api: ApiClient
@@ -32,8 +31,7 @@ export class RootAssetStore {
     this.images = new ProfileImages(root);
   }
   createUpload(target: ProfileUploadTarget): UploadSession {
-    this.root.issue.assertActive();
-    if (this.disposed) throw new SessionChangedError();
+    this.root.session.assertActive();
     const upload = new UploadSession(this.service, profileUploadPolicy(this.root, target), () =>
       this.uploads.delete(upload)
     );
@@ -41,8 +39,7 @@ export class RootAssetStore {
     return upload;
   }
   openContent(host: ContentHost): ContentView {
-    this.root.issue.assertActive();
-    if (this.disposed) throw new SessionChangedError();
+    this.root.session.assertActive();
     const view = new ContentView(this.root, host);
     if (view.current) {
       this.views.add(view);
@@ -51,8 +48,7 @@ export class RootAssetStore {
     return view;
   }
   createContentUpload(view: ContentView, use: ContentUse): UploadSession {
-    this.root.issue.assertActive();
-    if (this.disposed || !this.views.has(view) || !view.canWrite(use)) throw new SessionChangedError();
+    if (!this.views.has(view) || !view.canWrite(use)) throw new SessionChangedError();
     const upload = new UploadSession(this.service, contentUploadPolicy(this.root, view, use), () =>
       this.uploads.delete(upload)
     );
@@ -60,8 +56,7 @@ export class RootAssetStore {
     return upload;
   }
   private own<T extends { dispose(): void }>(view: ContentView, create: () => T): T {
-    this.root.issue.assertActive();
-    if (this.disposed || !this.views.has(view) || !view.current) throw new SessionChangedError();
+    if (!this.views.has(view) || !view.current) throw new SessionChangedError();
     const child = create();
     this.children.add(child);
     view.signal.addEventListener(
@@ -75,7 +70,7 @@ export class RootAssetStore {
     return child;
   }
   async inspect(view: ContentView, id: string, use: ContentUse, signal?: AbortSignal): Promise<Asset> {
-    if (this.disposed || !this.views.has(view) || !view.current) throw new SessionChangedError();
+    if (!this.views.has(view) || !view.current) throw new SessionChangedError();
     const asset = await this.service.read(id, signal ?? view.signal);
     if (!view.current) throw new SessionChangedError();
     if (asset.id !== id || asset.state !== "uploaded" || !matchesContent(asset, view.host, use))
@@ -89,9 +84,7 @@ export class RootAssetStore {
     );
   }
   async duplicateImage(view: ContentView, sourceID: string, signal: AbortSignal): Promise<Asset> {
-    this.root.issue.assertActive();
-    if (this.disposed || !this.views.has(view) || !view.canWrite("description") || signal.aborted)
-      throw new SessionChangedError();
+    if (!this.views.has(view) || !view.canWrite("description") || signal.aborted) throw new SessionChangedError();
     const asset = await this.service.duplicate(sourceID, contentTarget(view.host, "description"), signal);
     if (!view.canWrite("description") || signal.aborted) throw new SessionChangedError();
     if (asset.state !== "uploaded" || !matchesContent(asset, view.host, "description"))
@@ -129,8 +122,6 @@ export class RootAssetStore {
     return this.own(view, () => new DraftPreparationsResource(this.root.issue, view, this.service));
   }
   dispose(): void {
-    if (this.disposed) return;
-    this.disposed = true;
     for (const view of this.views) view.dispose();
     for (const child of this.children) child.dispose();
     this.children.clear();

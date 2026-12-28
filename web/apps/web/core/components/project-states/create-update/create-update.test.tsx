@@ -1,122 +1,84 @@
-/**
- * Copyright (c) 2026-present OpenNerve
- * SPDX-License-Identifier: AGPL-3.0-only
- */
-
-import type { ReactElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+// @vitest-environment jsdom
+/** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { State } from "@nerve/api-client";
-import { heldChange, settledYet } from "@/lib/auth/fake-tab";
-import { refusal, underFields } from "@/lib/fake-refusal";
+import { json, problem } from "@/lib/auth/fake-nerve";
+import { names, press, type } from "@/lib/fake-dom";
 import { toasts } from "@/lib/fake-toast";
-import { projectOf, stateOf } from "@/store/project/fake-projects";
-import type { StateUnderField } from "../use-state-changes";
+import { pageTab, type PageTab } from "@/store/fake-page-tab";
+import { loadStates } from "@/store/fake-project-lists";
+import { stateOf } from "@/store/project/fake-projects";
 import { StateCreate } from "./create";
-import type { TStateFormData } from "./form";
 import { StateUpdate } from "./update";
 
 // What the state settings' creation and change send, and show when nerve refuses them (M3 design 3.17, 7.6; v0 design
-// 7.7). The page renders on the server with a stand-in for StateForm, which keeps the props it was given: the test
-// submits the form's data as the form would, with the edits it says, and the form's setError; the state store's
-// changes are stand-ins nerve answers when the test says. Its session is fake-tab.ts's.
+// 7.7): the form and the stores are real, over a fake nerve.
 
-type Form = {
-  data: TStateFormData;
-  onSubmit: (formData: TStateFormData, underField: StateUnderField) => Promise<void>;
-};
-const shown = vi.hoisted((): { forms: Form[] } => ({ forms: [] }));
-const store = vi.hoisted(() => ({ createState: vi.fn(), updateState: vi.fn() }));
-vi.mock("./form", () => ({
-  StateForm: (props: Form) => {
-    shown.forms.push(props);
-    return null;
-  },
-}));
-vi.mock("@/hooks/store/use-project-state", () => ({ useProjectState: () => store }));
-
-const web = projectOf("WEB", "w-acme");
-const doing = stateOf(web, "Doing", "started", 30000, { description: "Being worked on" });
-const setError = vi.fn();
-const underField: StateUnderField = (field, message) => setError(field, { message });
 const handleClose = vi.fn();
+let tab: PageTab;
+let doing: State;
+beforeEach(async () => {
+  vi.useFakeTimers();
+  handleClose.mockReset();
+  tab = await pageTab();
+  doing = stateOf(tab.web, "Doing", "started", 30000, { description: "Being worked on" });
+  await loadStates(tab.nerve, tab.app.state, [doing], tab.web);
+  tab.nerve.calls.length = 0;
+});
 
-/** Renders the page, and gives the form it showed. */
-function formOf(page: ReactElement): Form {
-  shown.forms.length = 0;
-  renderToStaticMarkup(page);
-  const [form] = shown.forms;
-  if (!form) throw new Error("the page showed no form");
-  return form;
-}
-
+const field = (name: "name" | "description") =>
+  document.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[name="${name}"]`)!;
 const pages = [
   {
     change: "creation",
-    page: <StateCreate projectId={web.id} groupKey="started" handleClose={handleClose} />,
-    sent: () => store.createState,
+    page: () => <StateCreate projectId={tab.web.id} groupKey="started" handleClose={handleClose} />,
+    holds: ["", ""],
+    send: "common.create",
+    busy: "common.creating",
+    request: () => ["POST", `/api/v0/projects/${tab.web.id}/states`],
+    body: { name: "Review", description: "", color: "#F59E0B", group: "started" },
+    made: () => json(201, stateOf(tab.web, "Review", "started", 40000)),
     said: "project_settings.states.created",
   },
   {
     change: "change",
-    page: <StateUpdate state={doing} handleClose={handleClose} />,
-    sent: () => store.updateState,
+    page: () => <StateUpdate state={doing} handleClose={handleClose} />,
+    holds: ["Doing", "Being worked on"],
+    send: "common.update",
+    busy: "common.updating",
+    request: () => ["PATCH", `/api/v0/states/${doing.id}`],
+    // the fields its form edits, the only ones nerve's StateUpdate takes
+    body: { name: "Review", description: "Being worked on", color: "#60646C" },
+    made: () => json(200, { ...doing, name: "Review" }),
     said: "project_settings.states.updated",
   },
 ];
 
-beforeEach(() => {
-  store.createState.mockReset();
-  store.createState.mockResolvedValue(doing);
-  store.updateState.mockReset();
-  store.updateState.mockResolvedValue(doing);
-  setError.mockReset();
-  handleClose.mockReset();
-});
-
-describe("the state settings' creation and change", () => {
-  it("creates a state in the page's project and the form's group, with what the form holds", async () => {
-    const form = formOf(<StateCreate projectId={web.id} groupKey="started" handleClose={handleClose} />);
-    expect(form.data).toEqual({ name: "", description: "", color: "#F59E0B" });
-    await form.onSubmit({ ...form.data, name: "Review" }, underField);
-    expect(store.createState.mock.calls).toEqual([
-      [web.id, { name: "Review", description: "", color: "#F59E0B", group: "started" }],
-    ]);
+describe.each(pages)("the state settings' $change", ({ page, holds, send, busy, request, body, made, said }) => {
+  beforeEach(async () => {
+    await tab.show(page());
+    expect([field("name").value, field("description").value]).toEqual(holds);
+    await type(field("name"), "Review");
+    await press(send);
   });
 
-  it("changes a state with the fields its form edits, the only ones nerve's StateUpdate takes", async () => {
-    const form = formOf(<StateUpdate state={doing} handleClose={handleClose} />);
-    expect(form.data).toEqual({ name: "Doing", color: "#60646C", description: "Being worked on" });
-    await form.onSubmit({ ...form.data, name: "In progress" }, underField);
-    expect(store.updateState.mock.calls).toEqual([
-      [doing.id, { name: "In progress", color: "#60646C", description: "Being worked on" }],
-    ]);
+  it("sends what the form holds; made, says so and closes the form, busy until then", async () => {
+    expect(names("button")).toContain(busy);
+    await press(busy);
+    expect([handleClose.mock.calls, toasts]).toEqual([[], []]);
+    await tab.answer(made());
+    expect(tab.sent()).toEqual([[...request(), body]]);
+    expect(handleClose).toHaveBeenCalledOnce();
+    expect(toasts).toEqual([{ type: "success", title: "toast.success", message: said }]);
   });
 
-  it.each(pages)("says the $change made and closes the form, the form busy until it has", async (row) => {
-    const answer = heldChange<State>();
-    row.sent().mockReturnValueOnce(answer.sent);
-    const form = formOf(row.page);
-    const submitted = form.onSubmit({ ...form.data, name: "Review" }, underField);
-    const settled = settledYet(submitted);
-    await Promise.resolve();
-    expect([settled(), handleClose.mock.calls.length, toasts]).toEqual([false, 0, []]);
-    answer.answer(doing);
-    await submitted;
-    expect([handleClose.mock.calls.length, toasts]).toEqual([
-      1,
-      [{ type: "success", title: "toast.success", message: row.said }],
-    ]);
-  });
-
-  it.each(pages)("shows nerve's refusal of a $change under the name, and stays open", async ({ page, sent }) => {
-    sent().mockRejectedValueOnce(refusal(409, "project.state_name_taken"));
-    const form = formOf(page);
-    await form.onSubmit({ ...form.data, name: "Todo" }, underField);
-    expect([underFields(setError), toasts, handleClose.mock.calls]).toEqual([
-      [["name", "errors.project_state_name_taken"]],
-      [],
-      [],
-    ]);
+  it("shows nerve's refusal under the name, which has the focus, and stays open", async () => {
+    await tab.answer(problem(409, "project.state_name_taken"));
+    const name = field("name");
+    expect(document.getElementById(name.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
+      "errors.project_state_name_taken"
+    );
+    expect(document.activeElement).toBe(name);
+    expect([name.value, toasts, handleClose.mock.calls]).toEqual(["Review", [], []]);
   });
 });

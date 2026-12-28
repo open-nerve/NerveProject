@@ -129,12 +129,13 @@ it.each([true, false])("markdownCopyWaitsAndReportsRefusalOnce (accepted=%s)", a
   expect(toasts[0]?.type).toBe(accepted ? "success" : "error");
   expect(copy.disabled).toBe(false);
 });
-it("does not invent Markdown of a description with an image that has no file", async () => {
+it("copies the Markdown of a description with an image that has no file, and none for the image", async () => {
   await render("<p>chosen</p><image-component></image-component>", async () => {});
   const copy = document.querySelector<HTMLButtonElement>('[aria-label="common.actions.copy_markdown"]')!;
   await act(async () => copy.click());
-  expect(write).not.toHaveBeenCalled();
-  expect(toasts).toHaveLength(0);
+  expect(write.mock.calls).toEqual([["chosen\n"]]);
+  await act(async () => clipboard.answer());
+  expect(toasts.map(({ type }) => type)).toEqual(["success"]);
   await render(undefined, async () => {});
   expect(copy.disabled).toBe(true);
 });

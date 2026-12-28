@@ -19,8 +19,9 @@ type Watched = Window & { documentFaults?: () => string[] };
  *
  * What it does not see: a fault that is there for less than a quarter of a second, or on nothing that a story opens; a
  * thing that acts by a click handler alone, no control by its element or its role, as is the title in the breadcrumbs'
- * button (navigation-search-dropdown.tsx says why); and a control in a menu's item, an option, a tab, a summary or a
- * label.
+ * button (navigation-search-dropdown.tsx says why); a control in a menu's item, an option, a tab, a summary or a label;
+ * and a layer kept from its row by an element that is not positioned but holds it all the same, by a transform or by
+ * containment, say.
  */
 export async function watchForFaults(context: BrowserContext): Promise<() => Promise<string[]>> {
   const found = new Set<string>();

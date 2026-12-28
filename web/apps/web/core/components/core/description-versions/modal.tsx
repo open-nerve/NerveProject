@@ -108,7 +108,7 @@ export const DescriptionVersionsModal = observer(function DescriptionVersionsMod
 
   const handleCopyMarkdown = () => {
     const editor = editorRef.current;
-    if (isOut() || activeVersionDescription === undefined || error || !editor?.isEditorReadyToDiscard()) return;
+    if (isOut() || activeVersionDescription === undefined || error || !editor) return;
     void copy.send(() => copyText(editor.getMarkDown(), t("description_versions.markdown_copied")));
   };
 

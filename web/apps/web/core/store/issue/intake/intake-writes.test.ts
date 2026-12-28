@@ -368,7 +368,7 @@ it.each<Kind>(["edit", "decline", "delete"])(
     await intakeHeld();
     const change = track(send(kind)());
     await until(() => tab.nerve.calls.length === 1, "the write");
-    tab.root.retire();
+    tab.app.dispose();
     tab.nerve.calls[0]!.answer(done(kind));
     await until(() => change.settled, "the write");
     expect(change.error).toBeInstanceOf(SessionChangedError);

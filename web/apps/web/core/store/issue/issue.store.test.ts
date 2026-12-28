@@ -132,7 +132,7 @@ it("drops the sub-work items it knows with their parent, and the member's page w
   await deleting.promise;
   reading.call.answer(json(200, issuePageOf([issueOf("unknown"), issueOf("other", "B")])));
   await until(() => tab.nerve.calls.length === 3 || reading.result.settled, "the page sent again");
-  expect(binding.reconciled.value).toBeUndefined();
+  expect(binding.value).toBeUndefined();
   tab.nerve.calls[2]!.answer(json(200, issuePageOf([])));
   expect((await reading.promise)?.total).toBe(0);
   expect(tab.app.issue.issues.getIssueById("child")).toBeUndefined();

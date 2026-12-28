@@ -64,7 +64,6 @@ const EDITORS = [
   { name: "the stand-in for rich", kind: "rich", ...fake(standIn.RichTextEditor) },
 ] as const;
 
-const FILE = "33333333-3333-4333-8333-333333333333";
 const body = (text: string) => `<p>${text}</p>`;
 const imagesOf = (signal: AbortSignal) =>
   ({
@@ -200,17 +199,15 @@ describe.each(EDITORS)("$name", ({ kind, Editor, field, shown, type: write }) =>
     await write("Again");
     expect(told).toEqual([`change ${renders}: Again`]);
   });
-  it("is ready to be discarded unless an image of its content lacks its file", async () => {
+  it("is ready to be discarded, though what it was given has an image without a file", async () => {
     const ready = () => ref.current!.isEditorReadyToDiscard();
-    await render({ initialValue: `${body("One")}<image-component id="two"></image-component>` });
-    expect(ready()).toBe(false);
-    await act(async () =>
-      ref.current!.setEditorValue(`${body("One")}<image-component id="two" src="${FILE}"></image-component>`)
-    );
+    const lacking = `${body("One")}<image-component id="two"></image-component><image-component></image-component>`;
+    await render({ initialValue: lacking });
     expect(ready()).toBe(true);
-    await act(async () => ref.current!.setEditorValue('<image-component id="two" src="elsewhere"></image-component>'));
-    expect(ready()).toBe(false);
+    await write(" more");
+    expect(ready()).toBe(true);
     await act(async () => ref.current!.clearEditor());
+    await act(async () => ref.current!.setEditorValue(lacking));
     expect(ready()).toBe(true);
   });
   it("tells the HTML it was given, to the letter, once its content is that again", async () => {
@@ -297,3 +294,18 @@ describe.each(EDITORS)("$name", ({ kind, Editor, field, shown, type: write }) =>
     expect(ref.current!.getMarkDown().trim()).toBe("# Title\n\n**bold**");
   });
 });
+
+it.each([
+  ["lite", fake(standIn.LiteTextEditor)],
+  ["rich", fake(standIn.RichTextEditor)],
+] as const)(
+  "the stand-in for %s is not ready to be discarded while an image put in it has no file",
+  async (_kind, { Editor, type: write }) => {
+    await draw(
+      <Editor ref={ref} editable id="one" label="Body" initialValue={body("One")} workspaceId="w" workspaceSlug="ws" />
+    );
+    expect(ref.current!.isEditorReadyToDiscard()).toBe(true);
+    await write("<image-component></image-component>");
+    expect(ref.current!.isEditorReadyToDiscard()).toBe(false);
+  }
+);

@@ -16,6 +16,7 @@ import { useInsideModal } from "../modals/modal-core";
 import { cn, isComposing } from "@nerve/utils";
 import { busyButtonProps } from "./busy-button";
 import { fieldButtonProps } from "./field-button";
+import { StayWithButton } from "./stay-with-button";
 // types
 import type { ICustomSelectItemProps, ICustomSelectProps } from "./helper";
 
@@ -58,7 +59,7 @@ function CustomSelect<T>(props: ICustomSelectProps<T>) {
   // in a dialog, the list is not modal: the dialog keeps the page behind it hidden (useInsideModal)
   const insideModal = useInsideModal();
 
-  const { styles, attributes } = usePopper(referenceElement, popperElement, {
+  const { styles, attributes, update } = usePopper(referenceElement, popperElement, {
     placement: placement ?? "bottom-start",
   });
 
@@ -124,6 +125,7 @@ function CustomSelect<T>(props: ICustomSelectProps<T>) {
               </button>
             </Listbox.Button>
           )}
+          {open && <StayWithButton button={referenceElement} panel={popperElement} update={update} />}
           {open &&
             createPortal(
               // Popper places the list itself, whose ref Headless UI forwards.

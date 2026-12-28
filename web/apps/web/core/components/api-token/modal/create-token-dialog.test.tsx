@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, useState } from "react";
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ApiTokenCreated } from "@nerve/api-client";
 import { button, dialog, draw, escape, find, host, press, settle, type } from "@/lib/fake-dom";
 import { heldChange, type HeldChange, lateSettlingsAnswering, switchAccount } from "@/lib/auth/fake-tab";
@@ -12,7 +12,7 @@ import { CreateApiTokenModal } from "./create-token-modal";
 // The dialog that creates an API token as a person uses it: its form; refused, it stays with what it holds; created, it
 // shows the token this once and downloads it, and the token goes with the dialog. The store is a stand-in whose create
 // nerve settles when the test says (fake-tab.ts, whose session the dialog follows its answer in); the clipboard and the
-// download too. What the download holds is create-token-modal.test.tsx's.
+// download too.
 
 const ui = vi.hoisted(() => ({ create: vi.fn(), clipboard: vi.fn(), download: vi.fn() }));
 vi.mock("@/hooks/store/user", () => ({ useApiTokens: () => ({ createToken: ui.create }) }));
@@ -48,6 +48,9 @@ beforeEach(() => {
   ui.create.mockReset().mockImplementation(() => sent.sent);
   ui.clipboard.mockReset().mockResolvedValue(undefined);
   ui.download.mockReset();
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 /** The tokens' page as far as the dialog goes: its control that opens it, and its leaving the dialog (away). */
@@ -122,6 +125,25 @@ it("shows the token once nerve created it: named, focused, downloaded, copied wi
   expect(ui.clipboard.mock.calls).toEqual([[SECRET]]);
   expect(toasts).toHaveLength(1);
   expect(JSON.stringify(toasts)).not.toContain(SECRET);
+});
+
+it("downloads the token in the page's words, its expiry the day it is where the browser is", async () => {
+  vi.stubEnv("TZ", "America/Los_Angeles");
+  await sentOne();
+  // in UTC the 19th already; in Los Angeles the evening of the 18th
+  await act(async () => sent.answer({ ...created, description: "ci", expires_at: "2026-10-19T04:00:00.000Z" }));
+  const column = (name: string) => `${SETTINGS}.csv.${name}`;
+  expect(ui.download.mock.calls).toEqual([
+    [
+      {
+        [column("title")]: created.label,
+        [column("description")]: "ci",
+        [column("expiry")]: "Oct 18, 2026",
+        [column("secret_key")]: SECRET,
+      },
+      expect.stringMatching(/^secret-key-\d+$/),
+    ],
+  ]);
 });
 
 it("closes by its buttons alone: Escape and the backdrop leave the form and the token, Close takes the token away", async () => {

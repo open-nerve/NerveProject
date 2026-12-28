@@ -8,7 +8,7 @@ import type { Draft, IssueDraftPayload, Project } from "@nerve/api-client";
 import type { DraftEdits } from "@/lib/draft-input";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
 import { usePlanningNames } from "@/hooks/use-planning-names";
-import { setAfter } from "@/lib/set-change";
+import { setAfter, setChange } from "@/lib/set-change";
 import { planningOn } from "@/lib/planning-switch";
 import { isDue } from "@/lib/today";
 import { usePermissionScope } from "@/hooks/use-permission-scope";
@@ -106,7 +106,7 @@ export const DraftIssueProperties = observer(function DraftIssueProperties({
   const { t } = useTranslation();
   const { getStateById } = useProjectState();
   const { getProjectById } = useProject();
-  const scope = usePermissionScope(workspaceSlug, undefined, draft.id, true);
+  const scope = usePermissionScope(workspaceSlug, undefined, draft.id, "alone");
   const refuse = useRefusalToast();
   const stateDetails = issue.state_id ? getStateById(issue.state_id) : undefined;
   const project = getProjectById(draft.project_id ?? undefined);
@@ -121,8 +121,11 @@ export const DraftIssueProperties = observer(function DraftIssueProperties({
   };
   const handleState = (state_id: string) => change(() => ({ state_id }));
   const handlePriority = (priority: IssueDraftPayload["priority"]) => change(() => ({ priority }));
-  const handleLabel = (label_ids: string[]) => change(() => ({ label_ids }));
-  const handleAssignee = (assignee_ids: string[]) => change(() => ({ assignee_ids }));
+  /** The user's pick, added to or taken out of the set that the draft holds by then, which another tab may have changed. */
+  const handleSet = (set: "label_ids" | "assignee_ids", ids: string[]) => {
+    const picked = setChange(issue[set] ?? [], ids);
+    return change((held) => ({ [set]: setAfter(held[set] ?? [], picked) }));
+  };
   const handleStartDate = (date: Date | null) =>
     change(() => ({ start_date: date ? renderFormattedPayloadDate(date) : null }));
   const handleTargetDate = (date: Date | null) =>
@@ -164,7 +167,7 @@ export const DraftIssueProperties = observer(function DraftIssueProperties({
           issueName={issue.name}
           projectId={draft.project_id}
           value={issue.label_ids ?? []}
-          onChange={handleLabel}
+          onChange={(ids) => handleSet("label_ids", ids)}
           hideDropdownArrow
         />
       )}
@@ -205,7 +208,7 @@ export const DraftIssueProperties = observer(function DraftIssueProperties({
           <MemberDropdown
             projectId={draft.project_id ?? undefined}
             value={issue.assignee_ids ?? []}
-            onChange={handleAssignee}
+            onChange={(ids) => handleSet("assignee_ids", ids)}
             multiple
             buttonVariant={(issue.assignee_ids?.length ?? 0) > 0 ? "transparent-without-text" : "border-without-text"}
             buttonClassName={(issue.assignee_ids?.length ?? 0) > 0 ? "hover:bg-transparent px-0" : ""}

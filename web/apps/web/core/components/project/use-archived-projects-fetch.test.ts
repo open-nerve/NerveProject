@@ -6,6 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Workspace } from "@nerve/api-client";
 import { emptyStores, stores } from "@/hooks/store/fake-store-hooks";
+import { drawnOnce } from "@/lib/fake-component";
 import { fetchHanded, handed } from "@/lib/fake-session-swr";
 import { workspaceOf } from "@/store/workspace/fake-workspaces";
 
@@ -27,7 +28,7 @@ beforeEach(() => {
 
 describe("useArchivedProjectsFetch", () => {
   it("fetches the archived projects of the address's workspace, keyed by its id, from its slug's address", async () => {
-    useArchivedProjectsFetch("beta");
+    drawnOnce(() => useArchivedProjectsFetch("beta"));
     expect(handed.map(([fetch]) => fetch)).toEqual([["ARCHIVED_PROJECTS", "id-beta", "beta"]]);
     await fetchHanded();
     expect(stores.fetched).toEqual(["the archived projects of beta (id-beta)"]);
@@ -38,13 +39,13 @@ describe("useArchivedProjectsFetch", () => {
     { when: "his workspaces are not there yet", slug: "acme", workspaces: undefined },
   ])("fetches nothing when $when", ({ slug, workspaces }) => {
     stores.workspaces = workspaces;
-    useArchivedProjectsFetch(slug);
+    drawnOnce(() => useArchivedProjectsFetch(slug));
     expect(handed.map(([fetch]) => fetch)).toEqual([null]);
   });
 
   it("fetches nothing while its caller does not want the list, by the same hook, and by the same key once it does", () => {
-    useArchivedProjectsFetch("beta", false);
-    useArchivedProjectsFetch("beta", true);
+    drawnOnce(() => useArchivedProjectsFetch("beta", false));
+    drawnOnce(() => useArchivedProjectsFetch("beta", true));
     expect(handed.map(([fetch]) => fetch)).toEqual([null, ["ARCHIVED_PROJECTS", "id-beta", "beta"]]);
   });
 });

@@ -227,7 +227,7 @@ it("comments and their reactions share the parent issue queue and cannot write a
   const adding = track(reactions().createCommentReaction("ws", "A", "x", row.id, "128077"));
   await vi.advanceTimersByTimeAsync(10);
   expect(tab.nerve.calls).toHaveLength(1);
-  tab.app.issue.retire();
+  tab.app.dispose();
   gate.answer();
   await holding;
   await until(() => updating.settled && adding.settled, "retired collaboration queue");

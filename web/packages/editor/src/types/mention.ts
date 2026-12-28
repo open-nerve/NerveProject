@@ -22,7 +22,10 @@ export type TMentionSection = {
   items: TMentionSuggestion[];
 };
 
-export type TCallbackMentionComponentProps = Pick<TMentionSuggestion, "entity_identifier" | "entity_name">;
+export type TCallbackMentionComponentProps = Pick<TMentionSuggestion, "entity_identifier" | "entity_name"> & {
+  /** Of what can be gone to in the mention: no stop of the Tab key in a text that is edited. */
+  tabIndex?: number;
+};
 
 /** What the list of an "@" shows for what is typed after it. */
 export type TMentionSearch = (query: string) => Promise<TMentionSection[]>;

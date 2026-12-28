@@ -1,5 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { observer } from "mobx-react";
 import { useNavigate } from "react-router";
 // nerve imports
@@ -7,10 +7,12 @@ import { useTranslation } from "@nerve/i18n";
 import { Loader } from "@nerve/ui";
 import { cn } from "@nerve/utils";
 // components
+import { PageWithPanel } from "@/components/common/page-with-panel";
 import { ReadGate } from "@/components/common/read-gate";
 import { PageHead } from "@/components/core/page-title";
 import { NotFoundState } from "@/components/empty-state/not-found-state";
 // hooks
+import { useAppTheme } from "@/hooks/store/use-app-theme";
 import { useProject } from "@/hooks/store/use-project";
 import { useShellReads } from "@/hooks/use-shell-reads";
 // lib
@@ -46,6 +48,9 @@ export const PlanningPageBody = observer(function PlanningPageBody(props: Props)
   const navigate = useNavigate();
   const { getProjectById } = useProject();
   const { isOpen, toggle } = usePlanningSidebar(chrome);
+  const { toggleNarrowPanel } = useAppTheme();
+  // what lies over this page on a narrow window goes with it
+  useEffect(() => () => toggleNarrowPanel(false), [toggleNarrowPanel]);
   // The project's list, which its wrapper reads too: the line over the page's work items says that it could not be read
   // again (IssueListFrame), not this page's as well. Both are SWR's of one key, whose error is one object; were it not,
   // two lines would say it.
@@ -86,18 +91,18 @@ export const PlanningPageBody = observer(function PlanningPageBody(props: Props)
         {({ name }) => (
           <>
             <PageHead title={project ? `${project.name} - ${name}` : undefined} />
-            <div className="relative flex min-h-0 w-full flex-1">
-              {children}
-              {isOpen && (
-                <div
-                  className={cn(
-                    "vertical-scrollbar absolute right-0 z-13 scrollbar-sm flex h-full flex-shrink-0 flex-col gap-3.5 overflow-y-auto border-l border-subtle bg-surface-1 shadow-raised-200 duration-300",
-                    shape.className
-                  )}
-                >
-                  {sidebar(toggle)}
-                </div>
-              )}
+            <div className="min-h-0 w-full flex-1">
+              <PageWithPanel
+                panel={isOpen && sidebar(toggle)}
+                label={name}
+                close={toggle}
+                className={cn(
+                  "vertical-scrollbar absolute right-0 z-13 scrollbar-sm flex h-full flex-shrink-0 flex-col gap-3.5 overflow-y-auto border-l border-subtle bg-surface-1 shadow-raised-200 duration-300",
+                  shape.className
+                )}
+              >
+                {children}
+              </PageWithPanel>
             </div>
           </>
         )}

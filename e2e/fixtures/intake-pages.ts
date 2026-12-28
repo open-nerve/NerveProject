@@ -241,7 +241,7 @@ export function intakeDescription(page: Page, issue: Issue): Locator {
 
 /**
  * Waits for the editor of the description in modal, M4's issue modal (the intake page's accept modal): it is built
- * after the modal shows, and a submit before then is refused ("Editor is not ready to discard changes",
+ * after the modal shows, and a submit before then is refused (it says the description is still loading,
  * form-submission.ts), nothing sent, so a story waits for it before the modal's first submit (M8 P4 spec 2.10).
  */
 export async function descriptionReady(modal: Locator): Promise<void> {

@@ -4,7 +4,7 @@ import { act } from "react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { NotificationUnreadCount } from "@nerve/api-client";
-import { draw, host } from "@/lib/fake-dom";
+import { draw, host, rest } from "@/lib/fake-dom";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { handed } from "@/lib/fake-session-swr";
@@ -15,15 +15,13 @@ import { TopNavigationRoot } from "./top-navigation-root";
 // counts in the route's workspace (useUnreadNotificationCount), with fake-session-swr.ts's stand-in for useSessionSWR,
 // into a notification store of a tab whose router store still names acme, the workspace the caller was on; it shows
 // the dot while either tab has an unread notification, and names the link, its count in its name. The menus beside it
-// are not this test's; @nerve/i18n's text is its key, then the values it was given; a tooltip shows its label beside
-// what it is the tooltip of (fake-controls.ts).
+// are not this test's; @nerve/i18n's text is its key, then the values it was given.
 
 const held = vi.hoisted(() => ({ tab: undefined as unknown as Awaited<ReturnType<typeof notificationTab>> }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@/lib/use-session-swr", () => import("@/lib/fake-session-swr"));
 vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => held.tab.workspaceRoot }));
 vi.mock("@/hooks/store/use-notifications", () => ({ useNotifications: () => held.tab.store }));
-vi.mock("@makeplane/propel/components/tooltip", () => import("@/lib/fake-controls"));
 vi.mock("./top-nav-power-k", () => ({ TopNavPowerK: () => null }));
 vi.mock("@/components/workspace/sidebar/help-section/root", () => ({ HelpMenuRoot: () => null }));
 vi.mock("@/components/workspace/sidebar/user-menu-root", () => ({ UserMenuRoot: () => null }));
@@ -48,7 +46,10 @@ const render = (path: string) =>
 const link = () => host.querySelector("a");
 /** The link's dot, which says it by its data attribute, not by its look. */
 const dot = () => link()?.querySelector("[data-unread-dot]") ?? null;
-const tooltip = () => host.querySelector("[data-tooltip]")?.textContent;
+const tooltip = async () => {
+  await rest(link());
+  return document.querySelector('[role="tooltip"]')?.textContent;
+};
 /** The fetches the page handed useSessionSWR, as it rendered. */
 const keys = () => handed.map(([fetch]) => fetch);
 
@@ -106,10 +107,10 @@ describe("TopNavigationRoot, the inbox link", () => {
 
   it("names its link the inbox, with both tabs' unread notifications counted, and its tooltip in the page's language", async () => {
     await render("/acme");
-    expect(tooltip()).toBe("notification.label");
+    expect(await tooltip()).toBe("notification.label");
     await fetched(countOf(3, 2));
     expect(link()?.getAttribute("aria-label")).toBe("notification.a11y.unread_count notification.label 5");
-    expect(tooltip()).toBe("notification.label");
+    expect(await tooltip()).toBe("notification.label");
   });
 
   it.each([

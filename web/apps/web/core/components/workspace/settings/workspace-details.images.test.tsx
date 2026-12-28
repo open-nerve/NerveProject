@@ -47,6 +47,7 @@ const render = (slug = tab.workspace.slug) =>
 const editName = async (name: string) => {
   const input = tab.container.querySelector<HTMLInputElement>('input[name="name"]');
   if (!input) throw new Error("name field absent");
+  await act(async () => input.focus());
   await type(input, name);
   expect(input.value).toBe(name);
 };
@@ -110,6 +111,8 @@ it("sends the fields changed alone, and starts anew from nerve's answer", async 
   await act(async () => until(() => toasts.length > 0, "the update"));
   expect(writes().map((call) => call.body)).toEqual([{ name: "Mine " }]);
   expect(update().disabled).toBe(true);
+  // nothing more to press it for: back to the field changed
+  expect(document.activeElement).toBe(tab.container.querySelector('input[name="name"]'));
 });
 
 it("follows the workspace in the fields left alone, keeps those changed, and starts anew for another workspace", async () => {

@@ -81,8 +81,6 @@ export const ProfileSetupStep = observer(function ProfileSetupStep({ onDone }: P
     });
   };
 
-  const isButtonDisabled = isSubmitting || !isValid;
-
   return (
     <form ref={formRef} onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-10">
       {/* Header */}
@@ -155,7 +153,7 @@ export const ProfileSetupStep = observer(function ProfileSetupStep({ onDone }: P
         </div>
       </div>
       {/* Continue Button */}
-      <Button variant="primary" type="submit" className="w-full" size="xl" disabled={isButtonDisabled}>
+      <Button variant="primary" type="submit" className="w-full" size="xl" loading={isSubmitting} disabled={!isValid}>
         {t("continue")}
       </Button>
     </form>

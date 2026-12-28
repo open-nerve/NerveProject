@@ -5,6 +5,7 @@
 // page of every project does.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EIssuesStoreType } from "@nerve/types";
+import { drawnOnce } from "@/lib/fake-component";
 import { sessionKey } from "@/lib/session-key";
 import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { workspacePageId } from "@/lib/views/page-id";
@@ -39,7 +40,7 @@ afterEach(() => {
 /** The list's mount key on the route of the page given, as the session key gives it; null for none. */
 function keyOf(globalViewId: string) {
   f.params = { workspaceSlug: "ws", globalViewId };
-  useIssueListMount(EIssuesStoreType.GLOBAL, tab.app.issue, () => undefined, { limit: 100 });
+  drawnOnce(() => useIssueListMount(EIssuesStoreType.GLOBAL, tab.app.issue, () => undefined, { limit: 100 }));
   const key = keys.at(-1);
   return key ? sessionKey({ status: "signed-in", loginId: "x" }, ...(key as [string, ...string[]])) : null;
 }

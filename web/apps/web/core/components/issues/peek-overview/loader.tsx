@@ -4,42 +4,26 @@
  * See the LICENSE file for details.
  */
 
-import { ArrowNarrowRightOutline } from "@makeplane/propel/icons";
-import { Tooltip } from "@makeplane/propel/components/tooltip";
 import { Loader } from "@nerve/ui";
-// hooks
-import { useTranslation } from "@nerve/i18n";
-import { usePlatformOS } from "@/hooks/use-platform-os";
 
-type TIssuePeekOverviewLoader = {
-  removeRoutePeekId: () => void;
-};
+/** Stands in for the peek's header, beside its close button. */
+export function IssuePeekOverviewHeaderLoader() {
+  return (
+    <div className="flex grow animate-pulse items-center justify-between gap-2">
+      <Loader.Item width="30px" height="30px" />
+      <div className="flex items-center gap-2">
+        <Loader.Item width="80px" height="30px" />
+        <Loader.Item width="30px" height="30px" />
+        <Loader.Item width="30px" height="30px" />
+        <Loader.Item width="30px" height="30px" />
+      </div>
+    </div>
+  );
+}
 
-export function IssuePeekOverviewLoader(props: TIssuePeekOverviewLoader) {
-  const { removeRoutePeekId } = props;
-  // hooks
-  const { isMobile } = usePlatformOS();
-  const { t } = useTranslation();
-
+export function IssuePeekOverviewLoader() {
   return (
     <Loader className="h-screen w-full space-y-6 overflow-hidden p-5">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Tooltip label={t("common.close_peek_view")} disabled={isMobile}>
-            <button type="button" aria-label={t("common.close_peek_view")} onClick={removeRoutePeekId}>
-              <ArrowNarrowRightOutline className="h-4 w-4 text-tertiary hover:text-secondary" />
-            </button>
-          </Tooltip>
-          <Loader.Item width="30px" height="30px" />
-        </div>
-        <div className="flex items-center gap-2">
-          <Loader.Item width="80px" height="30px" />
-          <Loader.Item width="30px" height="30px" />
-          <Loader.Item width="30px" height="30px" />
-          <Loader.Item width="30px" height="30px" />
-        </div>
-      </div>
-
       {/* issue title and description and comments */}
       <div className="space-y-3">
         <Loader.Item width="100px" height="20px" />

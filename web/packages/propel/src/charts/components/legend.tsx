@@ -39,11 +39,11 @@ export const getLegendProps = (args: TChartLegend): LegendProps => {
 
 const CustomLegend = React.forwardRef(function CustomLegend(
   props: React.ComponentProps<"div"> &
-    Pick<LegendProps, "payload" | "formatter" | "onClick" | "onMouseEnter" | "onMouseLeave"> &
+    Pick<LegendProps, "payload" | "formatter" | "onMouseEnter" | "onMouseLeave"> &
     TChartLegend,
   ref: React.ForwardedRef<HTMLDivElement>
 ) {
-  const { formatter, layout, onClick, onMouseEnter, onMouseLeave, payload } = props;
+  const { formatter, layout, onMouseEnter, onMouseLeave, payload } = props;
 
   if (!payload?.length) return null;
 
@@ -62,9 +62,7 @@ const CustomLegend = React.forwardRef(function CustomLegend(
             "py-2": layout === "vertical",
             "pt-0 pl-0": index === 0,
             "pr-0 pb-0": index === payload.length - 1,
-            "cursor-pointer": !!props.onClick,
           })}
-          onClick={(e) => onClick?.(item, index, e)}
           onMouseEnter={(e) => onMouseEnter?.(item, index, e)}
           onMouseLeave={(e) => onMouseLeave?.(item, index, e)}
         >

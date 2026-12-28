@@ -221,7 +221,7 @@ S3来源主机使用DNS或IPv4；浏览器CSP不能精确允许IPv6字面量，�
 
 ## 9. 前端与视觉
 
-**M5/P6 PC3（负责人批准A）：** 资料图片共享既有CURRENT_USER/WORKSPACES/PROJECT/WORKSPACE_MEMBERS会话读取入口。宿主store经组合根的小接口发布实际读取完成，图片仅维护在途和视图证明；同一有效代次的在途读可加入，旧缓存不算新授权，旧完成不覆盖新证明。SWR继续管理页面请求，Reconciled继续管理事实，IssueRootStore继续唯一管理权限代次；workspaces-list-fetch守卫保持。详见[P6协议](specs/P6-image-lifecycle.md#pc3共享宿主读取与完成证明负责人批准a)。
+**M5/P6 PC3（负责人批准A）：** 资料图片共享既有CURRENT_USER/WORKSPACES/PROJECT/WORKSPACE_MEMBERS会话读取入口。宿主store经组合根的小接口发布实际读取完成，图片仅维护在途和视图证明；同一有效代次的在途读可加入，旧缓存不算新授权，旧完成不覆盖新证明。SWR继续管理页面请求，Reconciled继续管理事实，会话的`SessionStore`（`RootStore.session`）唯一管理这一代还在不在与权限代次，资料图片、内容视图、项目设置都问它；workspaces-list-fetch守卫保持。详见[P6协议](specs/P6-image-lifecycle.md#pc3共享宿主读取与完成证明负责人批准a)。（2026-12-28 改：原来由IssueRootStore持有，资产与项目经它来问；还是同一份水位、同一个观察器，只换了持有它的地方，下面PC1、PC2与P6协议里的IssueRootStore照此理解。）
 
 为保持既定的失败占位与明确重试，四个共享宿主hook关闭SWR隐式reconnect重读；图片仍由expiry/focus/online检查决定一次到期刷新，页面挂载、身份变化及显式mutate仍读取。2026-12-27 修订：图片自己的挂载只在范围没有证明、或自己的地址已经到期时读取，已证明的图片不因别处的读取或它的失败撤下，见[P6协议的修订](specs/P6-image-lifecycle.md#2026-12-27-修订证明在手时不重读也不撤下)。useSessionSWR仅新增可关闭reconnect的窄选项，其他会话请求策略保持。代价：仅网络恢复本身不再独立触发这四种宿主读取，等待上述实际读取条件；避免网络事件绕过图片重试预算。
 

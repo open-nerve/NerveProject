@@ -61,7 +61,7 @@ func TestDraftHTTPRefusals(t *testing.T) {
 		{"missing", domain.ErrDraftNotFound, 404, `{"status":404,"code":"issue.draft_not_found","title":"Not Found","detail":"The draft does not exist, or you cannot see it."}`, []string{"get", "update", "delete", "publish"}},
 		{"forbidden", forbidden, 403, `{"status":403,"code":"forbidden","title":"Forbidden","detail":"Your role does not allow this."}`, []string{"list", "create", "get", "update", "delete", "publish"}},
 		{"invalid", invalid, 422, `{"status":422,"code":"validation_failed","title":"Unprocessable Entity","detail":"The request has invalid values.","errors":[{"field":"project_id","code":"not_allowed","message":"not a visible project"}]}`, []string{"list", "create", "update", "publish"}},
-		{"changed", domain.ErrDraftChanged, 409, `{"status":409,"code":"issue.draft_changed","title":"Conflict","detail":"The draft's project changed. Please try again."}`, []string{"update", "delete", "publish"}},
+		{"changed", domain.ErrDraftChanged, 409, `{"status":409,"code":"issue.draft_changed","title":"Conflict","detail":"The draft has changed since. Read it again, then try again."}`, []string{"update", "delete", "publish"}},
 		{"busy", shared.ServerBusy(time.Second), 503, busy, []string{"create", "update", "delete", "publish"}},
 		{"internal", errGone, 500, `{"status":500,"code":"internal_error","title":"Internal Server Error"}`, []string{"list", "create", "get", "update", "delete", "publish"}},
 	}

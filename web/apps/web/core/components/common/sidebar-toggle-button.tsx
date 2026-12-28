@@ -9,16 +9,19 @@ import { LeftSidePaneOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@nerve/i18n";
 // hooks
 import { useAppTheme } from "@/hooks/store/use-app-theme";
+import { isFocusStranded } from "@/lib/focus";
 import { IconButton } from "@nerve/propel/icon-button";
 
 /**
  * Gives the focus to the toggle that shows once the sidebar has opened or closed: its own, or the header's. What had it
- * goes with the sidebar (which is inert as it closes) or with the header's toggle, and would leave it to the page's body.
+ * goes with the sidebar (which is inert as it closes), with the page under it (inert while it is open over that) or with
+ * the header's toggle, and would leave it to the page's body. A menu or a field that has taken it by then keeps it.
  */
 export function focusSidebarToggle() {
-  requestAnimationFrame(() =>
-    document.querySelector<HTMLElement>("[data-sidebar-toggle]:not([inert] [data-sidebar-toggle])")?.focus()
-  );
+  requestAnimationFrame(() => {
+    if (!isFocusStranded()) return;
+    document.querySelector<HTMLElement>("[data-sidebar-toggle]:not([inert] [data-sidebar-toggle])")?.focus();
+  });
 }
 
 export const AppSidebarToggleButton = observer(function AppSidebarToggleButton() {

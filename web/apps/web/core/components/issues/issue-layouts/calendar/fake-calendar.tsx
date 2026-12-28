@@ -1,6 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useLocation } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, vi } from "vitest";
 import type { IssuePage } from "@nerve/api-client";
@@ -54,6 +54,13 @@ beforeEach(async () => {
   bound.scrolls.clear();
 });
 afterEach(async () => tab.close());
+let address: string;
+/** Where the page is now. */
+export const addressNow = () => address;
+function Where() {
+  address = useLocation().pathname;
+  return null;
+}
 export async function mount(layout: "month" | "week" = "month", answer = true) {
   const prefs = preferencesOf({ filters: { priority: ["urgent"], target_date: ["2026-12-15.."] } });
   prefs.display_filters.layout = "calendar";
@@ -62,6 +69,7 @@ export async function mount(layout: "month" | "week" = "month", answer = true) {
     <SWRConfig value={{ provider: () => new Map() }}>
       <MemoryRouter>
         <ProjectLayoutRoot />
+        <Where />
       </MemoryRouter>
     </SWRConfig>
   );

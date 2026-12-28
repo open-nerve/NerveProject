@@ -9,7 +9,6 @@ import { beforeEach, expect, it, vi } from "vitest";
 import type { Profile, User } from "@nerve/api-client";
 import { sessionIs } from "@/lib/auth/fake-tab";
 import { draw, host } from "@/lib/fake-dom";
-import { emptyShown } from "@/lib/fake-controls";
 import { refusal } from "@/lib/fake-refusal";
 import { accountOf } from "@/store/member/fake-users";
 import { profileOf } from "@/store/user/fake-account";
@@ -31,7 +30,6 @@ vi.mock("@/hooks/use-current-user-fetch", () => ({
 }));
 vi.mock("@/lib/router-now", () => ({ useRouteTable: () => [] }));
 vi.mock("@/layouts/wrappers/use-landing", () => ({ useLanding: () => ({ kind: "none" }), isOnboarded: () => true }));
-vi.mock("@nerve/propel/button", () => import("@/lib/fake-controls"));
 
 const PAGE = "<p>the page</p>";
 /** Opens the page, whose address is /acme, and gives what is shown there; an address it sends the user to, in its place. */
@@ -62,7 +60,6 @@ const noNetwork = new TypeError("Failed to fetch");
 const busy = refusal(503, "server_busy");
 
 beforeEach(() => {
-  emptyShown();
   Object.assign(tab, { account: accountOf("ann"), profile: profileOf(), error: undefined });
 });
 

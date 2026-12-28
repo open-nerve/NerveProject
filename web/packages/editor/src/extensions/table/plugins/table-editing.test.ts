@@ -95,6 +95,75 @@ it.each([
   expect(tableRows(editor)).toEqual(whole);
 });
 
+// It keeps the cells that it was given, but nobody is to be asked about them, and they are not saved on their own.
+describe("a table that was opened without some of its cells, once the letter typed in it is gone again", () => {
+  const SHORT = rows("a b", "c d e");
+  it.each([
+    { what: "a table", content: SHORT },
+    {
+      what: "the second of two, in a callout",
+      content: `${SHORT}<div data-block-type="callout-component">${SHORT}</div>`,
+    },
+    {
+      what: "one in the cell of another",
+      content: `<table><tbody><tr><td><p>f</p></td></tr><tr><td>${SHORT}</td><td></td></tr></tbody></table>`,
+    },
+    {
+      what: "one with cells that go on below it",
+      content: '<table><tbody><tr><td rowspan="9">c</td><td>d</td></tr></tbody></table>',
+    },
+    {
+      what: "one with columns that are not as wide in each row",
+      content: '<table><tbody><tr><td colwidth="90">c</td></tr><tr><td>d</td></tr></tbody></table>',
+    },
+    { what: "one that lacks too many", content: lackingOne(301).replace("x", "c") },
+  ])("is as it was opened, to the letter: $what", async ({ content }) => {
+    const editor = await createEditor({ content });
+    const opened = editor.state.doc;
+    let caret = 0;
+    opened.descendants((node, pos) => {
+      if (node.text === "c") caret = pos + 1;
+    });
+    type(editor, caret, "x");
+    expect(getDocumentHTML(editor)).toBe(editor.getHTML());
+    const { from } = editor.state.selection;
+    editor.commands.deleteRange({ from: from - 1, to: from });
+    expect(getDocumentHTML(editor)).toBe(content);
+    editor.commands.undo();
+    expect([editor.state.doc.eq(opened), getDocumentHTML(editor)]).toEqual([true, content]);
+  });
+
+  it.each<{ what: string; change: (editor: Editor) => void }>([
+    { what: "a letter less", change: (editor) => editor.commands.deleteRange({ from: 4, to: 5 }) },
+    { what: "a row more", change: (editor) => editor.chain().setTextSelection(4).addRowAfter().run() },
+    { what: "a header row", change: (editor) => editor.chain().setTextSelection(4).toggleHeaderRow().run() },
+    {
+      what: "another colour",
+      change: (editor) => editor.chain().setTextSelection(4).updateAttributes("tableCell", { background: "red" }).run(),
+    },
+    { what: "a letter typed below it", change: (editor) => type(editor, editor.state.doc.content.size - 1, "x") },
+    {
+      what: "a text typed over it",
+      change: (editor) => {
+        editor.commands.setNodeSelection(0);
+        typeText(editor, "x");
+      },
+    },
+    {
+      what: "what was below it in its place, and another text below that",
+      change: ({ state: { doc, tr }, view }) =>
+        view.dispatch(tr.insert(doc.content.size, doc.lastChild!).delete(0, doc.firstChild!.nodeSize)),
+    },
+    { what: "nothing below it", change: (editor) => editor.commands.deleteRange({ from: 31, to: 34 }) },
+  ])("has changed with $what", async ({ change }) => {
+    const editor = await createEditor({ content: `${SHORT}<p>f</p>` });
+    const opened = editor.state.doc;
+    change(editor);
+    expect(editor.state.doc.eq(opened)).toBe(false);
+    expect(getDocumentHTML(editor)).toBe(editor.getHTML());
+  });
+});
+
 it("makes a table within a cell of another whole, too", async () => {
   const inner = rows("a b", "c d e");
   const editor = await createEditor({
@@ -555,13 +624,23 @@ describe("cells that are pasted into others", () => {
     expect(tableRows(editor).at(-1)).toBe("a 1 2");
   });
 
-  it("are taken as they come from a table that lacks too many", async () => {
+  it("are taken as they come from a table that lacks too many, but for how far down they go", async () => {
     const short = Array.from({ length: 301 }, () => "<td><p>x</p></td>");
-    const html = partOf("<td><p>2</p></td><td><p>3</p></td>", ...short).replace('"3"', '"310"');
+    const html = partOf("<td><p>2</p></td><td><p>3</p></td>", ...short).replace('"3"', '"400"');
     const editor = await paste(["a"], "a", html);
     expect(tableRows(editor).slice(0, 2)).toEqual(["1 2 3", "x _"]);
-    // for as many rows as the first cell says, though there are 302
-    expect(editor.state.doc.firstChild!.childCount).toBe(310);
+    expect(editor.state.doc.firstChild!.childCount).toBe(302);
+  });
+
+  // The editor copies the cells that are selected as rows, and a page's own scripts may put either on the clipboard.
+  it.each([
+    { of: "rows", html: '<tr><td rowspan="400">1</td><td>2</td></tr>', left: ["a 1 2", "d e f"] },
+    { of: "rows", html: '<tr><td rowspan="9">1</td><td>2</td></tr><tr><td>3</td></tr>', left: ["a 1 2", "d 3"] },
+    { of: "a cell", html: '<td rowspan="400">1</td>', left: ["a 1 c", "d e f"] },
+  ])("end with their own rows where $of come without a table: $html", async ({ html, left }) => {
+    const editor = await paste(["a b c", "d e f"], "b", html);
+    expect(tableRows(editor)).toEqual(left);
+    expect(TableMap.get(editor.state.doc.firstChild!).problems).toBeNull();
   });
 
   it("are no matter of a text that is pasted", async () => {

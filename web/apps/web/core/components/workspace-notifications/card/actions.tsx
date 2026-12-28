@@ -81,7 +81,7 @@ export const NotificationActions = observer(function NotificationActions({ notif
               ? t("notification.card.actions.mark_read", { ref: row })
               : t("notification.card.actions.mark_unread", { ref: row })
           }
-          disabled={sending}
+          loading={sending}
           onClick={() =>
             void send({ read: unread }, unread ? "notification.toasts.read" : "notification.toasts.unread")
           }
@@ -98,7 +98,7 @@ export const NotificationActions = observer(function NotificationActions({ notif
                 ? t("notification.card.actions.unarchive", { ref: row })
                 : t("notification.card.actions.archive", { ref: row })
             }
-            disabled={sending}
+            loading={sending}
             onClick={() =>
               void send(
                 { archived: !archived },
@@ -112,7 +112,7 @@ export const NotificationActions = observer(function NotificationActions({ notif
         <NotificationSnoozeMenu
           notification={notification}
           label={t("notification.card.actions.snooze", { ref: row })}
-          disabled={sending}
+          busy={sending}
           onSnooze={(till, done) => void send({ snoozed_till: till }, done)}
           onCustom={() => setCustomOpen(true)}
         />

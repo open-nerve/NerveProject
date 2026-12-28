@@ -126,9 +126,10 @@ it("another admin's change that comes while a save is out waits for its end: the
   tab.nerve.respond = undefined;
   const theirs = { ...tab.project(), description: "Theirs too" };
   await act(async () => loadProject(tab.nerve, tab.app.projectRoot.project, theirs));
-  expect(button("updating").disabled).toBe(true);
+  await click("updating");
   await act(async () => save!.answer(json(200, { ...theirs, name: "Mine" })));
   await saved();
+  expect(tab.writes()).toHaveLength(1);
   expect(document.querySelector<HTMLTextAreaElement>("#description")?.value).toBe("Theirs too");
   expect(button("common.update_project").disabled).toBe(true);
 });
@@ -256,11 +257,12 @@ it("double submit before validation finishes sends one PATCH, keeping all cover 
   await act(async () => until(() => !!held, "cover bind"));
   expect(tab.writes()).toHaveLength(1);
   expect(button("image_upload.change_cover").disabled).toBe(true);
-  expect(button("updating").disabled).toBe(true);
+  await click("updating");
   const response = held;
   if (!response) throw new Error("held bind absent");
   await act(async () => tab.answer(response));
   await saved();
+  expect(tab.writes()).toHaveLength(1);
 });
 it.each(["success", "failure"])(
   "a late %s after project permission loss and recovery has no toast or old cover",
@@ -317,4 +319,19 @@ it("leaving the upload tab cancels its hidden transfer; late success cannot choo
   await saved();
   expect(tab.writes()[0]?.body).toMatchObject({ cover_builtin_id: "cover-03" });
   expect(tab.nerve.calls.filter((c) => c.path.endsWith("/complete"))).toHaveLength(0);
+});
+
+it("once the session is over, the form sends nothing more and the project's cover is drawn empty", async () => {
+  await render();
+  await click("image_upload.change_cover");
+  await click("project_cover.preset 29");
+  await tab.closed();
+  await click("common.update_project");
+  await saved();
+  expect(card()?.querySelector("img")?.getAttribute("src")).toBe(projectCoverURL("cover-29"));
+  await tab.name("Another name");
+  await act(async () => tab.app.dispose());
+  await act(async () => document.querySelector<HTMLFormElement>('[data-testid="settings"] form')!.requestSubmit());
+  expect(tab.writes()).toHaveLength(1);
+  expect(card()?.querySelector("img")).toBeNull();
 });

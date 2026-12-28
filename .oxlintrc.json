@@ -50,6 +50,12 @@
         "ignoreTypes": true
       }
     ],
+    "import/no-unassigned-import": [
+      "error",
+      {
+        "allow": ["@bprogress/core/css", "@fontsource/*", "@fontsource-variable/*"]
+      }
+    ],
     "typescript/no-import-type-side-effects": "error",
     "no-restricted-globals": [
       "error",
@@ -254,7 +260,6 @@
         "web/packages/editor/src/extensions/custom-image/transfers.ts",
         "web/packages/editor/src/extensions/emoji/emoji.ts",
         "web/packages/editor/src/extensions/history.ts",
-        "web/packages/editor/src/extensions/line-breaks.ts",
         "web/packages/editor/src/extensions/markdown-paste.ts",
         "web/packages/editor/src/extensions/placeholder.ts",
         "web/packages/editor/src/extensions/table/plugins/insert-handlers/utils.ts",

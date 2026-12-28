@@ -24,6 +24,7 @@ import {
 } from "../../fixtures/issues";
 import { descriptionEditor, descriptionOf } from "../../fixtures/locators/issue-detail";
 import { issueRow } from "../../fixtures/locators/issue-list";
+import { chooseByKeyboard } from "../../fixtures/menus";
 import { newAccount, newBrowser, registerOnboarded } from "../../fixtures/people";
 import { answerTo, sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
@@ -228,6 +229,58 @@ test("I9 (page): relations are made from the picker and shown from both ends", a
 // work item its caller does not see; a member of one of the two projects deletes the relation across them, stored from
 // the work item he may not change, and one stored from the work item he may change to one he does not see, a row more
 // on each work item: neither is listed any more, nor found again (404).
+test("I9 (page): with a relation gone from the list, its row's focus is the next row's, of the next kind too, else the one before it, else what adds one", async ({
+  api,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const { token } = seed.member;
+  const made = (name: string) => createIssue(api, token, seed.project.id, { name });
+  const source = await made("Source");
+  const relate = (relationType: "blocking" | "relates_to", issue: { id: string }) =>
+    createIssueRelations(api, token, source.id, { relation_type: relationType, issue_ids: [issue.id] });
+  const blocked = [await made("One"), await made("Two"), await made("Three")];
+  const other = await made("Of another kind");
+  for (const issue of blocked) {
+    // oxlint-disable-next-line no-await-in-loop -- one after another, for their order
+    await relate("blocking", issue);
+  }
+  await relate("relates_to", other);
+  const watch = await openIssueDetail(page, seed, source);
+  await expandBelowDescription(
+    descriptionOf(page, source.id),
+    page.getByRole("button", { name: "Relations 4", exact: true })
+  );
+  const rows = page.locator("[data-issue-widgets] [data-issue-id]");
+  await expect(rows).toHaveCount(4);
+  const shown = await rows.evaluateAll((all) => all.map((row) => row.getAttribute("data-issue-id")!));
+  expect(shown.at(-1)).toBe(other.id);
+  const optionsOf = (id: string | undefined) =>
+    page.locator(`[data-issue-widgets] [data-issue-id="${id}"]`).getByRole("button", { name: / options$/ });
+  const remove = async (id: string | undefined) => {
+    await optionsOf(id).focus();
+    await chooseByKeyboard(page, optionsOf(id), "Remove relation");
+    await expect(optionsOf(id)).toHaveCount(0);
+  };
+  const [first, second, third] = shown;
+  await remove(first);
+  await expect(optionsOf(second)).toBeFocused();
+  await remove(third);
+  await expect(optionsOf(other.id)).toBeFocused();
+
+  await remove(other.id);
+  await expect(optionsOf(second)).toBeFocused();
+
+  // the section goes with its last one, and the dialog that deleted it with the section
+  await chooseByKeyboard(page, optionsOf(second), "Delete");
+  const confirmation = page.getByRole("dialog", { name: "Delete Work item", exact: true });
+  await confirmation.getByRole("button", { name: "Delete", exact: true }).press("Enter");
+  await expect(confirmation).toHaveCount(0);
+  await expect(rows).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add relation", exact: true })).toBeFocused();
+  await expectListPageQuiet(page, watch);
+});
+
 test("I9 (API): a member relates work items across projects, and the relations read from both ends", async ({
   api,
   db,

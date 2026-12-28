@@ -318,7 +318,7 @@ it.each(["closed", "source", "unmounted"])(
     expect(toasts).toEqual([]);
   }
 );
-it("does not report an ordinary creation refusal from a previous source", async () => {
+it("says the creation from a previous source refused by its title alone, and leaves the form of the next as it is", async () => {
   toasts.length = 0;
   const pending = heldChange<Issue>();
   ui.create.mockImplementation(() => pending.sent);
@@ -326,6 +326,7 @@ it("does not report an ordinary creation refusal from a previous source", async 
   await submit();
   await render("another");
   await act(async () => pending.refuse(new ApiError(403, { status: 403, code: "forbidden", title: "Forbidden" })));
-  expect(toasts).toEqual([]);
+  const saidByTitle = { type: "error", title: "content_files.input.not_saved.issue", message: "errors.forbidden" };
+  expect(toasts).toEqual([saidByTitle]);
   expect(ui.close).not.toHaveBeenCalled();
 });

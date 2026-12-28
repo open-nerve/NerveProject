@@ -26,10 +26,13 @@ VALUES (sqlc.arg(id), sqlc.arg(workspace_id), sqlc.narg(project_id), sqlc.arg(pa
     sqlc.arg(by)::uuid, sqlc.arg(by), sqlc.arg(at)::timestamptz, sqlc.arg(at))
 RETURNING id, workspace_id, project_id, payload, created_by_id, updated_by_id, created_at, updated_at;
 
+-- A save is known by its moment (base_updated_at), so each has one later than
+-- the last, whatever the clock says.
 -- name: UpdateDraft :one
 WITH changed AS (
     UPDATE draft_issues AS d SET project_id = sqlc.narg(project_id)::uuid, payload = sqlc.arg(payload)::jsonb,
-        updated_by_id = sqlc.arg(by)::uuid, updated_at = sqlc.arg(at)::timestamptz
+        updated_by_id = sqlc.arg(by)::uuid,
+        updated_at = GREATEST(sqlc.arg(at)::timestamptz, d.updated_at + interval '1 microsecond')
     WHERE d.id = sqlc.arg(id) AND d.deleted_at IS NULL
         AND (d.project_id IS DISTINCT FROM sqlc.narg(project_id)::uuid OR d.payload IS DISTINCT FROM sqlc.arg(payload)::jsonb)
     RETURNING d.id, d.workspace_id, d.project_id, d.payload, d.created_by_id, d.updated_by_id, d.created_at, d.updated_at

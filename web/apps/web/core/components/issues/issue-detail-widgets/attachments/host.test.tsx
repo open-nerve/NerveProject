@@ -189,9 +189,13 @@ for (const kind of ["detail", "peek"] as const) {
     expect([titleField(), document.activeElement]).toEqual([field, field]);
     expect(document.querySelector<HTMLInputElement>('input[type="file"]')!.disabled, "free for the next").toBe(false);
   });
-  it(`${kind}: an unknown deletion found gone leaves only Close, resends nothing and leaves no unknown notice`, async () => {
+  it(`${kind}: an unknown deletion found gone leaves only Close, resends nothing, leaves no unknown notice and is counted`, async () => {
+    const held = tab.app.issue.issues;
+    held.acceptRead({ ...tab.issue, attachment_count: 1 }, tab.app.issue.captureRead());
+    core = (call) => call.answer(json(200, held.held(tab.issue.id)));
     await render(kind);
     await openFiles();
+    expect(widget()?.textContent).toBe("content_files.title1");
     await click("content_files.remove file-a.txt");
     await waitForPickerDOM(() => !!dialog(), "dialog");
     await click("content_files.confirm_delete");
@@ -199,6 +203,7 @@ for (const kind of ["detail", "peek"] as const) {
     await act(async () => tab.nerve.to("/api/v0/assets/file-a")[0]!.fail());
     await waitForPickerDOM(() => !!document.querySelector('[role="alert"]'), "unknown");
     page = { data: [], next_cursor: null };
+    core = (call) => call.answer(json(200, { ...tab.issue, attachment_count: 0 }));
     const respond = tab.nerve.respond!;
     tab.nerve.respond = (call) => {
       if (call.path === "/api/v0/assets/file-a" && call.method === "GET") call.answer(problem(404, "asset.not_found"));
@@ -209,6 +214,7 @@ for (const kind of ["detail", "peek"] as const) {
     expect(names("button", dialog())).toEqual(["close"]);
     await click("close", dialog());
     await waitForPickerDOM(() => !dialog(), "closed");
+    expect(widget()?.textContent).toBe("content_files.title0");
     expect(document.body.textContent).not.toContain("content_files.unknown_delete");
     expect(said()).toEqual([]);
     expect(document.body.textContent).not.toContain("file-a.txt");
@@ -244,10 +250,10 @@ for (const kind of ["detail", "peek"] as const) {
     await openFiles();
     const shownOnceMore = async () => {
       await toggleFiles();
-      expect([document.querySelector('input[type="file"]'), document.activeElement]).toEqual([null, document.body]);
+      expect([document.querySelector('input[type="file"]'), document.activeElement]).toEqual([null, widget()]);
       await openFiles();
       await settle();
-      expect(document.activeElement).toBe(document.body);
+      expect(document.activeElement).toBe(widget());
     };
     await complete();
     await waitForPickerDOM(() => document.activeElement === document.querySelector('input[type="file"]'), "picker");
@@ -446,8 +452,8 @@ function slide() {
   const finished = new Promise<void>((resolve) => (done = resolve));
   return { done, finished };
 }
-// The widget alone, so that all that is registered with the work items' store is what it holds: its view of the work
-// item, and the files read through that. The panel slides for as long as the test has it, as it does on a page.
+// The widget alone, so that all that is registered with the stores is what it holds: its view of the work item, with the
+// session, and the files read through that, with the work items' store. The panel slides for as long as the test has it, as it does on a page.
 describe("what the widget holds", () => {
   /** What was registered so far, and how often each was let go of. */
   let taken: { let_go: number }[];
@@ -464,17 +470,21 @@ describe("what the widget holds", () => {
     ]);
     taken = [];
     modals = new IssueDetailModals(() => undefined);
-    const { issue } = tab.app;
-    const register = issue.registerResource.bind(issue);
-    vi.spyOn(issue, "registerResource").mockImplementation((resource) => {
-      const held = { let_go: 0 };
-      taken.push(held);
-      const letGo = register(resource);
-      return () => {
-        held.let_go += 1;
-        letGo();
+    const { issue, session } = tab.app;
+    const counted =
+      <T,>(take: (what: T) => () => void) =>
+      (what: T) => {
+        const each = { let_go: 0 };
+        taken.push(each);
+        const letGo = take(what);
+        return () => {
+          each.let_go += 1;
+          letGo();
+        };
       };
-    });
+    const [watch, register] = [session.watchPermissions.bind(session), issue.registerResource.bind(issue)];
+    vi.spyOn(session, "watchPermissions").mockImplementation(counted(watch));
+    vi.spyOn(issue, "registerResource").mockImplementation(counted(register));
   });
   const show = (issueId = tab.issue.id) =>
     draw(

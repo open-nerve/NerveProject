@@ -153,7 +153,7 @@ for (const boundary of ["retire", "permission ABA"] as const) {
     const result = track<unknown>(waiting);
     await vi.advanceTimersByTimeAsync(1);
     expect(tab.nerve.calls).toHaveLength(0);
-    if (boundary === "retire") tab.app.issue.retire();
+    if (boundary === "retire") tab.app.dispose();
     else {
       const readHandler = tab.nerve.respond;
       tab.nerve.respond = undefined;
@@ -208,7 +208,7 @@ it("another root with the same IDs cannot retire or accept this root's queued co
     const first = tab.app.issue.writes.enqueueIssueChanges(["x"], () => hold.sent);
     const next = commands.linkAdd();
     const result = track(next);
-    other.app.issue.retire();
+    other.app.dispose();
     const count = tab.nerve.calls.length;
     hold.answer();
     await first;

@@ -4,16 +4,21 @@
  * See the LICENSE file for details.
  */
 
+import { mergeAttributes } from "@tiptap/core";
 import { Image as BaseImageExtension } from "@tiptap/extension-image";
 // extensions
 import { stringAttribute } from "@/extensions/string-attribute";
+// local imports
+import { imageLink, inItsLink } from "./image-link";
 
-// The first thing in the paragraph, layout whitespace aside, is one of the editor's image nodes.
-const startsWithImage = (paragraph: HTMLElement) => {
-  const first = Array.from(paragraph.childNodes).find(
+export const IMAGE_ELEMENTS = "img,image-component";
+
+/** The first thing in the paragraph, layout whitespace aside, is one of the editor's image nodes, in a link or not. */
+export const startsWithImage = (element: Element): boolean => {
+  const first = Array.from(element.childNodes).find(
     (child) => child.nodeType === Node.ELEMENT_NODE || child.textContent?.trim()
   );
-  return first instanceof Element && first.matches("img,image-component");
+  return first instanceof Element && (first.matches(IMAGE_ELEMENTS) || (first.matches("a") && startsWithImage(first)));
 };
 
 export const ImageExtensionConfig = BaseImageExtension.extend({
@@ -43,6 +48,10 @@ export const ImageExtensionConfig = BaseImageExtension.extend({
       alignment: {
         default: "left",
       },
+      href: imageLink,
     };
+  },
+  renderHTML({ node, HTMLAttributes }) {
+    return inItsLink(["img", mergeAttributes(this.options.HTMLAttributes, HTMLAttributes)], node.attrs.href);
   },
 });

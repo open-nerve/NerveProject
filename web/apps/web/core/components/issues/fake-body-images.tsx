@@ -288,7 +288,8 @@ const typeTitle = async (value: string) => {
 };
 // Same-editor edits a user makes on images: deleting a selected one, or dragging one above another.
 const mounted = () => (editor() as (HTMLElement & { editor?: MountedEditor }) | null)?.editor;
-const imageNode = (assetID: string) => {
+/** The image of an asset, or the one that has no file. */
+const imageNode = (assetID: string | null) => {
   let found: { node: DocNode; pos: number } | undefined;
   mounted()!.state.doc.descendants((node, pos) => {
     if (node.attrs.src === assetID) found = { node, pos };
@@ -296,7 +297,7 @@ const imageNode = (assetID: string) => {
   expect(found, `image ${assetID}`).toBeDefined();
   return found!;
 };
-const removeImage = async (assetID: string) => {
+const removeImage = async (assetID: string | null) => {
   const view = mounted()!;
   const { node, pos } = imageNode(assetID);
   await act(async () => view.view.dispatch(view.state.tr.delete(pos, pos + node.nodeSize)));

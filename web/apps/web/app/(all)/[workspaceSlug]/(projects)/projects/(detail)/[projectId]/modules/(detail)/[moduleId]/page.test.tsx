@@ -7,6 +7,7 @@ import { MemoryRouter, Route, Routes, useParams } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Module, Project } from "@nerve/api-client";
+import { EmptyStores } from "@/hooks/store/fake-stores";
 import { button, settle } from "@/lib/fake-dom";
 import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
 import { UnansweredError } from "@/lib/api-error";
@@ -195,19 +196,21 @@ async function opened(
   held.modules = pageModules(unlisted ? [alpha, beta] : [...new Set([alpha, beta, module])]);
   await act(async () =>
     root.render(
-      <SWRConfig value={{ provider: () => new Map() }}>
-        <MemoryRouter initialEntries={[`/${acme.slug}/projects/${web.id}/modules/${module.id}`]}>
-          <Routes>
-            <Route
-              path=":workspaceSlug/projects/:projectId/modules/:moduleId"
-              element={<RouteOf Component={routeOf(Layout)} />}
-            >
-              <Route index element={<RouteOf Component={routeOf(Page)} />} />
-            </Route>
-            <Route path=":workspaceSlug/projects/:projectId/modules" element={<p>the list</p>} />
-          </Routes>
-        </MemoryRouter>
-      </SWRConfig>
+      <EmptyStores>
+        <SWRConfig value={{ provider: () => new Map() }}>
+          <MemoryRouter initialEntries={[`/${acme.slug}/projects/${web.id}/modules/${module.id}`]}>
+            <Routes>
+              <Route
+                path=":workspaceSlug/projects/:projectId/modules/:moduleId"
+                element={<RouteOf Component={routeOf(Layout)} />}
+              >
+                <Route index element={<RouteOf Component={routeOf(Page)} />} />
+              </Route>
+              <Route path=":workspaceSlug/projects/:projectId/modules" element={<p>the list</p>} />
+            </Routes>
+          </MemoryRouter>
+        </SWRConfig>
+      </EmptyStores>
     )
   );
   await settle();

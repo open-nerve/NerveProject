@@ -71,3 +71,10 @@ it("a missing canonical owner produces no upload and unmount ends every active c
   await render(undefined);
   expect(tab.puts[0]!.signal?.aborted).toBe(true);
 });
+
+it("a host given once the session is over has no view", async () => {
+  await render(undefined);
+  await act(async () => tab.app.dispose());
+  await render(tab.hosts.draft);
+  expect(document.body.textContent).toContain("Unavailable");
+});

@@ -74,6 +74,44 @@ func TestDraftPublishKeepsCreationEffects(t *testing.T) {
 	}
 }
 
+// A draft saved before nerve cleaned what it stores holds its description as it
+// was sent, until it is next written: by a save, one that leaves the payload
+// out too, or by its publication, which other members read.
+func TestADraftStoredUncleanedIsCleanedAsItIsWritten(t *testing.T) {
+	t.Parallel()
+	const unclean = `<p onclick="bad()">Kept</p><script>bad()</script>`
+	for name, tc := range map[string]struct {
+		method string
+		path   func(uuid.UUID) string
+		body   string
+		status int
+		stored string
+	}{
+		"a save that leaves the payload out": {"PATCH", draftPath, `{"project_id":null}`, 200, "SELECT payload->>'description_html' FROM draft_issues"},
+		"an empty save":                      {"PATCH", draftPath, `{}`, 200, "SELECT payload->>'description_html' FROM draft_issues"},
+		"its publication":                    {"POST", publishPath, "", 201, "SELECT description_html FROM issues"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w := newIssueWorld(t)
+			d := createDraftHTTP(t, w, "alice", fmt.Sprintf(`{"project_id":%q,"payload":{}}`, w.web))
+			if _, err := w.pool.Exec(pgtest.Soon(t), "UPDATE draft_issues SET payload=jsonb_build_object('name','Old','description_html',$2::text) WHERE id=$1", d.ID, unclean); err != nil {
+				t.Fatal(err)
+			}
+			if raw := draftRequest(t, w, "alice", tc.method, tc.path(d.ID), tc.body, tc.status); strings.Contains(raw, "bad()") {
+				t.Errorf("the answer is not cleaned: %s", raw)
+			}
+			var html string
+			if err := w.pool.QueryRow(pgtest.Soon(t), tc.stored).Scan(&html); err != nil {
+				t.Fatal(err)
+			}
+			if html != "<p>Kept</p>" {
+				t.Errorf("stored %q", html)
+			}
+		})
+	}
+}
+
 // The permission decision precedes archived/payload checks. Admin plus project
 // guest follows create's elevated grant while retaining OwnOnly for parents.
 func TestDraftPublishRefusalOrder(t *testing.T) {

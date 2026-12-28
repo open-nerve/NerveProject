@@ -30,7 +30,7 @@ export function useProjectDetailsForm(project: Project, workspaceSlug: string) {
   const canEdit = () => {
     const current = root.projectRoot.project.getProjectById(project.id);
     return (
-      root.issue.active &&
+      root.session.active &&
       current?.workspace_id === project.workspace_id &&
       !current.archived_at &&
       root.user.permission.can("project.update", workspaceSlug, project.id)
@@ -57,13 +57,13 @@ export function useProjectDetailsForm(project: Project, workspaceSlug: string) {
     if (out.current || !canEdit() || !draft.canSubmit()) return;
     out.current = true;
     const sentFrom = page.current;
-    const permission = root.issue.permissionReads.capture();
+    const permission = root.session.permissionReads.capture();
     const sameCover = draft.capture();
     const current = () =>
       sentFrom.mounted &&
       canEdit() &&
       sameCover() &&
-      root.issue.permissionReads.current(permission, project.workspace_id, [project.id], true);
+      root.session.permissionReads.current(permission, project.workspace_id, [project.id], true);
     try {
       await form.handleSubmit(async (details) => {
         const change = changeOf(details);

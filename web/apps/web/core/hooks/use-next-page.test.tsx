@@ -103,6 +103,7 @@ it.each([
 
 it("goes nowhere from a button that the press gave no focus, as Safari's gives none to the pointer's", async () => {
   await draw(<List />);
+  button("more").addEventListener("focus", ({ currentTarget }) => (currentTarget as HTMLButtonElement).blur());
   await click("more");
   expect([load.mock.calls.length, document.activeElement]).toEqual([1, document.body]);
   await act(async () => end(["one", "two", "three"], false));

@@ -266,6 +266,24 @@ describe.each(["detail", "peek", "intake"] as const)("leaving the page of the %s
     expect(tab.puts[0]!.signal?.aborted, "the upload goes on").toBe(false);
   });
 
+  it("asks while a file is on its way to an image the description was stored without, which changes nothing yet", async () => {
+    await tab.setBody("<p>Original body</p><image-component></image-component>");
+    await open(kind);
+    await waitForPickerDOM(() => !!tab.editor()!.querySelector('input[type="file"]'), "the image's file field");
+    expect(reloadAsks(), "nothing picked").toBe(false);
+    await tab.select([imageFile()], tab.editor()!);
+    await waitForPickerDOM(() => tab.puts.length === 1, "image PUT");
+    await go(-1);
+    expect([question() === undefined, at()]).toEqual([false, HERE]);
+    await stay();
+    expect(tab.puts[0]!.signal?.aborted, "the upload goes on").toBe(false);
+    await act(async () => tab.puts[0]!.answer(new Response(null, { status: 200 })));
+    await waitForPickerDOM(() => !!document.querySelector("img.image-component"), "the uploaded image");
+    await go(-1);
+    expect([question(), at()]).toEqual([undefined, BEFORE]);
+    expect(tab.patches().at(-1)!.body).toEqual({ description_html: expect.stringMatching(/ src="[0-9a-f-]{36}"/) });
+  });
+
   it.each([
     ["emptied", " ", "form.title.required"],
     ["too long", "x".repeat(256), "errors.field.too_long"],

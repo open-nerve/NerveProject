@@ -85,7 +85,7 @@ it.each(["scope", "permission", "workspace permission", "closed", "retired"])(
         tab.app.projectRoot.project.confirmProject(tab.project, () => tab.project);
       });
     } else if (change === "closed") await render({ project_id: "A" }, false);
-    else await act(async () => tab.app.issue.retire());
+    else await act(async () => tab.app.dispose());
     await answer("stale", 0);
     expect(result.ids).toEqual([]);
     expect(tab.app.issue.issues.held("stale")).toBeUndefined();

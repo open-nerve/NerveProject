@@ -2,11 +2,11 @@
 import { createChainableState } from "@tiptap/core";
 import type { Editor } from "@tiptap/core";
 import { redoDepth, undoDepth } from "@tiptap/pm/history";
-import { Slice } from "@tiptap/pm/model";
+import { Fragment, Slice } from "@tiptap/pm/model";
 import type { Attrs, Node } from "@tiptap/pm/model";
 import { EditorState, Plugin } from "@tiptap/pm/state";
 import type { Command, Selection, Transaction } from "@tiptap/pm/state";
-import { CellSelection, removeColSpan, tableEditing, TableMap } from "@tiptap/pm/tables";
+import { CellSelection, removeColSpan, tableEditing, TableMap, tableNodeTypes } from "@tiptap/pm/tables";
 import type { TableEditingOptions } from "@tiptap/pm/tables";
 // constants
 import { CORE_EDITOR_META } from "@/constants/meta";
@@ -154,14 +154,40 @@ const isOverGap = (selection: Selection): selection is CellSelection => {
   });
 };
 
-/** Makes a table whole that is pasted on its own. Copied from a part of one, it may have cells that go on below its end. */
-const withWholeTable = (slice: Slice) => {
-  const { content, openStart, openEnd } = slice;
-  const table = content.childCount === 1 ? content.firstChild! : undefined;
-  if (table?.type.spec.tableRole !== "table" || !isRagged(table) || needTooMuch([table])) return slice;
+/** A table as an edit of it leaves it apart from what is edited: with all of its cells, unless it needs too many repairs. */
+export const wholeTable = (table: Node): Node => {
+  if (!TableMap.get(table).problems || needTooMuch([table])) return table;
   const { tr } = EditorState.create({ doc: table.type.schema.topNodeType.create(null, table) });
   makeWhole(tr, 0);
-  return new Slice(tr.doc.content, openStart, openEnd);
+  return tr.doc.child(0);
+};
+
+/** Ends the cells of a table with its last row, however many repairs it needs otherwise. */
+const withinRows = (table: Node) => {
+  const rows = table.children.map((row, index) => {
+    const left = table.childCount - index;
+    const cells = row.children.map((cell) =>
+      cell.attrs.rowspan > left ? cell.type.create({ ...cell.attrs, rowspan: left }, cell.content) : cell
+    );
+    return row.copy(Fragment.from(cells));
+  });
+  return table.copy(Fragment.from(rows));
+};
+
+/**
+ * Makes a table whole that is pasted on its own, or rows of one, or cells of a row. Copied from a part of a table, it may
+ * have cells that go on below its end. The table that it is pasted into would grow by as many rows.
+ */
+const withWholeTable = (slice: Slice) => {
+  const { type } = slice.content.firstChild ?? {};
+  if (!type?.spec.tableRole) return slice;
+  const { row, table } = tableNodeTypes(type.schema);
+  const around = type === table ? [] : type === row ? [table] : [row, table];
+  let content = around.reduce((inside, outside) => Fragment.from(outside.create(null, inside)), slice.content);
+  if (content.childCount > 1) return slice;
+  content = Fragment.from(wholeTable(withinRows(content.child(0))));
+  for (let depth = 0; depth < around.length; depth++) content = content.child(0).content;
+  return new Slice(content, slice.openStart, slice.openEnd);
 };
 
 /**

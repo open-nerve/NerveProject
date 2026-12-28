@@ -6,6 +6,8 @@ import { MemoryRouter, Route, Routes, useParams } from "react-router";
 import { SWRConfig } from "swr";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Cycle, Project } from "@nerve/api-client";
+import { EmptyStores } from "@/hooks/store/fake-stores";
+import { useAppTheme } from "@/hooks/store/use-app-theme";
 import { ShellReadsProvider } from "@/hooks/use-shell-reads";
 import { button, draw, host, settle } from "@/lib/fake-dom";
 import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
@@ -15,6 +17,7 @@ import { pageRead } from "@/lib/page-read";
 import { useSessionSWR } from "@/lib/use-session-swr";
 import { cycleOf } from "@/store/project/fake-projects";
 import type { ProjectStore } from "@/store/project/project.store";
+import type { IThemeStore } from "@/store/theme.store";
 import { callerInWeb, its, type Caller } from "@/store/user/fake-permissions";
 import type { IUserPermissionStore } from "@/store/user/permissions.store";
 import Layout from "../layout";
@@ -42,6 +45,7 @@ const held = vi.hoisted(() => ({
   switcher: undefined as Switcher | undefined,
   sidebars: [] as string[],
   edit: undefined as { isOpen: boolean; cycleId?: string } | undefined,
+  theme: undefined as unknown as IThemeStore,
 }));
 vi.mock("@/hooks/store/use-cycles", () => ({ useCycles: () => held.cycles }));
 vi.mock("@/hooks/store/user", () => ({
@@ -155,6 +159,12 @@ function RouteOf({ Component }: { Component: ComponentType<RouteProps> }) {
   return <Component params={params} />;
 }
 
+/** The page's own theme store, which is told of the window's width. */
+function Theme() {
+  held.theme = useAppTheme();
+  return null;
+}
+
 beforeEach(() => {
   vi.useFakeTimers();
   localStorage.clear();
@@ -182,23 +192,26 @@ async function opened(
   const cycle = name === "Alpha" ? alpha : name === "Beta" ? beta : cycleOf(web, name, fields);
   held.cycles = pageCycles(unlisted ? [alpha, beta] : [...new Set([alpha, beta, cycle])]);
   await draw(
-    <SWRConfig value={{ provider: () => new Map() }}>
-      <MemoryRouter initialEntries={[`/${acme.slug}/projects/${web.id}/cycles/${cycle.id}`]}>
-        <Routes>
-          <Route
-            path=":workspaceSlug/projects/:projectId/cycles/:cycleId"
-            element={
-              <Shell>
-                <RouteOf Component={routeOf(Layout)} />
-              </Shell>
-            }
-          >
-            <Route index element={<RouteOf Component={routeOf(Page)} />} />
-          </Route>
-          <Route path=":workspaceSlug/projects/:projectId/cycles" element={<p>the list</p>} />
-        </Routes>
-      </MemoryRouter>
-    </SWRConfig>
+    <EmptyStores>
+      <SWRConfig value={{ provider: () => new Map() }}>
+        <MemoryRouter initialEntries={[`/${acme.slug}/projects/${web.id}/cycles/${cycle.id}`]}>
+          <Theme />
+          <Routes>
+            <Route
+              path=":workspaceSlug/projects/:projectId/cycles/:cycleId"
+              element={
+                <Shell>
+                  <RouteOf Component={routeOf(Layout)} />
+                </Shell>
+              }
+            >
+              <Route index element={<RouteOf Component={routeOf(Page)} />} />
+            </Route>
+            <Route path=":workspaceSlug/projects/:projectId/cycles" element={<p>the list</p>} />
+          </Routes>
+        </MemoryRouter>
+      </SWRConfig>
+    </EmptyStores>
   );
   await settle();
   return { cycle, alpha, beta, web };
@@ -370,4 +383,22 @@ it("hides and shows its sidebar by the header's toggle, and hides it by the side
   expect(sidebar()).toBe(alpha.id);
   await act(async () => button("close").click());
   expect(sidebar()).toBeUndefined();
+});
+
+it("on a narrow window has its sidebar over it, closed until opened there, for this page alone: the browser's own choice stays", async () => {
+  const { alpha, beta } = await opened(its.member, "Alpha");
+  await act(async () => held.theme.setWindowNarrow(true));
+  expect(sidebar()).toBeUndefined();
+  await act(async () => button("aria_labels.toggle_details").click());
+  expect(sidebar()).toBe(alpha.id);
+  await act(async () => held.switcher?.onChange?.(beta.id));
+  await settle();
+  expect(sidebar()).toBeUndefined();
+  await act(async () => button("aria_labels.toggle_details").click());
+  expect(sidebar()).toBe(beta.id);
+  await act(async () => held.theme.setWindowNarrow(false));
+  expect(sidebar()).toBe(beta.id);
+  await act(async () => held.theme.setWindowNarrow(true));
+  expect(sidebar()).toBeUndefined();
+  expect(localStorage.getItem("cycle_sidebar_collapsed")).not.toBe("true");
 });

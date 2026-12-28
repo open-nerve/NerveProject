@@ -4,8 +4,9 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { View, WorkspaceRole } from "@nerve/api-client";
+import type { View, Workspace, WorkspaceRole } from "@nerve/api-client";
 import { ROLE } from "@nerve/constants";
+import type { FakeNerve } from "@/lib/auth/fake-nerve";
 import { answered, json, noContent } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { fakeRoot } from "@/store/fake-root";
@@ -51,9 +52,19 @@ beforeEach(() => {
   vi.useFakeTimers({ now: 1_000_000 });
 });
 
+/** nerve answers the store's fetch of the workspace's views with these. */
+const loadViews = (nerve: FakeNerve, store: ViewStore, workspace: Workspace, views: View[]) =>
+  answered(
+    nerve,
+    () => store.fetchWorkspaceViews(workspace),
+    ["GET", list(workspace.slug)],
+    { data: views },
+    "the workspace's views"
+  );
+
 /**
- * A views' store of a tab whose caller has role in acme and is beta's member; acme's views held as nerve listed them
- * (the store's list, as its fetch writes it), and beta's.
+ * A views' store of a tab whose caller has role in acme and is beta's member, which has read acme's views and beta's;
+ * the requests so far are forgotten.
  */
 async function workspaceTab(role: WorkspaceRole) {
   const { nerve, workspaceRoot, projectRoot, favorites } = await projectTab(
@@ -61,8 +72,9 @@ async function workspaceTab(role: WorkspaceRole) {
     { workspace: beta }
   );
   const store = new ViewStore(fakeRoot({ workspaceRoot, projectRoot, favorites }), nerve.client());
-  store.lists.receive(acme.id, acmeViews, (_held, answer) => answer);
-  store.lists.receive(beta.id, [plans], (_held, answer) => answer);
+  await loadViews(nerve, store, acme, acmeViews);
+  await loadViews(nerve, store, beta, [plans]);
+  nerve.calls.length = 0;
   return { nerve, workspaceRoot, store };
 }
 
@@ -84,14 +96,14 @@ describe("ViewStore, a workspace's own views", () => {
       const { store } = tab;
       expect(store.getViewById(roadmap.id)).toEqual(roadmap);
       expect(store.getViewById(triage.id)).toEqual(triage);
-      // another tab renames it, and its read, answered after the list, shows the name; the list keeps its answer
+      // another tab renames it, and its read, answered after the list, shows the name
       const renamed: View = { ...roadmap, name: "Plan", updated_at: LATER };
       await loadView(tab, renamed);
       expect(store.getViewById(roadmap.id)).toEqual(renamed);
-      expect(store.lists.get(acme.id)).toEqual(acmeViews);
+      expect(store.getWorkspaceViews("acme")).toEqual([renamed, triage]);
       // the list, answered after the read, shows the view as it has it
       const relisted: View = { ...roadmap, name: "The plan", updated_at: "2026-11-10T10:00:00Z" };
-      store.lists.receive(acme.id, [relisted, triage], (_held, answer) => answer);
+      await loadViews(tab.nerve, store, acme, [relisted, triage]);
       expect(store.getViewById(roadmap.id)).toEqual(relisted);
     }
   );
@@ -125,35 +137,37 @@ describe("ViewStore, the changes of a workspace's own views", () => {
     const creating = await sent(nerve, () => store.create(inAcme, body), ["POST", list("acme")], json(201, release));
     expect(nerve.calls.at(-1)?.body).toEqual(body);
     expect(creating.value).toEqual(release);
-    expect(store.lists.get(acme.id)).toEqual([release, ...acmeViews]);
+    expect(store.getWorkspaceViews("acme")).toEqual([release, ...acmeViews]);
     expect(store.getViewById(release.id)).toEqual(release);
-    expect(store.lists.get(beta.id)).toEqual([plans]);
+    expect(store.getWorkspaceViews("beta")).toEqual([plans]);
   });
 
-  it("changes a workspace's view: nerve's answer replaces it in the workspace's views and in its read", async () => {
-    const tab = await workspaceTab(MEMBER);
-    const { nerve, store } = tab;
-    await loadView(tab, roadmap);
-    const changed: View = { ...roadmap, name: "Plan", filters: { priority: ["urgent"] }, updated_at: LATER };
-    const body = { name: "Plan", filters: { priority: ["urgent"] } };
-    await sent(nerve, () => store.update(roadmap.id, () => body), ["PATCH", at(roadmap)], json(200, changed));
-    expect(nerve.calls.at(-1)?.body).toEqual(body);
-    expect(store.lists.get(acme.id)).toEqual([changed, triage]);
-    expect(store.details.get(roadmap.id)).toEqual(changed);
-    expect(store.getViewById(roadmap.id)).toEqual(changed);
-  });
+  it.each(["its own read", "its workspace's views"])(
+    "changes a workspace's view: it shows as nerve answers it, %s having been answered last",
+    async (last) => {
+      const tab = await workspaceTab(MEMBER);
+      const { nerve, store } = tab;
+      await loadView(tab, roadmap);
+      if (last !== "its own read") await loadViews(nerve, store, acme, acmeViews);
+      const changed: View = { ...roadmap, name: "Plan", filters: { priority: ["urgent"] }, updated_at: LATER };
+      const body = { name: "Plan", filters: { priority: ["urgent"] } };
+      await sent(nerve, () => store.update(roadmap.id, () => body), ["PATCH", at(roadmap)], json(200, changed));
+      expect(nerve.calls.at(-1)?.body).toEqual(body);
+      expect(store.getWorkspaceViews("acme")).toEqual([changed, triage]);
+      expect(store.getViewById(roadmap.id)).toEqual(changed);
+    }
+  );
 
-  it("deletes a workspace's view: out of the workspace's views, its read null; it shows no more", async () => {
+  it("deletes a workspace's view: neither the workspace's views nor its own page show it", async () => {
     const tab = await workspaceTab(ADMIN);
     const { nerve, store } = tab;
     await loadView(tab, triage);
     await sent(nerve, () => store.remove(triage.id), ["DELETE", at(triage)], noContent());
-    expect(store.lists.get(acme.id)).toEqual([roadmap]);
-    expect(store.details.get(triage.id)).toBeNull();
+    expect(store.getWorkspaceViews("acme")).toEqual([roadmap]);
     expect(store.getViewById(triage.id)).toBeUndefined();
-    // one the store has no read of: its row goes
+    // one the store has no read of
     await sent(nerve, () => store.remove(roadmap.id), ["DELETE", at(roadmap)], noContent());
-    expect(store.lists.get(acme.id)).toEqual([]);
+    expect(store.getWorkspaceViews("acme")).toEqual([]);
     expect(store.getViewById(roadmap.id)).toBeUndefined();
   });
 
@@ -177,8 +191,8 @@ describe("ViewStore, the changes of a workspace's own views", () => {
     nerve.calls[2]?.answer(json(201, workspaceViewOf(beta, "Later", "u-me", { created_at: LATER })));
     nerve.calls[0]?.answer(json(201, bugs));
     await until(() => [...creating, elsewhere, inProject].every((change) => change.settled), "the creations");
-    expect(store.lists.get(acme.id)).toEqual([next, release, ...acmeViews]);
-    expect(store.lists.get(beta.id)?.map((view) => view.name)).toEqual(["Later", "Plans"]);
+    expect(store.getWorkspaceViews("acme")).toEqual([next, release, ...acmeViews]);
+    expect(store.getWorkspaceViews("beta")?.map((view) => view.name)).toEqual(["Later", "Plans"]);
   });
 });
 
@@ -191,13 +205,7 @@ describe("ViewStore, a workspace's own views as its pages list them", () => {
     async (_, role) => {
       const tab = await workspaceTab(role);
       const { nerve, store } = tab;
-      const listed = await answered(
-        nerve,
-        () => store.fetchWorkspaceViews({ id: acme.id, slug: acme.slug }),
-        ["GET", list("acme")],
-        { data: [release, ...acmeViews] },
-        "acme's views"
-      );
+      const listed = await loadViews(nerve, store, acme, [release, ...acmeViews]);
       expect(listed.value).toEqual([release, ...acmeViews]);
       expect(store.getWorkspaceViews("acme")).toEqual([release, ...acmeViews]);
       expect(store.getWorkspaceViews("beta")).toEqual([plans]);
@@ -208,9 +216,10 @@ describe("ViewStore, a workspace's own views as its pages list them", () => {
     }
   );
 
-  it("gives its guest none, held or not, nor one who has no role in the workspace", async () => {
-    const { store } = await workspaceTab(GUEST);
-    expect(store.lists.get(acme.id), "acme's views as nerve listed them before").toEqual(acmeViews);
+  it("gives its guest none, not even those it read while he was its member, nor one who has no role there", async () => {
+    const { nerve, workspaceRoot, store } = await workspaceTab(MEMBER);
+    expect(store.getWorkspaceViews("acme")).toEqual(acmeViews);
+    await loadWorkspaces(nerve, workspaceRoot, [{ ...acme, role: GUEST }, beta]);
     expect(store.getWorkspaceViews("acme")).toBeUndefined();
     expect(store.getWorkspaceViews("gamma")).toBeUndefined();
   });

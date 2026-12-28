@@ -3,12 +3,13 @@ import { isGuest, isMemberOrAdmin } from "@/lib/permissions";
 import { Reconciled, type Change } from "@/lib/reconciled";
 import { makeObservable, observable, runInAction } from "mobx";
 import { SessionChangedError } from "@/lib/auth/token-manager";
+import type { OwnRole } from "@/store/permission-reads";
 import type { IssueReadToken, IssueRootStore } from "../root.store";
 
 export type DetailScope = Readonly<{
   workspaceID: string;
   projectIDs: readonly string[];
-  member?: boolean;
+  member?: OwnRole;
   /** The work item the value hangs on: its deletion ends the resource, another's does not. */
   issueID?: string;
   /** The answer carries work items: a read sent before nerve deleted one may bring back what went with it. */
@@ -16,16 +17,14 @@ export type DetailScope = Readonly<{
 }>;
 /** Taken anew each time the read is sent. */
 export type DetailRead = { token: IssueReadToken; isCurrent: (projects?: readonly string[]) => boolean };
-export interface DetailRegistration {
-  affects(workspaceID: string, projectID?: string, memberOnly?: boolean): boolean;
-  invalidate(): void;
-  dispose(): void;
-}
+
+/** A resource as the issue root holds it, whatever its value. */
+export type HeldResource = Pick<DetailResource<unknown>, "scope" | "loading" | "affects" | "invalidate" | "dispose">;
 
 type Proven<V> = { value: V; token: IssueReadToken; projects: readonly string[]; lifetime: number };
 
-/** A resource owns its DTO only; permissions, invalidation and session lifetime belong to the issue root. */
-export class DetailResource<V> implements DetailRegistration {
+/** A resource owns its DTO only; permissions, invalidation and session lifetime come to it by the issue root. */
+export class DetailResource<V> {
   private readonly held = new Reconciled<Proven<V>>();
   private readonly unregister: () => void;
   private disposed = false;
