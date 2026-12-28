@@ -207,6 +207,16 @@ describe("ModuleStore, the changes", () => {
     expect(store.getArchivedModuleIds(web.id)).toEqual([]);
   });
 
+  it("archives a module closed since its progress was read: its progress, which names no status, is as it was", async () => {
+    const { nerve, store } = await loadedModules();
+    const archived: Module = { ...auth, status: "completed", archived_at: LATER, updated_at: LATER };
+    await sent(nerve, () => store.archive(auth.id), ["POST", archive(auth)], json(200, archived));
+    expect([store.getModuleById(auth.id)?.status, store.getModuleProgress(auth.id)]).toEqual([
+      "completed",
+      authProgress,
+    ]);
+  });
+
   it("archives again a module archived elsewhere, in its place; one of no row the store holds gets none", async () => {
     const { nerve, store } = await loadedModules();
     // another tab archived Checkout, then Old after it; this one's list still has Checkout, its archive, fetched since,
@@ -260,6 +270,11 @@ describe("ModuleStore, the changes", () => {
     await sent(nerve, () => store.remove(shelved.id), ["DELETE", at(shelved)], noContent());
     expect(store.getArchivedModuleIds(web.id)).toEqual([]);
     expect(store.getModuleById(shelved.id)).toBeUndefined();
+
+    // deleted here, it stays so whatever a change of it is answered
+    const rename = () => store.update(auth.id, { name: "Late" });
+    await sent(nerve, rename, ["PATCH", at(auth)], json(200, { ...auth, name: "Late" }));
+    expect([store.details.get(auth.id), store.getModuleById(auth.id)]).toEqual([null, undefined]);
   });
 
   it("adds a link first of its module's, and changes or removes one in its module's list as it is in its turn", async () => {

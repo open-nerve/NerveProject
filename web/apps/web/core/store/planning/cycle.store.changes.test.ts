@@ -225,7 +225,14 @@ describe("CycleStore, the changes", () => {
     expect(store.getArchivedCycleIds(web.id)).toEqual([]);
   });
 
-  it("archives again a cycle archived elsewhere: nerve's answer is written, and the archive keeps its row in its place", async () => {
+  it("archives a cycle that ended since its progress was read: its progress then says so, its counts as they were", async () => {
+    const { nerve, store } = await loadedCycles();
+    const archived: Cycle = { ...current, status: "completed", archived_at: LATER, updated_at: LATER };
+    await sent(nerve, () => store.archive(current.id), ["POST", archive(current)], json(200, archived));
+    expect(store.getCycleProgress(current.id)).toEqual({ ...currentProgress, status: "completed" });
+  });
+
+  it("archives again a cycle archived elsewhere, in its place; one of no row the store holds gets none", async () => {
     const { nerve, store } = await loadedCycles();
     await loadCycle(nerve, store, ended);
     // another tab archived S1, then S-1 after it; this one's list still has S1, its archive, fetched since, has both
@@ -238,6 +245,15 @@ describe("CycleStore, the changes", () => {
     expect(store.getProjectCycleIds(web.id)).toEqual([ideas.id, current.id]);
     expect(store.archived.get(web.id)).toEqual(archivedRows);
     expect(store.details.get(ended.id)).toEqual(elsewhere);
+
+    // ops's Rollout, of which the store holds its read alone and ops's empty archive: its read shows nerve's answer
+    const rollout = cycleOf(ops, "Rollout", { status: "completed" });
+    await loadArchivedCycles(nerve, store, [], ops);
+    await loadCycle(nerve, store, rollout);
+    const rolloutArchived: Cycle = { ...rollout, archived_at: LATER, updated_at: LATER };
+    await sent(nerve, () => store.archive(rollout.id), ["POST", archive(rollout)], json(200, rolloutArchived));
+    expect(store.details.get(rollout.id)).toEqual(rolloutArchived);
+    expect(store.getArchivedCycleIds(ops.id)).toEqual([]);
   });
 
   it("deletes a cycle from every copy, its read and progress with it; a read out meanwhile answers null", async () => {
@@ -263,6 +279,11 @@ describe("CycleStore, the changes", () => {
     await sent(nerve, () => store.remove(shelved.id), ["DELETE", at(shelved)], noContent());
     expect(store.getArchivedCycleIds(web.id)).toEqual([]);
     expect(store.getCycleById(shelved.id)).toBeUndefined();
+
+    // deleted here, it stays so whatever a change of it is answered
+    const rename = () => store.update(current.id, { name: "Late" });
+    await sent(nerve, rename, ["PATCH", at(current)], json(200, { ...current, name: "Late" }));
+    expect([store.details.get(current.id), store.getCycleById(current.id)]).toEqual([null, undefined]);
   });
 
   it("transfers an ended cycle's unfinished work items: gives how many moved, then fetches the counts nerve holds now", async () => {
