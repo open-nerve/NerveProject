@@ -45,7 +45,9 @@ interface Props {
   shouldRenderByDefault?: boolean;
 }
 
-export const SpreadsheetIssueRow = observer(function SpreadsheetIssueRow(props: Props) {
+// The function has a name of its own: by the const's, the rows inside would be it and not its observer, and never drawn
+// again as what is under them is read.
+export const SpreadsheetIssueRow = observer(function SpreadsheetRowWithChildren(props: Props) {
   const {
     issueId,
     nestingLevel,

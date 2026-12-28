@@ -56,9 +56,10 @@ export function PowerKModalCommandItem(props: Props) {
       value={value}
       keywords={keywords}
       onSelect={onSelect}
-      // the focus stays in the search, for what is typed next
+      // the focus stays in the search, for what is typed next: a press leaves it there, and a right press, which on
+      // macOS selects the word under it, finds none to select
       onMouseDown={(event) => event.preventDefault()}
-      className="focus:outline-none"
+      className="select-none focus:outline-none"
       disabled={isDisabled}
     >
       <div
