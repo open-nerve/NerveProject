@@ -51,6 +51,7 @@ if (import.meta.env.PROD) {
 void initPromise
   .catch(() => {})
   .then(() => {
+    window.__nerveStart?.abort();
     startTransition(() => {
       hydrateRoot(
         document,

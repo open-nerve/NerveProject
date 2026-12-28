@@ -2979,6 +2979,30 @@
       "count": 1,
       "reason": "顶栏铃铛上的数；没读到就没有数，回到标签页时再读",
       "until": "never"
+    },
+    {
+      "rule": "untranslated-text",
+      "path": "web/apps/web/app/unstarted.tsx",
+      "match": "title: \"This page could not be loaded\",",
+      "count": 1,
+      "reason": "应用的头几个文件没取到时页面自己说的话：取文案的正是没来的那些代码，所以中英两份都写在 nerve 给的页面里；与 page_error、common.retry 一致由 unstarted.test.tsx 核",
+      "until": "never"
+    },
+    {
+      "rule": "untranslated-text",
+      "path": "web/apps/web/app/unstarted.tsx",
+      "match": "description:\n      \"The app could not get some of this page's files from the server. Check your connection and retry. If the problem persists, contact your administrator.\",",
+      "count": 1,
+      "reason": "应用的头几个文件没取到时页面自己说的话：取文案的正是没来的那些代码，所以中英两份都写在 nerve 给的页面里；与 page_error、common.retry 一致由 unstarted.test.tsx 核",
+      "until": "never"
+    },
+    {
+      "rule": "untranslated-text",
+      "path": "web/apps/web/app/unstarted.tsx",
+      "match": ">\n              Retry / 重试\n            </",
+      "count": 1,
+      "reason": "应用的头几个文件没取到时页面自己说的话：取文案的正是没来的那些代码，所以中英两份都写在 nerve 给的页面里；与 page_error、common.retry 一致由 unstarted.test.tsx 核",
+      "until": "never"
     }
   ]
 }

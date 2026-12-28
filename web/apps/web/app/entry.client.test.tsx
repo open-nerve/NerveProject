@@ -87,3 +87,9 @@ it("follows another tab's sign-in from the start, with stores of its own", async
   window.dispatchEvent(new StorageEvent("storage", { key: AUTH_KEY, storageArea: window.localStorage }));
   expect([tokenManager.state.loginId, stores.length]).toEqual([Y, 2]);
 });
+
+it("takes over what the page nerve served says of its own start, before React draws it (app/unstarted.tsx)", async () => {
+  const watch = (window.__nerveStart = new AbortController());
+  await start();
+  await vi.waitFor(() => expect(watch.signal.aborted).toBe(true));
+});
