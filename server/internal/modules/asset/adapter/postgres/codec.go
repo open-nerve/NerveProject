@@ -54,9 +54,13 @@ func decodeAsset(row gen.FileAsset) (domain.Asset, error) {
 	if err != nil {
 		return domain.Asset{}, err
 	}
-	p := domain.Placement{Scope: domain.Scope{Kind: domain.ScopeKind(row.ScopeKind)}, UserID: row.UserID, WorkspaceID: requiredID(row.WorkspaceID), ProjectID: requiredID(row.ProjectID), IssueID: requiredID(row.IssueID), CommentID: requiredID(row.CommentID), DraftID: requiredID(row.DraftIssueID)}
+	p := domain.Placement{Scope: domain.Scope{Kind: domain.ScopeKind(row.ScopeKind)}, UserID: row.UserID, WorkspaceID: requiredID(row.WorkspaceID),
+		ProjectID: requiredID(row.ProjectID), IssueID: requiredID(row.IssueID), CommentID: requiredID(row.CommentID), DraftID: requiredID(row.DraftIssueID)}
 	p.Scope.ID = p.ScopeID()
-	a := domain.Asset{ID: row.ID, Purpose: domain.Purpose(row.EntityType), Placement: p, Name: attrs.Name, ContentType: attrs.ContentType, Size: row.Size, Width: attrs.Width, Height: attrs.Height, Uploaded: row.IsUploaded, CreatedAt: row.CreatedAt.UTC(), UpdatedAt: row.UpdatedAt.UTC(), CreatedByID: row.CreatedByID, UpdatedByID: row.UpdatedByID, DeletedByID: row.DeletedByID, DeletedAt: utcTime(row.DeletedAt), BoundAt: utcTime(row.BoundAt), UploadExpiresAt: utcTime(row.UploadExpiresAt), StorageRevision: row.StorageRevision, Metadata: metadata}
+	a := domain.Asset{ID: row.ID, Purpose: domain.Purpose(row.EntityType), Placement: p, Name: attrs.Name, ContentType: attrs.ContentType, Size: row.Size,
+		Width: attrs.Width, Height: attrs.Height, Uploaded: row.IsUploaded, CreatedAt: row.CreatedAt.UTC(), UpdatedAt: row.UpdatedAt.UTC(),
+		CreatedByID: row.CreatedByID, UpdatedByID: row.UpdatedByID, DeletedByID: row.DeletedByID, DeletedAt: utcTime(row.DeletedAt),
+		BoundAt: utcTime(row.BoundAt), UploadExpiresAt: utcTime(row.UploadExpiresAt), StorageRevision: row.StorageRevision, Metadata: metadata}
 	if err := p.Validate(a.Purpose); err != nil {
 		return domain.Asset{}, err
 	}

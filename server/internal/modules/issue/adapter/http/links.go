@@ -47,5 +47,6 @@ func linkDetail(link domain.Link) gen.IssueLink {
 	if value, ok := link.Metadata["error"]; ok {
 		m.Error = orNull((*apigen.LinkMetadataError)(value))
 	}
-	return gen.IssueLink{ID: link.ID, IssueID: link.IssueID, URL: link.URL, Title: orNull(link.Title), Metadata: m, CreatedByID: orNull(link.CreatedByID), CreatedAt: link.CreatedAt, UpdatedAt: link.UpdatedAt}
+	return gen.IssueLink{ID: link.ID, IssueID: link.IssueID, URL: link.URL, Title: orNull(link.Title), Metadata: m, CreatedByID: orNull(link.CreatedByID),
+		CreatedAt: link.CreatedAt, UpdatedAt: link.UpdatedAt}
 }

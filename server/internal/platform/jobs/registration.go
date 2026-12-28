@@ -171,7 +171,8 @@ func registerJobs(definitions []Job, enqueuedKinds []string, queues map[string]i
 			}
 			ids[spec.ID] = true
 			args, opts := spec.Args, periodicOpts(spec)
-			periodic = append(periodic, river.NewPeriodicJob(river.PeriodicInterval(spec.Interval), func() (river.JobArgs, *river.InsertOpts) { return args, opts }, &river.PeriodicJobOpts{ID: spec.ID, RunOnStart: spec.RunOnStart}))
+			periodic = append(periodic, river.NewPeriodicJob(river.PeriodicInterval(spec.Interval),
+				func() (river.JobArgs, *river.InsertOpts) { return args, opts }, &river.PeriodicJobOpts{ID: spec.ID, RunOnStart: spec.RunOnStart}))
 		}
 	}
 	for _, kind := range enqueuedKinds {

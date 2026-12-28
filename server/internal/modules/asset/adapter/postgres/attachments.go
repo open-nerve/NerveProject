@@ -39,7 +39,9 @@ func (s *Store) ListAttachments(ctx context.Context, q app.AttachmentRead) ([]ap
 	default:
 		return nil, domain.ErrInvalidAsset
 	}
-	rows, err := s.queries(ctx).ListAttachments(ctx, gen.ListAttachmentsParams{WorkspaceID: h.WorkspaceID, ProjectID: optionalID(h.ProjectID), IssueID: optionalID(h.IssueID), CommentID: optionalID(h.CommentID), DraftID: optionalID(h.DraftID), ScopeKind: string(kind), Purpose: string(purpose), AfterID: q.After, PageLimit: int32(q.Limit)})
+	rows, err := s.queries(ctx).ListAttachments(ctx, gen.ListAttachmentsParams{WorkspaceID: h.WorkspaceID, ProjectID: optionalID(h.ProjectID),
+		IssueID: optionalID(h.IssueID), CommentID: optionalID(h.CommentID), DraftID: optionalID(h.DraftID), ScopeKind: string(kind),
+		Purpose: string(purpose), AfterID: q.After, PageLimit: int32(q.Limit)})
 	if err != nil {
 		return nil, err
 	}

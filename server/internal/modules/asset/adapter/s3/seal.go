@@ -32,7 +32,8 @@ func (s *Store) Seal(ctx context.Context, source, target domain.ObjectKey, expec
 		return domain.ObjectInfo{}, domain.ErrObjectChanged
 	}
 	copySource := (&url.URL{Path: s.cfg.Bucket + "/" + s.cfg.Prefix + string(source)}).EscapedPath()
-	_, err = s.client.CopyObject(op, &awss3.CopyObjectInput{Bucket: aws.String(s.cfg.Bucket), Key: aws.String(s.cfg.Prefix + string(target)), CopySource: &copySource, CopySourceIfMatch: &expectedETag, IfNoneMatch: aws.String("*")})
+	_, err = s.client.CopyObject(op, &awss3.CopyObjectInput{Bucket: aws.String(s.cfg.Bucket), Key: aws.String(s.cfg.Prefix + string(target)),
+		CopySource: &copySource, CopySourceIfMatch: &expectedETag, IfNoneMatch: aws.String("*")})
 	if err != nil {
 		return domain.ObjectInfo{}, s.objectError(op, "copy object", err)
 	}

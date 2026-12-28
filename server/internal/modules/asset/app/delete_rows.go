@@ -24,7 +24,8 @@ type DeleteScope struct{ d DeleteScopeDeps }
 func NewDeleteScope(d DeleteScopeDeps) *DeleteScope { return &DeleteScope{d: d} }
 func (u *DeleteScope) Execute(ctx context.Context, kind domain.ScopeKind, id uuid.UUID, stamp domain.DeletionStamp, cursor SweepCursor) (SweepResult, error) {
 	result := SweepResult{Cursor: cursor}
-	if (kind != domain.ScopeProject && kind != domain.ScopeWorkspace) || id == uuid.Nil() || stamp.At.IsZero() || (stamp.By != nil && *stamp.By == uuid.Nil()) || u.d.Batch < 1 || u.d.Batch > 1000 || u.d.Budget <= 0 {
+	if (kind != domain.ScopeProject && kind != domain.ScopeWorkspace) || id == uuid.Nil() || stamp.At.IsZero() ||
+		(stamp.By != nil && *stamp.By == uuid.Nil()) || u.d.Batch < 1 || u.d.Batch > 1000 || u.d.Budget <= 0 {
 		return result, domain.ErrInvalidAsset
 	}
 	if cursor.Version == 0 {

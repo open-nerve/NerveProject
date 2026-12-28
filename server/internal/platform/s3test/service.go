@@ -59,7 +59,8 @@ func New(t testing.TB) *Service {
 
 func startService(ctx context.Context, check func(context.Context, *Service) error) (*Service, error) {
 	s := &Service{access: rand.Text(), secret: rand.Text() + rand.Text()}
-	auth, err := json.Marshal(map[string]any{"identities": []any{map[string]any{"name": "nerve-test", "credentials": []any{map[string]string{"accessKey": s.access, "secretKey": s.secret}}, "actions": []string{"Admin", "Read", "Write", "List", "Tagging"}}}})
+	auth, err := json.Marshal(map[string]any{"identities": []any{map[string]any{"name": "nerve-test",
+		"credentials": []any{map[string]string{"accessKey": s.access, "secretKey": s.secret}}, "actions": []string{"Admin", "Read", "Write", "List", "Tagging"}}}})
 	if err != nil {
 		return nil, err
 	}
@@ -72,7 +73,8 @@ func startService(ctx context.Context, check func(context.Context, *Service) err
 			Image:      image, Name: "nerve-s3-test-" + strings.ToLower(rand.Text()), ExposedPorts: []string{"8333/tcp"},
 			Labels: map[string]string{"nerve.test-owner": "s3test"}, Tmpfs: map[string]string{"/data": "rw,size=2g"},
 			Files: []testcontainers.ContainerFile{{Reader: strings.NewReader(string(auth)), ContainerFilePath: "/etc/nerve-s3.json", FileMode: 0600}},
-			Cmd:   []string{"server", "-dir=/data", "-ip=127.0.0.1", "-ip.bind=0.0.0.0", "-s3", "-s3.config=/etc/nerve-s3.json", "-s3.iam=false", "-s3.port.iceberg=0", "-s3.port.lance=0", "-volume.max=32", "-master.volumeSizeLimitMB=512", "-master.telemetry=false"},
+			Cmd: []string{"server", "-dir=/data", "-ip=127.0.0.1", "-ip.bind=0.0.0.0", "-s3", "-s3.config=/etc/nerve-s3.json", "-s3.iam=false",
+				"-s3.port.iceberg=0", "-s3.port.lance=0", "-volume.max=32", "-master.volumeSizeLimitMB=512", "-master.telemetry=false"},
 			HostConfigModifier: func(h *container.HostConfig) {
 				h.PortBindings = network.PortMap{network.MustParsePort("8333/tcp"): {{HostIP: netip.MustParseAddr("127.0.0.1"), HostPort: strconv.Itoa(port)}}}
 			},

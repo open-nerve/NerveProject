@@ -25,7 +25,8 @@ func editorPolicy() *bluemonday.Policy {
 		"time", "tr", "tt", "u", "ul", "var", "wbr",
 		"mention-component", "image-component", "label", "input",
 	)
-	p.AllowAttrs("class", "id", "title", "role", "aria-label", "aria-hidden", "start", "type", "xmlns", "data-tight", "data-node-type", "data-type", "data-checked", "data-background-color", "data-text-color", "data-name").Globally()
+	p.AllowAttrs("class", "id", "title", "role", "aria-label", "aria-hidden", "start", "type", "xmlns",
+		"data-tight", "data-node-type", "data-type", "data-checked", "data-background-color", "data-text-color", "data-name").Globally()
 	p.AllowAttrs("data-icon-name", "data-icon-color", "data-background", "data-emoji-unicode", "data-emoji-url", "data-logo-in-use", "data-block-type").OnElements("div")
 	// These permitted tags are absent from bluemonday's implicit no-attribute
 	// set. Some are nothing without one: nesting leaves them out, and knows

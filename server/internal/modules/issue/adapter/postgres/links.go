@@ -96,5 +96,6 @@ func linkOf(r gen.LinksRow) (domain.Link, error) {
 	if err := json.Unmarshal(r.Metadata, &metadata); err != nil {
 		return domain.Link{}, fmt.Errorf("decode metadata of link %s: %w", r.ID, err)
 	}
-	return domain.Link{ID: r.ID, WorkspaceID: r.WorkspaceID, ProjectID: r.ProjectID, IssueID: r.IssueID, URL: r.Url, Title: r.Title, Metadata: metadata, CreatedByID: r.CreatedByID, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}, nil
+	return domain.Link{ID: r.ID, WorkspaceID: r.WorkspaceID, ProjectID: r.ProjectID, IssueID: r.IssueID, URL: r.Url, Title: r.Title, Metadata: metadata,
+		CreatedByID: r.CreatedByID, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}, nil
 }

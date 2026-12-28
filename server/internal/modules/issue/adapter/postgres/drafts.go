@@ -94,5 +94,6 @@ func (s *Store) DeleteDraft(ctx context.Context, d app.DraftDeletion) error {
 }
 
 func draftOf(r gen.GetDraftRow) domain.Draft {
-	return domain.Draft{ID: r.ID, WorkspaceID: r.WorkspaceID, ProjectID: r.ProjectID, Payload: r.Payload, CreatedByID: r.CreatedByID, UpdatedByID: r.UpdatedByID, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
+	return domain.Draft{ID: r.ID, WorkspaceID: r.WorkspaceID, ProjectID: r.ProjectID, Payload: r.Payload, CreatedByID: r.CreatedByID,
+		UpdatedByID: r.UpdatedByID, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 }

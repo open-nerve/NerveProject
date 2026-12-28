@@ -30,7 +30,8 @@ func (h handler) CreateAsset(ctx context.Context, r gen.CreateAssetRequestObject
 	for _, name := range slices.Sorted(maps.Keys(got.Upload.Headers)) {
 		headers = append(headers, gen.UploadHeader{Name: name, Value: got.Upload.Headers[name]})
 	}
-	return gen.CreateAsset201JSONResponse{Asset: assetDTO(got.Asset), Upload: gen.Upload{Method: gen.UploadMethod(got.Upload.Method), URL: got.Upload.URL, Headers: headers, ExpiresAt: got.Upload.ExpiresAt}}, nil
+	return gen.CreateAsset201JSONResponse{Asset: assetDTO(got.Asset), Upload: gen.Upload{Method: gen.UploadMethod(got.Upload.Method), URL: got.Upload.URL,
+		Headers: headers, ExpiresAt: got.Upload.ExpiresAt}}, nil
 }
 func (h handler) GetAsset(ctx context.Context, r gen.GetAssetRequestObject) (gen.GetAssetResponseObject, error) {
 	got, err := h.uc.Get.Execute(ctx, r.AssetID)

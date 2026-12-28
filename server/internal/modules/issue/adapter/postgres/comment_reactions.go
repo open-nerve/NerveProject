@@ -16,7 +16,8 @@ import (
 // InsertCommentReaction writes a reaction and its audit stamp.
 func (s *Store) InsertCommentReaction(ctx context.Context, w app.CommentReactionWrite) error {
 	r := w.Reaction
-	if err := s.queries(ctx).InsertCommentReaction(ctx, gen.InsertCommentReactionParams{ID: r.ID, WorkspaceID: r.WorkspaceID, ProjectID: r.ProjectID, CommentID: r.CommentID, ActorID: r.ActorID, Reaction: r.Reaction, By: &w.By, At: w.At}); err != nil {
+	if err := s.queries(ctx).InsertCommentReaction(ctx, gen.InsertCommentReactionParams{ID: r.ID, WorkspaceID: r.WorkspaceID, ProjectID: r.ProjectID,
+		CommentID: r.CommentID, ActorID: r.ActorID, Reaction: r.Reaction, By: &w.By, At: w.At}); err != nil {
 		return fmt.Errorf("insert reaction %s: %w", r.ID, err)
 	}
 	return nil

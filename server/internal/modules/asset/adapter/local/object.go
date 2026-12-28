@@ -95,7 +95,8 @@ func (s *Store) openObject(ctx context.Context, key domain.ObjectKey) (domain.Ob
 		return domain.ObjectInfo{}, nil, domain.StorageErrorf("invalid local object metadata")
 	}
 	var extra any
-	if decoder.Decode(&extra) != io.EOF || meta.Version != 1 || meta.Key != key || meta.Size < 1 || meta.Size > domain.MaxObjectSize || !domain.ValidMediaType(meta.ContentType) || meta.StoredAt.IsZero() || !validLocalETag(meta.ETag) {
+	if decoder.Decode(&extra) != io.EOF || meta.Version != 1 || meta.Key != key || meta.Size < 1 || meta.Size > domain.MaxObjectSize ||
+		!domain.ValidMediaType(meta.ContentType) || meta.StoredAt.IsZero() || !validLocalETag(meta.ETag) {
 		return domain.ObjectInfo{}, nil, domain.StorageErrorf("invalid local object metadata")
 	}
 	file, err := regularFile(dir, "data")
