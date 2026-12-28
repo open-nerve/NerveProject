@@ -3,6 +3,9 @@ package postgres
 import (
 	"context"
 	"errors"
+	"maps"
+	"slices"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -15,7 +18,7 @@ import (
 // was not to be had: lock_not_available (SQLSTATE 55P03), e.g. a statement's
 // that waited for a lock longer than its transaction's lock timeout
 // (LockTimeout), or that asked with NOWAIT for a lock another transaction
-// held; or the end of a transaction's context amid such a wait (lockWatch).
+// held; or the end of a transaction's context amid such a wait (lockWatcher).
 func LockNotAvailable(err error) bool {
 	var pgErr *pgconn.PgError
 	return errors.Is(err, errOutOfTime) || errors.As(err, &pgErr) && pgErr.Code == "55P03"
@@ -26,79 +29,172 @@ func LockNotAvailable(err error) bool {
 var errOutOfTime = errors.New("waited for a lock until its time was up")
 
 const (
-	// watchFrom is how long before the context's end the watch begins to
-	// look: time enough to connect.
+	// watchFrom is how long before its context's end a transaction begins to
+	// be asked for: time enough to connect. No connecting or asking takes
+	// longer.
 	watchFrom = 500 * time.Millisecond
-	// lookEvery is how long it waits between two looks.
+	// lookEvery is how long the watcher waits between two looks. One that
+	// begins with less than watchFrom left has as long before it is asked
+	// for: nearly all are over by then.
 	lookEvery = 50 * time.Millisecond
+	// keptFor is how long the watcher's connection stays open with no
+	// transaction left to ask for.
+	keptFor = time.Second
 )
 
-// lockWatch tells of a transaction whose context ended whether it was waiting
-// for a lock then. The lock timeout bounds each wait alone, and a transaction
-// may have several, even in one statement that locks several rows; when the
-// context ends first, pgx says no more than that it ended. So once the end is
-// near the watch asks the database, on a connection of its own: the
-// transaction's is busy waiting, and the pool may have none left, held by
-// others that wait as well. A transaction that ends earlier, as nearly all
-// do, costs a timer.
-type lockWatch struct {
-	timer   *time.Timer
-	cancel  context.CancelFunc
-	waiting atomic.Bool // at the last look
+// lockWatcher tells of a transaction whose context ended whether it was
+// waiting for a lock then. The lock timeout bounds each wait alone, and a
+// transaction may have several, even in one statement that locks several
+// rows; when the context ends first, pgx says no more than that it ended. So
+// the database is asked for the transactions whose end is near, on a
+// connection beside the pool: a transaction's own is busy waiting, and the
+// pool may have none left, held by others that wait as well. There is one
+// such connection, whatever their number, and none while no end is near. A
+// transaction that ends earlier, as nearly all do, costs a timer.
+type lockWatcher struct {
+	pool *pgxpool.Pool // whose way to connect it takes
+
+	mu      sync.Mutex
+	near    map[*lockWatch]struct{} // those to ask for
+	running bool                    // whether run is
 }
 
-// watchLocks watches the transaction of the backend pid until ctx's deadline,
-// or until stop.
-func watchLocks(ctx context.Context, pool *pgxpool.Pool, pid uint32) *lockWatch {
+// lockWatch is a transaction the lockWatcher may have to ask for.
+type lockWatch struct {
+	watcher *lockWatcher
+	pid     uint32 // its backend's
+	timer   *time.Timer
+	over    bool        // guarded by watcher.mu
+	waiting atomic.Bool // for a lock, at the last look
+}
+
+func newLockWatcher(pool *pgxpool.Pool) *lockWatcher {
+	return &lockWatcher{pool: pool, near: map[*lockWatch]struct{}{}}
+}
+
+// watch has the transaction of the backend pid asked for when ctx's deadline
+// is near, until stop.
+func (w *lockWatcher) watch(ctx context.Context, pid uint32) *lockWatch {
 	deadline, ok := ctx.Deadline()
 	if !ok {
 		return nil
 	}
-	w := &lockWatch{}
-	// Not the transaction's context: what it carries, such as a tracer's
-	// request, is not the watch's.
-	watching, cancel := context.WithDeadline(context.Background(), deadline)
-	w.cancel = cancel
-	w.timer = time.AfterFunc(time.Until(deadline)-watchFrom, func() { w.watch(watching, pool.Config().ConnConfig, pid) })
-	return w
+	t := &lockWatch{watcher: w, pid: pid}
+	t.timer = time.AfterFunc(max(time.Until(deadline)-watchFrom, lookEvery), t.isNear)
+	return t
 }
 
-// watch looks again and again until ctx is done. One that cannot ask knows
-// nothing, and the transaction's error stays as it is.
-func (w *lockWatch) watch(ctx context.Context, config *pgx.ConnConfig, pid uint32) {
-	conn, err := pgx.ConnectConfig(ctx, config)
-	if err != nil {
+// isNear adds t to those to ask for, and starts the watcher if it is not
+// running.
+func (t *lockWatch) isNear() {
+	w := t.watcher
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if t.over {
 		return
 	}
-	defer func() {
-		closing, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
-		defer cancel()
-		_ = conn.Close(closing)
-	}()
-	for {
-		var waiting bool
-		if err := conn.QueryRow(ctx, "SELECT EXISTS (SELECT FROM pg_locks WHERE pid = $1 AND NOT granted)", pid).Scan(&waiting); err != nil {
-			return
-		}
-		w.waiting.Store(waiting)
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(lookEvery):
-		}
+	w.near[t] = struct{}{}
+	if !w.running {
+		w.running = true
+		go w.run()
 	}
 }
 
 // stop ends the watch.
-func (w *lockWatch) stop() {
-	if w != nil {
-		w.timer.Stop()
-		w.cancel()
+func (t *lockWatch) stop() {
+	if t == nil {
+		return
 	}
+	t.timer.Stop()
+	t.watcher.mu.Lock()
+	defer t.watcher.mu.Unlock()
+	t.over = true
+	delete(t.watcher.near, t)
 }
 
 // sawWait reports whether err, the transaction's, is its context's end amid a
 // wait for a lock.
-func (w *lockWatch) sawWait(err error) bool {
-	return w != nil && w.waiting.Load() && errors.Is(err, context.DeadlineExceeded)
+func (t *lockWatch) sawWait(err error) bool {
+	return t != nil && t.waiting.Load() && errors.Is(err, context.DeadlineExceeded)
+}
+
+// run looks until there has been nothing to ask for some time.
+func (w *lockWatcher) run() {
+	for w.anyNear() {
+		w.lookUntilIdle()
+	}
+}
+
+// anyNear reports whether there is a transaction to ask for; without one, run
+// is over.
+func (w *lockWatcher) anyNear() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.running = len(w.near) > 0
+	return w.running
+}
+
+// lookUntilIdle looks again and again, on one connection, opened anew when it
+// broke, and has closed it when it returns.
+func (w *lockWatcher) lookUntilIdle() {
+	var conn *pgx.Conn
+	for last := time.Now(); time.Since(last) < keptFor; time.Sleep(lookEvery) {
+		w.mu.Lock()
+		near := slices.Collect(maps.Keys(w.near))
+		w.mu.Unlock()
+		if len(near) > 0 {
+			conn = w.look(conn, near)
+			last = time.Now()
+		}
+	}
+	closeWithin(conn)
+}
+
+// look asks which of near are waiting for a lock, and returns the connection
+// to ask on again, nil if there is none. When it cannot ask it knows nothing,
+// and none is taken to wait: their errors stay as they are.
+func (w *lockWatcher) look(conn *pgx.Conn, near []*lockWatch) *pgx.Conn {
+	// Not a transaction's context: what that carries, such as a tracer's
+	// request, is not the watcher's.
+	ctx, cancel := context.WithTimeout(context.Background(), watchFrom)
+	defer cancel()
+	var waiting []uint32
+	var err error
+	if conn == nil {
+		conn, err = pgx.ConnectConfig(ctx, w.pool.Config().ConnConfig)
+	}
+	if err == nil {
+		waiting, err = waitingForALock(ctx, conn, near)
+	}
+	for _, t := range near {
+		t.waiting.Store(slices.Contains(waiting, t.pid))
+	}
+	if err != nil {
+		closeWithin(conn)
+		return nil
+	}
+	return conn
+}
+
+// waitingForALock are the backends among those of asked that wait for a lock.
+func waitingForALock(ctx context.Context, conn *pgx.Conn, asked []*lockWatch) ([]uint32, error) {
+	pids := make([]uint32, len(asked))
+	for i, t := range asked {
+		pids[i] = t.pid
+	}
+	rows, err := conn.Query(ctx, "SELECT pid FROM pg_locks WHERE pid = ANY($1) AND NOT granted", pids)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[uint32])
+}
+
+// closeWithin closes conn, if there is one, without waiting long.
+func closeWithin(conn *pgx.Conn) {
+	if conn == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), watchFrom)
+	defer cancel()
+	_ = conn.Close(ctx)
 }

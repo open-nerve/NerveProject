@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -160,7 +161,12 @@ func TestATransactionOutOfTimeAmidAWaitSaysSo(t *testing.T) {
 			}
 			ctx, cancel := context.WithTimeout(t.Context(), 1100*time.Millisecond)
 			defer cancel()
-			time.AfterFunc(600*time.Millisecond, func() { _ = holders[0].Rollback(context.Background()) })
+			var letGo sync.WaitGroup
+			defer letGo.Wait()
+			letGo.Go(func() {
+				time.Sleep(600 * time.Millisecond)
+				_ = holders[0].Rollback(context.Background())
+			})
 			if tt.cancelled {
 				time.AfterFunc(900*time.Millisecond, cancel)
 			}

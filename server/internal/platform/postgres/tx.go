@@ -67,6 +67,7 @@ type TxManager struct {
 	commitTimeout    time.Duration
 	begin            pgx.TxOptions
 	lockTimeout      time.Duration
+	locks            *lockWatcher // with a lockTimeout
 	readOnlySnapshot bool
 }
 
@@ -79,7 +80,7 @@ type Option func(m *TxManager)
 // round trip, before any statement of fn. A statement that waits longer
 // fails with SQLSTATE 55P03 (LockNotAvailable), and the transaction rolls
 // back (M4 design 3.5, 11.11). One whose context ends amid a wait, after
-// others before it, fails as LockNotAvailable too (lockWatch). d must be
+// others before it, fails as LockNotAvailable too (lockWatcher). d must be
 // positive: PostgreSQL reads a lock_timeout of 0 as no limit.
 func LockTimeout(d time.Duration) Option {
 	return func(m *TxManager) {
@@ -109,6 +110,7 @@ func NewTxManager(pool *pgxpool.Pool, commitTimeout time.Duration, opts ...Optio
 		}
 		if m.lockTimeout > 0 {
 			query += fmt.Sprintf("; SET LOCAL lock_timeout = %d", (m.lockTimeout + time.Millisecond - 1).Milliseconds())
+			m.locks = newLockWatcher(pool)
 		}
 		m.begin.BeginQuery = query
 	}
@@ -146,8 +148,8 @@ func (m *TxManager) WithinTx(ctx context.Context, fn func(ctx context.Context) e
 		txCtx = context.WithValue(txCtx, hooksKey{}, hooks)
 	}
 	var watch *lockWatch
-	if m.lockTimeout > 0 {
-		watch = watchLocks(ctx, m.pool, tx.Conn().PgConn().PID())
+	if m.locks != nil {
+		watch = m.locks.watch(ctx, tx.Conn().PgConn().PID())
 		defer watch.stop()
 	}
 	err = fn(txCtx)

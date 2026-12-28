@@ -67,7 +67,7 @@ func TestModulesRunSQLOnlyThroughSQLC(t *testing.T) {
 // ownStatements are the statements that production code runs itself, by file:
 // each asks PostgreSQL about itself and reads no table of a module.
 var ownStatements = map[string]string{
-	"internal/platform/postgres/lock_wait.go": "SELECT EXISTS (SELECT FROM pg_locks WHERE pid = $1 AND NOT granted)",
+	"internal/platform/postgres/lock_wait.go": "SELECT pid FROM pg_locks WHERE pid = ANY($1) AND NOT granted",
 }
 
 // statementMethods are the pgx methods that run SQL they are given: pgx's

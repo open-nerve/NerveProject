@@ -25,8 +25,8 @@ database:
   # 必须提供。dev 环境写在 config.dev.yaml 中；test 和 prod 通过 NERVE_DATABASE__URL 提供。
   url: ""
   # 连接池的上限，请求与后台任务共用。后台任务同时至多占 jobs 三个 worker 数之和（默认 19）个；池小于这个和加 5 时启动记一条 WARN，
-  # 所以调大 worker 数时一起调大。每个 nerve 进程另连一个不在池里的（后台任务听通知用），给 PostgreSQL 配 max_connections 时算上；
-  # 事务的期限只剩半秒还没做完时，也为它另连一个，问它是不是在等锁，问完即断
+  # 所以调大 worker 数时一起调大。给 PostgreSQL 配 max_connections 时，每个 nerve 进程按这个数加 2 算：
+  # 不在池里的一个给后台任务听通知用，一个在有事务的期限快到时才连，替所有这样的事务问它们是不是在等锁
   max_conns: 24
   # nerve serve 启动前是否自动执行迁移
   auto_migrate: true
