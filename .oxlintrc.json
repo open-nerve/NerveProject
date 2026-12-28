@@ -239,7 +239,6 @@
         "web/apps/web/core/store/issue/issue-write-confirm.ts",
         "web/apps/web/core/store/issue/issue-writes.ts",
         "web/apps/web/core/store/issue/workspace-draft/issue.store.ts",
-        "web/apps/web/core/store/issue/workspace/default-view-preferences.ts",
         "web/apps/web/scripts/filter-browser/main.tsx",
         "web/packages/editor/src/components/editors/lite-text/editor.tsx",
         "web/packages/editor/src/components/editors/still-content.tsx",
