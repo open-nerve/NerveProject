@@ -21,7 +21,6 @@ export const CodeBlockLowlight = CodeBlock.extend<CodeBlockLowlightOptions>({
       ...(this.parent?.() ?? {
         languageClassPrefix: "language-",
         exitOnTripleEnter: true,
-        exitOnArrowDown: true,
         HTMLAttributes: {},
       }),
       lowlight: {},
