@@ -1,7 +1,7 @@
 // The reading of tools/propel-source.mjs (M8 P7c spec §2.9, R7), split from it before fix round C changed ⑤ (the
 // whole-branch review's M4): a directory tree's files, a JSON file, what the package's source maps carry and the
 // sha256 README.md records for a file. Pure functions over bytes, but for the tree's files, read from the file
-// system; the tool keeps where things are (the package, the directory, HAND), the judgement, --write and --self-check.
+// system; the tool keeps where things are (the package, the directory, HAND), the judgement and --write.
 // Node's built-in modules only.
 import fs from "node:fs";
 import path from "node:path";

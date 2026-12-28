@@ -1,12 +1,10 @@
-// The samples of tools/deploy-docs.mjs (M8 P7b spec §2.4, §2.10, §2.12), kept apart from the tool as
-// tools/workflows-samples.mjs is. They are in-memory texts, not the repository's files: WORLD is a small README,
-// config.yaml, compose, Dockerfile, the two fixtures that run README's blocks, a Makefile and two release notes (v0.1.0
-// and the next), which the tool must judge clean; each sample is WORLD with edits and the problem it must give (the
-// start of one of the tool's lines after its "<file>:<line>: "), or null for none. An edit is [file, old, new], the old
-// text exactly once in that file (a moved anchor fails loudly). Each rule has samples that pass and that fail; D2's
-// include the six of spec §2.4, "in order" read as the drafter's probe L/probes/d2-first.mjs reads it: each command's
-// first occurrence; D5's and D6's include t10-mut-d5-volume, -d5-image, fxb-mut-d5-off (fix round B, the whole-branch
-// review's M4), t10-mut-d6-unrun and -d6-runner; D4's t12-mut-heading, -version, -relative and -unrun.
+// The samples of tools/deploy-docs.mjs (M8 P7b spec §2.4, §2.10, §2.12). WORLD is a small README, config.yaml, compose,
+// Dockerfile, the two fixtures that run README's blocks, a Makefile and two release notes (v0.1.0 and the next). A
+// sample's edits are [file, a part of it that is there once, what takes its place], and what it must give is the start
+// of one of the tool's lines after its "<file>:<line>: ". D2's "in order" is each command's first occurrence.
+import { judge } from "./deploy-docs.mjs";
+import { swapped, testSamples } from "./samples.mjs";
+
 const R = "README.md";
 const C = "server/configs/config.yaml";
 const K = "deploy/compose.yaml";
@@ -21,8 +19,14 @@ const N2 = "docs/release-notes/v0.2.0.md";
 const lines = (...rows) => rows.join("\n") + "\n";
 const after = (file, anchor, added) => [file, anchor, anchor + added];
 const swap = (file, a, b) => [file, `${a}\n${b}`, `${b}\n${a}`];
-const pass = (name, ...edits) => ({ name, edits, want: null });
-const fail = (name, want, ...edits) => ({ name, edits, want });
+const fail = (name, want, ...edits) => [
+  name,
+  (files) => {
+    for (const [file, part, by] of edits) files[file] = swapped(files[file], part, by);
+  },
+  want,
+];
+const pass = (name, ...edits) => fail(name, [], ...edits);
 
 // step 4's code block with the line after it, and lines the samples move or drop
 const UP = "   docker compose up -d --wait\n   ```\n5. 第一个账户：";
@@ -45,7 +49,7 @@ const TAG = "https://github.com/open-nerve/NerveProject/blob/v0.2.0/README.md";
 const image = (version) => `\${NERVE_IMAGE:-ghcr.io/open-nerve/nerve:${version}}`; // compose's default at version
 const SKIPPED = "- `systemd-unit`：systemd 单元的样例\n";
 
-export const WORLD = {
+const WORLD = {
   [R]: lines(
     "# Sample",
     "## 维护",
@@ -166,7 +170,7 @@ const GROUP_OF = (key, held) => `D1 ${key} holds ${held}: a group's name stands 
 const STARTS_ON =
   "D5 docker compose up -d --wait starts nerve, yet no line before it writes NERVE_WEBHOOK__DELIVERY_ENABLED";
 
-export const SAMPLES = [
+const SAMPLES = [
   // reading (exit 2 in the tool)
   fail("no install markers", "<!-- install:begin --> occurs 0 times, not once", [R, "<!-- install:begin -->\n", ""]),
   fail(
@@ -381,3 +385,12 @@ export const SAMPLES = [
     after(R, "### 升级\n", "<!-- unrun: upgrade-x -->\n```\nx\n```\n")
   ),
 ];
+
+testSamples({
+  world: WORLD,
+  judge: (files) => {
+    const { fatal, problems } = judge(new Map(Object.entries(files)));
+    return [...fatal, ...problems].map((problem) => problem.replace(/^[^:\s]+(?::\d+)?: /, ""));
+  },
+  samples: SAMPLES,
+});

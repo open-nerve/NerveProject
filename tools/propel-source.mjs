@@ -20,15 +20,14 @@
 // read. --write rewrites src/'s restored files and dist-unmapped/ from the package (HAND, LICENSE, package.json and
 // README.md are written by hand: README.md says how). Node's built-in modules only.
 // The reading (a directory tree's files, JSON, what the maps carry, README.md's sha256): tools/propel-source-read.mjs.
-// usage: node tools/propel-source.mjs [--self-check | --write]   (the repository; the samples of
-//        tools/propel-source-samples.mjs; make lint-web runs the first two)
+// usage: node tools/propel-source.mjs [--write]   (make lint-web runs it without --write)
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { jsonOf, mapsOf, readTree, recordedHash } from "./propel-source-read.mjs";
-import { SAMPLES, WORLD } from "./propel-source-samples.mjs";
+import { ROOT, failing } from "./repo.mjs";
 
-const ROOT = path.resolve(import.meta.dirname, "..");
+const fail = failing("propel-source");
 const PACKAGE = "web/packages/propel/node_modules/@makeplane/propel";
 const TPP = "third_party/makeplane-propel-0.3.0";
 const HAND = ["src/internal/variant-props.ts"];
@@ -56,7 +55,7 @@ function unmappedOf(pkg, restored, complete) {
 }
 
 // The judgement of files (a Map of "pkg/<path in the package>", "tpp/<path in TPP>" and "lock" to their bytes).
-function judge(files) {
+export function judge(files) {
   const fatal = [];
   const problems = [];
   const pkg = filesUnder(files, "pkg/");
@@ -164,8 +163,8 @@ function write(files) {
   const problems = [];
   const pkg = filesUnder(files, "pkg/");
   const { restored, complete } = mapsOf(pkg, fatal, problems);
-  if (fatal.length > 0) stop(fatal.join("\n"), 2);
-  if (problems.length > 0) stop(`writes nothing:\n${problems.join("\n")}`, 1);
+  if (fatal.length > 0) fail(fatal.join("\n"), 2);
+  if (problems.length > 0) fail(`writes nothing:\n${problems.join("\n")}`);
   const root = path.join(ROOT, TPP);
   const put = (file, bytes) => {
     fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
@@ -186,69 +185,26 @@ function write(files) {
   );
 }
 
-function stop(message, code) {
-  console.error(`propel-source: ${message}`);
-  process.exit(code);
-}
-
-// A sample's files: WORLD with its edits; an old text must occur exactly once.
-function edited(edits) {
-  const files = new Map(Object.entries(WORLD).map(([file, text]) => [file, Buffer.from(text)]));
-  for (const edit of edits) {
-    if (edit.drop) files.delete(edit.file);
-    else if (edit.old === undefined) files.set(edit.file, Buffer.from(edit.text));
-    else {
-      const text = files.get(edit.file)?.toString() ?? "";
-      const count = text.split(edit.old).length - 1;
-      if (count !== 1) throw new Error(`${edit.file}: ${JSON.stringify(edit.old)} occurs ${count} times, not once`);
-      files.set(edit.file, Buffer.from(text.replace(edit.old, () => edit.text)));
-    }
+function main() {
+  const args = process.argv.slice(2);
+  if (args.length > 1 || (args.length === 1 && args[0] !== "--write")) {
+    fail("usage: node tools/propel-source.mjs [--write]", 2);
   }
-  return files;
-}
-
-function misjudgedSamples() {
-  const wrong = [];
-  for (const { name, edits, want } of [{ name: "the samples' world", edits: [], want: null }, ...SAMPLES]) {
-    let found;
-    try {
-      const { fatal, problems } = judge(edited(edits));
-      found = [...fatal, ...problems];
-    } catch (error) {
-      wrong.push(`${name}: ${error.message}`);
-      continue;
-    }
-    if (want === null ? found.length > 0 : !found.some((problem) => problem.startsWith(want))) {
-      wrong.push(`${name}: want ${want === null ? "none" : `"${want}"`}, got ${found.join("; ") || "none"}`);
-    }
-  }
-  return wrong;
-}
-
-const args = process.argv.slice(2);
-if (args.length > 1 || (args.length === 1 && !["--self-check", "--write"].includes(args[0]))) {
-  stop("usage: node tools/propel-source.mjs [--self-check | --write]", 2);
-}
-if (args[0] === "--self-check") {
-  const wrong = misjudgedSamples();
-  if (wrong.length > 0) stop(`judges ${wrong.length} samples wrongly:\n${wrong.join("\n")}`, 1);
-  console.log(`propel-source: the samples' world and ${SAMPLES.length} samples judged as expected`);
-} else {
   let files;
   try {
     files = readRepository();
   } catch (error) {
-    stop(`cannot read: ${error.message}`, 2);
+    fail(`cannot read: ${error.message}`, 2);
   }
-  if (args[0] === "--write") write(files);
-  else {
-    const { fatal, problems, counts } = judge(files);
-    if (fatal.length > 0) stop(`cannot read:\n${fatal.join("\n")}`, 2);
-    if (problems.length > 0) stop(`${problems.length} problems in ${TPP}/:\n${problems.join("\n")}`, 1);
-    console.log(
-      `propel-source: ok (${counts.name} ${counts.version}: ${counts.restored} restored from source maps,` +
-        ` ${HAND.length} hand-written, ${counts.unmapped.length} without a source map in ${UNMAPPED};` +
-        ` ${counts.tpp.size} files in ${TPP}/)`
-    );
-  }
+  if (args.length === 1) return write(files);
+  const { fatal, problems, counts } = judge(files);
+  if (fatal.length > 0) fail(`cannot read:\n${fatal.join("\n")}`, 2);
+  if (problems.length > 0) fail(`${problems.length} problems in ${TPP}/:\n${problems.join("\n")}`);
+  console.log(
+    `propel-source: ok (${counts.name} ${counts.version}: ${counts.restored} restored from source maps,` +
+      ` ${HAND.length} hand-written, ${counts.unmapped.length} without a source map in ${UNMAPPED};` +
+      ` ${counts.tpp.size} files in ${TPP}/)`
+  );
 }
+
+if (import.meta.main) main();

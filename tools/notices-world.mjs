@@ -3,8 +3,7 @@
 // RapiDoc's two bundled lists, and three of one license whose web.covers says what covers it: only NOTICE at the root,
 // license files only deeper, a root license with another deeper — M8 P7c spec §2.4 item 1), one by hand and the build
 // inputs, with absolute paths as a runner and a Mac give them, and the file system port tools/notices-read.mjs reads it
-// through. tools/notices-samples.mjs changes it one way at a time; the two were one file until the whole-branch
-// review's world cases (I3) took it past 400 lines.
+// through. tools/notices.test.mjs changes it one way at a time.
 import crypto from "node:crypto";
 
 export const sha = (text) => crypto.createHash("sha256").update(text).digest("hex");

@@ -1,28 +1,34 @@
-// The third-party notices' samples (M8 P7a spec §2.6), checked before anything else and kept apart from the tool
-// (as tools/parity-samples.mjs): the SPDX judgment (ten), the license file names (four: the controller's ruling ③
-// after T2, a docs page such as website/docs/license.mdx is none), the module cache's escaping (two), and the small
-// world of tools/notices-world.mjs read and judged clean, then changed one way at a time: the registry's ten and
-// go version -m's two (spec §2.6), the RapiDoc flow build left unregistered (ruling ①), a license id no printed text
-// covers (victory-vendor's MIT half, a header-only Apache-2.0 without its pointer) and a "covers" naming a file not
-// printed (the controller's ruling after T6, spec §2.6 item 5); and, after the whole-branch review (I3), a license
-// outside the table at each of the five places judge() applies it (a web package, a Go module, the standard library, a
-// package a bundled file lists, the entry by hand) and each other check of what was read that no sample held (a file
-// registered but not found, a module without license files, the two stale web entries, pnpm's name and version against
-// the package's own, go list and go version -m against each other, the standard texts, fallback texts and covers); and,
-// after P7a's limited re-review (R4; M8 P7c spec §2.3), the five places no sample reached: the cover() of the entry by
-// hand and of the standard library, go version -m without GOOS, a standard text not in tools/notices-texts/ and a
-// "fallback" in covers for a package without a fallback; and the four gaps of M8 P7c spec §2.4: one id covered by files
-// not (only) at the root, the <copyright> placeholder, the registry's shape (registryProblems) and the build inputs.
-// Its output holds no absolute path, the full Apache-2.0 text once, for the two modules that point to it (ruling ②),
-// and each fallback's copyright line once.
-import { APACHE, CACHE, GOROOT, PROGRAM, REPO, TEXT, WORKSPACE, WORLD, at, manifest, sha } from "./notices-world.mjs";
+// The samples of tools/notices.mjs (M8 P7a spec §2.6, M8 P7c spec §2.3, §2.4): the judgment of SPDX expressions, the
+// names of license files, the module cache's escaping, and the small world of tools/notices-world.mjs, read and judged
+// clean, then changed one way at a time; what the rules say of the registry's shape; and what is written of that world.
+import assert from "node:assert/strict";
+import test from "node:test";
+import { judge } from "./notices-judge.mjs";
+import { readAll } from "./notices-read.mjs";
+import { disallowed, escapeModulePath, isLicenseName } from "./notices-spdx.mjs";
+import {
+  APACHE,
+  CACHE,
+  GOROOT,
+  PROGRAM,
+  REPO,
+  TEXT,
+  WORKSPACE,
+  WORLD,
+  at,
+  manifest,
+  memoryFs,
+  sha,
+} from "./notices-world.mjs";
+import { registryProblems, render } from "./notices.mjs";
+import { testSamples } from "./samples.mjs";
 
 const PAD = at("left-pad", "1.3.0");
 const TYPOGRAPHY = at("@tailwindcss/typography", "0.5.19");
 // a license outside WORLD.registry.allowed, and the problem judge() names for it (spec §2.6 item 5)
 const OUT = "GPL-3.0-only";
 const notAllowed = (who) => `${who}: "${OUT}" is not allowed (${OUT} not in the table)`;
-export const SAMPLES = {
+const SAMPLES = {
   // [expression, allowed by WORLD.registry.allowed]
   spdx: [
     ["MIT", true],
@@ -48,7 +54,6 @@ export const SAMPLES = {
     ["github.com/BurntSushi/toml", "github.com/!burnt!sushi/toml"],
     ["github.com/a!b/c", null],
   ],
-  world: WORLD,
   // [what, the change, the problems it makes]
   cases: [
     [
@@ -354,3 +359,28 @@ export const SAMPLES = {
     ],
   },
 };
+
+for (const [expression, allowed] of SAMPLES.spdx)
+  test(`the license "${expression}" is ${allowed ? "" : "not "}allowed`, () =>
+    assert.equal(disallowed(expression, WORLD.registry.allowed) === null, allowed));
+for (const [name, isLicense] of SAMPLES.names)
+  test(`${name} is ${isLicense ? "" : "not "}a license file`, () => assert.equal(isLicenseName(name), isLicense));
+for (const [module, escaped] of SAMPLES.escape)
+  test(`${module} in the module cache`, () => assert.equal(escapeModulePath(module), escaped));
+
+const readWorld = (world) =>
+  readAll({ ...world, bundled: world.registry.web.bundled }, memoryFs(world.files, world.links));
+const textsOf = (world) => new Map(Object.entries(world.texts));
+testSamples({
+  world: WORLD,
+  judge: (world) => judge(readWorld(world), world.registry, textsOf(world)),
+  samples: SAMPLES.cases,
+});
+testSamples({ world: WORLD, judge: (world) => registryProblems(world.registry), samples: SAMPLES.registry });
+
+test("the notices written of the world", () => {
+  const read = readWorld(WORLD);
+  const output = read.programs.map((program) => render(program, read, WORLD.registry, textsOf(WORLD))).join("");
+  for (const text of SAMPLES.output.absent) assert.ok(!output.includes(text), `the output holds ${text}`);
+  for (const [text, times] of SAMPLES.output.counts) assert.equal(output.split(text).length - 1, times, text);
+});

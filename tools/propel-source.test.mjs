@@ -1,17 +1,10 @@
-// The samples of tools/propel-source.mjs (M8 P7c spec §2.9, re-123 I1, re-124 m5), kept apart from the tool as
-// tools/deploy-docs-samples.mjs is. They are in-memory files, not the repository's: WORLD is a small installed package
+// The samples of tools/propel-source.mjs (M8 P7c spec §2.9, re-123 I1, re-124 m5). WORLD is a small installed package
 // ("pkg/": package.json, LICENSE and dist/ with a mapped module, two maps sharing a source, an entry module and its
 // types without a map, a .d.ts re-export without a .js, the hand-written file's declaration and two Tailwind source
-// CSS files), the third_party directory restored from it ("tpp/") and the lock file's entry ("lock"), which the tool
-// must judge clean. Each sample is WORLD with edits and the problem it must give (the start of one of the tool's
-// lines), or null for none. An edit is change(file, old, new) with the old text exactly once in that file (a moved
-// anchor fails loudly), put(file, text) for a new file, or drop(file). Spec §2.9's eleven are here, with one failing
-// sample for each other clause (④, the integrity, two maps that differ, a source outside src/, a root entry missing)
-// and one more that passes. Fix round C (the whole-branch review's M4: ⑤ collects by default) adds seven that fail
-// (a .mjs, a font and a JSON file without a map, a .js whose map lacks a source's content or names none, a source no
-// map carries: the review's two shapes; a source that is not a string) and one that passes (a .mjs, its map complete).
-// Fix round E (the limited re-review's O4) adds one: a .map whose file is not in dist/ is a file like any other.
+// CSS files), the third_party directory restored from it ("tpp/") and the lock file's entry ("lock").
 import crypto from "node:crypto";
+import { judge } from "./propel-source.mjs";
+import { swapped, testSamples } from "./samples.mjs";
 
 const map = (file, sources, contents) => JSON.stringify({ version: 3, file, sources, sourcesContent: contents });
 const sha256 = (text) => crypto.createHash("sha256").update(text).digest("hex");
@@ -32,7 +25,7 @@ const BUTTON_MAP = map(
   [BUTTON, CN]
 );
 
-export const WORLD = {
+const WORLD = {
   "pkg/package.json": PACKAGE,
   "pkg/LICENSE": LICENSE,
   "pkg/dist/components/button/button.js": 'import { cn } from "../../internal/cn.js";\n',
@@ -76,13 +69,13 @@ export const WORLD = {
   "tpp/dist-unmapped/styles/variables.css": VARIABLES_CSS,
 };
 
-const change = (file, old, text) => ({ file, old, text });
-const put = (file, text) => ({ file, text });
-const drop = (file) => ({ file, drop: true });
-const pass = (name, ...edits) => ({ name, edits, want: null });
-const fail = (name, want, ...edits) => ({ name, edits, want });
+const change = (file, part, by) => (files) => (files[file] = swapped(files[file], part, by));
+const put = (file, text) => (files) => (files[file] = text);
+const drop = (file) => (files) => delete files[file];
+const fail = (name, want, ...changes) => [name, (files) => changes.forEach((edit) => edit(files)), want];
+const pass = (name, ...changes) => fail(name, [], ...changes);
 
-export const SAMPLES = [
+const SAMPLES = [
   // ①: name and version, LICENSE and package.json byte for byte, the lock file's integrity in README.md
   fail(
     "the package moves to 0.3.1 while the directory stays 0.3.0",
@@ -228,3 +221,12 @@ export const SAMPLES = [
     put("tpp/src/internal/size.ts", "export const size = 1;\n")
   ),
 ];
+
+testSamples({
+  world: WORLD,
+  judge: (files) => {
+    const { fatal, problems } = judge(new Map(Object.entries(files).map(([file, text]) => [file, Buffer.from(text)])));
+    return [...fatal, ...problems];
+  },
+  samples: SAMPLES,
+});

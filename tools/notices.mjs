@@ -13,19 +13,17 @@
 // of packages, with the packages each lists; an entry "from" a workspace's devDependencies is resolved there) and
 // "web.inputs" (packages the build copies in, each printed as a production dependency or by hand; M8 P7c spec §2.4).
 // Prints no absolute path.
-// Node's built-in modules only (spec R5). The samples (tools/notices-samples.mjs) are judged first.
+// Node's built-in modules only (spec R5).
 // usage: node tools/notices.mjs <program>=<output> [<program>=<output> …]   (make dist, from anywhere)
-//        node tools/notices.mjs --self-check                                (the samples only)
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { judge } from "./notices-judge.mjs";
 import { readAll, readVersionM } from "./notices-read.mjs";
-import { SAMPLES } from "./notices-samples.mjs";
-import { disallowed, escapeModulePath, fallbackIds, fallbackKey, isLicenseName } from "./notices-spdx.mjs";
-import { memoryFs } from "./notices-world.mjs";
+import { fallbackIds, fallbackKey } from "./notices-spdx.mjs";
+import { ROOT, failing } from "./repo.mjs";
 
-const ROOT = path.resolve(import.meta.dirname, "..");
+const fail = failing("notices");
 const REGISTRY = "tools/notices.json";
 const TEXTS = "tools/notices-texts";
 const LIST_FORMAT = "{{.Dir}}\t{{with .Module}}{{.Path}}{{end}}";
@@ -33,11 +31,6 @@ const KEYS = {
   go: ["license", "files", "texts", "covers"],
   bundled: ["host", "file", "sha256", "packages", "source", "from"],
 };
-
-function fail(message, code) {
-  console.error(`notices: ${message}`);
-  process.exit(code);
-}
 
 const RULE = "=".repeat(78);
 const heading = (title) => [RULE, title, RULE, ""];
@@ -57,7 +50,7 @@ const INTRO = [
 ];
 
 // One program's notices (spec §2.6 item 6): plain text, by name and version, no absolute path.
-function render(program, read, registry, texts) {
+export function render(program, read, registry, texts) {
   const lines = [`THIRD-PARTY NOTICES for nerve (${program.platform})`, "", ...INTRO, ""];
   lines.push(
     ...heading("1. The Go standard library"),
@@ -116,68 +109,13 @@ function render(program, read, registry, texts) {
   return `${lines.join("\n").trimEnd()}\n`;
 }
 
-const textsOf = (object) => new Map(Object.entries(object));
-
-// The samples (tools/notices-samples.mjs) against the functions that judge the real tree, and the clean world's output.
-function misjudgedSamples() {
-  const wrong = [];
-  const { world } = SAMPLES;
-  for (const [expression, ok] of SAMPLES.spdx) {
-    if ((disallowed(expression, world.registry.allowed) === null) !== ok) {
-      wrong.push(`the license ${JSON.stringify(expression)} should ${ok ? "" : "not "}be allowed`);
-    }
-  }
-  for (const [name, ok] of SAMPLES.names) {
-    if (isLicenseName(name) !== ok) wrong.push(`${name} should ${ok ? "" : "not "}be a license file name`);
-  }
-  for (const [text, want] of SAMPLES.escape) {
-    const got = escapeModulePath(text);
-    if (got !== want) wrong.push(`${text} escapes to ${got}, not ${want}`);
-  }
-  const readWorld = (w) => readAll({ ...w, bundled: w.registry.web.bundled }, memoryFs(w.files, w.links));
-  const judged = (w) => judge(readWorld(w), w.registry, textsOf(w.texts));
-  const shaped = (w) => registryProblems(w.registry);
-  for (const [problemsOf, samples] of [
-    [judged, [["the clean world", () => {}, []], ...SAMPLES.cases]],
-    [shaped, [["the clean registry", () => {}, []], ...SAMPLES.registry]],
-  ]) {
-    for (const [name, change, want] of samples) {
-      const changed = structuredClone(world);
-      change(changed);
-      try {
-        const got = problemsOf(changed).toSorted();
-        if (got.join("\n") !== want.toSorted().join("\n")) {
-          wrong.push(
-            `${name}: got\n  ${got.join("\n  ") || "no problem"}\nwant\n  ${want.join("\n  ") || "no problem"}`
-          );
-        }
-      } catch (error) {
-        wrong.push(`${name}: ${error.message}`);
-      }
-    }
-  }
-  try {
-    const read = readWorld(world);
-    const out = read.programs.map((program) => render(program, read, world.registry, textsOf(world.texts))).join("");
-    for (const text of SAMPLES.output.absent) if (out.includes(text)) wrong.push(`the output holds ${text}`);
-    for (const [text, times] of SAMPLES.output.counts) {
-      const got = out.split(text).length - 1;
-      if (got !== times) wrong.push(`the output holds ${JSON.stringify(text)} ${got} times, not ${times}`);
-    }
-  } catch (error) {
-    wrong.push(`the output: ${error.message}`);
-  }
-  return wrong;
-}
-
 const object = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 const said = (value) => typeof value === "string" && value.trim() !== "";
 // "covers": license id → a non-empty list of printed files or "fallback"
 const listsOfNames = (value) =>
   object(value) && Object.values(value).every((names) => Array.isArray(names) && names.length > 0 && names.every(said));
-// The registry's shape, each part that is not as judge() reads it named (split out of loadRegistry for the samples,
-// M8 P7c spec §2.4 item 3).
-function registryProblems(registry) {
+// The registry's shape, each part that is not as judge() reads it named (M8 P7c spec §2.4 item 3).
+export function registryProblems(registry) {
   const wrong = [];
   if (!object(registry.allowed) || !Object.values(registry.allowed).every(said)) wrong.push("allowed: id → why");
   if (!object(registry.std) || !object(registry.std.files)) wrong.push("std: license and files");
@@ -256,68 +194,63 @@ function run(command, args, cwd, env = {}) {
   }
 }
 
-const wrong = misjudgedSamples();
-if (wrong.length > 0) fail(`judges its samples wrongly:\n${wrong.join("\n")}`, 1);
-const args = process.argv.slice(2);
-const count =
-  SAMPLES.spdx.length +
-  SAMPLES.names.length +
-  SAMPLES.escape.length +
-  SAMPLES.cases.length +
-  SAMPLES.registry.length +
-  3;
-if (args.length === 1 && args[0] === "--self-check") {
-  console.log(`notices: ${count} samples judged as expected`);
-  process.exit(0);
-}
-const pairs = args.map((arg) => {
-  const split = arg.indexOf("=");
-  return split > 0 && split < arg.length - 1 ? [arg.slice(0, split), arg.slice(split + 1)] : null;
-});
-if (pairs.length === 0 || pairs.includes(null)) {
-  fail("usage: node tools/notices.mjs <program>=<output> [<program>=<output> …] | --self-check", 2);
+function main() {
+  const args = process.argv.slice(2);
+  const pairs = args.map((arg) => {
+    const split = arg.indexOf("=");
+    return split > 0 && split < arg.length - 1 ? [arg.slice(0, split), arg.slice(split + 1)] : null;
+  });
+  if (pairs.length === 0 || pairs.includes(null)) {
+    fail("usage: node tools/notices.mjs <program>=<output> [<program>=<output> …]", 2);
+  }
+
+  const registry = loadRegistry();
+  const texts = new Map(
+    fs
+      .readdirSync(path.join(ROOT, TEXTS))
+      .filter((name) => name.endsWith(".txt"))
+      .map((name) => [name.slice(0, -4), fs.readFileSync(path.join(ROOT, TEXTS, name), "utf8")])
+  );
+  const server = path.join(ROOT, "server");
+  const [goversion, goroot, modcache] = run("go", ["env", "GOVERSION", "GOROOT", "GOMODCACHE"], server)
+    .trim()
+    .split("\n");
+  const programs = pairs.map(([program]) => {
+    const versionM = run("go", ["version", "-m", path.resolve(program)], server);
+    const { settings } = readVersionM(versionM, goversion, program);
+    const env = Object.fromEntries(
+      ["GOOS", "GOARCH", "CGO_ENABLED"].filter((k) => settings.has(k)).map((k) => [k, settings.get(k)])
+    );
+    return {
+      name: program,
+      versionM,
+      list: run("go", ["list", "-deps", "-f", LIST_FORMAT, "./cmd/nerve"], server, env),
+    };
+  });
+  const pnpm = JSON.parse(run("pnpm", ["licenses", "list", "--prod", "--json", "--filter", "web..."], ROOT));
+  let read;
+  try {
+    read = readAll({ goversion, goroot, modcache, repo: ROOT, programs, pnpm, bundled: registry.web.bundled }, disk);
+  } catch (error) {
+    fail(`cannot read the license files: ${error.message}`, 2);
+  }
+  const problems = judge(read, registry, texts);
+  if (problems.length > 0) fail(`${problems.length} problems:\n${problems.join("\n")}`);
+
+  const fallbacks = read.web.packages.filter((p) => fallbackIds(p, registry.web.covers).length > 0).length;
+  const bundled = registry.web.bundled.filter((e) => e.from === undefined);
+  for (const [n, [, output]] of pairs.entries()) {
+    const program = read.programs[n];
+    fs.mkdirSync(path.dirname(path.resolve(output)), { recursive: true });
+    fs.writeFileSync(path.resolve(output), render(program, read, registry, texts));
+    const files = [...program.modules.values()].reduce((sum, m) => sum + m.files.length, 0);
+    console.log(
+      `notices: ${output} (${program.platform}): the Go standard library ${read.std.version}; ${program.modules.size} ` +
+        `Go modules (${files} license files); ${read.web.packages.length} web packages (${fallbacks} with a fallback text); ` +
+        `${bundled.length} bundled license files (${bundled.reduce((sum, e) => sum + e.packages.length, 0)} packages) ` +
+        `and ${read.web.hand.length} by hand`
+    );
+  }
 }
 
-const registry = loadRegistry();
-const texts = new Map(
-  fs
-    .readdirSync(path.join(ROOT, TEXTS))
-    .filter((name) => name.endsWith(".txt"))
-    .map((name) => [name.slice(0, -4), fs.readFileSync(path.join(ROOT, TEXTS, name), "utf8")])
-);
-const server = path.join(ROOT, "server");
-const [goversion, goroot, modcache] = run("go", ["env", "GOVERSION", "GOROOT", "GOMODCACHE"], server)
-  .trim()
-  .split("\n");
-const programs = pairs.map(([program]) => {
-  const versionM = run("go", ["version", "-m", path.resolve(program)], server);
-  const { settings } = readVersionM(versionM, goversion, program);
-  const env = Object.fromEntries(
-    ["GOOS", "GOARCH", "CGO_ENABLED"].filter((k) => settings.has(k)).map((k) => [k, settings.get(k)])
-  );
-  return { name: program, versionM, list: run("go", ["list", "-deps", "-f", LIST_FORMAT, "./cmd/nerve"], server, env) };
-});
-const pnpm = JSON.parse(run("pnpm", ["licenses", "list", "--prod", "--json", "--filter", "web..."], ROOT));
-let read;
-try {
-  read = readAll({ goversion, goroot, modcache, repo: ROOT, programs, pnpm, bundled: registry.web.bundled }, disk);
-} catch (error) {
-  fail(`cannot read the license files: ${error.message}`, 2);
-}
-const problems = judge(read, registry, texts);
-if (problems.length > 0) fail(`${problems.length} problems:\n${problems.join("\n")}`, 1);
-
-const fallbacks = read.web.packages.filter((p) => fallbackIds(p, registry.web.covers).length > 0).length;
-const bundled = registry.web.bundled.filter((e) => e.from === undefined);
-for (const [n, [, output]] of pairs.entries()) {
-  const program = read.programs[n];
-  fs.mkdirSync(path.dirname(path.resolve(output)), { recursive: true });
-  fs.writeFileSync(path.resolve(output), render(program, read, registry, texts));
-  const files = [...program.modules.values()].reduce((sum, m) => sum + m.files.length, 0);
-  console.log(
-    `notices: ${output} (${program.platform}): the Go standard library ${read.std.version}; ${program.modules.size} ` +
-      `Go modules (${files} license files); ${read.web.packages.length} web packages (${fallbacks} with a fallback text); ` +
-      `${bundled.length} bundled license files (${bundled.reduce((sum, e) => sum + e.packages.length, 0)} packages) ` +
-      `and ${read.web.hand.length} by hand`
-  );
-}
+if (import.meta.main) main();

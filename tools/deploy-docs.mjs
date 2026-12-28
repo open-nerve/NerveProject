@@ -15,10 +15,10 @@
 //   markers RUNNERS names, or right after <!-- unrun: <name> --> (no test runs it; the release notes name it, D4);
 //   unrun names are distinct; each runner's code (comments left out) names its marker, as a string or <!-- <name>:.
 // Exit 2 on a file it cannot read, a marker missing, twice or out of order, a code block left open; exit 1 on a rule.
-// usage: node tools/deploy-docs.mjs [--self-check]   (the repository's files, or the samples; make lint-web runs both)
+// usage: node tools/deploy-docs.mjs   (make lint-web)
 import { d4, notesOf, notesPaths } from "./deploy-docs-notes.mjs";
 import { DOCKERFILE, README, SERVICE, at, composeBackupOf, isMap, read, readRepository } from "./deploy-docs-read.mjs";
-import { SAMPLES, WORLD } from "./deploy-docs-samples.mjs";
+import { failing } from "./repo.mjs";
 
 const CREATE = `${SERVICE} users create --email`;
 const GROUP = ["per_minute", "burst"];
@@ -232,7 +232,7 @@ function d6({ blocks, outline, sources }) {
   return { problems, count: `who runs: ${RUNNERS.length} runners, ${names.size} unrun code blocks` };
 }
 
-function judge(files) {
+export function judge(files) {
   const { fatal, world } = read(files, RUNNER_FILES);
   const notes = notesOf(files, fatal);
   if (fatal.length > 0) return { fatal, problems: [], counts: null };
@@ -240,61 +240,18 @@ function judge(files) {
   return { fatal, problems: results.flatMap((r) => r.problems), counts: results.map((r) => r.count).join("; ") };
 }
 
-// A sample's files: WORLD with its edits; an old text must occur exactly once.
-function edited(edits) {
-  const files = new Map(Object.entries(WORLD));
-  for (const [file, old, text] of edits) {
-    const count = (files.get(file) ?? "").split(old).length - 1;
-    if (count !== 1) throw new Error(`${file}: ${JSON.stringify(old.slice(0, 70))} occurs ${count} times, not once`);
-    files.set(
-      file,
-      files.get(file).replace(old, () => text)
-    );
-  }
-  return files;
-}
-
-function misjudgedSamples() {
-  const wrong = [];
-  for (const { name, edits, want } of [{ name: "the samples' world", edits: [], want: null }, ...SAMPLES]) {
-    let found;
-    try {
-      const { fatal, problems } = judge(edited(edits));
-      // a problem as a sample names it: after its "<file>:<line>: "
-      found = [...fatal, ...problems].map((problem) => problem.replace(/^[^:\s]+(?::\d+)?: /, ""));
-    } catch (error) {
-      wrong.push(`${name}: ${error.message}`);
-      continue;
-    }
-    if (want === null ? found.length > 0 : !found.some((problem) => problem.startsWith(want))) {
-      wrong.push(`${name}: want ${want === null ? "none" : `"${want}"`}, got ${found.join("; ") || "none"}`);
-    }
-  }
-  return wrong;
-}
-
-function stop(message, code) {
-  console.error(`deploy-docs: ${message}`);
-  process.exit(code);
-}
-
-const args = process.argv.slice(2);
-if (args.length > 1 || (args.length === 1 && args[0] !== "--self-check")) {
-  stop("usage: node tools/deploy-docs.mjs [--self-check]", 2);
-}
-if (args[0] === "--self-check") {
-  const wrong = misjudgedSamples();
-  if (wrong.length > 0) stop(`judges ${wrong.length} samples wrongly:\n${wrong.join("\n")}`, 1);
-  console.log(`deploy-docs: the samples' world and ${SAMPLES.length} samples judged as expected`);
-} else {
+function main() {
+  const fail = failing("deploy-docs");
   let files;
   try {
     files = readRepository([...RUNNER_FILES, ...notesPaths()]);
   } catch (error) {
-    stop(`cannot read: ${error.message}`, 2);
+    fail(`cannot read: ${error.message}`, 2);
   }
   const { fatal, problems, counts } = judge(files);
-  if (fatal.length > 0) stop(fatal.join("\n"), 2);
-  if (problems.length > 0) stop(problems.join("\n"), 1);
+  if (fatal.length > 0) fail(fatal.join("\n"), 2);
+  if (problems.length > 0) fail(problems.join("\n"));
   console.log(`deploy-docs: ok (${counts})`);
 }
+
+if (import.meta.main) main();

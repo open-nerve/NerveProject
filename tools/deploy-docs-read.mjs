@@ -11,8 +11,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { parseDocument } from "yaml";
+import { ROOT } from "./repo.mjs";
 
-export const ROOT = path.resolve(import.meta.dirname, "..");
 export const README = "README.md";
 const CONFIG = "server/configs/config.yaml";
 export const COMPOSE = "deploy/compose.yaml";

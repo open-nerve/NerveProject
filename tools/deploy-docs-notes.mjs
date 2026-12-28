@@ -10,7 +10,8 @@
 // Code blocks are not read, nor code spans for links. Fatal (exit 2 in the tool): VERSION ?= not once, or no version.
 import fs from "node:fs";
 import path from "node:path";
-import { COMPOSE, README, ROOT, SERVICE, at, outlineOf } from "./deploy-docs-read.mjs";
+import { COMPOSE, README, SERVICE, at, outlineOf } from "./deploy-docs-read.mjs";
+import { ROOT } from "./repo.mjs";
 
 const MAKEFILE = "Makefile";
 const NOTES = "docs/release-notes";

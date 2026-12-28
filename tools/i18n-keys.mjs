@@ -11,12 +11,13 @@
 // - a template's start before its first ${…} (`greeting.${period}`): a prefix with keys under it.
 // A key built otherwise (t(variable), a template that starts with ${…}) is not seen. The sources: web/apps/web's app
 // and core, the constants, editor, propel and types packages; tests and their fakes aside. The keys are en's: check:sync
-// keeps zh-CN's the same. Like the keyword guard, the tool first checks its reading against its own samples (SAMPLES).
+// keeps zh-CN's the same.
 // usage: node tools/i18n-keys.mjs   (from anywhere)
 import fs from "node:fs";
 import path from "node:path";
+import { ROOT, failing } from "./repo.mjs";
 
-const ROOT = path.resolve(import.meta.dirname, "..");
+const fail = failing("i18n-keys");
 const LOCALE = "web/packages/i18n/src/locales/en";
 const CONTRACT = "api/dist/openapi.yaml";
 const STORAGE_CONTRACT = "api/storage-local.json";
@@ -30,41 +31,8 @@ const SOURCES = [
   "web/packages/types/src",
 ];
 
-// A small locale and contract, texts that read a key the locale does not define (hit) and texts that do not (miss):
-// each way of reading has a sample that fails once the tool reads it otherwise.
-const SAMPLES = {
-  locale: { common: { save: "Save", toast: { done: "Done", failed: "Failed" } } },
-  codes: ["common.not_found"],
-  hit: [
-    't("common.saved")',
-    't("common.toast")',
-    '<Translated i18nKey="common.toast" />',
-    'i18n_title: "common.toast"',
-    'const KEY = "common.toast.gone";',
-    "t(`common.toasts.${kind}`)",
-    't("common.toastDone")',
-    'const KEY = "common.toast.to-do";',
-    'i18n_name: "Save"',
-    'translate("common.toast")',
-  ],
-  miss: [
-    't("common.save")',
-    'translate("common.save", { lng })',
-    '<Translated i18nKey="common.toast.done" />',
-    'i18n_title: "common.toast.failed"',
-    'const GROUP = "common.toast";',
-    "t(`common.toast.${kind}`)",
-    '  "common.not_found": "errors.unknown",',
-  ],
-};
-
-function fail(message) {
-  console.error(`i18n-keys: ${message}`);
-  process.exit(1);
-}
-
 /** A locale's keys (dotted), the prefixes with keys under them, and the patterns of its reads. */
-function vocabulary(namespaces) {
+export function vocabulary(namespaces) {
   const keys = new Set();
   const flatten = (node, prefix) => {
     if (node !== null && typeof node === "object" && !Array.isArray(node)) {
@@ -98,7 +66,7 @@ function vocabulary(namespaces) {
  * The keys (and template prefixes) a text reads, and those of them the vocabulary does not define. names are nerve's
  * own, which are no keys: its problem codes and its actions.
  */
-function reads(text, vocab, names) {
+export function reads(text, vocab, names) {
   const read = new Set();
   const missing = new Set();
   const take = (pattern, defined, skipped = () => false) => {
@@ -137,49 +105,45 @@ function problemCodes(lines) {
   return codes;
 }
 
-const sampleVocab = vocabulary([SAMPLES.locale]);
-const sampleCodes = new Set(SAMPLES.codes);
-const wrong = [
-  ...SAMPLES.hit.filter((text) => reads(text, sampleVocab, sampleCodes).missing.size === 0).map((t) => `hit ${t}`),
-  ...SAMPLES.miss.filter((text) => reads(text, sampleVocab, sampleCodes).missing.size > 0).map((t) => `miss ${t}`),
-];
-if (wrong.length > 0) fail(`its reading fails its own samples:\n${wrong.join("\n")}`);
-
-const vocab = vocabulary(
-  fs
-    .readdirSync(path.join(ROOT, LOCALE))
-    .filter((name) => name.endsWith(".json"))
-    .map((name) => JSON.parse(fs.readFileSync(path.join(ROOT, LOCALE, name), "utf8")))
-);
-const codes = problemCodes(fs.readFileSync(path.join(ROOT, CONTRACT), "utf8").split("\n"));
-if (codes.size === 0) fail(`read no x-problem-codes from ${CONTRACT}`);
-const storageCodes = JSON.parse(fs.readFileSync(path.join(ROOT, STORAGE_CONTRACT), "utf8"))["x-problem-codes"];
-if (
-  !Array.isArray(storageCodes) ||
-  storageCodes.length === 0 ||
-  storageCodes.some((code) => typeof code !== "string")
-) {
-  fail(`invalid x-problem-codes in ${STORAGE_CONTRACT}`);
-}
-const actions = [...fs.readFileSync(path.join(ROOT, RULES), "utf8").matchAll(/^\t"([\w.]+)":\s*\{Level:/gm)];
-if (actions.length === 0) fail(`read no actions from ${RULES}`);
-const names = new Set([...codes, ...storageCodes, ...actions.map(([, action]) => action)]);
-
-const read = new Set();
-const undefinedKeys = [];
-for (const source of SOURCES) {
-  for (const name of fs.readdirSync(path.join(ROOT, source), { recursive: true })) {
-    const base = path.basename(name);
-    if (!/\.tsx?$/.test(base) || base.includes(".test.") || base.startsWith("fake-")) continue;
-    const file = path.join(source, name);
-    const found = reads(fs.readFileSync(path.join(ROOT, file), "utf8"), vocab, names);
-    for (const key of found.read) read.add(key);
-    for (const key of found.missing) undefinedKeys.push(`${file}: ${key}`);
+function main() {
+  const vocab = vocabulary(
+    fs
+      .readdirSync(path.join(ROOT, LOCALE))
+      .filter((name) => name.endsWith(".json"))
+      .map((name) => JSON.parse(fs.readFileSync(path.join(ROOT, LOCALE, name), "utf8")))
+  );
+  const codes = problemCodes(fs.readFileSync(path.join(ROOT, CONTRACT), "utf8").split("\n"));
+  if (codes.size === 0) fail(`read no x-problem-codes from ${CONTRACT}`);
+  const storageCodes = JSON.parse(fs.readFileSync(path.join(ROOT, STORAGE_CONTRACT), "utf8"))["x-problem-codes"];
+  if (
+    !Array.isArray(storageCodes) ||
+    storageCodes.length === 0 ||
+    storageCodes.some((code) => typeof code !== "string")
+  ) {
+    fail(`invalid x-problem-codes in ${STORAGE_CONTRACT}`);
   }
+  const actions = [...fs.readFileSync(path.join(ROOT, RULES), "utf8").matchAll(/^\t"([\w.]+)":\s*\{Level:/gm)];
+  if (actions.length === 0) fail(`read no actions from ${RULES}`);
+  const names = new Set([...codes, ...storageCodes, ...actions.map(([, action]) => action)]);
+
+  const read = new Set();
+  const undefinedKeys = [];
+  for (const source of SOURCES) {
+    for (const name of fs.readdirSync(path.join(ROOT, source), { recursive: true })) {
+      const base = path.basename(name);
+      if (!/\.tsx?$/.test(base) || base.includes(".test.") || base.startsWith("fake-")) continue;
+      const file = path.join(source, name);
+      const found = reads(fs.readFileSync(path.join(ROOT, file), "utf8"), vocab, names);
+      for (const key of found.read) read.add(key);
+      for (const key of found.missing) undefinedKeys.push(`${file}: ${key}`);
+    }
+  }
+
+  if (undefinedKeys.length > 0) {
+    console.error(undefinedKeys.toSorted().join("\n"));
+    fail(`${undefinedKeys.length} keys read that ${LOCALE} does not define: define them, or read others.`);
+  }
+  console.log(`i18n-keys: ${read.size} keys read, each defined in ${LOCALE}.`);
 }
 
-if (undefinedKeys.length > 0) {
-  console.error(undefinedKeys.toSorted().join("\n"));
-  fail(`${undefinedKeys.length} keys read that ${LOCALE} does not define: define them, or read others.`);
-}
-console.log(`i18n-keys: ${read.size} keys read, each defined in ${LOCALE}.`);
+if (import.meta.main) main();

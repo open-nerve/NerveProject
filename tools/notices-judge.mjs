@@ -1,6 +1,6 @@
 // The third-party notices' judging (M8 P7a spec §2.6; split out of tools/notices-read.mjs, M8 P7c spec §2.3): what
 // tools/notices-read.mjs read, against the registry tools/notices.json and the standard texts of tools/notices-texts/.
-// A pure function; tools/notices.mjs checks it against tools/notices-samples.mjs first.
+// A pure function.
 import { coversOf, disallowed, fallbackIds, fallbackKey, licenseIds } from "./notices-spdx.mjs";
 
 // Every problem of what was read against the registry (spec §2.6 items 2–5): a license not allowed or a module not
