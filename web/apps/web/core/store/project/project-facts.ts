@@ -3,13 +3,13 @@ import { maxBy } from "lodash-es";
 import { comparer, observable, reaction, runInAction } from "mobx";
 import { computedFn } from "mobx-utils";
 import type { Project, Workspace } from "@nerve/api-client";
+import type { Copy } from "@/lib/newest-copy";
+import { newestCopy, rowsOf } from "@/lib/newest-copy";
 import type { Change } from "@/lib/reconciled";
 import { ReconciledByKey, dropped, prepended, replaced, upserted } from "@/lib/reconciled";
 
 /** A project as the store changes it where no answer of nerve names its workspace. */
 export type ProjectRef = Pick<Project, "id" | "workspace_id">;
-/** A copy of a project the store holds, and when nerve answered it (Reconciled.answeredAt). */
-type ProjectCopy = { project: Project; answeredAt: number };
 type DirectoryRead = { source: ReconciledByKey<Project[]>; workspaceId: string; answeredAt: number };
 /** What was known of the projects as a request was sent (captureFacts). */
 type ProjectRead = { directories: DirectoryRead[]; positiveWatermark: number };
@@ -49,21 +49,13 @@ export class ProjectFacts {
   }
 
   /** The project as nerve last answered it, of the copies held, and when; none once a later answer has it no more. */
-  newest = computedFn((projectId: string | undefined | null): ProjectCopy | undefined => {
+  newest = computedFn((projectId: string | undefined | null): Copy<Project> | undefined => {
     if (!projectId) return undefined;
-    const workspaces = this.workspaces();
-    const copies: ProjectCopy[] = [];
-    const read = this.details.get(projectId);
-    if (read) copies.push({ project: read, answeredAt: this.details.answeredAt(projectId) });
-    for (const { id } of workspaces) {
-      for (const lists of [this.unarchived, this.archived]) {
-        const project = lists.get(id)?.find((held) => held.id === projectId);
-        if (project) copies.push({ project, answeredAt: lists.answeredAt(id) });
-      }
-    }
-    const newest = maxBy(copies, "answeredAt");
-    if (!newest || !workspaces.some((workspace) => workspace.id === newest.project.workspace_id)) return undefined;
-    const { project, answeredAt } = newest;
+    const workspaceIds = this.workspaces().map(({ id }) => id);
+    const rows = [this.unarchived, this.archived].flatMap((lists) => rowsOf(lists, projectId, workspaceIds));
+    const newest = newestCopy(projectId, this.details, rows);
+    if (!newest || !workspaceIds.includes(newest.entity.workspace_id)) return undefined;
+    const { entity: project, answeredAt } = newest;
     if ((this.latestPresence.get(projectId)?.answeredAt ?? 0) > answeredAt) return undefined;
     const directory = this.directoryOf(isArchived(project));
     // A complete directory also answers absence, but only for its workspace and archive class.
@@ -75,7 +67,7 @@ export class ProjectFacts {
     return newest;
   });
   /** The project of newest. */
-  get = computedFn((projectId: string | undefined | null): Project | undefined => this.newest(projectId)?.project);
+  get = computedFn((projectId: string | undefined | null): Project | undefined => this.newest(projectId)?.entity);
 
   /** One of the workspace's two lists, each project as newest gives it; undefined until fetched. */
   directory(workspaceId: string | undefined, archived: boolean): Project[] | undefined {
@@ -271,11 +263,8 @@ export class ProjectFacts {
         reads.directories.find((read) => read.source === source && read.workspaceId === workspaceId)?.answeredAt ?? 0;
       return source.answeredAt(workspaceId) > before ? [{ source, workspaceId }] : [];
     });
-    const copies = newer.flatMap(({ source, workspaceId }) => {
-      const project = source.get(workspaceId)?.find((listed) => listed.id === answer.id);
-      return project ? [{ project, answeredAt: source.answeredAt(workspaceId) }] : [];
-    });
-    const project = maxBy(copies, "answeredAt")?.project;
+    const rows = newer.flatMap(({ source, workspaceId }) => rowsOf(source, answer.id, [workspaceId]));
+    const project = maxBy(rows, "answeredAt")?.entity;
     if (project) return { newer: true, project };
     const knownClass = this.latestPresence.get(answer.id)?.archived ?? isArchived(answer);
     const directory = this.directoryOf(knownClass);

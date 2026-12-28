@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { maxBy } from "lodash-es";
 import { action, makeObservable } from "mobx";
 // nerve imports
 import type {
@@ -16,6 +15,7 @@ import type {
   Workspace,
 } from "@nerve/api-client";
 // lib
+import { newestCopy, rowsOf } from "@/lib/newest-copy";
 import { oneAtATime } from "@/lib/one-at-a-time";
 import { ReconciledByKey, dropped, fetchNextPage, prepended, replaced } from "@/lib/reconciled";
 import type { WorkspaceRef } from "@/lib/workspace-ref";
@@ -102,16 +102,10 @@ export class WebhooksStore implements IWebhooksStore {
   webhooksOf = (workspaceSlug: string): Webhook[] | undefined =>
     this.lists.get(this.callers.getWorkspaceBySlug(workspaceSlug)?.id);
 
-  /** Of the copies the store has of the webhook, its own read and its workspace's list, the one answered last. */
+  /** Of the copies the store has of the webhook, its own read and a list of the caller's workspaces, the newest. */
   webhookById = (webhookId: string): Webhook | undefined => {
-    const copies: { webhook: Webhook; answeredAt: number }[] = [];
-    const read = this.reads.get(webhookId);
-    if (read) copies.push({ webhook: read, answeredAt: this.reads.answeredAt(webhookId) });
-    for (const { id } of this.callers.workspaces ?? []) {
-      const listed = this.lists.get(id)?.find((webhook) => webhook.id === webhookId);
-      if (listed) copies.push({ webhook: listed, answeredAt: this.lists.answeredAt(id) });
-    }
-    return maxBy(copies, "answeredAt")?.webhook;
+    const workspaceIds = (this.callers.workspaces ?? []).map(({ id }) => id);
+    return newestCopy(webhookId, this.reads, rowsOf(this.lists, webhookId, workspaceIds))?.entity;
   };
 
   deletedHere = (webhookId: string): boolean => this.reads.get(webhookId) === null;
