@@ -100,11 +100,17 @@ func TestIssueCellContinuation(t *testing.T) {
 			if err != nil || page.Total != want || page.Data == nil || page.Groups != nil || page.SubgroupTotals != nil || page.NextCursor != "" {
 				t.Fatalf("selected cell %+v %v", page, err)
 			}
-			if page.WholeTotal == nil || *page.WholeTotal != r.Total {
-				t.Fatalf("the whole list's total %v, want %d", page.WholeTotal, r.Total)
-			}
-			if page.GroupTotal == nil || *page.GroupTotal != wantGroup || page.SubgroupTotal == nil || *page.SubgroupTotal != wantLane {
-				t.Fatalf("its group's total %v and its lane's %v; want %d and %d", page.GroupTotal, page.SubgroupTotal, wantGroup, wantLane)
+			for _, total := range []struct {
+				of   string
+				got  *int64
+				want int64
+			}{{"the whole list", page.WholeTotal, r.Total}, {"its group", page.GroupTotal, wantGroup}, {"its lane", page.SubgroupTotal, wantLane}} {
+				if total.got == nil {
+					t.Fatalf("no total of %s, want %d", total.of, total.want)
+				}
+				if *total.got != total.want {
+					t.Fatalf("the total of %s is %d, want %d", total.of, *total.got, total.want)
+				}
 			}
 			if !reflect.DeepEqual(before, in.Query) {
 				t.Fatalf("input query mutated: before = %+v, want %+v", before, in.Query)

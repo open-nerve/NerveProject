@@ -68,14 +68,20 @@ func checkListPages(t *testing.T, w issueWorld, actor, path string, raw url.Valu
 	if raw.Get("sub_group_key") != "" {
 		group, lane = totalOf("group_by", "group_key"), totalOf("sub_group_by", "sub_group_key")
 	}
+	shown := func(total *int64) any {
+		if total == nil {
+			return "none"
+		}
+		return *total
+	}
 	envelope := func(p issueListHTTP) {
 		t.Helper()
 		for _, total := range []struct {
 			of        string
 			got, want *int64
 		}{{"the whole list", p.ListTotal, whole}, {"its group", p.GroupTotal, group}, {"its lane", p.SubgroupTotal, lane}} {
-			if (total.got == nil) != (total.want == nil) || total.got != nil && *total.got != *total.want {
-				t.Fatalf("the total of %s: %v; want %v (%+v)", total.of, total.got, total.want, p)
+			if got, want := shown(total.got), shown(total.want); got != want {
+				t.Fatalf("the total of %s is %v, want %v", total.of, got, want)
 			}
 		}
 	}

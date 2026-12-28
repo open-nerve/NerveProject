@@ -219,7 +219,8 @@ export class ProjectStore implements IProjectStore {
   /**
    * @description has the project held, for what nerve answered of it before the store knew it: while the workspace's
    * projects are being read, they are waited for, and only one they do not bring is read alone. Otherwise a list of
-   * many projects' work items, answered first, would read each of them.
+   * many projects' work items, answered first, would read each of them. What asks for it, that list too, is not shown
+   * meanwhile: as long as the read of the projects takes, which nerve ends by its request_timeout.
    */
   ensureProject = async (workspaceId: string, projectId: string): Promise<void> => {
     if (!this.getProjectById(projectId)) await this.facts.directoryRead(workspaceId);
