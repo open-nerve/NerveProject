@@ -1,5 +1,6 @@
 {
   "power_k": {
+    "title": "Command palette",
     "contextual_actions": {
       "work_item": {
         "title": "Work item actions",

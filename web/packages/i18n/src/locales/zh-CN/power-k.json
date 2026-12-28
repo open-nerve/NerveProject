@@ -1,5 +1,6 @@
 {
   "power_k": {
+    "title": "命令面板",
     "contextual_actions": {
       "work_item": {
         "title": "工作项操作",
