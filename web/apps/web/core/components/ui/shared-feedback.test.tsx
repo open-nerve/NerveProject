@@ -89,6 +89,69 @@ it("says the same thing once at a time: at once, or again as the one before stil
   expect(says()).toEqual(["ErrorBusy"]);
 });
 
+/** Draws the toasts, with a frame between what is done to them and what is seen. */
+const drawToasts = async () => {
+  vi.useFakeTimers();
+  await draw(<Toast theme="light" label="Notifications" closeLabel="Close" />);
+  const region = document.querySelector('[aria-label="Notifications"]')!;
+  const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+  const say = (title: string) => setToast({ type: TOAST_TYPE.SUCCESS, title });
+  /** A dialog opens or closes, and in the same moment more is done. */
+  const dialog = async (isOpen: boolean, more?: () => void) => {
+    await act(async () => {
+      more?.();
+      document.documentElement.toggleAttribute("data-dialog-open", isOpen);
+    });
+    await pass(20);
+  };
+  return { region, pass, say, dialog, isAtTop: () => region.hasAttribute("data-from-top") };
+};
+
+it("says over a dialog what is said at the top, and leaves it there as the dialog closes, with what comes before it is gone", async () => {
+  const { pass, say, dialog, isAtTop } = await drawToasts();
+  await act(async () => void say("Before"));
+  await pass(20);
+  expect(isAtTop()).toBe(false);
+  await dialog(true);
+  expect(isAtTop(), "off the dialog's buttons").toBe(true);
+  await dialog(false);
+  expect(isAtTop(), "where it was seen").toBe(true);
+  await act(async () => void say("Next"));
+  await pass(20);
+  expect([says(), isAtTop()]).toEqual([["Next", "Before"], true]);
+  await pass(10_000);
+  // the way out of the last comes with the frames after it is told to go
+  await pass(1_000);
+  expect([says(), isAtTop()]).toEqual([[], false]);
+});
+
+it("says at the foot what comes with the closing of a dialog that nothing was said over", async () => {
+  const { say, dialog, isAtTop } = await drawToasts();
+  await dialog(true);
+  expect(isAtTop()).toBe(true);
+  await dialog(false, () => void say("Saved"));
+  expect([says(), isAtTop()]).toEqual([["Saved"], false]);
+});
+
+it("is held by a pointer that goes over it, not by one at rest that it comes under", async () => {
+  const { region, pass, say } = await drawToasts();
+  const mouse = (name: string) =>
+    act(async () => void region.firstElementChild!.dispatchEvent(new MouseEvent(name, { bubbles: true })));
+  await act(async () => void say("Comes under it"));
+  await mouse("mouseover");
+  await pass(6_000);
+  expect(says()).toEqual([]);
+
+  await act(async () => void say("Read"));
+  await mouse("mouseover");
+  await mouse("mousemove");
+  await pass(60_000);
+  expect(says()).toEqual(["Read"]);
+  await mouse("mouseout");
+  await pass(6_000);
+  expect(says()).toEqual([]);
+});
+
 it("keeps two that say the same thing, and lead to different places", async () => {
   await draw(<Toast theme="light" label="Notifications" closeLabel="Close" />);
   await act(async () => {
