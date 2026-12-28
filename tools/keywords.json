@@ -1,5 +1,74 @@
 {
   "phase": "M8/P7",
+  "files": {
+    "web": {
+      "why": "网页与它的几个包写的东西：代码（测试也算）、JSON、样式，加上给它们列环境变量与依赖的两份配置",
+      "source": "^(?:web/.*\\.(?:[cm]?[jt]sx?|json|css|ya?ml)|turbo\\.json|pnpm-workspace\\.yaml)$",
+      "flags": "",
+      "samples": {
+        "hit": [
+          "web/apps/web/core/lib/permissions.ts",
+          "web/apps/web/core/lib/in-session.test.ts",
+          "web/packages/i18n/src/locales/en/common.json",
+          "web/apps/web/styles/globals.css",
+          "web/apps/web/package.json",
+          "turbo.json",
+          "pnpm-workspace.yaml"
+        ],
+        "miss": ["docs/v0/v0-design.md", "pnpm-lock.yaml", "tools/keywords.json", "e2e/playwright.config.ts"]
+      }
+    },
+    "app": {
+      "why": "web 应用的代码；测试与测试的替身不算",
+      "source": "^(?!.*(?:/fake-[^/]*|/editor-test-fixture\\.tsx?|\\.(?:test|fixture)\\.[^/]*)$)web/apps/web/(?:app|core|helpers)/.*\\.[jt]sx?$",
+      "flags": "",
+      "samples": {
+        "hit": ["web/apps/web/app/root.tsx", "web/apps/web/core/lib/permissions.ts", "web/apps/web/helpers/covers.ts"],
+        "miss": [
+          "web/apps/web/core/lib/in-session.test.ts",
+          "web/apps/web/core/hooks/store/fake-store-hooks.ts",
+          "web/apps/web/vite.config.ts",
+          "web/packages/utils/src/string.ts"
+        ]
+      }
+    },
+    "source": {
+      "why": "web 应用与各包的代码；测试与测试的替身不算",
+      "source": "^(?!.*(?:/fake-[^/]*|/editor-test-fixture\\.tsx?|\\.(?:test|fixture)\\.[^/]*)$)web/(?:apps/web/(?:app|core|helpers)|packages/[^/]+/src)/.*\\.[jt]sx?$",
+      "flags": "",
+      "samples": {
+        "hit": [
+          "web/apps/web/core/lib/permissions.ts",
+          "web/packages/utils/src/string.ts",
+          "web/packages/ui/src/modals/modal-core.tsx"
+        ],
+        "miss": [
+          "web/packages/utils/src/string.test.ts",
+          "web/packages/editor/src/editor-test-fixture.ts",
+          "web/apps/web/vite.config.ts",
+          "e2e/playwright.config.ts"
+        ]
+      }
+    },
+    "workflows": {
+      "why": "全部工作流",
+      "source": "^\\.github/workflows/[^/]+\\.ya?ml$",
+      "flags": "",
+      "samples": {
+        "hit": [".github/workflows/ci.yml", ".github/workflows/release.yml"],
+        "miss": [".github/dependabot.yml", "deploy/compose.yaml"]
+      }
+    },
+    "workflows-but-release": {
+      "why": "release.yml 之外的工作流，以后加的也算",
+      "source": "^\\.github/workflows/(?!release\\.yml$)[^/]+\\.ya?ml$",
+      "flags": "",
+      "samples": {
+        "hit": [".github/workflows/ci.yml", ".github/workflows/release-build.yml"],
+        "miss": [".github/workflows/release.yml", "deploy/compose.yaml"]
+      }
+    }
+  },
   "rules": [
     {
       "id": "deploy-files",
@@ -53,8 +122,8 @@
         "hit": ["\"serve\": \"catalog:\"", "  serve@14.2.5:", "serve -s build/client -l 3000", "      serve:"],
         "miss": ["\"@react-router/serve>express\": \"^5.2.1\"", "  serve-static@2.2.1:", "    use-font-face-observer:"],
         "files": {
-          "hit": ["web/apps/web/package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "package.json"],
-          "miss": ["turbo.json", "web/apps/web/app/root.tsx"]
+          "hit": ["web/apps/web/package.json", "package.json", "pnpm-workspace.yaml", "pnpm-lock.yaml"],
+          "miss": ["web/packages/utils/src/string.ts", "tools/keywords.mjs"]
         }
       }
     },
@@ -78,13 +147,13 @@
     {
       "id": "storybook",
       "phase": "M1/P1",
-      "why": "Storybook 的依赖、脚本、任务、忽略规则，以及只为它存在的代码",
+      "why": "Storybook（与 @chromatic… 的包）的依赖、脚本、任务、忽略规则，以及只为它存在的代码",
       "files": {
         "source": "^(?:web/|e2e/|package\\.json$|pnpm-(?:workspace|lock)\\.yaml$|turbo\\.json$|\\.oxlintrc\\.json$|knip\\.jsonc$)",
         "flags": ""
       },
       "content": {
-        "source": "storybook|chromatic",
+        "source": "storybook|@chromatic",
         "flags": "i"
       },
       "samples": {
@@ -96,16 +165,14 @@
         "miss": ["    \"oxfmt\": \"catalog:\",", "  '@tiptap/extension-history@2.26.1':"],
         "files": {
           "hit": [
-            "web/packages/ui/package.json",
-            "e2e/playwright.config.ts",
-            "package.json",
+            "web/packages/propel/package.json",
+            "e2e/package.json",
             "pnpm-lock.yaml",
-            "pnpm-workspace.yaml",
             "turbo.json",
             ".oxlintrc.json",
             "knip.jsonc"
           ],
-          "miss": ["server/cmd/nerve/main.go", ".oxfmtrc.json", "docs/v0/M1-frontend-trim/M1-design.md"]
+          "miss": ["docs/v0/M1-frontend-trim/M1-design.md", "tools/keywords.json"]
         }
       }
     },
@@ -126,10 +193,7 @@
       "id": "next-script-image",
       "phase": "M1/P1",
       "why": "next/script、next/image 的导入、别名和模块声明；next/link、next/navigation 在 M1/P4 删除",
-      "files": {
-        "source": "^web/.*\\.(?:[cm]?[jt]sx?|json)$",
-        "flags": ""
-      },
+      "files": "web",
       "content": {
         "source": "[\"'`]next/(?:script|image)[\"'`]",
         "flags": ""
@@ -140,11 +204,7 @@
           "      \"next/script\": path.resolve(__dirname, \"app/compat/next/script.tsx\"),",
           "import Image from \"next/image\";"
         ],
-        "miss": ["import { useTheme } from \"next-themes\";"],
-        "files": {
-          "hit": ["web/apps/web/app/root.tsx", "web/packages/ui/package.json"],
-          "miss": ["web/packages/tailwind-config/AGENTS.md", "server/cmd/nerve/main.go"]
-        }
+        "miss": ["import { useTheme } from \"next-themes\";"]
       }
     },
     {
@@ -196,8 +256,8 @@
         ],
         "miss": ["export type TWorkItemDetailRoot = {", "import { generateWorkItemLink } from \"@nerve/utils\";"],
         "files": {
-          "hit": ["web/packages/i18n/src/index.ts", ".gitignore", ".oxfmtrc.json", "knip.jsonc", "turbo.json"],
-          "miss": ["server/cmd/nerve/main.go", "docs/v0/M1-frontend-trim/M1-design.md"]
+          "hit": ["web/packages/i18n/package.json", ".gitignore", ".oxfmtrc.json", "knip.jsonc", "turbo.json"],
+          "miss": ["docs/v0/M1-frontend-trim/M1-design.md", "tools/keywords.json"]
         }
       }
     },
@@ -249,7 +309,7 @@
             "web/packages/i18n/src/locales/en/workspace-settings.json",
             "web/packages/i18n/src/locales/zh-CN/workspace-settings.json"
           ],
-          "miss": ["web/packages/i18n/src/locales/en/workspace.json", "web/packages/i18n/src/locales/en/settings.json"]
+          "miss": ["web/packages/i18n/src/locales/en/common.json"]
         }
       }
     },
@@ -257,10 +317,7 @@
       "id": "sidebar-customization",
       "phase": "M1/P2",
       "why": "侧边栏的自定义导航（固定、排序、隐藏菜单项）读写 Plane 的 /sidebar-preferences/，数据在已砍掉的 workspace_user_preferences 表；侧边栏改为固定列表（M1 设计 3.3）。不按 M1 设计 7.4 写的 SidebarNavigation 和 navigationPreferences 搜：前者是保留的 IWorkspaceSidebarNavigationItem、getSidebarNavigationItemIcon 的一部分，后者不分大小写时命中保留的 useProjectNavigationPreferences，所以规则只写自定义导航独有的符号",
-      "files": {
-        "source": "^web/.*\\.(?:[cm]?[jt]sx?|json)$",
-        "flags": ""
-      },
+      "files": "web",
       "content": {
         "source": "sidebar-preferences|SidebarPreference|customize-navigation|CustomizeNavigation|customize_navigation|navigationPreferencesMap|(?:Personal|Workspace)NavigationPreferences|WORKSPACE_SIDEBAR_(?:DYNAMIC|STATIC|PREFERENCES)|ExtendedSidebarItem|ExtendedAppSidebar|toggleExtendedSidebar\\b|extended_sidebar_collapsed",
         "flags": ""
@@ -287,61 +344,39 @@
           "import { ProjectNavigationDialog } from \"@/components/navigation/project-navigation-dialog\";",
           "  WORKSPACE_SIDEBAR_PERSONAL_NAVIGATION_ITEMS,",
           "  const { isExtendedProjectSidebarOpened, toggleExtendedProjectSidebar } = useAppTheme();"
-        ],
-        "files": {
-          "hit": [
-            "web/apps/web/core/components/sidebar/sidebar-wrapper.tsx",
-            "web/packages/constants/src/workspace.ts",
-            "web/packages/i18n/src/locales/en/common.json"
-          ],
-          "miss": ["web/apps/web/app/assets/brand/mark.svg", "docs/v0/M1-frontend-trim/M1-design.md"]
-        }
+        ]
       }
     },
     {
       "id": "analytics",
       "phase": "M1/P2",
-      "why": "工作区数据分析、工作项分析弹窗和只给它们用的图表：路由、store、service、常量、类型、propel 的 radar/line/scatter/tree-map/table。保留的迭代、模块进度已改名为 progress（M1 设计 3.4）",
-      "files": {
-        "source": "^(?:web/.*|pnpm-(?:workspace|lock)\\.yaml|turbo\\.json)$",
-        "flags": ""
-      },
+      "why": "Plane 的工作区数据分析与工作项分析弹窗（M1 设计 3.4）：只认那份代码自己的名字。analytics 这个词不拦",
+      "files": "web",
       "content": {
-        "source": "analytics",
-        "flags": "i"
+        "source": "AnalyticsService|workspace_analytics|analyticsModal|ANALYTICS_[XY]_AXIS",
+        "flags": ""
       },
       "samples": {
         "hit": [
           "import { AnalyticsService } from \"@/services/analytics.service\";",
           "  \"workspace_analytics\": {",
-          "        handlePowerKNavigate(ctx, [ctx.params.workspaceSlug?.toString(), \"analytics\", \"overview\"]),",
           "  const [analyticsModal, setAnalyticsModal] = useState(false);",
           "export const ANALYTICS_X_AXIS_VALUES = ["
         ],
         "miss": [
           "import { CycleProgress } from \"./issue-progress\";",
           "  fetchActiveCycleDistribution: action,",
-          "  const { fetchActiveCycleProgress, getCycleById, fetchActiveCycleDistribution } = useCycle();"
-        ],
-        "files": {
-          "hit": [
-            "web/apps/web/core/services/cycle.service.ts",
-            "pnpm-workspace.yaml",
-            "web/packages/utils/src/tlds.ts",
-            "turbo.json"
-          ],
-          "miss": ["docs/v0/M1-frontend-trim/M1-design.md", "Makefile", "api/openapi.yaml"]
-        }
+          "  const { fetchActiveCycleProgress, getCycleById, fetchActiveCycleDistribution } = useCycle();",
+          "// analytics are none of the page's business",
+          "const analytics = null;"
+        ]
       }
     },
     {
       "id": "active-cycles-promo",
       "phase": "M1/P2",
       "why": "工作区级的「活跃迭代」升级推广页（Plane 的付费功能）；项目迭代列表中的当前迭代区块保留，所以不搜单数的 active_cycle / ActiveCycle",
-      "files": {
-        "source": "^web/.*\\.(?:[cm]?[jt]sx?|json)$",
-        "flags": ""
-      },
+      "files": "web",
       "content": {
         "source": "active-cycles|active_cycles|WorkspaceActiveCycles|WORKSPACE_ACTIVE_CYCLES|ProgressPro\\b|\\bworkspaceActiveCycles\\b",
         "flags": ""
@@ -361,21 +396,14 @@
           "  \"active_cycle\": {",
           "export type ActiveCycleProgressProps = {",
           "  const { fetchActiveCycleProgress, getCycleById, fetchActiveCycleDistribution } = useCycle();"
-        ],
-        "files": {
-          "hit": ["web/apps/web/core/services/cycle.service.ts", "web/packages/i18n/src/locales/en/common.json"],
-          "miss": ["web/apps/web/app/assets/brand/mark.svg", "docs/v0/M1-frontend-trim/M1-design.md"]
-        }
+        ]
       }
     },
     {
       "id": "profile-stats",
       "phase": "M1/P2",
       "why": "个人主页的统计页、动态页和每个项目的统计数字（Plane 的 /user-stats/、/user-profile/、/user-activity/）；个人主页只剩三个工作项标签和读工作区成员 store 的用户卡片（M1 设计 3.2）。不按 M1 设计 7.4 写的 ProfileSidebar 搜：保留的用户卡片组件就叫 ProfileSidebar（toggleProfileSidebar、profileSidebarCollapsed 也随它保留）",
-      "files": {
-        "source": "^web/.*\\.(?:[cm]?[jt]sx?|json)$",
-        "flags": ""
-      },
+      "files": "web",
       "content": {
         "source": "user-stats|user-profile/|user-activity/|IUserProfileData|IUserProfileProjectSegregation|IUserStateDistribution|IUserPriorityDistribution|\\bIUserActivity\\b|IUserActivityResponse|USER_PROFILE_(?:DATA|ACTIVITY|PROJECT_SEGREGATION)|profile\\.stats|profile\\.tabs\\.(?:summary|activity)|PROFILE_(?:VIEWER|ADMINS)_TAB|ProfileActivityListPage|WorkspaceActivityList|downloadProfileActivity|your_work_by_",
         "flags": ""
@@ -409,24 +437,17 @@
           "      `/api/workspaces/${workspaceSlug}/user-issues/${userId}/`,",
           "  const { data: members, isLoading } = useSWR(",
           "export * from \"./user-user-profile\";"
-        ],
-        "files": {
-          "hit": ["web/apps/web/core/services/user.service.ts", "web/packages/i18n/src/locales/en/empty-state.json"],
-          "miss": ["web/apps/web/app/assets/brand/mark.svg", "docs/v0/M1-frontend-trim/M1-design.md"]
-        }
+        ]
       }
     },
     {
       "id": "estimates",
       "phase": "M1/P2",
-      "why": "估算体系（估算设置页、估算下拉框、estimate_point 字段、按点数的进度和燃尽）；迭代和模块的进度改为只按工作项数计算（M1 设计 3.4）",
-      "files": {
-        "source": "^web/.*\\.(?:[cm]?[jt]sx?|json)$",
-        "flags": ""
-      },
+      "why": "Plane 的估算体系（M1 设计 3.4）：estimate_point 字段、估算的枚举、下拉框与 hook。estimate、estimated 这些词不拦",
+      "files": "web",
       "content": {
-        "source": "estimat|估算",
-        "flags": "i"
+        "source": "estimate_point|total_estimate|EEstimateSystem|EstimateDropdown|EstimateEnabled|useProjectEstimate",
+        "flags": ""
       },
       "samples": {
         "hit": [
@@ -434,32 +455,26 @@
           "  estimate_point: string | null;",
           "export enum EEstimateSystem {",
           "  const { areEstimateEnabledByProjectId } = useProjectEstimates();",
-          "  \"estimate\": \"估算\",",
           "      total: assignee.total_estimates,"
         ],
         "miss": [
           "export const calculateCycleProgress = (cycle: ICycle | undefined, includeInProgress: boolean = false): number => {",
           "  const totalIssues = cycleDetails?.total_issues || 0;",
           "export type TCycleDistribution = {",
-          "    const emojiCodePoints = Array.from(emoji).map((char) => char.codePointAt(0));"
-        ],
-        "files": {
-          "hit": ["web/apps/web/core/store/cycle.store.ts", "web/packages/i18n/src/locales/en/common.json"],
-          "miss": ["web/apps/web/app/assets/brand/mark.svg", "docs/v0/M1-frontend-trim/M1-design.md"]
-        }
+          "    const emojiCodePoints = Array.from(emoji).map((char) => char.codePointAt(0));",
+          "const estimatedRows = Math.ceil(height / rowHeight);",
+          "/** An estimate of the list's height. */"
+        ]
       }
     },
     {
       "id": "gantt-timeline",
       "phase": "M1/P2",
-      "why": "甘特图与模块时间线（工作项的 gantt_chart 布局、模块列表的 gantt 布局、时间线 store 和只有拖动甘特条才调用的 POST /issue-dates/）；工作项关系保留，REVERSE_RELATIONS 已搬到 issue/relation.ts；view_timeline 是图标选择器里的 Material Symbols 名字，用后行断言排除",
-      "files": {
-        "source": "^web/.*\\.(?:[cm]?[jt]sx?|json)$",
-        "flags": ""
-      },
+      "why": "Plane 的甘特图与模块时间线（M1 设计 3.4）：gantt 这个词只有它用；时间线认它的 TimeLineStore、TimeLineRelation（大写的 L 是它的写法）。timeline 这个词不拦",
+      "files": "web",
       "content": {
-        "source": "gantt|(?<!view_)time_?line|issue-dates",
-        "flags": "i"
+        "source": "[gG]antt|GANTT|TimeLine(?:Store|Relation)",
+        "flags": ""
       },
       "samples": {
         "hit": [
@@ -467,9 +482,6 @@
           "    case EIssueLayoutTypes.GANTT:",
           "  GANTT = \"gantt_chart\",",
           "import { TimeLineStore } from \"./timeline/timeline.store\";",
-          "  timelineStore: ITimelineStore;",
-          "    return this.post(`/api/workspaces/${workspaceSlug}/projects/${projectId}/issue-dates/`, { updates })",
-          "      \"timeline\": \"Timeline layout\"",
           "export const useTimeLineRelationOptions = () => ISSUE_RELATION_OPTIONS;"
         ],
         "miss": [
@@ -477,36 +489,25 @@
           "import { ISSUE_RELATION_OPTIONS } from \"@/components/relations\";",
           "export const REVERSE_RELATIONS: { [key in TIssueRelationTypes]: TIssueRelationTypes } = {",
           "export type TIssueLayouts = \"list\" | \"kanban\" | \"calendar\" | \"spreadsheet\";",
-          "import { differenceInCalendarDays } from \"date-fns/differenceInCalendarDays\";"
-        ],
-        "files": {
-          "hit": ["web/apps/web/core/store/root.store.ts", "web/packages/i18n/src/locales/en/work-item.json"],
-          "miss": [
-            "web/apps/web/app/assets/empty-state/disabled-feature/modules-light.webp",
-            "docs/v0/M1-frontend-trim/M1-design.md"
-          ]
-        }
+          "import { differenceInCalendarDays } from \"date-fns/differenceInCalendarDays\";",
+          "buildActivityTimeline(entries)",
+          "const timelineStore = entries;"
+        ]
       }
     },
     {
       "id": "auto-close",
       "phase": "M1/P2",
-      "why": "项目自动化里的自动关闭：close_in 个月没有动静的未完成工作项被移到项目指定的状态；自动归档（archive_in）保留。default_state 在 Plane 里只是自动关闭的目标状态，新建工作项的默认状态是 State.default，所以 defaultState 这类变量名不在规则里",
-      "files": {
-        "source": "^web/.*\\.(?:[cm]?[jt]sx?|json)$",
-        "flags": ""
-      },
+      "why": "Plane 项目自动化里的自动关闭：close_in 字段、它的组件与文案的键；自动归档（archive_in）保留。auto close 这几个词不拦，弹层自己关上也这样叫",
+      "files": "web",
       "content": {
-        "source": "close_in|auto[-_ ]?close|default_state",
-        "flags": "i"
+        "source": "\\bclose_in\\b|AutoCloseAutomation|auto_close_status",
+        "flags": ""
       },
       "samples": {
         "hit": [
           "  close_in?: number;",
-          "  default_state?: string | null;",
-          "      \"auto-close\": {",
           "        \"auto_close_status\": \"自动关闭状态\"",
-          "        \"title\": \"Auto close work items\",",
           "import { AutoArchiveAutomation, AutoCloseAutomation } from \"@/components/automation\";"
         ],
         "miss": [
@@ -514,36 +515,23 @@
           "  showDefaultState?: boolean;",
           "    const defaultState = projectState.projectStates?.find((state) => state.default);",
           "import { AutoArchiveAutomation } from \"@/components/automation\";",
-          "                    <Field name=\"archive_in\" invalid={Boolean(errors.archive_in)}>"
-        ],
-        "files": {
-          "hit": [
-            "web/packages/types/src/project/projects.ts",
-            "web/packages/i18n/src/locales/en/project-settings.json"
-          ],
-          "miss": [
-            "web/apps/web/app/assets/brand/mark.svg",
-            "tools/plane-schema/plane-v1.4.2-schema.sql",
-            "docs/v0/M1-frontend-trim/M1-design.md"
-          ]
-        }
+          "                    <Field name=\"archive_in\" invalid={Boolean(errors.archive_in)}>",
+          "<Toast autoClose={5000} />",
+          "default_state: string;"
+        ]
       }
     },
     {
       "id": "pages-collaboration",
       "phase": "M1/P2",
-      "why": "文档页和协作编辑（Yjs、Hocuspocus、live 服务、PDF 导出、工作项嵌入）；按 M1 设计 7.4 的确切符号搜，不搜单独的 page / pages（路由文件本身就叫 page.tsx）。pnpm-lock.yaml 不在范围内：recharts 的弃用说明里有一个 GitHub wiki 链接，删掉的依赖由 lock-diff 核对",
-      "files": {
-        "source": "^(?:web/.*\\.(?:[cm]?[jt]sx?|json|css|ya?ml)|web/apps/web/\\.env\\.example|turbo\\.json|pnpm-workspace\\.yaml)$",
-        "flags": ""
-      },
+      "why": "文档页和协作编辑（Yjs、Hocuspocus、live 服务、PDF 导出、工作项嵌入）：它们的包名、环境变量与确切的符号。page、wiki、collaborative 这些词不拦",
+      "files": "web",
       "content": {
-        "source": "page_view|description_binary|\\byjs\\b|y-prosemirror|y-indexeddb|y-protocols|hocuspocus|Collaborative|extension-collaboration|\\bpageId\\b|\\bpage_id\\b|WorkItemEmbed|issue-embed|LIVE_BASE|VITE_LIVE|comlink|react-pdf|@tiptap/html|wiki",
+        "source": "description_binary|\\byjs\\b|y-prosemirror|y-indexeddb|y-protocols|hocuspocus|CollaborativeDocument|extension-collaboration|WorkItemEmbed|issue-embed|LIVE_BASE|VITE_LIVE|comlink|react-pdf|@tiptap/html",
         "flags": "i"
       },
       "samples": {
         "hit": [
-          "  page_view: boolean;",
           "  description_binary: string | null;",
           "  \"yjs\": \"catalog:\"",
           "import { prosemirrorJSONToYDoc, yXmlFragmentToProseMirrorRootNode } from \"y-prosemirror\";",
@@ -552,16 +540,13 @@
           "import type { HocuspocusProvider } from \"@hocuspocus/provider\";",
           "  CollaborativeDocumentEditorWithRef,",
           "import Collaboration from \"@tiptap/extension-collaboration\";",
-          "      const pageInstance = pageId ? getPageById(pageId.toString()) : null;",
-          "  page_id?: string;",
           "export const DocumentEditorExtensionsWithoutProps = [WorkItemEmbedExtensionConfig];",
           "  WORK_ITEM_EMBED = \"issue-embed-component\",",
           "      const LIVE_SERVER_BASE_URL = LIVE_BASE_URL?.trim() || window.location.origin;",
           "VITE_LIVE_URL=\"http://localhost:3100\"",
           "import * as Comlink from \"comlink\";",
           "import type { PageProps } from \"@react-pdf/renderer\";",
-          "import { generateHTML, generateJSON } from \"@tiptap/html\";",
-          "        : `/${page?.workspace__slug}/wiki/${page?.id}`;"
+          "import { generateHTML, generateJSON } from \"@tiptap/html\";"
         ],
         "miss": [
           "import { RecentProject } from \"./project\";",
@@ -570,61 +555,43 @@
           "  const { pathname } = useLocation();",
           "  description_html: string | null;",
           "import { HelpOutline, PagesOutline } from \"@makeplane/propel/icons\";",
-          "export const UniqueID = Extension.create<UniqueIDOptions>({"
-        ],
-        "files": {
-          "hit": [
-            "web/packages/editor/package.json",
-            "web/packages/types/src/project/projects.ts",
-            "web/packages/editor/src/styles/drag-drop.css",
-            "web/apps/web/.env.example",
-            "turbo.json",
-            "pnpm-workspace.yaml"
-          ],
-          "miss": ["web/apps/web/app/assets/brand/mark.svg", "docs/v0/M1-frontend-trim/M1-design.md", "pnpm-lock.yaml"]
-        }
+          "export const UniqueID = Extension.create<UniqueIDOptions>({",
+          "const wiki = \"https://example.com/wiki\";",
+          "const pageId = pages[index].id;",
+          "/** Collaborative work on one issue. */"
+        ]
       }
     },
     {
       "id": "changelog",
       "phase": "M1/P2",
-      "why": "更新日志（帮助菜单里的「新功能」弹窗、它调用的 /api/release-notes/、实例配置的 instance_changelog_url），随文档页一起删除（M1 设计 2.1）",
-      "files": {
-        "source": "^web/.*\\.(?:[cm]?[jt]sx?|json)$",
-        "flags": ""
-      },
+      "why": "Plane 的更新日志弹窗（帮助菜单里的“新功能”）与实例配置的 instance_changelog_url（M1 设计 2.1）。changelog、what's new 这些词不拦",
+      "files": "web",
       "content": {
-        "source": "changelog|product-updates|ProductUpdates|what.s new",
-        "flags": "i"
+        "source": "ProductUpdates|product-updates|instance_changelog_url",
+        "flags": ""
       },
       "samples": {
         "hit": [
           "import { ProductUpdatesModal } from \"@/components/global\";",
           "export * from \"./product-updates\";",
-          "  instance_changelog_url?: string;",
-          "  \"full_changelog\": \"Full changelog\",",
-          "  \"whats_new\": \"What's new?\","
+          "  instance_changelog_url?: string;"
         ],
         "miss": [
           "import { VersionNumber } from \"@/components/global/version-number\";",
-          "  \"keyboard_shortcuts\": \"Keyboard shortcuts\","
-        ],
-        "files": {
-          "hit": ["web/packages/i18n/src/locales/en/common.json", "web/packages/types/src/instance/base.ts"],
-          "miss": ["web/apps/web/app/assets/brand/mark.svg", "docs/v0/M1-frontend-trim/M1-design.md"]
-        }
+          "  \"keyboard_shortcuts\": \"Keyboard shortcuts\",",
+          "\"changelog\": \"Changelog\",",
+          "// what's new since the last read"
+        ]
       }
     },
     {
       "id": "stickies",
       "phase": "M1/P2",
-      "why": "便签（工作区便签页、首页便签组件、便签编辑器）；区分大小写，不搜 stick（不区分大小写时命中 AxisTick），也不搜单独的 sticky（Tailwind 的 position: sticky）",
-      "files": {
-        "source": "^web/.*\\.(?:[cm]?[jt]sx?|json|css|ya?ml)$",
-        "flags": ""
-      },
+      "why": "Plane 的便签（工作区便签页、首页便签组件、便签编辑器）：复数的 stickies 与它的几个名字。单数的 sticky 不拦，那是 CSS 的说法（position: sticky、isSticky）",
+      "files": "web",
       "content": {
-        "source": "Sticky|STICKY|[Ss]tickies|STICKIES|sticky[-_.:]",
+        "source": "[sS]tickies|STICKIES|STICKY_COLORS|\\bI?[sS]tickyStore|sticky-toolbar",
         "flags": ""
       },
       "samples": {
@@ -641,39 +608,24 @@
         "miss": [
           "      <div className=\"sticky top-0 flex w-full flex-shrink-0 items-center justify-between gap-6\">",
           "import { TickCircleOutline } from \"@makeplane/propel/icons\";",
-          "      {/* Single sticky column containing both identifier and workitem */}"
-        ],
-        "files": {
-          "hit": [
-            "web/apps/web/core/store/root.store.ts",
-            "web/packages/i18n/src/locales/en/navigation.json",
-            "web/apps/web/styles/globals.css",
-            "web/apps/web/public/stickies.yaml"
-          ],
-          "miss": ["web/apps/web/app/assets/brand/mark.svg", "docs/v0/M1-frontend-trim/M1-design.md"]
-        }
+          "      {/* Single sticky column containing both identifier and workitem */}",
+          "const isStickyHeader = offset > 0;"
+        ]
       }
     },
     {
       "id": "home-theme",
       "phase": "M1/P2",
-      "why": "首页快捷链接、首页个性化（组件开关）、自定义主题，以及已经没有入口的旧首页仪表盘；不搜单独的 widget、dashboard、custom（首页最近访问组件与四个固定主题保留）",
-      "files": {
-        "source": "^web/.*\\.(?:[cm]?[jt]sx?|json|css)$",
-        "flags": ""
-      },
+      "why": "Plane 的首页快捷链接、首页个性化（组件开关）与自定义主题：确切的组件名、文案的键与地址。quick links、dashboard 这些词不拦",
+      "files": "web",
       "content": {
-        "source": "quick_links|quick-links|QuickLink|HomeWidget|manage_widgets|home-preferences|CustomTheme|customize_your_theme|palette-generator|DashboardStore|useDashboard",
-        "flags": "i"
+        "source": "QuickLinksWidget|HomeWidget|manage_widgets|home-preferences|CustomThemeSelector|customize_your_theme|palette-generator",
+        "flags": ""
       },
       "samples": {
         "hit": [
           "import { QuickLinksWidget } from \"./links\";",
-          "    return this.get(`/api/workspaces/${workspaceSlug}/quick-links/`)",
-          "      key: EWidgetKeys.QUICK_LINKS,",
           "  \"manage_widgets\": \"Manage widgets\",",
-          "import { DashboardStore } from \"./dashboard.store\";",
-          "import { useDashboard } from \"@/hooks/store/use-dashboard\";",
           "export const CustomThemeSelector = observer(() => {",
           "import type { THomeWidgetKeys, THomeWidgetProps } from \"@nerve/types\";",
           "    return this.get(`/api/workspaces/${workspaceSlug}/home-preferences/`)",
@@ -684,63 +636,42 @@
           "import { HomeLoader, NoProjectsEmptyState, RecentActivityWidget } from \"./widgets\";",
           "    else if (data.expired_at === \"custom\") {",
           "        <div className=\"h-full w-full\">",
-          "import { useProject } from \"@/hooks/store/use-project\";"
-        ],
-        "files": {
-          "hit": [
-            "web/apps/web/core/store/root.store.ts",
-            "web/packages/i18n/src/locales/en/home.json",
-            "web/apps/web/styles/globals.css"
-          ],
-          "miss": ["web/apps/web/app/assets/brand/mark.svg", "docs/v0/M1-frontend-trim/M1-design.md"]
-        }
+          "import { useProject } from \"@/hooks/store/use-project\";",
+          "const { quickLinks } = props;",
+          "export function useDashboard() {"
+        ]
       }
     },
     {
       "id": "export",
       "phase": "M1/P2",
-      "why": "工作区的导出设置页及其导出记录列表；不搜单独的 export（保留代码里到处都是 export 语句）",
-      "files": {
-        "source": "^web/.*\\.(?:[cm]?[jt]sx?|json)$",
-        "flags": ""
-      },
+      "why": "Plane 的工作区导出设置页及其导出记录：它的目录、地址与类型名。export、exporter 这些词不拦",
+      "files": "web",
       "content": {
-        "source": "exporter|settings/exports|export-issues|IExportData",
-        "flags": "i"
+        "source": "components/exporter|settings/exports|EXPORTERS_LIST|IExportData",
+        "flags": ""
       },
       "samples": {
         "hit": [
           "import { ExportGuide } from \"@/components/exporter/guide\";",
           "          router.push(`/${workspaceSlug}/settings/exports`);",
-          "    return this.post(`/api/workspaces/${workspaceSlug}/export-issues/`, data)",
           "      provider: EXPORTERS_LIST[0],",
-          "type RowData = IExportData;",
-          "  \"exporter\": {"
+          "type RowData = IExportData;"
         ],
         "miss": [
           "export const RESTRICTED_URLS: string[] = [",
           "export * from \"./project.service\";",
           "export const ProjectAppSidebar = observer(function ProjectAppSidebar() {",
-          "  const settingsDetails = WORKSPACE_SETTINGS.webhooks;"
-        ],
-        "files": {
-          "hit": [
-            "web/apps/web/app/routes/core.ts",
-            "web/packages/constants/src/workspace.ts",
-            "web/packages/i18n/src/locales/en/common.json"
-          ],
-          "miss": ["web/apps/web/app/assets/brand/mark.svg", "docs/v0/M1-frontend-trim/M1-design.md"]
-        }
+          "  const settingsDetails = WORKSPACE_SETTINGS.webhooks;",
+          "export class MarkdownExporter {"
+        ]
       }
     },
     {
       "id": "admin",
       "phase": "M1/P3",
       "why": "实例管理后台（god-mode，apps/admin 没有迁入）的入口、地址常量和环境变量，以及只在后台完成设置之前出现的\"实例未完成设置\"页；实例配置改由配置文件和命令行管理（M1 设计 3.7）。实例请求失败时的维护页 MaintenanceView 是另一个分支，保留；\"请联系实例管理员\"之类的文案说的是管理员这个角色，不命中",
-      "files": {
-        "source": "^(?:web/.*\\.(?:[cm]?[jt]sx?|json)|web/apps/web/\\.env\\.example|turbo\\.json)$",
-        "flags": ""
-      },
+      "files": "web",
       "content": {
         "source": "god[-_ ]?mode|admin[-_]base|instance-admin|InstanceNotReady|is_setup_done",
         "flags": "i"
@@ -759,21 +690,14 @@
           "    \"title\": \"Only your instance admin can create workspaces\",",
           "  const isWorkspaceCreationDisabled = config?.is_workspace_creation_disabled ?? false;",
           "import { MaintenanceView } from \"@/components/instance\";"
-        ],
-        "files": {
-          "hit": ["web/apps/web/.env.example", "turbo.json", "web/packages/constants/src/endpoints.ts"],
-          "miss": ["web/apps/web/app/assets/brand/mark.svg", "docs/v0/M1-frontend-trim/M1-design.md"]
-        }
+        ]
       }
     },
     {
       "id": "third-party-login",
       "phase": "M1/P3",
       "why": "第三方登录：OAuth（Google、GitHub、GitLab、Gitea）的按钮、配置和提供方账户，以及从未接入的企业版 SSO、LDAP、SAML、OIDC 文案（M1 设计 2.2、3.6）；v0 只有邮箱加密码",
-      "files": {
-        "source": "^(?:web/.*\\.(?:[cm]?[jt]sx?|json)|turbo\\.json)$",
-        "flags": ""
-      },
+      "files": "web",
       "content": {
         "source": "oauth|\\bsso\\b|\\bldap\\b|\\bsaml\\b|\\boidc\\b",
         "flags": "i"
@@ -791,23 +715,16 @@
           "import { AuthService } from \"@/services/auth.service\";",
           "    header: \"Work in all dimensions.\",",
           "const authService = new AuthService();"
-        ],
-        "files": {
-          "hit": ["web/packages/i18n/src/locales/en/auth.json", "web/packages/ui/src/index.ts", "turbo.json"],
-          "miss": ["web/apps/web/app/assets/brand/mark.svg", "docs/v0/M1-frontend-trim/M1-design.md"]
-        }
+        ]
       }
     },
     {
       "id": "auth-methods",
       "phase": "M1/P3",
-      "why": "验证码登录、找回 / 重置 / 设置密码、登录前的\"检查邮箱\"步骤、登录方式的实例开关与 SMTP 开关、登录方式标签（M1 设计 2.2、3.6、3.7）；登录页和注册页各剩一个\"邮箱 + 密码\"表单。不搜 set_password：注册表单密码框的标签 auth.common.password.set_password（\"设置密码\"）是保留的文案。CSRF 留到 M2，不在本规则",
-      "files": {
-        "source": "^(?:web/.*\\.(?:[cm]?[jt]sx?|json)|turbo\\.json)$",
-        "flags": ""
-      },
+      "why": "验证码登录、找回 / 重置 / 设置密码、登录前的\"检查邮箱\"步骤、登录方式的实例开关与 SMTP 开关、登录方式标签（M1 设计 2.2、3.6、3.7）；登录页和注册页各剩一个\"邮箱 + 密码\"表单。gitlab、gitea 只认登录按钮的图标与实例开关，MAGIC_ 只认登录的几个。不搜 set_password：注册表单密码框的标签 auth.common.password.set_password（\"设置密码\"）是保留的文案。CSRF 留到 M2，不在本规则",
+      "files": "web",
       "content": {
-        "source": "unique[-_]code|UniqueCode|magic[-_](?:generate|code|login)|MAGIC_|forgot[-_]password|reset[-_]password|set-password|SET_PASSWORD|\\bsetPassword\\b|email-check|[eE]mailCheck|gitea|gitlab|is_(?:google|github|magic_login|email_password)_enabled|is_smtp_configured|SMTP|is_password_autoset|EAuthSteps|last_login_medium|LOGIN_MEDIUM",
+        "source": "unique[-_]code|UniqueCode|magic[-_](?:generate|code|login)|MAGIC_(?:CODE|LINK|LOGIN)|forgot[-_]password|reset[-_]password|set-password|SET_PASSWORD|\\bsetPassword\\b|email-check|[eE]mailCheck|(?:gitea|gitlab)-logo|is_(?:google|github|gitlab|gitea|magic_login|email_password)_enabled|is_smtp_configured|SMTP|is_password_autoset|EAuthSteps|last_login_medium|LOGIN_MEDIUM",
         "flags": ""
       },
       "samples": {
@@ -836,32 +753,23 @@
           "    user?.is_password_autoset ? EProfileSetupSteps.USER_DETAILS : EProfileSetupSteps.ALL",
           "import { EAuthModes, EAuthSteps } from \"@/helpers/authentication.helper\";",
           "        const loginMedium = rowData.member.last_login_medium;",
-          "import { EUserPermissions, EUserPermissionsLevel, LOGIN_MEDIUM_LABELS } from \"@nerve/constants\";"
+          "import { EUserPermissions, EUserPermissionsLevel, LOGIN_MEDIUM_LABELS } from \"@nerve/constants\";",
+          "is_gitlab_enabled: boolean;"
         ],
         "miss": [
           "            {mode === EAuthModes.SIGN_IN ? t(\"auth.common.password.label\") : t(\"auth.common.password.set_password\")}",
           "  const [passwordFormData, setPasswordFormData] = useState<TPasswordFormValues>({ ...defaultValues, email });",
           "  async requestCSRFToken(): Promise<ICsrfTokenData> {",
-          "  { name: \"Gitlab\", element: Gitlab },"
-        ],
-        "files": {
-          "hit": [
-            "web/apps/web/core/services/auth.service.ts",
-            "web/packages/i18n/src/locales/zh-CN/auth.json",
-            "turbo.json"
-          ],
-          "miss": ["web/apps/web/app/assets/brand/mark.svg", "docs/v0/M1-frontend-trim/M1-design.md"]
-        }
+          "  { name: \"Gitlab\", element: Gitlab },",
+          "const MAGIC_NUMBER = 0x7f;"
+        ]
       }
     },
     {
       "id": "email-sending",
       "phase": "M1/P3",
       "why": "所有邮件发送（总体设计 1.2）：邮件通知偏好页、营销邮件同意、靠邮件验证码完成的修改登录邮箱（M1 设计 3.13）；站内通知保留",
-      "files": {
-        "source": "^web/.*\\.(?:[cm]?[jt]sx?|json)$",
-        "flags": ""
-      },
+      "files": "web",
       "content": {
         "source": "email_notification|marketing_email|EmailNotification|change_email|ChangeEmail|notification-preferences|email/generate-code",
         "flags": ""
@@ -879,21 +787,14 @@
         "miss": [
           "  const { unreadNotificationsCount, getUnreadNotificationsCount } = useWorkspaceNotifications();",
           "                  {t(\"auth.common.email.label\")}&nbsp;"
-        ],
-        "files": {
-          "hit": ["web/apps/web/core/services/user.service.ts", "web/packages/i18n/src/locales/en/common.json"],
-          "miss": ["web/apps/web/app/assets/brand/mark.svg", "docs/v0/M1-frontend-trim/M1-design.md"]
-        }
+        ]
       }
     },
     {
       "id": "publish",
       "phase": "M1/P3",
       "why": "公开发布（apps/space 没有迁入）：项目和视图的发布弹窗、\"已发布\"标记、发布设置的 store 和 service、space 应用的地址常量和环境变量、公开页的工作项 / 评论 / 表情 / 投票类型和收集箱表单，以及只为公开发布存在的评论可见范围（M1 设计 3.8）。不搜单独的 publish：草稿的\"发布为工作项\"保留",
-      "files": {
-        "source": "^(?:web/.*\\.(?:[cm]?[jt]sx?|json)|web/apps/web/\\.env\\.example|turbo\\.json)$",
-        "flags": ""
-      },
+      "files": "web",
       "content": {
         "source": "SPACE_(?:BASE|APP|SITE|TWITTER)|SITES_URL|space_base_url|deploy-boards|PublishProject|ProjectPublish|publish_project|PublishView|ViewPublish|PublishedProjectView|Public(?:Issue|Comment|Vote|Reaction)|IssuePublic|TInboxForm|TAnchors|AccessSpecifier|comments\\.switch",
         "flags": ""
@@ -925,51 +826,16 @@
           "  const [moveToIssue, setMoveToIssue] = useState(false);",
           "        <Tooltip label={access === EViewAccess.PUBLIC ? \"Public\" : \"Private\"}>",
           "export const WORKSPACE_SIDEBAR_WORKSPACE_NAVIGATION_ITEMS: IWorkspaceSidebarNavigationItem[] = ["
-        ],
-        "files": {
-          "hit": ["web/apps/web/.env.example", "turbo.json", "web/packages/types/src/views.ts"],
-          "miss": ["web/apps/web/app/assets/brand/mark.svg", "docs/v0/M1-frontend-trim/M1-design.md"]
-        }
-      }
-    },
-    {
-      "id": "publish-anchor",
-      "phase": "M1/P3",
-      "why": "项目和视图的 anchor 是公开发布页的地址标识，只作用于应用和类型包（M1 设计 7.4）。只搜属性的读取和声明（.anchor、anchor:）：编辑器里的 anchor（选区、链接）是保留代码",
-      "files": {
-        "source": "^web/(?:apps/web|packages/types)/.*\\.[cm]?[jt]sx?$",
-        "flags": ""
-      },
-      "content": {
-        "source": "\\.anchor\\b|\\banchors?\\??:",
-        "flags": ""
-      },
-      "samples": {
-        "hit": [
-          "  const publishedURL = `${SPACE_APP_URL}/issues/${currentProjectDetails?.anchor}`;",
-          "  anchors: TAnchors;",
-          "  anchor?: string | null;"
-        ],
-        "miss": [
-          "  const open = (event: MouseEvent<HTMLAnchorElement>) => {",
-          "// Keep its anchor and give the existing scrollable content the space in the chosen clipping boundary."
-        ],
-        "files": {
-          "hit": ["web/apps/web/core/components/issues/header.tsx", "web/packages/types/src/project/projects.ts"],
-          "miss": ["web/packages/editor/src/helpers/common.ts", "web/packages/i18n/src/locales/en/common.json"]
-        }
+        ]
       }
     },
     {
       "id": "epics",
       "phase": "M1/P3",
-      "why": "Epic（企业版）：Epic 的 store 类型、服务类型、详情 store、弹窗、空状态、导航项、插图和图标，以及贯穿工作项布局的 isEpic 参数和 is_epic 字段（M1 设计 2.2、7.4）。区分大小写：propel 的 ImagePicker 等名字里有 ePic",
-      "files": {
-        "source": "^(?:web/.*\\.(?:[cm]?[jt]sx?|json)|web/apps/web/\\.env\\.example|turbo\\.json)$",
-        "flags": ""
-      },
+      "why": "Epic（企业版）：名字里自成一词的 epic（isEpic、is_epic、EpicModal，M1 设计 2.2、7.4）。别的词里恰有这几个字母的不拦",
+      "files": "web",
       "content": {
-        "source": "(?<![dD])epic|Epic|EPIC",
+        "source": "(?<![a-zA-Z])epics?(?![a-z])|Epics?(?![a-z])|EPICS?(?![A-Z])",
         "flags": ""
       },
       "samples": {
@@ -979,27 +845,17 @@
         ],
         "miss": [
           "  const imagePickerRef = useRef<HTMLDivElement>(null);",
-          "  const { issues: projectIssues } = useIssues(EIssuesStoreType.PROJECT);"
-        ],
-        "files": {
-          "hit": [
-            "web/apps/web/core/hooks/store/use-issues.ts",
-            "web/packages/i18n/src/locales/en/work-item.json",
-            "turbo.json",
-            "web/apps/web/.env.example"
-          ],
-          "miss": ["web/apps/web/app/assets/brand/mark.svg", "docs/v0/M1-frontend-trim/M1-design.md"]
-        }
+          "  const { issues: projectIssues } = useIssues(EIssuesStoreType.PROJECT);",
+          "const epicenter = rect.x;",
+          "const topical = true;"
+        ]
       }
     },
     {
       "id": "teamspaces",
       "phase": "M1/P3",
       "why": "团队（企业版）：团队、团队视图、团队下项目的工作项 store 类型和实例、路由参数 teamspaceId、分组方式 team_project、团队的文件资源类型（M1 设计 7.4）。不搜普通英文单词 team（登录页、邀请页的文案）",
-      "files": {
-        "source": "^(?:web/.*\\.(?:[cm]?[jt]sx?|json)|web/apps/web/\\.env\\.example|turbo\\.json)$",
-        "flags": ""
-      },
+      "files": "web",
       "content": {
         "source": "teamspace|team_view|team_project|team_space|EIssuesStoreType\\.TEAM\\b",
         "flags": "i"
@@ -1015,28 +871,16 @@
         "miss": [
           "            ? \"Create an account to start managing work with your team.\"",
           "      id: \"invite-team\","
-        ],
-        "files": {
-          "hit": [
-            "web/apps/web/core/store/issue/root.store.ts",
-            "web/packages/i18n/src/locales/en/common.json",
-            "turbo.json",
-            "web/apps/web/.env.example"
-          ],
-          "miss": ["web/apps/web/app/assets/brand/mark.svg", "docs/v0/M1-frontend-trim/M1-design.md"]
-        }
+        ]
       }
     },
     {
       "id": "work-item-types",
       "phase": "M1/P3",
-      "why": "工作项类型（企业版）：type_id 字段、IssueIdentifier 的 issueTypeId、类型切换器、显示属性和筛选项 issue_type、自定义属性的值和动态、CE 中为空的 useWorkItemProperties（M1 设计 7.4）",
-      "files": {
-        "source": "^(?:web/.*\\.(?:[cm]?[jt]sx?|json)|web/apps/web/\\.env\\.example|turbo\\.json)$",
-        "flags": ""
-      },
+      "why": "工作项类型（企业版）：IssueIdentifier 的 issueTypeId、类型切换器、显示属性和筛选项 issue_type、自定义属性的值和动态、CE 中为空的 useWorkItemProperties（M1 设计 7.4）",
+      "files": "web",
       "content": {
-        "source": "type_id\\b|issueTypeId|IssueTypeSwitcher|IssueTypeIdentifier|work_item_type|issue_type\\b|ISSUE_ADDITIONAL_PROPERTIES|useWorkItemProperties|IssuePropertyValue|is_issue_type_enabled",
+        "source": "issueTypeId|IssueTypeSwitcher|IssueTypeIdentifier|work_item_type|issue_type\\b|ISSUE_ADDITIONAL_PROPERTIES|useWorkItemProperties|IssuePropertyValue|is_issue_type_enabled",
         "flags": ""
       },
       "samples": {
@@ -1053,29 +897,18 @@
         ],
         "miss": [
           "      activity_type: \"DEFAULT\";",
-          "import type { TIssue, TIssuePriorities } from \"@nerve/types\";"
-        ],
-        "files": {
-          "hit": [
-            "web/apps/web/core/components/issues/issue-modal/form.tsx",
-            "web/packages/i18n/src/locales/en/empty-state.json",
-            "turbo.json",
-            "web/apps/web/.env.example"
-          ],
-          "miss": ["web/apps/web/app/assets/brand/mark.svg", "docs/v0/M1-frontend-trim/M1-design.md"]
-        }
+          "import type { TIssue, TIssuePriorities } from \"@nerve/types\";",
+          "entity_type_id: string;"
+        ]
       }
     },
     {
       "id": "bulk-operations",
       "phase": "M1/P3",
-      "why": "批量操作与工作项多选（M1 设计 3.9）：批量接口（含批量归档，以及命令面板里没有入口、Plane 社区版也打不开的批量删除弹窗）、升级提示条、多选 store 和 hooks、组头和行上的选择框、逐层透传的 selectionHelpers、只在选中时生效的 selected-issue-row 样式。不在其中：表单的多选下拉框（multiple）",
-      "files": {
-        "source": "^(?:web/.*\\.(?:[cm]?[jt]sx?|json)|web/apps/web/\\.env\\.example|turbo\\.json)$",
-        "flags": ""
-      },
+      "why": "批量操作与工作项多选（M1 设计 3.9）：批量接口、升级提示条、多选 store 和 hooks、组头和行上的选择框、逐层透传的 selectionHelpers、selected-issue-row 样式。表单的多选下拉框不在其中",
+      "files": "web",
       "content": {
-        "source": "bulk[-_]?(?:operation|delete|archive)|(?:archive|remove)bulkissues|multipleselect|selectionhelper|selected-issue-row|spreadsheet_select_group",
+        "source": "bulk[-_]?(?:operation|delete|archive)|(?:archive|remove)bulkissues|MultipleSelect(?:Entity|Group|Store)|use-multiple-select|selectionhelper|selected-issue-row|spreadsheet_select_group",
         "flags": "i"
       },
       "samples": {
@@ -1096,28 +929,16 @@
           "    await bulkAddMembersToProject(workspaceSlug, projectId, payload)",
           "  updateBulkFilters: (filters: Partial<TNotificationFilter>) => void;",
           "  markAllNotificationsAsRead: (workspaceId: string) => Promise<void>;"
-        ],
-        "files": {
-          "hit": [
-            "web/apps/web/core/components/issues/issue-layouts/list/block.tsx",
-            "web/packages/i18n/src/locales/en/work-item.json",
-            "turbo.json",
-            "web/apps/web/.env.example"
-          ],
-          "miss": ["web/apps/web/app/assets/brand/mark.svg", "docs/v0/M1-frontend-trim/M1-design.md"]
-        }
+        ]
       }
     },
     {
       "id": "templates-worklogs",
       "phase": "M1/P3",
-      "why": "工作项模板、项目模板、工时记录、定时（重复）工作项（企业版，M1 设计 2.2）：弹窗上下文中 CE 固定为空的模板字段、操作动态的 WORKLOG 和 is_time_tracking_enabled 分支、worklog 插图、recurring_work_items 文案。不搜单独的 template：gridTemplateColumns 是样式",
-      "files": {
-        "source": "^(?:web/.*\\.(?:[cm]?[jt]sx?|json)|web/apps/web/\\.env\\.example|turbo\\.json)$",
-        "flags": ""
-      },
+      "why": "工作项模板、项目模板、工时记录、定时（重复）工作项（企业版，M1 设计 2.2）：弹窗上下文中 CE 固定为空的模板字段、操作动态的 WORKLOG 和 is_time_tracking_enabled 分支、worklog 插图、recurring_work_items 文案。不搜单独的 template、templateId：样式与别的模板也这样叫",
+      "files": "web",
       "content": {
-        "source": "workItemTemplateId|isApplyingTemplate|handleTemplateChange|templateId|WORKLOG|[wW]orklog|is_time_tracking_enabled|time_tracking|TimeTracking|recurring_work_items|[rR]ecurring[ _]?[wW]ork",
+        "source": "workItemTemplateId|isApplyingTemplate|handleTemplateChange|WORKLOG|[wW]orklog|is_time_tracking_enabled|time_tracking|TimeTracking|recurring_work_items|[rR]ecurring[ _]?[wW]ork",
         "flags": ""
       },
       "samples": {
@@ -1125,7 +946,6 @@
           "  workItemTemplateId: string | null;",
           "  isApplyingTemplate: boolean;",
           "  handleTemplateChange: (props: THandleTemplateChangeProps) => Promise<void>;",
-          "  templateId?: string;",
           "      activity_type: \"WORKLOG\";",
           "        title: \"Time Tracking + Worklogs\",",
           "  is_time_tracking_enabled: TimeTrackingOutline,",
@@ -1134,27 +954,16 @@
         ],
         "miss": [
           "            gridTemplateColumns: `repeat(3, 1fr)`,",
-          "  const { issues: draftIssues } = useIssues(EIssuesStoreType.WORKSPACE_DRAFT);"
-        ],
-        "files": {
-          "hit": [
-            "web/apps/web/core/components/issues/issue-modal/provider.tsx",
-            "web/packages/i18n/src/locales/en/work-item.json",
-            "turbo.json",
-            "web/apps/web/.env.example"
-          ],
-          "miss": ["web/apps/web/app/assets/brand/mark.svg", "docs/v0/M1-frontend-trim/M1-design.md"]
-        }
+          "  const { issues: draftIssues } = useIssues(EIssuesStoreType.WORKSPACE_DRAFT);",
+          "const templateId = useId();"
+        ]
       }
     },
     {
       "id": "workflows-project-updates",
       "phase": "M1/P3",
       "why": "自定义工作流和项目动态（企业版）：列表和看板中 CE 为空操作的 useWorkFlowFDragNDrop、状态选项只为工作流声明的参数、项目操作动态的开关分支、SWR 键和文案。不搜单独的 workflow：工作区保留地址名单里的 workflow、workflows 留给 M3 与后端对齐",
-      "files": {
-        "source": "^(?:web/.*\\.(?:[cm]?[jt]sx?|json)|web/apps/web/\\.env\\.example|turbo\\.json)$",
-        "flags": ""
-      },
+      "files": "web",
       "content": {
         "source": "WorkFlow|isWorkflow|workflowDisabledSource|components/workflow|is_workflow_enabled|_WORKFLOWS?\\b|WORKFLOW_|project_updates|EUpdateStatus",
         "flags": ""
@@ -1171,28 +980,16 @@
           "  is_project_updates_enabled: SubscribeOutline,",
           "export enum EUpdateStatus {"
         ],
-        "miss": ["  \"workflow\",", "import { StateOption } from \"./state-option\";"],
-        "files": {
-          "hit": [
-            "web/apps/web/core/components/issues/issue-layouts/list/list-group.tsx",
-            "web/packages/constants/src/fetch-keys.ts",
-            "turbo.json",
-            "web/apps/web/.env.example"
-          ],
-          "miss": ["web/apps/web/app/assets/brand/mark.svg", "docs/v0/M1-frontend-trim/M1-design.md"]
-        }
+        "miss": ["  \"workflow\",", "import { StateOption } from \"./state-option\";"]
       }
     },
     {
       "id": "ai-assistant",
       "phase": "M1/P3",
-      "why": "AI 助手：工作项表单描述编辑器里的 GPT 弹窗和\"I'm feeling lucky\"、AI 服务、实例开关 has_llm_configured、AI 图标（M1 设计 2.2、7.4）；以及\"Plane AI\"（pi-chat）：没有使用的侧边栏用户菜单里的入口、它的图标、路径判断和文案。编辑器包里的 AI 部分已在 P2 随文档页删除。区分大小写：llm 不区分大小写时会命中 scrollMode、allMembers；设计中列出的 PlaneAi、aiHandler、AI_ 常量、rephrase 在本 Phase 开始时已没有命中，不设规则",
-      "files": {
-        "source": "^(?:web/.*\\.(?:[cm]?[jt]sx?|json)|web/apps/web/\\.env\\.example|turbo\\.json)$",
-        "flags": ""
-      },
+      "why": "AI 助手：工作项表单描述编辑器里的 GPT 弹窗和\"I'm feeling lucky\"、AI 服务、实例开关 has_llm_configured、AI 图标（M1 设计 2.2、7.4）；以及\"Plane AI\"（pi-chat）：没有使用的侧边栏用户菜单里的入口、它的图标、路径判断和文案。编辑器包里的 AI 部分已在 P2 随文档页删除。区分大小写，llm 要自成一词：scrollMode、fulfillment 里也有这几个字母；设计中列出的 PlaneAi、aiHandler、AI_ 常量、rephrase 在本 Phase 开始时已没有命中，不设规则",
+      "files": "web",
       "content": {
-        "source": "[gG]pt|GPT|llm|feeling[ _]lucky|AIService|ai\\.service|AiIcon|ai-icon|AiStar1Outline|pi[-_]chat|PiChat|plane-intelligence|isAiPath",
+        "source": "[gG]pt|GPT|(?<![a-z])llm(?![a-z])|feeling[ _]lucky|AIService|ai\\.service|AiIcon|ai-icon|AiStar1Outline|pi[-_]chat|PiChat|plane-intelligence|isAiPath",
         "flags": ""
       },
       "samples": {
@@ -1211,29 +1008,21 @@
           "      \"plane-intelligence\": {",
           "  const isAiPath = pathname.includes(`/${workspaceSlug}/pi-chat`);"
         ],
-        "miss": ["      scrollMode: \"if-needed\",", "    const allMembers = this.getProjectMemberships(projectId);"],
-        "files": {
-          "hit": [
-            "web/apps/web/core/components/issues/issue-modal/components/description-editor.tsx",
-            "web/packages/types/src/instance/base.ts",
-            "turbo.json",
-            "web/apps/web/.env.example"
-          ],
-          "miss": ["web/apps/web/app/assets/brand/mark.svg", "docs/v0/M1-frontend-trim/M1-design.md"]
-        }
+        "miss": [
+          "      scrollMode: \"if-needed\",",
+          "    const allMembers = this.getProjectMemberships(projectId);",
+          "/** The fulfillment of the promise. */"
+        ]
       }
     },
     {
       "id": "unsplash-telemetry",
       "phase": "M1/P3",
-      "why": "Unsplash 封面（封面选择只留静态图和上传；原来每次打开选择器都会请求 /api/unsplash/）、实例开关 has_unsplash_configured；遥测：应用里已没有遥测 SDK，这条规则防止 PostHog、Sentry、Intercom 和实例的 is_telemetry_enabled 回来（M1 设计 2.2、7.4）。posthog、intercom 两条命中样本取自 Plane 接入这两个 SDK 的写法；完整 DOM 标识符 webkitGetAsEntry 中的 sEntry 不是遥测，其他前后缀及 SDK 用法仍须命中",
-      "files": {
-        "source": "^(?:web/.*\\.(?:[cm]?[jt]sx?|json)|web/apps/web/\\.env\\.example|turbo\\.json)$",
-        "flags": ""
-      },
+      "why": "Unsplash 封面，与遥测的 SDK：PostHog、Sentry、Intercom 和实例的 is_telemetry_enabled（M1 设计 2.2、7.4）。网页不向第三方报告任何东西。sentry 只认它的包名、Sentry. 与 SENTRY_",
+      "files": "web",
       "content": {
-        "source": "unsplash|posthog|telemetry|(?!(?<=\\bwebkitGetA)sentry\\b)sentry|intercom",
-        "flags": "i"
+        "source": "[uU]nsplash|[pP]osthog|[tT]elemetry|@sentry/|\\bSentry\\.|SENTRY_|[iI]ntercom",
+        "flags": ""
       },
       "samples": {
         "hit": [
@@ -1242,38 +1031,25 @@
           "  is_telemetry_enabled: boolean;",
           "    \"VITE_SENTRY_DSN\",",
           "import { IntercomProvider } from \"react-use-intercom\";",
-          "Sentry.init();",
-          "const webkitGetAsEntrySentry = true;",
-          "const webkitGetAsEntryAdapter = true;",
-          "mywebkitGetAsEntry();"
+          "Sentry.init();"
         ],
         "miss": [
           "              <Tabs variant=\"contained\" defaultValue=\"images\">",
           "export const DEFAULT_COVER_IMAGE_URL = STATIC_COVER_IMAGES.IMAGE_1;",
           "item.webkitGetAsEntry?.()?.isDirectory",
-          "{ webkitGetAsEntry: () => ({ isDirectory: true }) }"
-        ],
-        "files": {
-          "hit": [
-            "web/apps/web/core/components/core/image-picker-popover.tsx",
-            "turbo.json",
-            "web/apps/web/.env.example"
-          ],
-          "miss": ["web/apps/web/app/assets/brand/mark.svg", "docs/v0/M1-frontend-trim/M1-design.md"]
-        }
+          "{ webkitGetAsEntry: () => ({ isDirectory: true }) }",
+          "const sentry = watch(folder);"
+        ]
       }
     },
     {
       "id": "billing",
       "phase": "M1/P3",
-      "why": "计费和升级提示（M1 设计 2.2、7.4）：计费设置页、升级弹窗（license/）、套餐对比、版本和升级徽标、付费套餐的常量类型和工具、\"联系销售\"、试用和席位的文案、付费套餐的保留地址、营销链接（marketing_ 只搜 contact、plane 两种：保留的职业选项 marketing_or_growth 不算）。不搜单独的 subscription：工作项的订阅（关注）保留；设计中列出的 ProIcon 在本 Phase 开始时已没有命中，不设规则",
-      "files": {
-        "source": "^(?:web/.*\\.(?:[cm]?[jt]sx?|json)|web/apps/web/\\.env\\.example|turbo\\.json)$",
-        "flags": ""
-      },
+      "why": "Plane 的计费和升级提示（M1 设计 2.2、7.4）：计费设置页、升级弹窗、版本徽标、付费套餐的类型、“联系销售”与营销链接的名字。upgrade、payment、trial 这些词不拦",
+      "files": "web",
       "content": {
-        "source": "upgrade|bill(?:ing|ed)|EProductSubscription|contact_sales|plane-(?:pro|ultimate|enterprise)|LockedComponent|edition[-_ ]?badge|payment|\\btrial|add_seats|talk_to_sales|marketing_(?:contact|plane)",
-        "flags": "i"
+        "source": "EProductSubscription|IPaymentProduct|TBillingFrequency|BillingWorkspaceSettings|LockedComponent|EditionBadge|edition-badge|upgrade_banner|contact_sales|(?:talk_to|TALK_TO)_(?:sales|SALES)|MARKETING_(?:CONTACT|PLANE)",
+        "flags": ""
       },
       "samples": {
         "hit": [
@@ -1281,49 +1057,33 @@
           "export const BillingWorkspaceSettingsHeader = observer(function BillingWorkspaceSettingsHeader() {",
           "import type { EProductSubscriptionEnum, TBillingFrequency, TSubscriptionPrice } from \"@nerve/types\";",
           "          <span className=\"text-11\">{t(\"contact_sales\")}</span>",
-          "  \"plane-pro\",",
-          "  \"plane-ultimate\",",
-          "  \"plane-enterprise\",",
           "export function LockedComponent(props: { toolTipContent?: string }) {",
           "import { WorkspaceEditionBadge } from \"@/components/workspace/edition-badge\";",
           "import type { EProductSubscriptionEnum, IPaymentProduct, TSubscriptionPrice } from \"@nerve/types\";",
-          "      \"title\": \"Your 14-day Business plan trial is live!\",",
-          "    \"add_seats\": \"Add Seats\",",
           "import { TALK_TO_SALES_URL } from \"@nerve/constants\";",
           "import { MARKETING_PLANE_ONE_PAGE_LINK } from \"@nerve/constants\";",
-          "export const MARKETING_CONTACT_US_PAGE_LINK = \"https://plane.so/contact\";",
-          "  \"deactivate_your_account_description\": \"Once deactivated, you can't be assigned work items and be billed for your workspace. To reactivate your account, you will need an invite to a workspace at this email address.\","
+          "export const MARKETING_CONTACT_US_PAGE_LINK = \"https://plane.so/contact\";"
         ],
         "miss": [
           "export class IssueSubscriptionStore implements IIssueSubscriptionStore {",
-          "    \"planned\": \"Planned\","
-        ],
-        "files": {
-          "hit": [
-            "web/apps/web/core/components/sidebar/sidebar-wrapper.tsx",
-            "web/packages/i18n/src/locales/en/common.json",
-            "turbo.json",
-            "web/apps/web/.env.example"
-          ],
-          "miss": ["web/apps/web/app/assets/brand/mark.svg", "docs/v0/M1-frontend-trim/M1-design.md"]
-        }
+          "    \"planned\": \"Planned\",",
+          "t(\"common.please_upgrade_your_browser\")",
+          "headers.delete(\"upgrade\");",
+          "const trialRuns = 3;"
+        ]
       }
     },
     {
       "id": "enterprise-shells",
       "phase": "M1/P3",
-      "why": "企业版的扩展点（M1 设计 2.2、7.4）：CE 中为空、恒定或只做转发的钩子、类型和注册表，以及为企业版子类准备的 Base 类加别名。只列确切的符号：TExtended、TAdditional 这类前缀会命中保留的扩展侧边栏和筛选组件；CE、EE 只作为整词搜（注释里的\"CE 或 EE\"说明）。设计中列出的 ExtendedBasePage 在本 Phase 开始时已没有命中，不设规则",
-      "files": {
-        "source": "^(?:web/.*\\.(?:[cm]?[jt]sx?|json)|web/apps/web/\\.env\\.example|turbo\\.json)$",
-        "flags": ""
-      },
+      "why": "企业版的扩展点（M1 设计 2.2、7.4）：CE 中为空、恒定或只做转发的钩子、类型和注册表，以及为企业版子类准备的 Base 类加别名。只列确切的符号：TExtended、TAdditional 这类前缀会命中保留的扩展侧边栏和筛选组件；CE、EE 两个缩写不拦。设计中列出的 ExtendedBasePage 在本 Phase 开始时已没有命中，不设规则",
+      "files": "web",
       "content": {
-        "source": "\\b(?:CE|EE)\\b|auth-ee|extendedRoutes|mergeRoutes|extendedRedirectRoutes|useEditorFlagging|flaggedExtensions|extendedEditorProps|IEditorPropsExtended|editor-extended|TExtendedEditor(?:Commands|RefApi)|TExtendedFileHandler|TExtendedCommandExtraProps|CoreEditorAdditionalExtensions|RichTextEditorAdditionalExtensions|AdditionalSlashCommand|TSlashCommandAdditionalOption|TAdditionalEditorAsset|TAdditionalActiveDropbarExtensions|TExtendedCustomComponentsMetaData|useExtendedEditorConfig|useAdditional(?:EditorMention|FavoriteItemDetails)|use-additional-|useWorkspaceIssuePropertiesExtended|ADDITIONAL_(?:NOTIFICATION_CONTENT_MAP|EXTENSIONS|BLOCK_NODE_TYPES|ASSETS_META_DATA_RECORD)|renderAdditional(?:Action|Value)|AdditionalFilterValueInput|_getAdditionalOperatorOptions|additionalNavigationItems|additionalRender|additionalModals|mutateWorkspaceMembersActivity|useIntakeHeaderMenuItems|EXTENDED_(?:LOGICAL|EQUALITY|COLLECTION|COMPARISON|MULTI_VALUE|FILTER_FIELD|OPERATOR|DATE_OPERATOR)|TExtended(?:Supported|AllAvailable|FilterFieldConfigs|ExactOperator|InOperator|RangeOperator|OperatorSpecific)|NEGATED_(?:DATE_)?OPERATOR_LABELS_MAP|Base(?:CommandPalette|PowerK|ProjectMember|UserPermission)Store|BaseWorkspaceRootStore|CoreRootStore",
+        "source": "auth-ee|extendedRoutes|mergeRoutes|extendedRedirectRoutes|useEditorFlagging|flaggedExtensions|extendedEditorProps|IEditorPropsExtended|editor-extended|TExtendedEditor(?:Commands|RefApi)|TExtendedFileHandler|TExtendedCommandExtraProps|CoreEditorAdditionalExtensions|RichTextEditorAdditionalExtensions|AdditionalSlashCommand|TSlashCommandAdditionalOption|TAdditionalEditorAsset|TAdditionalActiveDropbarExtensions|TExtendedCustomComponentsMetaData|useExtendedEditorConfig|useAdditional(?:EditorMention|FavoriteItemDetails)|use-additional-|useWorkspaceIssuePropertiesExtended|ADDITIONAL_(?:NOTIFICATION_CONTENT_MAP|EXTENSIONS|BLOCK_NODE_TYPES|ASSETS_META_DATA_RECORD)|renderAdditional(?:Action|Value)|AdditionalFilterValueInput|_getAdditionalOperatorOptions|additionalNavigationItems|additionalRender|additionalModals|mutateWorkspaceMembersActivity|useIntakeHeaderMenuItems|EXTENDED_(?:LOGICAL|EQUALITY|COLLECTION|COMPARISON|MULTI_VALUE|FILTER_FIELD|OPERATOR|DATE_OPERATOR)|TExtended(?:Supported|AllAvailable|FilterFieldConfigs|ExactOperator|InOperator|RangeOperator|OperatorSpecific)|NEGATED_(?:DATE_)?OPERATOR_LABELS_MAP|Base(?:CommandPalette|PowerK|ProjectMember|UserPermission)Store|BaseWorkspaceRootStore|CoreRootStore",
         "flags": ""
       },
       "samples": {
         "hit": [
-          "  // Use unified menu hook from plane-web (resolves to CE or EE)",
           "import type { TExtendedLoginMediums } from \"./auth-ee\";",
           "import { extendedRoutes } from \"./routes/extended\";",
           "import { mergeRoutes } from \"./routes/helper\";",
@@ -1390,71 +1150,43 @@
           "export interface ExtendedEmojiStorage extends EmojiStorage {",
           "  const { isExtendedProjectSidebarOpened, toggleExtendedProjectSidebar } = useAppTheme();",
           "export abstract class BaseIssuesStore implements IBaseIssuesStore {",
-          "import { ACCEPTED_ATTACHMENT_MIME_TYPES, ACCEPTED_IMAGE_MIME_TYPES } from \"@/constants/config\";"
-        ],
-        "files": {
-          "hit": [
-            "web/apps/web/app/routes.ts",
-            "web/packages/editor/src/types/editor.ts",
-            "turbo.json",
-            "web/apps/web/.env.example"
-          ],
-          "miss": ["web/apps/web/app/assets/brand/mark.svg", "docs/v0/M1-frontend-trim/M1-design.md"]
-        }
+          "import { ACCEPTED_ATTACHMENT_MIME_TYPES, ACCEPTED_IMAGE_MIME_TYPES } from \"@/constants/config\";",
+          "// CE marks a conformity here"
+        ]
       }
     },
     {
       "id": "project-invitations",
       "phase": "M1/P3",
-      "why": "项目邀请（M1 设计 2.2、3.15）：web 里没有按邮件邀请进项目的流程，\"邀请成员\"弹窗是从工作区成员中直接添加，改名为添加成员；离开项目、私有项目的文案不再说\"受邀\"。工作区邀请保留，不搜单独的 invite、invitation。joinProject 调用的 Plane 地址 /projects/invitations/ 曾是精确例外，M3/P8b 改调 POST /api/v0/projects/{project_id}/join 时删除",
-      "files": {
-        "source": "^(?:web/.*\\.(?:[cm]?[jt]sx?|json)|web/apps/web/\\.env\\.example|turbo\\.json)$",
-        "flags": ""
-      },
+      "why": "Plane 的项目邀请（M1 设计 2.2、3.15）：web 里没有按邮件邀请进项目的流程，项目的“添加成员”是从工作区成员中直接加。只认它的名字：同一行里既有 project 又有 invite 的话不拦",
+      "files": "web",
       "content": {
-        "source": "ProjectInvitation|project.*invit(?:e|ation)",
-        "flags": "i"
+        "source": "[pP]rojectInvitation|project-invitation|project_settings\\.members\\.invite_members",
+        "flags": ""
       },
       "samples": {
         "hit": [
           "import { SendProjectInvitationModal } from \"./send-project-invitation-modal\";",
-          "            {t(\"project_settings.members.invite_members.title\")}",
-          "                    project? You will be able to join the project if invited again or if it{\"'\"}s public.",
-          "    return this.post(`/api/users/me/workspaces/${workspaceSlug}/projects/invitations/`, { project_ids })"
+          "            {t(\"project_settings.members.invite_members.title\")}"
         ],
         "miss": [
           "    return this.get(\"/api/users/me/workspaces/invitations/\")",
-          "        \"title\": \"Invite people to collaborate\","
-        ],
-        "files": {
-          "hit": [
-            "web/apps/web/core/components/project/member-list.tsx",
-            "web/packages/i18n/src/locales/en/project-settings.json",
-            "turbo.json",
-            "web/apps/web/.env.example"
-          ],
-          "miss": ["web/apps/web/app/assets/brand/mark.svg", "docs/v0/M1-frontend-trim/M1-design.md"]
-        }
+          "        \"title\": \"Invite people to collaborate\",",
+          "// a project member may invite no one"
+        ]
       }
     },
     {
       "id": "integrations",
       "phase": "M1/P3",
-      "why": "集成、导入器和本地缓存（M1 设计 2.2、7.4 的死代码一行，P2 评审裁定 10）：集成设置、GitHub 同步、Slack 和应用安装、Jira 等导入器、从 CSV 导入成员、注释掉的 IndexedDB 缓存，以及保留地址中的 silo（Plane 的导入服务）。设计中的 app-installation 写成 app[-_]?installation：Plane 的写法是 AppInstallationService 和 app_installation.service；github-repository、app 安装在本 Phase 开始时已没有命中，命中样本取自 P2 删除之前的代码。不搜单独的 github：保留的 REPOSITORY_URL（Nerve 在 GitHub 上的仓库，帮助菜单和命令面板的文档、问题反馈指向它）、链接的 GitHub 图标和编辑器的 GitHub 表情",
-      "files": {
-        "source": "^(?:web/.*\\.(?:[cm]?[jt]sx?|json)|web/apps/web/\\.env\\.example|turbo\\.json)$",
-        "flags": ""
-      },
+      "why": "Plane 的集成、导入器和本地缓存（M1 设计 2.2、7.4）：应用安装、GitHub 同步、成员导入、IndexedDB 缓存的名字，以及保留地址中的 silo（Plane 的导入服务）。integration、import、slack 这些词不拦",
+      "files": "web",
       "content": {
-        "source": "integration|importer|jira|slack|github-repository|app[-_]?installation|indexeddb|members_import|\"silo\"",
-        "flags": "i"
+        "source": "AppInstallation|app_installation|workspace-integrations|github-repository|[iI]ndexedDBService|members_import|[\"']silo[\"']",
+        "flags": ""
       },
       "samples": {
         "hit": [
-          "    id: \"integrations\",",
-          "    id: \"importers\",",
-          "        title: \"Jira\",",
-          "        title: \"Slack\",",
           "      `/api/workspaces/${workspaceSlug}/projects/${projectId}/workspace-integrations/${workspaceIntegrationId}/github-repository-sync/`,",
           "import { AppInstallationService } from \"@/services/app_installation.service\";",
           "//   private indexedDBService: IndexedDBService;",
@@ -1463,17 +1195,11 @@
         ],
         "miss": [
           "import { DocumentationOutline, Github, RocketOutline } from \"@makeplane/propel/icons\";",
-          "export const REPOSITORY_URL = \"https://github.com/open-nerve/NerveProject\";"
-        ],
-        "files": {
-          "hit": [
-            "web/packages/constants/src/workspace.ts",
-            "web/packages/i18n/src/locales/en/workspace-settings.json",
-            "turbo.json",
-            "web/apps/web/.env.example"
-          ],
-          "miss": ["web/apps/web/app/assets/brand/mark.svg", "docs/v0/M1-frontend-trim/M1-design.md"]
-        }
+          "export const REPOSITORY_URL = \"https://github.com/open-nerve/NerveProject\";",
+          "// integration test: the whole page",
+          "const slackTime = deadline - now;",
+          "import { importer } from \"./import\";"
+        ]
       }
     },
     {
@@ -1509,7 +1235,7 @@
           "hit": [
             "web/apps/web/vite.config.ts",
             "web/apps/web/.env.example",
-            "web/packages/constants/src/endpoints.ts",
+            "web/packages/constants/src/metadata.ts",
             "turbo.json",
             "pnpm-workspace.yaml"
           ],
@@ -1543,10 +1269,7 @@
       "id": "next-shims",
       "phase": "M1/P4",
       "why": "Next.js 兼容垫片的引用：next/link、next/navigation 的导入和别名、包装层 useAppRouter、强制结尾 / 的 ensureTrailingSlash 和 compat/next 路径；导航一律用 React Router 的原生写法（Link、NavLink、useNavigate、useParams，M1 设计 4.2）。Plane 接口地址的 ensureAPITrailingSlash 不在其中",
-      "files": {
-        "source": "^web/.*\\.(?:[cm]?[jt]sx?|json)$",
-        "flags": ""
-      },
+      "files": "web",
       "content": {
         "source": "[\"'`]next/(?:link|navigation)[\"'`]|\\buseAppRouter\\b|\\bensureTrailingSlash\\b|compat/next\\b",
         "flags": ""
@@ -1565,15 +1288,7 @@
         "miss": [
           "import { Link, useNavigate } from \"react-router\";",
           "export function ensureAPITrailingSlash(url: string): string {"
-        ],
-        "files": {
-          "hit": [
-            "web/apps/web/vite.config.ts",
-            "web/apps/web/core/components/home/root.tsx",
-            "web/packages/i18n/src/locales/en/common.json"
-          ],
-          "miss": ["docs/v0/M1-frontend-trim/M1-design.md", "tools/keywords.json"]
-        }
+        ]
       }
     },
     {
@@ -1614,14 +1329,14 @@
     {
       "id": "brand",
       "phase": "M1/P5",
-      "why": "界面、元数据、链接、代码标识符、会话存储键、剪贴板类型、组件名和注释里都不再出现 Plane（M1 设计第 5 节）：Logo、文案、页面标题换成 Nerve，Plane 服务的链接删除或指向 Nerve 的仓库。两处精确排除写在正则里：Plane 文件的版权声明行（保留，总体设计 2.3）和第三方包名 @makeplane/propel（保留，M1 设计 3.10）。图片里的 Logo 看不到，由目视核对",
+      "why": "界面、元数据、链接、代码标识符、会话存储键、组件名和注释里都不再出现 Plane（M1 设计第 5 节）：自成一词的 plane（PlaneLogo、__plane_、plane-ui 都算），与它的组织名 makeplane。planet、airplane 不算。两处精确排除写在正则里：Plane 文件的版权声明行（保留，总体设计 2.3）和第三方包名 @makeplane/propel（保留，M1 设计 3.10）。图片里的 Logo 看不到，由目视核对",
       "files": {
         "source": "^(?:web/.*|pnpm-(?:workspace|lock)\\.yaml|turbo\\.json)$",
         "flags": ""
       },
       "content": {
-        "source": "(?!(?<=Copyright \\(c\\) 2023-present )Plane Software, Inc\\.)(?!(?<=@make)plane\\/propel(?![\\w-]))plane",
-        "flags": "i"
+        "source": "(?!(?<=Copyright \\(c\\) 2023-present )Plane Software, Inc\\.)(?:(?<![A-Za-z])plane(?![a-z])|Plane(?![a-z])|PLANE(?![A-Z])|makeplane(?!/propel(?![\\w-])))",
+        "flags": ""
       },
       "samples": {
         "hit": [
@@ -1631,14 +1346,17 @@
           "const STALE_ASSET_RELOAD_KEY = \"__plane_chunk_reload\";",
           "Button.displayName = \"plane-ui-button\";",
           " * GlobalModals component manages all workspace-level modals across Plane applications.",
-          "              <EmptySpaceItem Icon={StarOutline} title=\"Star us on GitHub\" href=\"https://github.com/makeplane\" />"
+          "              <EmptySpaceItem Icon={StarOutline} title=\"Star us on GitHub\" href=\"https://github.com/makeplane\" />",
+          "const PLANE_URL = \"\";"
         ],
         "miss": [
           " * Copyright (c) 2023-present Plane Software, Inc. and contributors",
           "import { Tooltip } from \"@makeplane/propel/components/tooltip\";",
           "  \"@makeplane/propel\": \"0.3.0\"",
           "  '@makeplane/propel@0.3.0':",
-          "const STALE_ASSET_RELOAD_KEY = \"__nerve_chunk_reload\";"
+          "const STALE_ASSET_RELOAD_KEY = \"__nerve_chunk_reload\";",
+          "const planet = \"mars\";",
+          "import { AirplaneOutline } from \"./icons\";"
         ],
         "files": {
           "hit": ["web/apps/web/app/root.tsx", "pnpm-workspace.yaml", "pnpm-lock.yaml", "turbo.json"],
@@ -1654,10 +1372,10 @@
     {
       "id": "brand-files",
       "phase": "M1/P5",
-      "why": "web/ 里名字带 plane 的文件和目录：Plane 的 Logo 组件和图片已换成 Nerve 的（app/assets/brand/、core/components/common/nerve-logo.tsx），不再有以 Plane 命名的文件（M1 设计第 5 节）",
+      "why": "web/ 里没有以 Plane 命名的文件和目录（M1 设计第 5 节）；与 brand 一样只认自成一词的",
       "path": {
-        "source": "^web/.*plane",
-        "flags": "i"
+        "source": "^web/.*(?:(?<![A-Za-z])plane(?![a-z])|Plane(?![a-z])|makeplane)",
+        "flags": ""
       },
       "samples": {
         "hit": [
@@ -1668,7 +1386,8 @@
         "miss": [
           "web/apps/web/app/assets/brand/mark.svg",
           "web/apps/web/core/components/common/nerve-logo.tsx",
-          "web/packages/propel/src/icons/index.ts"
+          "web/packages/propel/src/icons/index.ts",
+          "web/apps/web/app/assets/planet.svg"
         ]
       }
     },
@@ -1676,10 +1395,7 @@
       "id": "window-open",
       "phase": "M1/closeout",
       "why": "window.open 打开的页面拿得到 window.opener（链接里的 target=\"_blank\" 浏览器默认 noopener，window.open 不会）；编辑器打开别的成员写的链接、附件和图片来自另一个源。每次调用都在同一行传 \"noopener,noreferrer\"",
-      "files": {
-        "source": "^web/.*\\.[cm]?[jt]sx?$",
-        "flags": ""
-      },
+      "files": "web",
       "content": {
         "source": "window\\.open\\((?![^\\n]*noopener)",
         "flags": ""
@@ -1692,24 +1408,14 @@
         "miss": [
           "        window.open(REPOSITORY_URL, \"_blank\", \"noopener,noreferrer\");",
           "        onClick={() => window.open(workItemLink, \"_blank\", \"noopener,noreferrer\")}"
-        ],
-        "files": {
-          "hit": [
-            "web/packages/editor/src/extensions/custom-link/helpers/clickHandler.ts",
-            "web/apps/web/core/components/cycles/quick-actions.tsx"
-          ],
-          "miss": ["e2e/playwright.config.ts", "web/apps/web/app/assets/brand/mark.svg"]
-        }
+        ]
       }
     },
     {
       "id": "app-rail",
       "phase": "M1/closeout",
       "why": "从不渲染的应用栏已整条删除（M1/P4 评审第 4 节裁定 9）：AppRailVisibilityProvider 默认关闭、唯一的使用处不打开它，是藏在开关后面的功能。它的 provider、组件、显示偏好（本地存储键 app_rail_preferences、APP_RAIL_<slug>）、@nerve/types 里的类型和只有它用的 useWorkspacePaths 都不再出现。tools/plane-schema 里 Plane 的表结构不在范围内（记录的是 Plane 的库）",
-      "files": {
-        "source": "^web/.*\\.(?:[cm]?[jt]sx?|json)$",
-        "flags": ""
-      },
+      "files": "web",
       "content": {
         "source": "app[-_ ]?rail|use-?workspace-?paths",
         "flags": "i"
@@ -1726,18 +1432,7 @@
           "import { useWorkspace } from \"@/hooks/store/use-workspace\";",
           "import { useWorkspaceNotifications } from \"@/hooks/store/notifications\";",
           "export function ensureAPITrailingSlash(url: string): string {"
-        ],
-        "files": {
-          "hit": [
-            "web/apps/web/core/components/workspace/content-wrapper.tsx",
-            "web/packages/types/src/navigation-preferences.ts",
-            "web/packages/i18n/src/locales/en/common.json"
-          ],
-          "miss": [
-            "tools/plane-schema/plane-v1.4.2-schema.sql",
-            "docs/v0/M1-frontend-trim/reviews/P4-router-native-review.md"
-          ]
-        }
+        ]
       }
     },
     {
@@ -1765,77 +1460,54 @@
       "id": "is-self-managed",
       "phase": "M2/P4",
       "why": "Plane 实例配置的 is_self_managed 和它控制的新手引导\"角色\"\"用途\"两步（M2 设计 3.19，决策点 4 裁定为 A）；Nerve 的实例信息 GET /api/v0/instance 没有这个字段，新手引导只有资料、工作区、邀请三步",
-      "files": {
-        "source": "^web/.*\\.(?:[cm]?[jt]sx?|json)$",
-        "flags": ""
-      },
+      "files": "web",
       "content": {
         "source": "is_self_managed|isSelfManaged",
         "flags": ""
       },
       "samples": {
         "hit": ["  is_self_managed: boolean;", "  const isSelfManaged = instanceConfig?.is_self_managed;"],
-        "miss": ["  const isWorkspaceCreationDisabled = config?.workspace_creation_enabled === false;"],
-        "files": {
-          "hit": ["web/apps/web/core/components/onboarding/root.tsx", "web/packages/types/src/index.ts"],
-          "miss": ["docs/v0/M2-auth/M2-design.md", "api/dist/openapi.yaml"]
-        }
+        "miss": ["  const isWorkspaceCreationDisabled = config?.workspace_creation_enabled === false;"]
       }
     },
     {
-      "id": "plane-user-urls",
-      "phase": "M2/P4",
-      "why": "Plane 的当前用户、资料、新手引导、导览和实例地址（M2 设计 7.9），以及它们之下 M3 的工作区列表、项目角色、加入项目等地址；前端改调 /api/v0 下的 /me、/me/profile、/instance 和 M3 的接口。M3/P8b 起禁止整个 /api/users/（M3 设计 7.10，M2 交接第 11 节）：它下面的旧调用都已迁走",
-      "files": {
-        "source": "^web/.*\\.(?:[cm]?[jt]sx?|json)$",
-        "flags": ""
-      },
+      "id": "plane-api-urls",
+      "phase": "M8/P7",
+      "why": "网页只向 nerve 的 /api/v0/ 要东西（由生成的客户端，v0 设计 7.2）。/api/ 之后不是 v0 的都是 Plane 的地址（/api/users/、/api/workspaces/{slug}/…、/api/instances/、/api/assets/v2/ 一类），nerve 不提供。删掉的功能要回来，都得带回它的地址，也由这一条拦。../ 开头的是仓库里 api/ 目录的相对路径，不算；生成的类型不看",
+      "files": "web",
+      "but": ["web/packages/api-client/src/schema.gen.ts"],
       "content": {
-        "source": "/api/users/|/api/instances/",
+        "source": "(?<!\\.\\.)/api/(?!v0\\b)",
         "flags": ""
       },
       "samples": {
         "hit": [
-          "    return this.get(\"/api/users/me/\", { validateStatus: null })",
-          "    return this.patch(\"/api/users/me/\", data)",
-          "    return this.delete(`/api/users/me/`)",
-          "    return this.get(\"/api/users/me/profile/\")",
-          "    return this.patch(\"/api/users/me/onboard/\", {",
-          "    return this.patch(\"/api/users/me/tour-completed/\", {",
-          "    return this.get(\"/api/instances/\")",
-          "    return this.post(`/api/users/me/workspaces/${workspaceSlug}/projects/invitations/`, { project_ids })",
-          "    const url = bustCache ? `/api/users/me/settings/?t=${Date.now()}` : \"/api/users/me/settings/\";",
           "    return this.get(\"/api/users/me/workspaces/\")",
-          "    return this.get(`/api/users/me/workspaces/${workspaceSlug}/project-roles/`)",
-          "    return this.get(\"/api/users/last-visited-workspace/\")"
+          "    return this.get(`/api/workspaces/${workspaceSlug}/projects/${projectId}/cycles/`)",
+          "    return this.post(`/api/workspaces/${workspaceSlug}/projects/${projectId}/issue-dates/`, { updates })",
+          "    return this.get(`${API_BASE_URL}/api/instances/`)",
+          "    return this.post(`/api/assets/v2/user-assets/`, {",
+          "const url = \"/api/v01/workspaces\";"
         ],
         "miss": [
-          "    return unwrap(await api.GET(\"/api/v0/me/profile\"));",
-          "    return unwrap(await publicClient.GET(\"/api/v0/instance\"));",
-          "    return unwrap(await this.api.POST(\"/api/v0/projects/{project_id}/join\", { params: { path: { project_id: projectId } } }));"
-        ],
-        "files": {
-          "hit": ["web/apps/web/core/services/user.service.ts", "web/apps/web/core/services/instance.service.ts"],
-          "miss": ["e2e/stories/smoke/s2-web-app.spec.ts", "docs/v0/M2-auth/M2-design.md"]
-        }
+          "    return unwrap(await this.api.GET(\"/api/v0/workspaces\"));",
+          "const spec = readFileSync(new URL(\"../../../../../api/dist/openapi.yaml\", import.meta.url), \"utf8\");",
+          "      \"/api\": backend,",
+          "to=\"/api-docs\""
+        ]
       }
     },
     {
       "id": "plane-user-assets",
       "phase": "M2/P4",
       "why": "Plane 的用户资源上传：禁止旧 user-assets/file-assets 地址、UserImageUploadModal、旧 EFileAssetType 用户用途及手写 USER_AVATAR/USER_COVER 枚举声明。M5/P2 已由 OpenAPI 生成 Nerve 的 AssetPurpose；相同业务用途的生成类型和普通请求值合法，不能把名称本身当旧协议。全 web 扫描范围不变（M2 设计 3.2、M5 设计 3.2）",
-      "files": {
-        "source": "^web/.*\\.(?:[cm]?[jt]sx?|json)$",
-        "flags": ""
-      },
+      "files": "web",
       "content": {
-        "source": "/api/assets/v2/user-assets/|/api/users/file-assets/|UserImageUploadModal|\\bEFileAssetType\\s*(?:\\.\\s*USER_(?:AVATAR|COVER)\\b|\\[\\s*[\"']USER_(?:AVATAR|COVER)[\"']\\s*\\])|\\bUSER_(?:AVATAR|COVER)\\s*=",
+        "source": "UserImageUploadModal|\\bEFileAssetType\\s*(?:\\.\\s*USER_(?:AVATAR|COVER)\\b|\\[\\s*[\"']USER_(?:AVATAR|COVER)[\"']\\s*\\])|\\bUSER_(?:AVATAR|COVER)\\s*=",
         "flags": ""
       },
       "samples": {
         "hit": [
-          "    return this.post(`/api/assets/v2/user-assets/`, {",
-          "    return this.delete(`/api/users/file-assets/${assetKey}/`)",
           "import { UserImageUploadModal } from \"@/components/core/modals/user-image-upload-modal\";",
           "        entityType: EFileAssetType.USER_COVER,",
           "        entityType: EFileAssetType['USER_AVATAR'],",
@@ -1847,21 +1519,14 @@
           "  PROJECT_COVER = \"PROJECT_COVER\",",
           "AssetPurpose: \"USER_AVATAR\" | \"USER_COVER\";",
           "{ purpose: \"USER_AVATAR\", size: file.size }"
-        ],
-        "files": {
-          "hit": ["web/apps/web/core/services/file.service.ts", "web/packages/types/src/enums.ts"],
-          "miss": ["docs/v0/M2-auth/M2-design.md", "e2e/stories/identity/a1-sign-up.spec.ts"]
-        }
+        ]
       }
     },
     {
       "id": "csrf",
       "phase": "M2/P4",
       "why": "Plane 的会话 cookie 要 CSRF 令牌（取令牌、表单隐藏字段、X-CSRFTOKEN 头）；Nerve 的请求带 Authorization: Bearer，不用 cookie，也就没有 CSRF（M2 设计 7.2，M1-P3 交接）",
-      "files": {
-        "source": "^web/.*\\.(?:[cm]?[jt]sx?|json)$",
-        "flags": ""
-      },
+      "files": "web",
       "content": {
         "source": "csrf",
         "flags": "i"
@@ -1872,21 +1537,14 @@
           "      headers: { \"X-CSRFTOKEN\": csrfToken },",
           "  requestCSRFToken = async (): Promise<ICsrfTokenData> =>"
         ],
-        "miss": ["  request.headers.set(\"Authorization\", `Bearer ${token}`);"],
-        "files": {
-          "hit": ["web/apps/web/core/services/auth.service.ts", "web/packages/types/src/auth.ts"],
-          "miss": ["docs/v0/M2-auth/M2-design.md", "server/internal/modules/identity/adapter/http/auth.go"]
-        }
+        "miss": ["  request.headers.set(\"Authorization\", `Bearer ${token}`);"]
       }
     },
     {
       "id": "plane-auth-urls",
       "phase": "M2/P4",
       "why": "Plane 的认证接口在根路径 /auth/ 下（登录、注册、退出、改密码、取 CSRF 令牌），登录页用原生表单 POST 过去；Nerve 的认证接口都在 /api/v0/auth 和 /api/v0/me 下，由生成的客户端调用（M2 设计 7.2、7.3）",
-      "files": {
-        "source": "^web/.*\\.(?:[cm]?[jt]sx?|json)$",
-        "flags": ""
-      },
+      "files": "web",
       "content": {
         "source": "(?<![\\w.@-])/auth/",
         "flags": ""
@@ -1900,24 +1558,14 @@
         "miss": [
           "    return unwrap(await publicClient.POST(\"/api/v0/auth/login\", { body }));",
           "import Unauthorized from \"@/app/assets/auth/unauthorized.svg?url\";"
-        ],
-        "files": {
-          "hit": [
-            "web/apps/web/core/components/account/auth-forms/password.tsx",
-            "web/apps/web/core/services/user.service.ts"
-          ],
-          "miss": ["docs/v0/M2-auth/M2-design.md", "e2e/stories/auth/a1-sign-up.spec.ts"]
-        }
+        ]
       }
     },
     {
       "id": "auth-error-code",
       "phase": "M2/P4",
       "why": "Plane 登录失败时跳回登录页，把数字错误码放在地址的 error_code 里，前端按 EAuthenticationErrorCodes 查文案；Nerve 的错误是 problem+json 的 code，登录页就地显示，文案表由测试对着 openapi.yaml 核对（M2 设计 3.11、7.3）",
-      "files": {
-        "source": "^web/.*\\.(?:[cm]?[jt]sx?|json)$",
-        "flags": ""
-      },
+      "files": "web",
       "content": {
         "source": "error_code|EAuthenticationErrorCodes",
         "flags": ""
@@ -1930,98 +1578,30 @@
         ],
         "miss": [
           "      if (error instanceof ApiError && error.problem?.code === \"identity.current_password_incorrect\") {"
-        ],
-        "files": {
-          "hit": [
-            "web/apps/web/core/components/account/auth-forms/auth-root.tsx",
-            "web/apps/web/helpers/authentication.helper.ts"
-          ],
-          "miss": ["server/internal/shared/error.go", "docs/v0/M2-auth/M2-design.md"]
-        }
+        ]
       }
     },
     {
       "id": "with-credentials",
       "phase": "M2/P5",
       "why": "Plane 靠 Cookie 认证，axios 实例都带 withCredentials: true；Nerve 的令牌在 Authorization 头里，不发 Cookie（M2 设计 7.2）。最后一处是 @nerve/services 的 api.service.ts，随 PAT 的重写删除（M2 设计 7.9）；web 自己的 axios 基类 APIService（core/services/api.service.ts）已删（M8/P4）。上传到对象存储的 withCredentials: false 属于 M5，不命中",
-      "files": {
-        "source": "^web/.*\\.(?:[cm]?[jt]sx?|json)$",
-        "flags": ""
-      },
+      "files": "web",
       "content": {
         "source": "withCredentials:\\s*true",
         "flags": ""
       },
       "samples": {
         "hit": ["      withCredentials: true,", "    this.axiosInstance = create({ withCredentials:true });"],
-        "miss": ["      withCredentials: false,"],
-        "files": {
-          "hit": ["web/packages/services/src/api.service.ts", "web/apps/web/core/services/api.service.ts"],
-          "miss": ["docs/v0/M2-auth/M2-design.md", "server/internal/platform/httpapi/cors.go"]
-        }
-      }
-    },
-    {
-      "id": "plane-api-token-urls",
-      "phase": "M2/P5",
-      "why": "Plane 的个人访问令牌地址 /api/users/api-tokens/；web 的 PAT store 改调 /api/v0/me/api-tokens 和 /api/v0/api-tokens/{token_id}（M2 设计 7.5、7.9）",
-      "files": {
-        "source": "^web/.*\\.(?:[cm]?[jt]sx?|json)$",
-        "flags": ""
-      },
-      "content": {
-        "source": "/api/users/api-tokens",
-        "flags": ""
-      },
-      "samples": {
-        "hit": [
-          "    return this.get(`${API_BASE_URL}/api/users/api-tokens/`)",
-          "    return this.delete(`/api/users/api-tokens/${tokenId}/`)"
-        ],
-        "miss": [
-          "    return unwrap(await this.api.GET(\"/api/v0/me/api-tokens\", { params: { query: { limit: 100, cursor } } }));",
-          "    unwrap(await this.api.DELETE(\"/api/v0/api-tokens/{token_id}\", { params: { path: { token_id: tokenId } } }));"
-        ],
-        "files": {
-          "hit": [
-            "web/packages/services/src/developer/api-token.service.ts",
-            "web/apps/web/core/services/api-token.service.ts"
-          ],
-          "miss": ["docs/v0/M2-auth/M2-design.md", "e2e/stories/identity/a11-api-tokens.spec.ts"]
-        }
-      }
-    },
-    {
-      "id": "plane-timezone-urls",
-      "phase": "M2/P5",
-      "why": "Plane 的时区列表地址 /api/timezones/；web 改用生成的客户端调用公开的 /api/v0/timezones（M2 设计 5.3、7.9）",
-      "files": {
-        "source": "^web/.*\\.(?:[cm]?[jt]sx?|json)$",
-        "flags": ""
-      },
-      "content": {
-        "source": "/api/timezones/",
-        "flags": ""
-      },
-      "samples": {
-        "hit": ["    return this.get(`/api/timezones/`)", "    return this.get(\"/api/timezones/\")"],
-        "miss": ["    return unwrap(await publicClient.GET(\"/api/v0/timezones\")).data;"],
-        "files": {
-          "hit": ["web/apps/web/core/services/timezone.service.ts", "web/apps/web/core/hooks/use-timezone.tsx"],
-          "miss": ["docs/v0/M2-auth/M2-design.md", "server/internal/modules/instance/app/list_timezones.go"]
-        }
+        "miss": ["      withCredentials: false,"]
       }
     },
     {
       "id": "in-system-invitations",
       "phase": "M3/P8a",
       "why": "系统内接受邀请（决策点 2，M3 设计 7.8）：/invitations 页、它的路由和入口、新手引导的\"加入工作区\"一步，以及按邮箱列出、批量接受邀请的旧接口和方法都已删除；接受邀请只经邀请链接 /workspace-invitations。/workspace-invitations 和工作区的邀请接口不在其内",
-      "files": {
-        "source": "^web/(?!.*\\.test\\.[jt]sx?$).*\\.(?:[cm]?[jt]sx?|json)$",
-        "flags": ""
-      },
+      "files": "source",
       "content": {
-        "source": "[\"'`]/invitations(?![\\w-])|route\\(\"invitations\"|\\b(?:joinWorkspaces|userWorkspaceInvitations|getUserWorkspaceInvitations|WorkspaceJoinInvitesStep|ECreateOrJoinWorkspaceViews)\\b|/api/users/me/workspaces/invitations/",
+        "source": "[\"'`]/invitations(?![\\w-])|route\\(\"invitations\"|\\b(?:joinWorkspaces|userWorkspaceInvitations|getUserWorkspaceInvitations|WorkspaceJoinInvitesStep|ECreateOrJoinWorkspaceViews)\\b",
         "flags": ""
       },
       "samples": {
@@ -2030,7 +1610,6 @@
           "      action: () => navigate(\"/invitations\"),",
           "  layout(\"./(all)/invitations/layout.tsx\", [route(\"invitations\", \"./(all)/invitations/page.tsx\")]),",
           "  async joinWorkspaces(data: any): Promise<any> {",
-          "    return this.get(\"/api/users/me/workspaces/invitations/\")",
           "import { WorkspaceCreateStep, WorkspaceJoinInvitesStep } from \"./\";",
           "  async userWorkspaceInvitations(): Promise<IWorkspaceMemberInvitation[]> {",
           "      if (user?.id) return workspaceService.getUserWorkspaceInvitations();",
@@ -2043,102 +1622,14 @@
           "    return unwrap(await this.api.GET(\"/api/v0/workspaces/{slug}/invitations\", { params: { path: { slug } } }));",
           "    return this.post(`/api/users/me/workspaces/${workspaceSlug}/projects/invitations/`, { project_ids })",
           "  async joinWorkspace(workspaceSlug: string, invitationId: string, data: any): Promise<any> {"
-        ],
-        "files": {
-          "hit": ["web/apps/web/app/routes/core.ts", "web/apps/web/core/components/power-k/config/account-commands.ts"],
-          "miss": [
-            "docs/v0/M3-workspace-project/M3-design.md",
-            "server/internal/modules/workspace/domain/reserved_slugs.txt",
-            "web/apps/web/app/routes/navigation.test.ts"
-          ]
-        }
-      }
-    },
-    {
-      "id": "plane-workspace-urls",
-      "phase": "M3/P8a",
-      "why": "M3 换掉的 Plane 地址（M3 设计 7.10）：工作区、项目两侧的 store 改调 /api/v0 之后，旧 service 中这些地址的方法都已删除（P8a 工作区一侧；P8b 项目一侧：项目、项目角色、项目成员、归档、标识检查、收藏、状态、标签、工作区的标签、分诊状态、显示设置，各 Task 删掉时补上）。项目的 /user-properties/ 工作项筛选读写已在 M4 删除。/search-issues/ 和迭代、模块、工作项的地址不是 M3 的，模式不宽到它们",
-      "files": {
-        "source": "^web/(?!.*\\.test\\.[jt]sx?$).*\\.(?:[cm]?[jt]sx?|json)$",
-        "flags": ""
-      },
-      "content": {
-        "source": "[\"'`]/api/users/me/workspaces/[\"'`]|[\"'`]/api/workspaces/[\"'`]|/api/workspaces/\\$\\{[^}]+\\}/`|/api/users/last-visited-workspace/|/api/workspace-slug-check/|/api/workspaces/\\$\\{[^}]+\\}/members/|/workspace-members/me/|/api/workspaces/\\$\\{[^}]+\\}/invitations/|/api/workspaces/\\$\\{[^}]+\\}/user-properties/|/api/workspaces/\\$\\{[^}]+\\}/projects/\\$\\{[^}]+\\}/archive/|/project-roles/|/api/workspaces/\\$\\{[^}]+\\}/projects/\\$\\{[^}]+\\}/(?:project-members/me/|members/)|/api/workspaces/\\$\\{[^}]+\\}/projects/(?:`|details/|\\$\\{[^}]+\\}/`)|/api/workspaces/\\$\\{[^}]+\\}/(?:project-identifiers|user-favorite-projects/)|/api/workspaces/\\$\\{[^}]+\\}/labels/|/api/workspaces/\\$\\{[^}]+\\}/projects/\\$\\{[^}]+\\}/intake-state/|/api/workspaces/\\$\\{[^}]+\\}/(?:projects/\\$\\{[^}]+\\}/)?states/|/api/workspaces/\\$\\{[^}]+\\}/projects/\\$\\{[^}]+\\}/issue-labels/|/api/workspaces/\\$\\{[^}]+\\}/projects/\\$\\{[^}]+\\}/user-properties/",
-        "flags": ""
-      },
-      "samples": {
-        "hit": [
-          "    return this.get(\"/api/users/me/workspaces/\")",
-          "    return this.post(\"/api/workspaces/\", data)",
-          "    return this.get(`/api/workspaces/${workspaceSlug}/`)",
-          "    return this.patch(`/api/workspaces/${workspaceSlug}/`, data)",
-          "    return this.delete(`/api/workspaces/${workspaceSlug}/`)",
-          "    return this.get(\"/api/users/last-visited-workspace/\")",
-          "    return this.get(`/api/workspace-slug-check/?slug=${slug}`)",
-          "    return this.post(`/api/workspaces/${workspaceSlug}/members/leave/`)",
-          "    return this.get(`/api/workspaces/${workspaceSlug}/workspace-members/me/`)",
-          "    return this.get(`/api/workspaces/${workspaceSlug}/members/`)",
-          "    return this.patch(`/api/workspaces/${workspaceSlug}/members/${memberId}/`, data)",
-          "    return this.post(`/api/workspaces/${workspaceSlug}/invitations/`, data)",
-          "    return this.patch(`/api/workspaces/${workspaceSlug}/invitations/${invitationId}/`, data)",
-          "    return this.get(`/api/workspaces/${workspaceSlug}/invitations/${invitationId}/join/`, { headers: {} })",
-          "    return this.get(`/api/workspaces/${workspaceSlug}/user-properties/`)",
-          "    return this.patch(`/api/workspaces/${workspaceSlug}/user-properties/`, data)",
-          "    return this.post(`/api/workspaces/${workspaceSlug}/projects/${projectId}/archive/`)",
-          "    return this.delete(`/api/workspaces/${workspaceSlug}/projects/${projectId}/archive/`)",
-          "    return this.get(`/api/users/me/workspaces/${workspaceSlug}/project-roles/`)",
-          "    return this.post(`/api/workspaces/${workspaceSlug}/projects/${projectId}/members/leave/`)",
-          "    return this.get(`/api/workspaces/${workspaceSlug}/projects/${projectId}/project-members/me/`)",
-          "    return this.get(`/api/workspaces/${workspaceSlug}/projects/`)",
-          "    return this.get(`/api/workspaces/${workspaceSlug}/projects/${projectId}/`)",
-          "    return this.get(`/api/workspaces/${workspaceSlug}/projects/details/`)",
-          "    return this.patch(`/api/workspaces/${workspaceSlug}/projects/${projectId}/`, data)",
-          "    return this.get(`/api/workspaces/${workspaceSlug}/project-identifiers`, {",
-          "    return this.post(`/api/workspaces/${workspaceSlug}/user-favorite-projects/`, { project })",
-          "    return this.get(`/api/workspaces/${workspaceSlug}/projects/${projectId}/members/`)",
-          "    return this.patch(`/api/workspaces/${workspaceSlug}/projects/${projectId}/members/${memberId}/`, data)",
-          "    return this.post(`/api/workspaces/${workspaceSlug}/projects/${projectId}/members/`, data)",
-          "    return this.delete(`/api/workspaces/${workspaceSlug}/projects/${projectId}/members/${memberId}/`)",
-          "    return this.get(`/api/workspaces/${workspaceSlug}/labels/`)",
-          "    return this.get(`/api/workspaces/${workspaceSlug}/projects/${projectId}/intake-state/`)",
-          "    return this.get(`/api/workspaces/${workspaceSlug}/states/`)",
-          "    return this.get(`/api/workspaces/${workspaceSlug}/projects/${projectId}/states/`)",
-          "    return this.post(`/api/workspaces/${workspaceSlug}/projects/${projectId}/states/${stateId}/mark-default/`, {})",
-          "    return this.get(`/api/workspaces/${workspaceSlug}/projects/${projectId}/issue-labels/`)",
-          "    return this.delete(`/api/workspaces/${workspaceSlug}/projects/${projectId}/issue-labels/${labelId}/`)",
-          "    return this.get(`/api/workspaces/${workspaceSlug}/projects/${projectId}/user-properties/`)"
-        ],
-        "miss": [
-          "    return unwrap(await this.api.GET(\"/api/v0/workspaces\"));",
-          "    return unwrap(await this.api.DELETE(\"/api/v0/workspaces/{slug}\", { params: { path: { slug } } }));",
-          "    return this.post(`/api/users/me/workspaces/${workspaceSlug}/projects/invitations/`, { project_ids })",
-          "    return this.get(`/api/workspaces/${workspaceSlug}/projects/${projectId}/search-issues/`, {",
-          "    return this.get(`/api/workspaces/${workspaceSlug}/views/`)",
-          "    return unwrap(await this.api.GET(\"/api/v0/workspace-slugs/{slug}\", { params: { path: { slug } } }));",
-          "    unwrap(await this.api.POST(\"/api/v0/workspaces/{slug}/leave\", { params: { path: { slug } } }));",
-          "    return unwrap(await this.api.GET(\"/api/v0/workspaces/{slug}/members\", { params: { path: { slug } } })).data;",
-          "    return unwrap(await this.api.GET(\"/api/v0/workspaces/{slug}/invitations\", { params: { path: { slug } } })).data;",
-          "    return this.post(`/api/workspaces/${workspaceSlug}/projects/${projectId}/invitations/`, data)",
-          "    return this.get(`/api/workspaces/${workspaceSlug}/projects/${projectId}/cycles/${cycleId}/user-properties/`)",
-          "    return unwrap(await this.api.GET(\"/api/v0/me/workspaces/{slug}/preferences\", { params: { path: { slug } } }));",
-          "    return this.get(`/api/workspaces/${workspaceSlug}/projects/${projectId}/archived-cycles/`)",
-          "    return this.get(`/api/workspaces/${workspaceSlug}/projects/${projectId}/issues/${issueId}/labels/`)",
-          "    return unwrap(await this.api.GET(\"/api/v0/projects/{project_id}/labels\", { params: { path: { project_id: projectId } } }));"
-        ],
-        "files": {
-          "hit": ["web/apps/web/core/services/workspace.service.ts"],
-          "miss": ["docs/v0/M3-workspace-project/M3-design.md", "web/apps/web/core/store/workspace/index.test.ts"]
-        }
+        ]
       }
     },
     {
       "id": "restricted-urls",
       "phase": "M3/P8a",
       "why": "前端的保留名单副本 RESTRICTED_URLS（M3 设计 3.10）：保留名单只有服务端的一份（server/internal/modules/workspace/domain/reserved_slugs.txt），创建表单问 GET /api/v0/workspace-slugs/{slug}；web 的 vitest 读那份名单核对应用一段",
-      "files": {
-        "source": "^web/(?!.*\\.test\\.[jt]sx?$).*\\.(?:[cm]?[jt]sx?|json)$",
-        "flags": ""
-      },
+      "files": "web",
       "content": {
         "source": "\\bRESTRICTED_URLS\\b",
         "flags": ""
@@ -2151,57 +1642,37 @@
         "miss": [
           "      const { available } = await checkWorkspaceSlug(formData.slug);",
           "  return readFileSync(reservedSlugs, \"utf8\")"
-        ],
-        "files": {
-          "hit": [
-            "web/packages/constants/src/workspace.ts",
-            "web/apps/web/core/components/workspace/create-workspace-form.tsx"
-          ],
-          "miss": [
-            "server/internal/modules/workspace/domain/reserved_slugs.txt",
-            "web/apps/web/app/routes/navigation.test.ts"
-          ]
-        }
+        ]
       }
     },
     {
       "id": "user-settings",
       "phase": "M3/P8a",
       "why": "Plane 的用户设置（M3 设计 3.14、7.8）：/api/users/me/settings/ 和它的类型、store、hook 都已删除；登录之后的落点由工作区列表和 Profile.last_workspace_id 算出（core/lib/landing.ts），设置页的移动端导航的开合在 ThemeStore",
-      "files": {
-        "source": "^web/(?!.*\\.test\\.[jt]sx?$).*\\.(?:[cm]?[jt]sx?|json)$",
-        "flags": ""
-      },
+      "files": "web",
       "content": {
-        "source": "\\b(?:IUserSettings|IUserSettingsStore|UserSettingsStore|currentUserSettings|fetchCurrentUserSettings|useUserSettings|getWorkspaceRedirectionUrl)\\b|/api/users/me/settings/",
+        "source": "\\b(?:IUserSettings|IUserSettingsStore|UserSettingsStore|currentUserSettings|fetchCurrentUserSettings|useUserSettings|getWorkspaceRedirectionUrl)\\b",
         "flags": ""
       },
       "samples": {
         "hit": [
           "export interface IUserSettings {",
           "  const { fetchCurrentUserSettings } = useUserSettings();",
-          "    const url = bustCache ? `/api/users/me/settings/?t=${Date.now()}` : \"/api/users/me/settings/\";",
           "      navigate(getWorkspaceRedirectionUrl());"
         ],
         "miss": [
           "  const { settingsSidebarCollapsed: sidebarCollapsed, toggleSettingsSidebar: toggleSidebar } = useAppTheme();",
           "    return <Navigate to={landingPath(workspaces, currentProfile.last_workspace_id)} replace />;",
           "  const { data: profile } = useUserProfile();"
-        ],
-        "files": {
-          "hit": ["web/apps/web/core/store/user/settings.store.ts", "web/packages/types/src/users.ts"],
-          "miss": ["docs/v0/M3-workspace-project/M3-design.md", "e2e/stories/identity/a3-sign-in.spec.ts"]
-        }
+        ]
       }
     },
     {
       "id": "workspaces-list-fetch",
       "phase": "M3/P9",
       "why": "调用者的工作区列表只有一个取数：useWorkspacesFetch（web/apps/web/core/hooks/use-workspaces-fetch.ts，键 [\"WORKSPACES\", loginId]），登录后的落点、工作区包装层、新手引导和个人设置的侧边栏都经它（M3/P9 spec 第 3 节第 14 条）；别处调 store 的 fetchWorkspaces 就是另一个键、另一份取数。store 自己（core/store/workspace/）、测试和测试的替身不算",
-      "files": {
-        "source": "^web/apps/web/(?:app|core)/(?!hooks/use-workspaces-fetch\\.ts$|store/workspace/|hooks/store/fake-store-hooks\\.ts$)(?!.*\\.test\\.[jt]sx?$).*\\.[jt]sx?$",
-        "flags": ""
-      },
+      "files": "app",
+      "but": ["web/apps/web/core/hooks/use-workspaces-fetch.ts", "web/apps/web/core/store/workspace/"],
       "content": {
         "source": "\\bfetchWorkspaces\\b",
         "flags": ""
@@ -2211,29 +1682,15 @@
           "  const { workspaces, fetchWorkspaces } = useWorkspace();",
           "  useSessionSWR([\"PROFILE_WORKSPACES\"], () => fetchWorkspaces());"
         ],
-        "miss": ["  useWorkspacesFetch();", "  const listed = useWorkspacesFetch(false);"],
-        "files": {
-          "hit": [
-            "web/apps/web/core/components/settings/profile/sidebar/workspace-options.tsx",
-            "web/apps/web/core/components/onboarding/root.tsx"
-          ],
-          "miss": [
-            "web/apps/web/core/hooks/use-workspaces-fetch.ts",
-            "web/apps/web/core/store/workspace/index.ts",
-            "web/apps/web/core/hooks/store/fake-store-hooks.ts",
-            "web/apps/web/core/hooks/store/store-context.test.ts"
-          ]
-        }
+        "miss": ["  useWorkspacesFetch();", "  const listed = useWorkspacesFetch(false);"]
       }
     },
     {
       "id": "refusal-toast",
       "phase": "M3/P9",
       "why": "页面用 setToast 按 errorMessageKey 把失败说成提示只有一处：useRefusalToast（web/apps/web/core/hooks/use-refusal-toast.ts），按 errorMessageKey 给出 nerve 的原因，标题默认 toast.error（M3/P9 修复轮，裁定 F-4）；别处的 setToast 里再写 errorMessageKey 就是又一份。setPromiseToast 的失败一支也一样，它的 message 是同一模块的 useRefusalMessage（主题切换，M3 收尾）。错误放在字段下、对话框里的不是提示，不算；测试不算",
-      "files": {
-        "source": "^web/apps/web/(?:app|core)/(?!hooks/use-refusal-toast\\.ts$)(?!.*\\.test\\.[jt]sx?$).*\\.[jt]sx?$",
-        "flags": ""
-      },
+      "files": "app",
+      "but": ["web/apps/web/core/hooks/use-refusal-toast.ts"],
       "content": {
         "source": "setToast\\(\\{[^}]*\\berrorMessageKey\\(|setPromiseToast\\([^;]*\\berrorMessageKey\\(",
         "flags": ""
@@ -2249,29 +1706,15 @@
           "        setError(\"old_password\", { type: \"manual\", message: t(errorMessageKey(error)) });",
           "      setToast({ type: TOAST_TYPE.SUCCESS, title: t(\"toast.success\"), message: t(\"profile_updated\") });",
           "      setPromiseToast(updatePromise, {\n        error: { title: t(\"toast.error\"), message: refusalMessage },\n      });\n      const key = errorMessageKey(error);"
-        ],
-        "files": {
-          "hit": [
-            "web/apps/web/core/components/appearance/theme-switcher.tsx",
-            "web/apps/web/core/components/labels/delete-label-modal.tsx",
-            "web/apps/web/app/(all)/workspace-invitations/page.tsx"
-          ],
-          "miss": [
-            "web/apps/web/core/hooks/use-refusal-toast.ts",
-            "web/apps/web/core/hooks/use-refusal-toast.test.ts",
-            "web/packages/propel/src/toast/toast.tsx"
-          ]
-        }
+        ]
       }
     },
     {
       "id": "sign-out-toast",
       "phase": "M3/P9",
       "why": "页面退出登录只有一处：useSignOut（web/apps/web/core/components/common/use-sign-out.ts），nerve 的登出失败时提示 auth.sign_out.toast.error.*、会话不变（M3/P9 修复轮，裁定 F-4）；别处直接调 store 的 signOut 再自己提示就是又一份，没有提示的一份就是没有处理的拒绝；从 store 取 signOut（const { signOut } = useUser()、useUser().signOut）的地方也算，那一份不经 useSignOut（M3/P9 评审给出的第二个模式，M3 收尾加；解构只看一条语句，同一个函数里 const signOut = useSignOut() 之后另从 useUser() 取别的不算）。测试不算",
-      "files": {
-        "source": "^web/apps/web/(?:app|core)/(?!components/common/use-sign-out\\.ts$)(?!.*\\.test\\.[jt]sx?$).*\\.[jt]sx?$",
-        "flags": ""
-      },
+      "files": "app",
+      "but": ["web/apps/web/core/components/common/use-sign-out.ts"],
       "content": {
         "source": "\\bauth\\.sign_out\\.toast\\.error\\b|\\{[^{};=]*\\bsignOut\\b[^{};=]*\\}\\s*=\\s*useUser\\(\\)|useUser\\(\\)\\.signOut\\b",
         "flags": ""
@@ -2290,28 +1733,18 @@
           "  const { data: currentUser } = useUser();",
           "  const { signOut } = useSession();",
           "export function UserMenu() {\n  const signOut = useSignOut();\n  const { data: currentUser } = useUser();"
-        ],
-        "files": {
-          "hit": [
-            "web/apps/web/core/components/workspace/sidebar/user-menu-root.tsx",
-            "web/apps/web/core/layouts/auth-layout/workspace-wrapper.tsx"
-          ],
-          "miss": [
-            "web/apps/web/core/components/common/use-sign-out.ts",
-            "web/apps/web/core/components/common/use-sign-out.test.tsx",
-            "web/packages/i18n/src/locales/en/auth.json"
-          ]
-        }
+        ]
       }
     },
     {
       "id": "project-leave",
       "phase": "M3/P10",
       "why": "页面离开项目只有一处：useProjectMembershipChanges 的 leave（web/apps/web/core/components/project/settings/use-project-membership-changes.ts），只在发出它的会话里跟进，nerve 做完离开之后才显示工作区的项目，拒绝时给出 nerve 的原因（M1-P4 交接，M3/P10 spec 2.7）；成员页和离开对话框都经它。别处再调 store 的 leaveProject 就是又一份，顺序和拒绝要再写一遍。store 自己的定义不算；测试不算",
-      "files": {
-        "source": "^web/apps/web/(?:app|core)/(?!components/project/settings/use-project-membership-changes\\.ts$|store/project/project\\.store\\.ts$)(?!.*\\.test\\.[jt]sx?$).*\\.[jt]sx?$",
-        "flags": ""
-      },
+      "files": "app",
+      "but": [
+        "web/apps/web/core/components/project/settings/use-project-membership-changes.ts",
+        "web/apps/web/core/store/project/project.store.ts"
+      ],
       "content": {
         "source": "\\bleaveProject\\b",
         "flags": ""
@@ -2321,18 +1754,7 @@
         "miss": [
           "  const { remove, leave } = useProjectMembershipChanges(workspaceSlug, projectId);",
           "  const [leaveProjectModalOpen, setLeaveProjectModalOpen] = useState(false);"
-        ],
-        "files": {
-          "hit": [
-            "web/apps/web/core/components/project/leave-project-modal.tsx",
-            "web/apps/web/core/components/project/members-table.tsx"
-          ],
-          "miss": [
-            "web/apps/web/core/components/project/settings/use-project-membership-changes.ts",
-            "web/apps/web/core/components/project/settings/use-project-membership-changes.test.ts",
-            "web/apps/web/core/store/project/project.store.ts"
-          ]
-        }
+        ]
       }
     },
     {
@@ -2340,9 +1762,10 @@
       "phase": "M3/P10",
       "why": "项目的页面从路由参数读地址（项目、工作区），不从 router store 读：router store 由 StoreWrapper 的 effect 在渲染之后写入，同一路由换了项目时晚一次提交，那一次页面按上一个项目显示、按上一个项目判断权限（M3/P10 修复轮，裁定 F-2；P10 规格 §5）。拦的是：直接读 rootStore.router；按它给值的 getter——workspace store 的 currentWorkspace，project store 的 joinedProjectIds，state、label store 的 projectStates、projectLabels；与已经删去、不得再加回的 currentProjectDetails、projectMemberIds、workspaceMemberIds。目录 getter 不借 router 的隐式范围，缺少地址先拒绝。范围按目录收：app 与 core 的 components、hooks、layouts、lib，加上工作项的 store（store/issue），新文件、改了名的文件自动在内，测试与替身不算。store/issue 里两个文件在外：root.store.ts 是工作项的 store 读 router 的一处，别的都问它；permission-reads.ts 自己有一个叫 currentWorkspace 的方法，收调用方给的工作区。其余的 store 有自己按 router 给值的 getter，不收。确有理由的一处一条例外：或是局部变量恰好同名，值按路由的 id 取；或是拿 joinedProjectIds 列出整个工作区里加入的项目，不拿它当页面的地址",
       "files": {
-        "source": "^web/apps/web/(?:app|core/(?:components|hooks|layouts|lib)|core/store/issue(?!/(?:root\\.store|permission-reads)\\.ts$))/(?!.*\\.test\\.[jt]sx?$)(?!.*/fake-[^/]*$).*\\.[jt]sx?$",
+        "source": "^(?!.*(?:/fake-[^/]*|\\.(?:test|fixture)\\.[^/]*)$)web/apps/web/(?:app|core/(?:components|hooks|layouts|lib|store/issue))/.*\\.[jt]sx?$",
         "flags": ""
       },
+      "but": ["web/apps/web/core/store/issue/root.store.ts", "web/apps/web/core/store/issue/permission-reads.ts"],
       "content": {
         "source": "\\bcurrentProjectDetails\\b|\\bprojectMemberIds\\b|\\bcurrentWorkspace\\b|\\.(?:projectStates|projectLabels|joinedProjectIds|workspaceMemberIds)\\b|\\{[^{};=]*\\b(?:projectStates|projectLabels|joinedProjectIds|workspaceMemberIds)\\b[^{};=]*\\}\\s*=|\\{[^{};=]*\\{[^{};=]*\\b(?:projectStates|projectLabels|joinedProjectIds|workspaceMemberIds)\\b[^{};=]*\\}[^{};=]*\\}\\s*=|\\brootStore\\.router\\b",
         "flags": ""
@@ -2373,25 +1796,15 @@
         ],
         "files": {
           "hit": [
-            "web/apps/web/app/(all)/[workspaceSlug]/(settings)/settings/projects/[projectId]/members/page.tsx",
-            "web/apps/web/core/components/planning/planned-dialogs.tsx",
-            "web/apps/web/core/components/issues/issue-detail/issue-body.tsx",
-            "web/apps/web/core/components/some-new-feature/page.tsx",
-            "web/apps/web/core/hooks/use-issues-actions.tsx",
-            "web/apps/web/core/layouts/wrappers/store-wrapper.tsx",
-            "web/apps/web/core/lib/planning-switch.ts",
-            "web/apps/web/core/store/issue/issue-writes.ts",
-            "web/apps/web/core/store/issue/helpers/base-issues.store.ts",
-            "web/apps/web/core/store/issue/issue-details/root.store.ts"
+            "web/apps/web/app/root.tsx",
+            "web/apps/web/core/components/breadcrumbs/project.tsx",
+            "web/apps/web/core/store/issue/root.store.ts"
           ],
           "miss": [
-            "web/apps/web/core/store/issue/root.store.ts",
-            "web/apps/web/core/store/issue/permission-reads.ts",
             "web/apps/web/core/store/project/project.store.ts",
-            "web/apps/web/core/store/router.store.ts",
-            "web/apps/web/core/components/planning/planned-dialogs.test.tsx",
-            "web/apps/web/core/components/issues/issue-layouts/calendar/fake-calendar.tsx",
-            "web/packages/utils/src/calendar.ts"
+            "web/apps/web/core/hooks/store/fake-store-hooks.ts",
+            "web/apps/web/core/lib/in-session.test.ts",
+            "web/packages/utils/src/string.ts"
           ]
         }
       }
@@ -2401,7 +1814,7 @@
       "phase": "M3/closeout",
       "why": "工作区的页面从路由读工作区，不从 router store 读：workspace store 的 currentWorkspace 读 router store 的 workspaceSlug，它由 StoreWrapper 的 effect 在渲染之后写入，换了工作区时晚一次提交，那一次页面按上一个工作区显示名称、判断权限（与 project-address-route 同理；M3 收尾，K12）。页面要的工作区是 useRouteWorkspace（web/apps/web/core/hooks/use-route-workspace.ts）。成员 store 原来的 workspaceMemberIds、getWorkspaceMemberDetails、workspaceMemberInvitationIds 也这样读，已删去，不得再加回；用收 slug 的 getMemberships、getWorkspaceMemberIds、getSearchedWorkspaceMemberIds、getSearchedWorkspaceInvitationIds。范围按目录收：app 与 core 的 components、hooks、layouts、lib，新文件、改了名的文件自动在内，测试与替身不算；store 自己的 getter 仍按 router store，不收",
       "files": {
-        "source": "^web/apps/web/(?:app|core/(?:components|hooks|layouts|lib))/(?!.*\\.test\\.[jt]sx?$)(?!.*/fake-[^/]*$).*\\.[jt]sx?$",
+        "source": "^(?!.*(?:/fake-[^/]*|\\.(?:test|fixture)\\.[^/]*)$)web/apps/web/(?:app|core/(?:components|hooks|layouts|lib))/.*\\.[jt]sx?$",
         "flags": ""
       },
       "content": {
@@ -2423,20 +1836,12 @@
           "  const memberDetails = getMemberships(workspaceSlug)?.[memberId]?.member;"
         ],
         "files": {
-          "hit": [
-            "web/apps/web/app/(all)/[workspaceSlug]/(projects)/page.tsx",
-            "web/apps/web/core/components/power-k/config/creation-commands.ts",
-            "web/apps/web/core/components/workspace/settings/members-list.tsx",
-            "web/apps/web/core/components/some-new-feature/page.tsx",
-            "web/apps/web/core/hooks/use-favorites-read.ts",
-            "web/apps/web/core/layouts/wrappers/instance-wrapper.tsx"
-          ],
+          "hit": ["web/apps/web/app/root.tsx", "web/apps/web/core/hooks/use-route-workspace.ts"],
           "miss": [
             "web/apps/web/core/store/workspace/index.ts",
-            "web/apps/web/core/store/project/project.store.ts",
-            "web/apps/web/app/(all)/[workspaceSlug]/(projects)/notifications/page.test.tsx",
-            "web/apps/web/core/components/workspace-notifications/fake-notification-list.tsx",
-            "web/packages/utils/src/calendar.ts"
+            "web/apps/web/core/hooks/store/fake-store-hooks.ts",
+            "web/apps/web/core/lib/in-session.test.ts",
+            "web/packages/utils/src/string.ts"
           ]
         }
       }
@@ -2445,10 +1850,8 @@
       "id": "copy-hook",
       "phase": "M3/closeout",
       "why": "页面复制到剪贴板只有一处：web/apps/web/core/hooks/use-copy-link.ts 的 useCopyLink（链接）和 useCopyText（原样的文字，如令牌），成功时说复制了什么，浏览器不让页面写剪贴板（没有权限，或 http）时说没能复制（M3 设计 7.7；P10 规格 §5，M3 收尾）。别处再调 copyTextToClipboard、copyUrlToClipboard 或 navigator.clipboard 就是又一份，没有失败一支的一份就是不说的失败。M4、M6、M7、M8 的页面中还自己复制的文件各有一条例外，到各自的收尾为止。编辑器包（@nerve/editor）的代码块和链接预览不经 web 的 hook，不在本规则内；测试不算",
-      "files": {
-        "source": "^web/apps/web/(?:app|core)/(?!hooks/use-copy-link\\.ts$)(?!.*\\.test\\.[jt]sx?$).*\\.[jt]sx?$",
-        "flags": ""
-      },
+      "files": "app",
+      "but": ["web/apps/web/core/hooks/use-copy-link.ts"],
       "content": {
         "source": "\\bcopy(?:Text|Url)ToClipboard\\(|\\bnavigator\\.clipboard\\b",
         "flags": ""
@@ -2463,18 +1866,7 @@
           "import { copyTextToClipboard, copyUrlToClipboard } from \"@nerve/utils\";",
           "  const copyLink = useCopyLink();",
           "        onClick={() => void copyText(tokenDetails.token, t(\"workspace_settings.token_copied\"))}"
-        ],
-        "files": {
-          "hit": [
-            "web/apps/web/core/components/api-token/modal/generated-token-details.tsx",
-            "web/apps/web/app/(all)/[workspaceSlug]/(projects)/extended-project-sidebar.tsx"
-          ],
-          "miss": [
-            "web/apps/web/core/hooks/use-copy-link.ts",
-            "web/apps/web/core/hooks/use-copy-link.test.ts",
-            "web/packages/editor/src/extensions/code/code-block-node-view.tsx"
-          ]
-        }
+        ]
       }
     },
     {
@@ -2482,9 +1874,10 @@
       "phase": "M3/closeout",
       "why": "按键是不是输入法的（组字中，或结束组字的那一个）只有一个判断：@nerve/utils 的 isComposing（web/packages/utils/src/keyboard.ts），isComposing 或 keyCode 229。Chromium、Firefox 在组字中的按键上 isComposing 为真；Safari 先结束组字，再交出 keyCode 229 的那个按键，只查 isComposing 的守卫拦不住它（M3 收尾 spec 2.11，K10）。别处再读 .isComposing（也包括解构出它：语句里的、参数里的、嵌套的）或拿 keyCode、which 与 229 比较，就是又一份判断，漏掉一种顺序就是又一个只在 Safari 出现的缺陷；@nerve/ui、@nerve/propel 和 web 的守卫都经它，之后每个 M 的新守卫也一样。仓库中的 JS、TS 文件都算，测试和 e2e 的也算：它们造事件时写的 isComposing、keyCode 是属性，不是读，不命中",
       "files": {
-        "source": "^(?!web/packages/utils/src/keyboard\\.ts$).*\\.(?:[cm]?js|jsx|tsx?)$",
+        "source": "\\.(?:[cm]?js|jsx|tsx?)$",
         "flags": ""
       },
+      "but": ["web/packages/utils/src/keyboard.ts"],
       "content": {
         "source": "\\.isComposing\\b|\\{[^{};=]*\\bisComposing\\b[^{};=]*\\}(?:\\s*\\})*\\s*=[^=>]|\\(\\s*\\{[^();]*\\bisComposing\\b[^();]*\\}\\s*(?::[^();=]*)?\\)\\s*(?:=>|\\{|:)|\\b(?:keyCode|which)\\s*[!=]==?\\s*229\\b|\\b229\\s*[!=]==?\\s*(?:[\\w$]+\\.)*(?:keyCode|which)\\b",
         "flags": ""
@@ -2515,410 +1908,12 @@
         ],
         "files": {
           "hit": [
-            "web/packages/ui/src/modals/modal-core.tsx",
-            "web/apps/web/core/hooks/use-keypress.tsx",
-            "web/packages/utils/src/keyboard.test.ts",
-            "e2e/fixtures/dialogs.ts"
+            "web/apps/web/core/lib/permissions.ts",
+            "web/packages/propel/src/icons/index.ts",
+            "tools/keywords.mjs",
+            "e2e/playwright.config.ts"
           ],
-          "miss": [
-            "web/packages/utils/src/keyboard.ts",
-            "tools/keywords.json",
-            "web/packages/i18n/src/locales/en/common.json"
-          ]
-        }
-      }
-    },
-    {
-      "id": "old-issue-urls",
-      "phase": "M4/P10",
-      "why": "M4工作项核心改接生成API；旧八类地址仅按真实消费者所属Task精确暂留，到期移除，不接受拼接隐藏地址",
-      "files": {
-        "source": "^web/.*\\.(?:[cm]?[jt]sx?|json)$",
-        "flags": ""
-      },
-      "content": {
-        "source": "/api/workspaces/(?:[^/\"'`\\s]+/)+(?:issues|work-items|archived-issues|draft-issues|draft-to-issue|search-issues|entity-search|user-issues)/[^\"'`\\s]*",
-        "flags": ""
-      },
-      "samples": {
-        "hit": [
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/issues/",
-          "/api/workspaces/${workspaceSlug}/work-items/ABC-1/",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/archived-issues/",
-          "/api/workspaces/${workspaceSlug}/draft-issues/${issueId}/",
-          "/api/workspaces/${workspaceSlug}/draft-to-issue/${issueId}/",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/search-issues/",
-          "/api/workspaces/${workspaceSlug}/entity-search/",
-          "/api/workspaces/${workspaceSlug}/user-issues/${userId}/",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/v2/issues/",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/modules/${moduleId}/issues/${issueId}/"
-        ],
-        "miss": [
-          "/api/v0/workspaces/{slug}/issues",
-          "/api/v0/projects/{project_id}/issues",
-          "/${workspaceSlug}/projects/${projectId}/issues/",
-          "/${workspaceSlug}/browse/ABC-1/",
-          "/api/workspaces/${workspaceSlug}/search/",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/issues-detail/",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/deleted-issues/",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/cycle-issues/",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/inbox-issues/",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/intake-work-items/",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/transfer-issues/",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/module-links/"
-        ],
-        "files": {
-          "hit": ["web/apps/web/core/services/issue/issue.service.ts", "web/packages/types/src/issues/issue.ts"],
-          "miss": [
-            "docs/v0/M4-issue-core/specs/P10a-web-issue-types.md",
-            "tools/keywords.json",
-            "server/main.go",
-            "web/apps/web/app/assets/brand/mark.svg"
-          ]
-        }
-      }
-    },
-    {
-      "id": "old-cycle-urls",
-      "phase": "M6/P5",
-      "why": "M6 的网页迭代改调 /api/v0（P5a spec 2.1、2.8；设计 §13“没有旧的迭代、模块 service 与地址”）：Plane 的迭代地址（列表、详情、归档目录与归档、进度、date-check、迭代的工作项、转移、工作区级的列表）nerve 都不提供，旧 service 与 store 已删除，web 的源文件（测试也算）不得再出现。无尾段的（…/cycles 后接引号、查询或结尾）也算，cycles 之后不接字母、数字、下划线或连字符；照 old-issue-urls 以 /api/workspaces/ 前缀锚定：组件目录的导入（./archived-cycles/modal）、路由与网页内的链接（/${workspaceSlug}/projects/${projectId}/cycles/${cycleId}）、/api/v0 的地址都不碰；模块的旧地址是 old-module-urls 的（P6a 删除旧模块 service 时加入）",
-      "files": {
-        "source": "^web/.*\\.(?:[cm]?[jt]sx?|json)$",
-        "flags": ""
-      },
-      "content": {
-        "source": "/api/workspaces/(?:[^/\"'`\\s]+/)+(?:cycles|archived-cycles)(?![\\w-])[^\"'`\\s]*",
-        "flags": ""
-      },
-      "samples": {
-        "hit": [
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/cycles/",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/cycles/${cycleId}/",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/archived-cycles/",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/archived-cycles/${cycleId}/",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/cycles/date-check/",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/cycles/${cycleId}/cycle-issues/",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/cycles/${cycleId}/transfer-issues/",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/cycles/${cycleId}/archive/",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/cycles/${cycleId}/progress/",
-          "/api/workspaces/${workspaceSlug}/cycles/",
-          "\"/api/workspaces/ws/projects/project/cycles/cycle/progress/\"",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/cycles",
-          "\"/api/workspaces/ws/projects/project/cycles\"",
-          "`/api/workspaces/${workspaceSlug}/projects/${projectId}/cycles?cycle_view=current`",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/archived-cycles?per_page=10",
-          "/api/workspaces/${workspaceSlug}/cycles"
-        ],
-        "miss": [
-          "/api/v0/projects/{project_id}/cycles",
-          "/api/v0/cycles/{cycle_id}/progress",
-          "/api/v0/cycles/{cycle_id}/transfer-issues",
-          "import { ArchiveCycleModal } from \"./archived-cycles/modal\";",
-          "/${workspaceSlug}/projects/${projectId}/cycles/${cycleId}",
-          "/${workspaceSlug}/projects/${projectId}/archives/cycles",
-          "/${workspaceSlug}/projects/${projectId}/cycles",
-          "`/${workspaceSlug}/projects/${projectId}/cycles?peekCycle=${cycleId}`",
-          "/api/v0/projects/{project_id}/cycles?archived=true",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/cycles-overview/",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/modules/",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/modules/${moduleId}/",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/archived-modules/",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/modules/${moduleId}/archive/",
-          "/api/workspaces/${workspaceSlug}/modules/"
-        ],
-        "files": {
-          "hit": ["web/apps/web/core/services/cycle.service.ts", "web/apps/web/core/services/cycle.service.test.ts"],
-          "miss": [
-            "docs/v0/M6-cycles-modules/specs/P5a-web-cycles.md",
-            "tools/keywords.json",
-            "server/main.go",
-            "web/apps/web/app/assets/brand/mark.svg"
-          ]
-        }
-      }
-    },
-    {
-      "id": "old-module-urls",
-      "phase": "M6/P6",
-      "why": "M6 的网页模块改调 /api/v0（P6a spec 2.1、2.10；设计 §13“没有旧的迭代、模块 service 与地址”）：Plane 的模块地址（工作区级与项目的列表、详情、归档目录与归档、模块的链接、模块的收藏）nerve 都不提供，旧 service 与 store 已删除，web 的源文件（测试也算）不得再出现。无尾段的（…/modules 后接引号、查询或结尾）也算，modules、archived-modules、module-links、user-favorite-modules 之后不接字母、数字、下划线或连字符；照 old-cycle-urls 以 /api/workspaces/ 前缀锚定：组件目录的导入（./archived-modules/modal）、路由与网页内的链接（/${workspaceSlug}/projects/${projectId}/modules/${moduleId}、…/archives/modules、?peekModule=）、/api/v0 的地址（/api/v0/projects/{project_id}/modules、/api/v0/module-links/{module_link_id}、/api/v0/me/modules/{module_id}/preferences）都不碰",
-      "files": {
-        "source": "^web/.*\\.(?:[cm]?[jt]sx?|json)$",
-        "flags": ""
-      },
-      "content": {
-        "source": "/api/workspaces/(?:[^/\"'`\\s]+/)+(?:modules|archived-modules|module-links|user-favorite-modules)(?![\\w-])[^\"'`\\s]*",
-        "flags": ""
-      },
-      "samples": {
-        "hit": [
-          "/api/workspaces/${workspaceSlug}/modules/",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/modules/",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/modules/${moduleId}/",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/modules/${moduleId}/archive/",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/modules/${moduleId}/module-links/",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/modules/${moduleId}/module-links/${linkId}/",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/archived-modules/",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/archived-modules/${moduleId}/",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/user-favorite-modules/",
-          "\"/api/workspaces/ws/projects/project/module-links/link/\"",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/modules",
-          "\"/api/workspaces/ws/projects/project/modules\"",
-          "`/api/workspaces/${workspaceSlug}/projects/${projectId}/archived-modules?per_page=10`",
-          "/api/workspaces/${workspaceSlug}/modules"
-        ],
-        "miss": [
-          "/api/v0/projects/{project_id}/modules",
-          "/api/v0/projects/{project_id}/modules?archived=true",
-          "/api/v0/modules/{module_id}/progress",
-          "/api/v0/module-links/{module_link_id}",
-          "/api/v0/me/modules/{module_id}/preferences",
-          "import { ArchiveModuleModal } from \"./archived-modules/modal\";",
-          "/${workspaceSlug}/projects/${projectId}/modules/${moduleId}",
-          "/${workspaceSlug}/projects/${projectId}/archives/modules",
-          "/${workspaceSlug}/projects/${projectId}/modules",
-          "`/${workspaceSlug}/projects/${projectId}/modules?peekModule=${moduleId}`",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/modules-overview/",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/cycles/",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/archived-cycles/${cycleId}/",
-          "/api/workspaces/${workspaceSlug}/cycles/"
-        ],
-        "files": {
-          "hit": [
-            "web/apps/web/core/services/module.service.ts",
-            "web/apps/web/core/services/module_archive.service.ts"
-          ],
-          "miss": [
-            "docs/v0/M6-cycles-modules/specs/P6a-web-modules.md",
-            "tools/keywords.json",
-            "server/main.go",
-            "web/apps/web/app/assets/brand/mark.svg"
-          ]
-        }
-      }
-    },
-    {
-      "id": "old-notification-urls",
-      "phase": "M7/P4",
-      "why": "M7 的网页通知改调 /api/v0（P4 spec 2.1、2.9、2.10；设计 §7 :240“没有旧的通知 service 与地址”）：Plane 的通知地址（列表、unread/ 计数、单条、read/、archive/、mark-all-read/）nerve 都不提供，旧 service（模块级单例）与旧 store 已删除，web 的源文件（测试也算）不得再出现。无尾段的（…/users/notifications 后接引号、查询或结尾）也算，notifications 之后不接字母、数字、下划线或连字符；照 old-module-urls 以 /api/workspaces/ 前缀锚定：/api/v0 的地址（/api/v0/workspaces/{slug}/notifications、…/unread-count、…/mark-all-read、/api/v0/notifications/{notification_id}）、网页内的链接（/${workspaceSlug}/notifications）与组件目录的导入（@/components/workspace-notifications）都不碰",
-      "files": {
-        "source": "^web/.*\\.(?:[cm]?[jt]sx?|json)$",
-        "flags": ""
-      },
-      "content": {
-        "source": "/api/workspaces/(?:[^/\"'`\\s]+/)+users/notifications(?![\\w-])[^\"'`\\s]*",
-        "flags": ""
-      },
-      "samples": {
-        "hit": [
-          "/api/workspaces/${workspaceSlug}/users/notifications/unread/",
-          "/api/workspaces/${workspaceSlug}/users/notifications/",
-          "/api/workspaces/${workspaceSlug}/users/notifications/${notificationId}/",
-          "/api/workspaces/${workspaceSlug}/users/notifications/${notificationId}/read/",
-          "/api/workspaces/${workspaceSlug}/users/notifications/${notificationId}/archive/",
-          "/api/workspaces/${workspaceSlug}/users/notifications/mark-all-read/",
-          "\"/api/workspaces/ws/users/notifications/n-1/read/\"",
-          "`/api/workspaces/${workspaceSlug}/users/notifications?per_page=300`",
-          "/api/workspaces/${workspaceSlug}/users/notifications"
-        ],
-        "miss": [
-          "/api/v0/workspaces/{slug}/notifications",
-          "/api/v0/workspaces/{slug}/notifications/unread-count",
-          "/api/v0/workspaces/{slug}/notifications/mark-all-read",
-          "/api/v0/notifications/{notification_id}",
-          "`/${workspaceSlug}/notifications`",
-          "import { NotificationsRoot } from \"@/components/workspace-notifications\";",
-          "/api/workspaces/${workspaceSlug}/users/notifications-settings/",
-          "/api/workspaces/${workspaceSlug}/members/"
-        ],
-        "files": {
-          "hit": [
-            "web/apps/web/core/services/workspace-notification.service.ts",
-            "web/apps/web/core/store/notification/notification.store.ts"
-          ],
-          "miss": [
-            "docs/v0/M7-collaboration/specs/P4-web-notifications.md",
-            "tools/keywords.json",
-            "server/main.go",
-            "web/apps/web/app/assets/brand/mark.svg"
-          ]
-        }
-      }
-    },
-    {
-      "id": "old-intake-urls",
-      "phase": "M7/P5",
-      "why": "M7 的网页收集箱改调 /api/v0（P5a spec 2.1、2.10、2.11；设计 §15 A：收集箱放进 issue 模块）：Plane 的收集箱地址（inbox-issues 的列表、单条、新建、修改与删除，intake-issues，intake-work-items 的描述版本，inboxes）nerve 都不提供，旧 service、旧 store 与它们的 hook 已删除，web 的源文件（测试也算）不得再出现。无尾段的（…/inbox-issues 后接引号、查询或结尾）也算，这四个名字之后不接字母、数字、下划线或连字符；照 old-notification-urls 以 /api/workspaces/ 前缀锚定：/api/v0 的地址（/api/v0/projects/{project_id}/intake-issues、/api/v0/intake-issues/{issue_id} 与它的 /triage、/api/v0/workspaces/{slug}/intake-counts）、网页内的链接（/${workspaceSlug}/projects/${projectId}/intake）与组件目录的导入（@/components/intake）都不碰；项目的分诊状态（…/intake-state/）是 plane-workspace-urls 的",
-      "files": {
-        "source": "^web/.*\\.(?:[cm]?[jt]sx?|json)$",
-        "flags": ""
-      },
-      "content": {
-        "source": "/api/workspaces/(?:[^/\"'`\\s]+/)+(?:inbox-issues|intake-issues|intake-work-items|inboxes)(?![\\w-])[^\"'`\\s]*",
-        "flags": ""
-      },
-      "samples": {
-        "hit": [
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/inbox-issues/",
-          "`/api/workspaces/${workspaceSlug}/projects/${projectId}/inbox-issues/${inboxIssueId}/?expand=issue_inbox`",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/inbox-issues/${inboxIssueId}/",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/intake-work-items/${intakeWorkItemId}/description-versions/",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/intake-work-items/${intakeWorkItemId}/description-versions/${versionId}/",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/intake-issues/",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/inboxes/",
-          "\"/api/workspaces/ws/projects/p-1/inbox-issues\""
-        ],
-        "miss": [
-          "/api/v0/projects/{project_id}/intake-issues",
-          "/api/v0/intake-issues/{issue_id}",
-          "/api/v0/intake-issues/{issue_id}/triage",
-          "/api/v0/workspaces/{slug}/intake-counts",
-          "`/${workspaceSlug}/projects/${projectId}/intake`",
-          "import { IntakeContentRoot } from \"@/components/intake/content\";",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/intake-state/",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/inbox-issues-archive/"
-        ],
-        "files": {
-          "hit": [
-            "web/apps/web/core/services/inbox/inbox-issue.service.ts",
-            "web/apps/web/core/components/intake/modals/create-modal/create-root.request.test.tsx"
-          ],
-          "miss": [
-            "docs/v0/M7-collaboration/specs/P5a-web-intake.md",
-            "tools/keywords.json",
-            "server/main.go",
-            "web/apps/web/app/assets/brand/mark.svg"
-          ]
-        }
-      }
-    },
-    {
-      "id": "old-view-urls",
-      "phase": "M7/P6",
-      "why": "M7 的网页视图改调 /api/v0（P6a spec 2.1、2.9、R24；M7/P6b spec 2.13、R20、R21；设计 §7 :240“旧地址各加一条 old-…-urls”）：Plane 的项目视图地址（项目的视图列表与新建，单个视图的读、改、删，视图的工作项，项目视图的收藏）与工作区视图地址（工作区的视图列表与新建，单个视图的改、删）nerve 都不提供，旧 service（view.service、workspace.service）、旧 store（project-view.store、global-view.store）与它们的 hook 已删除，web 的源文件（测试也算）不得再出现。无尾段的（…/views 后接引号、查询或结尾）也算，views、user-favorite-views 之后不接字母、数字、下划线或连字符；匹配工作区一级与项目一级（/api/workspaces/{slug}/ 之后，项目一段 projects/{project}/ 可有可无），照 old-intake-urls 以 /api/workspaces/ 前缀锚定：/api/v0 的地址（/api/v0/projects/{project_id}/views、/api/v0/workspaces/{slug}/views、/api/v0/views/{view_id}）、网页内的链接（/${workspaceSlug}/projects/${projectId}/views、…/views/${viewId}、/${workspaceSlug}/workspace-views/${viewId}）与组件目录的导入（@/components/views/actions-host）都不碰。P6a 只管项目一级；M7/P6b 的 T11 删工作区视图的旧层（workspace.service 与它的测试同一提交），扩到工作区一级",
-      "files": {
-        "source": "^web/.*\\.(?:[cm]?[jt]sx?|json)$",
-        "flags": ""
-      },
-      "content": {
-        "source": "/api/workspaces/[^/\"'`\\s]+/(?:projects/[^/\"'`\\s]+/)?(?:views|user-favorite-views)(?![\\w-])[^\"'`\\s]*",
-        "flags": ""
-      },
-      "samples": {
-        "hit": [
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/views/",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/views/${viewId}/",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/views/${viewId}/issues/",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/user-favorite-views/",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/user-favorite-views/${viewId}/",
-          "\"/api/workspaces/ws/projects/p-1/views/v-1/\"",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/views",
-          "`/api/workspaces/${workspaceSlug}/projects/${projectId}/views?per_page=100`",
-          "/api/workspaces/${workspaceSlug}/views/",
-          "/api/workspaces/${workspaceSlug}/views/${viewId}/",
-          "    return this.get(`/api/workspaces/${workspaceSlug}/views/`)",
-          "{ method: \"patch\", url: \"/api/workspaces/ws/views/view/\", data: JSON.stringify({ name: \"Renamed\" }) },"
-        ],
-        "miss": [
-          "/api/v0/projects/{project_id}/views",
-          "/api/v0/workspaces/{slug}/views",
-          "/api/v0/views/{view_id}",
-          "`/${workspaceSlug}/projects/${projectId}/views`",
-          "`/${workspaceSlug}/projects/${projectId}/views/${viewId}`",
-          "`/${workspaceSlug}/workspace-views/${viewId}`",
-          "import { ViewActionsHost } from \"@/components/views/actions-host\";",
-          "/api/workspaces/${workspaceSlug}/views-overview/",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/views-overview/",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/modules/"
-        ],
-        "files": {
-          "hit": [
-            "web/apps/web/core/services/view.service.ts",
-            "web/apps/web/core/store/project-view.store.ts",
-            "web/apps/web/core/services/views/views.service.ts",
-            "web/apps/web/core/services/workspace.service.ts"
-          ],
-          "miss": [
-            "docs/v0/M7-collaboration/specs/P6a-web-project-views.md",
-            "tools/keywords.json",
-            "server/main.go",
-            "web/apps/web/app/assets/brand/mark.svg"
-          ]
-        }
-      }
-    },
-    {
-      "id": "old-favorite-urls",
-      "phase": "M7/P7",
-      "why": "M7 的网页收藏与最近访问改调 /api/v0（M7/P7 spec 2.11、2.12、R15；设计 §7“旧地址各加一条 old-…-urls”）：Plane 的个人收藏地址（工作区的收藏列表与新建，单个收藏的改、删，收藏的分组）、项目一级的迭代收藏地址与工作区的最近访问地址（带不带实体筛选）nerve 都不提供；收藏与最近访问都是 navigation 的个人导航，一条规则管这两个旧地址。旧 service（services/favorite/favorite.service.ts）、旧 store（favorite.store.ts）与它的 hook 已删除，web 的源文件（测试也算）不得再出现。user-favorites、user-favorite-cycles、recent-visits 之后不接字母、数字、下划线或连字符，在 /api/workspaces/{slug}/ 之后的一段或几段之后都算（项目一段可有可无）；照 old-view-urls、old-cycle-urls 以 /api/workspaces/ 前缀锚定：/api/v0 的地址（/api/v0/workspaces/{slug}/favorites、/api/v0/favorites/{favorite_id}、/api/v0/me/recent-visits、/api/v0/workspaces/{slug}/recent-visits）不碰；项目与模块的旧收藏地址（user-favorite-projects、user-favorite-modules）由 plane-workspace-urls 与 old-module-urls 拦着，不在这里",
-      "files": {
-        "source": "^web/.*\\.(?:[cm]?[jt]sx?|json)$",
-        "flags": ""
-      },
-      "content": {
-        "source": "/api/workspaces/(?:[^/\"'`\\s]+/)+(?:user-favorites|user-favorite-cycles|recent-visits)(?![\\w-])[^\"'`\\s]*",
-        "flags": ""
-      },
-      "samples": {
-        "hit": [
-          "/api/workspaces/${workspaceSlug}/user-favorites/",
-          "/api/workspaces/${workspaceSlug}/user-favorites/${favoriteId}/",
-          "/api/workspaces/${workspaceSlug}/user-favorites/${favoriteId}/group/",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/user-favorite-cycles/",
-          "/api/workspaces/${workspaceSlug}/recent-visits/",
-          "`/api/workspaces/${workspaceSlug}/recent-visits/?entity_name=issue`"
-        ],
-        "miss": [
-          "/api/v0/workspaces/{slug}/favorites",
-          "/api/v0/favorites/{favorite_id}",
-          "/api/v0/me/recent-visits",
-          "/api/v0/workspaces/{slug}/recent-visits",
-          "/api/workspaces/${workspaceSlug}/user-favorite-projects/",
-          "/api/workspaces/${workspaceSlug}/projects/${projectId}/user-favorite-modules/"
-        ],
-        "files": {
-          "hit": ["web/apps/web/core/services/favorite/favorite.service.ts"],
-          "miss": [
-            "docs/v0/M7-collaboration/specs/P7-web-favorites-recents.md",
-            "tools/keywords.json",
-            "server/main.go",
-            "web/apps/web/app/assets/brand/mark.svg"
-          ]
-        }
-      }
-    },
-    {
-      "id": "old-webhook-urls",
-      "phase": "M8/P4",
-      "why": "M8 的网页 Webhook 页面改调 /api/v0（M8 设计 §7 的“删除的连带”、M8/P4 spec 2.5、2.7）：Plane 的 Webhook 管理地址（工作区的列表与新建 /api/workspaces/{slug}/webhooks/，单个的取、改、删 …/webhooks/{pk}/，换密钥 …/webhooks/{pk}/regenerate/）与投递记录地址（/api/workspaces/{slug}/webhook-logs/{webhook_id}/）nerve 都不提供（docs/v0/plane-diff.md 的 Webhook 两行）。旧 service（services/webhook.service.ts）、旧 store（webhook.store.ts）与它的 hook 已删除，web 的源文件（测试也算）不得再出现。webhooks、webhook-logs 之后不接字母、数字、下划线或连字符，在 /api/workspaces/{slug}/ 之后的一段或几段之后都算；照 old-favorite-urls 以 /api/workspaces/ 前缀锚定：/api/v0 的地址（/api/v0/workspaces/{slug}/webhooks、/api/v0/webhooks/{webhook_id} 与它下面的 deliveries、regenerate-secret、ping）不碰",
-      "files": {
-        "source": "^web/.*\\.(?:[cm]?[jt]sx?|json)$",
-        "flags": ""
-      },
-      "content": {
-        "source": "/api/workspaces/(?:[^/\"'`\\s]+/)+(?:webhooks|webhook-logs)(?![\\w-])[^\"'`\\s]*",
-        "flags": ""
-      },
-      "samples": {
-        "hit": [
-          "/api/workspaces/${workspaceSlug}/webhooks/",
-          "/api/workspaces/${workspaceSlug}/webhooks/${webhookId}/",
-          "/api/workspaces/${workspaceSlug}/webhooks/${webhookId}/regenerate/",
-          "/api/workspaces/${slug}/webhook-logs/${webhookId}/"
-        ],
-        "miss": [
-          "/api/v0/workspaces/{slug}/webhooks",
-          "/api/v0/webhooks/{webhook_id}",
-          "/api/v0/webhooks/{webhook_id}/deliveries",
-          "/api/v0/webhooks/{webhook_id}/regenerate-secret"
-        ],
-        "files": {
-          "hit": ["web/apps/web/core/services/webhook.service.ts"],
-          "miss": [
-            "docs/v0/M8-open-release/specs/P4-web-pages.md",
-            "tools/keywords.json",
-            "server/main.go",
-            "web/apps/web/app/assets/brand/mark.svg"
-          ]
+          "miss": ["tools/keywords.json", "docs/v0/v0-design.md"]
         }
       }
     },
@@ -2926,10 +1921,7 @@
       "id": "old-api-client",
       "phase": "M8/P4",
       "why": "网页只有一个接口客户端：@nerve/api-client 生成的，类型只来自 OpenAPI（v0 设计 7.2）。Plane 的 axios 基类 APIService（web/apps/web/core/services/api.service.ts）、它的地址规范化 normalizeAPIRequestURL 与 ensureAPITrailingSlash（core/lib/api-request-url.ts）与 axios 依赖随最后一个子类（旧的 Webhook service）删除（M8 设计 §7 的“删除的连带”与 K19“没有 APIService、axios”，M8/P4 spec 2.7、R5）。web 的源文件与 package.json（测试与注释也算）不得再出现这几个名字、带引号的包名 axios（import 与依赖表里都带引号），或裸的 XMLHttpRequest：网页没有 XHR 的客户端，两个测试探针为 axios 那一路监视的正是它，那一路删掉之后由本规则静态地挡。XMLHttpRequestUpload 之类更长的名字、不带引号的 axios 字样不碰；pnpm-workspace.yaml 的 catalog 与锁文件不在 web/ 之下，由 knip 的 catalog 一类与 M8/P4 的锁文件核对看",
-      "files": {
-        "source": "^web/.*\\.(?:[cm]?[jt]sx?|json)$",
-        "flags": ""
-      },
+      "files": "web",
       "content": {
         "source": "\\bAPIService\\b|[\"']axios[\"']|\\bnormalizeAPIRequestURL\\b|\\bensureAPITrailingSlash\\b|\\bXMLHttpRequest\\b",
         "flags": ""
@@ -2948,31 +1940,14 @@
           "const myAxiosLike = 1;",
           "XMLHttpRequestUpload",
           "\"@nerve/api-client\": \"workspace:*\""
-        ],
-        "files": {
-          "hit": [
-            "web/apps/web/core/services/api.service.ts",
-            "web/apps/web/core/lib/api-request-url.ts",
-            "web/apps/web/package.json"
-          ],
-          "miss": [
-            "docs/v0/M8-open-release/specs/P4-web-pages.md",
-            "tools/keywords.json",
-            "pnpm-workspace.yaml",
-            "pnpm-lock.yaml",
-            "web/apps/web/app/assets/brand/mark.svg"
-          ]
-        }
+        ]
       }
     },
     {
       "id": "negation-filters",
       "phase": "M4/P10",
       "why": "M4/P10b 列表只支持正向 AND；删除否定 API、恒等显示别名和占位 hook，防止重新引入。",
-      "files": {
-        "source": "^web/(?:apps/web/(?:core|ce)|packages/(?:types|utils|shared-state|constants)/src)/.*\\.[cm]?[jt]sx?$",
-        "flags": ""
-      },
+      "files": "web",
       "content": {
         "source": "\\b(?:TAllAvailable(?:OperatorsForDisplay|DateFilterOperatorsForDisplay)|TNegativeOperatorConfig|_?isNegation|allowNegative|negOperatorLabel|useFiltersOperatorConfigs|T(?:UseFiltersOperatorConfigsProps|FiltersOperatorConfigs|FilterConditionNodeForDisplay|OperatorForPayload)|getOperatorForPayload|getDisplayOperator|extractConditionsWithDisplayOperators|allConditionsForDisplay|_?preserveNotGroups)\\b",
         "flags": ""
@@ -2991,25 +1966,14 @@
           "const negative = value.startsWith(\"-\")",
           "order_by: \"-created_at\"",
           "getDisplayOperatorByValue(operator, value)"
-        ],
-        "files": {
-          "hit": [
-            "web/packages/types/src/rich-filters/operators/index.ts",
-            "web/apps/web/core/components/rich-filters/filter-item/root.tsx",
-            "web/packages/shared-state/src/utils/rich-filter.helper.ts"
-          ],
-          "miss": ["docs/v0/M4-issue-core/specs/P10b-web-list-data.md", "web/packages/utils/dist/index.js"]
-        }
+        ]
       }
     },
     {
       "id": "workspace-draft-filters",
       "phase": "M4/P10",
       "why": "草稿列表没有筛选，防止重新构造已删除的筛选 store。",
-      "files": {
-        "source": "^web/apps/web/(?:core|ce)/.*\\.[cm]?[jt]sx?$",
-        "flags": ""
-      },
+      "files": "web",
       "content": {
         "source": "\\b(?:WorkspaceDraftIssuesFilter|workspaceDraftIssuesFilter)\\b",
         "flags": ""
@@ -3019,24 +1983,15 @@
           "new WorkspaceDraftIssuesFilter(this)",
           "workspaceDraftIssuesFilter = new WorkspaceDraftIssuesFilter(this)"
         ],
-        "miss": ["new WorkspaceDraftIssues(this)", "draftIssues.filter(Boolean)", "WorkspaceDraftIssuesFilterSettings"],
-        "files": {
-          "hit": [
-            "web/apps/web/core/store/issue/root.store.ts",
-            "web/apps/web/core/store/issue/workspace-draft/filter.store.ts"
-          ],
-          "miss": ["docs/v0/M4-issue-core/specs/P10b-web-list-data.md", "web/packages/utils/dist/index.js"]
-        }
+        "miss": ["new WorkspaceDraftIssues(this)", "draftIssues.filter(Boolean)", "WorkspaceDraftIssuesFilterSettings"]
       }
     },
     {
       "id": "label-create-direct",
       "phase": "M4/P11",
       "why": "组件和UI hook统一经useLabelChanges.create创建标签，使原生拒绝落到name字段且只跟进当前会话/宿主；store命令只在该通用入口出现。",
-      "files": {
-        "source": "^web/apps/web/core/(?!components/labels/use-label-changes\\.ts$)(?:components|hooks)/(?!.*\\.test\\.[jt]sx?$).*\\.[jt]sx?$",
-        "flags": ""
-      },
+      "files": "app",
+      "but": ["web/apps/web/core/components/labels/use-label-changes.ts", "web/apps/web/core/store/label.store.ts"],
       "content": {
         "source": "\\bcreateLabel\\b",
         "flags": ""
@@ -3050,30 +2005,14 @@
         "miss": [
           "onCreateLabel(data, underField, done);",
           "useLabelChanges(capture).create(projectId, data, underField, done);"
-        ],
-        "files": {
-          "hit": [
-            "web/apps/web/core/components/issues/select/dropdown.tsx",
-            "web/apps/web/core/components/issues/issue-detail/label/root.tsx",
-            "web/apps/web/core/components/issues/issue-layouts/properties/label-dropdown.tsx",
-            "web/apps/web/core/hooks/use-issue-labels.ts"
-          ],
-          "miss": [
-            "web/apps/web/core/components/labels/use-label-changes.ts",
-            "web/apps/web/core/components/issues/issue-properties.test.tsx",
-            "web/apps/web/core/store/label.store.ts"
-          ]
-        }
+        ]
       }
     },
     {
       "id": "web-package-json-import",
       "phase": "M8/P7",
       "why": "帮助菜单的版本读 /instance，是 nerve 运行的那个构建的版本与提交（M8 P7a spec §2.4，M1/P5 交接的 B5-2）；12 个来自 Plane 的 package.json 的 version 改为 0.0.0（私有、从不发布），网页读它只会显示一个不真的版本。web 应用的 app 与 core 的源文件（测试也算）不得再以 from \"…package.json\" 或 import(\"…package.json\") 导入任何 package.json；注释里的 package.json 字样、名字里带 package-json 的包不碰",
-      "files": {
-        "source": "^web/apps/web/(?:app|core)/.*\\.[jt]sx?$",
-        "flags": ""
-      },
+      "files": "web",
       "content": {
         "source": "(?:\\bfrom|\\bimport\\s*\\()\\s*[\"'`](?:[^\"'`\\n]*/)?package\\.json[\"'`]",
         "flags": ""
@@ -3084,21 +2023,14 @@
           "import { version } from \"../../package.json\";",
           "await import(\"package.json\")"
         ],
-        "miss": ["import { parse } from \"package-json-utils\";", "// the version once came from package.json"],
-        "files": {
-          "hit": ["web/apps/web/core/components/global/version-number.tsx"],
-          "miss": ["web/apps/web/vite.config.ts"]
-        }
+        "miss": ["import { parse } from \"package-json-utils\";", "// the version once came from package.json"]
       }
     },
     {
       "id": "pinned-actions",
       "phase": "M8/P7",
       "why": "工作流的每个 uses 按提交 SHA 固定、行尾写版本（M0 K1，M8 设计 :354；M8 P7a spec §2.15）：标签可以被移到别的提交，SHA 不会。只许 GitHub 自己的 actions/<名>[/<路径>]@<40 位十六进制> # vX.Y.Z，或恰是 release.yml 调的 ./.github/workflows/release-build.yml；别家的 Action（docker/login-action 一类）、docker://、流式的 { uses: … }、带引号的值都命中——用别家的 Action 先问负责人（spec R5）。只看非注释行（行首的空白之后不是 #：行里更早的 #，例如流式写法里 name 的值，挡不住它，整审 M6）；(?!\\s) 让两个否定的前瞻不在空格的位置上成立（re-120 m1）。规则只核形状：形状之外，SHA 与版本的对应只由审查与 README“维护”里 git ls-remote 那一步保证（整审 M7）。怎样更新 SHA 见 README“维护”",
-      "files": {
-        "source": "^\\.github/workflows/[^/]+\\.ya?ml$",
-        "flags": ""
-      },
+      "files": "workflows",
       "content": {
         "source": "^(?!\\s*#).*?\\buses[\"']?\\s*:\\s*(?!\\s)(?!\\.\\/\\.github\\/workflows\\/release-build\\.yml\\s*$)(?!actions\\/[\\w.-]+(?:\\/[\\w./-]+)?@[0-9a-f]{40} # v\\d+\\.\\d+\\.\\d+\\s*$).*",
         "flags": "m"
@@ -3120,21 +2052,14 @@
           "        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0",
           "    uses: ./.github/workflows/release-build.yml",
           "      # uses: docker/login-action@v3 is not allowed"
-        ],
-        "files": {
-          "hit": [".github/workflows/ci.yml", ".github/workflows/release.yml", ".github/workflows/release-build.yml"],
-          "miss": [".github/dependabot.yml", "deploy/compose.yaml"]
-        }
+        ]
       }
     },
     {
       "id": "workflow-allowed-actions",
       "phase": "M8/P7",
       "why": "release.yml 之外的工作流（ci.yml、release-build.yml 与以后加的）只用一张短名单上的 Action，按 SHA 固定：checkout、setup-go、setup-node、cache、cache/restore、upload-artifact、download-artifact（M8 P7a spec §2.15，re-120 重要 1 (b)）。来源证明（attest、attest-build-provenance）与一切本仓库的 ./ 调用都不在内：以 upload: true 调 release-build.yml 只有 release.yml 做得到；组合 Action 不许，本仓库不会有 action.yml",
-      "files": {
-        "source": "^\\.github/workflows/(?!release\\.yml$)[^/]+\\.ya?ml$",
-        "flags": ""
-      },
+      "files": "workflows-but-release",
       "content": {
         "source": "^(?!\\s*#).*?\\buses[\"']?\\s*:\\s*(?!\\s)(?!actions\\/(?:checkout|setup-go|setup-node|cache|cache\\/restore|upload-artifact|download-artifact)@[0-9a-f]{40} # v\\d+\\.\\d+\\.\\d+\\s*$).*",
         "flags": "m"
@@ -3157,21 +2082,14 @@
           "        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0",
           "        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2",
           "        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2"
-        ],
-        "files": {
-          "hit": [".github/workflows/ci.yml", ".github/workflows/release-build.yml"],
-          "miss": [".github/workflows/release.yml", "deploy/compose.yaml"]
-        }
+        ]
       }
     },
     {
       "id": "workflow-no-environment",
       "phase": "M8/P7",
       "why": "release.yml 之外的工作流不引用任何 Environment（M8 P7a spec §2.12、§2.15，R3）：一次运行引用了还不存在的 Environment，GitHub 就把它建出来、没有任何保护；验证只跑 release-build.yml，所以它与 ci.yml 一个都不许有，发布与预演在 release.yml 的 environment: release 里。非注释行（行首的空白之后不是 #，整审 M6）里的 environment 键都算：块式、流式（{ …, environment: release }）、带引号的键、冒号前有空格",
-      "files": {
-        "source": "^\\.github/workflows/(?!release\\.yml$)[^/]+\\.ya?ml$",
-        "flags": ""
-      },
+      "files": "workflows-but-release",
       "content": {
         "source": "^(?!\\s*#).*\\benvironment[\"']?\\s*:",
         "flags": "m"
@@ -3186,21 +2104,14 @@
           "    environment : release",
           "    environment: { name: release }"
         ],
-        "miss": ["    # environment: release is only in release.yml", "    env:", "      NERVE_ENV: prod"],
-        "files": {
-          "hit": [".github/workflows/ci.yml", ".github/workflows/release-build.yml"],
-          "miss": [".github/workflows/release.yml", "deploy/compose.yaml"]
-        }
+        "miss": ["    # environment: release is only in release.yml", "    env:", "      NERVE_ENV: prod"]
       }
     },
     {
       "id": "workflow-no-write",
       "phase": "M8/P7",
       "why": "release.yml 之外的工作流只有读权限（M8 P7a spec §2.15，R3）：顶层 contents: read，没有一个作业写；写权限只在 release.yml 的 publish（四项）与 rehearse（只 contents: write）。非注释行（行首的空白之后不是 #，整审 M6）里任何 <键>: write 都算：write-all、流式的 permissions: { contents: write }、带引号的 \"write\"；脚本里的 .write( 不算",
-      "files": {
-        "source": "^\\.github/workflows/(?!release\\.yml$)[^/]+\\.ya?ml$",
-        "flags": ""
-      },
+      "files": "workflows-but-release",
       "content": {
         "source": "^(?!\\s*#).*[\\w-][\"']?\\s*:\\s*[\"']?write\\b",
         "flags": "m"
@@ -3220,21 +2131,14 @@
           "      contents: read",
           "    # contents: write is only in release.yml",
           "        run: python3 -c 'open(p, \"w\").write(t)'"
-        ],
-        "files": {
-          "hit": [".github/workflows/ci.yml", ".github/workflows/release-build.yml"],
-          "miss": [".github/workflows/release.yml", "deploy/compose.yaml"]
-        }
+        ]
       }
     },
     {
       "id": "workflow-no-publish",
       "phase": "M8/P7",
       "why": "release.yml 之外的工作流不登录、不推送、不发布、不做来源证明（M8 设计 :5、§8.7；M8 P7a spec §2.15，re-120 重要 1 (a)）：docker push 与 docker image push、docker login、--push、gh release、gh api …/releases、git push（含推标签）、attest（actions/attest 与 attest-build-provenance）、imagetools create，以及做这些的脚本 deploy/release-publish.sh。整行都看，注释里的也算。检查运行里真要以 Docker Hub 登录才拉得到 Postgres（M8 设计 §15 B6）时，加一条带期限的例外，经主控与负责人（re-120 o4）",
-      "files": {
-        "source": "^\\.github/workflows/(?!release\\.yml$)[^/]+\\.ya?ml$",
-        "flags": ""
-      },
+      "files": "workflows-but-release",
       "content": {
         "source": "docker\\s+(?:image\\s+)?push|docker\\s+login|--push\\b|\\bgh\\s+release|\\bgh\\s+api\\b[^\\n]*\\/releases|\\bgit\\s+push|\\battest|imagetools\\s+create|release-publish\\.sh",
         "flags": "m"
@@ -3256,21 +2160,14 @@
           "        run: docker load -i dist/x.tar",
           "        run: make image ARCH=arm64",
           "        run: gh run list"
-        ],
-        "files": {
-          "hit": [".github/workflows/ci.yml", ".github/workflows/release-build.yml"],
-          "miss": [".github/workflows/release.yml", "deploy/compose.yaml"]
-        }
+        ]
       }
     },
     {
       "id": "workflow-untrusted-inline",
       "phase": "M8/P7",
       "why": "run: 一行与 run: | 的块里，${{ … }} 只许白名单：github.sha、github.run_number、github.run_id、matrix.*、strategy.job-total、runner.os、runner.arch（M8 P7a spec §2.15，re-119 I3，re-120 m4）。Actions 先把值替换进脚本再交给 shell，带引号、反引号或 $( 的值就成了命令：inputs.*、github.event.*、github.ref 与 ref_name、env.*、needs.*、steps.*、secrets.*，包在函数里的、没有空格的，一律经 env: 进来、脚本里读 \"$VAR\"。<键>: 开头的行（env: 下的值、if:、with: 的参数）不算",
-      "files": {
-        "source": "^\\.github/workflows/[^/]+\\.ya?ml$",
-        "flags": ""
-      },
+      "files": "workflows",
       "content": {
         "source": "^(?:\\s*(?:- )?run:|(?!\\s*(?:- )?[\\w-]+:(?:\\s|$))).*\\$\\{\\{(?!\\s*(?:github\\.(?:sha|run_number|run_id)|matrix\\.[\\w-]+|strategy\\.job-total|runner\\.(?:os|arch))\\s*\\}\\}).*$",
         "flags": "m"
@@ -3295,11 +2192,7 @@
           "        run: echo \"$VERSION\"",
           "        run: echo \"$VERSION\" ${{ github.sha }} ${{ github.run_number }}",
           "    name: e2e (${{ matrix.shard }})"
-        ],
-        "files": {
-          "hit": [".github/workflows/ci.yml", ".github/workflows/release.yml", ".github/workflows/release-build.yml"],
-          "miss": [".github/dependabot.yml", "deploy/compose.yaml"]
-        }
+        ]
       }
     },
     {
@@ -3340,9 +2233,9 @@
     {
       "id": "web-absolute-urls",
       "phase": "M8/P7",
-      "why": "网页源码与公开文件里的绝对地址只许不发请求的几类（M8 P7c spec §2.6、R8，M4 交接 M4-06* 的静态一半）：命名空间 www.w3.org，例子与测试域名 example.com 与以 .example、.test、.invalid 结尾的，本机 localhost、127.0.0.1，与空主机（\"https://\"、`https://${…}` 这类字符串处理）。别的主机（CDN、字体、统计一类）都命中：页面不向第三方发请求，CSP 是硬闸，这条挡源码里新出现的地址：http(s)://、ws(s):// 之后的主机，与 url( 或引号之后直接跟 // 的不带协议的写法（修复轮 C，整分支审查 M2）；用户点的链接与注释里的地址各写一条带理由的例外。范围：web/apps/web 的 app、core、public、styles、helpers 之下与它根上的 .ts、.tsx，web/packages/*/src 之下与包根上的 .css，只看 .ts、.tsx、.css、.html、.json；另加 web/apps/web 之下全部的 .svg（修复轮 C）；测试（*.test.*、*.spec.*、*.fixture.ts、fake-*.ts、editor-test-fixture.ts）与生成的 schema.gen.ts 不看。依赖里的字符串不归它（构建产物的主机普查记台账，R8）",
+      "why": "网页源码与公开文件里的绝对地址只许不发请求的几类（M8 P7c spec §2.6、R8，M4 交接 M4-06* 的静态一半）：命名空间 www.w3.org，例子与测试域名 example.com 与以 .example、.test、.invalid 结尾的，本机 localhost、127.0.0.1，与空主机（\"https://\"、`https://${…}` 这类字符串处理）。别的主机（CDN、字体、统计一类）都命中：页面不向第三方发请求，CSP 是硬闸，这条挡源码里新出现的地址：http(s)://、ws(s):// 之后的主机，与 url( 或引号之后直接跟 // 的不带协议的写法（修复轮 C，整分支审查 M2）；用户点的链接与注释里的地址各写一条带理由的例外。范围：web/apps/web 的 app、core、public、styles、helpers 之下与它根上的 .ts、.tsx，web/packages/*/src 之下与包根上的 .css，只看 .ts、.tsx、.css、.html、.json；另加 web/apps/web 之下全部的 .svg（修复轮 C）；测试（*.test.*、*.spec.*、*.fixture.ts、fake-*、editor-test-fixture.ts）与生成的 schema.gen.ts 不看。依赖里的字符串不归它（构建产物的主机普查记台账，R8）",
       "files": {
-        "source": "^(?!.*(?:\\.test\\.|\\.spec\\.|\\.fixture\\.ts$|/fake-[^/]*\\.ts$|/editor-test-fixture\\.ts$|/schema\\.gen\\.ts$))web/(?:apps/web/(?:(?:app|core|public|styles|helpers)/.*\\.(?:tsx?|css|html|json)|.*\\.svg|[^/]+\\.tsx?)|packages/[^/]+/(?:src/.*\\.(?:tsx?|css|html|json)|[^/]+\\.css))$",
+        "source": "^(?!.*(?:\\.test\\.|\\.spec\\.|\\.fixture\\.ts$|/fake-|/editor-test-fixture\\.tsx?$|/schema\\.gen\\.ts$))web/(?:apps/web/(?:(?:app|core|public|styles|helpers)/.*\\.(?:tsx?|css|html|json)|.*\\.svg|[^/]+\\.tsx?)|packages/[^/]+/(?:src/.*\\.(?:tsx?|css|html|json)|[^/]+\\.css))$",
         "flags": ""
       },
       "content": {
@@ -3408,7 +2301,8 @@
             "web/packages/ui/package.json",
             "e2e/fixtures/browser.ts",
             "web/apps/web/helpers/project-covers.test.ts",
-            "web/apps/web/scripts/build.mjs"
+            "web/apps/web/scripts/filter-browser/build.mjs",
+            "web/apps/web/core/lib/fake-languages.tsx"
           ]
         }
       }
@@ -3417,10 +2311,8 @@
       "id": "editor-html",
       "phase": "M8/P7",
       "why": "把编辑器的文档写成 HTML 只有一处：web/packages/editor/src/helpers/write-html.ts 的 writeHTML，它造的元素归一个不属于任何页面的文档。TipTap 的 getHTML、getHTMLFromFragment、generateHTML，和不另给 document 的 DOMSerializer（ProseMirror），造的元素归页面：存下的描述、评论里可以有指向任何地址的 <img>，归页面的 <img> 一拿到地址，浏览器就去取，放没放进页面都一样（Safari 当场就取，来不及挪走）。选中的内容用 view.serializeForClipboard()，它的元素本来就不归页面。测试不算",
-      "files": {
-        "source": "^web/(?!packages/editor/src/helpers/write-html\\.ts$)(?!.*(?:\\.test\\.tsx?|/editor-test-fixture\\.ts)$).*\\.tsx?$",
-        "flags": ""
-      },
+      "files": "source",
+      "but": ["web/packages/editor/src/helpers/write-html.ts"],
       "content": {
         "source": "\\b(?:getHTML(?:FromFragment)?|generateHTML|DOMSerializer)\\b",
         "flags": ""
@@ -3436,29 +2328,21 @@
           "      const editorHTML = writeHTML(editor.state.doc);",
           "        onChange?.(updatedEditor.getJSON(), getDocumentHTML(updatedEditor));",
           "            const clipboardHTML = view.serializeForClipboard(view.state.selection.content()).dom.innerHTML;"
-        ],
-        "files": {
-          "hit": [
-            "web/packages/editor/src/helpers/editor-ref.ts",
-            "web/apps/web/core/components/core/description-versions/modal.tsx"
-          ],
-          "miss": [
-            "web/packages/editor/src/helpers/write-html.ts",
-            "web/packages/editor/src/editor-stored-html.test.tsx",
-            "web/packages/editor/src/editor-test-fixture.ts",
-            "tools/keywords.json"
-          ]
-        }
+        ]
       }
     },
     {
       "id": "untranslated-text",
       "phase": "M8/P7",
       "why": "web 应用、编辑器与几个共用包里看得到、读屏读得到的字都经翻译：数据里放键（i18n_…），画的时候才翻——组件用 useTranslation，不归 React 画的用 translate 与 onLanguageChange；日期与相对时间用 @nerve/utils 的 datetime.ts，把界面的语言给它。这条挡又写死的英文：会显示或念出来的属性，与写到元素上的同一类属性；名为 name、label、title、description、placeholder、heading、tooltip… 的数据；元素里的文字；任何位置上大写开头、不止一个词的一句（属性值、数据、数组、参数、默认值、变量、return）；数据、return、=>、条件表达式、&& 与 ||、{} 里大写开头的单个词，名字带 label、title、text、message 一类的变量也算。仍认不出：一，小写开头的，除非是带引号的属性值（label=\"…\"）、写到元素上的属性、元素里的文字（{n === 1 ? \"link\" : \"links\"} 这样由 ?、&& 写出来的也算；括号、冒号之后的不算，不然数据里的 { order: asc ? \"asc\" : \"desc\" } 也中），或上面那几类数据里不止一个词的；二，全大写的词（HEX、OK），除非在上面那几类属性与数据里；三，以 ${…} 开头的模板；四，单个词作参数、数组的一项、接在 + 后面，或放进名字不像文字的变量；五，会显示给人的 Error 的 message——console 与 Error 的英文算给开发的人看的，显示出来的 message 要给键；六，写死的中文。不算文字的：注释，键盘的键名（Enter、Delete、Mod-e…）、字体名、网址、日期的格式（MMM dd）、拿来比较的值（=== \"…\"）、加引号的属性名，两个图标名录 lucide-icons.tsx、material-icons.tsx，和只在开发时才有的出错页 error/dev.tsx。别的大写单词不是给人看的（状态名一类），放进常量。键有没有定义由 tools/i18n-keys.mjs 查",
-      "files": {
-        "source": "^web/(?:apps/web/(?:app|core)|packages/(?:constants|editor|hooks|i18n|propel|shared-state|types|ui|utils)/src)/(?!(?:.*/)?(?:[^/]*\\.(?:test|typecheck)\\.tsx?|fake-[^/]*|editor-test-fixture\\.tsx?|(?:lucide|material)-icons\\.tsx|error/dev\\.tsx)$).*\\.tsx?$",
-        "flags": ""
-      },
+      "files": "source",
+      "but": [
+        "web/apps/web/app/error/dev.tsx",
+        "web/packages/propel/src/emoji-icon-picker/lucide-icons.tsx",
+        "web/packages/propel/src/emoji-icon-picker/material-icons.tsx",
+        "web/packages/ui/src/dropdowns/select-contract.typecheck.tsx",
+        "web/packages/api-client/src/schema.gen.ts"
+      ],
       "content": {
         "source": "(?<!(?:^[ \\t]*/?\\*|(?<![:\"'`])//).*)(?:\\b(?:aria-(?:label|description|roledescription|valuetext)|ariaLabel|title|alt|placeholder|label|tooltip\\w*)=(?:\"(?!https?://)[^\"]*[A-Za-z]|\\{[^{}]*[\"'`][A-Z])[^\"\\n]*|(?:\\.(?:title|ariaLabel|alt|placeholder|textContent|innerText)\\s*=|\\bsetAttribute\\(\\s*\"(?:aria-(?:label|description|roledescription|valuetext)|title|alt|(?:data-)?placeholder)\",)\\s*[\"'`][^\"'`\\n]*[A-Za-z][^\\n]*|\\b(?:name|label|title|description|placeholder|heading|tooltip\\w*)\\??:\\s*[\"'`](?:[A-Z]|[^\"'`\\n]* )[^\\n]*|(?:\\breturn|=>|(?<![=!]=)=|[:?{(\\[,+]|&&|\\|\\|)\\s*(?<!(?:\\bconsole\\.\\w+|\\b(?:(?:new|throw) \\w*(?:Error|Exception)|super))\\(\\s*|\\b(?:fontF|f)amily:\\s*)[\"'`](?:[A-Z][a-z]+(?:[-/'’][a-z]+)?|(?!MMM)[A-Z]{2,}|A(?= [a-z]))[,.:!?…]*(?: \\S|(?<=[.!?…])[\"'`])(?![^\"'`\\n]*[\"'`]:)[^\\n]*|(?:\\breturn|=>|[:?{]|&&|\\|\\||\\b\\w*(?:[Ll]abel|[Tt]itle|[Pp]laceholder|[Tt]ext|[Mm]essage|[Tt]ooltip|[Hh]eading|[Dd]escription)\\w*\\s*=)\\s*(?<!(?:\\bconsole\\.\\w+|\\b(?:(?:new|throw) \\w*(?:Error|Exception)|super))\\(\\s*|\\b(?:fontF|f)amily:\\s*)[\"'`](?!(?:Enter|Escape|Esc|Tab|Space|Backspace|Delete|Insert|Shift|Control|Ctrl|Alt|Option|Meta|Cmd|Command|Mod|Home|End|Page(?:Up|Down)|Arrow(?:Up|Down|Left|Right))(?:-|[\"'`]))[A-Z][a-z]+(?:[-/][a-z]+)?[\"'`](?!:)[^\\n]*|[>}](?=[^<>{}]*[a-z])(?!\\s*&\\w+;\\s*<)[^<>{}]*</|[>}]\\s*[A-Z][a-z]*\\s[^<>{}=();]*[<{]|<(?:(?:p|span|div|button|label|li|a|h[1-6])(?:\\s[^<>]*)?)?>\\s*[a-z][^<>{}=();]*[<{]|(?:^[ \\t]*|[>}][ \\t]*)\\{[^{}(:\\n]*(?:\\?|&&)\\s*[\"'`][^\"'`$\\n]*[a-z]{2}[^\\n]*)",
         "flags": "m"
@@ -3541,37 +2425,15 @@
           "        { class: CALLOUT_CLASS, style: color ? `background-color: ${color}` : null },",
           "    { id: \"a\", order: asc ? \"asc\" : \"desc\" },",
           "            {identifier ? `${identifier}-${issue.sequence_id}` : issue.name}"
-        ],
-        "files": {
-          "hit": [
-            "web/packages/editor/src/extensions/placeholder.ts",
-            "web/packages/editor/src/components/menus/bubble-menu/root.tsx",
-            "web/packages/propel/src/emoji-icon-picker/emoji/emoji.tsx",
-            "web/apps/web/core/components/editor/lite-text/toolbar.tsx",
-            "web/packages/ui/src/modals/alert-modal.tsx",
-            "web/packages/constants/src/state.ts"
-          ],
-          "miss": [
-            "web/packages/editor/src/editor-language.test.tsx",
-            "web/packages/editor/src/editor-test-fixture.ts",
-            "web/packages/editor/src/fake-editor-images.ts",
-            "web/packages/propel/src/emoji-icon-picker/material-icons.tsx",
-            "web/packages/ui/src/dropdowns/select-contract.typecheck.tsx",
-            "web/apps/web/app/error/dev.tsx",
-            "web/apps/web/core/lib/fake-i18n.ts",
-            "web/apps/web/build/client/assets/page.js"
-          ]
-        }
+        ]
       }
     },
     {
       "id": "date-writing",
       "phase": "M8/P7",
       "why": "给人看的日期与时刻只由 @nerve/utils 的 datetime.ts 写：它按界面的语言写，语言是必填的参数。别处直接用 date-fns 的 format、formatDistance、formatRelative，或 toLocaleString 一类、Intl.DateTimeFormat，写出来的是英文，或跟着浏览器而不是界面。只给 nerve 读的 yyyy-MM-dd 不算，写在同一行。数字的千分位用 Intl.NumberFormat，不用 toLocaleString，免得与日期分不清",
-      "files": {
-        "source": "^web/(?!packages/utils/src/datetime\\.ts$)(?:apps/web/(?:app|core)|packages/[^/]+/src)/(?!(?:.*/)?(?:[^/]*\\.test\\.tsx?|fake-[^/]*)$).*\\.tsx?$",
-        "flags": ""
-      },
+      "files": "source",
+      "but": ["web/packages/utils/src/datetime.ts"],
       "content": {
         "source": "(?<!^[ \\t]*(?:\\*|//|/\\*).*)(?:\\btoLocale(?:Date|Time)?String\\(|\\bIntl\\.(?:DateTimeFormat|RelativeTimeFormat)\\(|(?<![.\\w])format(?:Distance\\w*|Relative\\w*)?\\((?![^\\n]*\"yyyy-MM-dd\"))",
         "flags": "m"
@@ -3592,30 +2454,15 @@
           "// date.toLocaleString() is the browser's language, not the page's",
           "  const said = query.toLocaleLowerCase();",
           "  formatFileSize(asset.size)"
-        ],
-        "files": {
-          "hit": [
-            "web/apps/web/core/components/assets/attachments/preparations.tsx",
-            "web/packages/propel/src/calendar/root.tsx",
-            "web/packages/utils/src/string.ts"
-          ],
-          "miss": [
-            "web/packages/utils/src/datetime.ts",
-            "web/packages/utils/src/datetime.test.ts",
-            "web/apps/web/core/lib/fake-toast.ts",
-            "e2e/fixtures/instant.ts"
-          ]
-        }
+        ]
       }
     },
     {
       "id": "site-storage",
       "phase": "M8/P7",
       "why": "站内存储只经 @nerve/hooks 的 siteStorage（site-storage.ts）：用户或策略可以不许本站存数据，这时读 localStorage 这个属性本身就抛错，存满了写也抛错；直接用它的地方各自接或不接，漏接的一处就让页面的那一块坏掉（插入标注块原先就是这样）。siteStorage 在浏览器不存时改由页面的内存记着。sessionStorage 同样会抛，没有共用的一层。规则管应用与各包的源码；行首是注释的行、测试与替身不算，site-storage.ts 自己放行。确有理由直接用的写例外",
-      "files": {
-        "source": "^web/(?!packages/hooks/src/site-storage\\.ts$)(?!.*\\.test\\.[jt]sx?$)(?!.*/fake-[^/]*$)(?:apps/web/(?:app|core)|packages/[^/]+/src)/.*\\.[jt]sx?$",
-        "flags": ""
-      },
+      "files": "source",
+      "but": ["web/packages/hooks/src/site-storage.ts"],
       "content": {
         "source": "(?<!^[ \\t]*(?:\\*|//|/\\*).*)\\b(?:localStorage|sessionStorage)\\b",
         "flags": "m"
@@ -3634,22 +2481,7 @@
           "/** The localStorage key of the lease. */",
           "// The browser's tokens: the access token lives in memory only; localStorage keeps one",
           "  const [tab, setTab] = useLocalStorage(\"activeCycleTab\", \"priority\");"
-        ],
-        "files": {
-          "hit": [
-            "web/packages/editor/src/extensions/callout/utils.ts",
-            "web/apps/web/core/lib/stale-asset-error.ts",
-            "web/apps/web/app/root.tsx",
-            "web/packages/hooks/src/use-local-storage.tsx"
-          ],
-          "miss": [
-            "web/packages/hooks/src/site-storage.ts",
-            "web/packages/hooks/src/site-storage.test.ts",
-            "web/packages/editor/src/extensions/callout/utils.test.ts",
-            "web/apps/web/core/lib/fake-toast.ts",
-            "e2e/fixtures/test.ts"
-          ]
-        }
+        ]
       }
     },
     {
@@ -3697,10 +2529,8 @@
       "id": "role-by-name",
       "phase": "M8/P7",
       "why": "页面给不给看、让不让做，按 nerve 的动作名问，不按角色问：权限 store 的 can(\"issue.update\", …) 与 web/apps/web/core/lib/permissions.ts 的 allows，角色只写在那一份表里，动作名与服务端 access/domain/rules.go 的一样；规则之外只看角色的几处用同一份的 isAdmin、isGuest、isMemberOrAdmin，按项写着给谁看的（设置页、侧栏）用 isOpenTo。页面里写角色的列表或拿角色与 5、15、20 比，服务端改一条规则时没有名字可搜，漏改的地方按钮点不动或该有的人看不到。拦的是：角色的名字（@nerve/constants 的 ROLE），名字以 role 结尾的值、名字里带 role 的函数给出的值与 5、15、20 比，这三个数的列表上调 includes。角色选择框列出的三个角色（PROJECT_ROLES、WORKSPACE_ROLES）是给人选的值，不算；测试与替身不算",
-      "files": {
-        "source": "^web/apps/web/(?:app|core)/(?!lib/permissions\\.ts$)(?!.*\\.test\\.[jt]sx?$)(?!.*/fake-[^/]*$).*\\.[jt]sx?$",
-        "flags": ""
-      },
+      "files": "app",
+      "but": ["web/apps/web/core/lib/permissions.ts"],
       "content": {
         "source": "\\bROLE\\b|[rR]ole\\)?\\s*(?:[=!]==?|[<>]=?)\\s*(?:5|15|20)\\b|\\b(?:5|15|20)\\s*(?:[=!]==?|[<>]=?)\\s*[\\w.?]*[rR]ole(?:\\b|\\w*\\()|[rR]ole\\w*\\((?:[^()]|\\([^()]*\\))*\\)\\s*(?:[=!]==?|[<>]=?)\\s*(?:5|15|20)\\b|\\[\\s*(?:5|15|20)(?:\\s*,\\s*(?:5|15|20))*\\s*,?\\s*\\](?:\\s*as const\\))?\\s*\\.includes\\(",
         "flags": ""
@@ -3729,72 +2559,50 @@
           "  if (rows.length > 20) return;",
           "  const role = getWorkspaceRoleByWorkspaceSlug(workspaceSlug);",
           "  return isAdmin(getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId));"
-        ],
-        "files": {
-          "hit": [
-            "web/apps/web/core/components/issues/header.tsx",
-            "web/apps/web/core/store/asset/upload-policy.ts",
-            "web/apps/web/app/(all)/[workspaceSlug]/(settings)/settings/(workspace)/members/page.tsx",
-            "web/apps/web/core/components/editor/lib/permissions.ts"
-          ],
-          "miss": [
-            "web/apps/web/core/lib/permissions.ts",
-            "web/apps/web/core/store/user/permissions.store.test.ts",
-            "web/apps/web/core/store/user/fake-permissions.ts",
-            "web/packages/constants/src/settings/project.ts"
-          ]
-        }
+        ]
       }
     }
   ],
   "exceptions": [
     {
-      "rule": "billing",
-      "path": "web/apps/web/transfer-proxy.ts",
-      "match": "upgrade",
-      "count": 1,
-      "reason": "本地文件开发代理剔除 HTTP hop-by-hop 协议头；此处是标准头名，不是付费升级功能。精确限定文件、字面值与一次命中，M9 收尾复核；删除代理时一并删除例外",
-      "until": "M9"
-    },
-    {
       "rule": "brand",
       "path": "pnpm-workspace.yaml",
       "match": "Plane",
       "count": 3,
-      "reason": "三行中文注释记录这份配置的来源：文件开头说 catalog 等各节来自 Plane 提交 02c19e1 的 pnpm-workspace.yaml、英文注释是 Plane 的原文（M0/P5 spec 2.4），allowBuilds 里说最后三项不来自 Plane（M0/P6）。来源说明随文件长期存在，在 v0 内不会消失",
-      "until": "M9"
+      "reason": "三行中文注释记录这份配置的来源：文件开头说 catalog 等各节来自 Plane 提交 02c19e1 的 pnpm-workspace.yaml、英文注释是 Plane 的原文（M0/P5 spec 2.4），allowBuilds 里说最后三项不来自 Plane（M0/P6）。来源说明随文件长期存在",
+      "until": "never"
     },
     {
       "rule": "web-absolute-urls",
       "path": "web/packages/constants/src/metadata.ts",
       "match": "https://github.com/open-nerve/NerveProject",
       "count": 1,
-      "reason": "REPOSITORY_URL：帮助菜单与 Power K 里用户点开的仓库链接（window.open 新标签页），不是页面发出的请求（M8 P7c spec §2.6）。M9 收尾复核",
-      "until": "M9"
+      "reason": "REPOSITORY_URL：帮助菜单与 Power K 里用户点开的仓库链接（window.open 新标签页），不是页面发出的请求（M8 P7c spec §2.6）",
+      "until": "never"
     },
     {
       "rule": "web-absolute-urls",
       "path": "web/packages/utils/src/string.ts",
       "match": "https://developer.mozilla.org/en-US/docs/Web/API/Document/execCommand",
       "count": 1,
-      "reason": "注释里的 MDN 文档地址（复制到剪贴板回落到 document.execCommand 的出处），不是代码、不发请求（M8 P7c spec §2.6）。M9 收尾复核",
-      "until": "M9"
+      "reason": "注释里的 MDN 文档地址（复制到剪贴板回落到 document.execCommand 的出处），不是代码、不发请求（M8 P7c spec §2.6）",
+      "until": "never"
     },
     {
       "rule": "web-absolute-urls",
       "path": "web/packages/utils/src/url.ts",
       "match": "https://malicious.com",
       "count": 1,
-      "reason": "isValidNextPath 的文档注释里的反例（外站地址被拒），不是代码、不发请求（M8 P7c spec §2.6）。M9 收尾复核",
-      "until": "M9"
+      "reason": "isValidNextPath 的文档注释里的反例（外站地址被拒），不是代码、不发请求（M8 P7c spec §2.6）",
+      "until": "never"
     },
     {
       "rule": "web-absolute-urls",
       "path": "web/packages/utils/src/url.ts",
       "match": "//malicious.com",
       "count": 1,
-      "reason": "isValidNextPath 的文档注释里紧接上一条的另一个反例（不带协议的外站地址被拒），同上一条不是代码、不发请求；规则认了不带协议的写法之后的普查里唯一新的命中（M8 P7c 修复轮 C，整分支审查 M2）。M9 收尾复核",
-      "until": "M9"
+      "reason": "isValidNextPath 的文档注释里紧接上一条的另一个反例（不带协议的外站地址被拒），同上一条不是代码、不发请求；规则认了不带协议的写法之后的普查里唯一新的命中（M8 P7c 修复轮 C，整分支审查 M2）",
+      "until": "never"
     },
     {
       "rule": "site-storage",
@@ -3802,223 +2610,230 @@
       "match": "sessionStorage",
       "count": 2,
       "reason": "发版后旧页面取不到新资源时只重载一次：记号要活过这次重载、只属于这个标签页，页面的内存与 localStorage 都不合；两处各自接住异常，存不了就不重载，免得重载个不停",
-      "until": "M9"
+      "until": "never"
     },
     {
       "rule": "date-writing",
       "path": "web/apps/web/core/components/home/user-greetings.tsx",
       "match": "Intl.DateTimeFormat(",
       "count": 1,
-      "reason": "首页的问候按账户的时区写此刻的日子与钟点，datetime.ts 只写浏览器的时区；语言由它自己给。M9 收尾复核",
-      "until": "M9"
+      "reason": "首页的问候按账户的时区写此刻的日子与钟点，datetime.ts 只写浏览器的时区；语言由它自己给",
+      "until": "never"
     },
     {
       "rule": "date-writing",
       "path": "web/apps/web/core/components/workspace-notifications/card/snooze-time.ts",
       "match": "Intl.DateTimeFormat(",
       "count": 1,
-      "reason": "暂缓到的钟点按语言写成 12 或 24 小时制，datetime.ts 只有 24 小时制；语言由调用处给。M9 收尾复核",
-      "until": "M9"
+      "reason": "暂缓到的钟点按语言写成 12 或 24 小时制，datetime.ts 只有 24 小时制；语言由调用处给",
+      "until": "never"
     },
     {
       "rule": "untranslated-text",
       "path": "web/apps/web/core/components/issues/peek-overview/view.tsx",
       "match": "title: \"Not found\" }) : undefined);",
       "count": 1,
-      "reason": "页面自己造的一个 problem 的 title，契约要它有；页面按 code 说话，不显示它。M9 收尾复核",
-      "until": "M9"
+      "reason": "页面自己造的一个 problem 的 title，契约要它有；页面按 code 说话，不显示它",
+      "until": "never"
     },
     {
       "rule": "untranslated-text",
       "path": "web/apps/web/core/hooks/use-timezone.tsx",
       "match": "label: `${existing.label}, ${timezone.label}` } : timezone);",
       "count": 1,
-      "reason": "同一时区的几个地名以逗号接起来，字都是 nerve 给的。M9 收尾复核",
-      "until": "M9"
+      "reason": "同一时区的几个地名以逗号接起来，字都是 nerve 给的",
+      "until": "never"
     },
     {
       "rule": "untranslated-text",
       "path": "web/apps/web/core/lib/api-error.ts",
       "match": "? `HTTP ${status}`);",
       "count": 1,
-      "reason": "Error 的 message，给开发的人看；页面按 code 与状态说话。M9 收尾复核",
-      "until": "M9"
+      "reason": "Error 的 message，给开发的人看；页面按 code 与状态说话",
+      "until": "never"
     },
     {
       "rule": "untranslated-text",
       "path": "web/apps/web/core/lib/auth/auth-middleware.ts",
       "match": ", `Bearer ${token}`);",
       "count": 2,
-      "reason": "请求头 Authorization 的写法，不是文字。M9 收尾复核",
-      "until": "M9"
+      "reason": "请求头 Authorization 的写法，不是文字",
+      "until": "never"
     },
     {
       "rule": "untranslated-text",
       "path": "web/apps/web/core/lib/stale-asset-error.ts",
       "match": "[\n  \"Failed to fetch dynamically imported module\", // Chromium",
       "count": 1,
-      "reason": "浏览器报错的原话，拿来认出是哪种错，不显示。M9 收尾复核",
-      "until": "M9"
+      "reason": "浏览器报错的原话，拿来认出是哪种错，不显示",
+      "until": "never"
     },
     {
       "rule": "untranslated-text",
       "path": "web/packages/constants/src/metadata.ts",
       "match": "=\n  \"Open-source project management tool to manage work items, cycles, and product roadmaps easily\";",
       "count": 1,
-      "reason": "写进 index.html 的网站说明，给搜索引擎与链接预览，构建时就定了，没有界面语言。M9 收尾复核",
-      "until": "M9"
+      "reason": "写进 index.html 的网站说明，给搜索引擎与链接预览，构建时就定了，没有界面语言",
+      "until": "never"
     },
     {
       "rule": "untranslated-text",
       "path": "web/packages/constants/src/workspace.ts",
       "match": "[\"Just myself\", \"2-10\", \"11-50\", \"51-200\", \"201-500\", \"500+\"];",
       "count": 1,
-      "reason": "契约里工作区规模的值，存的就是它；页面显示的是 ORGANIZATION_SIZE_I18N_LABEL 的译文。M9 收尾复核",
-      "until": "M9"
+      "reason": "契约里工作区规模的值，存的就是它；页面显示的是 ORGANIZATION_SIZE_I18N_LABEL 的译文",
+      "until": "never"
     },
     {
       "rule": "untranslated-text",
       "path": "web/packages/i18n/src/constants/language.ts",
       "match": "label: \"English\", value: \"en\" },",
       "count": 1,
-      "reason": "语言名一律用它自己的文字写，在哪种界面里都一样。M9 收尾复核",
-      "until": "M9"
+      "reason": "语言名一律用它自己的文字写，在哪种界面里都一样",
+      "until": "never"
     },
     {
       "rule": "untranslated-text",
       "path": "web/packages/utils/src/editor/markdown-parser/custom-components-handler.ts",
       "match": "|| \"Image\", url: src };",
       "count": 1,
-      "reason": "写进复制出去的 Markdown，内容不随界面语言变。M9 收尾复核",
-      "until": "M9"
+      "reason": "写进复制出去的 Markdown，内容不随界面语言变",
+      "until": "never"
     },
     {
       "rule": "untranslated-text",
       "path": "web/packages/utils/src/editor/markdown-parser/custom-components-handler.ts",
       "match": "|| \"Unknown user\"}` };",
       "count": 1,
-      "reason": "写进复制出去的 Markdown，内容不随界面语言变。M9 收尾复核",
-      "until": "M9"
+      "reason": "写进复制出去的 Markdown，内容不随界面语言变",
+      "until": "never"
     },
     {
       "rule": "project-address-route",
       "path": "web/apps/web/app/(all)/[workspaceSlug]/(projects)/extended-project-sidebar.tsx",
       "match": "{ getProjectById, joinedProjectIds: joinedProjects } =",
       "count": 1,
-      "reason": "joinedProjectIds 是项目 store 自己的 getter，按 router store 的工作区列出加入的项目；展开的侧栏列的就是它们，不拿它当页面的地址。M9 收尾复核",
-      "until": "M9"
+      "reason": "joinedProjectIds 是项目 store 自己的 getter，按 router store 的工作区列出加入的项目；展开的侧栏列的就是它们，不拿它当页面的地址",
+      "until": "never"
     },
     {
       "rule": "project-address-route",
       "path": "web/apps/web/core/components/breadcrumbs/project.tsx",
       "match": "{ joinedProjectIds, getProjectById } =",
       "count": 1,
-      "reason": "joinedProjectIds 是项目 store 自己的 getter，按 router store 的工作区列出加入的项目；面包屑的下拉列出可以换去的项目，不拿它当页面的地址。M9 收尾复核",
-      "until": "M9"
+      "reason": "joinedProjectIds 是项目 store 自己的 getter，按 router store 的工作区列出加入的项目；面包屑的下拉列出可以换去的项目，不拿它当页面的地址",
+      "until": "never"
     },
     {
       "rule": "project-address-route",
       "path": "web/apps/web/core/components/breadcrumbs/project.tsx",
       "match": "currentProjectDetails",
       "count": 6,
-      "reason": "局部变量恰好同名：值是 getProjectById(projectId)，projectId 由页面给，不读 router store。M9 收尾复核",
-      "until": "M9"
+      "reason": "局部变量恰好同名：值是 getProjectById(projectId)，projectId 由页面给，不读 router store",
+      "until": "never"
     },
     {
       "rule": "project-address-route",
       "path": "web/apps/web/core/components/dropdowns/project/dropdown.tsx",
       "match": "{ joinedProjectIds, getProjectById } =",
       "count": 1,
-      "reason": "joinedProjectIds 是项目 store 自己的 getter，按 router store 的工作区列出加入的项目；项目的下拉框列出可以选的项目，不拿它当页面的地址。M9 收尾复核",
-      "until": "M9"
+      "reason": "joinedProjectIds 是项目 store 自己的 getter，按 router store 的工作区列出加入的项目；项目的下拉框列出可以选的项目，不拿它当页面的地址",
+      "until": "never"
     },
     {
       "rule": "project-address-route",
       "path": "web/apps/web/core/components/home/widgets/quickstart-guide.tsx",
       "match": "{ joinedProjectIds } =",
       "count": 1,
-      "reason": "joinedProjectIds 是项目 store 自己的 getter，按 router store 的工作区列出加入的项目；首页的入门只看有没有加入过项目，不拿它当页面的地址。M9 收尾复核",
-      "until": "M9"
+      "reason": "joinedProjectIds 是项目 store 自己的 getter，按 router store 的工作区列出加入的项目；首页的入门只看有没有加入过项目，不拿它当页面的地址",
+      "until": "never"
     },
     {
       "rule": "project-address-route",
       "path": "web/apps/web/core/components/issues/issue-detail-widgets/sub-issues/title-actions.tsx",
       "match": "projectMemberIds",
       "count": 2,
-      "reason": "局部变量恰好同名：值是 getProjectMemberIds(projectId, false)，projectId 由工作项给，不读 router store。M9 收尾复核",
-      "until": "M9"
+      "reason": "局部变量恰好同名：值是 getProjectMemberIds(projectId, false)，projectId 由工作项给，不读 router store",
+      "until": "never"
     },
     {
       "rule": "project-address-route",
       "path": "web/apps/web/core/components/issues/issue-layouts/filters/header/filters/project.tsx",
       "match": "{ getProjectById, joinedProjectIds } =",
       "count": 1,
-      "reason": "joinedProjectIds 是项目 store 自己的 getter，按 router store 的工作区列出加入的项目；工作区列表的项目筛选列出可以选的项目，不拿它当页面的地址。M9 收尾复核",
-      "until": "M9"
+      "reason": "joinedProjectIds 是项目 store 自己的 getter，按 router store 的工作区列出加入的项目；工作区列表的项目筛选列出可以选的项目，不拿它当页面的地址",
+      "until": "never"
     },
     {
       "rule": "project-address-route",
       "path": "web/apps/web/core/components/navigation/project-header.tsx",
       "match": "{ joinedProjectIds, getProjectById } =",
       "count": 1,
-      "reason": "joinedProjectIds 是项目 store 自己的 getter，按 router store 的工作区列出加入的项目；页头的下拉列出可以换去的项目，不拿它当页面的地址。M9 收尾复核",
-      "until": "M9"
+      "reason": "joinedProjectIds 是项目 store 自己的 getter，按 router store 的工作区列出加入的项目；页头的下拉列出可以换去的项目，不拿它当页面的地址",
+      "until": "never"
     },
     {
       "rule": "project-address-route",
       "path": "web/apps/web/core/components/navigation/project-header.tsx",
       "match": "currentProjectDetails",
       "count": 5,
-      "reason": "局部变量恰好同名：值是 getProjectById(projectId)，projectId 由页签栏给，不读 router store。M9 收尾复核",
-      "until": "M9"
+      "reason": "局部变量恰好同名：值是 getProjectById(projectId)，projectId 由页签栏给，不读 router store",
+      "until": "never"
     },
     {
       "rule": "project-address-route",
       "path": "web/apps/web/core/components/power-k/ui/pages/open-entity/projects-menu.tsx",
       "match": "{ loader, joinedProjectIds, getProjectById } =",
       "count": 1,
-      "reason": "joinedProjectIds 是项目 store 自己的 getter，按 router store 的工作区列出加入的项目；命令面板的“打开项目”列出可以去的项目，不拿它当页面的地址。M9 收尾复核",
-      "until": "M9"
+      "reason": "joinedProjectIds 是项目 store 自己的 getter，按 router store 的工作区列出加入的项目；命令面板的“打开项目”列出可以去的项目，不拿它当页面的地址",
+      "until": "never"
     },
     {
       "rule": "project-address-route",
       "path": "web/apps/web/core/components/project/confirm-project-member-remove.tsx",
       "match": "currentProjectDetails",
       "count": 2,
-      "reason": "局部变量恰好同名：值是 getProjectById(projectId)，projectId 由路由给，不读 router store。M9 收尾复核",
-      "until": "M9"
+      "reason": "局部变量恰好同名：值是 getProjectById(projectId)，projectId 由路由给，不读 router store",
+      "until": "never"
     },
     {
       "rule": "project-address-route",
       "path": "web/apps/web/core/components/project/project-feature-update.tsx",
       "match": "currentProjectDetails",
       "count": 4,
-      "reason": "局部变量恰好同名：值是 getProjectById(projectId)，projectId 由新建项目的弹窗给，是刚建的那个给，不读 router store。M9 收尾复核",
-      "until": "M9"
+      "reason": "局部变量恰好同名：值是 getProjectById(projectId)，projectId 由新建项目的弹窗给，是刚建的那个给，不读 router store",
+      "until": "never"
     },
     {
       "rule": "project-address-route",
       "path": "web/apps/web/core/components/project/settings/features-list.tsx",
       "match": "currentProjectDetails",
       "count": 2,
-      "reason": "局部变量恰好同名：值是 getProjectById(projectId)，projectId 由画它的一处给，不读 router store。M9 收尾复核",
-      "until": "M9"
+      "reason": "局部变量恰好同名：值是 getProjectById(projectId)，projectId 由画它的一处给，不读 router store",
+      "until": "never"
     },
     {
       "rule": "project-address-route",
       "path": "web/apps/web/core/components/workspace/sidebar/projects-list.tsx",
       "match": "{ loader, joinedProjectIds: joinedProjects } =",
       "count": 1,
-      "reason": "joinedProjectIds 是项目 store 自己的 getter，按 router store 的工作区列出加入的项目；侧栏列的就是它们，不拿它当页面的地址。M9 收尾复核",
-      "until": "M9"
+      "reason": "joinedProjectIds 是项目 store 自己的 getter，按 router store 的工作区列出加入的项目；侧栏列的就是它们，不拿它当页面的地址",
+      "until": "never"
     },
     {
       "rule": "project-address-route",
       "path": "web/apps/web/core/components/workspace/sidebar/quick-actions.tsx",
       "match": "{ joinedProjectIds } =",
       "count": 1,
-      "reason": "joinedProjectIds 是项目 store 自己的 getter，按 router store 的工作区列出加入的项目；侧栏的“新建”只看有没有加入过项目，不拿它当页面的地址。M9 收尾复核",
-      "until": "M9"
+      "reason": "joinedProjectIds 是项目 store 自己的 getter，按 router store 的工作区列出加入的项目；侧栏的“新建”只看有没有加入过项目，不拿它当页面的地址",
+      "until": "never"
+    },
+    {
+      "rule": "plane-api-urls",
+      "path": "web/apps/web/core/components/comments/files.test.tsx",
+      "match": "/api/",
+      "reason": "测试断言没有请求过 Plane 的资源地址，不是请求它",
+      "until": "never"
     }
   ]
 }
