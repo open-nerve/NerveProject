@@ -14,6 +14,8 @@ import { cn } from "@nerve/utils";
 import { KeySequenceBadge, ShortcutBadge } from "./command-item-shortcut-badge";
 
 type Props = {
+  /** The command the item runs, by which the selection comes back to it from its page (KeepSelectionAtStart). */
+  command?: string;
   icon?: React.ComponentType<{ className?: string }>;
   iconNode?: React.ReactNode;
   isDisabled?: boolean;
@@ -34,6 +36,7 @@ type Props = {
 
 export function PowerKModalCommandItem(props: Props) {
   const {
+    command,
     icon: Icon,
     iconNode,
     isDisabled,
@@ -49,6 +52,7 @@ export function PowerKModalCommandItem(props: Props) {
   return (
     <Command.Item
       key={keywords?.join("\n")}
+      data-command={command}
       value={value}
       keywords={keywords}
       onSelect={onSelect}

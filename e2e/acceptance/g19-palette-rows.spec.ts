@@ -59,17 +59,12 @@ function rowCount(page: Page): Promise<number> {
 /**
  * Walks the palette's list by the arrows from its first row to its last and back, checking at each row that it alone
  * is selected, shows it and is whole within the list's box; the search keeps the focus throughout. The palette opens
- * with its first row selected; a menu opened from it, with none, until the first arrow selects its first row (cmdk
- * keeps the value of the row chosen, which none of the menu's rows has; Plane's palette the same).
+ * with its first row selected, and so does a menu opened from it.
  */
-async function walkRows(page: Page, opensSelected: boolean): Promise<void> {
+async function walkRows(page: Page): Promise<void> {
   const search = page.getByRole("combobox");
   const count = await rowCount(page);
   expect(count, "rows enough to scroll").toBeGreaterThan(12);
-  if (!opensSelected) {
-    await expect.poll(() => selection(page)).toEqual({ selected: [], highlighted: false, whole: false });
-    await search.press("ArrowDown");
-  }
   const at = async (index: number) => {
     await expect
       .poll(() => selection(page), { message: `the palette's row ${index}` })
@@ -109,12 +104,12 @@ test("G19 (acceptance): the palette's rows on a cycle's page", async ({ api, sig
 
   // The palette's own rows.
   await openCommands(page);
-  await walkRows(page, true);
+  await walkRows(page);
 
   // Its menu of Web's cycles: Sprint and the fourteen drafts.
   await selectCommand(page, /^Open a cycle/);
   await expect(page.getByRole("option", { name: "Draft 01", exact: true })).toBeVisible();
   expect(await rowCount(page)).toBe(15);
-  await walkRows(page, false);
+  await walkRows(page);
   await page.keyboard.press("Escape");
 });
