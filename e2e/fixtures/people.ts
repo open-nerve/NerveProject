@@ -44,20 +44,26 @@ export async function newAccount(
  * One of the world's people: his address, his id, the tokens of the sign-in his first browser takes, and the access
  * token of another sign-in of his, for the API calls of the story, which the browser's refreshes leave alone.
  */
-interface Person {
+export interface Person {
   email: string;
   id: string;
   tokens: AuthTokens;
   token: string;
 }
 
-/** Signs label up for this run of the test, onboarded and named name, and gives the person. */
-export async function person(api: Api, testInfo: TestInfo, label: string, name: string): Promise<Person> {
+/** Signs label up for this run of the test, onboarded, and gives the person, who shows as his address says. */
+export async function person(api: Api, testInfo: TestInfo, label: string): Promise<Person> {
   const email = emailFor(testInfo, label);
   const tokens = await registerOnboarded(api, email);
   const token = (await login(api, email)).access_token;
-  await named(api, token, { display_name: name });
   return { email, id: await accountId(api, token), tokens, token };
+}
+
+/** Signs label up (person) and names him so, capital first: alice shows as Alice. */
+export async function namedPerson(api: Api, testInfo: TestInfo, label: string): Promise<Person> {
+  const one = await person(api, testInfo, label);
+  await named(api, one.token, { display_name: label.charAt(0).toUpperCase() + label.slice(1) });
+  return one;
 }
 
 /**

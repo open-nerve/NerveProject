@@ -22,7 +22,7 @@ import {
   unreadReach,
 } from "../../fixtures/notification-pages";
 import { notificationUpdated, notificationsSent } from "../../fixtures/notifications";
-import { person, seenBy } from "../../fixtures/people";
+import { namedPerson, seenBy } from "../../fixtures/people";
 import { recordApi } from "../../fixtures/requests";
 import { stateIds } from "../../fixtures/states";
 import { expect, test } from "../../fixtures/test";
@@ -180,7 +180,7 @@ test("H7 (page): bob's unread counts follow each of his changes, Refresh and the
   await test.step("gus, a guest of Acme and of Web, who sees every work item there, subscribed to Fix", async () => {
     // Alice's change of it is his one unread, which his notifications page, opened anew, reads once with the
     // page's.
-    const gus = await person(api, testInfo, "gus", "Gus");
+    const gus = await namedPerson(api, testInfo, "gus");
     await inviteAndAccept(api, alice.token, slug, { email: gus.email, token: gus.token }, 5);
     await addProjectMembers(api, alice.token, web.id, [{ member_id: gus.id, role: 5 }]);
     expect((await changeProject(api, alice.token, web.id, { guest_view_all_features: true })).status).toBe(200);

@@ -10,7 +10,7 @@ import { addIssueButton } from "../../fixtures/locators/issue-list";
 import { removeFilterButtons } from "../../fixtures/locators/list-controls";
 import { offered } from "../../fixtures/menus";
 import { APP, FAVORITES, WORKSPACE, valued } from "../../fixtures/mounts";
-import { person } from "../../fixtures/people";
+import { namedPerson } from "../../fixtures/people";
 import { shownItems } from "../../fixtures/planning-list-pages";
 import { answerTo, readsSettled, recordApi, sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
@@ -333,7 +333,7 @@ test("H13 (page): bob's All work items pages past a hundred work items across pr
   api,
   signedInPage,
 }, testInfo) => {
-  const bob = await person(api, testInfo, "bob", "Bob");
+  const bob = await namedPerson(api, testInfo, "bob");
   const slug = slugFor(testInfo);
   await createWorkspace(api, bob.token, { name: "Acme", slug });
   const [web, ops] = await Promise.all([

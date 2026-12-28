@@ -1,6 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { createHash, generateKeyPairSync } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { generateKeyPairSync } from "node:crypto";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { test as base } from "@playwright/test";
@@ -8,6 +8,7 @@ import { test as base } from "@playwright/test";
 import { createApi, type Api } from "./api";
 import { password } from "./auth";
 import { createDatabase, openDatabase, type Database } from "./db";
+import { inOwnWorld, ownDatabaseName } from "./own-world";
 import { nerveFixtureTimeoutMs, runNerve, startNerve, type Nerve } from "./server";
 
 /** One generation of the deployment's nerve serve. */
@@ -46,41 +47,37 @@ export function loggedConfiguration(log: string): Record<string, unknown> {
 export const deploymentTest = base.extend<{ deployment: Deployment }>({
   deployment: [
     // oxlint-disable-next-line no-empty-pattern -- Playwright reads a fixture's dependencies from this pattern
-    async ({}, use, info) => {
-      const hash = createHash("sha256")
-        .update(`${info.testId}:${info.repeatEachIndex}:${info.retry}`)
-        .digest("hex")
-        .slice(0, 12);
-      const name = `e2e_demo_w${info.workerIndex}_r${info.retry}_${hash}`;
-      const url = await createDatabase(name);
-      const db = openDatabase(name);
-      const dir = info.outputPath("deployment");
-      mkdirSync(dir, { recursive: true });
-      const keyFile = path.join(dir, "nerve-jwt.pem");
-      writeFileSync(keyFile, generateKeyPairSync("ed25519").privateKey.export({ type: "pkcs8", format: "pem" }), {
-        mode: 0o600,
-      });
-      const variables = {
-        NERVE_ENV: "prod",
-        NERVE_AUTH__JWT__PRIVATE_KEY_FILE: keyFile,
-        NERVE_FILES__LOCAL__ROOT: path.join(dir, "files"),
-      };
-      const deployed = { deployment: true };
-      const logs: string[] = [];
-      const start = async (address?: string): Promise<Deployed> => {
-        const log = path.join(dir, `nerve-${logs.length}.log`);
-        logs.push(log);
-        const env = address ? { ...variables, NERVE_SERVER__ADDR: address } : variables;
-        const nerve = await startNerve(url, log, env, deployed);
-        return { nerve, api: createApi(nerve.baseURL), log };
-      };
-      const email = `owner-${hash}@example.com`;
-      let current: Deployed | undefined;
-      const errors: unknown[] = [];
-      try {
+    ({}, use, info) =>
+      inOwnWorld(info, async (own) => {
+        const name = ownDatabaseName(info, "demo");
+        const url = await createDatabase(name);
+        own.database(name);
+        const db = openDatabase(name);
+        own.closes(db.close);
+        const dir = info.outputPath("deployment");
+        mkdirSync(dir, { recursive: true });
+        const keyFile = path.join(dir, "nerve-jwt.pem");
+        writeFileSync(keyFile, generateKeyPairSync("ed25519").privateKey.export({ type: "pkcs8", format: "pem" }), {
+          mode: 0o600,
+        });
+        const variables = {
+          NERVE_ENV: "prod",
+          NERVE_AUTH__JWT__PRIVATE_KEY_FILE: keyFile,
+          NERVE_FILES__LOCAL__ROOT: path.join(dir, "files"),
+        };
+        const deployed = { deployment: true };
+        let started = 0;
+        const start = async (address?: string): Promise<Deployed> => {
+          const log = own.log(path.join(dir, `nerve-${started++}.log`));
+          const env = address ? { ...variables, NERVE_SERVER__ADDR: address } : variables;
+          const nerve = await startNerve(url, log, env, deployed);
+          return { nerve, api: createApi(nerve.baseURL), log };
+        };
+        const email = `owner-${name}@example.com`;
         await runNerve(["migrate", "up"], url, "", variables, deployed);
         await runNerve(["users", "create", "--email", email], url, `${password}\n`, variables, deployed);
-        current = await start();
+        let current: Deployed | undefined = await start();
+        own.closes(async () => current?.nerve.stop());
         await use({
           db,
           email,
@@ -98,28 +95,7 @@ export const deploymentTest = base.extend<{ deployment: Deployment }>({
             return current;
           },
         });
-      } catch (error) {
-        errors.push(error);
-      } finally {
-        try {
-          await current?.nerve.stop();
-        } catch (error) {
-          errors.push(error);
-        }
-        for (const log of logs)
-          if (existsSync(log)) await info.attach(path.basename(log), { path: log, contentType: "text/plain" });
-        if (errors.length || info.status !== info.expectedStatus) {
-          const file = info.outputPath("deployment.sql");
-          await db.dump(file).then(
-            () => info.attach("deployment-database", { path: file, contentType: "application/sql" }),
-            (error: unknown) => errors.push(error)
-          );
-        }
-        await db.close();
-      }
-      if (errors.length === 1) throw errors[0];
-      if (errors.length > 1) throw new AggregateError(errors, "deployment fixture and its cleanup failed");
-    },
+      }),
     // Setup migrates an empty database; failure artifacts may need pg_dump before teardown.
     { timeout: nerveFixtureTimeoutMs + 60_000 },
   ],

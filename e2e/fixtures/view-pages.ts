@@ -2,20 +2,13 @@
 import type { components } from "@nerve/api-client";
 import { expect, type Locator, type Page, type TestInfo } from "@playwright/test";
 
-import {
-  addProjectMembers,
-  changeProject,
-  createProject,
-  createWorkspace,
-  inviteAndAccept,
-  slugFor,
-  type Api,
-} from "./api";
+import { acmeWorld } from "./acme-world";
+import { addProjectMembers, changeProject, createProject, type Api } from "./api";
 import { bearer } from "./auth";
 import { demoteToGuest } from "./intake-pages";
 import { addFilterButton, displayButton, removeFilterButtons } from "./locators/list-controls";
 import { PROJECT_VIEWS, valued } from "./mounts";
-import { person } from "./people";
+import { namedPerson } from "./people";
 import { createProjectView } from "./views";
 
 // A project's views pages (M7 P6a spec 2.3–2.7, 2.11), as a person uses them: their addresses and reads, what a story
@@ -32,15 +25,15 @@ type Project = components["schemas"]["Project"];
  * so that a view of his own can be made first. view makes a view of Web as the one given.
  */
 export async function viewWorld(api: Api, testInfo: TestInfo) {
-  const [alice, bob, gus] = await Promise.all([
-    person(api, testInfo, "alice", "Alice"),
-    person(api, testInfo, "bob", "Bob"),
-    person(api, testInfo, "gus", "Gus"),
-  ]);
-  const slug = slugFor(testInfo);
-  await createWorkspace(api, alice.token, { name: "Acme", slug });
-  await inviteAndAccept(api, alice.token, slug, { email: bob.email, token: bob.token }, 15);
-  await inviteAndAccept(api, alice.token, slug, { email: gus.email, token: gus.token }, 15);
+  const world = await acmeWorld(
+    api,
+    testInfo,
+    namedPerson,
+    "alice",
+    { bob: [15, 15], gus: [15, 15] },
+    { settings: { issue_views_view: true } }
+  );
+  const { alice, bob, gus, slug, web } = world;
   const project = async (name: string, identifier: string, on: boolean, members = [bob, gus]) => {
     const made = await createProject(api, alice.token, slug, { name, identifier });
     if (members.length > 0)
@@ -53,13 +46,8 @@ export async function viewWorld(api: Api, testInfo: TestInfo) {
     if (on) await turnViews(api, alice.token, made, true);
     return made;
   };
-  const web = await project("Web", "WEB", true);
   return {
-    alice,
-    bob,
-    gus,
-    slug,
-    web,
+    ...world,
     project,
     view: (who: { token: string }, body: ViewCreate, projectId = web.id) =>
       createProjectView(api, who.token, projectId, body),

@@ -1,26 +1,18 @@
-import { createHash } from "node:crypto";
 import { mkdir, readFile, stat } from "node:fs/promises";
 
-import { expect, test as base, type TestInfo } from "@playwright/test";
+import { expect, test as base } from "@playwright/test";
 
 import { register } from "../../fixtures/auth";
 import { createClockWorld, type ClockWorld } from "../../fixtures/clock";
 import { createDatabase, openDatabase, templateDatabase } from "../../fixtures/db";
+import { ownDatabaseName } from "../../fixtures/own-world";
 import { applicationName, startNerve, type Nerve } from "../../fixtures/server";
 import { clockTest } from "../../fixtures/test";
 
-function databaseName(info: TestInfo, label: string): string {
-  const hash = createHash("sha256")
-    .update(`${info.testId}:${info.repeatEachIndex}:${info.retry}`)
-    .digest("hex")
-    .slice(0, 12);
-  return `e2e_${label}_w${info.workerIndex}_r${info.retry}_${hash}`;
-}
-
 // oxlint-disable-next-line no-empty-pattern -- Playwright supplies testInfo after its fixture arguments
 base("clock world switches processes on its own database and advances business time", async ({}, info) => {
-  const controlName = databaseName(info, "control");
-  const clockName = databaseName(info, "clock");
+  const controlName = ownDatabaseName(info, "control");
+  const clockName = ownDatabaseName(info, "clock");
   await createDatabase(controlName, templateDatabase);
   const control = openDatabase(controlName);
   let controlNerve: Nerve | undefined;
@@ -46,7 +38,7 @@ base("clock world switches processes on its own database and advances business t
     await expect(stat(info.outputPath("control.files"))).rejects.toMatchObject({ code: "ENOENT" });
     expect(world.current.startedAt.getTime()).toBeGreaterThanOrEqual(beforeSpawn.getTime());
     expect(world.current.startedAt.getTime()).toBeLessThanOrEqual(Date.now());
-    const firstEmail = `before-${databaseName(info, "user")}@example.com`;
+    const firstEmail = `before-${ownDatabaseName(info, "user")}@example.com`;
     await register(world.current.api, firstEmail);
     const firstAt = await world.db.query<{ created_at: Date }>("SELECT created_at FROM users WHERE email=$1", [
       firstEmail,
@@ -66,7 +58,7 @@ base("clock world switches processes on its own database and advances business t
     await expect(stat(info.outputPath("clock-1.files"))).rejects.toMatchObject({ code: "ENOENT" });
     expect(second.startedAt.getTime()).toBeGreaterThanOrEqual(beforeAdvance.getTime());
     expect(second.startedAt.getTime()).toBeLessThanOrEqual(Date.now());
-    const secondEmail = `after-${databaseName(info, "user")}@example.com`;
+    const secondEmail = `after-${ownDatabaseName(info, "user")}@example.com`;
     await register(second.api, secondEmail);
     const secondAt = await world.db.query<{ created_at: Date }>("SELECT created_at FROM users WHERE email=$1", [
       secondEmail,
@@ -107,7 +99,7 @@ base("clock world samples startedAt before each process start boundary", async (
   const samples = [new Date("2020-01-01T00:00:00Z"), new Date("2021-01-01T00:00:00Z")];
   let nextSample = 0;
   const world = await createClockWorld({
-    databaseName: databaseName(info, "order"),
+    databaseName: ownDatabaseName(info, "order"),
     now: () => {
       events.push("now");
       return samples[nextSample++]!;
@@ -131,7 +123,7 @@ base("clock world samples startedAt before each process start boundary", async (
 
 // oxlint-disable-next-line no-empty-pattern -- Playwright supplies testInfo after its fixture arguments
 base("failed initial startup dumps its own database and closes its connection", async ({}, info) => {
-  const name = databaseName(info, "startup");
+  const name = ownDatabaseName(info, "startup");
   const logFile = info.outputPath("blocked.log");
   await mkdir(logFile); // openSync cannot use a directory as the child's log
   await expect(createClockWorld({ databaseName: name, logFile: () => logFile })).rejects.toThrow();
@@ -150,14 +142,14 @@ base("failed initial startup dumps its own database and closes its connection", 
 
 // oxlint-disable-next-line no-empty-pattern -- Playwright supplies testInfo after its fixture arguments
 base("invalid clock offset closes the process and assertion pool after advance fails", async ({}, info) => {
-  const name = databaseName(info, "badclock");
+  const name = ownDatabaseName(info, "badclock");
   const world = await createClockWorld({
     databaseName: name,
     logFile: (generation) => info.outputPath(`bad-clock-${generation}.log`),
   });
   const first = world.current.nerve;
   try {
-    const email = `failure-${databaseName(info, "user")}@example.com`;
+    const email = `failure-${ownDatabaseName(info, "user")}@example.com`;
     await register(world.current.api, email);
     await expect(world.advance("invalid-offset")).rejects.toThrow();
     expect(await readFile(`${info.outputPath("bad-clock-1.log")}.sql`, "utf8")).toContain(email);
@@ -189,7 +181,7 @@ base("close during startup waits for the new process and then stops it", async (
   let closeDuringStart: Promise<void> | undefined;
   let late: Nerve | undefined;
   world = await createClockWorld({
-    databaseName: databaseName(info, "closing"),
+    databaseName: ownDatabaseName(info, "closing"),
     logFile: (generation) => {
       if (generation === 1) {
         // This callback runs before startNerve awaits readiness. The microtask
@@ -224,7 +216,7 @@ base("close during startup waits for the new process and then stops it", async (
 // oxlint-disable-next-line no-empty-pattern -- Playwright supplies testInfo after its fixture arguments
 base("concurrent advances leave only the last process running", async ({}, info) => {
   const world = await createClockWorld({
-    databaseName: databaseName(info, "concurrent"),
+    databaseName: ownDatabaseName(info, "concurrent"),
     logFile: (generation) => info.outputPath(`concurrent-${generation}.log`),
   });
   const started: Nerve[] = [];
@@ -249,8 +241,8 @@ base("concurrent advances leave only the last process running", async ({}, info)
 });
 
 clockTest("clock fixture owns its database during use", async ({ clockWorld }, info) => {
-  expect(clockWorld.db.name).toBe(databaseName(info, "clock"));
-  const email = `fixture-${databaseName(info, "user")}@example.com`;
+  expect(clockWorld.db.name).toBe(ownDatabaseName(info, "clock"));
+  const email = `fixture-${ownDatabaseName(info, "user")}@example.com`;
   await register(clockWorld.current.api, email);
   expect(await clockWorld.db.query("SELECT email FROM users WHERE email=$1", [email])).toHaveLength(1);
 });

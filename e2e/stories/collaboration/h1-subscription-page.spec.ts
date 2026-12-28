@@ -16,7 +16,7 @@ import { issueTitle } from "../../fixtures/locators/issue-detail";
 import { issueRow } from "../../fixtures/locators/issue-list";
 import { closePeekButton, peekView } from "../../fixtures/locators/issue-peek";
 import { detailPath, notificationWorld } from "../../fixtures/notification-pages";
-import { person, seenBy } from "../../fixtures/people";
+import { namedPerson, seenBy } from "../../fixtures/people";
 import { openCommands, selectCommand } from "../../fixtures/power-k";
 import { holdAnswer, sentHeld } from "../../fixtures/requests";
 import { stateIds } from "../../fixtures/states";
@@ -153,7 +153,7 @@ test("H1 (page): the peek's header subscribes and unsubscribes, a guest too; an 
   signedInPage,
 }, testInfo) => {
   const { alice, bob, slug, web } = await notificationWorld(api, testInfo);
-  const [gus, olga] = await Promise.all([person(api, testInfo, "gus", "Gus"), person(api, testInfo, "olga", "Olga")]);
+  const [gus, olga] = await Promise.all([namedPerson(api, testInfo, "gus"), namedPerson(api, testInfo, "olga")]);
   await inviteAndAccept(api, alice.token, slug, { email: gus.email, token: gus.token }, 5);
   await inviteAndAccept(api, alice.token, slug, { email: olga.email, token: olga.token }, 15);
   await addProjectMembers(api, alice.token, web.id, [{ member_id: gus.id, role: 5 }]);

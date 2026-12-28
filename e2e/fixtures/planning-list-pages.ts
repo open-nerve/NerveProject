@@ -1,18 +1,16 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { expect, type Browser, type Locator, type Page, type Request, type TestInfo } from "@playwright/test";
 
+import { acmeWorld } from "./acme-world";
 import {
   addProjectMembers,
   changeRole,
-  createProject,
-  createWorkspace,
   inviteAndAccept,
   projectMembershipOf,
   projectMemberWrites,
-  slugFor,
   type Api,
 } from "./api";
-import { accountId, bearer, emailFor, login, type AuthTokens } from "./auth";
+import { bearer, login, type AuthTokens } from "./auth";
 import { consoleProbe, watchPage, type PageWatch } from "./browser";
 import { cyclePath, entriesOf, turnCycles } from "./cycle-pages";
 import { createCycle, cycleCalls, type CycleCreate } from "./cycles";
@@ -20,7 +18,7 @@ import { createIssue, type Issue, type IssueCreate } from "./issues";
 import { expectListPageQuiet } from "./issue-list-page";
 import { modulePath, turnModules } from "./module-pages";
 import { createModule, moduleCalls } from "./modules";
-import { anotherBrowser, registerOnboarded } from "./people";
+import { anotherBrowser, person, type Person } from "./people";
 import { stateIds } from "./states";
 
 // A cycle's or a module's page's work items (M6 P5b spec 2.1, 2.6, 2.10; P6b spec 2.2, 2.7, 2.10), as a person uses
@@ -28,19 +26,6 @@ import { stateIds } from "./states";
 // shows, a row's menu, the counts the page gives, and the reads a row's dialog makes. The two domains' pages lay out
 // their work items alike, so one helper finds them on either. The stories build their world through the API and read
 // nerve's own answers.
-
-/** One of the world's people: his address, his id, and the tokens of his sign-in, which his browser takes. */
-interface Person {
-  email: string;
-  id: string;
-  tokens: AuthTokens;
-}
-
-async function person(api: Api, testInfo: TestInfo, label: string): Promise<Person> {
-  const email = emailFor(testInfo, label);
-  const tokens = await registerOnboarded(api, email);
-  return { email, id: await accountId(api, tokens.access_token), tokens };
-}
 
 /**
  * Acme's world of a list page's stories, before its domain is turned on: the admin's workspace Acme and its project
@@ -51,21 +36,17 @@ async function person(api: Api, testInfo: TestInfo, label: string): Promise<Pers
  * the promotion keeps (a workspace's admin joins a project as its admin alone).
  */
 async function listPageWorld(api: Api, testInfo: TestInfo) {
-  const [admin, mem] = [await person(api, testInfo, "admin"), await person(api, testInfo, "mem")];
-  const slug = slugFor(testInfo);
-  const token = admin.tokens.access_token;
-  await createWorkspace(api, token, { name: "Acme", slug });
-  await inviteAndAccept(api, token, slug, { email: mem.email, token: mem.tokens.access_token }, 15);
-  const web = await createProject(api, token, slug, { name: "Web", identifier: "WEB" });
-  await addProjectMembers(api, token, web.id, [{ member_id: mem.id, role: 15 }]);
+  const world = await acmeWorld(api, testInfo, person, "admin", { mem: [15, 15] });
+  const { admin, slug, web } = world;
+  const { token } = admin;
   const states = await stateIds(api, token, web.id);
   const item = (name: string, body: Partial<IssueCreate> = {}): Promise<Issue> =>
     createIssue(api, token, web.id, { name, ...body });
   const guest = async (label: string, made: IssueCreate, workspaceAdmin: boolean) => {
     const one = await person(api, testInfo, label);
-    await inviteAndAccept(api, token, slug, { email: one.email, token: one.tokens.access_token }, 15);
+    await inviteAndAccept(api, token, slug, one, 15);
     await addProjectMembers(api, token, web.id, [{ member_id: one.id, role: 15 }]);
-    await createIssue(api, one.tokens.access_token, web.id, made);
+    await createIssue(api, one.token, web.id, made);
     const membership = await projectMembershipOf(api, token, web.id, one.id);
     expect(await projectMemberWrites(api, web.id).change(token, membership, 5), `${label}, Web's guest`).toEqual({
       status: 200,
@@ -74,10 +55,7 @@ async function listPageWorld(api: Api, testInfo: TestInfo) {
     return one;
   };
   return {
-    admin,
-    mem,
-    slug,
-    web,
+    ...world,
     token,
     states,
     item,

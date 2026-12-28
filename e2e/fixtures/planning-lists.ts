@@ -1,15 +1,7 @@
 import { expect, type TestInfo } from "@playwright/test";
 
-import {
-  addProjectMembers,
-  changeProject,
-  createLabel,
-  createProject,
-  createWorkspace,
-  inviteAndAccept,
-  slugFor,
-  type Api,
-} from "./api";
+import { acmeWorld } from "./acme-world";
+import { addProjectMembers, changeProject, createLabel, createProject, type Api } from "./api";
 import { expectIssuePage } from "./assert/issue";
 import { login } from "./auth";
 import { createCycle, cycleCalls } from "./cycles";
@@ -99,19 +91,11 @@ export function memberships(db: Database, projectId: string) {
  * - Deploy, Ops', in Gamma and Delta.
  */
 export async function g15World(api: Api, testInfo: TestInfo) {
-  const admin = await newAccount(api, testInfo, "admin");
-  const mem = await newAccount(api, testInfo, "mem");
-  const gil = await newAccount(api, testInfo, "gil");
-  const slug = slugFor(testInfo);
-  await createWorkspace(api, admin.token, { name: "Acme", slug });
-  await inviteAndAccept(api, admin.token, slug, mem, 15);
-  await inviteAndAccept(api, admin.token, slug, gil, 15);
-  const web = await createProject(api, admin.token, slug, { name: "Web", identifier: "WEB" });
+  const { admin, mem, gil, slug, web } = await acmeWorld(api, testInfo, newAccount, "admin", {
+    mem: [15, 15],
+    gil: [15, 15],
+  });
   const ops = await createProject(api, admin.token, slug, { name: "Ops", identifier: "OPS" });
-  await addProjectMembers(api, admin.token, web.id, [
-    { member_id: mem.id, role: 15 },
-    { member_id: gil.id, role: 15 },
-  ]);
   await addProjectMembers(api, admin.token, ops.id, [{ member_id: mem.id, role: 15 }]);
   expect(
     [

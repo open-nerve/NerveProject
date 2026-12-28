@@ -1,18 +1,8 @@
 import type { components } from "@nerve/api-client";
 import { expect, type TestInfo } from "@playwright/test";
 
-import {
-  addProjectMembers,
-  answer,
-  changeProject,
-  changeRole,
-  createLabel,
-  createProject,
-  createWorkspace,
-  inviteAndAccept,
-  slugFor,
-  type Api,
-} from "./api";
+import { acmeWorld } from "./acme-world";
+import { answer, changeRole, createLabel, type Api } from "./api";
 import { bearer, login } from "./auth";
 import type { Cycle } from "./cycles";
 import { newAccount } from "./people";
@@ -207,23 +197,15 @@ export async function endCycle(api: Api, token: string, id: string, start: strin
 export async function progressWorld(api: Api, testInfo: TestInfo) {
   const zone = noonZone();
   const today = todayIn(zone);
-  const [admin, mem, walt] = [
-    await newAccount(api, testInfo, "admin"),
-    await newAccount(api, testInfo, "mem"),
-    await newAccount(api, testInfo, "walt"),
-  ];
-  const slug = slugFor(testInfo);
-  await createWorkspace(api, admin.token, { name: "Acme", slug });
-  await inviteAndAccept(api, admin.token, slug, mem, 15);
-  await inviteAndAccept(api, admin.token, slug, walt, 15);
-  const web = await createProject(api, admin.token, slug, { name: "Web", identifier: "WEB", timezone: zone });
-  await addProjectMembers(api, admin.token, web.id, [
-    { member_id: mem.id, role: 15 },
-    { member_id: walt.id, role: 5 },
-  ]);
+  const { admin, mem, walt, slug, web } = await acmeWorld(
+    api,
+    testInfo,
+    newAccount,
+    "admin",
+    { mem: [15, 15], walt: [15, 5] },
+    { web: { timezone: zone }, settings: { cycle_view: true, module_view: true } }
+  );
   await changeRole(api, admin.token, slug, walt.id, 20);
-  const on = await changeProject(api, admin.token, web.id, { cycle_view: true, module_view: true });
-  expect(on.status, `the admin turns Web's cycles and modules on: ${JSON.stringify(on)}`).toBe(200);
   const ids = await stateIds(api, admin.token, web.id);
   const state = (name: string) => {
     const id = ids[name];

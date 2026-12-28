@@ -1,12 +1,11 @@
+import { acmeWorld } from "../../fixtures/acme-world";
 import { expectArrival } from "../../fixtures/addresses";
 import { c12Evidence } from "../../fixtures/c12-evidence";
 import type { Page, TestInfo } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
 import {
-  addProjectMembers,
   archiveProject,
-  createProject,
   createWorkspace,
   inviteAndAccept,
   projectMemberWrites,
@@ -43,20 +42,15 @@ import { expect, test } from "../../fixtures/test";
 
 // I14 uses only HTTP for its preconditions. Database reads check exact publication audit stamps.
 async function draftWorld(api: Api, testInfo: TestInfo) {
-  const admin = await newAccount(api, testInfo, "admin");
-  const member = await newAccount(api, testInfo, "member");
-  const other = await newAccount(api, testInfo, "other");
-  const guest = await newAccount(api, testInfo, "guest");
-  const slug = slugFor(testInfo);
-  await createWorkspace(api, admin.token, { name: "Acme", slug });
-  await Promise.all([member, other, guest].map((who) => inviteAndAccept(api, admin.token, slug, who, 15)));
-  const project = await createProject(api, admin.token, slug, { name: "Web", identifier: "WEB", network: 0 });
-  await addProjectMembers(api, admin.token, project.id, [
-    { member_id: member.id, role: 15 },
-    { member_id: other.id, role: 15 },
-    { member_id: guest.id, role: 5 },
-  ]);
-  return { admin, member, other, guest, slug, project };
+  const { web: project, ...world } = await acmeWorld(
+    api,
+    testInfo,
+    newAccount,
+    "admin",
+    { member: [15, 15], other: [15, 15], guest: [15, 5] },
+    { web: { network: 0 } }
+  );
+  return { ...world, project };
 }
 
 // A member saves missing-name input, receives create's 400 on publish, replaces the payload and publishes its

@@ -2,6 +2,7 @@
 import type { components } from "@nerve/api-client";
 import { expect, type Locator, type Page, type TestInfo } from "@playwright/test";
 
+import { acmeWorld } from "./acme-world";
 import {
   addProjectMembers,
   archiveProject,
@@ -9,9 +10,6 @@ import {
   changeRole,
   createLabel,
   createProject,
-  createWorkspace,
-  inviteAndAccept,
-  slugFor,
   type Api,
 } from "./api";
 import { focusedName } from "./intake-focus";
@@ -19,7 +17,7 @@ import { demoteToGuest } from "./intake-pages";
 import { createIssue, issueSubscribed } from "./issues";
 import { addFilterButton, displayButton, removeFilterButtons } from "./locators/list-controls";
 import { WORKSPACE_LABELS, WORKSPACE_VIEWS, valued } from "./mounts";
-import { person } from "./people";
+import { namedPerson } from "./people";
 import { pageMain, rowButton } from "./view-pages";
 import { createWorkspaceView, viewDefaults } from "./views";
 
@@ -39,33 +37,23 @@ type ViewCreate = components["schemas"]["ViewCreate"];
  * Deploy, Note and Typo, gus's Deploy and Note.
  */
 export async function workspaceViewWorld(api: Api, testInfo: TestInfo) {
-  const [alice, bob, gus] = await Promise.all([
-    person(api, testInfo, "alice", "Alice"),
-    person(api, testInfo, "bob", "Bob"),
-    person(api, testInfo, "gus", "Gus"),
-  ]);
-  const slug = slugFor(testInfo);
-  const acme = await createWorkspace(api, alice.token, { name: "Acme", slug });
-  await inviteAndAccept(api, alice.token, slug, { email: bob.email, token: bob.token }, 15);
-  await inviteAndAccept(api, alice.token, slug, { email: gus.email, token: gus.token }, 15);
-  const [web, ops, lab, shelf] = await Promise.all(
+  const world = await acmeWorld(api, testInfo, namedPerson, "alice", { bob: [15, 15], gus: [15, 15] });
+  const { alice, bob, gus, slug, web } = world;
+  const [ops, lab, shelf] = await Promise.all(
     (
       [
-        ["Web", "WEB"],
         ["Ops", "OPS"],
         ["Lab", "LAB"],
         ["Shelf", "SHF"],
       ] as const
     ).map(([name, identifier]) => createProject(api, alice.token, slug, { name, identifier }))
   );
-  if (!web || !ops || !lab || !shelf) throw new Error("missing projects");
-  const bobAndGus = [
-    { member_id: bob.id, role: 15 as const },
-    { member_id: gus.id, role: 15 as const },
-  ];
+  if (!ops || !lab || !shelf) throw new Error("missing projects");
   await Promise.all([
-    addProjectMembers(api, alice.token, web.id, bobAndGus),
-    addProjectMembers(api, alice.token, ops.id, bobAndGus),
+    addProjectMembers(api, alice.token, ops.id, [
+      { member_id: bob.id, role: 15 },
+      { member_id: gus.id, role: 15 },
+    ]),
     addProjectMembers(api, alice.token, shelf.id, [{ member_id: bob.id, role: 15 }]),
     changeProject(api, alice.token, ops.id, { guest_view_all_features: true }),
   ]);
@@ -94,7 +82,7 @@ export async function workspaceViewWorld(api: Api, testInfo: TestInfo) {
   await Promise.all([demoteToGuest(api, alice.token, web, gus.id), demoteToGuest(api, alice.token, ops, gus.id)]);
   await changeRole(api, alice.token, slug, gus.id, 5);
   await archiveProject(api, alice.token, shelf.id);
-  return { alice, bob, gus, slug, acme, web, ops, lab, bug, infra, crash, typo, note, deploy };
+  return { ...world, ops, lab, bug, infra, crash, typo, note, deploy };
 }
 
 /**
@@ -104,28 +92,14 @@ export async function workspaceViewWorld(api: Api, testInfo: TestInfo) {
  * as the web app makes one (workspaceViewContent) unless body says otherwise.
  */
 export async function workspaceViewsWorld(api: Api, testInfo: TestInfo) {
-  const [alice, bob, gus] = await Promise.all([
-    person(api, testInfo, "alice", "Alice"),
-    person(api, testInfo, "bob", "Bob"),
-    person(api, testInfo, "gus", "Gus"),
-  ]);
-  const slug = slugFor(testInfo);
-  const acme = await createWorkspace(api, alice.token, { name: "Acme", slug });
-  await inviteAndAccept(api, alice.token, slug, { email: bob.email, token: bob.token }, 15);
-  await inviteAndAccept(api, alice.token, slug, { email: gus.email, token: gus.token }, 5);
-  const web = await createProject(api, alice.token, slug, { name: "Web", identifier: "WEB" });
-  await addProjectMembers(api, alice.token, web.id, [{ member_id: bob.id, role: 15 }]);
+  const world = await acmeWorld(api, testInfo, namedPerson, "alice", { bob: [15, 15], gus: [5] });
+  const { alice, slug, web } = world;
   await Promise.all([
     createIssue(api, alice.token, web.id, { name: "Crash", priority: "urgent" }),
     createIssue(api, alice.token, web.id, { name: "Typo", priority: "low" }),
   ]);
   return {
-    alice,
-    bob,
-    gus,
-    slug,
-    acme,
-    web,
+    ...world,
     view: (who: { token: string }, body: ViewCreate, of = slug) =>
       createWorkspaceView(api, who.token, of, { ...workspaceViewContent, ...body }),
   };

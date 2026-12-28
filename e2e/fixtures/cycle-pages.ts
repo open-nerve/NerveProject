@@ -1,38 +1,14 @@
 import { expect, type Locator, type Page, type TestInfo } from "@playwright/test";
 
+import { acmeWorld } from "./acme-world";
 import { expectArrival } from "./addresses";
-import {
-  addProjectMembers,
-  changeProject,
-  changeRole,
-  createProject,
-  createWorkspace,
-  inviteAndAccept,
-  slugFor,
-  type Api,
-  type Project,
-} from "./api";
-import { accountId, emailFor, type AuthTokens } from "./auth";
-import { registerOnboarded } from "./people";
+import { changeProject, changeRole, type Api, type Project } from "./api";
+import { person } from "./people";
 
 // A project's cycle pages (M6 P5a spec 2.5, 2.6, 2.9), as a person uses them: their addresses, what a story finds on
 // them by role and name, a cycle's calendar, and the world of their stories; the module pages' stories find their
 // menus and calendars by these too (module-pages.ts). A page story and the API story of its number assert the same rows
 // of the database (assert/planning.ts).
-
-/** One of the world's people: his address, his id, and the tokens of his sign-in, which his first browser takes. */
-interface Person {
-  email: string;
-  id: string;
-  tokens: AuthTokens;
-}
-
-/** Signs label up for this run of the test, onboarded, and gives the person. */
-async function person(api: Api, testInfo: TestInfo, label: string): Promise<Person> {
-  const email = emailFor(testInfo, label);
-  const tokens = await registerOnboarded(api, email);
-  return { email, id: await accountId(api, tokens.access_token), tokens };
-}
 
 /**
  * Acme's world of the cycle pages' stories: the admin's workspace Acme and its project Web; mem and nia, members of
@@ -41,34 +17,16 @@ async function person(api: Api, testInfo: TestInfo, label: string): Promise<Pers
  * spec R8). Web's cycles are on unless cyclesOn is false: a new project's are off.
  */
 export async function cyclePagesWorld(api: Api, testInfo: TestInfo, cyclesOn = true) {
-  const [admin, mem, nia, gus, wanda] = await Promise.all(
-    ["admin", "mem", "nia", "gus", "wanda"].map((label) => person(api, testInfo, label))
-  );
-  if (!admin || !mem || !nia || !gus || !wanda) throw new Error("the world's people were not registered");
-  const slug = slugFor(testInfo);
-  const token = admin.tokens.access_token;
-  await createWorkspace(api, token, { name: "Acme", slug });
-  await (
-    [
-      [mem, 15],
-      [nia, 15],
-      [gus, 5],
-      [wanda, 15],
-    ] as const
-  ).reduce(async (previous, [one, role]) => {
-    await previous;
-    await inviteAndAccept(api, token, slug, { email: one.email, token: one.tokens.access_token }, role);
-  }, Promise.resolve());
-  const web = await createProject(api, token, slug, { name: "Web", identifier: "WEB" });
-  await addProjectMembers(api, token, web.id, [
-    { member_id: mem.id, role: 15 },
-    { member_id: nia.id, role: 15 },
-    { member_id: gus.id, role: 5 },
-    { member_id: wanda.id, role: 5 },
-  ]);
-  await changeRole(api, token, slug, wanda.id, 20);
-  if (cyclesOn) await turnCycles(api, token, web, true);
-  return { admin, mem, nia, gus, wanda, slug, web, token };
+  const world = await acmeWorld(api, testInfo, person, "admin", {
+    mem: [15, 15],
+    nia: [15, 15],
+    gus: [5, 5],
+    wanda: [15, 5],
+  });
+  const { token } = world.admin;
+  await changeRole(api, token, world.slug, world.wanda.id, 20);
+  if (cyclesOn) await turnCycles(api, token, world.web, true);
+  return { ...world, token };
 }
 
 /** Turns the cycles of project on or off, as its admin of token. */

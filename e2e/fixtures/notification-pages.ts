@@ -1,8 +1,9 @@
 import { expect, type Locator, type Page, type TestInfo } from "@playwright/test";
 
-import { addProjectMembers, createProject, createWorkspace, inviteAndAccept, slugFor, type Api } from "./api";
+import { acmeWorld } from "./acme-world";
+import type { Api } from "./api";
 import { unreadNotifications } from "./notifications";
-import { person } from "./people";
+import { namedPerson } from "./people";
 
 // The notifications page and the subscription's places (M7 P4 spec 2.6, 2.11), as a person uses them: their
 // addresses, what a story finds on them, and the world of their stories.
@@ -12,22 +13,8 @@ import { person } from "./people";
  * leaves it no longer sees it, and nerve answers what he asks of it as not found), of which bob and walt are members
  * too; each named, alice "Alice", bob "Bob", walt "Walt".
  */
-export async function notificationWorld(api: Api, testInfo: TestInfo) {
-  const [alice, bob, walt] = await Promise.all([
-    person(api, testInfo, "alice", "Alice"),
-    person(api, testInfo, "bob", "Bob"),
-    person(api, testInfo, "walt", "Walt"),
-  ]);
-  const slug = slugFor(testInfo);
-  await createWorkspace(api, alice.token, { name: "Acme", slug });
-  await inviteAndAccept(api, alice.token, slug, { email: bob.email, token: bob.token }, 15);
-  await inviteAndAccept(api, alice.token, slug, { email: walt.email, token: walt.token }, 15);
-  const web = await createProject(api, alice.token, slug, { name: "Web", identifier: "WEB", network: 0 });
-  await addProjectMembers(api, alice.token, web.id, [
-    { member_id: bob.id, role: 15 },
-    { member_id: walt.id, role: 15 },
-  ]);
-  return { alice, bob, walt, slug, web };
+export function notificationWorld(api: Api, testInfo: TestInfo) {
+  return acmeWorld(api, testInfo, namedPerson, "alice", { bob: [15, 15], walt: [15, 15] }, { web: { network: 0 } });
 }
 
 /** The address of the notifications page of the workspace of slug. */

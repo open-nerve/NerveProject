@@ -1,24 +1,14 @@
 import { expect, type Locator, type Page, type TestInfo } from "@playwright/test";
 
-import {
-  addProjectMembers,
-  changeProject,
-  createProject,
-  createWorkspace,
-  inviteAndAccept,
-  projectMembershipOf,
-  projectMemberWrites,
-  slugFor,
-  type Api,
-  type Project,
-} from "./api";
+import { acmeWorld } from "./acme-world";
+import { projectMembershipOf, projectMemberWrites, type Api, type Project } from "./api";
 import { submitIntakeIssue } from "./intake";
 import type { Issue } from "./issues";
 import { descriptionOf, newCommentEditor } from "./locators/issue-detail";
 import { dialogDescription } from "./locators/issue-dialog";
 import { mainSidebar } from "./locators/workspace-menu";
 import { expectPopupBesideButton } from "./menus";
-import { person } from "./people";
+import { namedPerson } from "./people";
 
 // A project's intake page (M7 P5a spec 2.5–2.8, 2.12), as a person uses it: its address and its list's reads, what a
 // story finds on it by role and name, and the world of its stories. Their database reads are assert/intake.ts's.
@@ -29,27 +19,15 @@ import { person } from "./people";
  * member of it until a story makes him a guest (demoteToGuest), once he has submitted. Each is a member of Acme as he
  * is of Web, and named: alice "Alice", bob "Bob", gus "Gus", odo "Odo".
  */
-export async function intakeWorld(api: Api, testInfo: TestInfo) {
-  const [alice, bob, gus, odo] = await Promise.all([
-    person(api, testInfo, "alice", "Alice"),
-    person(api, testInfo, "bob", "Bob"),
-    person(api, testInfo, "gus", "Gus"),
-    person(api, testInfo, "odo", "Odo"),
-  ]);
-  const slug = slugFor(testInfo);
-  await createWorkspace(api, alice.token, { name: "Acme", slug });
-  await inviteAndAccept(api, alice.token, slug, { email: bob.email, token: bob.token }, 15);
-  await inviteAndAccept(api, alice.token, slug, { email: gus.email, token: gus.token }, 5);
-  await inviteAndAccept(api, alice.token, slug, { email: odo.email, token: odo.token }, 15);
-  const web = await createProject(api, alice.token, slug, { name: "Web", identifier: "WEB" });
-  await addProjectMembers(api, alice.token, web.id, [
-    { member_id: bob.id, role: 15 },
-    { member_id: gus.id, role: 5 },
-    { member_id: odo.id, role: 15 },
-  ]);
-  const turned = await changeProject(api, alice.token, web.id, { intake_view: true });
-  expect(turned.status, `Web's intake turned on: ${JSON.stringify(turned)}`).toBe(200);
-  return { alice, bob, gus, odo, slug, web };
+export function intakeWorld(api: Api, testInfo: TestInfo) {
+  return acmeWorld(
+    api,
+    testInfo,
+    namedPerson,
+    "alice",
+    { bob: [15, 15], gus: [5, 5], odo: [15, 15] },
+    { settings: { intake_view: true } }
+  );
 }
 
 /** Makes the account of memberId a guest of project, as its admin of token. */
