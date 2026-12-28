@@ -6,8 +6,9 @@
 /**
  * Keeps the focus within dialog, an open dialog that its title names, until the returned function stops it (M3
  * closeout, C11-3). A control inside the dialog that loses the focus to nothing, so that the document's body has it,
- * gives it to the dialog: a button disabled while its dialog's request is out does (Chromium and Firefox blur it, WebKit
- * too when it was pressed from the keyboard), and a screen reader would be left on the page otherwise. Once that
+ * gives it to the dialog: a control natively disabled while its dialog's request is out does (Chromium and Firefox blur
+ * it, WebKit too when it was pressed from the keyboard; not propel's buttons, whose loading keeps the focus), and a
+ * screen reader would be left on the page otherwise. Once that
  * control is enabled again while the dialog still has the focus, the focus goes back to it; a control the page focuses
  * meanwhile, a refused field say, keeps it. The window's losing the focus (the user switching to another application)
  * leaves the document's active element where it was, and is no such loss.

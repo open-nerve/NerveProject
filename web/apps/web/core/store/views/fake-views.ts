@@ -82,9 +82,10 @@ export const loadViews = (nerve: FakeNerve, store: ViewStore, project: Project, 
 
 /**
  * The caller of role in acme (M7/P6b spec 2.7), who is a member of none of its projects: his permissions, and a views'
- * store over a fake nerve of its own that holds acme's own views as nerve listed them (held), each shown by his role in
- * acme (workspaceViewsOn). Nerve answers the lists in fake time: the test runs under vitest's fake timers. Its
- * favorites store, over the same nerve, which has read nothing, is the one the views follow (M7/P7 spec 2.7).
+ * store over a fake nerve of its own that has read acme's own views, held, each shown by his role in acme
+ * (workspaceViewsOn); the requests so far are forgotten. Nerve answers the lists in fake time: the test runs under
+ * vitest's fake timers. Its favorites store, over the same nerve, which has read nothing, is the one the views follow
+ * (M7/P7 spec 2.7).
  */
 export async function workspaceViewsTab(role: WorkspaceRole, held: View[]) {
   const acme = workspaceOf("acme", { role });
@@ -94,6 +95,8 @@ export async function workspaceViewsTab(role: WorkspaceRole, held: View[]) {
     { projectRoot: { project: projects }, workspaceRoot, favorites } as unknown as RootStore,
     nerve.client()
   );
-  views.lists.receive(acme.id, held, (_held, answer) => answer);
+  const read = () => views.fetchWorkspaceViews(acme);
+  await answered(nerve, read, ["GET", `/api/v0/workspaces/${acme.slug}/views`], { data: held }, "the views");
+  nerve.calls.length = 0;
   return { acme, nerve, permissions, views, favorites };
 }

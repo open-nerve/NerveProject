@@ -10,7 +10,7 @@ import { Link } from "react-router";
 // icons
 import { ChevronDownOutline, LogOutOutline, PlusCircleOutline } from "@makeplane/propel/icons";
 // ui
-// oxlint-disable-next-line no-restricted-imports -- the workspaces' menu: entries with links inside them
+// oxlint-disable-next-line no-restricted-imports -- the workspaces' menu: entries with items side by side
 import { Menu, Transition } from "@headlessui/react";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
@@ -61,7 +61,7 @@ export const WorkspaceMenuRoot = observer(function WorkspaceMenuRoot() {
         as="div"
         className="relative flex h-full w-fit max-w-48 flex-grow justify-stretch truncate text-left whitespace-nowrap"
       >
-        {({ open, close }: { open: boolean; close: () => void }) => {
+        {({ open }: { open: boolean }) => {
           return (
             <>
               {/* as the keyboard focuses it (Headless UI's data-focus), the ring @nerve/ui's selects show on their button,
@@ -119,7 +119,6 @@ export const WorkspaceMenuRoot = observer(function WorkspaceMenuRoot() {
                               activeWorkspace={activeWorkspace}
                               handleItemClick={closeNarrowSidebar}
                               handleWorkspaceNavigation={handleWorkspaceNavigation}
-                              handleClose={close}
                             />
                           ))}
                         </div>
@@ -135,15 +134,14 @@ export const WorkspaceMenuRoot = observer(function WorkspaceMenuRoot() {
                     {/* each item shows as the menu marks it, by the arrows as by the pointer (Headless UI's data-focus) */}
                     <div className="flex w-full flex-col items-start justify-start gap-2 px-4 py-2 text-13">
                       {!isWorkspaceCreationDisabled && (
-                        <Link to="/create-workspace" className="w-full">
-                          <Menu.Item
-                            as="div"
-                            className="flex items-center gap-2 rounded-sm px-2 py-1 text-13 font-medium text-secondary data-focus:bg-layer-transparent-hover"
-                          >
-                            <PlusCircleOutline className="size-4 flex-shrink-0" />
-                            {t("create_workspace")}
-                          </Menu.Item>
-                        </Link>
+                        <Menu.Item
+                          as={Link}
+                          to="/create-workspace"
+                          className="flex w-full items-center gap-2 rounded-sm px-2 py-1 text-13 font-medium text-secondary data-focus:bg-layer-transparent-hover"
+                        >
+                          <PlusCircleOutline className="size-4 flex-shrink-0" />
+                          {t("create_workspace")}
+                        </Menu.Item>
                       )}
                       {/* every member may leave the workspace he is in; nerve refuses its only admin (workspace.sole_admin)
                           and the only admin of one of its projects that has other members (project.sole_admin), M3

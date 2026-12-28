@@ -754,18 +754,24 @@ type IssueListTotal struct {
 	Total int64  `json:"total"`
 }
 
-// IssuePage Work items as the lists answer them. One flat page has total, data and next_cursor; that of one group or lane (group_key), whose total is of that group or lane, also list_total. With group_by there are total and groups instead; with sub_group_by too, also subgroup_totals, each lane's total over all the groups. A property the answer does not have is left out.
+// IssuePage Work items as the lists answer them. One flat page has total, data and next_cursor; that of one group (group_key), whose total is of that group, also list_total; that of one lane of a group (sub_group_key), whose total is of that lane there, also list_total, group_total and subgroup_total. With group_by there are total and groups instead; with sub_group_by too, also subgroup_totals, each lane's total over all the groups. A property the answer does not have is left out.
 type IssuePage struct {
-	Data   *[]Issue          `json:"data,omitempty"`
-	Groups *[]IssueListGroup `json:"groups,omitempty"`
+	Data *[]Issue `json:"data,omitempty"`
+
+	// GroupTotal How many work items the page's group has, each counted once however many of its lanes it is in.
+	GroupTotal *int64            `json:"group_total,omitempty"`
+	Groups     *[]IssueListGroup `json:"groups,omitempty"`
 
 	// ListTotal How many work items the whole list has, each counted once however many groups it is in.
 	ListTotal *int64 `json:"list_total,omitempty"`
 
 	// NextCursor The cursor of the next page; null on the last page.
-	NextCursor     nullable.Nullable[externalRef0.NextCursor] `json:"next_cursor,omitempty"`
-	SubgroupTotals *[]IssueListTotal                          `json:"subgroup_totals,omitempty"`
-	Total          int64                                      `json:"total"`
+	NextCursor nullable.Nullable[externalRef0.NextCursor] `json:"next_cursor,omitempty"`
+
+	// SubgroupTotal How many work items the page's lane has over all the groups, each counted once however many of them it is in.
+	SubgroupTotal  *int64            `json:"subgroup_total,omitempty"`
+	SubgroupTotals *[]IssueListTotal `json:"subgroup_totals,omitempty"`
+	Total          int64             `json:"total"`
 }
 
 // IssueReaction defines model for IssueReaction.

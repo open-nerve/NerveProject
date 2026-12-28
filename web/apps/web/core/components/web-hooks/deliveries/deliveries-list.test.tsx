@@ -73,6 +73,7 @@ const deliveryOf = (n: number, fields: Partial<WebhookDelivery> = {}): WebhookDe
   request_truncated: false,
   response_status: 200,
   error_kind: null,
+  given_up_after: null,
   response_body: "ok",
   duration_ms: 10 + n,
   created_at: `2026-11-30T10:0${n}:00Z`,
@@ -228,7 +229,7 @@ it("opens a row by its button to the request and the answer: URL, five headers, 
   expect([toggle!.type, toggle!.getAttribute("aria-expanded"), region().hidden]).toEqual(["button", "false", true]);
   await press(toggle);
   expect([toggle!.getAttribute("aria-expanded"), region().hidden]).toEqual(["true", false]);
-  const headers = deliveryOf(1).request_headers;
+  const headers = deliveryOf(1).request_headers!;
   for (const text of [hook.url, ...Object.entries(headers).flat(), body, `${D}.truncated`, "<i>fine</i>"])
     expect(region().textContent).toContain(text);
   expect(region().querySelector("b, i")).toBeNull();
@@ -248,6 +249,27 @@ it.each([
   expect(rows()[0]?.[3]).toBe(text);
   await press(toggles()[0]);
   expect(host.textContent).toContain(`${D}.no_response`);
+});
+
+it("says that nerve gave a delivery up, after how many tries, for good; opened, why, and no request that was not sent", async () => {
+  const given = deliveryOf(3, {
+    request_headers: null,
+    request_body: "",
+    response_status: null,
+    error_kind: "internal",
+    given_up_after: 10,
+    response_body: null,
+    duration_ms: 0,
+  });
+  await shown({ data: [given, deliveryOf(1)], next_cursor: null });
+  expect(rows()[0]).toEqual([at(3), "issue.updated", `${D}.given_up 10`, `${D}.failed.internal`, ""]);
+  const [toggle] = toggles();
+  await press(toggle);
+  const region = document.getElementById(toggle!.getAttribute("aria-controls")!)!;
+  expect([...region.children].map((line) => [line.tagName, line.textContent])).toEqual([
+    ["P", hook.url],
+    ["P", `${D}.given_up_why ${given.delivery_id}`],
+  ]);
 });
 
 it("reads the first page again on Refresh; why nerve could not read the log, with a retry", async () => {

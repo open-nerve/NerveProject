@@ -21,7 +21,8 @@ type Props = {
   workspaceID: string;
   workspaceSlug: string;
   projectId: string | undefined;
-  tabIndex: number | undefined;
+  /** Of the link: no stop of the Tab key in a text that is edited (TCallbackMentionComponentProps). */
+  tabIndex?: number;
 };
 
 export const EditorUserMention = observer(function EditorUserMention(props: Props) {
@@ -56,11 +57,9 @@ export const EditorUserMention = observer(function EditorUserMention(props: Prop
       )}
     >
       <Popover delay={100} openOnHover>
-        <Popover.Button tabIndex={tabIndex}>
-          <Link to={profileLink} tabIndex={tabIndex}>
-            @{userDetails?.display_name}
-          </Link>
-        </Popover.Button>
+        <Popover.HoverTrigger className="inline-block" render={<Link to={profileLink} tabIndex={tabIndex} />}>
+          @{userDetails?.display_name}
+        </Popover.HoverTrigger>
         <Popover.Panel side="bottom" align="start">
           <div className="w-60 rounded-lg border-[0.5px] border-strong bg-surface-1 p-3 shadow-raised-200">
             <div className="flex items-center gap-3">

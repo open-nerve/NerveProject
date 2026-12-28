@@ -12,6 +12,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/clock/clocktest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 var (
@@ -23,7 +24,7 @@ func newAuthenticate(cred app.SessionCredential, credErr error) (*app.Authentica
 	tokens := newFakeTokens()
 	store := &fakeStore{credential: cred, credErr: credErr}
 	uc := app.NewAuthenticate(app.AuthenticateDeps{
-		AccessTokens: tokens, Sessions: store, APITokens: &fakeAPITokens{log: &callLog{}}, Touch: &fakeAPITokens{}, Clock: clocktest.At(now),
+		AccessTokens: tokens, Sessions: store, APITokens: &fakeAPITokens{log: &callLog{}}, Touch: &fakeAPITokens{}, Tx: &sharedtest.Tx{}, Clock: clocktest.At(now),
 		Logger: slog.New(slog.DiscardHandler),
 	})
 	return uc, tokens, store

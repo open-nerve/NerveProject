@@ -68,7 +68,8 @@ it("the real calendar selector filters dates, keeps none with typed search, and 
     { target_date: destinationDate },
   ]);
   await act(async () => writes()[0]!.answer(confirm("one")));
-  expect(button("common.adding").disabled).toBe(true);
+  await click("common.adding");
+  expect(writes()).toHaveLength(2);
   await act(async () => writes()[1]!.answer(problem(422, "validation_failed")));
   expect(document.querySelector('[aria-label="common.remove one"]')).toBeNull();
   expect(document.querySelector('[aria-label="common.remove two"]')).not.toBeNull();

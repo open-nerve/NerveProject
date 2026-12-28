@@ -111,7 +111,7 @@ export async function prepareListCatalog(root: IIssueRootStore, scope: IssueList
       [...new Set(issues.map((issue) => issue.project_id))].map(async (project) => {
         root.assertActive();
         // The planning store names nothing of a project the project store does not give (re-74 F8).
-        if (!stores.projectRoot.project.getProjectById(project)) await stores.projectRoot.project.fetchProject(project);
+        await stores.projectRoot.project.ensureProject(scope.workspaceID, project);
         root.assertActive();
         await Promise.all([
           states &&

@@ -54,7 +54,7 @@ type visitRaceWorld struct {
 // as its own account, so that none sees another's; each
 // write that holds or waits for a row is sent once no fan-out is pending
 // (waitForFanouts), and each deletion's jobs are waited for, so that none
-// takes the app's four connections from the next cell's writes. Each group
+// takes the app's connections from the next cell's writes. Each group
 // is a subtest, and each cell one of it.
 func TestRecentVisitWritesInterleave(t *testing.T) {
 	t.Parallel()

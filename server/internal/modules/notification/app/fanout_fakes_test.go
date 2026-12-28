@@ -118,8 +118,8 @@ func (f *fanoutPorts) NotificationIssue(ctx context.Context, id uuid.UUID) (app.
 	return f.columns, true, nil
 }
 
-func (f *fanoutPorts) SubscriberIDs(ctx context.Context, id uuid.UUID) ([]uuid.UUID, error) {
-	if err := f.call(ctx, "SubscriberIDs", id); err != nil {
+func (f *fanoutPorts) SubscriberIDs(ctx context.Context, id uuid.UUID, at time.Time) ([]uuid.UUID, error) {
+	if err := f.call(ctx, "SubscriberIDs", id, at); err != nil {
 		return nil, err
 	}
 	return f.subscribers, nil

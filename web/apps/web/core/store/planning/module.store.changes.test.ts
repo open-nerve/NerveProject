@@ -61,24 +61,40 @@ beforeEach(() => {
   vi.useFakeTimers({ now: 1_000_000 });
 });
 
-/** A tab whose store holds web's two lists, and Auth's own read, progress and links. */
-async function loadedModules() {
+/** The two answers of nerve's that hold Auth: a module's fields show as the one answered last has them. */
+const LAST = ["its project's list", "its own read"] as const;
+
+/**
+ * A tab whose store holds web's two lists, and Auth's own read, progress and links; nerve answered the list or the read
+ * last, as last names it.
+ */
+async function loadedModules(last: (typeof LAST)[number] = "its own read") {
   const tab = await listTab(ModuleStore);
-  await loadModules(tab.nerve, tab.store, [authRow, checkoutRow, searchRow]);
+  const modules = () => loadModules(tab.nerve, tab.store, [authRow, checkoutRow, searchRow]);
+  const read = () => loadModule(tab.nerve, tab.store, auth);
   await loadArchivedModules(tab.nerve, tab.store, [shelvedRow]);
-  await loadModule(tab.nerve, tab.store, auth);
+  if (last === "its own read") {
+    await modules();
+    await read();
+  } else {
+    await read();
+    await modules();
+  }
   await loadModuleProgress(tab.nerve, tab.store, auth, authProgress);
   await loadModuleLinks(tab.nerve, tab.store, auth, [docs, notes]);
   return tab;
 }
 
-/** Every value the store holds of web's modules: its two lists, each module's own read, Auth's progress and links. */
-const held = (store: ModuleStore) => ({
-  unarchived: store.copies.unarchived.get(web.id),
-  archived: store.copies.archived.get(web.id),
-  details: [auth, checkout, search, shelved].map((item) => store.copies.details.get(item.id)),
-  progress: store.progress.get(auth.id),
-  links: store.links.get(auth.id),
+/** web's modules as its page lists them, each row in its order; and those its archive lists. */
+const shownList = (store: ModuleStore) => store.getProjectModuleIds(web.id)?.map(store.getModuleRow);
+const shownArchive = (store: ModuleStore) => store.getArchivedModuleIds(web.id)?.map(store.getModuleRow);
+/** What the store shows of web's modules: the two lists, each module on its own page, Auth's progress and links. */
+const shown = (store: ModuleStore) => ({
+  list: shownList(store),
+  archive: shownArchive(store),
+  each: [auth, checkout, search, shelved].map(({ id }) => store.getModuleById(id)),
+  progress: store.getModuleProgress(auth.id),
+  links: store.getModuleLinks(auth.id),
 });
 
 describe("ModuleStore, the changes", () => {
@@ -99,29 +115,31 @@ describe("ModuleStore, the changes", () => {
     expect(store.getProjectModuleIds(ops.id)).toBeUndefined();
   });
 
-  it("changes a module: nerve's answer in every copy, its row's and its read; a row keeps its counts (R9)", async () => {
-    const { nerve, store } = await loadedModules();
-    const k = nerve.calls.length;
-    const body: ModuleUpdate = { name: "Sign-in", status: "planned", target_date: "2026-12-04" };
-    const changed: Module = { ...auth, ...body, updated_at: LATER };
-    const changing = await sent(nerve, () => store.update(auth.id, body), ["PATCH", at(auth)], json(200, changed));
-    expect(nerve.calls[k]?.body).toEqual(body);
-    expect(changing.value).toEqual(changed);
-    expect(store.copies.unarchived.get(web.id)).toEqual([{ ...authRow, ...changed }, checkoutRow, searchRow]);
-    expect(store.copies.details.get(auth.id)).toEqual(changed);
-    expect(store.getModuleRow(auth.id)).toEqual({ ...authRow, ...changed });
-    expect(store.getModuleProgress(auth.id)).toEqual(authProgress);
+  it.each(LAST)(
+    "changes a module: it shows as nerve answers it, and keeps its row's counts (R9), %s having been answered last",
+    async (last) => {
+      const { nerve, store } = await loadedModules(last);
+      const k = nerve.calls.length;
+      const body: ModuleUpdate = { name: "Sign-in", status: "planned", target_date: "2026-12-04" };
+      const changed: Module = { ...auth, ...body, updated_at: LATER };
+      const changing = await sent(nerve, () => store.update(auth.id, body), ["PATCH", at(auth)], json(200, changed));
+      expect(nerve.calls[k]?.body).toEqual(body);
+      expect(changing.value).toEqual(changed);
+      expect(shownList(store)).toEqual([{ ...authRow, ...changed }, checkoutRow, searchRow]);
+      expect(store.getModuleById(auth.id)).toMatchObject(changed);
+      expect(store.getModuleProgress(auth.id)).toEqual(authProgress);
 
-    // archived in another tab, and this one fetched its archive; then unarchived there: its archive's row, answered
-    // last, shows nerve's next answer, with its own counts
-    const between = moduleRowOf({ ...changed, status: "completed", archived_at: LATER }, { total_issues: 5 });
-    await loadArchivedModules(nerve, store, [between, shelvedRow]);
-    const renamed: Module = { ...changed, name: "Sign-in 2", updated_at: LATEST };
-    const rename = () => store.update(auth.id, { name: "Sign-in 2" });
-    await sent(nerve, rename, ["PATCH", at(auth)], json(200, renamed));
-    expect(store.copies.archived.get(web.id)).toEqual([{ ...between, ...renamed }, shelvedRow]);
-    expect(store.getModuleById(auth.id)).toEqual({ ...between, ...renamed });
-  });
+      // archived in another tab, and this one fetched its archive; then unarchived there: its archive's row, answered
+      // last, shows nerve's next answer, with its own counts
+      const between = moduleRowOf({ ...changed, status: "completed", archived_at: LATER }, { total_issues: 5 });
+      await loadArchivedModules(nerve, store, [between, shelvedRow]);
+      const renamed: Module = { ...changed, name: "Sign-in 2", updated_at: LATEST };
+      const rename = () => store.update(auth.id, { name: "Sign-in 2" });
+      await sent(nerve, rename, ["PATCH", at(auth)], json(200, renamed));
+      expect(shownArchive(store)).toEqual([{ ...between, ...renamed }, shelvedRow]);
+      expect(store.getModuleById(auth.id)).toEqual({ ...between, ...renamed });
+    }
+  );
 
   it("reads the progress of a module whose days change again: nerve reckons its burndown over them; a refusal leaves the change and what the store had", async () => {
     const { nerve, store } = await loadedModules();
@@ -175,7 +193,7 @@ describe("ModuleStore, the changes", () => {
     ]);
     expect([adding.value, removing.value]).toEqual([added, removed]);
     expect(store.getModuleRow(auth.id)).toEqual({ ...authRow, ...removed });
-    expect(store.copies.details.get(auth.id)).toEqual(removed);
+    expect(store.getModuleById(auth.id)).toEqual(removed);
   });
 
   it("archives a closed module, which moves with its counts first into the archive, and unarchives it back", async () => {
@@ -185,8 +203,7 @@ describe("ModuleStore, the changes", () => {
     const archiving = await sent(nerve, shelve, ["POST", archive(checkout)], json(200, archived));
     expect(archiving.value).toEqual(archived);
     expect(store.getProjectModuleIds(web.id)).toEqual([auth.id, search.id]);
-    expect(store.copies.archived.get(web.id)).toEqual([{ ...checkoutRow, ...archived }, shelvedRow]);
-    expect(store.getModuleRow(checkout.id)).toEqual({ ...checkoutRow, ...archived });
+    expect(shownArchive(store)).toEqual([{ ...checkoutRow, ...archived }, shelvedRow]);
 
     // unarchived: first of the list again, its counts kept; and so one nerve gave in the archive
     const restored: Module = { ...checkout, updated_at: LATEST };
@@ -195,7 +212,7 @@ describe("ModuleStore, the changes", () => {
     expect(unarchiving.value).toEqual(restored);
     const shelvedBack: Module = { ...shelved, archived_at: null, updated_at: LATEST };
     await sent(nerve, () => store.unarchive(shelved.id), ["POST", unarchive(shelved)], json(200, shelvedBack));
-    expect(store.copies.unarchived.get(web.id)).toEqual([
+    expect(shownList(store)).toEqual([
       { ...shelvedRow, ...shelvedBack },
       { ...checkoutRow, ...restored },
       authRow,
@@ -225,7 +242,7 @@ describe("ModuleStore, the changes", () => {
     const holds: Module = { ...checkout, name: "Checkout v2", archived_at: LATER, updated_at: LATEST };
     await sent(nerve, () => store.archive(checkout.id), ["POST", archive(checkout)], json(200, holds));
     expect(store.getProjectModuleIds(web.id)).toEqual([auth.id, search.id]);
-    expect(store.copies.archived.get(web.id)).toEqual([old, { ...elsewhere, ...holds }, shelvedRow]);
+    expect(shownArchive(store)).toEqual([old, { ...elsewhere, ...holds }, shelvedRow]);
 
     // ops's Infra, of which the store holds its read alone and ops's empty archive: its read shows nerve's answer
     const infra = moduleOf(ops, "Infra", { status: "completed" });
@@ -233,7 +250,7 @@ describe("ModuleStore, the changes", () => {
     await loadModule(nerve, store, infra);
     const infraArchived: Module = { ...infra, archived_at: LATER, updated_at: LATER };
     await sent(nerve, () => store.archive(infra.id), ["POST", archive(infra)], json(200, infraArchived));
-    expect(store.copies.details.get(infra.id)).toEqual(infraArchived);
+    expect(store.getModuleById(infra.id)).toEqual(infraArchived);
     expect(store.getArchivedModuleIds(ops.id)).toEqual([]);
   });
 
@@ -248,7 +265,6 @@ describe("ModuleStore, the changes", () => {
     expect(removing).toEqual({ settled: true, value: undefined });
     const gone = () => {
       expect(store.getProjectModuleIds(web.id)).toEqual([checkout.id, search.id]);
-      expect(store.copies.details.get(auth.id)).toBeNull();
       expect(store.getModuleById(auth.id)).toBeUndefined();
       expect(store.getModuleRow(auth.id)).toBeUndefined();
       expect(store.getModuleProgress(auth.id)).toBeUndefined();
@@ -271,7 +287,7 @@ describe("ModuleStore, the changes", () => {
     // deleted here, it stays so whatever a change of it is answered
     const rename = () => store.update(auth.id, { name: "Late" });
     await sent(nerve, rename, ["PATCH", at(auth)], json(200, { ...auth, name: "Late" }));
-    expect([store.copies.details.get(auth.id), store.getModuleById(auth.id)]).toEqual([null, undefined]);
+    expect(store.getModuleById(auth.id)).toBeUndefined();
   });
 
   it("adds a link first of its module's, and changes or removes one in its module's list as it is in its turn", async () => {
@@ -373,11 +389,13 @@ describe("ModuleStore, while a fetch is out", () => {
     nerve.calls[k + 3]?.answer(json(200, { data: [docs, notes] }));
     await until(() => [listing, archiving, reading, linking].every((fetch) => fetch.settled), "the fetches");
 
-    expect(store.copies.unarchived.get(web.id)).toEqual([moduleRowOf(made), { ...authThen, ...renamed }, searchRow]);
-    expect(store.copies.archived.get(web.id)).toEqual([{ ...checkoutRow, ...archived }, shelvedRow]);
-    expect(store.copies.details.get(auth.id)).toEqual(renamed);
+    // each fetch gives what the store shows of its answer
+    expect(listing.value).toEqual([moduleRowOf(made), { ...authThen, ...renamed }, searchRow]);
+    expect(archiving.value).toEqual([{ ...checkoutRow, ...archived }, shelvedRow]);
+    expect(reading.value).toEqual(renamed);
+    expect([shownList(store), shownArchive(store)]).toEqual([listing.value, archiving.value]);
+    expect(store.getModuleById(auth.id)).toEqual(renamed);
     expect(store.getModuleLinks(auth.id)).toEqual([added, docs]);
-    expect(listing.value).toEqual(store.copies.unarchived.get(web.id));
   });
 
   it("fetches the modules while a change is out: a fetch does not wait for it, and a refused change leaves its answer", async () => {
@@ -388,93 +406,98 @@ describe("ModuleStore, while a fetch is out", () => {
       { send: () => store.archive(checkout.id), request: ["POST", archive(checkout)] },
       { send: () => store.fetchModules(web.id), request: ["GET", list(web)], body: { data: relisted } }
     );
-    expect(store.copies.unarchived.get(web.id)).toEqual(relisted);
-    expect(store.copies.archived.get(web.id)).toEqual([shelvedRow]);
+    expect(shownList(store)).toEqual(relisted);
+    expect(shownArchive(store)).toEqual([shelvedRow]);
   });
 });
 
 /** A change of the store: what sends it, its request, and a refusal of nerve's. */
-type Sending = { change: string; send: (store: ModuleStore) => Promise<unknown>; request: Endpoint; refusal: Response };
+type Sending = {
+  change: string;
+  send: (store: ModuleStore) => Promise<unknown>;
+  request: Endpoint;
+  refusal: () => Response;
+};
 const changes: Sending[] = [
   {
     change: "a creation",
     send: (store) => store.create(web.id, { name: "Checkout" }),
     request: ["POST", list(web)],
-    refusal: problem(409, "planning.module_name_taken"),
+    refusal: () => problem(409, "planning.module_name_taken"),
   },
   {
     change: "a change",
     send: (store) => store.update(auth.id, { name: "  " }),
     request: ["PATCH", at(auth)],
-    refusal: problem(422, "validation_failed"),
+    refusal: () => problem(422, "validation_failed"),
   },
   {
     change: "a change of the members",
     send: (store) => store.changeMembers(auth.id, { add: ["u-guest"], remove: [] }),
     request: ["PATCH", at(auth)],
-    refusal: problem(422, "validation_failed"),
+    refusal: () => problem(422, "validation_failed"),
   },
   {
     change: "a deletion",
     send: (store) => store.remove(auth.id),
     request: ["DELETE", at(auth)],
-    refusal: problem(403, "forbidden"),
+    refusal: () => problem(403, "forbidden"),
   },
   {
     change: "an archiving",
     send: (store) => store.archive(auth.id),
     request: ["POST", archive(auth)],
-    refusal: problem(409, "planning.module_not_closed"),
+    refusal: () => problem(409, "planning.module_not_closed"),
   },
   {
     change: "an unarchiving",
     send: (store) => store.unarchive(shelved.id),
     request: ["POST", unarchive(shelved)],
-    refusal: problem(409, "planning.modules_disabled"),
+    refusal: () => problem(409, "planning.modules_disabled"),
   },
   {
     change: "a link added",
     send: (store) => store.addLink(auth.id, { url: notes.url }),
     request: ["POST", links(auth)],
-    refusal: problem(409, "planning.module_link_exists"),
+    refusal: () => problem(409, "planning.module_link_exists"),
   },
   {
     change: "a link changed",
     send: (store) => store.changeLink(docs.id, { url: notes.url }),
     request: ["PATCH", linkAt(docs)],
-    refusal: problem(409, "planning.module_link_exists"),
+    refusal: () => problem(409, "planning.module_link_exists"),
   },
   {
     change: "a link removed",
     send: (store) => store.removeLink(notes.id),
     request: ["DELETE", linkAt(notes)],
-    refusal: problem(409, "planning.archived"),
+    refusal: () => problem(409, "planning.archived"),
   },
 ];
 
-describe("ModuleStore, a change refused or cut", () => {
+describe.each(LAST)("ModuleStore, a change refused or cut, %s having been answered last", (last) => {
   it.each(changes)("fails, changing nothing, when nerve refuses $change", async ({ send, request, refusal }) => {
-    const { nerve, store } = await loadedModules();
-    const before = held(store);
+    const { nerve, store } = await loadedModules(last);
+    const before = shown(store);
     const k = nerve.calls.length;
     const refused = track(send(store));
-    await inTurn(nerve, k, request, refusal);
+    await inTurn(nerve, k, request, refusal());
     await until(() => refused.settled, "the refusal");
     await vi.advanceTimersByTimeAsync(1_000);
     expect(refused.error).toBeInstanceOf(ApiError);
-    expect(held(store)).toEqual(before);
+    expect(shown(store)).toEqual(before);
     expect(nerve.calls).toHaveLength(k + 1);
   });
 
   it("changes nothing of this generation once the session has changed: each change fails before it is sent", async () => {
-    const { nerve, api, store } = await loadedModules();
-    const before = held(store);
+    const { nerve, api, store } = await loadedModules(last);
+    const before = shown(store);
     const k = nerve.calls.length;
     FakeNerve.replaceSession(api);
     const cut = changes.map(({ send }) => track(send(store)));
     await until(() => cut.every((change) => change.settled), "the changes");
     expect(cut.map((change) => change.error)).toEqual(changes.map(() => expect.any(SessionChangedError)));
     expect(nerve.calls).toHaveLength(k);
-    expect(held(store)).toEqual(before);
+    expect(shown(store)).toEqual(before);
   });
 });

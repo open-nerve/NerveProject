@@ -198,11 +198,12 @@ it("double submit before validation finishes sends one PATCH, keeping all cover 
   await act(async () => until(() => !!held, "cover bind"));
   expect(tab.writes()).toHaveLength(1);
   expect(button("image_upload.change_cover").disabled).toBe(true);
-  expect(button("updating").disabled).toBe(true);
+  await click("updating");
   const response = held;
   if (!response) throw new Error("held bind absent");
   await act(async () => tab.answer(response));
   await saved();
+  expect(tab.writes()).toHaveLength(1);
 });
 it.each(["success", "failure"])(
   "a late %s after project permission loss and recovery has no toast or old cover",

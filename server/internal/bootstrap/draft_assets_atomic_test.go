@@ -28,7 +28,7 @@ func draftAssetEventRoute(t *testing.T, w issueWorld, clock *eventCountingClock,
 		t.Fatal(err)
 	}
 	inserter := jobInserter{client: client}
-	subscribers := issue.Subscribers(issue.Provide(w.pool, nil), inserter)
+	subscribers := issue.Subscribers(issue.Provide(w.pool), inserter)
 	subscribers = append(subscribers, shared.EventSubscriber{Name: "draft migration probe", Types: []string{"issue.created", "asset.attachment_added"}, Handle: func(ctx context.Context, e shared.Event) error {
 		if _, ok := postgres.Tx(ctx); !ok {
 			t.Error("draft event escaped request transaction")

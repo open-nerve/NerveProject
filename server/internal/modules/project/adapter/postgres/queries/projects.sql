@@ -33,7 +33,8 @@ WHERE p.id = sqlc.arg(id) AND p.deleted_at IS NULL;
 -- listProjects (M3 design 3.4, 3.12, 3.19): the workspace's undeleted projects that the user sees, the archived ones or
 -- the others, each as GetProject reads it (the same columns, so the rows convert); sees_all and sees_public are the
 -- user's workspace role's domain.Visibility. By the project's place in the user's sidebar, the projects without a
--- place in it last, then by name, which is unique among the workspace's undeleted projects.
+-- place in it last, then by name, which is unique among the workspace's undeleted projects, and ordered as
+-- ListWorkspaces orders names, whatever the database's locale.
 -- Anchor the preference lookup to this project; the membership existence guard
 -- preserves null preferences for nonmembers and prevents a membership/preference
 -- join from being rescanned for every project when fresh-table estimates are low.
@@ -51,7 +52,7 @@ LEFT JOIN project_user_properties u
 WHERE p.workspace_id = sqlc.arg(workspace_id) AND p.deleted_at IS NULL
   AND (p.archived_at IS NOT NULL) = sqlc.arg(archived)::boolean
   AND (sqlc.arg(sees_all)::boolean OR m.id IS NOT NULL OR (sqlc.arg(sees_public)::boolean AND p.network = 2))
-ORDER BY u.sort_order NULLS LAST, p.name;
+ORDER BY u.sort_order NULLS LAST, p.name COLLATE "und-x-icu";
 
 -- name: UpdateProject :exec
 -- updateProject, under the project's FOR NO KEY UPDATE (M3 design 5.2): a field left out, null here, keeps its value;

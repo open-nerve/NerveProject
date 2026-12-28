@@ -58,9 +58,10 @@ it("awaits both confirmations, retains only the failed choice, and retries only 
     ["/api/v0/issues/second", { target_date: "2026-11-01" }],
   ]);
   expect(document.querySelector('[role="dialog"]')).not.toBeNull();
-  expect(button("common.adding").disabled).toBe(true);
+  await click("common.adding");
   await act(async () => writes()[0]!.answer(json(200, { ...issueDetailOf("first"), target_date: "2026-11-01" })));
-  expect(button("common.adding").disabled).toBe(true);
+  await click("common.adding");
+  expect(writes()).toHaveLength(2);
   await act(async () => writes()[1]!.answer(problem(422, "validation_failed")));
   expect(document.querySelector('[role="dialog"]')).not.toBeNull();
   expect(document.querySelector('[aria-label="common.remove first"]')).toBeNull();

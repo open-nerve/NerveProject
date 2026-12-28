@@ -4,7 +4,7 @@ import type { Project } from "@nerve/api-client";
 import type { Endpoint } from "@/lib/auth/fake-nerve";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { sent } from "@/store/fake-queue";
-import { favoriteFolder, favoriteOfTarget, loadFavorites } from "@/store/favorites/fake-favorites";
+import { favoriteFolder, favoriteOfTarget, loadFavorites, shownFavorites } from "@/store/favorites/fake-favorites";
 import { projectOf, projectTab } from "@/store/project/fake-projects";
 import type { IProjectStore } from "@/store/project/project.store";
 import { workspaceOf } from "@/store/workspace/fake-workspaces";
@@ -32,7 +32,7 @@ const others = [
   favoriteFolder("Later"),
 ];
 /** The caller's favorites in acme as nerve lists them: web's among the others (by id, not by the project). */
-const listed = [...ofWeb, ...others].toSorted((a, b) => a.id.localeCompare(b.id));
+const listed = [...ofWeb, ...others].toSorted((a, b) => (a.id < b.id ? 1 : -1));
 /** The others, in the order of the list. */
 const othersListed = listed.filter((favorite) => others.includes(favorite));
 
@@ -50,7 +50,7 @@ async function loaded() {
 
 /** What the tab asked nerve since the favorites were listed: each request's method and path. */
 const asked = (tab: Awaited<ReturnType<typeof loaded>>) => tab.nerve.calls.map(({ method, path }) => [method, path]);
-const held = (tab: Awaited<ReturnType<typeof loaded>>) => tab.favorites.lists.get(acme.id)?.map(({ id }) => id);
+const shown = (tab: Awaited<ReturnType<typeof loaded>>) => shownFavorites(tab.favorites)?.map(({ id }) => id);
 const ids = (favorites: { id: string }[]) => favorites.map(({ id }) => id);
 
 /** web as nerve answers its archiving. */
@@ -89,7 +89,7 @@ it.each(changes)(
     const tab = await loaded();
     const done = await sent(tab.nerve, () => send(tab.store), request, answer());
     expect(done.error).toBeUndefined();
-    expect(held(tab)).toEqual(ids(othersListed));
+    expect(shown(tab)).toEqual(ids(othersListed));
     expect(asked(tab)).toEqual([request]);
   }
 );
@@ -98,7 +98,7 @@ it.each(changes)("drops nothing when nerve refuses that the project be $change",
   const tab = await loaded();
   const refused = await sent(tab.nerve, () => send(tab.store), request, problem(403, "forbidden"));
   expect(refused.error).toBeDefined();
-  expect(held(tab)).toEqual(ids(listed));
+  expect(shown(tab)).toEqual(ids(listed));
 });
 
 it("brings none of a project's favorites back when nerve unarchives it", async () => {
@@ -106,6 +106,6 @@ it("brings none of a project's favorites back when nerve unarchives it", async (
   await sent(tab.nerve, () => tab.store.archiveProject(web.id), archive, json(200, archived));
   const restore: Endpoint = ["POST", `/api/v0/projects/${web.id}/unarchive`];
   await sent(tab.nerve, () => tab.store.restoreProject(web.id), restore, json(200, { ...web, archived_at: null }));
-  expect(held(tab)).toEqual(ids(othersListed));
+  expect(shown(tab)).toEqual(ids(othersListed));
   expect(asked(tab)).toEqual([archive, restore]);
 });

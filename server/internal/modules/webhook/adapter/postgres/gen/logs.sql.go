@@ -44,10 +44,10 @@ func (q *Queries) ExpireLogs(ctx context.Context, arg ExpireLogsParams) (int64, 
 
 const insertLog = `-- name: InsertLog :exec
 INSERT INTO webhook_logs (id, webhook_id, owner_id, delivery_id, event_id, event_type, attempt, request_url, request_headers,
-                          request_body, request_truncated, response_status, error_kind, response_body, duration_ms, created_at)
+                          request_body, request_truncated, response_status, error_kind, given_up_after, response_body, duration_ms, created_at)
 VALUES ($1, $2, $3, $4, $5, $6,
         $7, $8, $9, $10, $11,
-        $12, $13, $14, $15, $16)
+        $12, $13, $14, $15, $16, $17)
 `
 
 type InsertLogParams struct {
@@ -64,12 +64,14 @@ type InsertLogParams struct {
 	RequestTruncated bool
 	ResponseStatus   *int32
 	ErrorKind        *string
+	GivenUpAfter     *int32
 	ResponseBody     *string
 	DurationMs       int32
 	CreatedAt        time.Time
 }
 
-// The log row of a request sent (M8 design 3.7, M8 P2c spec §2.7): every column, as the attempt normalized them.
+// The log row of a request sent, or of a delivery given up (M8 design 3.7, M8 P2c spec §2.7): every column, as the
+// attempt normalized them.
 func (q *Queries) InsertLog(ctx context.Context, arg InsertLogParams) error {
 	_, err := q.db.Exec(ctx, insertLog,
 		arg.ID,
@@ -85,6 +87,7 @@ func (q *Queries) InsertLog(ctx context.Context, arg InsertLogParams) error {
 		arg.RequestTruncated,
 		arg.ResponseStatus,
 		arg.ErrorKind,
+		arg.GivenUpAfter,
 		arg.ResponseBody,
 		arg.DurationMs,
 		arg.CreatedAt,
@@ -94,7 +97,7 @@ func (q *Queries) InsertLog(ctx context.Context, arg InsertLogParams) error {
 
 const listLogs = `-- name: ListLogs :many
 SELECT id, webhook_id, owner_id, delivery_id, event_id, event_type, attempt, request_url, request_headers, request_body,
-       request_truncated, response_status, error_kind, response_body, duration_ms, created_at
+       request_truncated, response_status, error_kind, given_up_after, response_body, duration_ms, created_at
 FROM webhook_logs
 WHERE webhook_id = $1 AND owner_id = $2
   AND ($3::timestamptz IS NULL
@@ -111,11 +114,31 @@ type ListLogsParams struct {
 	RowLimit        int32
 }
 
+type ListLogsRow struct {
+	ID               uuid.UUID
+	WebhookID        uuid.UUID
+	OwnerID          uuid.UUID
+	DeliveryID       uuid.UUID
+	EventID          uuid.UUID
+	EventType        string
+	Attempt          int32
+	RequestUrl       string
+	RequestHeaders   []byte
+	RequestBody      string
+	RequestTruncated bool
+	ResponseStatus   *int32
+	ErrorKind        *string
+	GivenUpAfter     *int32
+	ResponseBody     *string
+	DurationMs       int32
+	CreatedAt        time.Time
+}
+
 // One page of the webhook's log rows rendered for the owner, newest first and then by id (M8 design 3.7, M8 P2c spec
 // §2.7): from the start, or after the cursor's row. No row rendered for another comes, whoever asks. The row comparison
 // casts both parameters, or sqlc types the id as a time (M2 design 3.14). webhook_logs_webhook_id_owner_id_created_at_idx
 // reads the page in its order.
-func (q *Queries) ListLogs(ctx context.Context, arg ListLogsParams) ([]WebhookLog, error) {
+func (q *Queries) ListLogs(ctx context.Context, arg ListLogsParams) ([]ListLogsRow, error) {
 	rows, err := q.db.Query(ctx, listLogs,
 		arg.WebhookID,
 		arg.OwnerID,
@@ -127,9 +150,9 @@ func (q *Queries) ListLogs(ctx context.Context, arg ListLogsParams) ([]WebhookLo
 		return nil, err
 	}
 	defer rows.Close()
-	var items []WebhookLog
+	var items []ListLogsRow
 	for rows.Next() {
-		var i WebhookLog
+		var i ListLogsRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.WebhookID,
@@ -144,6 +167,7 @@ func (q *Queries) ListLogs(ctx context.Context, arg ListLogsParams) ([]WebhookLo
 			&i.RequestTruncated,
 			&i.ResponseStatus,
 			&i.ErrorKind,
+			&i.GivenUpAfter,
 			&i.ResponseBody,
 			&i.DurationMs,
 			&i.CreatedAt,

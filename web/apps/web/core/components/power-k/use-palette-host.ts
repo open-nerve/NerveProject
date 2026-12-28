@@ -4,20 +4,19 @@
  * See the LICENSE file for details.
  */
 
-import { useLayoutEffect, useState, type KeyboardEvent } from "react";
+import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 // nerve imports
 import { isComposing } from "@nerve/utils";
 // lib
 import type { TPowerKContext } from "@/lib/power-k/types";
 // local imports
 import type { TPowerKCommandsListProps } from "./ui/modal/commands-list";
+import type { SelectionStart } from "./ui/modal/selection-start";
 
 type Host = {
   context: TPowerKContext;
   isOpen: boolean;
   onClose: () => void;
-  /** Whether Escape empties a search first, and closes the host once it is empty; else it does both at once. */
-  escapeEmptiesFirst: boolean;
 };
 
 /**
@@ -25,14 +24,22 @@ type Host = {
  * command and of an item of its page, and the keys of the search. Each has its own shell. Closed, a host keeps nothing
  * of them: no timer from a previous opening may erase a new query or command, and an exiting one runs no command.
  */
-export function usePaletteHost({ context, isOpen, onClose, escapeEmptiesFirst }: Host) {
+export function usePaletteHost({ context, isOpen, onClose }: Host) {
   const { activeCommand, setActiveCommand, setShouldShowContextBasedActions } = context;
   // states
   const [searchTerm, setSearchTerm] = useState("");
   const [isWorkspaceLevel, setIsWorkspaceLevel] = useState(false);
+  // refs
+  const start = useRef<SelectionStart>({ moved: false });
+
+  const search = (term: string) => {
+    start.current = { moved: false };
+    setSearchTerm(term);
+  };
 
   useLayoutEffect(() => {
     if (isOpen) return;
+    start.current = { moved: false };
     setSearchTerm("");
     setActiveCommand(null);
     setShouldShowContextBasedActions(true);
@@ -46,11 +53,13 @@ export function usePaletteHost({ context, isOpen, onClose, escapeEmptiesFirst }:
       return;
     }
     setActiveCommand(command);
-    setSearchTerm("");
+    search("");
   };
 
   const handlePick: TPowerKCommandsListProps["handlePick"] = (act) => {
     if (!isOpen || !activeCommand) return;
+    // a page that stays open keeps the row picked, whatever the pick does to the others
+    start.current.moved = true;
     void act();
     if (activeCommand.closeOnSelect) context.closePalette();
   };
@@ -71,7 +80,8 @@ export function usePaletteHost({ context, isOpen, onClose, escapeEmptiesFirst }:
 
     if (event.key === "Escape") {
       event.preventDefault();
-      if (searchTerm && escapeEmptiesFirst) setSearchTerm("");
+      // a search is emptied first, the host closed once there is none
+      if (searchTerm) search("");
       else onClose();
       return true;
     }
@@ -79,6 +89,7 @@ export function usePaletteHost({ context, isOpen, onClose, escapeEmptiesFirst }:
     // back from a command's page to the commands; from there, the commands of what the page shows go
     if (event.key === "Backspace" && !searchTerm) {
       event.preventDefault();
+      start.current = { command: activeCommand?.id, moved: false };
       if (activeCommand) setActiveCommand(null);
       else setShouldShowContextBasedActions(false);
       return true;
@@ -93,7 +104,8 @@ export function usePaletteHost({ context, isOpen, onClose, escapeEmptiesFirst }:
     handlePick,
     isWorkspaceLevel,
     searchTerm,
-    setSearchTerm,
+    setSearchTerm: search,
+    start,
     isOpen,
   };
   return {

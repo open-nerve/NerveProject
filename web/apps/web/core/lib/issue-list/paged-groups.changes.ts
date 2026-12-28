@@ -23,7 +23,7 @@ import {
   type CounterEvidence,
   type PriorCount,
 } from "./paged-groups.evidence";
-import { counterKey, pagePartKey, partCounter, type CounterRef, type PagePart } from "./paged-groups.refs";
+import { counterKey, pagePartKey, partCounter, readsAll, type CounterRef, type PagePart } from "./paged-groups.refs";
 
 export type Before = { kind: "known"; issue: Issue } | { kind: "absent" } | { kind: "unknown" };
 export type ConfirmedIssueChange = {
@@ -46,8 +46,8 @@ export type ChangeBasis = {
   counted: (ref: CounterRef, evidence: CounterEvidence, next: Membership) => PriorCount;
   /** Whether the part of the counter has had it among its rows. */
   listed: (ref: CounterRef, next: Membership) => Pick<PriorCount, "old" | "told">;
-  /** What of the list may be written: all of it, and the parts that the change adds, unless given. */
-  writes?: Pick<PageReadMeta, "resetCounters" | "rowParts">;
+  /** The read of one part, whose counts and rows alone may be written: all, and what the change adds, unless given. */
+  writes?: Pick<PageReadMeta, "part" | "resetCounters" | "rowParts">;
 };
 
 /** A change being made: what every step of it reads. */
@@ -124,8 +124,8 @@ function adjustCounters(making: Making, refs: readonly CounterRef[]): { uncertai
     const nobodyCanTell = told ? old === undefined : old !== next;
     if (!nobodyCanTell) continue;
     leave(undefined);
-    // The page of one part counts the whole list too: the other parts, any of which may have it, are not its to mark.
-    if (basis.writes && ref.kind === "outer") draft.value.stale = true;
+    // The page of one part counts what that is in too: the other parts, any of which may have it, are not its to mark.
+    if (basis.writes && !readsAll(basis.writes.part, ref)) draft.value.stale = true;
   }
   return { uncertain, inferred };
 }

@@ -34,6 +34,6 @@ export type TPopover = TPopoverDefaultOptions & {
 
 export type TPopoverMenu<T> = TPopoverDefaultOptions & {
   data: T[];
-  keyExtractor: (item: T, index: number) => string;
+  keyExtractor: (item: T) => string;
   render: (item: T, index: number) => ReactNode;
 };

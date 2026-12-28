@@ -10,13 +10,17 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
+	"github.com/open-nerve/NerveProject/server/migrations"
 )
 
 const testAsset = "assets/index-1a2b3c4d.js"
@@ -148,6 +152,62 @@ func TestAnUncheckedDatabaseVersionIsLogged(t *testing.T) {
 			t.Errorf("a database %s: its version said to be unchecked is %v, want %v; the log:\n%s", tt.name, got, tt.unchecked, logs.String())
 		}
 	}
+}
+
+// A nerve that started without reading its database's version works no job in
+// it until it has: here the database, unreachable as nerve starts, turns out
+// to be newer, and /readyz says so. Once the newer nerve's migration is gone,
+// as when the backup taken before the upgrade is back, the jobs start.
+func TestNoJobIsWorkedInADatabaseWhoseVersionIsNotChecked(t *testing.T) {
+	t.Parallel()
+	db := pgtest.NewDatabase(t)
+	assertions := openPool(t, db)
+	if _, err := assertions.Exec(pgtest.Soon(t), "INSERT INTO goose_db_version (version_id, is_applied) VALUES (99999, true)"); err != nil {
+		t.Fatal(err)
+	}
+	var reachable atomic.Bool
+	pool := func(ctx context.Context, cfg config.DatabaseConfig) (*pgxpool.Pool, error) {
+		source, err := postgres.NewPool(ctx, cfg)
+		if err != nil {
+			return nil, err
+		}
+		defer source.Close()
+		pc := source.Config()
+		dial := pc.ConnConfig.DialFunc
+		pc.ConnConfig.DialFunc = func(ctx context.Context, network, addr string) (net.Conn, error) {
+			if !reachable.Load() {
+				return nil, errors.New("the database is unreachable")
+			}
+			return dial(ctx, network, addr)
+		}
+		return pgxpool.NewWithConfig(ctx, pc)
+	}
+	var logs lockedBuffer
+	a, err := newAppWith(t.Context(), testConfig(t, db, false), slog.New(slog.NewTextHandler(&logs, nil)), migrations.FS(), testWebUI,
+		appFactories{pool: pool, assets: newAssets})
+	if err != nil {
+		t.Fatal(err)
+	}
+	closeAtEnd(t, a)
+	base := runBuiltApp(t, a)
+	reachable.Store(true)
+
+	logged := func(what string) func(context.Context) bool {
+		return func(context.Context) bool { return strings.Contains(logs.String(), what) }
+	}
+	requestEventuallyWithin(t, "an attempt to start the jobs on the newer database", 10*time.Second, logged(postgres.ErrDatabaseNewer.Error()))
+	requestEventuallyWithin(t, "/readyz to say that the database is newer", 10*time.Second, func(context.Context) bool {
+		status, p := getReadyz(t, base)
+		return status == http.StatusServiceUnavailable && p.Detail == "migrations is not ready"
+	})
+	const started = `msg="jobs started"`
+	if logged(started)(t.Context()) {
+		t.Errorf("the jobs started on a newer database:\n%s", logs.String())
+	}
+	if _, err := assertions.Exec(pgtest.Soon(t), "DELETE FROM goose_db_version WHERE version_id = 99999"); err != nil {
+		t.Fatal(err)
+	}
+	requestEventuallyWithin(t, "the jobs' start", 10*time.Second, logged(started))
 }
 
 func TestRunFailsWhenAutoMigrateFails(t *testing.T) {

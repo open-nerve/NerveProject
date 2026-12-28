@@ -207,6 +207,51 @@ func TestWriteMapsProblemErrors(t *testing.T) {
 	}
 }
 
+// Answer gives an error that is no problem itself its problem, whoever the
+// error came to: the authenticator, before any handler, or a handler. The log
+// has the error with it. One that Answer returns as it is stays a 500.
+func TestAnErrorIsAnsweredAsAnswerSays(t *testing.T) {
+	const down = "database is down" // as fakeAuth's boom
+	busy := problemErr{status: http.StatusServiceUnavailable, code: "server_busy", detail: "The server is busy.", retry: time.Second}
+	for _, tt := range []struct {
+		name, token string
+		handler     error
+		want        string
+	}{
+		{"the credential's read", "boom", nil, "503 server_busy 1"},
+		{"the handler's", "a", fmt.Errorf("list things: %w", errors.New(down)), "503 server_busy 1"},
+		{"another", "a", errors.New("disk full"), "500 internal_error "},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			logger, logs := captureLogs(t)
+			cfg := testAPIConfig(&fakeAuth{}, logger)
+			cfg.Answer = func(err error) error {
+				if strings.Contains(err.Error(), down) {
+					return fmt.Errorf("%w (%w)", busy, err)
+				}
+				return err
+			}
+			api := buildAPI(t, cfg)
+			var h http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { api.Errors.Write(w, r, tt.handler) })
+			for _, m := range api.Middlewares(thingBody()) {
+				h = m(h)
+			}
+			router := NewRouter(logger)
+			router.Handle(privateRoute, h)
+
+			rec := serve(router, post("/api/v0/things", tt.token, `{"name":"x"}`))
+
+			if got := fmt.Sprint(rec.Code, " ", decodeProblem(t, rec).Code, " ", rec.Result().Header.Get("Retry-After")); got != tt.want {
+				t.Errorf("answered %q, want %q", got, tt.want)
+			}
+			if entry := findLog(logs(), "API request not served"); rec.Code == http.StatusServiceUnavailable &&
+				(entry == nil || !strings.Contains(fmt.Sprint(entry["error"]), down)) {
+				t.Errorf("log = %v, want why", entry)
+			}
+		})
+	}
+}
+
 // A problem that is the server's, a 5xx, is logged with all that its error
 // says, so that one 503 is told from another; the client gets the problem's
 // own detail, and of a 500 not even that. A problem that is the client's is

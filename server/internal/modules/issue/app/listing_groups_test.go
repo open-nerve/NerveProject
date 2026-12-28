@@ -111,6 +111,15 @@ func ofTheWholeList(read app.ListRead) app.ListRead {
 	return read
 }
 
+// ofTheGroup is the read of the first row of the group of read's list that key
+// names of those by divides it into: where a cell with nothing in it has the
+// totals of its group and of its lane from.
+func ofTheGroup(read app.ListRead, by domain.ListGroup, key string) app.ListRead {
+	read = ofTheWholeList(read)
+	read.Query.GroupBy, read.Query.GroupKey = by, &key
+	return read
+}
+
 func TestIssueGroupFailuresAndEmpty(t *testing.T) {
 	for _, failure := range []string{"groups", "group total", "total", "parents"} {
 		t.Run(failure, func(t *testing.T) {

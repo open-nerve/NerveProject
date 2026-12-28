@@ -36,5 +36,6 @@ it("stays, to be retried again, when the server does not answer the retry", asyn
   await act(async () => retry.click());
   expect(fetch).toHaveBeenCalledTimes(1);
   expect(title()).toContain("page_error.unloaded_title");
-  expect(retry.disabled).toBe(false);
+  await act(async () => retry.click());
+  expect(fetch).toHaveBeenCalledTimes(2);
 });

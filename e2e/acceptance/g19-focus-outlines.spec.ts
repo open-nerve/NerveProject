@@ -68,7 +68,9 @@ function crumb(page: Page, name: string): Locator {
  * removal (P7b), and the display's grouping of group (P7b).
  */
 async function workItemControls(page: Page, key: string, item: string, filter: string, value: string, group: string) {
-  const row = (name: string) => page.getByRole("button", { name: new RegExp(`^${name}: .* , Plan$`) });
+  const ofPlan = (name: string) => page.getByRole("button", { name: new RegExp(`^${name}: .* , Plan$`) });
+  const row = (name: string) =>
+    page.locator("[data-issue-id]").filter({ has: page.getByRole("link", { name, exact: true }) });
   await expectOutlinesWhole(
     page,
     key,
@@ -77,11 +79,11 @@ async function workItemControls(page: Page, key: string, item: string, filter: s
     ),
     button(page, "Create work item: All work items"),
     button(page, "Add existing work item: All work items"),
-    row("Modules"),
-    row("Cycle"),
-    page.getByRole("link", { name: /^WEB-1 Plan / }).getByRole("button", { name: "Start date", exact: true }),
-    page.getByRole("link", { name: /^WEB-1 Plan / }).getByRole("button", { name: "Due date", exact: true }),
-    page.getByRole("link", { name: /^WEB-2 Ship / }).getByRole("button", { name: "Date Range", exact: true })
+    ofPlan("Modules"),
+    ofPlan("Cycle"),
+    row("Plan").getByRole("button", { name: "Start date", exact: true }),
+    row("Plan").getByRole("button", { name: "Due date", exact: true }),
+    row("Ship").getByRole("button", { name: "Date Range", exact: true })
   );
 
   // A condition of filter, its value picked: the condition's property, its value and its removal.

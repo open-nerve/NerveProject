@@ -105,20 +105,20 @@ func TestEachWriteReadsTheClockUnderItsLock(t *testing.T) {
 			fmt.Sprintf("DeleteInvitation %s by %s at %s", daveToAcme.ID, alice.ID, at))},
 		{"acceptWorkspaceInvitation", func() ([]string, error) {
 			f := responding(frankToAcme)
-			_, err := app.NewAcceptWorkspaceInvitation(app.AcceptInvitationDeps{Caller: &fakeCallerLock{log: f.log}, Images: noWorkspaceImages{}, Accounts: f.accounts, Invitations: f.invitations,
+			_, err := app.NewAcceptWorkspaceInvitation(app.AcceptInvitationDeps{Caller: &fakeCallerAccountLock{log: f.log, accounts: f.accounts}, Images: noWorkspaceImages{}, Invitations: f.invitations,
 				Projects: f.projects, Tx: f.tx, Clock: f.log.clock(), MAC: f.mac}).
 				Execute(as(frank), frankToAcme.ID, tokenOf(f.mac, frankToAcme.ID))
 			return f.log.calls, err
-		}, append(afterHisClock(frank, answering(frank, frankToAcme, "LockWorkspace")), "Now", "MemberOf "+acme.ID.String()+" "+frank.ID.String(),
+		}, append(slices.Insert(accepting(frank, frankToAcme), 2, "Now"), "Now", "MemberOf "+acme.ID.String()+" "+frank.ID.String(),
 			fmt.Sprintf("CreateMember %s in %s as %d by %s at %s", frank.ID, acme.ID, shared.RoleMember, frank.ID, at),
 			fmt.Sprintf("AcceptInvitation %s by %s at %s", frankToAcme.ID, frank.ID, at), "WorkspaceByID "+acme.ID.String())},
 		{"acceptWorkspaceInvitation, restoring a guest", func() ([]string, error) {
 			f := responding(erinToAcme)
-			_, err := app.NewAcceptWorkspaceInvitation(app.AcceptInvitationDeps{Caller: &fakeCallerLock{log: f.log}, Images: noWorkspaceImages{}, Accounts: f.accounts, Invitations: f.invitations,
+			_, err := app.NewAcceptWorkspaceInvitation(app.AcceptInvitationDeps{Caller: &fakeCallerAccountLock{log: f.log, accounts: f.accounts}, Images: noWorkspaceImages{}, Invitations: f.invitations,
 				Projects: f.projects, Tx: f.tx, Clock: f.log.clock(), MAC: f.mac}).
 				Execute(as(erin), erinToAcme.ID, tokenOf(f.mac, erinToAcme.ID))
 			return f.log.calls, err
-		}, append(afterHisClock(erin, answering(erin, erinToAcme, "LockWorkspace")), "Now", "MemberOf "+acme.ID.String()+" "+erin.ID.String(),
+		}, append(slices.Insert(accepting(erin, erinToAcme), 2, "Now"), "Now", "MemberOf "+acme.ID.String()+" "+erin.ID.String(),
 			fmt.Sprintf("RestoreMember %s as %d by %s at %s", erinInAcme.ID, shared.RoleGuest, erin.ID, at),
 			fmt.Sprintf("DemoteToGuest %s %s by %s at %s", acme.ID, erin.ID, erin.ID, at),
 			fmt.Sprintf("AcceptInvitation %s by %s at %s", erinToAcme.ID, erin.ID, at), "WorkspaceByID "+acme.ID.String())},
@@ -127,7 +127,7 @@ func TestEachWriteReadsTheClockUnderItsLock(t *testing.T) {
 			err := app.NewDeclineWorkspaceInvitation(app.DeclineInvitationDeps{Accounts: f.accounts, Invitations: f.invitations, Tx: f.tx, Clock: f.log.clock(), MAC: f.mac}).
 				Execute(as(frank), frankToAcme.ID, tokenOf(f.mac, frankToAcme.ID))
 			return f.log.calls, err
-		}, append(answering(frank, frankToAcme, "ShareWorkspace"), "Now",
+		}, append(declining(frank, frankToAcme), "Now",
 			fmt.Sprintf("DeclineInvitation %s by %s at %s", frankToAcme.ID, frank.ID, at))},
 	}
 	for _, tt := range tests {

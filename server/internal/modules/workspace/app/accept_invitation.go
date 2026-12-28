@@ -11,9 +11,8 @@ import (
 
 // AcceptInvitationDeps are AcceptWorkspaceInvitation's collaborators.
 type AcceptInvitationDeps struct {
-	Caller      CallerLock
+	Caller      CallerAccountLock
 	Images      ImageReader
-	Accounts    Accounts
 	Invitations InvitationAccepter
 	Projects    ProjectCascade
 	Tx          shared.TxManager
@@ -24,7 +23,7 @@ type AcceptInvitationDeps struct {
 // AcceptWorkspaceInvitation makes the caller a member by an invitation to
 // his address: POST /api/v0/workspace-invitations/{invitation_id}/accept.
 type AcceptWorkspaceInvitation struct {
-	caller      CallerLock
+	caller      CallerAccountLock
 	images      ImageReader
 	invitations InvitationAccepter
 	projects    ProjectCascade
@@ -36,7 +35,7 @@ type AcceptWorkspaceInvitation struct {
 // NewAcceptWorkspaceInvitation returns the use case.
 func NewAcceptWorkspaceInvitation(d AcceptInvitationDeps) *AcceptWorkspaceInvitation {
 	return &AcceptWorkspaceInvitation{caller: d.Caller, images: d.Images, invitations: d.Invitations, projects: d.Projects, tx: d.Tx, clock: d.Clock,
-		responder: responder{accounts: d.Accounts, invitations: d.Invitations, tokens: invitationTokens{mac: d.MAC}}}
+		responder: responder{invitations: d.Invitations, tokens: invitationTokens{mac: d.MAC}}}
 }
 
 // Execute takes the caller's credential lock, whose answer's images it signs,
@@ -58,10 +57,11 @@ func (u *AcceptWorkspaceInvitation) Execute(ctx context.Context, id uuid.UUID, t
 	}
 	var joined domain.Workspace
 	err = u.tx.WithinTx(ctx, func(ctx context.Context) error {
-		if err := u.caller.LockCaller(ctx, actor, u.clock.Now()); err != nil {
+		account, err := u.caller.LockCallerAccount(ctx, actor, u.clock.Now())
+		if err != nil {
 			return err
 		}
-		account, inv, err := u.responder.lock(ctx, actor, id, u.invitations.LockWorkspace)
+		inv, err := u.responder.lock(ctx, account.Email, id, u.invitations.LockWorkspace)
 		if err != nil {
 			return err
 		}

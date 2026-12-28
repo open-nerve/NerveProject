@@ -83,24 +83,23 @@ export function BreadcrumbNavigationSearchDropdown(props: TBreadcrumbNavigationS
         <>
           <Tooltip tooltipContent={title} position="bottom">
             {/* The crumb is one Tab stop, the select's button, which opens the list; the last crumb's title opens it
-                too. An earlier crumb's title goes to its page by a click: a button in the select's button, out of the
-                Tab order (the keyboard reaches that page from the sidebar). */}
-            {isLast ? (
-              <span className={titleClassName}>{label}</span>
-            ) : (
-              <button
-                type="button"
-                tabIndex={-1}
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  handleOnClick?.();
-                }}
-                className={titleClassName}
-              >
-                {label}
-              </button>
-            )}
+                too. An earlier crumb's title goes to its page by a click, for the pointer alone: a button of its own
+                may not be in the select's, and the keyboard reaches that page from the sidebar. */}
+            {/* oxlint-disable-next-line jsx_a11y/click-events-have-key-events, jsx_a11y/no-static-element-interactions -- as said */}
+            <span
+              className={titleClassName}
+              onClick={
+                isLast
+                  ? undefined
+                  : (event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      handleOnClick?.();
+                    }
+              }
+            >
+              {label}
+            </span>
           </Tooltip>
           <Breadcrumbs.Separator
             className={cn("rounded-r-sm", {

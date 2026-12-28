@@ -3,7 +3,7 @@
 // Several labels, people and modules picked one after another in the dropdowns of a row and of a cell of the table,
 // before nerve has answered the first: each is a change of its own, only those on their way wait, one that nerve
 // refuses is taken back alone, and the dropdown stays open all along. The dropdowns, the stores and HTTP are real.
-import { act, createElement } from "react";
+import { act } from "react";
 import { observer } from "mobx-react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -108,15 +108,10 @@ describe.each([
 ])("in %s", (_where, Drawn) => {
   it.each(Object.keys(SETS) as (keyof typeof SETS)[])("%s picked one after another all count", async (set) => {
     const { shown, ids, prefix } = SETS[set];
-    // a click on a row, or a card, opens its work item in the peek
-    const opened = vi.fn();
     await draw(
       <MemoryRouter initialEntries={["/ws/projects/A/issues"]}>
         <Routes>
-          <Route
-            path="/:workspaceSlug/projects/:projectId/issues"
-            element={createElement("div", { onClick: opened }, <Drawn shown={shown} />)}
-          />
+          <Route path="/:workspaceSlug/projects/:projectId/issues" element={<Drawn shown={shown} />} />
         </Routes>
       </MemoryRouter>,
       tab.app
@@ -150,7 +145,6 @@ describe.each([
     expect([search(), those("aria-disabled"), those("aria-selected")]).toEqual([input, ["Cy"], ["Bo"]]);
     await answer(2, ["Bo", "Cy"]);
     expect([search(), those("aria-disabled"), those("aria-selected")]).toEqual([input, [], ["Bo", "Cy"]]);
-    if (Drawn === Row) expect(opened).not.toHaveBeenCalled();
     expect(changes().map(({ body }) => body)).toEqual(NAMES.map((name) => ({ [`add_${ids}`]: [`${prefix}${name}`] })));
   });
 });

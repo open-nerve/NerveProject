@@ -43,7 +43,7 @@ func (s *checkedListSnapshot) WithinTx(ctx context.Context, fn func(context.Cont
 // listingOn is the listing of work items as the issue module builds it, on
 // pool.
 func listingOn(pool *pgxpool.Pool) *issueapp.Listing {
-	store, dirs := issuepg.New(pool), newIssueProjects(project.Provide(pool, nil))
+	store, dirs := issuepg.New(pool), newIssueProjects(project.Provide(pool))
 	return issueapp.NewListing(issueapp.ListingDeps{Answers: issueapp.NewAnswers(store, attachmentCounterOn(pool), clock.System{}), Rows: store, States: dirs, Labels: dirs,
 		Assignees: store, Profiles: issueProfiles{profiles: identity.Provide(pool).PublicProfiles}})
 }
@@ -56,7 +56,7 @@ func TestIssueListReadSnapshot(t *testing.T) {
 	own := w.newWorkItemBy(t, "walt", w.web, `{"name":"Own","label_ids":`+idArray(w.bug)+`}`)
 	w.send(t, "alice", http.MethodPatch, "/api/v0/issues/"+own.String(), `{"parent_id":"`+parent.String()+`"}`, 200)
 	one := poolOfOne(t, w.pool.Config().ConnString())
-	projects := project.Provide(one, nil)
+	projects := project.Provide(one)
 	auth := authorizerOn(one)
 	dirs := newIssueProjects(projects)
 	store, listing := issuepg.New(one), listingOn(one)
@@ -100,7 +100,7 @@ func TestMemberIssueReadSnapshot(t *testing.T) {
 	pm := queryIDs(t, w.pool, "SELECT id FROM project_members WHERE project_id=$1 AND member_id=$2", w.web, w.ids["walt"])[0]
 	w.send(t, "alice", http.MethodPatch, "/api/v0/project-members/"+pm.String(), `{"role":5}`, 200)
 	one := poolOfOne(t, w.pool.Config().ConnString())
-	projects, workspaces := project.Provide(one, nil), workspace.Provide(one, nil)
+	projects, workspaces := project.Provide(one), workspace.Provide(one)
 	auth := authorizerOn(one)
 	dirs := newIssueProjects(projects)
 	listing := listingOn(one)

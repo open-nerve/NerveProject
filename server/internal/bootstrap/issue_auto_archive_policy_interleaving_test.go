@@ -154,7 +154,7 @@ func TestAutoArchiveUsesLockedPolicyOneProjectAtATime(t *testing.T) {
 	w.send(t, "alice", http.MethodPatch, "/api/v0/projects/"+other.String(), `{"archive_in":1}`, 200)
 	g, second := newGate(), newGate()
 	events := newArchiveRaceEvents(t, w)
-	p := project.Provide(w.pool, nil)
+	p := project.Provide(w.pool)
 	states := &archiveFirstStates{StateCatalog: newIssueProjects(p), gates: []*gate{g, second}}
 	jobTx := &requestProbe{TxManager: archiveJobTx(w)}
 	job := issueapp.NewAutoArchive(issueapp.AutoArchiveDeps{Policies: p.ArchivePolicies, Projects: newIssueProjects(p), States: states, Planning: archivePlanning(w), Issues: issuepostgres.New(w.pool), Tx: jobTx, Clock: clockAt(at), Events: events})

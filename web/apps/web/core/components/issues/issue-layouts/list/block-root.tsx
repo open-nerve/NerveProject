@@ -22,7 +22,7 @@ import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { usePlatformOS } from "@/hooks/use-platform-os";
 // types
 import { HIGHLIGHT_CLASS } from "@/hooks/use-drop-highlight";
-import { getIssueBlockId, isIssueNew } from "../utils";
+import { getIssueBlockId } from "../utils";
 import { IssueBlock } from "./block";
 import { useRowExpansion } from "../row-expansion";
 import { OrderedRows } from "../row-move";
@@ -43,7 +43,9 @@ type Props = {
   shouldRenderByDefault?: boolean;
 };
 
-export const IssueBlockRoot = observer(function IssueBlockRoot(props: Props) {
+// The function has a name of its own: by the const's, the rows inside would be it and not its observer, and never drawn
+// again as what is under them is read.
+export const IssueBlockRoot = observer(function IssueBlockWithChildren(props: Props) {
   const {
     issueId,
     groupId,
@@ -67,7 +69,7 @@ export const IssueBlockRoot = observer(function IssueBlockRoot(props: Props) {
   const { isMobile } = usePlatformOS();
   // store hooks
   const {
-    issue: { getIssueById },
+    issue: { getIssueById, isMadeLast },
     subIssues: subIssuesStore,
   } = useIssueDetail();
   const issue = getIssueById(issueId);
@@ -122,7 +124,7 @@ export const IssueBlockRoot = observer(function IssueBlockRoot(props: Props) {
         root={containerRef}
         classNames={`relative ${isLastChild && !isExpanded ? "" : "border-b border-b-subtle"}`}
         verticalOffset={100}
-        defaultValue={shouldRenderByDefault || isIssueNew(issue)}
+        defaultValue={shouldRenderByDefault || isMadeLast(issueId)}
         placeholderChildren={<ListLoaderItemRow shouldAnimate={false} renderForPlaceHolder defaultPropertyCount={4} />}
         shouldRecordHeights={isMobile}
       >

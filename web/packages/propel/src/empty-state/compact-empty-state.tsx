@@ -4,8 +4,8 @@
  * See the LICENSE file for details.
  */
 
-import { Button } from "../button/button";
 import { cn } from "@nerve/utils";
+import { EmptyStateActions } from "./actions";
 import { getCompactAsset } from "./assets/asset-registry";
 import type { CompactAssetType } from "./assets/asset-types";
 import type { BaseEmptyStateCommonProps } from "./types";
@@ -43,21 +43,7 @@ export function EmptyStateCompact({
             title && <p className="text-13 leading-5 text-tertiary">{title}</p>
           )}
 
-          {customButton
-            ? customButton
-            : actions &&
-              actions.length > 0 && (
-                <div className="flex flex-col gap-4 sm:flex-row">
-                  {actions.map((action, index) => {
-                    const { label, variant, ...rest } = action;
-                    return (
-                      <Button key={index} variant={variant} size="base" {...rest}>
-                        {label}
-                      </Button>
-                    );
-                  })}
-                </div>
-              )}
+          {customButton || <EmptyStateActions actions={actions} size="base" />}
         </div>
       </div>
     </div>

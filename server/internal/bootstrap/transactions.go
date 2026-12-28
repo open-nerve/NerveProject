@@ -20,13 +20,13 @@ import (
 // outermost's: an event's subscribers wait as the write that publishes it.
 type transactions struct {
 	// requests are what a request of the API writes: each of their waits
-	// for a lock ends at database.lock_timeout, and the request is answered
-	// 503 server_busy (answeredTx) while it still can be, rather than fail at
-	// its deadline, holding a connection until then.
+	// for a lock ends at database.lock_timeout, and all of them at the
+	// request's deadline, whichever comes first, and the request is answered
+	// 503 server_busy (answeredTx).
 	requests shared.TxManager
 	// jobs are the background jobs' that want the rows requests do: their
-	// waits end as the requests', but with PostgreSQL's error, which fails
-	// the job's attempt.
+	// waits end as the requests', but with the transaction's own error, which
+	// fails the job's attempt.
 	jobs shared.TxManager
 	// patient are the webhooks' deliveries', and the files' cleanup's and
 	// purge's. Their waits end only with the job, at its own timeout or
@@ -58,14 +58,27 @@ func newCommandTx(pool *pgxpool.Pool, c config.DatabaseConfig) shared.TxManager 
 }
 
 // answeredTx gives a transaction of tx that failed for the database's sake
-// the answer of its request. One that a wait for a lock ended (55P03) is
-// server_busy: too much is written there now, and the client tries again
-// after Retry-After. One whose COMMIT got no answer is outcome_unknown: the
-// client reads again before it does anything else. The database's error goes
-// with the answer, for the log (httpserver.APIErrors.Write). One begun inside
-// another leaves the answer to the outermost, whose kind counts.
+// the answer of its request. One that a wait for a lock ended
+// (postgres.LockNotAvailable) is server_busy: too much is written there now,
+// and the client tries again after Retry-After. One whose COMMIT got no
+// answer is outcome_unknown: the client reads again before it does anything
+// else. The database's error goes with the answer, for the log
+// (httpserver.APIErrors.Write). One begun inside another leaves the answer to
+// the outermost, whose kind counts.
 type answeredTx struct {
 	tx shared.TxManager
+}
+
+// poolAnswered gives a request's error the answer server_busy when its time
+// was up before it had a connection of the pool (postgres.ErrPoolInUse): too
+// much is going on now. Any request can come to that, in a transaction or
+// not, and first where its credential is read: so it is told where every
+// error is answered (httpserver.APIConfig.Answer).
+func poolAnswered(err error) error {
+	if errors.Is(err, postgres.ErrPoolInUse) {
+		return fmt.Errorf("%w (%w)", shared.ServerBusy(busyRetry), err)
+	}
+	return err
 }
 
 func (a answeredTx) WithinTx(ctx context.Context, fn func(ctx context.Context) error) error {

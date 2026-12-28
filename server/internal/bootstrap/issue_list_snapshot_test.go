@@ -11,12 +11,22 @@ import (
 
 	issueapp "github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-type listSnapshotWrite struct {
-	sql  string
-	args []any
+// listSnapshotWrite is a write another request commits while a read's snapshot
+// is open: in db, that request's transaction.
+type listSnapshotWrite func(t testing.TB, db rowWriter)
+
+// changing is the write of one statement.
+func changing(sql string, args ...any) listSnapshotWrite {
+	return func(t testing.TB, db rowWriter) {
+		t.Helper()
+		if _, err := db.Exec(pgtest.Soon(t), sql, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 func newListProbe(w issueWorld, stage string) *listSnapshotProbe {
@@ -71,9 +81,7 @@ func interleaveList(t *testing.T, w issueWorld, p *listSnapshotProbe, actor stri
 		t.Fatal("writer reused the reader connection", pid)
 	}
 	for _, write := range writes {
-		if _, err := tx.Exec(writerCtx, write.sql, write.args...); err != nil {
-			t.Fatal(err)
-		}
+		write(t, tx)
 	}
 	if err := tx.Commit(writerCtx); err != nil {
 		t.Fatal(err)
@@ -114,8 +122,10 @@ func TestIssueListSnapshot(t *testing.T) {
 		raw := map[string][]string{"order_by": {"sort_order"}}
 		nextState := uuid.NewV7()
 		old := interleaveList(t, w, p, "walt", func(ctx context.Context) (issueapp.IssueListPage, error) { return u.Execute(ctx, w.web, raw) }, []listSnapshotWrite{
-			{`INSERT INTO states(id,workspace_id,project_id,name,color,"group") VALUES($1,$2,$3,'New state','#000000','started')`, []any{nextState, w.acme, w.web}},
-			{"UPDATE issues SET state_id=$2 WHERE id=$1", []any{first, nextState}},
+			func(t testing.TB, db rowWriter) {
+				insertState(t, db, nextState, w.acme, w.web, "New state", columns{"group": "started"})
+			},
+			changing("UPDATE issues SET state_id=$2 WHERE id=$1", first, nextState),
 		})
 		checkSnapshotIDs(t, old, 2, first, second)
 		if old.Data[0].StateID != w.todo || old.Data[0].ParentID != nil || !slices.Contains(p.steps, "parents") {
@@ -148,8 +158,8 @@ func TestIssueListSnapshot(t *testing.T) {
 		old := interleaveList(t, w, p, "walt", func(ctx context.Context) (issueapp.IssueListPage, error) {
 			return u.Execute(ctx, "acme", w.ids["bob"], raw)
 		}, []listSnapshotWrite{
-			{"UPDATE project_members SET is_active=false WHERE project_id=$1 AND member_id=$2", []any{other, w.ids["walt"]}},
-			{"UPDATE issues SET name='After exit' WHERE id=$1", []any{second}},
+			changing("UPDATE project_members SET is_active=false WHERE project_id=$1 AND member_id=$2", other, w.ids["walt"]),
+			changing("UPDATE issues SET name='After exit' WHERE id=$1", second),
 		})
 		checkSnapshotIDs(t, old, 2, first, second)
 		if old.Data[1].Name != "Second" {
@@ -182,15 +192,16 @@ func snapshotListNames(t *testing.T, field string) {
 	second := w.newWorkItemIn(t, w.web, fmt.Sprintf(`{"name":"Second","state_id":%q,"label_ids":%s,"assignee_ids":%s}`, w.todo, idArray(c.ID), idArray(w.ids["walt"])))
 	third := uuid.NewV7()
 	stage := "labels"
-	writes := []listSnapshotWrite{{"UPDATE labels SET name='Zulu' WHERE id=$1", []any{w.bug}}}
+	writes := []listSnapshotWrite{changing("UPDATE labels SET name='Zulu' WHERE id=$1", w.bug)}
 	if field == "assignee" {
 		stage = "names"
-		writes = []listSnapshotWrite{{"UPDATE users SET display_name='Zulu' WHERE id=$1", []any{w.ids["bob"]}}}
+		writes = []listSnapshotWrite{changing("UPDATE users SET display_name='Zulu' WHERE id=$1", w.ids["bob"])}
 	}
-	writes = append(writes,
-		listSnapshotWrite{`INSERT INTO issues(id,workspace_id,project_id,state_id,sequence_id,name,created_by_id) VALUES($1,$2,$3,$4,7000,'Third',$5)`, []any{third, w.acme, w.web, w.todo, w.ids["alice"]}},
-		listSnapshotWrite{"INSERT INTO issue_labels(id,workspace_id,project_id,issue_id,label_id) VALUES($1,$2,$3,$4,$5)", []any{uuid.NewV7(), w.acme, w.web, third, w.bug}},
-		listSnapshotWrite{"INSERT INTO issue_assignees(id,workspace_id,project_id,issue_id,assignee_id) VALUES($1,$2,$3,$4,$5)", []any{uuid.NewV7(), w.acme, w.web, third, w.ids["bob"]}})
+	writes = append(writes, func(t testing.TB, db rowWriter) {
+		insertIssue(t, db, third, issuePlace{w.acme, w.web, w.todo}, 7000, "Third", columns{"created_by_id": w.ids["alice"]})
+		insertIssueLabel(t, db, itemPlace{w.acme, w.web, third}, w.bug)
+		insertIssueAssignee(t, db, itemPlace{w.acme, w.web, third}, w.ids["bob"])
+	})
 	p := newListProbe(w, stage)
 	u, _ := snapshotListUseCases(w, p)
 	raw := map[string][]string{"order_by": {field + "_name"}}
@@ -239,8 +250,8 @@ func snapshotListFallback(t *testing.T, shape string) {
 	}
 	p := newListProbe(w, "empty")
 	old := interleaveList(t, w, p, "walt", execute(p), []listSnapshotWrite{
-		{"UPDATE issues SET deleted_at=now() WHERE id=$1", []any{first}},
-		{"UPDATE labels SET name='Renamed C' WHERE id=$1", []any{c.ID}},
+		changing("UPDATE issues SET deleted_at=now() WHERE id=$1", first),
+		changing("UPDATE labels SET name='Renamed C' WHERE id=$1", c.ID),
 	})
 	checkSnapshotIDs(t, old, 2)
 	if len(p.reads) != 2 || p.reads[0].Query.Limit != 2 || p.reads[1].Query.Limit != 1 {

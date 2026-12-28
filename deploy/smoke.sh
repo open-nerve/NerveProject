@@ -10,18 +10,21 @@
 #             用户名与组名空，nerve 0755、其余 0644；解到临时目录，python3 读 ELF 头：本架构的 e_machine，没有 PT_INTERP
 #             与 PT_DYNAMIC（静态）。
 #   postgres  镜像取 deploy/compose.yaml 里 db 的 image 一行（摘要只写在那里）；在冒烟自己的网络上起、别名 db，5432 另
-#             发布到 127.0.0.1 的随机端口；pg_isready 等就绪；程序与镜像各一个库。
+#             发布到 127.0.0.1 的随机端口；pg_isready 等就绪；照 README 建角色，nerve 不以超级用户连：nerve 是两个库
+#             （程序与镜像各一个）的所有者，nerve_app 属 nerve_runtime，不拥有任何东西。
 #   program   “只配 Postgres 即可运行”：Linux 且本机架构相符时直接在主机上跑（库走发布的端口）；否则（本机 Apple 芯片）
 #             挂进 deploy/Dockerfile 的同一个基础镜像、接在冒烟的网络上跑（spec R9），打印走了哪一条。环境只给
 #             NERVE_ENV=prod、库地址、签名密钥（python3 写的 Ed25519 PKCS#8）、文件目录与 NERVE_SERVER__ADDR：nerve version
-#             以“nerve <v> commit=<commit>”开头；migrate up；users create（口令经 stdin）；serve 在 60 秒内 /readyz 200；
+#             以“nerve <v> commit=<commit>”开头；照 README“安装（单个程序）”分用两个角色：migrate up 以 nerve，执行
+#             runtime-grants.sql，此后以 nerve_app：users create（口令经 stdin）；serve 在 60 秒内 /readyz 200；
 #             /api/v0/instance 的 version、commit 恰是参数；GET / 200、text/html（网页嵌在程序里）；nerve healthcheck
 #             exit 0；SIGTERM 之后 45 秒内退出 0。
 #   image     docker load 镜像档案；在跑任何容器之前核配置的 linux/<arch> 与 OCI 标签（version、revision 恰是参数，有
 #             source），再核 User 65532:65532、NERVE_ENV=prod、有健康检查；/licenses（0755）恰三个文件、属 root、0644；
 #             签名密钥照 README 与 compose 的话 chown 65532:65532、600 后只读挂入（Linux 上 sudo -n 可用时；Docker Desktop
 #             的挂载不保留属主，改 0644 并打印，spec R9）；照 compose 限住（根文件系统只读、没有 capability、取不得新的
-#             特权，只有文件目录是卷），同一镜像跑 migrate up，再以镜像自己的 CMD 起 serve（端口只发布到 127.0.0.1）：
+#             特权，只有文件目录是卷），一个角色 nerve，同一镜像跑 migrate up，再以镜像自己的 CMD 起 serve（端口只发布到
+#             127.0.0.1）：
 #             120 秒内 healthy，/api/v0/instance 与 GET / 同上，docker stop -t 45 之后退出码 0。
 # 打印的每一行以“smoke: <步>: ”开头、接 ok 或 FAILED（检查运行的日志只摘这些行）。网络与容器都叫 nerve-smoke-<随机>[-…]，
 # trap 只删这些与自己的临时目录；载入的镜像留着（就是 make image 建的那一个）。
@@ -218,29 +221,35 @@ if have "$pg"; then how='already here'; else
 fi
 ok postgres "image: $pg (deploy/compose.yaml's db service; $how)"
 out=$(docker network create "$p" 2>&1) || fail postgres "network create $p: $out"
-pw=$(py token 16)
-out=$(docker run -d --name "$p-db" --network "$p" --network-alias db -p 127.0.0.1::5432 -e POSTGRES_USER=nerve \
-  -e "POSTGRES_PASSWORD=$pw" -e POSTGRES_DB=nerve "$pg" 2>&1) || fail postgres "docker run: $out"
+pw=$(py token 16) apw=$(py token 16)
+out=$(docker run -d --name "$p-db" --network "$p" --network-alias db -p 127.0.0.1::5432 \
+  -e "POSTGRES_PASSWORD=$(py token 16)" "$pg" 2>&1) || fail postgres "docker run: $out"
 t0=$(date +%s)
-until docker exec "$p-db" pg_isready -q -h 127.0.0.1 -U nerve -d nerve > /dev/null 2>&1; do
+until docker exec "$p-db" pg_isready -q -h 127.0.0.1 -U postgres > /dev/null 2>&1; do
   [ $(($(date +%s) - t0)) -lt 60 ] || fail postgres "pg_isready: not ready within 60 s: $(docker logs --tail 5 "$p-db" 2>&1)"
   sleep 1
 done
 pgport=$(docker port "$p-db" 5432/tcp 2>&1 | head -n 1)
 case $pgport in 127.0.0.1:*) ;; *) fail postgres "5432 published on '$pgport', wanted 127.0.0.1 only" ;; esac
-out=$(docker exec "$p-db" psql -v ON_ERROR_STOP=1 -U nerve -d nerve -c 'CREATE DATABASE nerve_program' \
-  -c 'CREATE DATABASE nerve_image' 2>&1) || fail postgres "create databases: $out"
+out=$(docker exec "$p-db" psql -v ON_ERROR_STOP=1 -U postgres -c "CREATE ROLE nerve LOGIN PASSWORD '$pw'" \
+  -c 'CREATE ROLE nerve_runtime NOLOGIN' -c "CREATE ROLE nerve_app LOGIN PASSWORD '$apw' IN ROLE nerve_runtime" \
+  -c 'CREATE DATABASE nerve_program OWNER nerve' -c 'CREATE DATABASE nerve_image OWNER nerve' 2>&1) ||
+  fail postgres "create roles and databases: $out"
 ok postgres "ready after $(($(date +%s) - t0)) s as db on network $p, 5432 also on $pgport; databases nerve_program, nerve_image"
+out=$(docker exec "$p-db" psql -U postgres -Atc "SELECT string_agg(rolname, ',' ORDER BY rolname) FROM pg_roles
+  WHERE rolname LIKE 'nerve%' AND NOT (rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication OR rolbypassrls)" 2>&1)
+[ "$out" = nerve,nerve_app,nerve_runtime ] || fail postgres "roles: '$out' have no special rights, wanted nerve, nerve_app, nerve_runtime"
+ok postgres "roles: nerve owns both databases, nerve_app is in nerve_runtime; none has a superuser's rights"
 
 # 3. program
 case $(uname -m) in x86_64 | amd64) machine=amd64 ;; aarch64 | arm64) machine=arm64 ;; *) machine=$(uname -m) ;; esac
 pkey=$tmp/program-key.pem
 py key "$pkey" || fail program "key: python3"
 if [ "$(uname -s)" = Linux ] && [ "$machine" = "$arch" ]; then
-  route=host purl="postgres://nerve:$pw@$pgport/nerve_program?sslmode=disable" addr=127.0.0.1:$(py port)
+  route=host dbhost=$pgport addr=127.0.0.1:$(py port)
   ok program "route: on this host ($(uname -s) $(uname -m)), Postgres on $pgport, serve on $addr"
 else
-  route=container purl="postgres://nerve:$pw@db:5432/nerve_program?sslmode=disable"
+  route=container dbhost=db:5432
   base=$(awk '$1 == "FROM" { n++; image = $2 } END { if (n == 1) print image; else exit 1 }' "$here/Dockerfile")
   pinned "$base" || fail program "route: deploy/Dockerfile's FROM is '$base', wanted one image pinned by @sha256:<64 hex>"
   if have "$base"; then how='already here'; else
@@ -248,12 +257,15 @@ else
     how=pulled
   fi
   chmod 0644 "$pkey"
-  printf '%s\n' NERVE_ENV=prod "NERVE_DATABASE__URL=$purl" NERVE_AUTH__JWT__PRIVATE_KEY_FILE=/run/secrets/nerve-signing-key \
+  printf '%s\n' NERVE_ENV=prod NERVE_AUTH__JWT__PRIVATE_KEY_FILE=/run/secrets/nerve-signing-key \
     NERVE_FILES__LOCAL__ROOT=/home/nonroot/files NERVE_SERVER__ADDR=:8080 > "$tmp/program.env"
   ok program "route: mounted into deploy/Dockerfile's base image $base ($how) on network $p, Postgres as db: $(uname -s) $(
     uname -m) is not Linux $arch (spec R9); the key mode 0644 (Docker Desktop's mounts keep no owner)"
 fi
-# 一条 nerve 命令（stdin 照传）；-d：在后台起 serve
+# 库的地址：以所有者连的只给迁移，其余都以 nerve_app 连
+ourl="postgres://nerve:$pw@$dbhost/nerve_program?sslmode=disable"
+purl="postgres://nerve_app:$apw@$dbhost/nerve_program?sslmode=disable"
+# 一条 nerve 命令（stdin 照传），以 $purl 连库；-d：在后台起 serve
 prog() {
   if [ "$route" = host ]; then
     if [ "$1" = -d ]; then
@@ -268,10 +280,10 @@ prog() {
   elif [ "$1" = -d ]; then
     shift
     docker run -d --name "$p-program" -p 127.0.0.1::8080 --network "$p" --platform "linux/$arch" --entrypoint /nerve \
-      -v "$bin:/nerve:ro" -v "$pkey:/run/secrets/nerve-signing-key:ro" --env-file "$tmp/program.env" "$base" "$@"
+      -v "$bin:/nerve:ro" -v "$pkey:/run/secrets/nerve-signing-key:ro" --env-file "$tmp/program.env" -e "NERVE_DATABASE__URL=$purl" "$base" "$@"
   else
     docker run --rm -i --name "$p-program-$1" --network "$p" --platform "linux/$arch" --entrypoint /nerve \
-      -v "$bin:/nerve:ro" -v "$pkey:/run/secrets/nerve-signing-key:ro" --env-file "$tmp/program.env" "$base" "$@"
+      -v "$bin:/nerve:ro" -v "$pkey:/run/secrets/nerve-signing-key:ro" --env-file "$tmp/program.env" -e "NERVE_DATABASE__URL=$purl" "$base" "$@"
   fi
 }
 alive() {
@@ -283,8 +295,11 @@ out=$(prog version < /dev/null 2> "$tmp/err") || fail program "version: exit $?:
 line=$(printf '%s\n' "$out" | head -n 1)
 case $line in "nerve $v commit=$c" | "nerve $v commit=$c "*) ;; *) fail program "version: '$line', wanted 'nerve $v commit=$c ...'" ;; esac
 ok program "version: $line"
-out=$(prog migrate up < /dev/null 2>&1) || fail program "migrate up: exit $?: $(printf '%s\n' "$out" | tail -n 5)"
-ok program "migrate up: $(printf '%s\n' "$out" | tail -n 1 | cut -c1-160)"
+out=$(purl=$ourl; prog migrate up < /dev/null 2>&1) || fail program "migrate up: exit $?: $(printf '%s\n' "$out" | tail -n 5)"
+ok program "migrate up, as nerve: $(printf '%s\n' "$out" | tail -n 1 | cut -c1-160)"
+out=$(docker exec -i "$p-db" psql -v ON_ERROR_STOP=1 -U nerve -d nerve_program < "$here/runtime-grants.sql" 2>&1) ||
+  fail program "runtime-grants.sql: $out"
+ok program "runtime-grants.sql: as nerve; from here on nerve runs as nerve_app"
 out=$(py password | prog users create --email smoke@example.test 2>&1) ||
   fail program "users create: exit $?: $(printf '%s\n' "$out" | tail -n 5)"
 ok program "users create: smoke@example.test (the password on stdin): $(printf '%s\n' "$out" | tail -n 1 | cut -c1-160)"

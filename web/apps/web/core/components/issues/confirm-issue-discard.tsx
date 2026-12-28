@@ -52,12 +52,7 @@ export function ConfirmIssueDiscard(props: Props) {
           <Button variant="secondary" onClick={handleClose} disabled={isSaving}>
             {t("cancel")}
           </Button>
-          <Button
-            variant="primary"
-            onClick={() => void onSaveDraft()}
-            loading={isSaving}
-            disabled={isSaving || !canSave}
-          >
+          <Button variant="primary" onClick={() => void onSaveDraft()} loading={isSaving} disabled={!canSave}>
             {isSaving ? t("saving") : t("save_to_drafts")}
           </Button>
         </div>

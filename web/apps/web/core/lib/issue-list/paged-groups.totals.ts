@@ -39,15 +39,22 @@ export function listTotal(value: PagedGroups, grouping: Grouping): number {
 }
 
 /**
- * Whether the groups, and a board's lanes, can hold as many work items together as nerve counts in the list: they cannot
- * once someone else has changed one that has not been read since.
+ * Whether the groups, and a board's lanes, can hold as many work items together as nerve counts in the list, and the
+ * cells of each as many as it counts there: they cannot once someone else has changed one that has not been read since.
  */
 export function makeUpTheList(value: PagedGroups, grouping: Grouping): boolean {
   const { sub_group_by } = grouping;
-  const lanes = [...(value.subgroupTotals?.keys() ?? [])].map((lane) => laneTotal(value, lane, grouping) ?? 0);
+  const lanes = [...(value.subgroupTotals ?? [])];
   return (
     listTotal(value, grouping) === value.total &&
-    (!sub_group_by || among(lanes, value.total, sub_group_by) === value.total)
+    [...value.groups.values()].every((group) => groupTotal(group, grouping) === group.total) &&
+    lanes.every(([lane, counted]) => laneTotal(value, lane, grouping) === counted) &&
+    (!sub_group_by ||
+      among(
+        lanes.map(([, counted]) => counted),
+        value.total,
+        sub_group_by
+      ) === value.total)
   );
 }
 

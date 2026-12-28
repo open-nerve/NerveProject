@@ -57,7 +57,7 @@ interface Credentials {
 }
 
 /** Bounded fixture commands against one service; closing aborts and joins the ones in flight. */
-function s3Client(endpoint: string, credentials: Credentials) {
+export function s3Client(endpoint: string, credentials: Credentials) {
   const abort = new AbortController();
   const pending = new Set<Promise<unknown>>();
   let closed = false;
@@ -76,15 +76,18 @@ function s3Client(endpoint: string, credentials: Credentials) {
     ...credentials,
   });
   const createBucket = async (connection: Connection, deadline = Date.now() + 12_000): Promise<S3Bucket> => {
+    let last: unknown;
     for (;;) {
       const left = deadline - Date.now();
-      if (left <= 0) throw new Error("S3 data plane did not become ready");
+      if (left <= 0) throw new Error("S3 data plane did not become ready", { cause: last });
       try {
         // Probe one owned bucket until its bounded readiness deadline.
         await command(connection, "create-bucket", {}, Math.min(12_000, left));
         break;
       } catch (error) {
-        if (abort.signal.aborted || Date.now() >= deadline) throw error;
+        if (abort.signal.aborted) throw error;
+        // One the deadline cut short says nothing of why those before it failed.
+        if (last === undefined || Date.now() < deadline) last = error;
         // Back off between attempts; never overlap SDK commands.
         await sleep(100, undefined, { signal: abort.signal });
       }

@@ -175,7 +175,7 @@ func eventTypes() []string {
 func eventSubscribers(p ports, inserter jobInserter) []shared.EventSubscriber {
 	return slices.Concat(
 		issue.Subscribers(p.issue, inserter),
-		planning.Subscribers(inserter),
+		planning.Subscribers(p.planning, inserter),
 		asset.Subscribers(p.asset, inserter),
 		notification.Subscribers(p.notification, inserter),
 		navigation.Subscribers(p.navigation, inserter),

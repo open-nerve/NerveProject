@@ -18,9 +18,7 @@ func wantCollaborationEvent(t *testing.T, p *recordedEvents, eventType, kind str
 		t.Fatalf("published %d events, want one %s", len(p.rows), eventType)
 	}
 	e := p.rows[0]
-	if e.ID == (uuid.UUID{}) || e.ID == id || e.Type != eventType || e.Entity != (shared.EntityRef{Kind: kind, ID: id}) || e.WorkspaceID != acme || e.ProjectID != web || e.ActorID == nil || *e.ActorID != alice || !e.OccurredAt.Equal(clockNow) {
-		t.Errorf("event envelope=%+v", e)
-	}
+	wantEnvelope(t, e, eventType, web, shared.EntityRef{Kind: kind, ID: id})
 	if !reflect.DeepEqual(e.Changes, changes) {
 		t.Errorf("changes=%+v want=%+v", e.Changes, changes)
 	}

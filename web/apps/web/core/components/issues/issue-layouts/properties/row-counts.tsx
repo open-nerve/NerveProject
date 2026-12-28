@@ -4,15 +4,17 @@
  * See the LICENSE file for details.
  */
 
+import type { ComponentType, SVGProps } from "react";
 import { observer } from "mobx-react";
 import { Link, useParams } from "react-router";
 import { Tooltip } from "@makeplane/propel/components/tooltip";
 import { AttachOutline, LinkOutline, ViewsOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@nerve/i18n";
 import { generateWorkItemLink } from "@nerve/utils";
+import { clickRowLink } from "@/components/common/row-link";
 import { useProject } from "@/hooks/store/use-project";
 import { usePlatformOS } from "@/hooks/use-platform-os";
-import { RowControl, type RowPropertyProps } from "./row-property";
+import type { RowPropertyProps } from "./row-property";
 
 // Each shows only on a work item that has some.
 
@@ -37,61 +39,50 @@ export const RowSubWorkItems = observer(function RowSubWorkItems({ issue }: RowP
           sequenceId: issue.sequence_id,
         })
       : null;
-  const label = `${t("common.sub_work_items")}: ${issue.sub_issues_count}`;
-  const content = (
-    <>
-      <ViewsOutline className="h-3 w-3 flex-shrink-0" />
-      <span className="text-caption-sm-regular">{issue.sub_issues_count}</span>
-    </>
-  );
+  const name = t("common.sub_work_items");
+  const count = issue.sub_issues_count;
+  if (!link) return <RowCount name={name} count={count} Icon={ViewsOutline} />;
+  const label = `${name}: ${count}`;
   return (
     <Tooltip label={label} disabled={isMobile}>
-      {link ? (
-        <Link
-          to={link}
-          aria-label={label}
-          className={`${countClassName} clickable hover:bg-layer-1`}
-          onFocus={(event) => event.stopPropagation()}
-          onClick={(event) => event.stopPropagation()}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" || event.key === " ") event.stopPropagation();
-          }}
-        >
-          {content}
-        </Link>
-      ) : (
-        <span className={countClassName}>{content}</span>
-      )}
+      <Link to={link} aria-label={label} className={`${countClassName} clickable relative hover:bg-layer-1`}>
+        <ViewsOutline className="h-3 w-3 flex-shrink-0" />
+        <span className="text-caption-sm-regular">{count}</span>
+      </Link>
     </Tooltip>
   );
 });
 
-export function RowLinks({ issue }: RowPropertyProps) {
-  const { t } = useTranslation();
+/** Information only: a click on it opens the work item, as on the rest of the row. */
+function RowCount({
+  name,
+  count,
+  Icon,
+}: {
+  name: string;
+  count: number;
+  Icon: ComponentType<SVGProps<SVGSVGElement>>;
+}) {
   const { isMobile } = usePlatformOS();
-  if (!issue.link_count) return null;
+  if (!count) return null;
   return (
-    <Tooltip label={`${t("common.links")}: ${issue.link_count}`} disabled={isMobile}>
-      <RowControl className={countClassName}>
-        <LinkOutline className="h-3 w-3 flex-shrink-0" />
-        <div className="text-caption-sm-regular">{issue.link_count}</div>
-      </RowControl>
+    <Tooltip label={`${name}: ${count}`} disabled={isMobile}>
+      {/* oxlint-disable-next-line jsx_a11y/click-events-have-key-events, jsx_a11y/no-static-element-interactions -- the keyboard has the row's link */}
+      <span className={`${countClassName} relative cursor-pointer`} onClick={clickRowLink} onAuxClick={clickRowLink}>
+        <Icon className="h-3 w-3 flex-shrink-0" aria-hidden="true" />
+        <span className="sr-only">{name}</span>
+        <span className="text-caption-sm-regular">{count}</span>
+      </span>
     </Tooltip>
   );
 }
 
-/** Information only, so a click still opens the work item like the rest of the row. */
+export function RowLinks({ issue }: RowPropertyProps) {
+  const { t } = useTranslation();
+  return <RowCount name={t("common.links")} count={issue.link_count} Icon={LinkOutline} />;
+}
+
 export function RowAttachments({ issue }: RowPropertyProps) {
   const { t } = useTranslation();
-  const { isMobile } = usePlatformOS();
-  if (!issue.attachment_count) return null;
-  return (
-    <Tooltip label={`${t("content_files.title")}: ${issue.attachment_count}`} disabled={isMobile}>
-      <span className={countClassName}>
-        <AttachOutline className="h-3 w-3 flex-shrink-0" aria-hidden="true" />
-        <span className="sr-only">{t("content_files.title")}</span>
-        <span className="text-caption-sm-regular">{issue.attachment_count}</span>
-      </span>
-    </Tooltip>
-  );
+  return <RowCount name={t("content_files.title")} count={issue.attachment_count} Icon={AttachOutline} />;
 }

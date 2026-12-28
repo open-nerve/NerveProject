@@ -28,10 +28,13 @@ import {
   subIssuesAdded,
   updateIssue,
 } from "../../fixtures/issues";
-import { saveButton } from "../../fixtures/locators/controls";
+import { addCondition, displayPanel } from "../../fixtures/issue-filters-page";
+import { deleteButton, saveButton } from "../../fixtures/locators/controls";
 import { descriptionEditor, issueTitle } from "../../fixtures/locators/issue-detail";
 import { dialogDescription, newIssueDialog, titleField } from "../../fixtures/locators/issue-dialog";
-import { issueRow } from "../../fixtures/locators/issue-list";
+import { issueLink, issueRow } from "../../fixtures/locators/issue-list";
+import { closePeekButton, peekView } from "../../fixtures/locators/issue-peek";
+import { groupByToggle } from "../../fixtures/locators/list-controls";
 import { newAccount } from "../../fixtures/people";
 import { answerTo, sentHeld } from "../../fixtures/requests";
 import { stateIds } from "../../fixtures/states";
@@ -89,6 +92,85 @@ for (const layout of ["list", "spreadsheet"] as const) {
       await page.goBack();
       await expectArrival(page, seed.path);
     }
+    await expectListPageQuiet(page, watch);
+  });
+}
+
+for (const layout of ["list", "spreadsheet"] as const) {
+  test(`I8 (page): the rows of a ${layout} open under one another to the third level, where the next opens the peek, and follow what is renamed, deleted, moved, sorted, filtered and grouped`, async ({
+    api,
+    page,
+  }, info) => {
+    const seed = await issueListProject(api, info);
+    const make = (name: string, parent?: { id: string }) =>
+      createIssue(api, seed.member.token, seed.project.id, { name, parent_id: parent?.id, state_id: seed.states.Todo });
+    const first = await make("First level");
+    const second = await make("Second level", first);
+    const third = await make("Third level", second);
+    const gone = await make("Beside the third", second);
+    const fourth = await make("Fourth level", third);
+    await make("Fifth level", fourth);
+    const preferences = await readProjectPreferences(api, seed.member.token, seed.project.id);
+    await saveListPreferences(api, seed, {
+      filters: {},
+      display_filters: { ...preferences.display_filters, layout, sub_issue: false, order_by: "sort_order" },
+    });
+    const { watch } = await openIssueList(page, seed);
+    // The list's rows: an open peek has some of its own, of what is under its work item.
+    const names = page.locator("[data-issue-id]:not(#full-screen-portal *) a[data-row-link]");
+    const open = (issue: { id: string }) =>
+      issueRow(page, issue.id)
+        .getByRole("button", { name: /^Sub-work items/, expanded: false })
+        .click();
+    await expect(names).toHaveText(["First level"]);
+    await open(first);
+    await expect(names).toHaveText(["First level", "Second level"]);
+    await open(second);
+    await expect(names).toHaveText(["First level", "Second level", "Third level", "Beside the third"]);
+    await open(third);
+    await expect(names).toHaveText(["First level", "Second level", "Third level", "Fourth level", "Beside the third"]);
+    await open(fourth);
+    const peek = peekView(page);
+    await expect(issueTitle(peek)).toHaveValue("Fourth level");
+    await closePeekButton(peek).click();
+    await expect(closePeekButton(peek)).toHaveCount(0);
+
+    await issueRow(page, gone.id).getByRole("button", { name: "Options: Beside the third", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
+    await deleteButton(page.getByRole("dialog")).click();
+    const shown = ["First level", "Second level", "Third level", "Fourth level"];
+    await expect(names).toHaveText(shown);
+
+    // The rows go as the list is read in another order or by another filter, and come back open.
+    const display = await displayPanel(page);
+    const order = display.getByRole("button", { name: "Order by", exact: true }).locator("../..");
+    await order.getByRole("button", { name: "Last created", exact: true }).click();
+    await page.keyboard.press("Escape");
+    await expect(names).toHaveText(shown);
+    await addCondition(page, "Priority");
+    await page.getByRole("option", { name: "None", exact: true }).click();
+    await page.keyboard.press("Escape");
+    await expect(names).toHaveText(shown);
+    if (layout === "list") {
+      const groups = groupByToggle(await displayPanel(page)).locator("../..");
+      await groups.getByRole("button", { name: "Priority", exact: true }).click();
+      await page.keyboard.press("Escape");
+      // In a group of its own now, the row begins closed; what is under it is as it was left.
+      await expect(names).toHaveText(["First level"]);
+      await open(first);
+      await open(second);
+      await open(third);
+      await expect(names).toHaveText(shown);
+    }
+
+    await issueLink(page, third.id).click();
+    await issueTitle(peek).fill("Third, renamed");
+    await expect(names).toHaveText(["First level", "Second level", "Third, renamed", "Fourth level"]);
+    const parent = peek.getByRole("button", { name: "Add parent work item", exact: true }).locator("..");
+    await parent.getByRole("button", { name: "Remove", exact: true }).click();
+    // Nothing is under the second any more: the third is a row of the list's own.
+    await expect(names).toHaveText(["Third, renamed", "First level", "Second level"]);
+    await expect(issueRow(page, second.id).getByRole("button", { name: /^Sub-work items/ })).toHaveCount(0);
     await expectListPageQuiet(page, watch);
   });
 }
@@ -191,7 +273,7 @@ test("I8 (page): native searches add two existing children and create one; progr
   });
 
   // Follow the child's own native address; the picker must exclude it and every level below it.
-  const childHref = await issueRow(page, first.id).getAttribute("href");
+  const childHref = await issueLink(page, first.id).getAttribute("href");
   expect(childHref).toBe(`/${seed.slug}/browse/WEB-${first.sequence_id}`);
   await page.goto(childHref!);
   const changeParent = page.getByRole("button", { name: "Add parent work item", exact: true });

@@ -25,7 +25,7 @@ WHERE u.receiver_id = $3::uuid AND u.workspace_id = $4 AND u.deleted_at IS NULL 
 type CountUnreadNotificationsParams struct {
 	AllSenders     []string
 	MentionSenders []string
-	ReceiverID     uuid.UUID
+	ActorID        uuid.UUID
 	WorkspaceID    uuid.UUID
 	Now            time.Time
 	ProjectIds     []uuid.UUID
@@ -37,7 +37,7 @@ type CountUnreadNotificationsRow struct {
 	MentionsUnread int64
 }
 
-// A receiver's two unread counts in a workspace (spec 2.2, R3), one for each tab, each of the senders it is given:
+// A caller's two unread counts in a workspace (spec 2.2, R3), one for each tab, each of the senders it is given:
 // his undeleted, unread, unarchived notifications not snoozed at now, snoozed_till at or before now being over (R6;
 // the statement reads no clock), of the projects he reads, own-only as the list (R2). It counts every one, so the
 // unread index has the rows it counts, WHERE deleted_at IS NULL AND read_at IS NULL AND archived_at IS NULL, with
@@ -46,7 +46,7 @@ func (q *Queries) CountUnreadNotifications(ctx context.Context, arg CountUnreadN
 	row := q.db.QueryRow(ctx, countUnreadNotifications,
 		arg.AllSenders,
 		arg.MentionSenders,
-		arg.ReceiverID,
+		arg.ActorID,
 		arg.WorkspaceID,
 		arg.Now,
 		arg.ProjectIds,
@@ -75,7 +75,7 @@ LIMIT $13
 `
 
 type ListNotificationsParams struct {
-	ReceiverID  uuid.UUID
+	ActorID     uuid.UUID
 	WorkspaceID uuid.UUID
 	ProjectIds  []uuid.UUID
 	ProjectOwn  []bool
@@ -104,13 +104,14 @@ type ListNotificationsRow struct {
 	CreatedAt     time.Time
 }
 
-// A page of a receiver's notifications in a workspace (M7 P1c spec 2.3, 2.5), newest first and then by id, after the
+// A page of a caller's notifications in a workspace (M7 P1c spec 2.3, 2.5), newest first and then by id, after the
 // cursor's row when there is one: his undeleted ones of the projects he reads, which come as the paired arrays of
 // project ids and own-only flags, in an own-only project only those of the work items he created, so one of an
-// unknown creator is not selected (R2: the guest rule's SQL copy, here, in the unread counts and in mark-all-read's
-// batch alone, which the six-cell test holds to issue's HiddenFrom); of one of the senders; read, unread or both;
-// archived ones, snoozed or not, or ones not archived, snoozed at now or not, snoozed_till after now being snoozed (R6;
-// M8 P5 spec §2.7: snoozed applies to the ones not archived alone; the statement reads no clock).
+// unknown creator is not selected (R2: the guest rule, in the one spelling the issue module's statements have it in,
+// of the creator the notification holds; so in the unread counts and in mark-all-read's batch); of one of the
+// senders; read, unread or both; archived ones, snoozed or not, or ones not archived, snoozed at now or not,
+// snoozed_till after now being snoozed (R6; M8 P5 spec §2.7: snoozed applies to the ones not archived alone; the
+// statement reads no clock).
 // Every condition precedes the LIMIT, which includes the caller's lookahead. An index of (receiver_id, workspace_id,
 // created_at DESC, id DESC) is walked in its order, each row's project looked up in the arrays, so nothing is sorted:
 // that of the undeleted ones, or of them the mentions', the archived ones' or the snoozed ones', which are few of a
@@ -120,7 +121,7 @@ type ListNotificationsRow struct {
 // sqlc types the id as a time.
 func (q *Queries) ListNotifications(ctx context.Context, arg ListNotificationsParams) ([]ListNotificationsRow, error) {
 	rows, err := q.db.Query(ctx, listNotifications,
-		arg.ReceiverID,
+		arg.ActorID,
 		arg.WorkspaceID,
 		arg.ProjectIds,
 		arg.ProjectOwn,

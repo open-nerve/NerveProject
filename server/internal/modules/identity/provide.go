@@ -48,6 +48,9 @@ type PublicProfile = app.PublicProfile
 // reset committed first leaves none.
 type CredentialLock interface {
 	LockCaller(ctx context.Context, actor shared.Actor, now time.Time) error
+	// LockCallerAccount is LockCaller, and answers the account as read under
+	// the lock, for a write that goes by the caller's address.
+	LockCallerAccount(ctx context.Context, actor shared.Actor, now time.Time) (app.AccountState, error)
 }
 
 // CredentialCheck is what CredentialLock checks, without its lock: that the
@@ -71,6 +74,7 @@ type Provided struct {
 	PublicProfiles  PublicProfiles
 	CredentialLock  CredentialLock
 	CredentialCheck CredentialCheck
+	store           *postgresadapter.Store
 }
 
 // Provide builds identity's adapters for the other modules.
@@ -81,6 +85,7 @@ func Provide(pool *pgxpool.Pool) Provided {
 		Purger:          store.Purger(),
 		Accounts:        store, PublicProfiles: store,
 		CredentialLock: callerLock{lock: credentialLock(store)}, CredentialCheck: credentialCheck(store),
+		store: store,
 	}
 }
 
@@ -95,9 +100,9 @@ func credentialCheck(store *postgresadapter.Store) app.CredentialCheck {
 	return app.CredentialCheck{Sessions: store, APITokens: store}
 }
 
-// callerLock is the credential lock without the locked account: another
-// module learns only whether the caller's credential holds, never the
-// account's password hash.
+// callerLock is the credential lock as another module takes it: it learns
+// whether the caller's credential holds, and his account's state if it asks,
+// never the account's password hash.
 type callerLock struct {
 	lock app.CredentialLock
 }
@@ -105,4 +110,12 @@ type callerLock struct {
 func (l callerLock) LockCaller(ctx context.Context, actor shared.Actor, now time.Time) error {
 	_, err := l.lock.Lock(ctx, actor, now)
 	return err
+}
+
+func (l callerLock) LockCallerAccount(ctx context.Context, actor shared.Actor, now time.Time) (app.AccountState, error) {
+	account, err := l.lock.Lock(ctx, actor, now)
+	if err != nil {
+		return app.AccountState{}, err
+	}
+	return app.AccountState{ID: actor.UserID, Email: account.Email, Active: account.Active}, nil
 }

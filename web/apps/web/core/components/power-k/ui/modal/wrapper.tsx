@@ -28,12 +28,7 @@ type Props = {
 /** The command palette: the commands' host (usePaletteHost) in a dialog, its search in the dialog's header. */
 export const ProjectsAppPowerKModalWrapper = observer(function ProjectsAppPowerKModalWrapper(props: Props) {
   const { commandsListComponent: CommandsListComponent, context, isOpen, onClose } = props;
-  const { list, setIsWorkspaceLevel, handleKeyDown, shouldFilter } = usePaletteHost({
-    context,
-    isOpen,
-    onClose,
-    escapeEmptiesFirst: true,
-  });
+  const { list, setIsWorkspaceLevel, handleKeyDown, shouldFilter } = usePaletteHost({ context, isOpen, onClose });
 
   return (
     <ModalCore
@@ -54,7 +49,12 @@ export const ProjectsAppPowerKModalWrapper = observer(function ProjectsAppPowerK
         }}
         className="w-full"
       >
-        <PowerKModalHeader context={context} onSearchChange={list.setSearchTerm} searchTerm={list.searchTerm} />
+        <PowerKModalHeader
+          context={context}
+          isOpen={isOpen}
+          onSearchChange={list.setSearchTerm}
+          searchTerm={list.searchTerm}
+        />
         <Command.List className="vertical-scrollbar scrollbar-sm max-h-96 overflow-scroll outline-none">
           <CommandsListComponent {...list} />
         </Command.List>

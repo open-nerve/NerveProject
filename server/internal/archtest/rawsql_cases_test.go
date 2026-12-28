@@ -2,6 +2,7 @@ package archtest
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -136,5 +137,49 @@ func TestAFileThatDoesNotParseIsReported(t *testing.T) {
 	got := rawSQLViolations(files)
 	if prefix := file + " does not parse: " + file + ":3:8: "; len(got) != 1 || !strings.HasPrefix(got[0], prefix) {
 		t.Errorf("violations = %q, want one that starts %q", got, prefix)
+	}
+}
+
+// A statement of ownStatements passes in the file it is registered for, and
+// there alone; that file may run no other.
+func TestAFilesOwnStatementPassesInItAlone(t *testing.T) {
+	const file, other = "internal/platform/postgres/lock_wait.go", "internal/platform/postgres/pool.go"
+	source := func(statement string) string {
+		return "package postgres\n\nfunc look(ctx context.Context, c *pgx.Conn) { c.QueryRow(ctx, " + strconv.Quote(statement) + ", 1) }\n"
+	}
+	for _, tt := range []struct {
+		path, statement string
+		reported        int
+	}{
+		{file, ownStatements[file], 0},
+		{file, "SELECT email FROM users WHERE id = $1", 2},
+		{other, ownStatements[file], 2},
+	} {
+		files := rawSQLBase()
+		files[tt.path] = source(tt.statement)
+		if got := rawSQLViolations(files); len(got) != tt.reported {
+			t.Errorf("%s with %q: %q, want %d reports", tt.path, tt.statement, got, tt.reported)
+		}
+	}
+}
+
+// The methods of statementPasser hand on the statement they are given, each to
+// the method of its own name: a statement of its own there, one handed to
+// another method, and the same method in another file are reported.
+func TestAStatementHandedOnPassesInItsFileAlone(t *testing.T) {
+	for _, tt := range []struct {
+		name, file, body string
+		want             int
+	}{
+		{"handed on", statementPasser, "p.pool.Exec(ctx, sql, args...)", 0},
+		{"in another file", "internal/platform/postgres/pool.go", "p.pool.Exec(ctx, sql, args...)", 1},
+		{"a statement of its own", statementPasser, `p.pool.Exec(ctx, "DELETE FROM users")`, 2},
+		{"another variable", statementPasser, "p.pool.Exec(ctx, other)", 1},
+		{"to another method", statementPasser, "p.pool.Query(ctx, sql)", 1},
+	} {
+		source := "package postgres\n\nfunc (p pooled) Exec(ctx context.Context, sql string, args ...any) { " + tt.body + " }\n"
+		if got := rawSQLViolations(map[string]string{tt.file: source}); len(got) != tt.want {
+			t.Errorf("%s: %q, want %d violations", tt.name, got, tt.want)
+		}
 	}
 }

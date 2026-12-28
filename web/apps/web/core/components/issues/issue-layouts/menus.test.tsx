@@ -48,7 +48,7 @@ it("a real list row owns one menu across responsive layouts, so a context action
     )
   );
   expect(document.querySelectorAll('[data-context-menu="true"]')).toHaveLength(1);
-  const row = host.querySelector<HTMLElement>('a[data-issue-id="x"] > div')!;
+  const row = host.querySelector<HTMLElement>('[data-issue-id="x"]')!;
   await act(async () => row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })));
   const panel = document.querySelector('[data-context-menu="true"]')!;
   const item = [...panel.querySelectorAll("button")].find(
@@ -68,7 +68,7 @@ it("a real list row owns one menu across responsive layouts, so a context action
     elsewhere.focus();
     await act(async () => row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })));
     await strike(document.activeElement!, "Escape");
-    expect(document.activeElement).toBe(host.querySelector('a[data-issue-id="x"]'));
+    expect(document.activeElement).toBe(host.querySelector('[data-issue-id="x"] a'));
   } finally {
     elsewhere.remove();
   }

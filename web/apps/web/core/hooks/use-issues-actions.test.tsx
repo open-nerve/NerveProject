@@ -242,7 +242,7 @@ it.each(["restore", "delete", "collapse"] as const)(
         await read.promise;
         const list = tab.app.issue.archivedIssues.currentList!;
         expect(list.scope.workspaceSlug).toBe("other");
-        expect(list.reconciled.value?.total).toBe(1);
+        expect(list.total).toBe(1);
         const sent = await requestedIssue(
           tab.nerve,
           () => (operation === "restore" ? actions.restoreIssue!("B", "old") : actions.removeIssue("B", "old")),
@@ -254,7 +254,7 @@ it.each(["restore", "delete", "collapse"] as const)(
             : noContent()
         );
         await expect(sent.promise).resolves.toBeUndefined();
-        expect(list.reconciled.value?.total).toBe(0);
+        expect(list.total).toBe(0);
         expect(tab.app.issue.archivedIssues.getIssueIds()).toEqual([]);
         expect(tab.nerve.calls).toHaveLength(2);
       }

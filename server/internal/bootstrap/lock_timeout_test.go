@@ -74,6 +74,62 @@ func TestARequestThatWaitsTooLongForItsParentIsBusy(t *testing.T) {
 	}
 }
 
+// Each wait of a request for a lock has the lock timeout to itself, so one that
+// waits several times over can come to its own deadline in a wait that has not
+// lasted that long: it is told that nerve is busy all the same. bob's
+// deactivation locks both his workspaces in one statement, acme first;
+// another transaction lets acme go a second later, and beta's row is held on.
+// The request has two seconds and so has each wait.
+func TestARequestThatRunsOutOfTimeAmidItsWaitsIsBusy(t *testing.T) {
+	alone(t, limitsAreShort)
+	w := newDeactivationWorldWith(t, func(cfg *config.Config) {
+		cfg.Server.RequestTimeout, cfg.Database.LockTimeout = 2*time.Second, 2*time.Second
+	})
+	w.clears(t, w.ops, w.lab)
+	const path = "/api/v0/me/deactivate"
+	waitForFanouts(t, w.pool)
+	before := tableRows(t, w.pool, writtenInTheBackground)
+	holdsBeta := holding(t, w.pool, "SELECT 1 FROM workspaces WHERE id = $1 FOR UPDATE", w.workspace(t, "beta"))
+	holdsAcme := holding(t, w.pool, "SELECT 1 FROM workspaces WHERE id = $1 FOR UPDATE", w.workspace(t, "acme"))
+	req := newRequest(t, http.MethodPost, w.base+path, w.tokens["bob"], nil)
+	sent := sendInBackground(req)
+	pgtest.WaitForStatementLockWaitBehind(t, w.pool, holdsAcme.Conn().PgConn(), 2*time.Second, "LockMemberWorkspaces")
+	time.Sleep(time.Second)
+	release(t, holdsAcme)
+	a := receiveWithin(t, sent, 4*time.Second, "answer while beta's row is held")
+	if a.err != nil {
+		t.Fatal(a.err)
+	}
+	issueWorld{contract: w.contract}.wantBusy(t, http.MethodPost+" "+path, req, a.res, a.body)
+	release(t, holdsBeta)
+	if after := tableRows(t, w.pool, writtenInTheBackground); !maps.Equal(after, before) {
+		t.Errorf("the tables after the busy answer:\n%v\nwant them as they were:\n%v", after, before)
+	}
+	if got := byCommand.deactivate(w, t, "bob"); got != "" {
+		t.Errorf("the deactivation again = %q, want it done", got)
+	}
+}
+
+// When a personal access token was last used is written at best, before the
+// request it came with: while another transaction holds the token's row, the
+// request waits the lock timeout, half a second, and goes on without it, well
+// before its own deadline.
+func TestATokenWhoseRowIsHeldStillAuthenticates(t *testing.T) {
+	alone(t, limitsAreShort)
+	w := newIssueWorldWith(t, func(cfg *config.Config) { cfg.Database.LockTimeout = 500 * time.Millisecond })
+	var token struct {
+		ID    uuid.UUID
+		Token string
+	}
+	decodeAnswer(t, w.send(t, "bob", http.MethodPost, "/api/v0/me/api-tokens", `{"label":"ci"}`, http.StatusCreated), &token)
+	holding(t, w.pool, "SELECT 1 FROM api_tokens WHERE id = $1 FOR UPDATE", token.ID)
+	a := receiveWithin(t, sendInBackground(newRequest(t, http.MethodGet, w.base+"/api/v0/me/profile", token.Token, nil)), 4*time.Second,
+		"answer while the token's row is held")
+	if a.err != nil || a.res.StatusCode != http.StatusOK {
+		t.Errorf("with a token whose row is held: %+v, want 200", a)
+	}
+}
+
 // The requests' transactions and those of the jobs that want the same rows
 // have database.lock_timeout; the webhooks' deliveries', the files' cleanup's
 // and an administrator's command's have none, and wait as long as they may.
@@ -98,11 +154,10 @@ func TestTheLockTimeoutOfEachKindOfTransaction(t *testing.T) {
 	}
 }
 
-// Every operation that writes may answer server_busy, as the contract says
-// it: its transaction may wait too long for a lock (transactions.requests).
-// Three writes begin none, and so have no lock timeout: each is one
-// statement, on a row of the caller's own (M2 design 6.4). No read answers
-// it: it takes no lock (transactions.snapshots).
+// Every operation that writes lists server_busy itself: its transaction may
+// wait too long for a lock (transactions.requests). No read does: it takes no
+// lock (transactions.snapshots), and answers it only as any operation can,
+// without a connection to be had.
 func TestTheWritesMayAnswerServerBusyAndNoReadDoes(t *testing.T) {
 	t.Parallel()
 	var silent, reads []string
@@ -114,8 +169,7 @@ func TestTheWritesMayAnswerServerBusyAndNoReadDoes(t *testing.T) {
 			silent = append(silent, op.ID)
 		}
 	}
-	slices.Sort(silent)
-	if want := []string{"logout", "revokeApiToken", "updateProfile"}; !slices.Equal(silent, want) || len(reads) != 0 {
-		t.Errorf("the writes that do not declare server_busy = %q, want %q; the reads that do = %q, want none", silent, want, reads)
+	if len(silent) != 0 || len(reads) != 0 {
+		t.Errorf("the writes that do not list server_busy = %q, the reads that do = %q; want none", silent, reads)
 	}
 }

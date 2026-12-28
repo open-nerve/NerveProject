@@ -194,10 +194,10 @@ test("G19 (acceptance): the filters of the cycles list and of the modules list",
   await expectEscapeBackTo(page, key, button(page, "Display"));
 });
 
-// On Web's modules list a right-click on Beta's row opens its menu, the same entries as its button's, the first
-// focused; its Edit, clicked, closes the menu and opens Beta's change dialog holding Beta's name, description and
+// On Web's modules list a right-click on Beta's row opens its menu, the same entries as its button's, none focused
+// before an arrow comes to the first; its Edit, clicked, closes the menu and opens Beta's change dialog holding Beta's name, description and
 // status, which Escape closes.
-test("G19 (acceptance): a right-click on a module's row opens its menu, its first entry focused", async ({
+test("G19 (acceptance): a right-click on a module's row opens its menu, an arrow comes to its first entry", async ({
   api,
   signedInPage,
 }, testInfo) => {
@@ -213,6 +213,8 @@ test("G19 (acceptance): a right-click on a module's row opens its menu, its firs
   const rowMenu = page.getByRole("menu");
   expect(await entriesOf(rowMenu)).toEqual(entries);
   const edit = rowMenu.getByRole("menuitem", { name: "Edit", exact: true });
+  await expect(rowMenu).toBeFocused();
+  await page.keyboard.press("ArrowDown");
   await expect(edit).toBeFocused();
   await edit.click();
   await expect(rowMenu).toHaveCount(0);

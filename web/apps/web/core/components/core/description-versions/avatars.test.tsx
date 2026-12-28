@@ -6,18 +6,18 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { profilePage } from "@/components/assets/fake-profile-page";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { answered, json } from "@/lib/auth/fake-nerve";
+import { rest } from "@/lib/fake-dom";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
 import { membershipOf } from "@/store/member/workspace/fake-members";
 import { userOf } from "@/store/member/fake-users";
 import { DescriptionVersionsRoot } from "./root";
 import { EditorMentionsRoot } from "@/components/editor/embeds/mentions/root";
-// Only open/closed presentation is elided. Host resolution, member facts, capabilities and images are real.
+// Of the menu only open/closed presentation is elided. Host resolution, member facts, capabilities and images are real.
 function Frame({ children }: { children: ReactNode }) {
   return <div>{children}</div>;
 }
 vi.mock("@nerve/ui", () => ({ CustomMenu: Object.assign(Frame, { MenuItem: Frame }) }));
 vi.mock("./modal", () => ({ DescriptionVersionsModal: () => null }));
-vi.mock("@nerve/propel/popover", () => ({ Popover: Object.assign(Frame, { Button: Frame, Panel: Frame }) }));
 let tab: Awaited<ReturnType<typeof profilePage>>;
 beforeEach(async () => {
   vi.useFakeTimers();
@@ -98,6 +98,7 @@ it("history dropdown and embedded mention use their host workspace even when the
       />
     </Routes>
   );
+  await rest(document.querySelector("a"));
   await waitForPickerDOM(
     () => document.querySelectorAll('img[src="/static/host.png"]').length === 2,
     "host author images"

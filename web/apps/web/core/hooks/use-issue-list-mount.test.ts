@@ -1,6 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EIssuesStoreType, type TListPageType } from "@nerve/types";
+import { drawnOnce } from "@/lib/fake-component";
 import { sessionKey } from "@/lib/session-key";
 import { issueOf, issuePageOf } from "@/store/issue/fake-issues";
 import { issueStoreTab } from "@/store/issue/fake-issue-tab";
@@ -41,7 +42,7 @@ it("has no key at an address that names no project", async () => {
   const tab = await issueStoreTab();
   f.params = { workspaceSlug: "ws" };
   f.role = 15;
-  useIssueListMount(EIssuesStoreType.PROJECT, tab.app.issue, () => undefined, { limit: 20 });
+  drawnOnce(() => useIssueListMount(EIssuesStoreType.PROJECT, tab.app.issue, () => undefined, { limit: 20 }));
   const [key] = f.calls[0]!;
   expect(sessionKey({ status: "signed-in", loginId: "x" }, ...(key as [string, ...string[]]))).toBeNull();
   tab.app.dispose();
@@ -53,11 +54,13 @@ it("keys a real list by login and drops a retired session's late answer; refusal
   f.role = 15;
   const run = (tab: typeof x) => {
     f.calls = [];
-    useIssueListMount(
-      EIssuesStoreType.PROJECT,
-      tab.app.issue,
-      (options) => tab.app.issue.projectIssues.selectIssues("ws", "A", options),
-      { limit: 20 }
+    drawnOnce(() =>
+      useIssueListMount(
+        EIssuesStoreType.PROJECT,
+        tab.app.issue,
+        (options) => tab.app.issue.projectIssues.selectIssues("ws", "A", options),
+        { limit: 20 }
+      )
     );
     return f.calls[0]!;
   };
@@ -90,7 +93,7 @@ it("keys a cycle page's list by its cycle and gates it as its project's list", a
     f.params = params;
     f.role = role;
     f.calls = [];
-    useIssueListMount(EIssuesStoreType.CYCLE, tab.app.issue, () => undefined, { limit: 20 });
+    drawnOnce(() => useIssueListMount(EIssuesStoreType.CYCLE, tab.app.issue, () => undefined, { limit: 20 }));
     const [key] = f.calls[0]!;
     return key ? sessionKey({ status: "signed-in", loginId: "x" }, ...(key as [string, ...string[]])) : null;
   };
@@ -112,7 +115,7 @@ it("keys a module page's list by its module and gates it as its project's list",
     f.params = params;
     f.role = role;
     f.calls = [];
-    useIssueListMount(type, tab.app.issue, () => undefined, { limit: 20 });
+    drawnOnce(() => useIssueListMount(type, tab.app.issue, () => undefined, { limit: 20 }));
     const [key] = f.calls[0]!;
     return key ? sessionKey({ status: "signed-in", loginId: "x" }, ...(key as [string, ...string[]])) : null;
   };

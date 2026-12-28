@@ -42,7 +42,7 @@ it("swimlane uses unique subgroup total, independent cell cursors and one canoni
   await renderBoard();
   const lane = [...host.querySelectorAll("button")].find((button) => button.textContent === "high4");
   expect(lane, "accessible lane header reports unique count, not 3+3 cells").toBeDefined();
-  expect(host.querySelectorAll('a[id^="issue_shared_"]')).toHaveLength(2);
+  expect(host.querySelectorAll('[id^="issue_shared_"]')).toHaveLength(2);
   const cell = (id: string) => host.querySelector(`[id="${id}__high"]`)!;
   const more = (id: string) =>
     [...cell(id).querySelectorAll("button")].find((el) => el.textContent === "common.load_more ↓")!;
@@ -82,7 +82,7 @@ it("swimlane uses unique subgroup total, independent cell cursors and one canoni
   expect(tab.app.issue.issues.getIssueById("shared")!.label_ids).toEqual(["L1", "L2"]);
   // both cells show the one work item, as it now is
   await act(async () => changedElsewhere(tab, { ...shared, name: "Renamed", updated_at: "2026-10-30T00:00:00Z" }));
-  expect([...host.querySelectorAll('a[id^="issue_shared_"]')].map((card) => card.textContent)).toEqual([
+  expect([...host.querySelectorAll('[id^="issue_shared_"]')].map((card) => card.textContent)).toEqual([
     expect.stringContaining("Renamed"),
     expect.stringContaining("Renamed"),
   ]);

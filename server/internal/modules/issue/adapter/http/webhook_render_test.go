@@ -89,7 +89,8 @@ func TestAVisibleRenderIsItsContractShape(t *testing.T) {
 }
 
 // A gone resource has no data, only the facts the webhook's domain composes it of: the project, and a comment's work
-// item; a hidden one has nothing; an error is the render's error (M8 P2c spec 2.9).
+// item; a hidden one has nothing; an error is the render's error (M8 P2c spec 2.9), and goes with whether he was
+// judged to read the resource before it.
 func TestAGoneOrHiddenRenderHasNoData(t *testing.T) {
 	project, item, reader := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	renderer := func(f *fakeWebhookRender) httpadapter.WebhookRenderer { return httpadapter.NewWebhookRenderer(f) }
@@ -102,14 +103,19 @@ func TestAGoneOrHiddenRenderHasNoData(t *testing.T) {
 	if want := (shared.Rendering{Seen: shared.RenderGone, ProjectID: project, IssueID: item}); err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("gone comment = %+v, %v; want %+v", got, err, want)
 	}
-	for _, f := range []*fakeWebhookRender{{}, {err: errGone}} {
-		t.Run(fmt.Sprint("err ", f.err), func(t *testing.T) {
+	judged := &fakeWebhookRender{issue: app.RenderedIssue{Seen: shared.RenderVisible}, comment: app.RenderedComment{Seen: shared.RenderVisible}, err: errGone}
+	for _, f := range []*fakeWebhookRender{{}, {err: errGone}, judged} {
+		t.Run(fmt.Sprintf("judged %t, err %v", f == judged, f.err), func(t *testing.T) {
+			var want shared.Rendering
+			if f == judged {
+				want.Seen = shared.RenderVisible
+			}
 			for name, render := range map[string]func(context.Context, uuid.UUID, uuid.UUID) (shared.Rendering, error){
 				"work item": renderer(f).RenderIssue, "comment": renderer(f).RenderComment,
 			} {
 				got, err := render(context.Background(), reader, item)
-				if !errors.Is(err, f.err) || !reflect.DeepEqual(got, shared.Rendering{}) {
-					t.Errorf("%s = %+v, %v; want nothing, %v", name, got, err, f.err)
+				if !errors.Is(err, f.err) || !reflect.DeepEqual(got, want) {
+					t.Errorf("%s = %+v, %v; want %+v, %v", name, got, err, want, f.err)
 				}
 			}
 		})

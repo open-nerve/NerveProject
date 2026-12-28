@@ -44,13 +44,15 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) er
 }
 
 const deleteExpiredSessions = `-- name: DeleteExpiredSessions :execrows
-DELETE FROM auth_sessions
-WHERE id IN (
+WITH expired AS MATERIALIZED (
     SELECT s.id FROM auth_sessions s
     WHERE s.expires_at < $1
     LIMIT $2
     FOR UPDATE SKIP LOCKED
 )
+DELETE FROM auth_sessions AS t
+USING expired
+WHERE t.id = expired.id
 `
 
 type DeleteExpiredSessionsParams struct {
@@ -60,8 +62,8 @@ type DeleteExpiredSessionsParams struct {
 
 // The periodic cleanup (M2 design 3.15): up to batch sessions that expired before now. A row
 // another transaction holds (a refresh, a revocation) is skipped, not waited for: the next run
-// deletes it, and the cleanup never joins the lock order of 3.5. The subquery needs its alias:
-// without it sqlc finds expires_at ambiguous.
+// deletes it, and the cleanup never joins the lock order of 3.5. The locked rows are a MATERIALIZED
+// CTE, read once, as the audit module's ExpireLogs says why (M7-M8-05).
 func (q *Queries) DeleteExpiredSessions(ctx context.Context, arg DeleteExpiredSessionsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteExpiredSessions, arg.Now, arg.Batch)
 	if err != nil {

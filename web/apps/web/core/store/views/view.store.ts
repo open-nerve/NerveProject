@@ -48,9 +48,9 @@ export class ViewStore implements IViewStore {
    * Each container's views, a project's or a workspace's own, by its id, in nerve's order, reconciled between fetches
    * and changes.
    */
-  readonly lists = new ReconciledByKey<View[]>();
+  private readonly lists = new ReconciledByKey<View[]>();
   /** Each view as nerve last answered it alone; null once deleted here (a fetch out meanwhile answers null too). */
-  readonly details = new ReconciledByKey<View | null>();
+  private readonly details = new ReconciledByKey<View | null>();
   // services
   private readonly service: ViewsService;
   /** The changes of the views, which write nerve's answers into the values above. */
@@ -70,7 +70,8 @@ export class ViewStore implements IViewStore {
       rootStore.workspaceRoot.workspaces?.find((workspace) => workspace.id === workspaceId);
     this.workspaceBySlug = (workspaceSlug) => rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug);
     // the caller's favorites follow the views nerve deletes or changes, read then (built after this store)
-    this.changes = new ViewChanges(this, this.service, {
+    const { lists, details, getViewById } = this;
+    this.changes = new ViewChanges({ lists, details, getViewById }, this.service, {
       forget: ({ workspace_id, id }) => rootStore.favorites.forgetTarget(workspace_id, "view", id),
       rename: ({ workspace_id, id, name, logo_props }) =>
         rootStore.favorites.renameTarget(workspace_id, "view", id, { name, logo_props }),

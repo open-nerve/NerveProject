@@ -6,7 +6,15 @@ import { draw, host, key, settle, type } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
-import { acme, at, favoriteFolder, favoritesTab, listOf, loadFavorites } from "@/store/favorites/fake-favorites";
+import {
+  acme,
+  at,
+  favoriteFolder,
+  favoritesTab,
+  listOf,
+  loadFavorites,
+  shownFavorites,
+} from "@/store/favorites/fake-favorites";
 import { FavoriteFolderForm } from "./favorite-folder-form";
 
 // A folder's name, made or changed in the sidebar's line (M7/P7 spec 2.3, R6; D41): the name trimmed; a blank one is
@@ -107,7 +115,7 @@ it("keeps the field, out of use, while nerve has not answered: Escape and a clic
   await settle(10);
   expect(onClose).toHaveBeenCalledTimes(1);
   expect(toasts).toEqual([{ type: "success", title: "success", message: "favorite_created_successfully" }]);
-  expect(tab.current.store.lists.get(acme.id)).toEqual([later, soon]);
+  expect(shownFavorites(tab.current.store)).toEqual([soon, later]);
 });
 
 it("shows nerve's refusal of a name taken under the field, the field kept, in use and focused, no toast", async () => {

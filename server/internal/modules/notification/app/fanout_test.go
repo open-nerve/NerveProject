@@ -21,7 +21,7 @@ import (
 // reads that take no lock, of the work item, its project's names and the recheck, and the one insert (M7 P1b spec
 // 2.6, 2.9). No call after the lock takes a project's or a workspace's lock: the ports have none to take.
 func commentedCalls() []string {
-	return []string{callLine("ShareIssue", workItem), callLine("NotificationIssue", workItem), callLine("SubscriberIDs", workItem),
+	return []string{callLine("ShareIssue", workItem), callLine("NotificationIssue", workItem), callLine("SubscriberIDs", workItem, commented().OccurredAt),
 		callLine("State", rowProject, doing), callLine("Identifier", rowWorkspace, rowProject),
 		callLine("DecideMany", shared.Action("issue.read"), rowWorkspace, rowProject, []uuid.UUID{alice, carol}),
 		callLine("CommentText", comment), callLine("InsertNotifications", 2)}

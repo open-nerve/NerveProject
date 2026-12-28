@@ -90,7 +90,8 @@ func (u *TriageIntakeIssue) Execute(ctx context.Context, id uuid.UUID, t domain.
 		if err != nil {
 			return err
 		}
-		accept, err := u.acceptance(ctx, h, t)
+		var accept *domain.IssuePatch
+		accept, h.states, err = u.acceptance(ctx, h, t)
 		if err != nil {
 			return err
 		}
@@ -184,7 +185,7 @@ func (u *TriageIntakeIssue) duplicable(ctx context.Context, actor uuid.UUID, h h
 // acceptance is the change the triage t makes to the work item h holds
 // through the update core (R6): none, nil, unless t accepts it; an
 // accept's moves it to the project's default state, read under the lock
-// (pickState). What cannot be is an error, found before anything is
+// (pickState) with the others, which it answers for the core. What cannot be is an error, found before anything is
 // written: a project without a default state, as for a creation; one whose
 // default state is of the triage group, into which an accept would leave
 // the work item in Triage while its intake row says accepted, against the
@@ -192,22 +193,22 @@ func (u *TriageIntakeIssue) duplicable(ctx context.Context, actor uuid.UUID, h h
 // is in already, which the accept would leave it in, changing nothing,
 // while its intake row, not yet accepted, says otherwise: the same
 // agreement broken (M7 P2b spec 2.2, n1).
-func (u *TriageIntakeIssue) acceptance(ctx context.Context, h held, t domain.Triage) (*domain.IssuePatch, error) {
+func (u *TriageIntakeIssue) acceptance(ctx context.Context, h held, t domain.Triage) (*domain.IssuePatch, []StateRef, error) {
 	if t.Status != domain.IntakeAccepted {
-		return nil, nil
+		return nil, nil, nil
 	}
 	states, err := u.d.States.States(ctx, h.issue.ProjectID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	state, found := pickState(states, nil)
 	switch {
 	case !found:
-		return nil, fmt.Errorf("project %s has no default state", h.issue.ProjectID)
+		return nil, nil, fmt.Errorf("project %s has no default state", h.issue.ProjectID)
 	case state.Group == domain.GroupTriage:
-		return nil, fmt.Errorf("project %s has its default state %s in the triage group", h.issue.ProjectID, state.ID)
+		return nil, nil, fmt.Errorf("project %s has its default state %s in the triage group", h.issue.ProjectID, state.ID)
 	case state.ID == h.issue.StateID:
-		return nil, fmt.Errorf("work item %s, not yet accepted, is in its project's default state %s already", h.issue.ID, state.ID)
+		return nil, nil, fmt.Errorf("work item %s, not yet accepted, is in its project's default state %s already", h.issue.ID, state.ID)
 	}
-	return &domain.IssuePatch{StateID: &state.ID}, nil
+	return &domain.IssuePatch{StateID: &state.ID}, states, nil
 }

@@ -28,6 +28,8 @@ export class ProjectFacts {
   private readonly unarchived = new ReconciledByKey<Project[]>();
   /** Each workspace's archived projects. */
   private readonly archived = new ReconciledByKey<Project[]>();
+  /** Each workspace's newest read of its projects that are not archived, while it is out. */
+  private readonly directoriesOut = new Map<string, Promise<unknown>>();
   /** Directory keys survive temporary workspace absence, so dispatch snapshots include earlier accepted reads. */
   private readonly directoryWorkspaces = new Set<string>();
   /**
@@ -110,6 +112,7 @@ export class ProjectFacts {
     const source = this.directoryOf(archived);
     const reads = this.captureFacts();
     const reading = source.fetch(workspaceId, read);
+    if (!archived) this.watchDirectory(workspaceId, reading);
     // Reconcile cross-source facts during the existing read replay, immediately before publication.
     // Doing this in the async read callback leaves another microtask in which a detail can be accepted.
     source.confirm(workspaceId, (value, answered) => {
@@ -134,6 +137,23 @@ export class ProjectFacts {
       runInAction(() => projects.forEach((project) => this.notePresence(project, source.answeredAt(workspaceId))));
     }
     return projects;
+  }
+
+  private watchDirectory(workspaceId: string, reading: Promise<unknown>) {
+    this.directoriesOut.set(workspaceId, reading);
+    const ended = () => {
+      if (this.directoriesOut.get(workspaceId) === reading) this.directoriesOut.delete(workspaceId);
+    };
+    reading.then(ended, ended);
+  }
+
+  /** Resolves once the workspace's projects are not being read: at once, or as that read ends, answered or not. */
+  async directoryRead(workspaceId: string): Promise<void> {
+    const reading = this.directoriesOut.get(workspaceId);
+    if (!reading) return;
+    await reading.catch(() => undefined);
+    // a newer read may have taken over
+    await this.directoryRead(workspaceId);
   }
 
   /** A project nerve has just made: first in its workspace's list, as nerve lists it. */

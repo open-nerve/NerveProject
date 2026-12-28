@@ -10,7 +10,6 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/open-nerve/NerveProject/server/internal/modules/asset"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
@@ -72,12 +71,12 @@ func composed(t *testing.T, cfg config.Config) (composition, modules) {
 func TestTheAppDoesNotStartWithoutAWorkerForWhatItEnqueues(t *testing.T) {
 	t.Parallel()
 	c, m := composed(t, testConfig(t, pgtest.NewDatabase(t), false))
-	all := m.served(asset.TransferLimiters{})
+	all := m.served()
 	var refusals []string
 	for n := range all {
 		without := slices.Clone(all)
 		without[n].jobs = nil
-		if _, err := c.schedule(without); err != nil {
+		if _, err := c.schedule(without, nil); err != nil {
 			refusals = append(refusals, err.Error())
 		}
 	}
@@ -87,7 +86,7 @@ func TestTheAppDoesNotStartWithoutAWorkerForWhatItEnqueues(t *testing.T) {
 	if !slices.Equal(refusals, want) {
 		t.Errorf("without each module's jobs in turn: %q, want %q", refusals, want)
 	}
-	if _, err := c.schedule(all); err != nil {
+	if _, err := c.schedule(all, nil); err != nil {
 		t.Errorf("with every module's jobs: %v", err)
 	}
 	// A kind no port said fails the write that wants it.

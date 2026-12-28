@@ -10,17 +10,18 @@ import (
 )
 
 // RevokeAPIToken revokes one of the caller's tokens:
-// DELETE /api/v0/api-tokens/{token_id}. It is one statement, no transaction
-// (M2 design 6.4).
+// DELETE /api/v0/api-tokens/{token_id}. It is one statement, in a transaction
+// for the bound on its wait for the token's row (M2 design 6.4).
 type RevokeAPIToken struct {
 	tokens APITokenRevoker
+	tx     shared.TxManager
 	clock  Clock
 	logger *slog.Logger
 }
 
 // NewRevokeAPIToken returns the use case.
-func NewRevokeAPIToken(tokens APITokenRevoker, clock Clock, logger *slog.Logger) *RevokeAPIToken {
-	return &RevokeAPIToken{tokens: tokens, clock: clock, logger: logger}
+func NewRevokeAPIToken(tokens APITokenRevoker, tx shared.TxManager, clock Clock, logger *slog.Logger) *RevokeAPIToken {
+	return &RevokeAPIToken{tokens: tokens, tx: tx, clock: clock, logger: logger}
 }
 
 // Execute revokes token id of the caller. A token that does not exist, is
@@ -31,7 +32,12 @@ func (r *RevokeAPIToken) Execute(ctx context.Context, id uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	revoked, err := r.tokens.RevokeAPIToken(ctx, id, actor.UserID, r.clock.Now())
+	var revoked bool
+	err = r.tx.WithinTx(ctx, func(ctx context.Context) error {
+		var err error
+		revoked, err = r.tokens.RevokeAPIToken(ctx, id, actor.UserID, r.clock.Now())
+		return err
+	})
 	switch {
 	case err != nil:
 		return err
