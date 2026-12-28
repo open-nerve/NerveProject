@@ -15,8 +15,6 @@ import { CustomMenu } from "@nerve/ui";
 import { useIssueDetailModals } from "@/hooks/store/use-issue-detail";
 // components
 import { ISSUE_RELATION_OPTIONS } from "@/components/relations";
-// types
-import type { TIssueRelationTypes } from "@nerve/types";
 
 type Props = {
   issueId: string;
@@ -27,13 +25,7 @@ export const RelationActionButton = observer(function RelationActionButton(props
   const { customButton, issueId } = props;
   const { t } = useTranslation();
   // store hooks
-  const { setRelationKey, toggleRelationModal } = useIssueDetailModals();
-
-  // handlers
-  const handleOnClick = (relationKey: TIssueRelationTypes) => {
-    setRelationKey(relationKey);
-    toggleRelationModal(issueId, relationKey);
-  };
+  const { toggleRelationModal } = useIssueDetailModals();
 
   // button element
   const customButtonElement = customButton ? <>{customButton}</> : <AddOutline className="h-4 w-4" />;
@@ -53,9 +45,7 @@ export const RelationActionButton = observer(function RelationActionButton(props
           <CustomMenu.MenuItem
             // oxlint-disable-next-line react/no-array-index-key
             key={index}
-            onClick={() => {
-              handleOnClick(item.key);
-            }}
+            onClick={() => toggleRelationModal(issueId, item.key)}
           >
             <div className="flex items-center gap-2">
               {item.icon(12)}

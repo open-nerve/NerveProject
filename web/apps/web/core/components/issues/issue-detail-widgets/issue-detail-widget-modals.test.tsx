@@ -35,12 +35,8 @@ beforeEach(async () => {
 afterEach(async () => tab.close());
 /** Opens the dialog that adds existing work items to one, as its sub-work items or as related ones; gives that one. */
 async function opened(mode: "sub_issue" | "relation") {
-  if (mode === "sub_issue") {
-    modals.openSubIssueDialog("existing", "parent");
-  } else {
-    modals.setRelationKey("blocked_by");
-    modals.toggleRelationModal("source", "blocked_by");
-  }
+  if (mode === "sub_issue") modals.openSubIssueDialog("existing", "parent");
+  else modals.toggleRelationModal("source", "blocked_by");
   await tab.render(
     <IssueDetailModalContext.Provider value={modals}>
       <IssueDetailWidgetModals workspaceSlug="ws" projectId="A" issueId="source" />
