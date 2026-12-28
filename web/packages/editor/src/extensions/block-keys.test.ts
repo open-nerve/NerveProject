@@ -140,6 +140,16 @@ it.each<[what: string, before: string, after: string]>([
   expect(read()).toBe(after);
 });
 
+it.each(["table(row(cell(p:|)) row(cell(p:a)))", "table(row(cell(p:|) cell(p:a)))"])(
+  "Backspace in an empty cell of a table with another, %s, leaves the table as it is",
+  (before) => {
+    open(before);
+    press(editor, "Backspace");
+    press(editor, "Backspace");
+    expect(read()).toBe(before);
+  }
+);
+
 /** Selects the whole of the cell that holds the bar, as a drag over its edge does. */
 function openCell(written: string) {
   open(written);
@@ -267,7 +277,13 @@ it.each<[Deleting, selects: string[]]>([
         const left = said(contentOf(editor.state.doc));
         if (left !== said(content) && left !== said(content.filter((one) => !goes(one))))
           wrong.push(`${before} -> ${read()}`);
-        if (editor.state.selection instanceof NodeSelection) selected.add(nameOf(editor.state.selection.node));
+        const { selection: after } = editor.state;
+        if (after instanceof NodeSelection) {
+          selected.add(nameOf(after.node));
+          // the block beyond the caret, never the one the caret was in
+          if (selection instanceof TextSelection && selection.from > after.from && selection.from < after.to)
+            wrong.push(`${before} -> ${read()}, which held the caret`);
+        }
       }
     expect(wrong).toEqual([]);
     expect([...selected].toSorted()).toEqual(selects);

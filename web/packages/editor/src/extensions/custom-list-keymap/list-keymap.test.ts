@@ -159,6 +159,8 @@ const LEFT: [key: "Backspace" | "Delete", lines: string[]][] = [
   ["Backspace", ["- a|b"]],
   ["Backspace", ["- ab|", "- c"]],
   ["Delete", ["- a|b"]],
+  ["Delete", ["- a|b", "- c"]],
+  ["Delete", ["a|b", "- c"]],
   ["Delete", ["- a", "- |bc"]],
 ];
 
