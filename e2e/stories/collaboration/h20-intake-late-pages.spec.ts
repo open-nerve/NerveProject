@@ -46,7 +46,10 @@ const anyToast = (page: Page) => page.getByLabel("Notifications", { exact: true 
 /** How a declined intake row reads: declined by who, neither snoozed nor a duplicate. */
 const declinedBy = (id: string) => ({ status: "declined", snoozed_till: null, duplicate_to_id: null, written_by: id });
 
-test("H20 (page): alice goes Back while a decline is out, by the keyboard and by the pointer: the selection stays where Back put it once nerve answers, and the declined row, which had the focus back, leaves the list giving it to the next row, never to the page's body; Forward finds the declined one, its header saying so", async ({
+// Alice goes Back while a decline is out, by the keyboard and by the pointer: the selection stays where Back put it
+// once nerve answers, and the declined row, which had the focus back, leaves the list giving it to the next row, never
+// to the page's body; Forward finds the declined one, its header saying so.
+test("H20 (page): alice goes Back while a decline is out, by the keyboard and by the pointer", async ({
   api,
   browserName,
   db,
@@ -120,7 +123,10 @@ test("H20 (page): alice goes Back while a decline is out, by the keyboard and by
   await expectQuietConsole(page, watch);
 });
 
-test("H20 (page): alice's decline of a Web work item, answered after a move to Ops' intake, moves nothing there; back on Web, its list is read again; Acme's counts and Web's closed list, answered after a move to Beta's intake, change nothing of Beta's list, tab or count; back on Web, its closed list is read again", async ({
+// Alice's decline of a Web work item, answered after a move to Ops' intake, moves nothing there; back on Web, its list
+// is read again; Acme's counts and Web's closed list, answered after a move to Beta's intake, change nothing of Beta's
+// list, tab or count; back on Web, its closed list is read again.
+test("H20 (page): alice's decline of a Web work item, answered after a move to Ops' intake, moves nothing there", async ({
   api,
   signedInPage,
 }, testInfo) => {

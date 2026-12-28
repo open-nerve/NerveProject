@@ -47,7 +47,12 @@ import { readsSettled } from "../../fixtures/workspace-view-pages";
 /** The text of a notification of a work item's assignment to Alice by Bob. */
 const BOB_ASSIGNED_ALICE = "Bob assigned Alice";
 
-test("H10 (page): alice, Web's admin, opens the notifications of three pending work items of its intake: each embeds its detail, the work item read twice; its header offers the triages and a Close, no previous or next, ↑ and ↓ stepping nowhere, its menu and its assignees beside their buttons, its label and assignee shown; declined by the keyboard, snoozed by the pointer and accepted on a narrow screen, through the modal and its default state, each stays selected, the list unchanged, the embed saying its new status, the focus on its primary action or its region", async ({
+// Alice, Web's admin, opens the notifications of three pending work items of its intake: each embeds its detail, the
+// work item read twice; its header offers the triages and a Close, no previous or next, ↑ and ↓ stepping nowhere, its
+// menu and its assignees beside their buttons, its label and assignee shown; declined by the keyboard, snoozed by the
+// pointer and accepted on a narrow screen, through the modal and its default state, each stays selected, the list
+// unchanged, the embed saying its new status, the focus on its primary action or its region.
+test("H10 (page): alice triages three pending work items from their notifications", async ({
   api,
   browserName,
   db,
@@ -175,7 +180,11 @@ test("H10 (page): alice, Web's admin, opens the notifications of three pending w
   await expectQuietConsole(page, watch);
 });
 
-test("H10 (page): bob, Web's member, opens the notifications of a pending, a declined and an accepted work item: the two embedded, read twice, their headers offering him copy and open alone; the accepted one peeked at, read once, its close leaving the focus on its card's main button; gus, its guest, opens the notification of his own, embedded, offered copy and open alone", async ({
+// Bob, Web's member, opens the notifications of a pending, a declined and an accepted work item: the two embedded,
+// read twice, their headers offering him copy and open alone; the accepted one peeked at, read once, its close leaving
+// the focus on its card's main button; gus, its guest, opens the notification of his own, embedded, offered copy and
+// open alone.
+test("H10 (page): bob, a member, sees a pending, a declined and an accepted work item from their notifications, no triage", async ({
   api,
   baseURL,
   browser,
@@ -245,7 +254,10 @@ test("H10 (page): bob, Web's member, opens the notifications of a pending, a dec
   });
 });
 
-test("H10 (page): alice leaves embedded work items: Close, by the keyboard, clears the selection, the focus on the card's main button; a deletion, the same, as is that of a work item peeked at; Close once the tab no longer lists the card, the focus on the list; Open, on a pending one, goes to the intake page selecting it", async ({
+// Alice leaves embedded work items: Close, by the keyboard, clears the selection, the focus on the card's main button;
+// a deletion, the same, as is that of a work item peeked at; Close once the tab no longer lists the card, the focus on
+// the list; Open, on a pending one, goes to the intake page selecting it.
+test("H10 (page): alice leaves embedded work items by Close, by a deletion and by Open", async ({
   api,
   browserName,
   signedInPage,
@@ -332,7 +344,10 @@ test("H10 (page): alice leaves embedded work items: Close, by the keyboard, clea
   await expectQuietConsole(page, watch, { errors: failedLoads(browserName, 404) });
 });
 
-test("H10 (page): Web's intake turned off, alice, its admin, opens the notification of a pending work item of it: embedded, offered copy and Close alone, no triage, deletion or Open (nerve refuses each, issue.intake_disabled, and the intake page is its disabled page)", async ({
+// Web's intake turned off, alice, its admin, opens the notification of a pending work item of it: embedded, offered
+// copy and Close alone, no triage, deletion or Open (nerve refuses each, issue.intake_disabled, and the intake page is
+// its disabled page).
+test("H10 (page): with the intake turned off, its notification's work item offers no triage", async ({
   api,
   signedInPage,
 }, testInfo) => {
@@ -357,7 +372,10 @@ test("H10 (page): Web's intake turned off, alice, its admin, opens the notificat
   await expectQuietConsole(page, watch);
 });
 
-test("H20 (page): alice opens the browse page of a pending work item of Web's intake: once its read answers, the intake page takes its place, its open tab selecting it; moved to a declined one's, the closed tab selects it; Back returns to the pending one's intake page, never to a browse page", async ({
+// Alice opens the browse page of a pending work item of Web's intake: once its read answers, the intake page takes its
+// place, its open tab selecting it; moved to a declined one's, the closed tab selects it; Back returns to the pending
+// one's intake page, never to a browse page.
+test("H20 (page): the browse address of an intake's work item leads to the intake selecting it", async ({
   api,
   signedInPage,
 }, testInfo) => {

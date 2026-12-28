@@ -21,10 +21,11 @@ function changed(rows: CycleRow[], name: string, to: Partial<CycleRow>): CycleRo
   return rows.map((c) => (c.name === name ? { ...c, ...to } : c));
 }
 
-test("G8 (API): of Web's Q1 and Q2, ended, Now, current, and Later, a draft, Now and Later may not be archived nor may a guest archive Q1; the member archives Q1, then Q2, a second archive of Q1 writing nothing; they leave Web's list for its archived catalog, Q2 first, and Q1 is still read; the admin restores Q1, a second restore writing nothing, and it is listed again in its place", async ({
-  api,
-  db,
-}, testInfo) => {
+// Of Web's Q1 and Q2, ended, Now, current, and Later, a draft, Now and Later may not be archived nor may a guest
+// archive Q1; the member archives Q1, then Q2, a second archive of Q1 writing nothing; they leave Web's list for its
+// archived catalog, Q2 first, and Q1 is still read; the admin restores Q1, a second restore writing nothing, and it is
+// listed again in its place.
+test("G8 (API): only ended cycles are archived, by whom may, and restored", async ({ api, db }, testInfo) => {
   const admin = await newAccount(api, testInfo, "admin");
   const slug = slugFor(testInfo);
   await createWorkspace(api, admin.token, { name: "Acme", slug });

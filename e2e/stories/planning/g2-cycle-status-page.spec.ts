@@ -48,7 +48,11 @@ function shanghaiNoonTwoDaysOn(now: Date): { at: Date; day: string } {
   return { at: new Date(`${day}T04:00:00Z`), day };
 }
 
-test("G2 (page): Web keeps Shanghai's time and the admin's browser another day's; of Web's cycles, those of Shanghai's yesterday and of last year are completed, today's current, tomorrow's and one ten days on upcoming, Icebox and Backlog drafts; his list shows today's in the card of the cycle in progress, the upcoming ones by their first days then the drafts by name, and the completed ones, closed until opened, in nerve's order, each with its days of Web's calendar", async ({
+// Web keeps Shanghai's time and the admin's browser another day's; of Web's cycles, those of Shanghai's yesterday and
+// of last year are completed, today's current, tomorrow's and one ten days on upcoming, Icebox and Backlog drafts; his
+// list shows today's in the card of the cycle in progress, the upcoming ones by their first days then the drafts by
+// name, and the completed ones, closed until opened, in nerve's order, each with its days of Web's calendar.
+test("G2 (page): a cycle's status follows Web's own time zone, not the browser's", async ({
   clockWorld: world,
   browser,
 }, testInfo) => {

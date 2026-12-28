@@ -88,7 +88,11 @@ async function expectEscapeBackTo(page: Page, key: string, toggle: Locator): Pro
   await expect(toggle).toBeFocused();
 }
 
-test("G19 (acceptance): mem's dialogs on Web's cycles list and modules list close on a click outside them and send nothing: a new cycle's and a new module's, opened from Add cycle and Add Module by the keyboard, a name typed, the focus back on that button; Sprint's and Alpha's change, opened from its row's menu and renamed, the focus back on the menu's button; nerve keeps the cycles and the modules as they were", async ({
+// Mem's dialogs on Web's cycles list and modules list close on a click outside them and send nothing: a new cycle's
+// and a new module's, opened from Add cycle and Add Module by the keyboard, a name typed, the focus back on that
+// button; Sprint's and Alpha's change, opened from its row's menu and renamed, the focus back on the menu's button;
+// nerve keeps the cycles and the modules as they were.
+test("G19 (acceptance): a click outside a cycle's or a module's dialog closes it and sends nothing", async ({
   api,
   signedInPage,
 }, testInfo) => {
@@ -156,7 +160,10 @@ test("G19 (acceptance): mem's dialogs on Web's cycles list and modules list clos
   ]);
 });
 
-test("G19 (acceptance): the filters of Web's cycles list and modules list, and the display of Sprint's page and Alpha's, each opened by a click and the focus moved into it by the keyboard, close on Escape, their button saying so and having the focus back", async ({
+// The filters of Web's cycles list and modules list, and the display of Sprint's page and Alpha's, each opened by a
+// click and the focus moved into it by the keyboard, close on Escape, their button saying so and having the focus
+// back.
+test("G19 (acceptance): the filters of the cycles list and of the modules list", async ({
   api,
   browserName,
   signedInPage,
@@ -188,7 +195,10 @@ test("G19 (acceptance): the filters of Web's cycles list and modules list, and t
   await expectEscapeBackTo(page, key, button(page, "Display"));
 });
 
-test("G19 (acceptance): on Web's modules list a right-click on Beta's row opens its menu, the same entries as its button's, the first focused; its Edit, clicked, closes the menu and opens Beta's change dialog holding Beta's name, description and status, which Escape closes", async ({
+// On Web's modules list a right-click on Beta's row opens its menu, the same entries as its button's, the first
+// focused; its Edit, clicked, closes the menu and opens Beta's change dialog holding Beta's name, description and
+// status, which Escape closes.
+test("G19 (acceptance): a right-click on a module's row opens its menu, its first entry focused", async ({
   api,
   signedInPage,
 }, testInfo) => {

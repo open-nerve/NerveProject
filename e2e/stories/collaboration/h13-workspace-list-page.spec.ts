@@ -40,7 +40,13 @@ import {
 // The total that leaves out the projects the caller is no member of and the archived ones is the API story's
 // (h13-workspace-list.spec.ts); a page checks its rows. A saved view's page is h13-workspace-view-page.spec.ts's.
 
-test("H13 (page): bob's All work items, opened anew, reads the app's start, the workspace's, the label catalog once and the workspace's list once, flat, the newest first, a hundred a page, and lists Web's and Ops' work items, not Lab's, of which he is no member, nor archived Shelf's, each row's labels named; its label filter offers the catalog's Bug and Infra; his label and project conditions read the list under them, send nothing and are gone once he has left and entered again; Assigned, Created and Subscribed, each entered once from the views list, read the list under their own term; a condition that leaves nothing offers Clear all filters", async ({
+// Bob's All work items, opened anew, reads the app's start, the workspace's, the label catalog once and the
+// workspace's list once, flat, the newest first, a hundred a page, and lists Web's and Ops' work items, not Lab's, of
+// which he is no member, nor archived Shelf's, each row's labels named; its label filter offers the catalog's Bug and
+// Infra; his label and project conditions read the list under them, send nothing and are gone once he has left and
+// entered again; Assigned, Created and Subscribed, each entered once from the views list, read the list under their
+// own term; a condition that leaves nothing offers Clear all filters.
+test("H13 (page): bob's All work items, opened anew, reads the app's start and then the workspace's work items once", async ({
   api,
   signedInPage,
 }, testInfo) => {
@@ -137,7 +143,11 @@ test("H13 (page): bob's All work items, opened anew, reads the app's start, the 
   await expectQuietConsole(page, watch);
 });
 
-test("H13 (page): bob's display of All work items is the browser's: Display offers no Cycle or Modules; Labels hidden, and the order by priority by its column's header, which reads the list again, send nothing and stay once he has left and entered again; Assigned, by the switcher, has its own display, and All work items, straight back by it, lists under his; his own workspace Beta, of no project, lists in the default display and offers its first project", async ({
+// Bob's display of All work items is the browser's: Display offers no Cycle or Modules; Labels hidden, and the order
+// by priority by its column's header, which reads the list again, send nothing and stay once he has left and entered
+// again; Assigned, by the switcher, has its own display, and All work items, straight back by it, lists under his; his
+// own workspace Beta, of no project, lists in the default display and offers its first project.
+test("H13 (page): the display of All work items is the browser's, and offers no Cycle or Modules", async ({
   api,
   signedInPage,
 }, testInfo) => {
@@ -250,7 +260,11 @@ test("H13 (page): on bob's Assigned, Crash, his in Web, given to Alice instead s
   await expectQuietConsole(page, watch);
 });
 
-test("H13 (page): gus, Acme's guest, reads All work items, the catalog once, and lists Note, his own in Web, whose guests see their own alone, and Deploy, Ops', whose guests see every one, each row read-only; he is offered neither Add view nor Save view, and his switcher reads no views; Created's list read failing (Chromium), the page says so and its Retry reads it again", async ({
+// Gus, Acme's guest, reads All work items, the catalog once, and lists Note, his own in Web, whose guests see their
+// own alone, and Deploy, Ops', whose guests see every one, each row read-only; he is offered neither Add view nor Save
+// view, and his switcher reads no views; Created's list read failing (Chromium), the page says so and its Retry reads
+// it again.
+test("H13 (page): gus, a guest, reads All work items as far as he may see them", async ({
   api,
   browserName,
   signedInPage,
@@ -314,7 +328,9 @@ test("H13 (page): gus, Acme's guest, reads All work items, the catalog once, and
   await expectQuietConsole(page, watch, { errors });
 });
 
-test("H13 (page): bob's All work items lists a hundred of his hundred and one work items across Web and Ops, and the last once the table is scrolled to its Load more, read by nerve's cursor under the same query", async ({
+// Bob's All work items lists a hundred of his hundred and one work items across Web and Ops, and the last once the
+// table is scrolled to its Load more, read by nerve's cursor under the same query.
+test("H13 (page): bob's All work items pages past a hundred work items across projects", async ({
   api,
   signedInPage,
 }, testInfo) => {

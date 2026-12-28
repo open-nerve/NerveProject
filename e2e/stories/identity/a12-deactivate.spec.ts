@@ -39,58 +39,67 @@ test("A12 (page): the general page deactivates the account once confirmed; the s
   const email = emailFor(testInfo);
   const tokens = await registerOnboarded(api, email);
   const pat = await createPAT(api, tokens.access_token);
-  // A theme the page shows once the profile arrives, and no longer without a session.
-  const themed = await api.PATCH("/api/v0/me/profile", {
-    body: { theme: "dark" },
-    headers: bearer(tokens.access_token),
+  await test.step("A theme the page shows once the profile arrives, and no longer without a session", async () => {
+    const themed = await api.PATCH("/api/v0/me/profile", {
+      body: { theme: "dark" },
+      headers: bearer(tokens.access_token),
+    });
+    expect(themed.response.status).toBe(200);
   });
-  expect(themed.response.status).toBe(200);
-  // Another session of the account, which ends too.
-  await login(api, email);
-  const page = await signedInPage(tokens);
-  const watch = await watchPage(page);
-  const recorded = recordApi(page);
-  await page.goto("/settings/profile/general");
-  const html = page.locator("html");
-  await expect(html).toHaveAttribute("data-theme", "dark");
-  const before = await accountOf(db, email);
-  const tokensBefore = await tokensOf(db, before.id);
+  const { page, watch, recorded, html, before, tokensBefore } =
+    await test.step("Another session of the account, which ends too", async () => {
+      await login(api, email);
+      const page = await signedInPage(tokens);
+      const watch = await watchPage(page);
+      const recorded = recordApi(page);
+      await page.goto("/settings/profile/general");
+      const html = page.locator("html");
+      await expect(html).toHaveAttribute("data-theme", "dark");
+      const before = await accountOf(db, email);
+      const tokensBefore = await tokensOf(db, before.id);
+      return { page, watch, recorded, html, before, tokensBefore };
+    });
 
-  // The confirmation says what deactivating does, as nerve does it (decision 3).
-  await page.getByRole("button", { name: "Deactivate account" }).click();
-  await expect(modalDialog(page)).toHaveAccessibleName("Deactivate your account");
-  await expect(page.getByText("ask an administrator of this server to reactivate it", { exact: false })).toBeVisible();
-  // nerve refuses a read whose session has ended: the page's are answered first.
-  await readsSettled(recorded);
-  const deactivated = await answerTo(page, "POST", "/api/v0/me/deactivate", () =>
-    page.getByRole("button", { name: "Confirm" }).click()
-  );
-  expect(deactivated.status()).toBe(204);
+  await test.step("The confirmation says what deactivating does, as nerve does it (decision 3)", async () => {
+    await page.getByRole("button", { name: "Deactivate account" }).click();
+    await expect(modalDialog(page)).toHaveAccessibleName("Deactivate your account");
+    await expect(
+      page.getByText("ask an administrator of this server to reactivate it", { exact: false })
+    ).toBeVisible();
+    // nerve refuses a read whose session has ended: the page's are answered first.
+    await readsSettled(recorded);
+    const deactivated = await answerTo(page, "POST", "/api/v0/me/deactivate", () =>
+      page.getByRole("button", { name: "Confirm" }).click()
+    );
+    expect(deactivated.status()).toBe(204);
+  });
 
-  // The page is back at sign-in, which comes back to the general page, in the default theme; the browser keeps no
-  // session.
-  await expectArrival(page, signInPath("/settings/profile/general"));
-  await expect(page.getByText("Your account is deactivated.")).toBeVisible();
-  await expect(html).toHaveAttribute("data-theme", "light");
-  expect(await recordOf(page)).toBeNull();
-  await expectDeactivated(db, before, tokensBefore);
+  await test.step("The page is back at sign-in, which comes back to the general page, in the default theme", async () => {
+    // The browser keeps no session.
+    await expectArrival(page, signInPath("/settings/profile/general"));
+    await expect(page.getByText("Your account is deactivated.")).toBeVisible();
+    await expect(html).toHaveAttribute("data-theme", "light");
+    expect(await recordOf(page)).toBeNull();
+    await expectDeactivated(db, before, tokensBefore);
+  });
 
-  // Signing in again: the account is deactivated.
-  expect(await submitSignIn(page, email, password)).toBe(403);
-  await expect(formAlert(page)).toHaveText("This account is deactivated.");
+  await test.step("Signing in again: the account is deactivated", async () => {
+    expect(await submitSignIn(page, email, password)).toBe(403);
+    await expect(formAlert(page)).toHaveText("This account is deactivated.");
+  });
 
-  // The administrator activates it: it signs in, into onboarding, which deactivating started over.
-  expect(await nerveUsers(db, ["activate", "--email", email])).toBe(
-    `activated ${email}: 1 API tokens are usable again\n`
-  );
-  expect(await submitSignIn(page, email, password)).toBe(200);
-  await expectArrival(page, "/onboarding");
-  expect((await api.GET("/api/v0/me", { headers: bearer(pat.token) })).response.status).toBe(200);
-
-  expect(watch.apiFailures).toEqual(["403 POST /api/v0/auth/login"]);
-  expect(watch.pageErrors).toEqual([]);
-  await expectQuietConsole(page, watch, {
-    errors: ["Failed to load resource: the server responded with a status of 403 (Forbidden)"],
+  await test.step("The administrator activates it: it signs in, into onboarding, which deactivating started over", async () => {
+    expect(await nerveUsers(db, ["activate", "--email", email])).toBe(
+      `activated ${email}: 1 API tokens are usable again\n`
+    );
+    expect(await submitSignIn(page, email, password)).toBe(200);
+    await expectArrival(page, "/onboarding");
+    expect((await api.GET("/api/v0/me", { headers: bearer(pat.token) })).response.status).toBe(200);
+    expect(watch.apiFailures).toEqual(["403 POST /api/v0/auth/login"]);
+    expect(watch.pageErrors).toEqual([]);
+    await expectQuietConsole(page, watch, {
+      errors: ["Failed to load resource: the server responded with a status of 403 (Forbidden)"],
+    });
   });
 });
 

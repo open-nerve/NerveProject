@@ -18,10 +18,12 @@ import { savedQuery, viewCalls, viewDefaults, viewOf, viewRow } from "../../fixt
 // interleavings are the bootstrap tests' (TestWorkspaceViewsThroughTheApp, TestViewWritesInterleave) and the
 // permission matrix's; the pages are P6b's.
 
-test("H14 (API): bob, acme's member, makes a view of acme's own, the defaults filling the rest, lists it, reads it and saves in it his top-level work items of Alpha, the oldest first, which acme's list across its projects takes back (H13), and deletes it; a workspace view takes no cycle; carl, a member, neither changes nor deletes bob's view, and alice, acme's admin, deletes carl's, each deletion its deleter's as stored; gus, acme's guest, may neither list, make nor read one; with personal access tokens and browser sessions alike", async ({
-  api,
-  db,
-}, testInfo) => {
+// Bob, acme's member, makes a view of acme's own, the defaults filling the rest, lists it, reads it and saves in it
+// his top-level work items of Alpha, the oldest first, which acme's list across its projects takes back (H13), and
+// deletes it; a workspace view takes no cycle; carl, a member, neither changes nor deletes bob's view, and alice,
+// acme's admin, deletes carl's, each deletion its deleter's as stored; gus, acme's guest, may neither list, make nor
+// read one; with personal access tokens and browser sessions alike.
+test("H14 (API): acme's own views are made, read, changed and deleted by whom may", async ({ api, db }, testInfo) => {
   // Each account with its personal access token (newAccount) and a browser session besides.
   const signedIn = async (label: string) => {
     const account = await newAccount(api, testInfo, label);

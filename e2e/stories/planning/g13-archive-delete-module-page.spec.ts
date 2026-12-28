@@ -55,7 +55,7 @@ import { readsSettled } from "../../fixtures/workspace-view-pages";
 // does not have, and the archive while it holds no module. The API version is g13-archive-delete-module.spec.ts; both
 // assert the same rows.
 
-test("G13 (page): Web's archive of modules, empty, says so at once, never a placeholder that waits, and asks nerve's API alone; on Web's list, Doing, in progress, offers its archive disabled with the reason, Done and Dropped theirs; Done's archive waits for nerve and goes, said once nerve has archived it; Dropped's, refused as Web's modules were turned off meanwhile, stays, saying why and never success, then goes; the archive lists them, Done previewed as nerve reads it, read only; Done's restore, from its row while it is previewed, is said once nerve has restored it, the archive shown without the preview; an archived module's menu offers no deletion, even to the admin", async ({
+test("G13 (page): mem archives a completed module, and restores it from the archive", async ({
   api,
   baseURL,
   browser,
@@ -74,132 +74,155 @@ test("G13 (page): Web's archive of modules, empty, says so at once, never a plac
   ];
   await expectModules(db, web.id, rows);
 
-  // Web's archive of modules holds none: mem's page says so as soon as nerve has answered, never a placeholder that
-  // waits for good. It asks nerve's API alone, for what a page of the project loads and the archive (S2's archived
-  // modules entry, M6 P6a T11), and records no visit.
-  const page = await signedInPage(mem.tokens);
-  const watch = await watchPage(page);
-  const recorded = recordApi(page);
-  const archive = archivedModulesPath(slug, web.id);
-  await page.goto(archive);
-  await expect(page.getByText("No archived Modules yet", { exact: true })).toBeVisible();
-  await expect(page.getByRole("main").last().locator(".animate-pulse")).toHaveCount(0);
-  const expected = [
-    ...APP,
-    ...WORKSPACE,
-    ...FAVORITES,
-    ...PROJECT,
-    ...PROJECT_MEMBER,
-    ...PROJECT_MODULES,
-    `GET /api/v0/projects/{project}/modules?archived=true`,
-  ].map((request) => valued(request, { [slug]: "{slug}", [web.id]: "{project}" }));
-  await expect.poll(recorded).toEqual({ pending: 0, requests: expected.toSorted() });
-  expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
-
-  // On Web's list, opened from the sidebar, Doing, in progress, offers its archive disabled, with the reason; Done,
-  // completed, and Dropped, cancelled, theirs.
-  await openModulesList(page, slug, web.id);
-  const listed = listedOn(page);
-  await expect.poll(listed).toEqual([doing.id, done.id, dropped.id]);
-  const reasoned = page.getByRole("menu").getByRole("menuitem", { name: /^Archive/ });
-  const archiveOffered = async (name: string) => {
-    await itemMenu(page, name).click();
-    const offered = [(await reasoned.isDisabled()) ? "disabled" : "enabled", (await reasoned.textContent()) ?? ""];
-    await page.keyboard.press("Escape");
-    await expect(reasoned).toHaveCount(0);
-    return offered;
-  };
-  expect([await archiveOffered("Doing"), await archiveOffered("Done"), await archiveOffered("Dropped")]).toEqual([
-    ["disabled", "ArchiveOnly completed or cancelled modules can be archived"],
-    ["enabled", "Archive"],
-    ["enabled", "Archive"],
-  ]);
-
-  // Done's archive, named by it, waits for nerve: Escape does not close it, Cancel is disabled. Once nerve has archived
-  // Done, the dialog closes and says so, and Done's row has gone.
-  await chooseFromMenu(page, "Done", "Archive");
-  const dialog = modalDialog(page);
-  await expect(dialog).toHaveAccessibleName("Archive module Done");
-  const confirm = dialog.getByRole("button", { name: "Archive", exact: true });
-  const doneArchive = `/api/v0/modules/${done.id}/archive`;
-  const archiving = await sentHeld(page, "POST", doneArchive, () => confirm.click());
-  expect(await closedByEscape(page)).toBe(false);
-  expect(await enabledWithin(cancelButton(dialog))).toBe(false);
-  expect((await archiving.release()).status()).toBe(200);
-  expect(await closedWithin(page)).toBe(true);
-  const archived = toast(page, "Your archives can be found in project archives.");
-  await expect(archived).toBeVisible();
-  await expect.poll(listed).toEqual([doing.id, dropped.id]);
-  rows = changedModule(rows, "Done", { archived: true, by: mem.email });
-  await expectModules(db, web.id, rows);
-
-  // Dropped's archive asked for, Web's modules turned off meanwhile: nerve refuses it, said beside the dialog, which
-  // stays and says no success; Cancel closes it. Turned on again, Dropped is archived.
-  await dismissToasts(page);
-  await chooseFromMenu(page, "Dropped", "Archive");
-  await expect(dialog).toHaveAccessibleName("Archive module Dropped");
-  await turnModules(api, token, web, false);
-  const droppedArchive = `/api/v0/modules/${dropped.id}/archive`;
-  expect((await sentTo(page, "POST", droppedArchive, () => confirm.click())).answer.status()).toBe(409);
-  const refusal = toast(page, "Modules are turned off in this project. Turn them on to change them.");
-  await expect(refusal).toBeVisible();
-  expect(await announced(refusal)).toBe(true);
-  expect(await closedWithin(page)).toBe(false);
-  expect(await shownWithin(archived)).toBe(false);
-  await expectModules(db, web.id, rows);
-  await cancelButton(dialog).click();
-  expect(await closedWithin(page)).toBe(true);
-  await turnModules(api, token, web, true);
-  await chooseFromMenu(page, "Dropped", "Archive");
-  expect((await sentTo(page, "POST", droppedArchive, () => confirm.click())).answer.status()).toBe(200);
-  expect(await closedWithin(page)).toBe(true);
-  await expect.poll(listed).toEqual([doing.id]);
-  rows = changedModule(rows, "Dropped", { archived: true, by: mem.email });
-  await expectModules(db, web.id, rows);
-
-  // The archive lists Done and Dropped, in the list's order, by name. Done's row previews it, read as nerve has it,
-  // completed, and read only.
-  await dismissToasts(page);
-  await moveWithinApp(page, archive, () => expect.poll(listed).toEqual([done.id, dropped.id]));
-  await page.locator(`a[href="${modulePath(slug, web.id, done.id)}"]`).click();
-  await expectArrival(page, `${archive}?peekModule=${done.id}`);
-  const previewed = page.getByRole("heading", { name: "Done", exact: true });
-  await expect(previewed).toBeVisible();
-  // the preview's sidebar: the innermost part that holds the module's name and its details
-  const preview = page
-    .locator("div")
-    .filter({ has: previewed })
-    .filter({ has: page.locator("dl") })
-    .last();
-  await expect(preview.getByRole("button", { name: "Completed", exact: true })).toBeDisabled();
-  await expect(preview.getByRole("button", { name: "Date range", exact: true })).toBeDisabled();
-
-  // Done restored from its row while it is previewed: said once nerve has restored it, and the archive shows without
-  // the preview, Done's row gone from it.
-  const restored = toast(page, "Your module can be found in project modules.");
-  const restoring = await sentHeld(page, "POST", `/api/v0/modules/${done.id}/unarchive`, () =>
-    chooseFromMenu(page, "Done", "Restore")
-  );
-  expect(await shownWithin(restored)).toBe(false);
-  expect((await restoring.release()).status()).toBe(200);
-  await expect(restored).toBeVisible();
-  await expectArrival(page, archive);
-  await expect.poll(listed).toEqual([dropped.id]);
-  rows = changedModule(rows, "Done", { archived: false });
-  await expectModules(db, web.id, rows);
-
-  // Archived, Dropped offers its restore and no deletion, to mem and to the admin, who may delete a module.
-  const archivedEntries = ["Open in new tab", "Copy link", "Restore"];
-  expect(await menuEntries(page, "Dropped")).toEqual(archivedEntries);
-  await seenBy(browser, baseURL ?? "", api, admin.email, archive, async (other) => {
-    await expect.poll(listedOn(other)).toEqual([dropped.id]);
-    expect(await menuEntries(other, "Dropped")).toEqual(archivedEntries);
+  const { page, watch, archive } = await test.step("Web's archive of modules holds none", async () => {
+    // Mem's page says so as soon as nerve has answered, never a placeholder that waits for good. It asks nerve's
+    // API alone, for what a page of the project loads and the archive (S2's archived modules entry, M6 P6a T11),
+    // and records no visit.
+    const page = await signedInPage(mem.tokens);
+    const watch = await watchPage(page);
+    const recorded = recordApi(page);
+    const archive = archivedModulesPath(slug, web.id);
+    await page.goto(archive);
+    await expect(page.getByText("No archived Modules yet", { exact: true })).toBeVisible();
+    await expect(page.getByRole("main").last().locator(".animate-pulse")).toHaveCount(0);
+    const expected = [
+      ...APP,
+      ...WORKSPACE,
+      ...FAVORITES,
+      ...PROJECT,
+      ...PROJECT_MEMBER,
+      ...PROJECT_MODULES,
+      `GET /api/v0/projects/{project}/modules?archived=true`,
+    ].map((request) => valued(request, { [slug]: "{slug}", [web.id]: "{project}" }));
+    await expect.poll(recorded).toEqual({ pending: 0, requests: expected.toSorted() });
+    expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
+    return { page, watch, archive };
   });
-  expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[`409 POST ${droppedArchive}`], [], []]);
-  await expectQuietConsole(page, watch, { errors: failedLoads(browserName, 409) });
+
+  const listed =
+    await test.step("On Web's list, opened from the sidebar, Doing, in progress, offers its archive disabled, with the reason", async () => {
+      // Done, completed, and Dropped, cancelled, theirs.
+      await openModulesList(page, slug, web.id);
+      const listed = listedOn(page);
+      await expect.poll(listed).toEqual([doing.id, done.id, dropped.id]);
+      const reasoned = page.getByRole("menu").getByRole("menuitem", { name: /^Archive/ });
+      const archiveOffered = async (name: string) => {
+        await itemMenu(page, name).click();
+        const offered = [(await reasoned.isDisabled()) ? "disabled" : "enabled", (await reasoned.textContent()) ?? ""];
+        await page.keyboard.press("Escape");
+        await expect(reasoned).toHaveCount(0);
+        return offered;
+      };
+      expect([await archiveOffered("Doing"), await archiveOffered("Done"), await archiveOffered("Dropped")]).toEqual([
+        ["disabled", "ArchiveOnly completed or cancelled modules can be archived"],
+        ["enabled", "Archive"],
+        ["enabled", "Archive"],
+      ]);
+      return listed;
+    });
+
+  const { dialog, confirm, archived } =
+    await test.step("Done's archive, named by it, waits for nerve: Escape does not close it, Cancel is disabled", async () => {
+      // Once nerve has archived Done, the dialog closes and says so, and Done's row has gone.
+      await chooseFromMenu(page, "Done", "Archive");
+      const dialog = modalDialog(page);
+      await expect(dialog).toHaveAccessibleName("Archive module Done");
+      const confirm = dialog.getByRole("button", { name: "Archive", exact: true });
+      const doneArchive = `/api/v0/modules/${done.id}/archive`;
+      const archiving = await sentHeld(page, "POST", doneArchive, () => confirm.click());
+      expect(await closedByEscape(page)).toBe(false);
+      expect(await enabledWithin(cancelButton(dialog))).toBe(false);
+      expect((await archiving.release()).status()).toBe(200);
+      expect(await closedWithin(page)).toBe(true);
+      const archived = toast(page, "Your archives can be found in project archives.");
+      await expect(archived).toBeVisible();
+      await expect.poll(listed).toEqual([doing.id, dropped.id]);
+      rows = changedModule(rows, "Done", { archived: true, by: mem.email });
+      await expectModules(db, web.id, rows);
+      return { dialog, confirm, archived };
+    });
+
+  const droppedArchive = `/api/v0/modules/${dropped.id}/archive`;
+  await test.step("Dropped's archive asked for, Web's modules turned off meanwhile", async () => {
+    // Nerve refuses it, said beside the dialog, which stays and says no success; Cancel closes it. Turned on
+    // again, Dropped is archived.
+    await dismissToasts(page);
+    await chooseFromMenu(page, "Dropped", "Archive");
+    await expect(dialog).toHaveAccessibleName("Archive module Dropped");
+    await turnModules(api, token, web, false);
+    expect((await sentTo(page, "POST", droppedArchive, () => confirm.click())).answer.status()).toBe(409);
+    const refusal = toast(page, "Modules are turned off in this project. Turn them on to change them.");
+    await expect(refusal).toBeVisible();
+    expect(await announced(refusal)).toBe(true);
+    expect(await closedWithin(page)).toBe(false);
+    expect(await shownWithin(archived)).toBe(false);
+    await expectModules(db, web.id, rows);
+    await cancelButton(dialog).click();
+    expect(await closedWithin(page)).toBe(true);
+    await turnModules(api, token, web, true);
+    await chooseFromMenu(page, "Dropped", "Archive");
+    expect((await sentTo(page, "POST", droppedArchive, () => confirm.click())).answer.status()).toBe(200);
+    expect(await closedWithin(page)).toBe(true);
+    await expect.poll(listed).toEqual([doing.id]);
+    rows = changedModule(rows, "Dropped", { archived: true, by: mem.email });
+    await expectModules(db, web.id, rows);
+  });
+
+  await test.step("The archive lists Done and Dropped, in the list's order, by name", async () => {
+    // Done's row previews it, read as nerve has it, completed, and read only.
+    await dismissToasts(page);
+    await moveWithinApp(page, archive, () => expect.poll(listed).toEqual([done.id, dropped.id]));
+    await page.locator(`a[href="${modulePath(slug, web.id, done.id)}"]`).click();
+    await expectArrival(page, `${archive}?peekModule=${done.id}`);
+    const previewed = page.getByRole("heading", { name: "Done", exact: true });
+    await expect(previewed).toBeVisible();
+    // the preview's sidebar: the innermost part that holds the module's name and its details
+    const preview = page
+      .locator("div")
+      .filter({ has: previewed })
+      .filter({ has: page.locator("dl") })
+      .last();
+    await expect(preview.getByRole("button", { name: "Completed", exact: true })).toBeDisabled();
+    await expect(preview.getByRole("button", { name: "Date range", exact: true })).toBeDisabled();
+  });
+
+  await test.step("Done restored from its row while it is previewed", async () => {
+    // Said once nerve has restored it, and the archive shows without the preview, Done's row gone from it.
+    const restored = toast(page, "Your module can be found in project modules.");
+    const restoring = await sentHeld(page, "POST", `/api/v0/modules/${done.id}/unarchive`, () =>
+      chooseFromMenu(page, "Done", "Restore")
+    );
+    expect(await shownWithin(restored)).toBe(false);
+    expect((await restoring.release()).status()).toBe(200);
+    await expect(restored).toBeVisible();
+    await expectArrival(page, archive);
+    await expect.poll(listed).toEqual([dropped.id]);
+    rows = changedModule(rows, "Done", { archived: false });
+    await expectModules(db, web.id, rows);
+  });
+
+  await test.step("Archived, Dropped offers its restore and no deletion, to mem and to the admin", async () => {
+    // Who may delete a module.
+    const archivedEntries = ["Open in new tab", "Copy link", "Restore"];
+    expect(await menuEntries(page, "Dropped")).toEqual(archivedEntries);
+    await seenBy(browser, baseURL ?? "", api, admin.email, archive, async (other) => {
+      await expect.poll(listedOn(other)).toEqual([dropped.id]);
+      expect(await menuEntries(other, "Dropped")).toEqual(archivedEntries);
+    });
+    expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([
+      [`409 POST ${droppedArchive}`],
+      [],
+      [],
+    ]);
+    await expectQuietConsole(page, watch, { errors: failedLoads(browserName, 409) });
+  });
 });
 
-test("G13 (page): Launch, mem's, offers him its deletion, and Beta, the admin's, does not; the admin may delete both, and nia, another member, neither, nor may Web's guest or a workspace admin who is its guest; Launch's deletion, refused as Web's modules were turned off meanwhile, stays, saying why; on Launch's page, its deletion waits for nerve, and once nerve has deleted it, says so and goes back to Web's list", async ({
+// Launch, mem's, offers him its deletion, and Beta, the admin's, does not; the admin may delete both, and nia, another
+// member, neither, nor may Web's guest or a workspace admin who is its guest; Launch's deletion, refused as Web's
+// modules were turned off meanwhile, stays, saying why; on Launch's page, its deletion waits for nerve, and once nerve
+// has deleted it, says so and goes back to Web's list.
+test("G13 (page): who is offered a module's deletion, and what it says when refused", async ({
   api,
   baseURL,
   browser,
@@ -288,7 +311,10 @@ test("G13 (page): Launch, mem's, offers him its deletion, and Beta, the admin's,
   await expectQuietConsole(page, watch, { errors: failedLoads(browserName, 409) });
 });
 
-test("G13 (page): the address of Gone, a module of Web deleted, says that the module does not exist and leads to Web's modules; the page asks nerve's API alone, Web's modules among its project's reads, its reads of the module, its progress and its links not found, and logs nothing else", async ({
+// The address of Gone, a module of Web deleted, says that the module does not exist and leads to Web's modules; the
+// page asks nerve's API alone, Web's modules among its project's reads, its reads of the module, its progress and its
+// links not found, and logs nothing else.
+test("G13 (page): a deleted module's address says so and leads to Web's modules", async ({
   api,
   browserName,
   signedInPage,

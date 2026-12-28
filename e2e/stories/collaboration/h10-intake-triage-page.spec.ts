@@ -67,7 +67,10 @@ async function expectNoTriage(page: Page, menu: string[]): Promise<void> {
   await page.keyboard.press("Escape");
 }
 
-test("H10 (page): in Los Angeles, alice snoozes the work item selected from the header's menu till tomorrow there, its first moment, the selection moving to the next row; shown again by the snoozed filter, she snoozes it anew till a later day, then ends its snooze, the selection moving each time", async ({
+// In Los Angeles, alice snoozes the work item selected from the header's menu till tomorrow there, its first moment,
+// the selection moving to the next row; shown again by the snoozed filter, she snoozes it anew till a later day, then
+// ends its snooze, the selection moving each time.
+test("H10 (page): alice snoozes the work item selected till a day of Los Angeles", async ({
   api,
   db,
   signedInPage,
@@ -152,7 +155,11 @@ test("H10 (page): in Los Angeles, alice snoozes the work item selected from the 
   await expectQuietConsole(page, watch);
 });
 
-test("H10 (page): alice marks the work item selected a duplicate of Fix the login through the picker, which lists neither it nor the intake's others, the selection and the focus staying on it, now a duplicate of WEB-1; she declines another, the selection moving on; bob, a member, is offered on his own work item its deletion alone, on another nothing, and gus, a guest, nothing on his own", async ({
+// Alice marks the work item selected a duplicate of Fix the login through the picker, which lists neither it nor the
+// intake's others, the selection and the focus staying on it, now a duplicate of WEB-1; she declines another, the
+// selection moving on; bob, a member, is offered on his own work item its deletion alone, on another nothing, and gus,
+// a guest, nothing on his own.
+test("H10 (page): alice marks the work item selected a duplicate through the picker", async ({
   api,
   baseURL,
   browser,

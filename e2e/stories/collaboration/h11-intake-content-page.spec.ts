@@ -67,7 +67,10 @@ async function thumbsUp(page: Page, writes: readonly ApiWrite[], issue: Issue) {
   );
 }
 
-test("H11 (page): alice, Web's admin, changes the name, the description and the priority of the work item bob submitted to its intake, each by the intake's change, and restores bob's version of its description; she comments on it and reacts to it as to any work item, and is offered its deletion; the list of Web's work items she left does not list it", async ({
+// Alice, Web's admin, changes the name, the description and the priority of the work item bob submitted to its intake,
+// each by the intake's change, and restores bob's version of its description; she comments on it and reacts to it as
+// to any work item, and is offered its deletion; the list of Web's work items she left does not list it.
+test("H11 (page): alice, Web's admin, changes an intake's work item on its detail", async ({
   api,
   browserName,
   db,
@@ -173,7 +176,11 @@ test("H11 (page): alice, Web's admin, changes the name, the description and the 
   await expectQuietConsole(page, watch);
 });
 
-test("H11 (page): bob, a member of Web, changes the name and the priority of the work item he submitted to its intake, by the intake's change, its deletion alone in its menu; Gus's idea, not his, he reads alone, its description's versions too, which he may not restore, and comments on; he deletes his own: it leaves the intake, the list focused and its first row selected", async ({
+// Bob, a member of Web, changes the name and the priority of the work item he submitted to its intake, by the intake's
+// change, its deletion alone in its menu; Gus's idea, not his, he reads alone, its description's versions too, which
+// he may not restore, and comments on; he deletes his own: it leaves the intake, the list focused and its first row
+// selected.
+test("H11 (page): bob, a member, changes the work item he submitted to the intake, by the intake's change", async ({
   api,
   browserName,
   db,
@@ -276,7 +283,10 @@ test("H11 (page): bob, a member of Web, changes the name and the priority of the
   await expectQuietConsole(page, watch, { errors: failedLoads(browserName, 404) });
 });
 
-test("H11 (page): gus, a guest of Web, changes the name and the description of the work item he submitted to its intake, each change carrying itself alone, by the intake's change; its properties he reads alone, its description's versions he is neither offered nor reads, nor is he offered its deletion; he reacts to it", async ({
+// Gus, a guest of Web, changes the name and the description of the work item he submitted to its intake, each change
+// carrying itself alone, by the intake's change; its properties he reads alone, its description's versions he is
+// neither offered nor reads, nor is he offered its deletion; he reacts to it.
+test("H11 (page): gus, a guest, changes the name and the description of the work item he submitted", async ({
   api,
   browserName,
   db,
@@ -341,7 +351,10 @@ test("H11 (page): gus, a guest of Web, changes the name and the description of t
   await expectQuietConsole(page, watch);
 });
 
-test("H11 (page): on Web's closed tab, alice, its admin, reads a declined work item alone, offered neither its change, nor a triage, nor its deletion, and reacts to it; a duplicate, read alone too, names the work item it duplicates and links to it; Web archived, its intake shows the archived page and reads no list", async ({
+// On Web's closed tab, alice, its admin, reads a declined work item alone, offered neither its change, nor a triage,
+// nor its deletion, and reacts to it; a duplicate, read alone too, names the work item it duplicates and links to it;
+// Web archived, its intake shows the archived page and reads no list.
+test("H11 (page): on Web's closed tab, alice only reads and reacts to a declined work item and a duplicate", async ({
   api,
   browserName,
   db,

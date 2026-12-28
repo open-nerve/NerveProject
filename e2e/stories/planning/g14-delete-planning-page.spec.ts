@@ -25,7 +25,10 @@ import { cycleListWorld } from "../../fixtures/planning-list-pages";
 import { answerTo } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 
-test("G14 (page): the admin deletes Sprint, mem's, by its row's menu on Web's cycles list: Fix the login, mem's in it, is still there, taken out of Sprint at its deletion's moment by the admin, with a row of activity his then, and changed last by that deletion, while Plan, in Next, is left as it is", async ({
+// The admin deletes Sprint, mem's, by its row's menu on Web's cycles list: Fix the login, mem's in it, is still there,
+// taken out of Sprint at its deletion's moment by the admin, with a row of activity his then, and changed last by that
+// deletion, while Plan, in Next, is left as it is.
+test("G14 (page): deleting a cycle and a module leaves their work items", async ({
   api,
   db,
   signedInPage,

@@ -8,7 +8,10 @@ import { toast } from "../../fixtures/cycle-pages";
 import { test } from "../../fixtures/profile-image-wire";
 import { expect } from "../../fixtures/test";
 
-test("F2 (page): an attachment over this server's size limit, chosen on the work item's page, is refused as it is chosen: the page says so, its upload action stays disabled and nothing is prepared or stored; a file within the limit chosen next uploads as usual [local]", async ({
+// An attachment over this server's size limit, chosen on the work item's page, is refused as it is chosen: the page
+// says so, its upload action stays disabled and nothing is prepared or stored; a file within the limit chosen next
+// uploads as usual [local].
+test("F2 (page): an attachment over the server's size limit is refused as it is chosen", async ({
   imageWorld: world,
 }, info) => {
   const { api, page, db } = world;

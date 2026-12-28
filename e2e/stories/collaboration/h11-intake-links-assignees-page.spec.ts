@@ -57,7 +57,11 @@ function crawledRead(page: Page, issue: Issue, url: string): Promise<Response> {
   );
 }
 
-test("H11 (page): bob, a member of Web who did not submit it, adds a link to the work item gus submitted to its intake, declined, changes its title and deletes alice's, each by the work item's own links (issue.update, whatever its status) while the rest of its detail is his to read alone, nerve keeping the links as he wrote them; gus, the guest who submitted it, sees its link, offered neither an Add link button nor its options", async ({
+// Bob, a member of Web who did not submit it, adds a link to the work item gus submitted to its intake, declined,
+// changes its title and deletes alice's, each by the work item's own links (issue.update, whatever its status) while
+// the rest of its detail is his to read alone, nerve keeping the links as he wrote them; gus, the guest who submitted
+// it, sees its link, offered neither an Add link button nor its options.
+test("H11 (page): bob, a member who did not submit it, adds, retitles and deletes links of a declined work item", async ({
   api,
   baseURL,
   browser,
@@ -169,7 +173,11 @@ test("H11 (page): bob, a member of Web who did not submit it, adds a link to the
   await expectQuietConsole(page, watch);
 });
 
-test("H11 (page): alice, Web's admin, opens the assignees of a pending work item of its intake on its detail by the keyboard: Enter opens their list beside the button, its search focused, and Escape closes it, the focus back on the button; she picks Bob, and Odo while nerve's answer to Bob's change is held: the second change adds Odo alone, and nerve keeps both", async ({
+// Alice, Web's admin, opens the assignees of a pending work item of its intake on its detail by the keyboard: Enter
+// opens their list beside the button, its search focused, and Escape closes it, the focus back on the button; she
+// picks Bob, and Odo while nerve's answer to Bob's change is held: the second change adds Odo alone, and nerve keeps
+// both.
+test("H11 (page): alice chooses the assignees of a pending work item by the keyboard", async ({
   api,
   browserName,
   db,

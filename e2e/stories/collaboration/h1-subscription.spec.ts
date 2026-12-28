@@ -19,10 +19,10 @@ import { expect, test } from "../../fixtures/test";
 // made by its subscriber; an unsubscription deletes it, by her, at its moment. The refusals, the locks and the
 // interleavings are the bootstrap tests' and the permission matrix's.
 
-test("H1 (API): a member subscribes to a work item and unsubscribes from it, each twice, alike with a personal access token and her browser session; is_subscribed, the subscriber_id list and her subscribed list follow, and each subscription is a row of hers, which her unsubscription deletes", async ({
-  api,
-  db,
-}, testInfo) => {
+// A member subscribes to a work item and unsubscribes from it, each twice, alike with a personal access token and her
+// browser session; is_subscribed, the subscriber_id list and her subscribed list follow, and each subscription is a
+// row of hers, which her unsubscription deletes.
+test("H1 (API): a member subscribes to a work item and unsubscribes from it", async ({ api, db }, testInfo) => {
   const admin = await newAccount(api, testInfo, "admin");
   const ann = await newAccount(api, testInfo, "ann");
   const slug = slugFor(testInfo);

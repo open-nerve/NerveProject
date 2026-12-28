@@ -59,7 +59,10 @@ async function pickOps(page: Page, dialog: Locator): Promise<void> {
   await expect(project("Ops")).toBeFocused();
 }
 
-test("G1 (acceptance): mem's new cycle dialog on Web's cycles list: its project, opened by the keyboard with its search focused, offers Web and Ops, not Infra, whose cycles are off; Op typed and Ops picked by the keys, the dialog's project is Ops, and its cycle Held is made in Ops, none in Web", async ({
+// Mem's new cycle dialog on Web's cycles list: its project, opened by the keyboard with its search focused, offers Web
+// and Ops, not Infra, whose cycles are off; Op typed and Ops picked by the keys, the dialog's project is Ops, and its
+// cycle Held is made in Ops, none in Web.
+test("G1 (acceptance): the new cycle dialog picks its project by the keyboard, among those whose cycles are on", async ({
   api,
   signedInPage,
 }, testInfo) => {
@@ -82,7 +85,10 @@ test("G1 (acceptance): mem's new cycle dialog on Web's cycles list: its project,
   expect(await listCycles(api, w.token, w.web.id)).toEqual([]);
 });
 
-test("G9 (acceptance): mem's new module dialog on Web's modules list: its project, opened by the keyboard with its search focused, offers Web and Ops, not Infra, whose modules are off; Op typed and Ops picked by the keys, the dialog's project is Ops, and its module Held is made in Ops, none in Web", async ({
+// Mem's new module dialog on Web's modules list: its project, opened by the keyboard with its search focused, offers
+// Web and Ops, not Infra, whose modules are off; Op typed and Ops picked by the keys, the dialog's project is Ops, and
+// its module Held is made in Ops, none in Web.
+test("G9 (acceptance): the new module dialog picks its project by the keyboard, among those whose modules are on", async ({
   api,
   signedInPage,
 }, testInfo) => {

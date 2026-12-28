@@ -89,70 +89,78 @@ for (const locks of [true, false]) {
     nerveWith,
     signedInPage,
   }, testInfo) => {
-    // Access tokens of 3 s: every request the tabs send refreshes first (M2 design 7.1: 30 s before the end).
-    const shortLived = await nerveWith({ NERVE_AUTH__ACCESS_TOKEN_TTL: "3s" });
-    const api = createApi(shortLived.baseURL);
-    const signedUp = await register(api, emailFor(testInfo));
-    if (!locks) {
-      await context.addInitScript(() => {
-        Reflect.deleteProperty(Navigator.prototype, "locks");
+    const { shortLived, api, signedUp, recorder, tabA, tabB, watchA, watchB } =
+      await test.step("Access tokens of 3 s", async () => {
+        // Every request the tabs send refreshes first (M2 design 7.1: 30 s before the end).
+        const shortLived = await nerveWith({ NERVE_AUTH__ACCESS_TOKEN_TTL: "3s" });
+        const api = createApi(shortLived.baseURL);
+        const signedUp = await register(api, emailFor(testInfo));
+        if (!locks) {
+          await context.addInitScript(() => {
+            Reflect.deleteProperty(Navigator.prototype, "locks");
+          });
+        }
+        const recorder = new TabRecorder();
+        const tabA = await signedInPage(signedUp, shortLived.baseURL);
+        const tabB = await context.newPage();
+        const [watchA, watchB] = [await watchPage(tabA), await watchPage(tabB)];
+        return { shortLived, api, signedUp, recorder, tabA, tabB, watchA, watchB };
       });
-    }
-    const recorder = new TabRecorder();
-    const tabA = await signedInPage(signedUp, shortLived.baseURL);
-    const tabB = await context.newPage();
-    const [watchA, watchB] = [await watchPage(tabA), await watchPage(tabB)];
-    // One tab after the other, so that the second finds the record the first refreshed.
-    const openProfileStep = async (tab: Page) => {
-      recorder.record(tab);
-      await tab.goto(`${shortLived.baseURL}/onboarding`);
-      await expect(tab.getByText("Create your profile.")).toBeVisible();
-      expect(await tab.evaluate(() => "locks" in navigator)).toBe(locks);
-      await tab.getByLabel("Name", { exact: true }).fill("Ada");
-    };
-    await openProfileStep(tabA);
-    await openProfileStep(tabB);
+    await test.step("One tab after the other, so that the second finds the record the first refreshed", async () => {
+      const openProfileStep = async (tab: Page) => {
+        recorder.record(tab);
+        await tab.goto(`${shortLived.baseURL}/onboarding`);
+        await expect(tab.getByText("Create your profile.")).toBeVisible();
+        expect(await tab.evaluate(() => "locks" in navigator)).toBe(locks);
+        await tab.getByLabel("Name", { exact: true }).fill("Ada");
+      };
+      await openProfileStep(tabA);
+      await openProfileStep(tabB);
+    });
 
-    // Wait until nerve refuses the last access token each tab sent: every token in the tabs has expired.
-    await Promise.all(
-      recorder.lastAccessTokens().map(async (token) => {
-        expect(token, "the tab sent an access token").not.toBe("");
-        await expect
-          .poll(async () => (await api.GET("/api/v0/me", { headers: bearer(token) })).response.status, {
-            timeout: 10_000,
-          })
-          .toBe(401);
-      })
-    );
+    await test.step("Wait until nerve refuses the last access token each tab sent: every token in the tabs has expired", async () => {
+      await Promise.all(
+        recorder.lastAccessTokens().map(async (token) => {
+          expect(token, "the tab sent an access token").not.toBe("");
+          await expect
+            .poll(async () => (await api.GET("/api/v0/me", { headers: bearer(token) })).response.status, {
+              timeout: 10_000,
+            })
+            .toBe(401);
+        })
+      );
+    });
 
-    // Both tabs save the profile step at once: both go on to the next step, neither to the sign-in page.
-    // The first refresh is held a while, so that the other tab's would overlap it if nothing kept them
-    // apart.
-    await holdFirstRefresh(context, 1_000);
-    expect(await Promise.all([tabA, tabB].map((tab) => saveProfileStep(tab)))).toEqual([200, 200]);
-    await Promise.all(
-      [tabA, tabB].map(async (tab) => {
-        await expect(tab.getByText("Create your workspace", { exact: true })).toBeVisible();
-        await expectArrival(tab, `${shortLived.baseURL}/onboarding`);
-      })
-    );
+    await test.step("Both tabs save the profile step at once: both go on to the next step, neither to the sign-in page", async () => {
+      // The first refresh is held a while, so that the other tab's would overlap it if nothing kept them apart.
+      await holdFirstRefresh(context, 1_000);
+      expect(await Promise.all([tabA, tabB].map((tab) => saveProfileStep(tab)))).toEqual([200, 200]);
+      await Promise.all(
+        [tabA, tabB].map(async (tab) => {
+          await expect(tab.getByText("Create your workspace", { exact: true })).toBeVisible();
+          await expectArrival(tab, `${shortLived.baseURL}/onboarding`);
+        })
+      );
+    });
 
-    // Every refresh succeeded, and no two of them overlapped: each sent the token the one before it got,
-    // so the generations sent are 0, 1, 2 … once each. Two at the same time would send the same token, and
-    // nerve would take the second for a stolen copy (A5). The browser's timings cannot show it: a held
-    // request's timing counts from when it was let go.
-    const refreshes = await recorder.refreshes();
-    expect(refreshes.length).toBeGreaterThanOrEqual(4);
-    expect(refreshes.map((r) => r.status)).toEqual(refreshes.map(() => 200));
-    expect(refreshes.map((r) => r.generation).toSorted((a, b) => a - b)).toEqual(refreshes.map((_, i) => i));
-    expect([...watchA.apiFailures, ...watchB.apiFailures]).toEqual([]);
-    const record = await recordOf(tabA);
-    await expectRefreshed(db, record?.refresh_token ?? "", refreshes.length, signedUp.refresh_token_expires_at);
-    // Nothing else went wrong in either tab: no exception or rejection left unhandled, no console error or
-    // warning.
-    expect([...watchA.pageErrors, ...watchB.pageErrors]).toEqual([]);
-    await expectQuietConsole(tabA, watchA);
-    await expectQuietConsole(tabB, watchB);
+    await test.step("Every refresh succeeded, and no two of them overlapped", async () => {
+      // Each sent the token the one before it got, so the generations sent are 0, 1, 2 … once each. Two at the same
+      // time would send the same token, and nerve would take the second for a stolen copy (A5). The browser's
+      // timings cannot show it: a held request's timing counts from when it was let go.
+      const refreshes = await recorder.refreshes();
+      expect(refreshes.length).toBeGreaterThanOrEqual(4);
+      expect(refreshes.map((r) => r.status)).toEqual(refreshes.map(() => 200));
+      expect(refreshes.map((r) => r.generation).toSorted((a, b) => a - b)).toEqual(refreshes.map((_, i) => i));
+      expect([...watchA.apiFailures, ...watchB.apiFailures]).toEqual([]);
+      const record = await recordOf(tabA);
+      await expectRefreshed(db, record?.refresh_token ?? "", refreshes.length, signedUp.refresh_token_expires_at);
+    });
+    await test.step("Nothing else went wrong in either tab", async () => {
+      // No exception or rejection left unhandled, no console error or warning.
+      expect([...watchA.pageErrors, ...watchB.pageErrors]).toEqual([]);
+      await expectQuietConsole(tabA, watchA);
+      await expectQuietConsole(tabB, watchB);
+    });
   });
 }
 

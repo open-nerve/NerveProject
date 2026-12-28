@@ -708,42 +708,50 @@ test("F16 (page): a project role that changes and changes back retires the membe
   const { api, page, baseURL } = world;
   const files = await contentFilesPage(world, info, "member");
   const { owner, other, workspace, project, issue } = files;
-  // Guests see every work item of this project, so the guest still reads this one.
-  expect(await changeProject(api, owner.token, project.id, { guest_view_all_features: true })).toMatchObject({
-    status: 200,
+  await test.step("Guests see every work item of this project, so the guest still reads this one", async () => {
+    expect(await changeProject(api, owner.token, project.id, { guest_view_all_features: true })).toMatchObject({
+      status: 200,
+    });
+    await storeBody(world, owner.token, issue.id);
   });
-  await storeBody(world, owner.token, issue.id);
-  // The owner's comment carries a file, which neither a member nor a guest that did not write it may remove.
-  const ownerComment = await createIssueComment(api, owner.token, issue.id, "<p>The owner's note</p>");
-  const ownerFile = textFile("owner-note.txt", "bytes of the owner's comment");
-  const kind = { kind: "comment", id: ownerComment.id } as const;
-  await storedFile(api, owner.token, "COMMENT_ATTACHMENT", kind, ownerFile.bytes, ownerFile.type, ownerFile.name);
-  const bodies = await refuseBodies(page, issue.id);
-  const host = await openHost(page, baseURL, workspace.slug, project.id, issue, "detail");
-  const c = controls(host, issue.id);
-  const ownerSection = commentOf(host, ownerComment.id).getByRole("button", { name: "Attachments", exact: true });
-  const ownerFileReadOnly = async () => {
-    await expandBelowDescription(c.document, ownerSection);
-    const section = ownerSection.locator("xpath=..");
-    await expect(section.getByRole("button", { name: `Download ${ownerFile.name}`, exact: true })).toBeVisible();
-    await expect(section.getByLabel("Choose or replace file", { exact: true })).toHaveCount(0);
-    await expect(section.getByRole("button", { name: `Delete file ${ownerFile.name}`, exact: true })).toHaveCount(0);
-  };
-  await ownerFileReadOnly();
-  const file = textFile("member-file.txt", "bytes the member attached");
-  await upload(page, files, c, issue.id, file);
-  await expect(c.widget.getByRole("button", { name: `Delete file ${file.name}`, exact: true })).toBeVisible();
-  await refusedEdit(page, host, c, bodies.saves);
-  await c.composer.click();
-  await page.keyboard.insertText("Unsent comment");
-  const membership = await projectMembershipOf(api, owner.token, project.id, other.id);
-  const roles = projectMemberWrites(api, project.id);
-  // Every read of the workspace's projects, with when the page sent it.
-  const projectsPath = `/api/v0/workspaces/${workspace.slug}/projects`;
+  const { bodies, c, ownerFileReadOnly, file, membership, roles } =
+    await test.step("The owner's comment carries a file", async () => {
+      // Which neither a member nor a guest that did not write it may remove.
+      const ownerComment = await createIssueComment(api, owner.token, issue.id, "<p>The owner's note</p>");
+      const ownerFile = textFile("owner-note.txt", "bytes of the owner's comment");
+      const kind = { kind: "comment", id: ownerComment.id } as const;
+      await storedFile(api, owner.token, "COMMENT_ATTACHMENT", kind, ownerFile.bytes, ownerFile.type, ownerFile.name);
+      const bodies = await refuseBodies(page, issue.id);
+      const host = await openHost(page, baseURL, workspace.slug, project.id, issue, "detail");
+      const c = controls(host, issue.id);
+      const ownerSection = commentOf(host, ownerComment.id).getByRole("button", { name: "Attachments", exact: true });
+      const ownerFileReadOnly = async () => {
+        await expandBelowDescription(c.document, ownerSection);
+        const section = ownerSection.locator("xpath=..");
+        await expect(section.getByRole("button", { name: `Download ${ownerFile.name}`, exact: true })).toBeVisible();
+        await expect(section.getByLabel("Choose or replace file", { exact: true })).toHaveCount(0);
+        await expect(section.getByRole("button", { name: `Delete file ${ownerFile.name}`, exact: true })).toHaveCount(
+          0
+        );
+      };
+      await ownerFileReadOnly();
+      const file = textFile("member-file.txt", "bytes the member attached");
+      await upload(page, files, c, issue.id, file);
+      await expect(c.widget.getByRole("button", { name: `Delete file ${file.name}`, exact: true })).toBeVisible();
+      await refusedEdit(page, host, c, bodies.saves);
+      await c.composer.click();
+      await page.keyboard.insertText("Unsent comment");
+      const membership = await projectMembershipOf(api, owner.token, project.id, other.id);
+      const roles = projectMemberWrites(api, project.id);
+      return { bodies, c, ownerFileReadOnly, file, membership, roles };
+    });
   const directoryReads: { sent: number; request: Request }[] = [];
-  page.on("request", (request) => {
-    if (request.method() === "GET" && new URL(request.url()).pathname === projectsPath)
-      directoryReads.push({ sent: Date.now(), request });
+  await test.step("Every read of the workspace's projects, with when the page sent it", async () => {
+    const projectsPath = `/api/v0/workspaces/${workspace.slug}/projects`;
+    page.on("request", (request) => {
+      if (request.method() === "GET" && new URL(request.url()).pathname === projectsPath)
+        directoryReads.push({ sent: Date.now(), request });
+    });
   });
   // The command palette reads the workspace's projects as it opens, unless SWR deduplicates a read begun in the
   // last 2 s: it is opened until a read sent after the role changed has answered, and the page knows the role then.
@@ -759,36 +767,41 @@ test("F16 (page): a project role that changes and changes back retires the membe
       expect(answers).toContain(200);
     }).toPass({ intervals: [2_100], timeout: 20_000 });
 
-  // A guest: the same work item, its stored body and its files, none of them writable and none of the old input.
-  expect(await roles.change(owner.token, membership, 5)).toEqual({ status: 200 });
-  await learnRole(Date.now());
-  // A guest reads the title as text and the body without an editor; a guest may still comment, from empty.
-  await expect(c.document).toContainText("Stored body");
-  await expect(c.document).not.toContainText("refused edit");
-  await expect(c.title).toHaveCount(0);
-  await expect(c.body).toHaveCount(0);
-  await expect(c.composer).toBeEmpty();
-  await openFiles(c);
-  await expect(c.widget.getByRole("button", { name: `Download ${file.name}`, exact: true })).toBeVisible();
-  await expect(c.widget.getByLabel("Choose or replace file", { exact: true })).toHaveCount(0);
-  await expect(c.widget.getByRole("button", { name: `Delete file ${file.name}`, exact: true })).toHaveCount(0);
-  await ownerFileReadOnly();
+  await test.step("A guest: the same work item, its stored body and its files", async () => {
+    // None of them writable and none of the old input.
+    expect(await roles.change(owner.token, membership, 5)).toEqual({ status: 200 });
+    await learnRole(Date.now());
+  });
+  await test.step("A guest reads the title as text and the body without an editor", async () => {
+    // A guest may still comment, from empty.
+    await expect(c.document).toContainText("Stored body");
+    await expect(c.document).not.toContainText("refused edit");
+    await expect(c.title).toHaveCount(0);
+    await expect(c.body).toHaveCount(0);
+    await expect(c.composer).toBeEmpty();
+    await openFiles(c);
+    await expect(c.widget.getByRole("button", { name: `Download ${file.name}`, exact: true })).toBeVisible();
+    await expect(c.widget.getByLabel("Choose or replace file", { exact: true })).toHaveCount(0);
+    await expect(c.widget.getByRole("button", { name: `Delete file ${file.name}`, exact: true })).toHaveCount(0);
+    await ownerFileReadOnly();
+  });
 
-  // A member again: the work item is writable once more, and nothing of the old input comes back.
-  expect(await roles.change(owner.token, membership, 15)).toEqual({ status: 200 });
-  await learnRole(Date.now());
-  await expect(c.title).toHaveValue(issue.name);
-  await expect(c.body).toBeVisible();
-  await expectNoOldInput(c);
-  await page.waitForTimeout(2500);
-  expect(bodies.saves).toHaveLength(1);
-  expect(files.calls("POST", `/api/v0/issues/${issue.id}/comments`)).toHaveLength(0);
-  await files.finish(
-    (failure) =>
-      failure === `422 PATCH /api/v0/issues/${issue.id}` ||
-      // A role change ends the member's content view, and with it the view's reads still in flight.
-      (/ GET \/api\/v0\/assets\/[^/]+(\/content)?$/.test(failure) && !/^\d{3} /.test(failure))
-  );
+  await test.step("A member again: the work item is writable once more, and nothing of the old input comes back", async () => {
+    expect(await roles.change(owner.token, membership, 15)).toEqual({ status: 200 });
+    await learnRole(Date.now());
+    await expect(c.title).toHaveValue(issue.name);
+    await expect(c.body).toBeVisible();
+    await expectNoOldInput(c);
+    await page.waitForTimeout(2500);
+    expect(bodies.saves).toHaveLength(1);
+    expect(files.calls("POST", `/api/v0/issues/${issue.id}/comments`)).toHaveLength(0);
+    await files.finish(
+      (failure) =>
+        failure === `422 PATCH /api/v0/issues/${issue.id}` ||
+        // A role change ends the member's content view, and with it the view's reads still in flight.
+        (/ GET \/api\/v0\/assets\/[^/]+(\/content)?$/.test(failure) && !/^\d{3} /.test(failure))
+    );
+  });
 });
 
 test("F16 (page): archived during the confirmation's re-read, the fresh owner is read-only and shows its saved body, not the refused edit it keeps [local]", async ({

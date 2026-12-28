@@ -30,7 +30,13 @@ function linkedAddresses(page: Page): Promise<string[]> {
     .evaluateAll((links) => links.map((link) => link.getAttribute("href") ?? ""));
 }
 
-test("G10 (page): on Docs's page, its member's sidebar lists its Notes link; an address left empty is said under it and sent nowhere; his link of a bare address and an empty title waits for nerve, is listed first and shows its address until nerve has read its page, then that page's title and its icon kept inline, the browser asking nothing of the page itself; the same address again is refused, the dialog keeping it and saying why; its title changed shows instead, the page not read anew; Notes deleted goes once nerve has deleted it; Web's guest sees the links and copies one, and may add, change or delete none; once Docs is archived, its member may neither", async ({
+// On Docs's page, its member's sidebar lists its Notes link; an address left empty is said under it and sent nowhere;
+// his link of a bare address and an empty title waits for nerve, is listed first and shows its address until nerve has
+// read its page, then that page's title and its icon kept inline, the browser asking nothing of the page itself; the
+// same address again is refused, the dialog keeping it and saying why; its title changed shows instead, the page not
+// read anew; Notes deleted goes once nerve has deleted it; Web's guest sees the links and copies one, and may add,
+// change or delete none; once Docs is archived, its member may neither.
+test("G10 (page): mem adds, changes and deletes a module's links in its sidebar", async ({
   api,
   baseURL,
   browser,

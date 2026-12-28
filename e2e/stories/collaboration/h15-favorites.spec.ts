@@ -52,7 +52,16 @@ function target(entity_type: FavoriteCreate["entity_type"], entity_id: string): 
   return { entity_type, entity_id };
 }
 
-test("H15 (API): bob, acme's member, favors his folder Daily, Web, its cycle Sprint, its module Core, alice's view of Web and his view of acme's own, each of the project the server finds and named and shown as its target is, and favored again a target answers the one he has, writing nothing; a cycle not there, Side and Away of Elsewhere, Vault, private, Old and Shelf, archived, and alice's view to walt, who sees only his own, are one refusal alike; gus, acme's guest, may not list or write favorites, and olga, none of acme, finds no workspace; bob's folders keep their names without white space, his alone in any case, made or renamed, hold no folder and are none of alice's or his favorites of targets; he moves Web's in and out of Work and places it last, a name a folder's alone; alice's folder answers him as an id that never was; out of Web he lists none of his favorites of it, kept, until he joins it again; Box is deleted with what it holds at one moment; with personal access tokens and browser sessions alike", async ({
+// Bob, acme's member, favors his folder Daily, Web, its cycle Sprint, its module Core, alice's view of Web and his
+// view of acme's own, each of the project the server finds and named and shown as its target is, and favored again a
+// target answers the one he has, writing nothing; a cycle not there, Side and Away of Elsewhere, Vault, private, Old
+// and Shelf, archived, and alice's view to walt, who sees only his own, are one refusal alike; gus, acme's guest, may
+// not list or write favorites, and olga, none of acme, finds no workspace; bob's folders keep their names without
+// white space, his alone in any case, made or renamed, hold no folder and are none of alice's or his favorites of
+// targets; he moves Web's in and out of Work and places it last, a name a folder's alone; alice's folder answers him
+// as an id that never was; out of Web he lists none of his favorites of it, kept, until he joins it again; Box is
+// deleted with what it holds at one moment; with personal access tokens and browser sessions alike.
+test("H15 (API): bob's favorites and folders are made, ordered, nested, renamed and deleted, and are his alone", async ({
   api,
   db,
 }, testInfo) => {

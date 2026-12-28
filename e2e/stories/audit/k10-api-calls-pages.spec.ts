@@ -73,7 +73,10 @@ async function expectEnded(page: Page, watch: PageWatch, failures: string[] = []
 const idFor = (testInfo: TestInfo, step: string) =>
   `k10p-${step}-${testInfo.testId}-${testInfo.repeatEachIndex}-${testInfo.retry}`;
 
-test("K10 (page): the log, reached by the keyboard next to the tokens, says what it records and what not, and lists the account's writes newest first, a session's and each token's by its name, fifty at first and the older ones after; a token chosen, its writes alone, asked of nerve by its id; all of them again", async ({
+// The log, reached by the keyboard next to the tokens, says what it records and what not, and lists the account's
+// writes newest first, a session's and each token's by its name, fifty at first and the older ones after; a token
+// chosen, its writes alone, asked of nerve by its id; all of them again.
+test("K10 (page): the log says what it records and lists the account's writes newest first, by token too", async ({
   api,
   browserName,
   db,
@@ -128,7 +131,9 @@ test("K10 (page): the log, reached by the keyboard next to the tokens, says what
   await expectEnded(page, watch);
 });
 
-test("K10 (page): a read nerve fails is said with a retry, which lists the calls; a token that wrote nothing has none; another tab signing bob in makes the page his: one more read of the log, and his own calls", async ({
+// A read nerve fails is said with a retry, which lists the calls; a token that wrote nothing has none; another tab
+// signing bob in makes the page his: one more read of the log, and his own calls.
+test("K10 (page): the log's failed read has a retry, a token that wrote nothing has none, another sign-in shows its own", async ({
   api,
   browserName,
   context,

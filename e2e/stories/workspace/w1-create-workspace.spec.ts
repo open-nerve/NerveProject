@@ -76,7 +76,7 @@ test("W1 (API): creating a workspace makes the caller its admin and only member;
   expect(await expectWorkspaceCreated(db, email, body)).toBe(created.id);
 });
 
-test("W1 (page): at /create-workspace an onboarded account is told under the field of a taken, a reserved or an invalid slug, and nothing is created; then it creates a workspace with the slug the field shows, which opens, written as the one opened last; a draft goes once another tab signs another account in; on a nerve with creation switched off the page says so", async ({
+test("W1 (page): an onboarded account creates a workspace, told of a taken, a reserved or an invalid slug", async ({
   api,
   browser,
   db,
@@ -94,78 +94,88 @@ test("W1 (page): at /create-workspace an onboarded account is told under the fie
   await page.getByRole("button", { name: "Select a range" }).click();
   await page.getByRole("option", { name: "2-10" }).click();
   const url = page.locator("#workspaceUrl");
-  // The name gives the slug.
-  await expect(url).toHaveValue("acme-two");
+  await test.step("The name gives the slug", async () => {
+    await expect(url).toHaveValue("acme-two");
+  });
 
-  // nerve's check of the slug decides: a refused one is said under the field, which has the focus, read invalid, its
-  // message its description; and the form is not sent.
-  const refused = async (slug: string, message: string) => {
-    await url.fill(slug);
-    const checked = await answerTo(page, "GET", `/api/v0/workspace-slugs/${encodeURIComponent(slug)}`, () =>
+  await test.step("nerve's check of the slug decides", async () => {
+    // A refused one is said under the field, which has the focus, read invalid, its message its description; and
+    // the form is not sent.
+    const refused = async (slug: string, message: string) => {
+      await url.fill(slug);
+      const checked = await answerTo(page, "GET", `/api/v0/workspace-slugs/${encodeURIComponent(slug)}`, () =>
+        page.getByRole("button", { name: "Create workspace" }).click()
+      );
+      expect(checked.status()).toBe(200);
+      await expect(page.getByText(message)).toBeVisible();
+      await expect(url).toBeFocused();
+      await expect(url).toHaveAttribute("aria-invalid", "true");
+      await expect(url).toHaveAccessibleDescription(message);
+    };
+    await refused(taken, "Workspace URL is already taken!");
+    await refused("settings", "This URL is reserved: choose another.");
+    await refused("café", "URLs can contain only lower-case letters, digits, '-' and '_'.");
+  });
+
+  const slug = slugFor(testInfo);
+  await test.step('The field shows the slug it sends: in lower case, a space as "-"', async () => {
+    await url.fill(slug.replace("-", " ").toUpperCase());
+    await expect(url).toHaveValue(slug);
+  });
+  await test.step("The form stays busy until the workspace opens", async () => {
+    // While nerve's answer to the write of the one opened last is held and then while the workspace's page loads
+    // (its code held): no second click checks the new workspace's slug again.
+    const release = await holdAnswer(page, "PATCH", "/api/v0/me/profile");
+    const sent = await sentTo(page, "POST", "/api/v0/workspaces", () =>
       page.getByRole("button", { name: "Create workspace" }).click()
     );
-    expect(checked.status()).toBe(200);
-    await expect(page.getByText(message)).toBeVisible();
-    await expect(url).toBeFocused();
-    await expect(url).toHaveAttribute("aria-invalid", "true");
-    await expect(url).toHaveAccessibleDescription(message);
-  };
-  await refused(taken, "Workspace URL is already taken!");
-  await refused("settings", "This URL is reserved: choose another.");
-  await refused("café", "URLs can contain only lower-case letters, digits, '-' and '_'.");
-
-  // The field shows the slug it sends: in lower case, a space as "-".
-  const slug = slugFor(testInfo);
-  await url.fill(slug.replace("-", " ").toUpperCase());
-  await expect(url).toHaveValue(slug);
-  // The form stays busy until the workspace opens, while nerve's answer to the write of the one opened last is held
-  // and then while the workspace's page loads (its code held): no second click checks the new workspace's slug again.
-  const release = await holdAnswer(page, "PATCH", "/api/v0/me/profile");
-  const sent = await sentTo(page, "POST", "/api/v0/workspaces", () =>
-    page.getByRole("button", { name: "Create workspace" }).click()
-  );
-  expect([sent.answer.status(), sent.body]).toEqual([201, { name: "Acme Two", slug, organization_size: "2-10" }]);
-  await expect(page.getByText("Workspace created successfully")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Creating workspace" })).toBeDisabled();
-  const scripts = await holdScripts(page);
-  expect((await answerTo(page, "PATCH", "/api/v0/me/profile", release)).status()).toBe(200);
-  await scripts.requested;
-  expect(await enabledWithin(page.getByRole("button", { name: /^Creat(e|ing) workspace$/ }))).toBe(false);
-  scripts.release();
-  await expectArrival(page, `/${slug}`);
-  const id = await expectWorkspaceCreated(db, email, {
-    name: "Acme Two",
-    slug,
-    organization_size: "2-10",
-    timezone: "UTC",
+    expect([sent.answer.status(), sent.body]).toEqual([201, { name: "Acme Two", slug, organization_size: "2-10" }]);
+    await expect(page.getByText("Workspace created successfully")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Creating workspace" })).toBeDisabled();
+    const scripts = await holdScripts(page);
+    expect((await answerTo(page, "PATCH", "/api/v0/me/profile", release)).status()).toBe(200);
+    await scripts.requested;
+    expect(await enabledWithin(page.getByRole("button", { name: /^Creat(e|ing) workspace$/ }))).toBe(false);
+    scripts.release();
+    await expectArrival(page, `/${slug}`);
+    const id = await expectWorkspaceCreated(db, email, {
+      name: "Acme Two",
+      slug,
+      organization_size: "2-10",
+      timezone: "UTC",
+    });
+    await expect.poll(() => lastWorkspaceOf(db, email)).toBe(id);
+    expect(watch.apiRequests.filter((request) => request === "POST /api/v0/workspaces")).toHaveLength(1);
   });
-  await expect.poll(() => lastWorkspaceOf(db, email)).toBe(id);
-  expect(watch.apiRequests.filter((request) => request === "POST /api/v0/workspaces")).toHaveLength(1);
 
-  // A draft is the session's: another tab signs another account in, and the form, mounted again for it, is empty.
-  const other = emailFor(testInfo, "other");
-  await registerOnboarded(api, other);
-  await page.goto("/create-workspace");
-  await page.locator("#workspaceName").fill("Secret plans");
-  await anotherTabSignsIn(page.context(), api, other);
-  await expect(page.getByText(other)).toBeVisible();
-  await expect(page.locator("#workspaceName")).toHaveValue("");
-  await expect(url).toHaveValue("");
-  expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
-  // The new workspace's home.
-  await expectQuietConsole(page, watch);
+  await test.step("A draft is the session's", async () => {
+    // Another tab signs another account in, and the form, mounted again for it, is empty.
+    const other = emailFor(testInfo, "other");
+    await registerOnboarded(api, other);
+    await page.goto("/create-workspace");
+    await page.locator("#workspaceName").fill("Secret plans");
+    await anotherTabSignsIn(page.context(), api, other);
+    await expect(page.getByText(other)).toBeVisible();
+    await expect(page.locator("#workspaceName")).toHaveValue("");
+    await expect(url).toHaveValue("");
+    expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
+  });
+  await test.step("The new workspace's home", async () => {
+    await expectQuietConsole(page, watch);
+  });
 
-  // A nerve with creation switched off, on the same database: the page says so, and offers no form, nor a letter to
-  // an instance admin, whom nerve does not have.
-  const closed = await nerveWith({ NERVE_WORKSPACE__CREATION_ENABLED: "false" });
-  const closedTokens = await registerOnboarded(createApi(closed.baseURL), emailFor(testInfo, "closed"));
-  const there = await anotherBrowser(browser, closed.baseURL, closedTokens);
-  await there.page.goto("/create-workspace");
-  await expect(there.page.getByText("Creating workspaces is switched off", { exact: true })).toBeVisible();
-  await expect(there.page.getByText("Ask a workspace's admin for an invitation link.")).toBeVisible();
-  await expect(there.page.locator("#workspaceName")).toHaveCount(0);
-  await expect(there.page.locator('a[href^="mailto:"]')).toHaveCount(0);
-  await there.close();
+  await test.step("A nerve with creation switched off, on the same database", async () => {
+    // The page says so, and offers no form, nor a letter to an instance admin, whom nerve does not have.
+    const closed = await nerveWith({ NERVE_WORKSPACE__CREATION_ENABLED: "false" });
+    const closedTokens = await registerOnboarded(createApi(closed.baseURL), emailFor(testInfo, "closed"));
+    const there = await anotherBrowser(browser, closed.baseURL, closedTokens);
+    await there.page.goto("/create-workspace");
+    await expect(there.page.getByText("Creating workspaces is switched off", { exact: true })).toBeVisible();
+    await expect(there.page.getByText("Ask a workspace's admin for an invitation link.")).toBeVisible();
+    await expect(there.page.locator("#workspaceName")).toHaveCount(0);
+    await expect(there.page.locator('a[href^="mailto:"]')).toHaveCount(0);
+    await there.close();
+  });
 });
 
 /** What finishing the onboarding writes: every step done, and the account onboarded. */
@@ -196,77 +206,87 @@ test("W1 (page): a newcomer's onboarding creates a workspace after the profile s
   await page.getByLabel("Name", { exact: true }).fill("Ada");
   expect(await saveProfileStep(page)).toBe(200);
 
-  // The creation step: nerve's check, the creation, and the workspace created written with the step.
   const slug = slugFor(testInfo);
-  await page.locator("#name").fill("Acme");
-  await page.locator("#slug").fill(slug);
-  // The sizes are toggle buttons: none pressed until one is chosen, then that one alone.
-  const sizes = page.getByRole("group", { name: /^How many people will use this workspace\?/ }).getByRole("button");
-  const pressed = () => sizes.evaluateAll((buttons) => buttons.map((button) => button.getAttribute("aria-pressed")));
-  expect(await pressed()).toEqual(["false", "false", "false", "false", "false", "false"]);
-  await page.getByRole("button", { name: "2-10", exact: true }).click();
-  await expect(page.getByRole("button", { name: "2-10", exact: true })).toHaveAttribute("aria-pressed", "true");
-  expect(await pressed()).toEqual(["false", "true", "false", "false", "false", "false"]);
-  // A slug nerve's check refuses: said under the field, which takes the focus, its message its description.
-  await page.locator("#slug").fill("settings");
-  const reserved = await answerTo(page, "GET", "/api/v0/workspace-slugs/settings", () =>
-    page.getByRole("button", { name: "Create workspace" }).click()
-  );
-  expect(reserved.status()).toBe(200);
-  await expect(page.locator("#slug")).toBeFocused();
-  await expect(page.locator("#slug")).toHaveAccessibleDescription("This URL is reserved: choose another.");
-  await page.locator("#slug").fill(slug);
-  let created: { body: unknown; answer: Response } | undefined;
-  const stepped = await sentTo(page, "PATCH", "/api/v0/me/profile", async () => {
-    created = await sentTo(page, "POST", "/api/v0/workspaces", () =>
+  await test.step("The creation step: nerve's check, the creation, and the workspace created written with the step", async () => {
+    await page.locator("#name").fill("Acme");
+    await page.locator("#slug").fill(slug);
+  });
+  await test.step("The sizes are toggle buttons: none pressed until one is chosen, then that one alone", async () => {
+    const sizes = page.getByRole("group", { name: /^How many people will use this workspace\?/ }).getByRole("button");
+    const pressed = () => sizes.evaluateAll((buttons) => buttons.map((button) => button.getAttribute("aria-pressed")));
+    expect(await pressed()).toEqual(["false", "false", "false", "false", "false", "false"]);
+    await page.getByRole("button", { name: "2-10", exact: true }).click();
+    await expect(page.getByRole("button", { name: "2-10", exact: true })).toHaveAttribute("aria-pressed", "true");
+    expect(await pressed()).toEqual(["false", "true", "false", "false", "false", "false"]);
+  });
+  const id = await test.step("A slug nerve's check refuses", async () => {
+    // Said under the field, which takes the focus, its message its description.
+    await page.locator("#slug").fill("settings");
+    const reserved = await answerTo(page, "GET", "/api/v0/workspace-slugs/settings", () =>
       page.getByRole("button", { name: "Create workspace" }).click()
     );
+    expect(reserved.status()).toBe(200);
+    await expect(page.locator("#slug")).toBeFocused();
+    await expect(page.locator("#slug")).toHaveAccessibleDescription("This URL is reserved: choose another.");
+    await page.locator("#slug").fill(slug);
+    let created: { body: unknown; answer: Response } | undefined;
+    const stepped = await sentTo(page, "PATCH", "/api/v0/me/profile", async () => {
+      created = await sentTo(page, "POST", "/api/v0/workspaces", () =>
+        page.getByRole("button", { name: "Create workspace" }).click()
+      );
+    });
+    expect([created?.answer.status(), created?.body]).toEqual([201, { name: "Acme", slug, organization_size: "2-10" }]);
+    const id = await expectWorkspaceCreated(db, email, {
+      name: "Acme",
+      slug,
+      organization_size: "2-10",
+      timezone: "UTC",
+    });
+    expect([stepped.answer.status(), stepped.body]).toEqual([
+      200,
+      { onboarding_step: { workspace_create: true }, last_workspace_id: id },
+    ]);
+    return id;
   });
-  expect([created?.answer.status(), created?.body]).toEqual([201, { name: "Acme", slug, organization_size: "2-10" }]);
-  const id = await expectWorkspaceCreated(db, email, {
-    name: "Acme",
-    slug,
-    organization_size: "2-10",
-    timezone: "UTC",
+
+  await test.step("The invitation step", async () => {
+    // Sent with its row empty, the row's rule fails, and its address takes the focus, its message its description.
+    // Then Enter in the address invites to the workspace, and it shows the link of each invitation.
+    const address = page.locator('[id="invitations.0.email"]');
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await expect(address).toBeFocused();
+    await expect(address).toHaveAccessibleDescription("We need an email address to invite them.");
+    await address.fill(invitee);
+    const invited = await sentTo(page, "POST", `/api/v0/workspaces/${slug}/invitations`, () => address.press("Enter"));
+    expect([invited.answer.status(), invited.body]).toEqual([201, { invitations: [{ email: invitee, role: 15 }] }]);
+    await expect(page.getByText("Your invitations")).toBeVisible();
+    await page.getByRole("button", { name: "Copy link" }).click();
+    await expect(page.getByText("Invite link copied to clipboard")).toBeVisible();
+    const invitation = await invitationTo(api, tokens.access_token, slug, invitee);
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+      new URL(invitationLinkOf(invitation), page.url()).href
+    );
+    await expectInvitations(db, slug, email, [
+      { email: invitee, role: 15, accepted: false, responded: false, deleted: false },
+    ]);
   });
-  expect([stepped.answer.status(), stepped.body]).toEqual([
-    200,
-    { onboarding_step: { workspace_create: true }, last_workspace_id: id },
-  ]);
 
-  // The invitation step: sent with its row empty, the row's rule fails, and its address takes the focus, its message its
-  // description. Then Enter in the address invites to the workspace, and it shows the link of each invitation.
-  const address = page.locator('[id="invitations.0.email"]');
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await expect(address).toBeFocused();
-  await expect(address).toHaveAccessibleDescription("We need an email address to invite them.");
-  await address.fill(invitee);
-  const invited = await sentTo(page, "POST", `/api/v0/workspaces/${slug}/invitations`, () => address.press("Enter"));
-  expect([invited.answer.status(), invited.body]).toEqual([201, { invitations: [{ email: invitee, role: 15 }] }]);
-  await expect(page.getByText("Your invitations")).toBeVisible();
-  await page.getByRole("button", { name: "Copy link" }).click();
-  await expect(page.getByText("Invite link copied to clipboard")).toBeVisible();
-  const invitation = await invitationTo(api, tokens.access_token, slug, invitee);
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-    new URL(invitationLinkOf(invitation), page.url()).href
-  );
-  await expectInvitations(db, slug, email, [
-    { email: invitee, role: 15, accepted: false, responded: false, deleted: false },
-  ]);
-
-  // Done: the landing is the workspace created. Continue stays busy while nerve's answer to the end is on its way.
-  const proceed = page.getByRole("button", { name: "Continue", exact: true });
-  const finished = await sentHeld(page, "PATCH", "/api/v0/me/profile", () => proceed.click());
-  expect(await enabledWithin(proceed)).toBe(false);
-  expect([(await finished.release()).status(), finished.body]).toEqual([200, FINISHED]);
-  await expectArrival(page, `/${slug}`);
-  expect(await lastWorkspaceOf(db, email)).toBe(id);
-  expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
-  // The workspace's home.
-  await expectQuietConsole(page, watch);
+  await test.step("Done: the landing is the workspace created", async () => {
+    // Continue stays busy while nerve's answer to the end is on its way.
+    const proceed = page.getByRole("button", { name: "Continue", exact: true });
+    const finished = await sentHeld(page, "PATCH", "/api/v0/me/profile", () => proceed.click());
+    expect(await enabledWithin(proceed)).toBe(false);
+    expect([(await finished.release()).status(), finished.body]).toEqual([200, FINISHED]);
+    await expectArrival(page, `/${slug}`);
+    expect(await lastWorkspaceOf(db, email)).toBe(id);
+    expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
+  });
+  await test.step("The workspace's home", async () => {
+    await expectQuietConsole(page, watch);
+  });
 });
 
-test("W1 (page): a newcomer who puts off the invitations at their step lands in the workspace he created, having invited no one; for one who creates a workspace for himself alone the creation ends the onboarding, the form busy until nerve answers, and an end nerve refuses leads to that step", async ({
+test("W1 (page): a newcomer who puts off the invitations lands in the workspace he created", async ({
   api,
   baseURL,
   browser,
@@ -286,65 +306,78 @@ test("W1 (page): a newcomer who puts off the invitations at their step lands in 
   );
   expect(stepped.answer.status()).toBe(200);
 
-  // The invitation step, put off: the onboarding ends, and he lands in the workspace he created. "Later" stays busy
-  // while nerve's answer to the end is on its way (sentHeld).
-  const putOff = page.getByRole("button", { name: "I’ll do it later", exact: true });
-  const finished = await sentHeld(page, "PATCH", "/api/v0/me/profile", () => putOff.press("Enter"));
-  expect(await enabledWithin(putOff)).toBe(false);
-  expect([(await finished.release()).status(), finished.body]).toEqual([200, FINISHED]);
-  await expectArrival(page, `/${slug}`);
-  expect(watch.apiRequests.filter((request) => request.endsWith(`/api/v0/workspaces/${slug}/invitations`))).toEqual([]);
-  expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
-  // The workspace's home.
-  await expectQuietConsole(page, watch);
+  await test.step("The invitation step, put off: the onboarding ends, and he lands in the workspace he created", async () => {
+    // "Later" stays busy while nerve's answer to the end is on its way (sentHeld).
+    const putOff = page.getByRole("button", { name: "I’ll do it later", exact: true });
+    const finished = await sentHeld(page, "PATCH", "/api/v0/me/profile", () => putOff.press("Enter"));
+    expect(await enabledWithin(putOff)).toBe(false);
+    expect([(await finished.release()).status(), finished.body]).toEqual([200, FINISHED]);
+    await expectArrival(page, `/${slug}`);
+    expect(watch.apiRequests.filter((request) => request.endsWith(`/api/v0/workspaces/${slug}/invitations`))).toEqual(
+      []
+    );
+    expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
+  });
+  await test.step("The workspace's home", async () => {
+    await expectQuietConsole(page, watch);
+  });
 
-  // Bob creates a workspace for himself alone: the creation ends the onboarding, and the form stays busy until nerve
-  // has answered the end (after the step's write): no second click checks the new workspace's slug again.
-  const there = await anotherBrowser(browser, baseURL ?? "", await register(api, emailFor(testInfo, "bob")));
-  const watchBob = await watchPage(there.page);
-  await there.page.goto("/onboarding");
-  await there.page.getByLabel("Name", { exact: true }).fill("Bob");
-  expect(await saveProfileStep(there.page)).toBe(200);
-  const own = slugFor(testInfo, "own");
-  await there.page.locator("#name").fill("Solo");
-  await there.page.locator("#slug").fill(own);
-  await there.page.getByRole("button", { name: "Just myself", exact: true }).click();
-  // nerve is busy when the end comes (its body is FINISHED), once; the page has that answer once the test resolves it.
-  const endAnswered = deferred();
   let busy = true;
-  await there.page.route("**/api/v0/me/profile", async (route) => {
-    const end = route.request().method() === "PATCH" && isDeepStrictEqual(route.request().postDataJSON(), FINISHED);
-    if (!busy || !end) return route.fallback();
-    busy = false;
-    await endAnswered.promise;
-    return route.fulfill(BUSY);
+  const { there, watchBob, own, endAnswered } =
+    await test.step("Bob creates a workspace for himself alone", async () => {
+      // The creation ends the onboarding, and the form stays busy until nerve has answered the end (after the step's
+      // write): no second click checks the new workspace's slug again.
+      const there = await anotherBrowser(browser, baseURL ?? "", await register(api, emailFor(testInfo, "bob")));
+      const watchBob = await watchPage(there.page);
+      await there.page.goto("/onboarding");
+      await there.page.getByLabel("Name", { exact: true }).fill("Bob");
+      expect(await saveProfileStep(there.page)).toBe(200);
+      const own = slugFor(testInfo, "own");
+      await there.page.locator("#name").fill("Solo");
+      await there.page.locator("#slug").fill(own);
+      await there.page.getByRole("button", { name: "Just myself", exact: true }).click();
+      // nerve is busy when the end comes (its body is FINISHED), once; the page has that answer once the test resolves it.
+      const endAnswered = deferred();
+      await there.page.route("**/api/v0/me/profile", async (route) => {
+        const end = route.request().method() === "PATCH" && isDeepStrictEqual(route.request().postDataJSON(), FINISHED);
+        if (!busy || !end) return route.fallback();
+        busy = false;
+        await endAnswered.promise;
+        return route.fulfill(BUSY);
+      });
+      const created = await answerTo(there.page, "POST", "/api/v0/workspaces", () =>
+        there.page.getByRole("button", { name: "Create workspace" }).click()
+      );
+      expect(created.status()).toBe(201);
+      await expect(there.page.getByText("Workspace created successfully")).toBeVisible();
+      return { there, watchBob, own, endAnswered };
+    });
+  await test.step("The end sent, its answer held", async () => {
+    // The step's button stays busy (it shows a spinner, which gives it no name).
+    await expect.poll(() => busy, { message: "the end sent" }).toBe(false);
+    expect(await enabledWithin(there.page.locator('button[type="submit"]'))).toBe(false);
+    endAnswered.resolve();
   });
-  const created = await answerTo(there.page, "POST", "/api/v0/workspaces", () =>
-    there.page.getByRole("button", { name: "Create workspace" }).click()
-  );
-  expect(created.status()).toBe(201);
-  await expect(there.page.getByText("Workspace created successfully")).toBeVisible();
-  // The end sent, its answer held: the step's button stays busy (it shows a spinner, which gives it no name).
-  await expect.poll(() => busy, { message: "the end sent" }).toBe(false);
-  expect(await enabledWithin(there.page.locator('button[type="submit"]'))).toBe(false);
-  endAnswered.resolve();
 
-  // The end refused: the page says why, and the creation, over, gives way to the workspace's invitation step, whose
-  // "later" ends the onboarding; he lands in his workspace.
-  await expect(there.page.getByText("The server is busy. Please try again later.")).toBeVisible();
-  await expect(there.page.getByText("Invite your teammates")).toBeVisible();
-  const later = await sentTo(there.page, "PATCH", "/api/v0/me/profile", () =>
-    there.page.getByRole("button", { name: "I’ll do it later", exact: true }).click()
-  );
-  expect([later.answer.status(), later.body]).toEqual([200, FINISHED]);
-  await expectArrival(there.page, `/${own}`);
-  expect(watchBob.apiFailures).toEqual(["503 PATCH /api/v0/me/profile"]);
-  expect([watchBob.oldApiRequests, watchBob.pageErrors]).toEqual([[], []]);
-  // The end refused, then the workspace's home.
-  await expectQuietConsole(there.page, watchBob, {
-    errors: ["Failed to load resource: the server responded with a status of 503 (Service Unavailable)"],
+  await test.step("The end refused", async () => {
+    // The page says why, and the creation, over, gives way to the workspace's invitation step, whose "later" ends
+    // the onboarding; he lands in his workspace.
+    await expect(there.page.getByText("The server is busy. Please try again later.")).toBeVisible();
+    await expect(there.page.getByText("Invite your teammates")).toBeVisible();
+    const later = await sentTo(there.page, "PATCH", "/api/v0/me/profile", () =>
+      there.page.getByRole("button", { name: "I’ll do it later", exact: true }).click()
+    );
+    expect([later.answer.status(), later.body]).toEqual([200, FINISHED]);
+    await expectArrival(there.page, `/${own}`);
+    expect(watchBob.apiFailures).toEqual(["503 PATCH /api/v0/me/profile"]);
+    expect([watchBob.oldApiRequests, watchBob.pageErrors]).toEqual([[], []]);
   });
-  await there.close();
+  await test.step("The end refused, then the workspace's home", async () => {
+    await expectQuietConsole(there.page, watchBob, {
+      errors: ["Failed to load resource: the server responded with a status of 503 (Service Unavailable)"],
+    });
+    await there.close();
+  });
 });
 
 test("W1 (page): one who joined a workspace before onboarding is done after the profile step; one who comes back after creating a workspace invites to that one, whatever comes first in his list", async ({

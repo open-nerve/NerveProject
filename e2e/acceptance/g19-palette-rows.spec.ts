@@ -97,10 +97,10 @@ async function walkRows(page: Page, opensSelected: boolean): Promise<void> {
   await at(1);
 }
 
-test("G19 (acceptance): on Sprint's page the palette's rows and the rows of its menu of Web's cycles, each selected by the arrows down the list and back up, say they are selected, show it and are whole within the list's scrolling box, the search keeping the focus", async ({
-  api,
-  signedInPage,
-}, testInfo) => {
+// On Sprint's page the palette's rows and the rows of its menu of Web's cycles, each selected by the arrows down the
+// list and back up, say they are selected, show it and are whole within the list's scrolling box, the search keeping
+// the focus.
+test("G19 (acceptance): the palette's rows on a cycle's page", async ({ api, signedInPage }, testInfo) => {
   const w = await cycleListWorld(api, testInfo);
   // Web's cycles: Sprint in progress, with Plan, and fourteen drafts, more than the list shows at once.
   const sprint = await w.cycle("Sprint", { start_date: dayFromToday(-3), end_date: dayFromToday(10) });

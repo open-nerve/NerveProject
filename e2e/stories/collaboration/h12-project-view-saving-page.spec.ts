@@ -79,7 +79,11 @@ async function urgentOnly(page: Page, projectId: string): Promise<void> {
   await page.keyboard.press("Escape");
 }
 
-test("H12 (page): on alice's view Hot, the table chosen wide and the calendar narrow change its draft alone, nothing sent; Save view's new view keeps its urgent condition and its calendar, its name empty to start with, and its page opens; Web's work items page offers Save view once it holds a condition, and the new view keeps it and the display Web's page has confirmed", async ({
+// On alice's view Hot, the table chosen wide and the calendar narrow change its draft alone, nothing sent; Save view's
+// new view keeps its urgent condition and its calendar, its name empty to start with, and its page opens; Web's work
+// items page offers Save view once it holds a condition, and the new view keeps it and the display Web's page has
+// confirmed.
+test("H12 (page): a view's layouts change its draft alone, and Save view makes a new view of it", async ({
   api,
   browserName,
   signedInPage,
@@ -146,7 +150,9 @@ test("H12 (page): on alice's view Hot, the table chosen wide and the calendar na
   await expectQuietConsole(page, watch);
 });
 
-test("H12 (page): Sprint's page and Alpha's offer Save view once they hold a condition, and each new view keeps it, its cycle or its module, and the display the page has confirmed, its name empty to start with", async ({
+// Sprint's page and Alpha's offer Save view once they hold a condition, and each new view keeps it, its cycle or its
+// module, and the display the page has confirmed, its name empty to start with.
+test("H12 (page): a cycle's and a module's page offer Save view once they hold a condition", async ({
   api,
   browserName,
   signedInPage,
@@ -206,7 +212,9 @@ test("H12 (page): Sprint's page and Alpha's offer Save view once they hold a con
   await expectQuietConsole(page, watch);
 });
 
-test("H12 (page): alice's view Legacy, whose label was deleted, shows its condition's value as unavailable and lists under it as it is, offering no Update view; with Urgent besides, Update view saves the deleted label back as it was", async ({
+// Alice's view Legacy, whose label was deleted, shows its condition's value as unavailable and lists under it as it
+// is, offering no Update view; with Urgent besides, Update view saves the deleted label back as it was.
+test("H12 (page): a view whose label was deleted shows the condition as unavailable and lists under it", async ({
   api,
   signedInPage,
 }, testInfo) => {

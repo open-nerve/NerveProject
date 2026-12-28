@@ -28,7 +28,10 @@ import { anotherBrowser } from "../../fixtures/workspace-pages";
 // them: the general page, the features and the auto-archiving, the members' defaults; and another project's settings
 // reached without leaving the route. The API version is p3-project-settings.spec.ts.
 
-test("P3 (page): the project's admin changes its name, identifier, description, visibility, time zone and icon on its general page, which hold after a reload; an identifier another project has is said under it and nothing is sent; the page waits for nerve; its member sees them and can change nothing", async ({
+// The project's admin changes its name, identifier, description, visibility, time zone and icon on its general page,
+// which hold after a reload; an identifier another project has is said under it and nothing is sent; the page waits
+// for nerve; its member sees them and can change nothing.
+test("P3 (page): the project's admin changes its general settings", async ({
   api,
   baseURL,
   browser,
@@ -136,7 +139,7 @@ test("P3 (page): the project's admin changes its name, identifier, description, 
   await expectQuietConsole(page, watch);
 });
 
-test("P3 (page): the project's admin turns its cycles, modules, views and intake on, each on its feature's page, and has its closed work items archived, after a range of his own that the page holds until nerve answers, then after 3 months; another admin's range, which nerve refuses once he has made her a member, keeps its modal open, saying why", async ({
+test("P3 (page): the project's admin turns its features on and has its closed work items archived", async ({
   api,
   baseURL,
   browser,
@@ -167,124 +170,131 @@ test("P3 (page): the project's admin turns its cycles, modules, views and intake
   expect(await flip("views", "Enable views")).toEqual([200, { issue_views_view: true }]);
   expect(await flip("intake", "Enable intake")).toEqual([200, { intake_view: true }]);
 
-  // The auto-archiving: on, after a month.
-  await page.goto(`${settings}/automations`);
-  const turnedOn = await sentTo(page, "PATCH", projectApi, () =>
-    page.getByRole("switch", { name: "Auto-archive closed work items" }).click()
-  );
-  expect([turnedOn.answer.status(), turnedOn.body]).toEqual([200, { archive_in: 1 }]);
-  // A range of his own: the modal waits for nerve, busy and not to be closed; it closes once nerve has made it.
-  await page.getByRole("button", { name: "1 month" }).click();
-  await page.getByRole("option", { name: "Customize time range" }).click();
-  await expect(modalDialog(page)).toHaveAccessibleName("Customize time range");
-  // 0, confirmed by Enter: the months' rule refuses it, the field read invalid, its message its description; and 13, the
-  // same. That rule is the field's only one (a number input's own range would stop the form before it, the field read
-  // invalid with no message): a text input that a phone gives its numeric keypad (its input mode), taking digits only:
-  // 1.5 is 15.
-  await expect(page.locator("#archive_in")).toHaveAttribute("inputmode", "numeric");
-  await page.locator("#archive_in").fill("0");
-  await page.locator("#archive_in").press("Enter");
-  await expect(page.locator("#archive_in")).toHaveAccessibleDescription("Select a month between 1 and 12.");
-  await expect(page.locator("#archive_in")).toHaveAttribute("aria-invalid", "true");
-  await page.locator("#archive_in").fill("13");
-  await page.locator("#archive_in").press("Enter");
-  await expect(page.locator("#archive_in")).toHaveAccessibleDescription("Select a month between 1 and 12.");
-  await expect(page.locator("#archive_in")).toHaveAttribute("aria-invalid", "true");
-  await page.locator("#archive_in").fill("1.5");
-  await expect(page.locator("#archive_in")).toHaveValue("15");
-  // Sent empty, the months' rule fails: the field takes the focus, its message its description.
-  await page.locator("#archive_in").fill("");
-  await page.getByRole("button", { name: "Update", exact: true }).click();
-  await expect(page.locator("#archive_in")).toBeFocused();
-  await expect(page.locator("#archive_in")).toHaveAccessibleDescription("Select a month between 1 and 12.");
-  await page.locator("#archive_in").fill("6");
-  const { body, release } = await sentHeld(page, "PATCH", projectApi, () =>
-    page.getByRole("button", { name: "Update", exact: true }).click()
-  );
-  expect(body).toEqual({ archive_in: 6 });
-  await expect(page.getByRole("button", { name: "Updating" })).toBeDisabled();
-  await expect(cancelButton(page)).toBeDisabled();
-  expect(await closedByEscape(page)).toBe(false);
-  expect((await release()).status()).toBe(200);
-  await expect(page.locator("#archive_in")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "6 months" })).toBeVisible();
-  // Then 3 months, from the list.
-  await page.getByRole("button", { name: "6 months" }).click();
-  const three = await sentTo(page, "PATCH", projectApi, () => page.getByRole("option", { name: "3 months" }).click());
-  expect([three.answer.status(), three.body]).toEqual([200, { archive_in: 3 }]);
+  await test.step("The auto-archiving: on, after a month", async () => {
+    await page.goto(`${settings}/automations`);
+    const turnedOn = await sentTo(page, "PATCH", projectApi, () =>
+      page.getByRole("switch", { name: "Auto-archive closed work items" }).click()
+    );
+    expect([turnedOn.answer.status(), turnedOn.body]).toEqual([200, { archive_in: 1 }]);
+  });
+  await test.step("A range of his own: the modal waits for nerve, busy and not to be closed", async () => {
+    // It closes once nerve has made it.
+    await page.getByRole("button", { name: "1 month" }).click();
+    await page.getByRole("option", { name: "Customize time range" }).click();
+    await expect(modalDialog(page)).toHaveAccessibleName("Customize time range");
+    // 0, confirmed by Enter: the months' rule refuses it, the field read invalid, its message its description; and 13, the
+    // same. That rule is the field's only one (a number input's own range would stop the form before it, the field read
+    // invalid with no message): a text input that a phone gives its numeric keypad (its input mode), taking digits only:
+    // 1.5 is 15.
+    await expect(page.locator("#archive_in")).toHaveAttribute("inputmode", "numeric");
+    await page.locator("#archive_in").fill("0");
+    await page.locator("#archive_in").press("Enter");
+    await expect(page.locator("#archive_in")).toHaveAccessibleDescription("Select a month between 1 and 12.");
+    await expect(page.locator("#archive_in")).toHaveAttribute("aria-invalid", "true");
+    await page.locator("#archive_in").fill("13");
+    await page.locator("#archive_in").press("Enter");
+    await expect(page.locator("#archive_in")).toHaveAccessibleDescription("Select a month between 1 and 12.");
+    await expect(page.locator("#archive_in")).toHaveAttribute("aria-invalid", "true");
+    await page.locator("#archive_in").fill("1.5");
+    await expect(page.locator("#archive_in")).toHaveValue("15");
+  });
+  await test.step("Sent empty, the months' rule fails: the field takes the focus, its message its description", async () => {
+    await page.locator("#archive_in").fill("");
+    await page.getByRole("button", { name: "Update", exact: true }).click();
+    await expect(page.locator("#archive_in")).toBeFocused();
+    await expect(page.locator("#archive_in")).toHaveAccessibleDescription("Select a month between 1 and 12.");
+    await page.locator("#archive_in").fill("6");
+    const { body, release } = await sentHeld(page, "PATCH", projectApi, () =>
+      page.getByRole("button", { name: "Update", exact: true }).click()
+    );
+    expect(body).toEqual({ archive_in: 6 });
+    await expect(page.getByRole("button", { name: "Updating" })).toBeDisabled();
+    await expect(cancelButton(page)).toBeDisabled();
+    expect(await closedByEscape(page)).toBe(false);
+    expect((await release()).status()).toBe(200);
+    await expect(page.locator("#archive_in")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "6 months" })).toBeVisible();
+  });
   const months = page.getByRole("button", { name: "3 months" });
-  await expect(months).toBeVisible();
-  await expect(page.getByRole("listbox")).toHaveCount(0);
-  // The custom range by the keyboard: an option of the list, which Enter on the select opens with 3 months active; the
-  // arrows reach it after the months, and Enter opens its dialog. Escape closes the dialog, the focus back on the
-  // select.
-  await months.focus();
-  await page.keyboard.press("Enter");
-  const list = page.getByRole("listbox");
-  const customRange = list.getByRole("option", { name: "Customize time range" });
-  await expect(customRange).toBeVisible();
-  // 3 months, then 6, 9, 12 and the custom range
-  await page.keyboard.press("ArrowDown");
-  await page.keyboard.press("ArrowDown");
-  await page.keyboard.press("ArrowDown");
-  await page.keyboard.press("ArrowDown");
-  await expect(list).toHaveAttribute("aria-activedescendant", (await customRange.getAttribute("id")) ?? "");
-  await page.keyboard.press("Enter");
-  await expect(modalDialog(page)).toHaveAccessibleName("Customize time range");
-  await page.keyboard.press("Escape");
-  await expect(modalDialog(page)).toHaveCount(0);
-  await expect(months).toBeFocused();
-  // A range nerve refuses: ann, an admin of Web and a member of Acme, opens her custom range, and he makes her a member
-  // of Web meanwhile. Her modal stays, says why, and is no longer busy, to try again or to cancel; nothing changes.
-  const annEmail = emailFor(testInfo, "ann");
-  const ann = await registerOnboarded(api, annEmail);
-  await inviteAndAccept(api, admin.access_token, slug, { email: annEmail, token: ann.access_token }, 15);
-  const annId = await accountId(api, ann.access_token);
-  await addProjectMembers(api, admin.access_token, web.id, [{ member_id: annId, role: 20 }]);
-  const theOtherAdmin = await anotherBrowser(browser, baseURL ?? "", ann);
-  const annWatch = await watchPage(theOtherAdmin.page);
-  await theOtherAdmin.page.goto(`${settings}/automations`);
-  await theOtherAdmin.page.getByRole("button", { name: "3 months" }).click();
-  await theOtherAdmin.page.getByRole("option", { name: "Customize time range" }).click();
-  await theOtherAdmin.page.locator("#archive_in").fill("9");
-  const anns = await projectMembershipOf(api, admin.access_token, web.id, annId);
-  expect((await projectMemberWrites(api, web.id).change(admin.access_token, anns, 15)).status).toBe(200);
-  const updateRange = modalDialog(theOtherAdmin.page).getByRole("button", { name: "Update", exact: true });
-  const refused = await sentTo(theOtherAdmin.page, "PATCH", projectApi, () => updateRange.click());
-  expect([refused.answer.status(), refused.body]).toEqual([403, { archive_in: 9 }]);
-  const reason = theOtherAdmin.page
-    .getByRole("region", { name: "Notifications" })
-    .getByText("Your role does not allow this.", { exact: true });
-  await expect(reason).toBeVisible();
-  expect(await announced(reason)).toBe(true);
-  expect(await closedWithin(theOtherAdmin.page)).toBe(false);
-  await expect(updateRange).toBeEnabled();
-  const cancelRange = cancelButton(modalDialog(theOtherAdmin.page));
-  await expect(cancelRange).toBeEnabled();
-  await cancelRange.click();
-  expect(await closedWithin(theOtherAdmin.page)).toBe(true);
-  expect([annWatch.apiFailures, annWatch.oldApiRequests, annWatch.pageErrors]).toEqual([
-    [`403 PATCH ${projectApi}`],
-    [],
-    [],
-  ]);
-  // a load of the automations page; the browser's report of the refusal
-  await expectQuietConsole(theOtherAdmin.page, annWatch, {
-    errors: ["Failed to load resource: the server responded with a status of 403 (Forbidden)"],
+  await test.step("Then 3 months, from the list", async () => {
+    await page.getByRole("button", { name: "6 months" }).click();
+    const three = await sentTo(page, "PATCH", projectApi, () => page.getByRole("option", { name: "3 months" }).click());
+    expect([three.answer.status(), three.body]).toEqual([200, { archive_in: 3 }]);
+    await expect(months).toBeVisible();
+    await expect(page.getByRole("listbox")).toHaveCount(0);
   });
-  await theOtherAdmin.close();
-
-  expect(await projectSettingsOf(db, web.id)).toMatchObject({
-    cycle_view: true,
-    module_view: true,
-    issue_views_view: true,
-    intake_view: true,
-    archive_in: 3,
-    by: adminEmail,
+  await test.step("The custom range by the keyboard: an option of the list, which Enter on the select opens with 3 months active", async () => {
+    // The arrows reach it after the months, and Enter opens its dialog. Escape closes the dialog, the focus back
+    // on the select.
+    await months.focus();
+    await page.keyboard.press("Enter");
+    const list = page.getByRole("listbox");
+    const customRange = list.getByRole("option", { name: "Customize time range" });
+    await expect(customRange).toBeVisible();
+    // 3 months, then 6, 9, 12 and the custom range
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await expect(list).toHaveAttribute("aria-activedescendant", (await customRange.getAttribute("id")) ?? "");
+    await page.keyboard.press("Enter");
+    await expect(modalDialog(page)).toHaveAccessibleName("Customize time range");
+    await page.keyboard.press("Escape");
+    await expect(modalDialog(page)).toHaveCount(0);
+    await expect(months).toBeFocused();
   });
-  expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
-  // a load of each feature's page, and of the automations page
-  await expectQuietConsole(page, watch);
+  await test.step("A range nerve refuses", async () => {
+    // Ann, an admin of Web and a member of Acme, opens her custom range, and he makes her a member of Web
+    // meanwhile. Her modal stays, says why, and is no longer busy, to try again or to cancel; nothing changes.
+    const annEmail = emailFor(testInfo, "ann");
+    const ann = await registerOnboarded(api, annEmail);
+    await inviteAndAccept(api, admin.access_token, slug, { email: annEmail, token: ann.access_token }, 15);
+    const annId = await accountId(api, ann.access_token);
+    await addProjectMembers(api, admin.access_token, web.id, [{ member_id: annId, role: 20 }]);
+    const theOtherAdmin = await anotherBrowser(browser, baseURL ?? "", ann);
+    const annWatch = await watchPage(theOtherAdmin.page);
+    await theOtherAdmin.page.goto(`${settings}/automations`);
+    await theOtherAdmin.page.getByRole("button", { name: "3 months" }).click();
+    await theOtherAdmin.page.getByRole("option", { name: "Customize time range" }).click();
+    await theOtherAdmin.page.locator("#archive_in").fill("9");
+    const anns = await projectMembershipOf(api, admin.access_token, web.id, annId);
+    expect((await projectMemberWrites(api, web.id).change(admin.access_token, anns, 15)).status).toBe(200);
+    const updateRange = modalDialog(theOtherAdmin.page).getByRole("button", { name: "Update", exact: true });
+    const refused = await sentTo(theOtherAdmin.page, "PATCH", projectApi, () => updateRange.click());
+    expect([refused.answer.status(), refused.body]).toEqual([403, { archive_in: 9 }]);
+    const reason = theOtherAdmin.page
+      .getByRole("region", { name: "Notifications" })
+      .getByText("Your role does not allow this.", { exact: true });
+    await expect(reason).toBeVisible();
+    expect(await announced(reason)).toBe(true);
+    expect(await closedWithin(theOtherAdmin.page)).toBe(false);
+    await expect(updateRange).toBeEnabled();
+    const cancelRange = cancelButton(modalDialog(theOtherAdmin.page));
+    await expect(cancelRange).toBeEnabled();
+    await cancelRange.click();
+    expect(await closedWithin(theOtherAdmin.page)).toBe(true);
+    expect([annWatch.apiFailures, annWatch.oldApiRequests, annWatch.pageErrors]).toEqual([
+      [`403 PATCH ${projectApi}`],
+      [],
+      [],
+    ]);
+    // a load of the automations page; the browser's report of the refusal
+    await expectQuietConsole(theOtherAdmin.page, annWatch, {
+      errors: ["Failed to load resource: the server responded with a status of 403 (Forbidden)"],
+    });
+    await theOtherAdmin.close();
+    expect(await projectSettingsOf(db, web.id)).toMatchObject({
+      cycle_view: true,
+      module_view: true,
+      issue_views_view: true,
+      intake_view: true,
+      archive_in: 3,
+      by: adminEmail,
+    });
+    expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
+    // a load of each feature's page, and of the automations page
+    await expectQuietConsole(page, watch);
+  });
 });
 
 test("P3 (page): the project's admin makes a member its lead and its default assignee, each picked from its members who are not its guests, and lets its guests see every work item", async ({

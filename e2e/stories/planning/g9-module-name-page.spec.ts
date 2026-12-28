@@ -13,7 +13,10 @@ import { expect, test } from "../../fixtures/test";
 // version composes a new cycle's (g1-create-cycle-page.spec.ts). The rest of G9's page version is
 // g9-create-module-page.spec.ts; the API version is g9-create-update-module.spec.ts.
 
-test("G9 (page): an Enter that ends an input method's composition in the name of the admin's new module is the input method's: nothing is sent and the dialog stays, holding the name composed; the Enter after the composition sends it, and the dialog closes once nerve has made the module", async ({
+// An Enter that ends an input method's composition in the name of the admin's new module is the input method's:
+// nothing is sent and the dialog stays, holding the name composed; the Enter after the composition sends it, and the
+// dialog closes once nerve has made the module.
+test("G9 (page): an Enter that ends an input method's composition does not submit the new module", async ({
   api,
   browserName,
   db,

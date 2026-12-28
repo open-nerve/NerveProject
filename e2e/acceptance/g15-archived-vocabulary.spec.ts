@@ -53,7 +53,11 @@ function groupsShown(page: Page): Promise<[string, string[]][]> {
   );
 }
 
-test("G15 (acceptance): Web's archive, reached from its work items: its filter offers Cycle and Module and its display groups by Cycle and Modules; Sprint's archived work items grouped by module are what nerve is asked and the page shows, Old A in Alpha and Old C in Beta; with Web's cycles and modules turned off, the archive offers neither the module's filter nor the grouping by cycle, while Sprint's condition and the grouping by module stay", async ({
+// Web's archive, reached from its work items: its filter offers Cycle and Module and its display groups by Cycle and
+// Modules; Sprint's archived work items grouped by module are what nerve is asked and the page shows, Old A in Alpha
+// and Old C in Beta; with Web's cycles and modules turned off, the archive offers neither the module's filter nor the
+// grouping by cycle, while Sprint's condition and the grouping by module stay.
+test("G15 (acceptance): the archive filters and groups by cycle and by module, archived ones too", async ({
   api,
   signedInPage,
 }, testInfo) => {

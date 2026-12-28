@@ -60,10 +60,7 @@ function changed(rows: StateRow[], name: string, to: Partial<StateRow>): StateRo
   return rows.map((s) => (s.name === name ? { ...s, ...to } : s));
 }
 
-test("P6 (API): an admin of a project creates Review in the started group at 70000, after its states but the triage state; another admin changes its color and moves it before In Progress, and the first makes it the default, Backlog the default no longer; deleting the default, deleting the only state of a group or moving it to another, a triage state and a member's change are refused, each changing nothing; In Progress is deleted, Review left in its group; In Progress is found no more, and the triage state is not found; a member lists the states but the triage state, an archived project's are listed to its member as any other's, and the workspace's list leaves out the triage states and the archived project's", async ({
-  api,
-  db,
-}, testInfo) => {
+test("P6 (API): the admins create, change, order and delete the project's states", async ({ api, db }, testInfo) => {
   const admin = await newAccount(api, testInfo, "admin");
   const slug = slugFor(testInfo);
   await createWorkspace(api, admin.token, { name: "Acme", slug });
@@ -86,145 +83,162 @@ test("P6 (API): an admin of a project creates Review in the started group at 700
   if (!backlog || !inProgress) {
     throw new Error("Web was made without Backlog or In Progress");
   }
-  // Web's states as expectStates reads them, each as Web's creation made it, the admin's.
   let states = statesOfANewProject(admin.email);
-  await expectStates(db, web.id, states);
+  await test.step("Web's states as expectStates reads them, each as Web's creation made it, the admin's", async () => {
+    await expectStates(db, web.id, states);
+  });
 
-  // ann creates Review in the started group: after Web's states, the triage state's 65000 left out, at 55000 + 15000;
-  // not the default.
-  const review = await createState(api, ann.token, web.id, { name: "Review", color: "#8B5CF6", group: "started" });
-  expect([review.name, review.group, review.sequence, review.default], "Review as created").toEqual([
-    "Review",
-    "started",
-    70000,
-    false,
-  ]);
-  states = [
-    ...states,
-    {
-      name: "Review",
-      color: "#8B5CF6",
-      group: "started",
-      sequence: 70000,
-      default: false,
-      deleted: false,
+  const review = await test.step("ann creates Review in the started group", async () => {
+    // After Web's states, the triage state's 65000 left out, at 55000 + 15000; not the default.
+    const review = await createState(api, ann.token, web.id, { name: "Review", color: "#8B5CF6", group: "started" });
+    expect([review.name, review.group, review.sequence, review.default], "Review as created").toEqual([
+      "Review",
+      "started",
+      70000,
+      false,
+    ]);
+    states = [
+      ...states,
+      {
+        name: "Review",
+        color: "#8B5CF6",
+        group: "started",
+        sequence: 70000,
+        default: false,
+        deleted: false,
+        by: ann.email,
+      },
+    ];
+    await expectStates(db, web.id, states);
+    return review;
+  });
+
+  await test.step("The admin changes its color, its sequence kept", async () => {
+    // Then moves it between Todo (25000) and In Progress (35000), as a drag does, its color kept.
+    expect(await update(admin.token, review.id, { color: "#3E63DD" }), "the admin's change of Review's color").toEqual({
+      status: 200,
+    });
+    states = changed(states, "Review", { color: "#3E63DD", by: admin.email });
+    await expectStates(db, web.id, states);
+    expect(await update(admin.token, review.id, { sequence: 30000 }), "the admin's move of Review").toEqual({
+      status: 200,
+    });
+    states = changed(states, "Review", { sequence: 30000 });
+    await expectStates(db, web.id, states);
+  });
+
+  await test.step("ann makes Review the default: Backlog is the default no longer, both written by her", async () => {
+    // Web has one default.
+    expect(await markDefault(ann.token, review.id), "ann makes Review the default").toEqual({ status: 204 });
+    states = changed(changed(states, "Backlog", { default: false, by: ann.email }), "Review", {
+      default: true,
       by: ann.email,
-    },
-  ];
-  await expectStates(db, web.id, states);
-
-  // The admin changes its color, its sequence kept, then moves it between Todo (25000) and In Progress (35000), as a
-  // drag does, its color kept.
-  expect(await update(admin.token, review.id, { color: "#3E63DD" }), "the admin's change of Review's color").toEqual({
-    status: 200,
+    });
+    await expectStates(db, web.id, states);
   });
-  states = changed(states, "Review", { color: "#3E63DD", by: admin.email });
-  await expectStates(db, web.id, states);
-  expect(await update(admin.token, review.id, { sequence: 30000 }), "the admin's move of Review").toEqual({
-    status: 200,
+
+  await test.step("Refused, each changing nothing of what was just read: ann's deletion of Review, the default", async () => {
+    // Her deletion of Backlog, its group's only state, and her move of it to the started group, which has two,
+    // Review and In Progress, its own group counted; her creation of a state in the triage group; mem's change of
+    // Review, a member's.
+    const triage = await api.POST("/api/v0/projects/{project_id}/states", {
+      params: { path: { project_id: web.id } },
+      body: { name: "Intake", color: "#4E5355", group: "triage" } as unknown as StateCreate,
+      headers: bearer(ann.token),
+    });
+    expect(
+      [
+        await remove(ann.token, review.id),
+        await remove(ann.token, backlog),
+        await update(ann.token, backlog, { group: "started" }),
+        answer(triage.response, triage.error),
+        await update(mem.token, review.id, { name: "Checked" }),
+      ],
+      "ann's deletions of Review and of Backlog, her move of Backlog, her triage state, mem's change of Review"
+    ).toEqual([
+      { status: 409, code: "project.state_default" },
+      { status: 409, code: "project.state_last_in_group" },
+      { status: 409, code: "project.state_last_in_group" },
+      { status: 422, code: "validation_failed", errors: [{ field: "group", code: "not_allowed" }] },
+      { status: 403, code: "forbidden" },
+    ]);
+    await expectStates(db, web.id, states);
   });
-  states = changed(states, "Review", { sequence: 30000 });
-  await expectStates(db, web.id, states);
 
-  // ann makes Review the default: Backlog is the default no longer, both written by her; Web has one default.
-  expect(await markDefault(ann.token, review.id), "ann makes Review the default").toEqual({ status: 204 });
-  states = changed(changed(states, "Backlog", { default: false, by: ann.email }), "Review", {
-    default: true,
-    by: ann.email,
+  await test.step("ann deletes In Progress, which the admin wrote last: the started group keeps Review", async () => {
+    expect(await remove(ann.token, inProgress), "ann deletes In Progress").toEqual({ status: 204 });
+    states = changed(states, "In Progress", { deleted: true, by: ann.email });
+    await expectStates(db, web.id, states);
   });
-  await expectStates(db, web.id, states);
 
-  // Refused, each changing nothing of what was just read: ann's deletion of Review, the default; her deletion of
-  // Backlog, its group's only state, and her move of it to the started group, which has two, Review and In Progress,
-  // its own group counted; her creation of a state in the triage group; mem's change of Review, a member's.
-  const triage = await api.POST("/api/v0/projects/{project_id}/states", {
-    params: { path: { project_id: web.id } },
-    body: { name: "Intake", color: "#4E5355", group: "triage" } as unknown as StateCreate,
-    headers: bearer(ann.token),
+  await test.step("Not found, changing nothing", async () => {
+    // Ann's deletion of In Progress again, and her renaming of Web's triage state, which no state operation sees.
+    const [triageState] = await db.query<{ id: string }>(
+      `SELECT id FROM states WHERE project_id = $1 AND "group" = 'triage' AND deleted_at IS NULL`,
+      [web.id]
+    );
+    if (!triageState) {
+      throw new Error("Web was made without its triage state");
+    }
+    expect(
+      [await remove(ann.token, inProgress), await update(ann.token, triageState.id, { name: "Intake" })],
+      "ann's deletion of In Progress again, her renaming of the triage state"
+    ).toEqual([
+      { status: 404, code: "project.state_not_found" },
+      { status: 404, code: "project.state_not_found" },
+    ]);
+    await expectStates(db, web.id, states);
   });
-  expect(
-    [
-      await remove(ann.token, review.id),
-      await remove(ann.token, backlog),
-      await update(ann.token, backlog, { group: "started" }),
-      answer(triage.response, triage.error),
-      await update(mem.token, review.id, { name: "Checked" }),
-    ],
-    "ann's deletions of Review and of Backlog, her move of Backlog, her triage state, mem's change of Review"
-  ).toEqual([
-    { status: 409, code: "project.state_default" },
-    { status: 409, code: "project.state_last_in_group" },
-    { status: 409, code: "project.state_last_in_group" },
-    { status: 422, code: "validation_failed", errors: [{ field: "group", code: "not_allowed" }] },
-    { status: 403, code: "forbidden" },
-  ]);
-  await expectStates(db, web.id, states);
 
-  // ann deletes In Progress, which the admin wrote last: the started group keeps Review.
-  expect(await remove(ann.token, inProgress), "ann deletes In Progress").toEqual({ status: 204 });
-  states = changed(states, "In Progress", { deleted: true, by: ann.email });
-  await expectStates(db, web.id, states);
-
-  // Not found, changing nothing: ann's deletion of In Progress again, and her renaming of Web's triage state, which no
-  // state operation sees.
-  const [triageState] = await db.query<{ id: string }>(
-    `SELECT id FROM states WHERE project_id = $1 AND "group" = 'triage' AND deleted_at IS NULL`,
-    [web.id]
-  );
-  if (!triageState) {
-    throw new Error("Web was made without its triage state");
-  }
-  expect(
-    [await remove(ann.token, inProgress), await update(ann.token, triageState.id, { name: "Intake" })],
-    "ann's deletion of In Progress again, her renaming of the triage state"
-  ).toEqual([
-    { status: 404, code: "project.state_not_found" },
-    { status: 404, code: "project.state_not_found" },
-  ]);
-  await expectStates(db, web.id, states);
-
-  // mem lists Web's states: by sequence, the triage state and the deleted In Progress left out.
-  expect(
-    (await listStates(api, mem.token, web.id)).map((s) => [s.name, s.default]),
-    "Web's states as mem lists them"
-  ).toEqual([
-    ["Backlog", false],
-    ["Todo", false],
-    ["Review", true],
-    ["Done", false],
-    ["Cancelled", false],
-  ]);
-
-  // Ops, ann's project of acme: acme's states as she lists them are Web's and Ops's, by project id, no triage state
-  // among them, until she archives Ops; then Ops lists its states still (M8 P5 spec §2.8), and acme's are Web's.
-  const ops = await createProject(api, ann.token, slug, { name: "Ops", identifier: "OPS" });
-  const webStates = ["Backlog", "Todo", "Review", "Done", "Cancelled"].map((name): [string, string] => [web.id, name]);
-  const opsStates = ["Backlog", "Todo", "In Progress", "Done", "Cancelled"].map((name): [string, string] => [
-    ops.id,
-    name,
-  ]);
-  expect(await listWorkspaceStates(api, ann.token, slug), "acme's states as ann lists them").toEqual(
-    web.id < ops.id ? [...webStates, ...opsStates] : [...opsStates, ...webStates]
-  );
-  const archived = await api.POST("/api/v0/projects/{project_id}/archive", {
-    params: { path: { project_id: ops.id } },
-    headers: bearer(ann.token),
+  await test.step("mem lists Web's states: by sequence, the triage state and the deleted In Progress left out", async () => {
+    expect(
+      (await listStates(api, mem.token, web.id)).map((s) => [s.name, s.default]),
+      "Web's states as mem lists them"
+    ).toEqual([
+      ["Backlog", false],
+      ["Todo", false],
+      ["Review", true],
+      ["Done", false],
+      ["Cancelled", false],
+    ]);
   });
-  expect(archived.response.status, `ann archives Ops: ${JSON.stringify(archived.error)}`).toBe(200);
-  expect(
-    (await listStates(api, ann.token, ops.id)).map((s): [string, string] => [s.project_id, s.name]),
-    "the states of Ops, archived"
-  ).toEqual(opsStates);
-  expect(await listWorkspaceStates(api, ann.token, slug), "acme's states, Ops archived").toEqual(webStates);
 
-  // The admin's projects of Elsewhere, made around Web, have their states as they were made: no write on Web's
-  // states wrote another project's.
-  const elsewhere = await api.GET("/api/v0/workspaces/{slug}/projects", {
-    params: { path: { slug: slugFor(testInfo, "elsewhere") } },
-    headers: bearer(admin.token),
+  await test.step("Ops, ann's project of acme", async () => {
+    // Acme's states as she lists them are Web's and Ops's, by project id, no triage state among them, until she
+    // archives Ops; then Ops lists its states still (M8 P5 spec §2.8), and acme's are Web's.
+    const ops = await createProject(api, ann.token, slug, { name: "Ops", identifier: "OPS" });
+    const webStates = ["Backlog", "Todo", "Review", "Done", "Cancelled"].map((name): [string, string] => [
+      web.id,
+      name,
+    ]);
+    const opsStates = ["Backlog", "Todo", "In Progress", "Done", "Cancelled"].map((name): [string, string] => [
+      ops.id,
+      name,
+    ]);
+    expect(await listWorkspaceStates(api, ann.token, slug), "acme's states as ann lists them").toEqual(
+      web.id < ops.id ? [...webStates, ...opsStates] : [...opsStates, ...webStates]
+    );
+    const archived = await api.POST("/api/v0/projects/{project_id}/archive", {
+      params: { path: { project_id: ops.id } },
+      headers: bearer(ann.token),
+    });
+    expect(archived.response.status, `ann archives Ops: ${JSON.stringify(archived.error)}`).toBe(200);
+    expect(
+      (await listStates(api, ann.token, ops.id)).map((s): [string, string] => [s.project_id, s.name]),
+      "the states of Ops, archived"
+    ).toEqual(opsStates);
+    expect(await listWorkspaceStates(api, ann.token, slug), "acme's states, Ops archived").toEqual(webStates);
   });
-  expect(elsewhere.data?.data.length, `Elsewhere's projects: ${JSON.stringify(elsewhere.error)}`).toBe(2);
-  await Promise.all(
-    (elsewhere.data?.data ?? []).map((project) => expectStates(db, project.id, statesOfANewProject(admin.email)))
-  );
+
+  await test.step("The admin's projects of Elsewhere, made around Web, have their states as they were made", async () => {
+    // No write on Web's states wrote another project's.
+    const elsewhere = await api.GET("/api/v0/workspaces/{slug}/projects", {
+      params: { path: { slug: slugFor(testInfo, "elsewhere") } },
+      headers: bearer(admin.token),
+    });
+    expect(elsewhere.data?.data.length, `Elsewhere's projects: ${JSON.stringify(elsewhere.error)}`).toBe(2);
+    await Promise.all(
+      (elsewhere.data?.data ?? []).map((project) => expectStates(db, project.id, statesOfANewProject(admin.email)))
+    );
+  });
 });

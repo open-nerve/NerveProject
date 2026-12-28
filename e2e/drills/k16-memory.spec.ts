@@ -92,7 +92,11 @@ async function pagesRead(api: Api, token: string, slug: string, projectId: strin
 const kB = (reading: Reading) =>
   `VmRSS ${reading.VmRSS} kB, RssAnon ${reading.RssAnon} kB, RssFile ${reading.RssFile} kB, memory.current ${reading["memory.current"]} bytes`;
 
-test("K16 (drill): the release image, installed on the example compose as README says, warmed up through the API and every asset of its web build, idles with RssAnon under 50×10⁶ bytes at 600 s (VmRSS, RssFile and memory.current recorded at 60, 180 and 600 s); Go's heap from the first gctrace line 60 s after the warm-up, and four argon2 logins at once, their peak and fall back (M2-2)", async ({
+// The release image, installed on the example compose as README says, warmed up through the API and every asset of its
+// web build, idles with RssAnon under 50×10⁶ bytes at 600 s (VmRSS, RssFile and memory.current recorded at 60, 180 and
+// 600 s); Go's heap from the first gctrace line 60 s after the warm-up, and four argon2 logins at once, their peak and
+// fall back (M2-2).
+test("K16 (drill): the release image, installed as README says, idles under 50×10⁶ bytes of RssAnon", async ({
   installed,
   measure,
 }, info) => {
@@ -230,7 +234,9 @@ test("K16 (drill): the release image, installed on the example compose as README
   ).toBeLessThan(line);
 });
 
-test("the M2 handoff's measurements (drill): argon2's CPU at a login and a password change, the failure gate under 30 to 120 concurrent requests with no 429 up to 60, and what a request with a token costs, each class's every answer 200 (M2-2)", async ({
+// Argon2's CPU at a login and a password change, the failure gate under 30 to 120 concurrent requests with no 429 up
+// to 60, and what a request with a token costs, each class's every answer 200 (M2-2).
+test("the M2 handoff's measurements (drill): what argon2, the failure gate and a request with a token cost", async ({
   installed,
   measure,
 }, info) => {

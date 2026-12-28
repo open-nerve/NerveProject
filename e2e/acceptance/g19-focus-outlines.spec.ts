@@ -142,7 +142,10 @@ async function smallScreenControls(page: Page, key: string, item: string) {
   await atWidth(page, false);
 }
 
-test("G19 (acceptance): Web's cycles list, wide and at 390 x 844: its search, filters and Add cycle, the breadcrumbs' Cycles, the card of Sprint in progress with its section, its menu, its link, its details and its tab, and the sections with Next's link and menu show their focus outlines whole", async ({
+// Web's cycles list, wide and at 390 x 844: its search, filters and Add cycle, the breadcrumbs' Cycles, the card of
+// Sprint in progress with its section, its menu, its link, its details and its tab, and the sections with Next's link
+// and menu show their focus outlines whole.
+test("G19 (acceptance): the focus outlines of the cycles list are whole, wide and on a phone", async ({
   api,
   browserName,
   signedInPage,
@@ -188,7 +191,9 @@ test("G19 (acceptance): Web's cycles list, wide and at 390 x 844: its search, fi
   await expectOutlinesWhole(page, key, crumb(page, "Cycles"), sectionToggle(page, "Upcoming cycle"), nextLink.first());
 });
 
-test("G19 (acceptance): Sprint's page, wide and at 390 x 844, and Next's, empty: its breadcrumbs, header, group, rows, filter, grouping, sidebar and small screen's row show their focus outlines whole, and so does the empty page's Add existing work item", async ({
+// Sprint's page, wide and at 390 x 844, and Next's, empty: its breadcrumbs, header, group, rows, filter, grouping,
+// sidebar and small screen's row show their focus outlines whole, and so does the empty page's Add existing work item.
+test("G19 (acceptance): the focus outlines of a cycle's page are whole, wide and on a phone", async ({
   api,
   browserName,
   signedInPage,
@@ -210,7 +215,10 @@ test("G19 (acceptance): Sprint's page, wide and at 390 x 844, and Next's, empty:
   await expectOutlinesWhole(page, key, button(page, "Add existing work item"));
 });
 
-test("G19 (acceptance): Web's modules list and Alpha's page, wide and at 390 x 844, and Beta's, empty: Alpha's row's link and days, the breadcrumbs' Modules, the page's header, group, rows, filter, grouping, its sidebar's link, Add link, days and tab, and its small screen's row show their focus outlines whole, and so does the empty page's Add existing work item", async ({
+// Web's modules list and Alpha's page, wide and at 390 x 844, and Beta's, empty: Alpha's row's link and days, the
+// breadcrumbs' Modules, the page's header, group, rows, filter, grouping, its sidebar's link, Add link, days and tab,
+// and its small screen's row show their focus outlines whole, and so does the empty page's Add existing work item.
+test("G19 (acceptance): the focus outlines of the modules' pages are whole, wide and on a phone", async ({
   api,
   browserName,
   signedInPage,

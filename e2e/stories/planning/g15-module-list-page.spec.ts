@@ -38,7 +38,7 @@ import { expect, test } from "../../fixtures/test";
 // page's own writes are g15-module-list-writes-page.spec.ts's. Each page ends without an unexpected failure
 // (expectListPageQuiet). The world is made through the API, nerve's answers are read back through it and the database.
 
-test("G15 (page): the module Now's page lists only Now's work items in the list, the board, the calendar and the table, each layout saved as the page's own, and Shared, of Now and Other, on both their pages; its grouping and a property, changed, stay when the page is loaded again and Web's own preferences do not change; Old's page, archived, lists its own read-only; with Web's modules off Now's page, loaded again, reads neither its preferences nor its work items", async ({
+test("G15 (page): a module's page lists its own work items in each layout, saved as the page's own", async ({
   api,
   baseURL,
   browser,
@@ -56,102 +56,115 @@ test("G15 (page): the module Now's page lists only Now's work items in the list,
   await w.archive(old.id);
   const token = w.mem.tokens.access_token;
   const projectPreferences = await readProjectPreferences(api, token, w.web.id);
-  // Now's page as nerve keeps it for mem: its layout, its grouping and whether it shows the work items' IDs
   const saved = async () => {
     const read = await modulePreferencesRead(api, token, now.id);
     if (!("preferences" in read)) throw new Error(`Now's preferences: ${JSON.stringify(read)}`);
     const { display_filters, display_properties } = read.preferences;
     return { layout: display_filters.layout, group_by: display_filters.group_by, id: display_properties.key };
   };
-
-  const { page, watch } = await openListPage(signedInPage, w.mem, w.path(now.id));
-  const quiet = quietEachTime(page, watch);
-  // Each layout lists Now's three work items, each in that layout's own place for it (a list's group, a board's column
-  // of its state, the calendar's day of its date, the table), and nerve keeps the layout as the page's own.
-  const places = {
-    List: groupHeaders(page).locator("../.."),
-    Board: page.locator(`[id^="${build.state_id}__"]`),
-    Calendar: page.locator(`button[aria-label="${due}"]`).locator("xpath=preceding-sibling::div[1]"),
-    Table: page.getByRole("table"),
-  };
-  await (
-    [
-      ["List", "list"],
-      ["Board", "kanban"],
-      ["Calendar", "calendar"],
-      ["Table", "spreadsheet"],
-    ] as const
-  ).reduce(async (before, [layout, key]) => {
-    await before;
-    await test.step(`the ${layout.toLowerCase()} layout`, async () => {
-      if ((await workItemLayoutButton(page, layout).getAttribute("aria-pressed")) !== "true")
-        await workItemLayoutButton(page, layout).click();
-      await expect(workItemLayoutButton(page, layout)).toHaveAttribute("aria-pressed", "true");
-      await expect(places[layout].filter({ has: rowOptions(page, "Build") })).toHaveCount(1);
-      await expect(places[layout].filter({ has: rowOptions(page, "Plan") })).toHaveCount(1);
-      await expect(places[layout].filter({ has: rowOptions(page, "Shared") })).toHaveCount(1);
-      await expect.poll(() => shownItems(page)).toEqual(["Build", "Plan", "Shared"]);
-      await expect.poll(async () => (await saved()).layout).toBe(key);
-      await quiet();
-    });
-  }, Promise.resolve());
-
-  // The list grouped by priority, without the work items' IDs: as the page's own preferences, which it shows when
-  // loaded again, in another browser of mem's.
-  await workItemLayoutButton(page, "List").click();
-  const panel = await displayPanel(page);
-  const groupBy = groupByToggle(panel);
-  if ((await groupBy.getAttribute("aria-expanded")) !== "true") await groupBy.click();
-  await groupBy.locator("../..").getByRole("button", { name: "Priority", exact: true }).click();
-  await panel.getByRole("button", { name: "ID", exact: true }).click();
-  await expect(panel.getByRole("button", { name: "ID", exact: true })).toHaveAttribute("aria-pressed", "false");
-  await page.keyboard.press("Escape");
-  await expect.poll(saved).toEqual({ layout: "list", group_by: "priority", id: false });
-  await loadedAnew(browser, baseURL ?? "", api, w.mem, w.path(now.id), async (again) => {
-    await expect(workItemLayoutButton(again, "List")).toHaveAttribute("aria-pressed", "true");
-    await expectListOrder(listGroup(again, "High"), [build.id]);
-    await expect.poll(() => shownItems(again)).toEqual(["Build", "Plan", "Shared"]);
-    await expect((await displayPanel(again)).getByRole("button", { name: "ID", exact: true })).toHaveAttribute(
-      "aria-pressed",
-      "false"
-    );
-    await again.keyboard.press("Escape");
+  const { page, quiet } = await test.step("Now's page as nerve keeps it for mem", async () => {
+    // Its layout, its grouping and whether it shows the work items' IDs
+    const { page, watch } = await openListPage(signedInPage, w.mem, w.path(now.id));
+    const quiet = quietEachTime(page, watch);
+    return { page, quiet };
   });
-  expect(await readProjectPreferences(api, token, w.web.id), "Web's own preferences").toEqual(projectPreferences);
-  await quiet();
+  await test.step("Each layout lists Now's three work items", async () => {
+    // Each in that layout's own place for it (a list's group, a board's column of its state, the calendar's day of
+    // its date, the table), and nerve keeps the layout as the page's own.
+    const places = {
+      List: groupHeaders(page).locator("../.."),
+      Board: page.locator(`[id^="${build.state_id}__"]`),
+      Calendar: page.locator(`button[aria-label="${due}"]`).locator("xpath=preceding-sibling::div[1]"),
+      Table: page.getByRole("table"),
+    };
+    await (
+      [
+        ["List", "list"],
+        ["Board", "kanban"],
+        ["Calendar", "calendar"],
+        ["Table", "spreadsheet"],
+      ] as const
+    ).reduce(async (before, [layout, key]) => {
+      await before;
+      await test.step(`the ${layout.toLowerCase()} layout`, async () => {
+        if ((await workItemLayoutButton(page, layout).getAttribute("aria-pressed")) !== "true")
+          await workItemLayoutButton(page, layout).click();
+        await expect(workItemLayoutButton(page, layout)).toHaveAttribute("aria-pressed", "true");
+        await expect(places[layout].filter({ has: rowOptions(page, "Build") })).toHaveCount(1);
+        await expect(places[layout].filter({ has: rowOptions(page, "Plan") })).toHaveCount(1);
+        await expect(places[layout].filter({ has: rowOptions(page, "Shared") })).toHaveCount(1);
+        await expect.poll(() => shownItems(page)).toEqual(["Build", "Plan", "Shared"]);
+        await expect.poll(async () => (await saved()).layout).toBe(key);
+        await quiet();
+      });
+    }, Promise.resolve());
+  });
 
-  // Other's page: Shared again, beside Other's own work item.
-  await moveWithinApp(page, w.path(other.id), () =>
-    expect.poll(() => shownItems(page)).toEqual(["Elsewhere", "Shared"])
-  );
-  await quiet();
+  await test.step("The list grouped by priority, without the work items' IDs", async () => {
+    // As the page's own preferences, which it shows when loaded again, in another browser of mem's.
+    await workItemLayoutButton(page, "List").click();
+    const panel = await displayPanel(page);
+    const groupBy = groupByToggle(panel);
+    if ((await groupBy.getAttribute("aria-expanded")) !== "true") await groupBy.click();
+    await groupBy.locator("../..").getByRole("button", { name: "Priority", exact: true }).click();
+    await panel.getByRole("button", { name: "ID", exact: true }).click();
+    await expect(panel.getByRole("button", { name: "ID", exact: true })).toHaveAttribute("aria-pressed", "false");
+    await page.keyboard.press("Escape");
+    await expect.poll(saved).toEqual({ layout: "list", group_by: "priority", id: false });
+    await loadedAnew(browser, baseURL ?? "", api, w.mem, w.path(now.id), async (again) => {
+      await expect(workItemLayoutButton(again, "List")).toHaveAttribute("aria-pressed", "true");
+      await expectListOrder(listGroup(again, "High"), [build.id]);
+      await expect.poll(() => shownItems(again)).toEqual(["Build", "Plan", "Shared"]);
+      await expect((await displayPanel(again)).getByRole("button", { name: "ID", exact: true })).toHaveAttribute(
+        "aria-pressed",
+        "false"
+      );
+      await again.keyboard.press("Escape");
+    });
+    expect(await readProjectPreferences(api, token, w.web.id), "Web's own preferences").toEqual(projectPreferences);
+    await quiet();
+  });
 
-  // Old's page, archived: its own work item, which offers no change; no new work item.
-  await moveWithinApp(page, w.path(old.id), () => expect.poll(() => shownItems(page)).toEqual(["Shipped"]));
-  expect(await rowEntries(page, "Shipped")).toEqual(["Open in new tab", "Copy link"]);
-  await expect(addIssueButton(page)).toHaveCount(0);
-  await expect(quickAddButton(page)).toHaveCount(0);
-  await quiet();
+  await test.step("Other's page: Shared again, beside Other's own work item", async () => {
+    await moveWithinApp(page, w.path(other.id), () =>
+      expect.poll(() => shownItems(page)).toEqual(["Elsewhere", "Shared"])
+    );
+    await quiet();
+  });
 
-  // Web's modules off: Now's page, loaded again, shows that, and reads neither its preferences nor its work items.
-  await turnModules(api, w.token, w.web, false);
-  // the page has not read Web again: it shows Now's work items, read before Web's modules were turned off
-  await moveWithinApp(page, w.path(now.id), () =>
-    expect.poll(() => shownItems(page)).toEqual(["Build", "Plan", "Shared"])
-  );
-  await quiet();
-  await loadedAnew(browser, baseURL ?? "", api, w.mem, w.path(now.id), async (again, seen) => {
-    await expect(again.getByText("Modules are not enabled for the project.", { exact: true })).toBeVisible();
-    await expect(workItemLayoutButton(again, "List")).toHaveCount(0);
-    expect(
-      seen.apiRequests.filter(
-        (request) => request.endsWith(`/projects/${w.web.id}/issues`) || request.includes("/me/modules/")
-      )
-    ).toEqual([]);
+  await test.step("Old's page, archived: its own work item, which offers no change; no new work item", async () => {
+    await moveWithinApp(page, w.path(old.id), () => expect.poll(() => shownItems(page)).toEqual(["Shipped"]));
+    expect(await rowEntries(page, "Shipped")).toEqual(["Open in new tab", "Copy link"]);
+    await expect(addIssueButton(page)).toHaveCount(0);
+    await expect(quickAddButton(page)).toHaveCount(0);
+    await quiet();
+  });
+
+  await test.step("Web's modules off", async () => {
+    // Now's page, loaded again, shows that, and reads neither its preferences nor its work items.
+    await turnModules(api, w.token, w.web, false);
+    // the page has not read Web again: it shows Now's work items, read before Web's modules were turned off
+    await moveWithinApp(page, w.path(now.id), () =>
+      expect.poll(() => shownItems(page)).toEqual(["Build", "Plan", "Shared"])
+    );
+    await quiet();
+    await loadedAnew(browser, baseURL ?? "", api, w.mem, w.path(now.id), async (again, seen) => {
+      await expect(again.getByText("Modules are not enabled for the project.", { exact: true })).toBeVisible();
+      await expect(workItemLayoutButton(again, "List")).toHaveCount(0);
+      expect(
+        seen.apiRequests.filter(
+          (request) => request.endsWith(`/projects/${w.web.id}/issues`) || request.includes("/me/modules/")
+        )
+      ).toEqual([]);
+    });
   });
 });
 
-test("G15 (page): the module Now's 51 work items, two with real attachments (1 and 3), page by attachments both ways in the list, each once, as nerve pages them; the table shows each count and sorts by it, and after a sign-in anew shows the counts an added and a deleted attachment leave; a state changed across the list's groups and an archiving change the counts as nerve answers", async ({
+// The module Now's 51 work items, two with real attachments (1 and 3), page by attachments both ways in the list, each
+// once, as nerve pages them; the table shows each count and sorts by it, and after a sign-in anew shows the counts an
+// added and a deleted attachment leave; a state changed across the list's groups and an archiving change the counts as
+// nerve answers.
+test("G15 (page): a module's 51 work items page by attachments both ways in the list and the table", async ({
   api,
   context,
   signedInPage,

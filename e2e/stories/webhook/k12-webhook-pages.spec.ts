@@ -95,7 +95,7 @@ const takeoverNote = /^You are not this webhook's owner\./;
 const tookOver =
   "You own this webhook now: it delivers what the projects you can see hold, and its earlier deliveries are not yours to see.";
 
-test("K1, K9, K12 (page): an admin reaches Webhooks by the keyboard and creates one from the empty list: a URL without a scheme is sent as typed, and nerve's refusals of it, of a metadata address and of another webhook's URL are said under the field, which keeps the focus; the secret shows once with the focus, its copy said without it, closed by Close alone, then held by none of the page's text, fields, document and storage, nor the new webhook's page; nerve holds the webhook as created, its secret sealed", async ({
+test("K1, K9, K12 (page): an admin creates a webhook by the keyboard, and what is refused is said under its field", async ({
   api,
   browserName,
   db,
@@ -112,119 +112,138 @@ test("K1, K9, K12 (page): an admin reaches Webhooks by the keyboard and creates 
   const page = await signedInPage(tokens);
   const watch = await watchPage(page);
 
-  // The settings' sidebar to Webhooks, and the empty list's own "Add webhook", by the keyboard.
-  await page.goto(`/${slug}/settings`);
-  await page.getByRole("link", { name: "Members", exact: true }).focus();
-  await tabTo(page, key, page.getByRole("link", { name: "Webhooks", exact: true }), 3);
-  await page.keyboard.press("Enter");
-  await expect(page.getByText("No Webhook added yet", { exact: true })).toBeVisible();
-  await tabTo(page, key, page.getByRole("button", { name: "Add webhook", exact: true }).last(), 6);
-  await page.keyboard.press("Enter");
-  const dialog = modalDialog(page);
-  await expect(dialog).toHaveAccessibleName("Create webhook");
-  const url = dialog.getByRole("textbox", { name: "Payload URL" });
-  await expect.soft(url, "the dialog's first focus: the URL").toBeFocused();
-  expect.soft(await pageBehindHidden(page), "the page behind the dialog, inert and hidden").toBe(true);
+  const { dialog, url } =
+    await test.step(`The settings' sidebar to Webhooks, and the empty list's own "Add webhook", by the keyboard`, async () => {
+      await page.goto(`/${slug}/settings`);
+      await page.getByRole("link", { name: "Members", exact: true }).focus();
+      await tabTo(page, key, page.getByRole("link", { name: "Webhooks", exact: true }), 3);
+      await page.keyboard.press("Enter");
+      await expect(page.getByText("No Webhook added yet", { exact: true })).toBeVisible();
+      await tabTo(page, key, page.getByRole("button", { name: "Add webhook", exact: true }).last(), 6);
+      await page.keyboard.press("Enter");
+      const dialog = modalDialog(page);
+      await expect(dialog).toHaveAccessibleName("Create webhook");
+      const url = dialog.getByRole("textbox", { name: "Payload URL" });
+      await expect.soft(url, "the dialog's first focus: the URL").toBeFocused();
+      expect.soft(await pageBehindHidden(page), "the page behind the dialog, inert and hidden").toBe(true);
+      return { dialog, url };
+    });
 
-  // A URL without a scheme: no check of the browser's stops it (a text field), Enter sends it as typed.
-  const sent = await bodiesSentTo(page, "POST", list);
-  await url.fill("127.0.0.1:9/hook");
-  await page.keyboard.press("Enter");
-  await expect.soft
-    .poll(() => sent, {
-      message: "Enter sends the URL without a scheme as typed, the browser's check none",
-      timeout: 5_000,
-    })
-    .toEqual([expect.objectContaining({ url: "127.0.0.1:9/hook" })]);
-  expect
-    .soft(await url.evaluate((field: HTMLInputElement) => field.validationMessage), "the browser's message")
-    .toBe("");
-  // nerve's refusals, each under the field, which is invalid, described by it, and has the focus.
-  const refusedUnder = async (message: string, what: string) => {
-    await expect.soft(dialog.getByText(message, { exact: true }), `${what}: said`).toBeVisible();
-    await expect
-      .soft(url, `${what}: describes the URL`)
-      .toHaveAccessibleDescription(new RegExp(message.replace(".", "\\.")));
-    await expect.soft(url, `${what}: the URL invalid`).toHaveAttribute("aria-invalid", "true");
-    await expect.soft(url, `${what}: the URL has the focus`).toBeFocused();
-  };
-  await refusedUnder("This URL cannot be used for a webhook.", "a URL without a scheme");
-  await url.fill("http://169.254.169.254/");
-  expect.soft((await answerTo(page, "POST", list, () => page.keyboard.press("Enter"))).status(), "metadata").toBe(422);
-  await refusedUnder("This URL cannot be used for a webhook.", "the metadata address");
-  expect.soft(await webhooksOf(db, slug), "the metadata address: no webhook").toEqual([]);
-  const taken = await createWebhook(api, tokens.access_token, slug, { url: webhookReceiver.url("/taken") });
-  await url.fill(taken.url);
   const create = dialog.getByRole("button", { name: "Create", exact: true });
-  expect.soft((await answerTo(page, "POST", list, () => create.click())).status(), "another's URL").toBe(409);
-  await refusedUnder("Another webhook of this workspace already has this URL.", "another webhook's URL");
-  expect
-    .soft(await webhooksOf(db, slug), "another webhook's URL: no other")
-    .toEqual([{ id: taken.id, url: taken.url }]);
-
-  // The receiver's URL, Work items and Projects: created, its secret shown this once, with the focus.
-  await url.fill(webhookReceiver.url("/hook"));
-  await dialog.getByRole("switch", { name: "Work items", exact: true }).click();
-  await dialog.getByRole("switch", { name: "Projects", exact: true }).click();
-  const answer = await answerTo(page, "POST", list, () => create.click());
-  expect(answer.status()).toBe(201);
-  const { id, secret } = (await answer.json()) as { id: string; secret: string };
-  await expect.soft(dialog, "the secret's screen").toHaveAccessibleName("Webhook created");
-  const shown = dialog.getByRole("button", { name: /nrv_whs_/ });
-  await expect.soft(shown, "the secret shown, with the focus").toBeFocused();
-  await expect.soft(shown, "the secret shown").toContainText(secret);
-  expect.soft(secret, "the secret's form").toMatch(/^nrv_whs_[\w-]{43}$/);
-  // Copied (Chromium writes once allowed, Firefox and WebKit on a click), said so; refused by the browser, said so.
-  if (browserName === "chromium") await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
-  await shown.click();
-  await expect.soft(toast(page, "Secret key copied to clipboard."), "the copy said").toBeVisible();
-  if (browserName === "chromium")
-    expect.soft(await page.evaluate(() => navigator.clipboard.readText()), "the clipboard").toBe(secret);
-  await dismissToasts(page);
-  await refuseClipboardWrites(page);
-  await shown.click();
-  await expect.soft(toast(page, "Something went wrong. Please try again."), "the refused copy said").toBeVisible();
-  await dismissToasts(page);
-  // Only Close closes it; then the secret is nowhere, nor on the new webhook's page.
-  expect.soft(await closedByEscape(page), "Escape closes the secret's screen").toBe(false);
-  expect.soft(await closedByBackdropClick(page), "a click beside it closes it").toBe(false);
-  await dialog.getByRole("button", { name: "Close", exact: true }).click();
-  await expect(dialog).toHaveCount(0);
-  await expectSecretGone(page, secret, "the list, its dialog closed");
-  await page.getByRole("link", { name: webhookReceiver.url("/hook"), exact: true }).click();
-  await expect(page.getByRole("button", { name: "Send test delivery", exact: true })).toBeVisible();
-  await expectSecretGone(page, secret, "the new webhook's page");
-
-  // nerve holds it as created: the URL normalized, the caller's, two kinds of five, on, its secret sealed alone.
-  const row = await webhookRowOf(db, id);
-  const held = {
-    url: row.url,
-    callers: row.owner_id === adminId,
-    project: row.project,
-    issue: row.issue,
-    cycle: row.cycle,
-    module: row.module,
-    issue_comment: row.issue_comment,
-    is_active: row.is_active,
-  };
-  expect.soft(held, "the webhook as nerve holds it").toEqual({
-    url: webhookReceiver.url("/hook"),
-    callers: true,
-    project: true,
-    issue: true,
-    cycle: false,
-    module: false,
-    issue_comment: false,
-    is_active: true,
+  await test.step("A URL without a scheme: no check of the browser's stops it (a text field), Enter sends it as typed", async () => {
+    const sent = await bodiesSentTo(page, "POST", list);
+    await url.fill("127.0.0.1:9/hook");
+    await page.keyboard.press("Enter");
+    await expect.soft
+      .poll(() => sent, {
+        message: "Enter sends the URL without a scheme as typed, the browser's check none",
+        timeout: 5_000,
+      })
+      .toEqual([expect.objectContaining({ url: "127.0.0.1:9/hook" })]);
+    expect
+      .soft(await url.evaluate((field: HTMLInputElement) => field.validationMessage), "the browser's message")
+      .toBe("");
+    // nerve's refusals, each under the field, which is invalid, described by it, and has the focus.
+    const refusedUnder = async (message: string, what: string) => {
+      await expect.soft(dialog.getByText(message, { exact: true }), `${what}: said`).toBeVisible();
+      await expect
+        .soft(url, `${what}: describes the URL`)
+        .toHaveAccessibleDescription(new RegExp(message.replace(".", "\\.")));
+      await expect.soft(url, `${what}: the URL invalid`).toHaveAttribute("aria-invalid", "true");
+      await expect.soft(url, `${what}: the URL has the focus`).toBeFocused();
+    };
+    await refusedUnder("This URL cannot be used for a webhook.", "a URL without a scheme");
+    await url.fill("http://169.254.169.254/");
+    expect
+      .soft((await answerTo(page, "POST", list, () => page.keyboard.press("Enter"))).status(), "metadata")
+      .toBe(422);
+    await refusedUnder("This URL cannot be used for a webhook.", "the metadata address");
+    expect.soft(await webhooksOf(db, slug), "the metadata address: no webhook").toEqual([]);
+    const taken = await createWebhook(api, tokens.access_token, slug, { url: webhookReceiver.url("/taken") });
+    await url.fill(taken.url);
+    expect.soft((await answerTo(page, "POST", list, () => create.click())).status(), "another's URL").toBe(409);
+    await refusedUnder("Another webhook of this workspace already has this URL.", "another webhook's URL");
+    expect
+      .soft(await webhooksOf(db, slug), "another webhook's URL: no other")
+      .toEqual([{ id: taken.id, url: taken.url }]);
   });
-  expect.soft(await secretSealedOf(db, id, secret), "its secret").toEqual({ sealed: true, plain_absent: true });
 
-  // The refusals are this story's failures, and the browser's reports of them.
-  const refused = [`422 POST ${list}`, `422 POST ${list}`, `409 POST ${list}`];
-  await expectEnded(page, watch, refused, failedLoads(browserName, 422, 422, 409));
+  const shown = dialog.getByRole("button", { name: /nrv_whs_/ });
+  const { id, secret } =
+    await test.step("The receiver's URL, Work items and Projects: created, its secret shown this once, with the focus", async () => {
+      await url.fill(webhookReceiver.url("/hook"));
+      await dialog.getByRole("switch", { name: "Work items", exact: true }).click();
+      await dialog.getByRole("switch", { name: "Projects", exact: true }).click();
+      const answer = await answerTo(page, "POST", list, () => create.click());
+      expect(answer.status()).toBe(201);
+      const { id, secret } = (await answer.json()) as { id: string; secret: string };
+      await expect.soft(dialog, "the secret's screen").toHaveAccessibleName("Webhook created");
+      await expect.soft(shown, "the secret shown, with the focus").toBeFocused();
+      await expect.soft(shown, "the secret shown").toContainText(secret);
+      expect.soft(secret, "the secret's form").toMatch(/^nrv_whs_[\w-]{43}$/);
+      return { id, secret };
+    });
+  await test.step("Copied (Chromium writes once allowed, Firefox and WebKit on a click), said so", async () => {
+    // Refused by the browser, said so.
+    if (browserName === "chromium") await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await shown.click();
+    await expect.soft(toast(page, "Secret key copied to clipboard."), "the copy said").toBeVisible();
+    if (browserName === "chromium")
+      expect.soft(await page.evaluate(() => navigator.clipboard.readText()), "the clipboard").toBe(secret);
+    await dismissToasts(page);
+    await refuseClipboardWrites(page);
+    await shown.click();
+    await expect.soft(toast(page, "Something went wrong. Please try again."), "the refused copy said").toBeVisible();
+    await dismissToasts(page);
+  });
+  await test.step("Only Close closes it; then the secret is nowhere, nor on the new webhook's page", async () => {
+    expect.soft(await closedByEscape(page), "Escape closes the secret's screen").toBe(false);
+    expect.soft(await closedByBackdropClick(page), "a click beside it closes it").toBe(false);
+    await dialog.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expectSecretGone(page, secret, "the list, its dialog closed");
+    await page.getByRole("link", { name: webhookReceiver.url("/hook"), exact: true }).click();
+    await expect(page.getByRole("button", { name: "Send test delivery", exact: true })).toBeVisible();
+    await expectSecretGone(page, secret, "the new webhook's page");
+  });
+
+  await test.step("nerve holds it as created", async () => {
+    // The URL normalized, the caller's, two kinds of five, on, its secret sealed alone.
+    const row = await webhookRowOf(db, id);
+    const held = {
+      url: row.url,
+      callers: row.owner_id === adminId,
+      project: row.project,
+      issue: row.issue,
+      cycle: row.cycle,
+      module: row.module,
+      issue_comment: row.issue_comment,
+      is_active: row.is_active,
+    };
+    expect.soft(held, "the webhook as nerve holds it").toEqual({
+      url: webhookReceiver.url("/hook"),
+      callers: true,
+      project: true,
+      issue: true,
+      cycle: false,
+      module: false,
+      issue_comment: false,
+      is_active: true,
+    });
+    expect.soft(await secretSealedOf(db, id, secret), "its secret").toEqual({ sealed: true, plain_absent: true });
+  });
+
+  await test.step("The refusals are this story's failures, and the browser's reports of them", async () => {
+    const refused = [`422 POST ${list}`, `422 POST ${list}`, `409 POST ${list}`];
+    await expectEnded(page, watch, refused, failedLoads(browserName, 422, 422, 409));
+  });
 });
 
-test("K6, K12 (page): a second admin's page names alice as the owner and says what a change of his does, with the URL now, before anything he may change; his change of one kind sends that field alone, and the page says once more that he owns it, as nerve records; his new secret shows once, then nowhere; alice's page names bob, and her list's switch asks her first: Cancel sends nothing, Take over sends the value she chose", async ({
+// A second admin's page names alice as the owner and says what a change of his does, with the URL now, before anything
+// he may change; his change of one kind sends that field alone, and the page says once more that he owns it, as nerve
+// records; his new secret shows once, then nowhere; alice's page names bob, and her list's switch asks her first:
+// Cancel sends nothing, Take over sends the value she chose.
+test("K6, K12 (page): a second admin's page says whose the webhook is before he changes it", async ({
   api,
   baseURL,
   browser,

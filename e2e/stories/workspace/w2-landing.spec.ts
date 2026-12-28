@@ -40,7 +40,9 @@ const entry = (w: Workspace, role: number, members: number) => ({
   created_at: w.created_at,
 });
 
-test("W2 (API): an account's workspaces are those it is an active member of, with its role, members and creation time; one fewer once it deletes one, none once it leaves the other after making a member its admin", async ({
+// An account's workspaces are those it is an active member of, with its role, members and creation time; one fewer
+// once it deletes one, none once it leaves the other after making a member its admin.
+test("W2 (API): an account's workspaces are those it is an active member of, with its role, members and creation time", async ({
   api,
   db,
 }, testInfo) => {
@@ -123,7 +125,9 @@ test("W2 (API): an account's workspaces are those it is an active member of, wit
   expect(await listed(bob)).toEqual([entry(secondWorkspace, 20, 1)]);
 });
 
-test("W2 (page): signed in, an account lands on the workspace it opened last; once that is deleted, on its other one; once it has made a member that one's admin and left it, on the page that creates one; no request fails", async ({
+// Signed in, an account lands on the workspace it opened last; once that is deleted, on its other one; once it has
+// made a member that one's admin and left it, on the page that creates one; no request fails.
+test("W2 (page): signed in, an account lands on the workspace it opened last", async ({
   api,
   baseURL,
   browser,

@@ -258,10 +258,13 @@ test("I8 (page): native searches add two existing children and create one; progr
 // item's activity, the count of the work items directly under one, a work item above refused under one below it, an
 // archived work item taking none). The page version is P14's.
 
-test("I8 (API): a member puts two work items under one, named out of their ids' order: they answer in id order, each moved with a row of its activity, hers; put under it again, nothing is written; one she creates under it has no row of its parent; another member moves one under another work item by changing it, and puts one under that other, each row's old value the work item it was under; she takes one from under any; each work item counts those directly under it; a work item is refused under one below it, either way (422), and an archived one takes none (409) nor becomes a parent (422), writing nothing", async ({
-  api,
-  db,
-}, testInfo) => {
+// A member puts two work items under one, named out of their ids' order: they answer in id order, each moved with a
+// row of its activity, hers; put under it again, nothing is written; one she creates under it has no row of its
+// parent; another member moves one under another work item by changing it, and puts one under that other, each row's
+// old value the work item it was under; she takes one from under any; each work item counts those directly under it; a
+// work item is refused under one below it, either way (422), and an archived one takes none (409) nor becomes a parent
+// (422), writing nothing.
+test("I8 (API): a member puts work items under one, orders them and takes them out", async ({ api, db }, testInfo) => {
   const admin = await newAccount(api, testInfo, "admin");
   const slug = slugFor(testInfo);
   await createWorkspace(api, admin.token, { name: "Acme", slug });
@@ -291,91 +294,105 @@ test("I8 (API): a member puts two work items under one, named out of their ids' 
   const counted = async (issueId: string, count: number) =>
     expect(await issueRead(api, ann.token, issueId)).toMatchObject({ status: 200, issue: { sub_issues_count: count } });
 
-  // ann puts Tag the build and Write the notes under Plan the release, named out of their ids' order: they answer in
-  // id order, under it; each has one row more, hers, from under none to under Plan the release.
-  expect(await subIssuesAdded(api, ann.token, plan.id, [tag.id, notes.id].toSorted().toReversed())).toMatchObject({
-    status: 200,
-    issues: [notes, tag].toSorted(byId).map(({ id }) => ({ id, parent_id: plan.id })),
+  const notesUnder =
+    await test.step("ann puts Tag the build and Write the notes under Plan the release, named out of their ids' order", async () => {
+      // They answer in id order, under it; each has one row more, hers, from under none to under Plan the release.
+      expect(await subIssuesAdded(api, ann.token, plan.id, [tag.id, notes.id].toSorted().toReversed())).toMatchObject({
+        status: 200,
+        issues: [notes, tag].toSorted(byId).map(({ id }) => ({ id, parent_id: plan.id })),
+      });
+      const notesUnder = {
+        ...madeBy(ann.email, "Write the notes"),
+        parent: "Plan the release",
+        by: ann.email,
+        activity: [...createdFor(), parentRow(null, planRef)],
+        wrote: 1,
+      };
+      await expectIssueUpdated(db, notes.id, notesUnder);
+      await expectIssueUpdated(db, tag.id, { ...notesUnder, name: "Tag the build" });
+      await counted(plan.id, 2);
+      return notesUnder;
+    });
+  await test.step("Put under it again, Write the notes does not move: none answered, nothing written", async () => {
+    expect(await subIssuesAdded(api, ann.token, plan.id, [notes.id])).toEqual({ status: 200, issues: [] });
+    await expectIssueUpdated(db, notes.id, notesUnder);
   });
-  const notesUnder = {
-    ...madeBy(ann.email, "Write the notes"),
-    parent: "Plan the release",
-    by: ann.email,
-    activity: [...createdFor(), parentRow(null, planRef)],
-    wrote: 1,
-  };
-  await expectIssueUpdated(db, notes.id, notesUnder);
-  await expectIssueUpdated(db, tag.id, { ...notesUnder, name: "Tag the build" });
-  await counted(plan.id, 2);
-  // Put under it again, Write the notes does not move: none answered, nothing written.
-  expect(await subIssuesAdded(api, ann.token, plan.id, [notes.id])).toEqual({ status: 200, issues: [] });
-  await expectIssueUpdated(db, notes.id, notesUnder);
 
-  // ann creates Draft the notice under Plan the release: under it, its activity only its creation's row.
-  const draft = await createIssue(api, ann.token, web.id, { name: "Draft the notice", parent_id: plan.id });
-  await expectIssueCreated(db, draft.id, {
-    ...madeBy(ann.email, "Draft the notice"),
-    sequence_id: 5,
-    sort_order: draft.sort_order,
-    parent: "Plan the release",
-    by: ann.email,
-    activity: createdFor(),
-  });
-  await counted(plan.id, 3);
+  const draft =
+    await test.step("ann creates Draft the notice under Plan the release: under it, its activity only its creation's row", async () => {
+      const draft = await createIssue(api, ann.token, web.id, { name: "Draft the notice", parent_id: plan.id });
+      await expectIssueCreated(db, draft.id, {
+        ...madeBy(ann.email, "Draft the notice"),
+        sequence_id: 5,
+        sort_order: draft.sort_order,
+        parent: "Plan the release",
+        by: ann.email,
+        activity: createdFor(),
+      });
+      await counted(plan.id, 3);
+      return draft;
+    });
 
-  // bob moves Write the notes under Ship it by changing it, and puts Tag the build under Ship it: each a row of his,
-  // from under Plan the release to under Ship it. Tag the build's is the row of a work item put under another, which
-  // Plane wrote with the work item moved as the one it was under.
-  expect(await updateIssue(api, bob.token, notes.id, { parent_id: ship.id })).toMatchObject({ parent_id: ship.id });
-  const notesMoved = {
-    ...notesUnder,
-    parent: "Ship it",
-    by: bob.email,
-    activity: [...notesUnder.activity, parentRow(planRef, shipRef)],
-  };
-  await expectIssueUpdated(db, notes.id, notesMoved);
-  expect(await subIssuesAdded(api, bob.token, ship.id, [tag.id])).toMatchObject({
-    status: 200,
-    issues: [{ id: tag.id, parent_id: ship.id }],
-  });
-  await expectIssueUpdated(db, tag.id, { ...notesMoved, name: "Tag the build" });
-  // ann takes Draft the notice from under any: its row's new value is "".
-  await updateIssue(api, ann.token, draft.id, { parent_id: null });
-  const draftAlone = {
-    ...madeBy(ann.email, "Draft the notice"),
-    parent: null,
-    by: ann.email,
-    activity: [...createdFor(), parentRow(planRef, null)],
-    wrote: 1,
-  };
-  await expectIssueUpdated(db, draft.id, draftAlone);
-  await counted(plan.id, 0);
+  const draftAlone =
+    await test.step("bob moves Write the notes under Ship it by changing it, and puts Tag the build under Ship it", async () => {
+      // Each a row of his, from under Plan the release to under Ship it. Tag the build's is the row of a work item
+      // put under another, which Plane wrote with the work item moved as the one it was under.
+      expect(await updateIssue(api, bob.token, notes.id, { parent_id: ship.id })).toMatchObject({ parent_id: ship.id });
+      const notesMoved = {
+        ...notesUnder,
+        parent: "Ship it",
+        by: bob.email,
+        activity: [...notesUnder.activity, parentRow(planRef, shipRef)],
+      };
+      await expectIssueUpdated(db, notes.id, notesMoved);
+      expect(await subIssuesAdded(api, bob.token, ship.id, [tag.id])).toMatchObject({
+        status: 200,
+        issues: [{ id: tag.id, parent_id: ship.id }],
+      });
+      await expectIssueUpdated(db, tag.id, { ...notesMoved, name: "Tag the build" });
+      // ann takes Draft the notice from under any: its row's new value is "".
+      await updateIssue(api, ann.token, draft.id, { parent_id: null });
+      const draftAlone = {
+        ...madeBy(ann.email, "Draft the notice"),
+        parent: null,
+        by: ann.email,
+        activity: [...createdFor(), parentRow(planRef, null)],
+        wrote: 1,
+      };
+      await expectIssueUpdated(db, draft.id, draftAlone);
+      await counted(plan.id, 0);
+      return draftAlone;
+    });
 
-  // Check the mirrors, ann's, under Write the notes: Ship it counts the two directly under it, not the one under one of
-  // them. It is above Check the mirrors: neither put under it nor made its parent by changing it (422), unchanged.
-  const mirrors = await createIssue(api, ann.token, web.id, { name: "Check the mirrors", parent_id: notes.id });
-  await counted(ship.id, 2);
-  expect(await subIssuesAdded(api, ann.token, mirrors.id, [ship.id])).toEqual({
-    status: 422,
-    code: "validation_failed",
-    errors: [{ field: "sub_issue_ids[0]", code: "not_allowed" }],
+  await test.step("Check the mirrors, ann's, under Write the notes", async () => {
+    // Ship it counts the two directly under it, not the one under one of them. It is above Check the mirrors:
+    // neither put under it nor made its parent by changing it (422), unchanged.
+    const mirrors = await createIssue(api, ann.token, web.id, { name: "Check the mirrors", parent_id: notes.id });
+    await counted(ship.id, 2);
+    expect(await subIssuesAdded(api, ann.token, mirrors.id, [ship.id])).toEqual({
+      status: 422,
+      code: "validation_failed",
+      errors: [{ field: "sub_issue_ids[0]", code: "not_allowed" }],
+    });
+    expect(await issueUpdated(api, ann.token, ship.id, { parent_id: mirrors.id })).toEqual({
+      status: 422,
+      code: "validation_failed",
+      errors: [{ field: "parent_id", code: "not_allowed" }],
+    });
+    await expectIssueArchival(db, ship.id, { archived: false, by: ann.email, activity: createdFor() });
   });
-  expect(await issueUpdated(api, ann.token, ship.id, { parent_id: mirrors.id })).toEqual({
-    status: 422,
-    code: "validation_failed",
-    errors: [{ field: "parent_id", code: "not_allowed" }],
-  });
-  await expectIssueArchival(db, ship.id, { archived: false, by: ann.email, activity: createdFor() });
 
-  // ann archives Ship it: it takes Draft the notice under it no more (409 issue.archived), nor does changing Draft the
-  // notice make it its parent (422); neither writes anything.
-  expect((await issueArchived(api, ann.token, ship.id)).status).toBe(200);
-  expect(await subIssuesAdded(api, ann.token, ship.id, [draft.id])).toEqual({ status: 409, code: "issue.archived" });
-  expect(await issueUpdated(api, ann.token, draft.id, { parent_id: ship.id })).toEqual({
-    status: 422,
-    code: "validation_failed",
-    errors: [{ field: "parent_id", code: "not_allowed" }],
+  await test.step("ann archives Ship it", async () => {
+    // It takes Draft the notice under it no more (409 issue.archived), nor does changing Draft the notice make it
+    // its parent (422); neither writes anything.
+    expect((await issueArchived(api, ann.token, ship.id)).status).toBe(200);
+    expect(await subIssuesAdded(api, ann.token, ship.id, [draft.id])).toEqual({ status: 409, code: "issue.archived" });
+    expect(await issueUpdated(api, ann.token, draft.id, { parent_id: ship.id })).toEqual({
+      status: 422,
+      code: "validation_failed",
+      errors: [{ field: "parent_id", code: "not_allowed" }],
+    });
+    await expectIssueArchival(db, ship.id, { archived: true, by: ann.email, activity: [...createdFor(), archivedRow] });
+    await expectIssueUpdated(db, draft.id, draftAlone);
   });
-  await expectIssueArchival(db, ship.id, { archived: true, by: ann.email, activity: [...createdFor(), archivedRow] });
-  await expectIssueUpdated(db, draft.id, draftAlone);
 });

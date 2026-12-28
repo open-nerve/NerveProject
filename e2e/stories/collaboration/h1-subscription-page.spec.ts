@@ -78,7 +78,11 @@ async function toggleHeld(
 const subscribed = "Work item subscribed successfully";
 const unsubscribed = "Work item unsubscribed successfully";
 
-test("H1 (page): bob subscribes to alice's Fix the login by its detail's header and unsubscribes, the button busy while nerve has not answered, then the work item read again before it turns; Shift+S subscribes him and the palette's command unsubscribes him, each a row of his; removed from Web with the page open, his subscription is refused as not found, said, the detail not found, and no row made", async ({
+// Bob subscribes to alice's Fix the login by its detail's header and unsubscribes, the button busy while nerve has not
+// answered, then the work item read again before it turns; Shift+S subscribes him and the palette's command
+// unsubscribes him, each a row of his; removed from Web with the page open, his subscription is refused as not found,
+// said, the detail not found, and no row made.
+test("H1 (page): bob subscribes to a work item and unsubscribes on its page, by its button, Shift+S and the palette", async ({
   api,
   browserName,
   db,
@@ -136,7 +140,10 @@ test("H1 (page): bob subscribes to alice's Fix the login by its detail's header 
   await expectQuietConsole(page, watch, { errors: failedLoads(browserName, 404, 404) });
 });
 
-test("H1 (page): bob subscribes to Fix the login by the peek's header on Web's list and unsubscribes; Web's guest gus, who sees every work item, subscribes to alice's; olga, a guest of Ops who sees only her own, unsubscribes from hers, made while she was its member; Old, archived, offers no subscription", async ({
+// Bob subscribes to Fix the login by the peek's header on Web's list and unsubscribes; Web's guest gus, who sees every
+// work item, subscribes to alice's; olga, a guest of Ops who sees only her own, unsubscribes from hers, made while she
+// was its member; Old, archived, offers no subscription.
+test("H1 (page): the peek's header subscribes and unsubscribes, a guest too; an archived project's offers nothing", async ({
   api,
   baseURL,
   browser,

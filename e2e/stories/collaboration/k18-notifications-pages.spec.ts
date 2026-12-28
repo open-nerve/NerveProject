@@ -93,7 +93,10 @@ async function expectEnded(page: Page, watch: PageWatch, failures: string[] = []
   await expectQuietConsole(page, watch, { errors });
 }
 
-test("K18 (API): bob's notification archived and snoozed is listed with archived=true, and with neither snoozed=false nor snoozed=true of the ones not archived; archived=true with snoozed=true is refused, 422 not_allowed on snoozed; Mark all read with archived=true marks it; Old, archived, lists its states to bob, its member, as nerve holds them", async ({
+// Bob's notification archived and snoozed is listed with archived=true, and with neither snoozed=false nor
+// snoozed=true of the ones not archived; archived=true with snoozed=true is refused, 422 not_allowed on snoozed; Mark
+// all read with archived=true marks it; Old, archived, lists its states to bob, its member, as nerve holds them.
+test("K18 (API): a notification both archived and snoozed is listed as archived, not as snoozed", async ({
   api,
   db,
 }, testInfo) => {
@@ -187,7 +190,10 @@ test("K18 (page): alice's sidebar says Web's intake has one pending; bob submits
   await expectEnded(page, watch);
 });
 
-test("K18 (page): Note, assigned to bob in Old, which alice then archives: bob's notification's peek says State: Backlog, read-only; his home's Recents draw Note's state, reading his archived projects once and Old's states once; walt, once Old's member, who visited Note, finds it no more on his home and reads none of Old's states", async ({
+// Note, assigned to bob in Old, which alice then archives: bob's notification's peek says State: Backlog, read-only;
+// his home's Recents draw Note's state, reading his archived projects once and Old's states once; walt, once Old's
+// member, who visited Note, finds it no more on his home and reads none of Old's states.
+test("K18 (page): the peek of a notification of an archived project's work item is read-only", async ({
   api,
   baseURL,
   browser,

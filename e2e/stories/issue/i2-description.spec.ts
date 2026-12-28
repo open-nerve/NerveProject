@@ -238,7 +238,10 @@ const asWritten = (html: string) =>
     .replace(/ (?:class|target|rel|spellcheck)="[^"]*"/g, "")
     .replace(/<\/?span>/g, "");
 
-test("I2 (page): opening a description that another member wrote through the API, clicking into it and out again saves nothing, and what is stored, its versions and its activity stay to the letter; an edit of its last paragraph keeps the rest: its code with an empty line and highlighting, its code in a link and struck through, its image without a size", async ({
+// Opening a description that another member wrote through the API, clicking into it and out again saves nothing, and
+// what is stored, its versions and its activity stay to the letter; an edit of its last paragraph keeps the rest: its
+// code with an empty line and highlighting, its code in a link and struck through, its image without a size.
+test("I2 (page): opening another member's description, clicking into it and out saves nothing", async ({
   api,
   db,
   page,
@@ -273,7 +276,10 @@ test("I2 (page): opening a description that another member wrote through the API
   expect(stored).toContain('<code class="language-go">');
 });
 
-test("I2 (page): a description in which another member put plain images through the API, one at an address of nerve's own and one of another site, is opened, edited, saved, read in its history and left without the page asking for either, and both stay in it", async ({
+// A description in which another member put plain images through the API, one at an address of nerve's own and one of
+// another site, is opened, edited, saved, read in its history and left without the page asking for either, and both
+// stay in it.
+test("I2 (page): plain images another member wrote through the API show and are kept", async ({
   api,
   db,
   page,
@@ -307,7 +313,9 @@ test("I2 (page): a description in which another member put plain images through 
   expect(asked).toEqual([]);
 });
 
-test("I2 (page): opening a task list that another member wrote through the API, as a Markdown library renders it without a class, shows which of its items are done and saves nothing; an edit of one of them keeps that", async ({
+// Opening a task list that another member wrote through the API, as a Markdown library renders it without a class,
+// shows which of its items are done and saves nothing; an edit of one of them keeps that.
+test("I2 (page): opening a task list another member wrote through the API changes nothing until it is ticked", async ({
   api,
   db,
   page,
@@ -336,7 +344,10 @@ test("I2 (page): opening a task list that another member wrote through the API, 
   ]);
 });
 
-test("I2 (page): the very first character typed into an empty description, a new work item's description or a comment, or beside an emoji that an API client wrote, composed by an input method from its spelling, is the one that was picked, no letter of the spelling left beside it", async ({
+// The very first character typed into an empty description, a new work item's description or a comment, or beside an
+// emoji that an API client wrote, composed by an input method from its spelling, is the one that was picked, no letter
+// of the spelling left beside it.
+test("I2 (page): the first character composed in an empty description or comment is the one picked", async ({
   api,
   db,
   page,
@@ -398,7 +409,10 @@ test("I2 (page): the very first character typed into an empty description, a new
   await expectListPageQuiet(page, watch);
 });
 
-test("I2 (page): while the user of an input method looks for the characters, the title and the description are not saved as they are spelled, only as picked, and neither a version nor the activity has the spelling; a description still being spelled as the user goes to another work item is saved as it was seen", async ({
+// While the user of an input method looks for the characters, the title and the description are not saved as they are
+// spelled, only as picked, and neither a version nor the activity has the spelling; a description still being spelled
+// as the user goes to another work item is saved as it was seen.
+test("I2 (page): nothing is saved while the user of an input method looks for the characters", async ({
   api,
   db,
   page,
@@ -442,7 +456,9 @@ test("I2 (page): while the user of an input method looks for the characters, the
   await expectListPageQuiet(page, watch);
 });
 
-test("I2 (page): a word of a description that is still being spelled ten seconds after its last letter is saved as it is seen, no sooner, and again as it is picked: the second time in the place of the first, in the history and in the activity", async ({
+// A word of a description that is still being spelled ten seconds after its last letter is saved as it is seen, no
+// sooner, and again as it is picked: the second time in the place of the first, in the history and in the activity.
+test("I2 (page): a word still being spelled ten seconds after its last letter is saved as it is seen", async ({
   api,
   db,
   page,

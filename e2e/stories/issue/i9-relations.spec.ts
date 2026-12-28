@@ -26,7 +26,9 @@ import { issueListProject, expectListPageQuiet } from "../../fixtures/issue-list
 import { openIssueDetail } from "../../fixtures/issue-detail-page";
 import { answerTo, registerOnboarded, sentHeld, transitionsEnded } from "../../fixtures/settings-pages";
 
-test("I9 (page): native candidates create Blocking and cross-project Relates to; the reverse end shows Blocked by, and a member authorized only at the other end deletes the cross-project relation with both activities", async ({
+// Native candidates create Blocking and cross-project Relates to; the reverse end shows Blocked by, and a member
+// authorized only at the other end deletes the cross-project relation with both activities.
+test("I9 (page): relations are made from the picker and shown from both ends", async ({
   api,
   db,
   page,
@@ -221,7 +223,14 @@ test("I9 (page): native candidates create Blocking and cross-project Relates to;
 // activity, the reverse one of the other's project, the refusals, the lists, a deletion from either work item). The
 // page version is P14's.
 
-test("I9 (API): a member relates a work item blocking another of its project and one of another project, each stored as the other's blocked_by, of the other's project: one row each, and each relation a row of the activity of each work item, of the work item's project, as the work item reads it; the other work item lists it as blocked_by; a pair related already, either way, and a work item of a project she does not see are refused at once (422); a list holds no relation to a work item its caller does not see; a member of one of the two projects deletes the relation across them, stored from the work item he may not change, and one stored from the work item he may change to one he does not see, a row more on each work item: neither is listed any more, nor found again (404)", async ({
+// A member relates a work item blocking another of its project and one of another project, each stored as the other's
+// blocked_by, of the other's project: one row each, and each relation a row of the activity of each work item, of the
+// work item's project, as the work item reads it; the other work item lists it as blocked_by; a pair related already,
+// either way, and a work item of a project she does not see are refused at once (422); a list holds no relation to a
+// work item its caller does not see; a member of one of the two projects deletes the relation across them, stored from
+// the work item he may not change, and one stored from the work item he may change to one he does not see, a row more
+// on each work item: neither is listed any more, nor found again (404).
+test("I9 (API): a member relates work items across projects, and the relations read from both ends", async ({
   api,
   db,
 }, testInfo) => {

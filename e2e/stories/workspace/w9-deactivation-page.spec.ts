@@ -12,7 +12,10 @@ import { expect, test } from "../../fixtures/test";
 // general page's dialog. The API version, with the command, is in w9-deactivation.spec.ts; the two call
 // expectMembership from two files (M8 P6 spec §2.6, R7).
 
-test("W9 (page): the only admin of a workspace with another member deactivates from the general page: the dialog says to make another admin first, and nothing changes; once there is another, the deactivation ends his membership and the page is back at sign-in", async ({
+// The only admin of a workspace with another member deactivates from the general page: the dialog says to make another
+// admin first, and nothing changes; once there is another, the deactivation ends his membership and the page is back
+// at sign-in.
+test("W9 (page): the only admin of a workspace cannot deactivate, and can once there is another", async ({
   api,
   db,
   signedInPage,

@@ -56,7 +56,12 @@ import { readsSettled } from "../../fixtures/workspace-view-pages";
 // changed alone; Delete deletes. A project whose views are off shows its disabled page and reads none. The API version
 // is h12-project-views.spec.ts; the view's page is h12-project-view-page.spec.ts's.
 
-test("H12 (page): alice, Web's admin, opened anew, reads the app's start, the workspace's, the project's and its views alone, and is offered Add view, Edit of her own view and Delete of each; bob, a member, Add view, Edit and Delete of his own, alice's link and a new tab alone; gus, a guest who sees his own, lists his own view alone, its link and a new tab, no Add view, and Ops' empty list's New stopped; Lab, its views off, shows its disabled page, its button alice's, and reads no views", async ({
+// Alice, Web's admin, opened anew, reads the app's start, the workspace's, the project's and its views alone, and is
+// offered Add view, Edit of her own view and Delete of each; bob, a member, Add view, Edit and Delete of his own,
+// alice's link and a new tab alone; gus, a guest who sees his own, lists his own view alone, its link and a new tab,
+// no Add view, and Ops' empty list's New stopped; Lab, its views off, shows its disabled page, its button alice's, and
+// reads no views.
+test("H12 (page): what Web's list of views, opened anew, reads and offers alice, bob and gus", async ({
   api,
   baseURL,
   browser,
@@ -150,80 +155,94 @@ test("H12 (page): alice, Web's admin, opened anew, reads the app's start, the wo
   await expectQuietConsole(page, watch);
 });
 
-test("H12 (page): alice's list of Web's views, the last changed first, searched by name whatever its case, ordered by name both ways and by creation, filtered by bob as its owner and by a creation a week ago, which none matches, and cleared, reads nothing; its Filters button says whether it is open, and Escape gives the focus back to it", async ({
+// Alice's list of Web's views, the last changed first, searched by name whatever its case, ordered by name both ways
+// and by creation, filtered by bob as its owner and by a creation a week ago, which none matches, and cleared, reads
+// nothing; its Filters button says whether it is open, and Escape gives the focus back to it.
+test("H12 (page): alice searches, orders and filters Web's list of views, which reads nothing", async ({
   api,
   signedInPage,
 }, testInfo) => {
   const w = await viewWorld(api, testInfo);
-  // Roadmap, then Bugs (bob's), then Board; Roadmap renamed last, so the last changed.
-  const roadmap = await w.view(w.alice, { name: "Roadmap" });
-  await w.view(w.bob, { name: "Bugs" });
-  await w.view(w.alice, { name: "Board" });
-  viewOf(await viewCalls(api).update(w.alice.token, roadmap.id, { name: "Release roadmap" }), 200);
+  const { page, watch, listed, local } =
+    await test.step("Roadmap, then Bugs (bob's), then Board; Roadmap renamed last, so the last changed", async () => {
+      const roadmap = await w.view(w.alice, { name: "Roadmap" });
+      await w.view(w.bob, { name: "Bugs" });
+      await w.view(w.alice, { name: "Board" });
+      viewOf(await viewCalls(api).update(w.alice.token, roadmap.id, { name: "Release roadmap" }), 200);
+      const page = await signedInPage(w.alice.tokens);
+      const watch = await watchPage(page);
+      await page.goto(viewsPath(w.slug, w.web.id));
+      const listed = () => listedViews(page);
+      await expect.poll(listed).toEqual(["Release roadmap", "Board", "Bugs"]);
+      const local = recordApi(page);
+      return { page, watch, listed, local };
+    });
 
-  const page = await signedInPage(w.alice.tokens);
-  const watch = await watchPage(page);
-  await page.goto(viewsPath(w.slug, w.web.id));
-  const listed = () => listedViews(page);
-  await expect.poll(listed).toEqual(["Release roadmap", "Board", "Bugs"]);
-  const local = recordApi(page);
+  await test.step("The search, whatever its case; one that matches none says so; Escape empties it", async () => {
+    await pageMain(page).getByRole("button", { name: "Search", exact: true }).click();
+    const search = pageMain(page).getByPlaceholder("Search", { exact: true });
+    await search.fill("BUG");
+    await expect.poll(listed).toEqual(["Bugs"]);
+    await search.fill("sprint");
+    await expect(page.getByText("No matching results.", { exact: true })).toBeVisible();
+    await search.press("Escape");
+    await expect.poll(listed).toEqual(["Release roadmap", "Board", "Bugs"]);
+  });
 
-  // The search, whatever its case; one that matches none says so; Escape empties it.
-  await pageMain(page).getByRole("button", { name: "Search", exact: true }).click();
-  const search = pageMain(page).getByPlaceholder("Search", { exact: true });
-  await search.fill("BUG");
-  await expect.poll(listed).toEqual(["Bugs"]);
-  await search.fill("sprint");
-  await expect(page.getByText("No matching results.", { exact: true })).toBeVisible();
-  await search.press("Escape");
-  await expect.poll(listed).toEqual(["Release roadmap", "Board", "Bugs"]);
-
-  // The order: by name, the last first, then the first first; by creation, the first first.
-  const order = async (current: string, item: string) => {
-    await pageMain(page)
-      .getByRole("button", { name: `Order by: ${current}`, exact: true })
-      .click();
-    await page.getByRole("menu").getByRole("menuitem", { name: item, exact: true }).click();
-    await expect(page.getByRole("menu")).toHaveCount(0);
-  };
-  await order("Updated at", "Name");
-  await expect.poll(listed).toEqual(["Release roadmap", "Bugs", "Board"]);
-  await order("Name", "Ascending");
-  await expect.poll(listed).toEqual(["Board", "Bugs", "Release roadmap"]);
-  await order("Name", "Created at");
-  await expect.poll(listed).toEqual(["Release roadmap", "Bugs", "Board"]);
+  await test.step("The order: by name, the last first, then the first first; by creation, the first first", async () => {
+    const order = async (current: string, item: string) => {
+      await pageMain(page)
+        .getByRole("button", { name: `Order by: ${current}`, exact: true })
+        .click();
+      await page.getByRole("menu").getByRole("menuitem", { name: item, exact: true }).click();
+      await expect(page.getByRole("menu")).toHaveCount(0);
+    };
+    await order("Updated at", "Name");
+    await expect.poll(listed).toEqual(["Release roadmap", "Bugs", "Board"]);
+    await order("Name", "Ascending");
+    await expect.poll(listed).toEqual(["Board", "Bugs", "Release roadmap"]);
+    await order("Name", "Created at");
+    await expect.poll(listed).toEqual(["Release roadmap", "Bugs", "Board"]);
+  });
 
   // The Filters button, named so, says it is closed, then open; bob as the owner lists his own; Escape closes it and
   // gives the focus back to it.
   const filters = pageMain(page).getByRole("button", { name: "Filters", exact: true });
-  // The panel the button controls, bound anew at each opening, once the button says it is open: it mounts afresh, under
-  // a new id, each time it opens.
   const openPanel = async () => {
     await expect(filters).toHaveAttribute("aria-expanded", "true");
     return page.locator(`[id="${await filters.getAttribute("aria-controls")}"]`);
   };
-  await expect(filters).toHaveAttribute("aria-expanded", "false");
-  await filters.click();
-  await filterOption(await openPanel(), "Created by", /Bob$/).click();
-  await expect.poll(listed).toEqual(["Bugs"]);
-  await page.keyboard.press("Escape");
-  await expect(filters).toHaveAttribute("aria-expanded", "false");
-  await expect(filters).toBeFocused();
-  // Created a week ago or more: none is. Clear all lists the three again.
-  await filters.click();
-  await filterOption(await openPanel(), "Created date", "1 week ago").click();
-  await expect(page.getByText("No matching results.", { exact: true })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(filters).toBeFocused();
-  await pageMain(page).getByRole("button", { name: "Clear all", exact: true }).click();
-  await expect.poll(listed).toEqual(["Release roadmap", "Bugs", "Board"]);
-  expect(local().requests, "what the list's own choices read").toEqual([]);
-
-  expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
-  await expectQuietConsole(page, watch);
+  await test.step("The panel the button controls, bound anew at each opening, once the button says it is open", async () => {
+    // It mounts afresh, under a new id, each time it opens.
+    await expect(filters).toHaveAttribute("aria-expanded", "false");
+    await filters.click();
+    await filterOption(await openPanel(), "Created by", /Bob$/).click();
+    await expect.poll(listed).toEqual(["Bugs"]);
+    await page.keyboard.press("Escape");
+    await expect(filters).toHaveAttribute("aria-expanded", "false");
+    await expect(filters).toBeFocused();
+  });
+  await test.step("Created a week ago or more: none is", async () => {
+    // Clear all lists the three again.
+    await filters.click();
+    await filterOption(await openPanel(), "Created date", "1 week ago").click();
+    await expect(page.getByText("No matching results.", { exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(filters).toBeFocused();
+    await pageMain(page).getByRole("button", { name: "Clear all", exact: true }).click();
+    await expect.poll(listed).toEqual(["Release roadmap", "Bugs", "Board"]);
+    expect(local().requests, "what the list's own choices read").toEqual([]);
+    expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
+    await expectQuietConsole(page, watch);
+  });
 });
 
-test("H12 (page): alice's Add view opens the dialog Create View, its name empty and focused, holding the view's icon, name and description alone; Escape, the backdrop and Cancel each close it; a blank name and one of 256 characters are refused under it, its focus, nothing sent; Sprint board, its answer held, keeps the dialog, Cancel stopped and Escape taken, the focus within; let through, the dialog closes and says so, the new view's page opens, its body nerve's default display and properties and no filters, as nerve reads it back, and Web's list shows it", async ({
+// Alice's Add view opens the dialog Create View, its name empty and focused, holding the view's icon, name and
+// description alone; Escape, the backdrop and Cancel each close it; a blank name and one of 256 characters are refused
+// under it, its focus, nothing sent; Sprint board, its answer held, keeps the dialog, Cancel stopped and Escape taken,
+// the focus within; let through, the dialog closes and says so, the new view's page opens, its body nerve's default
+// display and properties and no filters, as nerve reads it back, and Web's list shows it.
+test("H12 (page): alice's Add view creates a view from the dialog, its name asked for", async ({
   api,
   signedInPage,
 }, testInfo) => {
@@ -323,7 +342,11 @@ test("H12 (page): alice's Add view opens the dialog Create View, its name empty 
   await expectQuietConsole(page, watch);
 });
 
-test("H12 (page): alice's Edit of her view Triage opens Update View with its name, and sends its new description alone; her Delete of Old, by its row's right-click menu, keeps the dialog while nerve's answer is held, then closes, says so and takes the row away, Old deleted by her as stored; bob's Bugs' link copied says so, and the browser refusing the clipboard, the page says it failed", async ({
+// Alice's Edit of her view Triage opens Update View with its name, and sends its new description alone; her Delete of
+// Old, by its row's right-click menu, keeps the dialog while nerve's answer is held, then closes, says so and takes
+// the row away, Old deleted by her as stored; bob's Bugs' link copied says so, and the browser refusing the clipboard,
+// the page says it failed.
+test("H12 (page): alice's Edit of a view sends what changed alone, and a deletion waits for nerve", async ({
   api,
   browserName,
   db,

@@ -47,9 +47,11 @@ async function statuses(
   return today(zone) === day ? { day, answers } : statuses(api, tokens, projectIds, zone);
 }
 
-test("G2 (API): Atoll keeps Kiritimati's time and Samoa Pago Pago's; each has a Backlog without days, a cycle of Kiritimati's day and one of Pago Pago's; Atoll's are a draft, current and completed, Samoa's a draft, upcoming and current, the same in their lists and read one by one, with a personal access token and with the token of a sign-in; Samoa moved to Kiritimati's time reads its own as Atoll's", async ({
-  api,
-}, testInfo) => {
+// Atoll keeps Kiritimati's time and Samoa Pago Pago's; each has a Backlog without days, a cycle of Kiritimati's day
+// and one of Pago Pago's; Atoll's are a draft, current and completed, Samoa's a draft, upcoming and current, the same
+// in their lists and read one by one, with a personal access token and with the token of a sign-in; Samoa moved to
+// Kiritimati's time reads its own as Atoll's.
+test("G2 (API): a cycle's status follows its project's time zone", async ({ api }, testInfo) => {
   const admin = await newAccount(api, testInfo, "admin");
   const slug = slugFor(testInfo);
   await createWorkspace(api, admin.token, { name: "Acme", slug });

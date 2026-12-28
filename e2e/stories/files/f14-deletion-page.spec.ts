@@ -16,7 +16,10 @@ import { test } from "../../fixtures/profile-image-wire";
 import { storedFile } from "../../fixtures/storage";
 import { expect } from "../../fixtures/test";
 
-test("F14 (page): the owner deletes, on the work item's page, another member's comment that carries a file; nerve stamps the file deleted with the comment, at the same moment and by the owner, refuses a new grant of its content, and leaves the work item's own file as it was [local]", async ({
+// The owner deletes, on the work item's page, another member's comment that carries a file; nerve stamps the file
+// deleted with the comment, at the same moment and by the owner, refuses a new grant of its content, and leaves the
+// work item's own file as it was [local].
+test("F14 (page): the owner deletes another member's comment that carries a file", async ({
   imageWorld: world,
 }, info) => {
   const { api, page, baseURL, db } = world;

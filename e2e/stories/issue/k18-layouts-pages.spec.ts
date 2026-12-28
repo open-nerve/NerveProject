@@ -72,7 +72,10 @@ async function drawnWithout(
     .toEqual([]);
 }
 
-test("K18 (page): Web's list, its board and its board's sub-groups, each saved through the API grouped by target date, draw without Something went wrong and log no crash of a region; States chosen in the display panel's Group by brings the groups back, Fix in Backlog, and nerve keeps it", async ({
+// Web's list, its board and its board's sub-groups, each saved through the API grouped by target date, draw without
+// Something went wrong and log no crash of a region; States chosen in the display panel's Group by brings the groups
+// back, Fix in Backlog, and nerve keeps it.
+test("K18 (page): layouts grouped by target date draw without crashing", async ({
   api,
   db,
   signedInPage,

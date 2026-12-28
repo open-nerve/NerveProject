@@ -26,7 +26,12 @@ import { expect, test } from "../../fixtures/test";
 // starts in that cycle, the form's pick winning over the page. The API version is g4-issue-cycle.spec.ts; both assert
 // the same rows. The world is made through the API, nerve's answers read back through the database.
 
-test("G4 (page): on Fix the login's page its cycle, opened by the keyboard beside its button with its search focused, offers No cycle, Next and Now, in nerve's order, neither Done, ended, nor Old, archived; typed Now picks it in one change, Next moves it there and No cycle takes it out, each one change of its cycle alone, and Escape gives the button the focus back; Web's list names Legacy's cycle Old, archived, Web's archive read once; Now's page's new work item starts in Now, is moved to Next in the dialog and is created in Next alone, off Now's list", async ({
+// On Fix the login's page its cycle, opened by the keyboard beside its button with its search focused, offers No
+// cycle, Next and Now, in nerve's order, neither Done, ended, nor Old, archived; typed Now picks it in one change,
+// Next moves it there and No cycle takes it out, each one change of its cycle alone, and Escape gives the button the
+// focus back; Web's list names Legacy's cycle Old, archived, Web's archive read once; Now's page's new work item
+// starts in Now, is moved to Next in the dialog and is created in Next alone, off Now's list.
+test("G4 (page): mem changes a work item's cycle on its page and on Web's list", async ({
   api,
   browserName,
   db,

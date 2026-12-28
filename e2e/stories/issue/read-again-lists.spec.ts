@@ -69,7 +69,9 @@ async function reactInPeek(page: Page, recorded: Recorded, issue: Issue, trigger
   await expect(trigger).toBeFocused();
 }
 
-test("C12 (read again): a list read on to its second page and scrolled to its middle, a row's sub-work items open, stays the same list in the same place as that row's work item is given an emoji in the peek, and is not read again", async ({
+// A list read on to its second page and scrolled to its middle, a row's sub-work items open, stays the same list in
+// the same place as that row's work item is given an emoji in the peek, and is not read again.
+test("C12 (read again): a list scrolled into its second page stays as it is when a work item is given an emoji in the peek", async ({
   api,
   page,
 }, info) => {
@@ -110,7 +112,9 @@ test("C12 (read again): a list read on to its second page and scrolled to its mi
   await expectListPageQuiet(page, watch);
 });
 
-test("C12 (read again): a board scrolled to its last column, which is read on to its second page and scrolled to its middle, stays the same board in the same place as a card's work item is given an emoji in the peek, and is not read again", async ({
+// A board scrolled to its last column, which is read on to its second page and scrolled to its middle, stays the same
+// board in the same place as a card's work item is given an emoji in the peek, and is not read again.
+test("C12 (read again): a board scrolled to its last column stays as it is when a work item is given an emoji in the peek", async ({
   api,
   page,
 }, info) => {
@@ -162,7 +166,9 @@ async function longList(api: Api, page: Page, seed: MemberProject) {
   return { rows, ids, recorded, watch, queries, todo, reads: `/api/v0/projects/${seed.project.id}/issues` };
 }
 
-test("C12 (read again): a list read on to its second page and scrolled to its middle keeps its rows, in the same place, as one of them is found to have moved, while the two groups of the move are read again as far as they had been", async ({
+// A list read on to its second page and scrolled to its middle keeps its rows, in the same place, as one of them is
+// found to have moved, while the two groups of the move are read again as far as they had been.
+test("C12 (read again): a list scrolled into its second page keeps its rows in place as one of them is found to have moved", async ({
   api,
   page,
 }, info) => {

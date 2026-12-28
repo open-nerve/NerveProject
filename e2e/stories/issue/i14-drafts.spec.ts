@@ -57,10 +57,9 @@ async function draftWorld(api: Api, testInfo: TestInfo) {
   return { admin, member, other, guest, slug, project };
 }
 
-test("I14 (API): a member saves missing-name input, receives create's 400 on publish, replaces the payload and publishes its description and parent at one moment; the consumed draft disappears and cannot publish twice", async ({
-  api,
-  db,
-}, testInfo) => {
+// A member saves missing-name input, receives create's 400 on publish, replaces the payload and publishes its
+// description and parent at one moment; the consumed draft disappears and cannot publish twice.
+test("I14 (API): a member saves, changes, publishes and deletes drafts of his own", async ({ api, db }, testInfo) => {
   const { member, slug, project } = await draftWorld(api, testInfo);
   // A payload is replaced whole: this priority kept after the PATCH would come out in the published work item.
   const incomplete = { description_html: "<p>Unfinished</p>", priority: "high" as const };

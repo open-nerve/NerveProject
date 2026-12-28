@@ -61,133 +61,152 @@ function mostAtOnce(page: Page, paths: string[]): Promise<number> {
   }, paths);
 }
 
-test("G4 (page): Sprint's empty page adds existing work items in its dialog, named, the page behind it inert: it searches nerve's most at once and lists X, Y, in Next, so captioned, Z and U, reached by the arrow keys; Z, Y and X chosen and Z archived behind the page, X and Y join Sprint, one change each and two out at once, Y moved out of Next, Z refused, said why and kept chosen, the dialog staying once the empty state has gone and the progress read once; a search of those in Sprint alone says so; the calendar's day adds U in one change of its day and Sprint", async ({
+test("G4 (page): a cycle's empty page adds existing work items in its dialog", async ({
   api,
   browserName,
   db,
   signedInPage,
 }, testInfo) => {
   const w = await cycleListWorld(api, testInfo);
-  // Sprint is in progress, with no work items; Next is ahead, with Y; X, Z, done, and U are in no cycle.
-  const sprint = await w.cycle("Sprint", { start_date: dayFromToday(-7), end_date: dayFromToday(7) });
-  const next = await w.cycle("Next", { start_date: dayFromToday(20), end_date: dayFromToday(33) });
-  const x = await w.item("X");
-  const y = await w.item("Y", { cycle_id: next.id });
-  const intoNext = (await lastWrite(db, y.id)).at;
-  const z = await w.item("Z", { state_id: w.states.Done });
-  const u = await w.item("U");
+  const { sprint, x, y, intoNext, z, u, page, watch, progressReads, empty } =
+    await test.step("Sprint is in progress, with no work items; Next is ahead, with Y; X, Z, done, and U are in no cycle", async () => {
+      const sprint = await w.cycle("Sprint", { start_date: dayFromToday(-7), end_date: dayFromToday(7) });
+      const next = await w.cycle("Next", { start_date: dayFromToday(20), end_date: dayFromToday(33) });
+      const x = await w.item("X");
+      const y = await w.item("Y", { cycle_id: next.id });
+      const intoNext = (await lastWrite(db, y.id)).at;
+      const z = await w.item("Z", { state_id: w.states.Done });
+      const u = await w.item("U");
+      const { page, watch } = await openListPage(signedInPage, w.mem, w.path(sprint.id));
+      const requests = recordApi(page);
+      const progressReads = () =>
+        requests().requests.filter((request) => request === `GET /api/v0/cycles/${sprint.id}/progress`).length;
+      const empty = page.getByText("No work items to show in this cycle", { exact: true });
+      await expect(empty).toBeVisible();
+      return { sprint, x, y, intoNext, z, u, page, watch, progressReads, empty };
+    });
 
-  const { page, watch } = await openListPage(signedInPage, w.mem, w.path(sprint.id));
-  const requests = recordApi(page);
-  const progressReads = () =>
-    requests().requests.filter((request) => request === `GET /api/v0/cycles/${sprint.id}/progress`).length;
-  const empty = page.getByText("No work items to show in this cycle", { exact: true });
-  await expect(empty).toBeVisible();
-
-  // The empty state's "add existing": its dialog, named, the page behind it inert, searches Web for nerve's most at
-  // once and lists, the newest first, the work items not in Sprint, Y with its cycle beside it; no link in them.
   const search = `/api/v0/workspaces/${w.slug}/issue-search`;
-  const searched = await answerTo(page, "GET", search, () =>
-    page.getByRole("button", { name: "Add existing work item", exact: true }).click()
-  );
-  expect(Object.fromEntries(new URL(searched.url()).searchParams)).toEqual({ project_id: w.web.id, limit: "100" });
-  const dialog = modalDialog(page);
-  await expect(dialog).toHaveAccessibleName("Add existing work item");
-  expect(await pageBehindHidden(page)).toBe(true);
-  const options = dialog.getByRole("option");
-  await expect(options).toHaveText(["WEB-4U", "WEB-3Z", "WEB-2Y, Cycle: Next", "WEB-1X"]);
-  await expect(dialog.getByRole("option", { name: /^WEB-2 ?Y ?, Cycle: ?Next$/ })).toBeVisible();
-  await expect(dialog.getByRole("listbox").locator("a")).toHaveCount(0);
-
-  // From the search field, the arrow keys reach Z, Y and X, each chosen by Enter and its remove button named by it.
-  const field = dialog.getByRole("combobox", { name: "Type to search", exact: true });
-  await field.focus();
-  const keys = ["ArrowDown", "ArrowDown", "Enter", "ArrowDown", "Enter", "ArrowDown", "Enter"];
-  await keys.reduce(async (previous, key) => {
-    await previous;
-    await page.keyboard.press(key);
-  }, Promise.resolve());
-  await expect.poll(() => removeButtons(dialog)).toEqual(["Remove Z", "Remove Y", "Remove X"]);
-
-  // Z archived behind the page, the three are sent: X and Y join Sprint, one change each, Z is refused, two out at
-  // once. The dialog says why and keeps Z chosen; it stays once X's or Y's joining has taken the empty state away.
-  expect((await issueArchived(api, w.token, z.id)).status, "Z archived").toBe(200);
-  const sent = (id: string) => bodiesSent(page, browserName, "PATCH", `/api/v0/issues/${id}`);
-  const [toX, toY, toZ] = [await sent(x.id), await sent(y.id), await sent(z.id)];
-  const progressBefore = progressReads();
-  await page.evaluate(() => performance.clearResourceTimings());
-  await dialog.getByRole("button", { name: "Add selected work items", exact: true }).click();
-  const refusal = toast(page, "The work item is archived. Restore it to change it.");
-  await expect(refusal).toBeVisible();
-  expect(await announced(refusal)).toBe(true);
-  await expect.poll(() => removeButtons(dialog)).toEqual(["Remove Z"]);
-  await expect.poll(() => shownItems(page)).toEqual(["X", "Y"]);
-  await expect(empty).toHaveCount(0);
-  await expect(dialog).toHaveAccessibleName("Add existing work item");
-  expect([toX, toY, toZ]).toEqual([[{ cycle_id: sprint.id }], [{ cycle_id: sprint.id }], [{ cycle_id: sprint.id }]]);
-  const changed = [x.id, y.id, z.id].map((id) => `/api/v0/issues/${id}`);
-  expect(await mostAtOnce(page, changed), "the most out at once").toBe(2);
-  await expect.poll(progressReads, "the progress read once for the three").toBe(progressBefore + 1);
-
-  // Searched for Y, now Sprint's, the dialog says it is in this cycle, not that it found none.
-  await answerTo(page, "GET", search, () => field.fill("Y"));
-  await expect(dialog.getByText("Every work item found is already in this cycle.", { exact: true })).toBeVisible();
-  await cancelButton(dialog).click();
-  await expect(dialog).toHaveCount(0);
-
-  // In the database X and Y are in Sprint, Y moved out of Next, a row of activity; Z is in no cycle.
-  const [xJoined, yMoved] = [(await lastWrite(db, x.id)).at, (await lastWrite(db, y.id)).at];
-  const mem = w.mem.email;
-  await expectCycleRows(db, x.id, [{ target: "Sprint", added: xJoined, removed: null, adder: mem, by: mem }]);
-  await expectCycleRows(db, y.id, [
-    { target: "Next", added: intoNext, removed: yMoved, adder: w.admin.email, by: mem },
-    { target: "Sprint", added: yMoved, removed: null, adder: mem, by: mem },
-  ]);
-  await expectPlanningActivity(db, y.id, [
-    ...wrote(w.admin.email, intoNext, cycleJoined("Next")),
-    ...wrote(mem, yMoved, cycleMoved("Next", "Sprint")),
-  ]);
-  await expectCycleRows(db, z.id, []);
-
-  // The calendar: a day's "add existing" searches the work items of no day, nerve's most at once, and lists U alone,
-  // X and Y being Sprint's; U chosen is one change of its day and its cycle, which nerve makes both.
-  const calendar = await answerTo(page, "PATCH", `/api/v0/me/cycles/${sprint.id}/preferences`, () =>
-    workItemLayoutButton(page, "Calendar").click()
-  );
-  expect(calendar.status()).toBe(200);
-  const date = weekdayThisMonth();
-  const day = page.locator(`button[aria-label="${date}"]`).locator("..");
-  await addIssueButton(day).click();
-  const undated = await answerTo(page, "GET", search, () =>
-    page.getByRole("menuitem", { name: "Add existing work item", exact: true }).click()
-  );
-  expect(Object.fromEntries(new URL(undated.url()).searchParams)).toEqual({
-    project_id: w.web.id,
-    target_date: "none",
-    limit: "100",
+  const { dialog, options } = await test.step(`The empty state's "add existing"`, async () => {
+    // Its dialog, named, the page behind it inert, searches Web for nerve's most at once and lists, the newest
+    // first, the work items not in Sprint, Y with its cycle beside it; no link in them.
+    const searched = await answerTo(page, "GET", search, () =>
+      page.getByRole("button", { name: "Add existing work item", exact: true }).click()
+    );
+    expect(Object.fromEntries(new URL(searched.url()).searchParams)).toEqual({ project_id: w.web.id, limit: "100" });
+    const dialog = modalDialog(page);
+    await expect(dialog).toHaveAccessibleName("Add existing work item");
+    expect(await pageBehindHidden(page)).toBe(true);
+    const options = dialog.getByRole("option");
+    await expect(options).toHaveText(["WEB-4U", "WEB-3Z", "WEB-2Y, Cycle: Next", "WEB-1X"]);
+    await expect(dialog.getByRole("option", { name: /^WEB-2 ?Y ?, Cycle: ?Next$/ })).toBeVisible();
+    await expect(dialog.getByRole("listbox").locator("a")).toHaveCount(0);
+    return { dialog, options };
   });
-  await expect(dialog).toHaveAccessibleName("Add existing work item");
-  await expect(options).toHaveText(["WEB-4U"]);
-  const toU = await sent(u.id);
-  await options.click();
-  const added = await answerTo(page, "PATCH", `/api/v0/issues/${u.id}`, () =>
-    dialog.getByRole("button", { name: "Add selected work items", exact: true }).click()
-  );
-  expect(added.status()).toBe(200);
-  await expect(dialog).toHaveCount(0);
-  expect(toU).toEqual([{ target_date: date, cycle_id: sprint.id }]);
-  await expect(issueRow(day, u.id)).toBeVisible();
-  const uJoined = (await lastWrite(db, u.id)).at;
-  await expectCycleRows(db, u.id, [{ target: "Sprint", added: uJoined, removed: null, adder: mem, by: mem }]);
-  expect(await issueRead(api, w.token, u.id)).toMatchObject({ status: 200, issue: { target_date: date } });
-  await expect.poll(progressReads, "the progress read once more for U").toBe(progressBefore + 2);
-  await expectListPageQuiet(page, watch, {
-    failures: [`409 PATCH /api/v0/issues/${z.id}`],
-    errors: failedLoads(browserName, 409),
+
+  const field = dialog.getByRole("combobox", { name: "Type to search", exact: true });
+  await test.step("From the search field, the arrow keys reach Z, Y and X", async () => {
+    // Each chosen by Enter and its remove button named by it.
+    await field.focus();
+    const keys = ["ArrowDown", "ArrowDown", "Enter", "ArrowDown", "Enter", "ArrowDown", "Enter"];
+    await keys.reduce(async (previous, key) => {
+      await previous;
+      await page.keyboard.press(key);
+    }, Promise.resolve());
+    await expect.poll(() => removeButtons(dialog)).toEqual(["Remove Z", "Remove Y", "Remove X"]);
+  });
+
+  const sent = (id: string) => bodiesSent(page, browserName, "PATCH", `/api/v0/issues/${id}`);
+  const progressBefore = await test.step("Z archived behind the page, the three are sent", async () => {
+    // X and Y join Sprint, one change each, Z is refused, two out at once. The dialog says why and keeps Z chosen;
+    // it stays once X's or Y's joining has taken the empty state away.
+    expect((await issueArchived(api, w.token, z.id)).status, "Z archived").toBe(200);
+    const [toX, toY, toZ] = [await sent(x.id), await sent(y.id), await sent(z.id)];
+    const progressBefore = progressReads();
+    await page.evaluate(() => performance.clearResourceTimings());
+    await dialog.getByRole("button", { name: "Add selected work items", exact: true }).click();
+    const refusal = toast(page, "The work item is archived. Restore it to change it.");
+    await expect(refusal).toBeVisible();
+    expect(await announced(refusal)).toBe(true);
+    await expect.poll(() => removeButtons(dialog)).toEqual(["Remove Z"]);
+    await expect.poll(() => shownItems(page)).toEqual(["X", "Y"]);
+    await expect(empty).toHaveCount(0);
+    await expect(dialog).toHaveAccessibleName("Add existing work item");
+    expect([toX, toY, toZ]).toEqual([[{ cycle_id: sprint.id }], [{ cycle_id: sprint.id }], [{ cycle_id: sprint.id }]]);
+    const changed = [x.id, y.id, z.id].map((id) => `/api/v0/issues/${id}`);
+    expect(await mostAtOnce(page, changed), "the most out at once").toBe(2);
+    await expect.poll(progressReads, "the progress read once for the three").toBe(progressBefore + 1);
+    return progressBefore;
+  });
+
+  await test.step("Searched for Y, now Sprint's, the dialog says it is in this cycle, not that it found none", async () => {
+    await answerTo(page, "GET", search, () => field.fill("Y"));
+    await expect(dialog.getByText("Every work item found is already in this cycle.", { exact: true })).toBeVisible();
+    await cancelButton(dialog).click();
+    await expect(dialog).toHaveCount(0);
+  });
+
+  const mem =
+    await test.step("In the database X and Y are in Sprint, Y moved out of Next, a row of activity; Z is in no cycle", async () => {
+      const [xJoined, yMoved] = [(await lastWrite(db, x.id)).at, (await lastWrite(db, y.id)).at];
+      const mem = w.mem.email;
+      await expectCycleRows(db, x.id, [{ target: "Sprint", added: xJoined, removed: null, adder: mem, by: mem }]);
+      await expectCycleRows(db, y.id, [
+        { target: "Next", added: intoNext, removed: yMoved, adder: w.admin.email, by: mem },
+        { target: "Sprint", added: yMoved, removed: null, adder: mem, by: mem },
+      ]);
+      await expectPlanningActivity(db, y.id, [
+        ...wrote(w.admin.email, intoNext, cycleJoined("Next")),
+        ...wrote(mem, yMoved, cycleMoved("Next", "Sprint")),
+      ]);
+      await expectCycleRows(db, z.id, []);
+      return mem;
+    });
+
+  await test.step(`The calendar: a day's "add existing" searches the work items of no day, nerve's most at once`, async () => {
+    // And lists U alone, X and Y being Sprint's; U chosen is one change of its day and its cycle, which nerve
+    // makes both.
+    const calendar = await answerTo(page, "PATCH", `/api/v0/me/cycles/${sprint.id}/preferences`, () =>
+      workItemLayoutButton(page, "Calendar").click()
+    );
+    expect(calendar.status()).toBe(200);
+    const date = weekdayThisMonth();
+    const day = page.locator(`button[aria-label="${date}"]`).locator("..");
+    await addIssueButton(day).click();
+    const undated = await answerTo(page, "GET", search, () =>
+      page.getByRole("menuitem", { name: "Add existing work item", exact: true }).click()
+    );
+    expect(Object.fromEntries(new URL(undated.url()).searchParams)).toEqual({
+      project_id: w.web.id,
+      target_date: "none",
+      limit: "100",
+    });
+    await expect(dialog).toHaveAccessibleName("Add existing work item");
+    await expect(options).toHaveText(["WEB-4U"]);
+    const toU = await sent(u.id);
+    await options.click();
+    const added = await answerTo(page, "PATCH", `/api/v0/issues/${u.id}`, () =>
+      dialog.getByRole("button", { name: "Add selected work items", exact: true }).click()
+    );
+    expect(added.status()).toBe(200);
+    await expect(dialog).toHaveCount(0);
+    expect(toU).toEqual([{ target_date: date, cycle_id: sprint.id }]);
+    await expect(issueRow(day, u.id)).toBeVisible();
+    const uJoined = (await lastWrite(db, u.id)).at;
+    await expectCycleRows(db, u.id, [{ target: "Sprint", added: uJoined, removed: null, adder: mem, by: mem }]);
+    expect(await issueRead(api, w.token, u.id)).toMatchObject({ status: 200, issue: { target_date: date } });
+    await expect.poll(progressReads, "the progress read once more for U").toBe(progressBefore + 2);
+    await expectListPageQuiet(page, watch, {
+      failures: [`409 PATCH /api/v0/issues/${z.id}`],
+      errors: failedLoads(browserName, 409),
+    });
   });
 });
 
-test("G11 (page): Alpha's page grouped by state adds existing work items from its group Todo's header, named by it: M, done, in Beta and in Gamma, archived, chosen joins Alpha in one change of its modules, Alpha added to those it holds, Gamma kept, and stays done", async ({
+// Alpha's page grouped by state adds existing work items from its group Todo's header, named by it: M, done, in Beta
+// and in Gamma, archived, chosen joins Alpha in one change of its modules, Alpha added to those it holds, Gamma kept,
+// and stays done.
+test("G11 (page): a module's page adds existing work items from a group's header", async ({
   api,
   browserName,
   db,

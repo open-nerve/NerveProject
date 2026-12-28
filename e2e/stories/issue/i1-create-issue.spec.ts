@@ -197,7 +197,15 @@ test("I1 (page): c opens a named form; field refusals retain it, native controls
 // its number, the default state and assignee, its assignees, labels and subscribers, the activity of its creation and
 // assignees, the refusals) and P2's (its dates). The page version is P14's.
 
-test("I1 (API): a member creates a work item in a state, of a priority, assigned to two members, labelled twice, from a start date to a target date: numbered 1, first in its state, with its assignees, labels and dates, the creator and the assignees its subscribers, its creation and each assignee in its activity, all at one moment; without a state or assignees, the next is in the default state and assigned to the project's default assignee while he is its member, the one after to no one once he has left; one in a cancelled state is not completed; an account or a label named twice, a priority in another case and a start date after the target date are refused at once (422), and so are a state, a label the project lacks and a guest assigned (422); a guest creates none (403), nor does anyone in an archived project (409)", async ({
+// A member creates a work item in a state, of a priority, assigned to two members, labelled twice, from a start date
+// to a target date: numbered 1, first in its state, with its assignees, labels and dates, the creator and the
+// assignees its subscribers, its creation and each assignee in its activity, all at one moment; without a state or
+// assignees, the next is in the default state and assigned to the project's default assignee while he is its member,
+// the one after to no one once he has left; one in a cancelled state is not completed; an account or a label named
+// twice, a priority in another case and a start date after the target date are refused at once (422), and so are a
+// state, a label the project lacks and a guest assigned (422); a guest creates none (403), nor does anyone in an
+// archived project (409).
+test("I1 (API): a member creates a work item with its state, assignees, labels and dates, and its activity says so", async ({
   api,
   db,
 }, testInfo) => {

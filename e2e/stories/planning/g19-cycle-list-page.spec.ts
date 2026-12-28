@@ -60,7 +60,10 @@ async function lateAnswerAway(page: Page, late: { release: () => Promise<Respons
   expect(await shownWithin(rowOptions(page, name)), `${name}, of the late answer`).toBe(false);
 }
 
-test("G19 (page): on Next's page the header's layouts, filters, display and new work item are reached by Tab, each by its name; Now's list read is held as the switcher opens Now and Next again, as Back and Forward come back to Next, and as Ops's Launch opens: each page lists its own work items, and Now's late answer comes to none", async ({
+// On Next's page the header's layouts, filters, display and new work item are reached by Tab, each by its name; Now's
+// list read is held as the switcher opens Now and Next again, as Back and Forward come back to Next, and as Ops's
+// Launch opens: each page lists its own work items, and Now's late answer comes to none.
+test("G19 (page): a cycle's page is worked by the keyboard, each control by its name", async ({
   api,
   browserName,
   signedInPage,
@@ -129,7 +132,11 @@ test("G19 (page): on Next's page the header's layouts, filters, display and new 
   await quiet();
 });
 
-test("G19 (page): Now's page reads its list again and nerve's answer is held; the admin removes mem from Web, takes Build out of Now and makes Fresh in it; mem's search reads Web's projects and the page says he has no access; he joins Web again and Now's page lists Fresh and Plan, as nerve has them now; the late answer of before comes to nothing, and nothing fails", async ({
+// Now's page reads its list again and nerve's answer is held; the admin removes mem from Web, takes Build out of Now
+// and makes Fresh in it; mem's search reads Web's projects and the page says he has no access; he joins Web again and
+// Now's page lists Fresh and Plan, as nerve has them now; the late answer of before comes to nothing, and nothing
+// fails.
+test("G19 (page): a cycle's page reading its list again keeps what it shows, and a late answer goes nowhere", async ({
   api,
   signedInPage,
 }, testInfo) => {
@@ -181,7 +188,11 @@ test("G19 (page): Now's page reads its list again and nerve's answer is held; th
   await expectListPageQuiet(page, watch);
 });
 
-test("G19 (page): Now's list read is held as another tab signs wanda in, Acme's admin whom Web shows her own work items alone: the page follows her and lists her own, counted 1, and mem's late answer comes to nothing; as Acme's admin she may make a work item and takes hers out of Now; gus, Web's guest, signed in next, sees his own alone, counted 1, with neither a new work item nor a removal", async ({
+// Now's list read is held as another tab signs wanda in, Acme's admin whom Web shows her own work items alone: the
+// page follows her and lists her own, counted 1, and mem's late answer comes to nothing; as Acme's admin she may make
+// a work item and takes hers out of Now; gus, Web's guest, signed in next, sees his own alone, counted 1, with neither
+// a new work item nor a removal.
+test("G19 (page): a list read held as another account signs in is not shown to it", async ({
   api,
   context,
   signedInPage,
@@ -233,7 +244,11 @@ test("G19 (page): Now's list read is held as another tab signs wanda in, Acme's 
   await quiet();
 });
 
-test("G19 (page): the card of Now, in progress, lists its 31 urgent and high work items by their own read, the newest first, 30 then the last by its cursor; Hot 31's row opens Now's page of the urgent and high ones, mem's own filters replaced, previewing Hot 31; there the sidebar's row of mem adds him to the filters and takes him out again; back on the card, mem's row of the assignees, once nerve keeps its change, opens Now's page of his work items, kept after a reload", async ({
+// The card of Now, in progress, lists its 31 urgent and high work items by their own read, the newest first, 30 then
+// the last by its cursor; Hot 31's row opens Now's page of the urgent and high ones, mem's own filters replaced,
+// previewing Hot 31; there the sidebar's row of mem adds him to the filters and takes him out again; back on the card,
+// mem's row of the assignees, once nerve keeps its change, opens Now's page of his work items, kept after a reload.
+test("G19 (page): the card of the cycle in progress lists its urgent and high work items by their own read", async ({
   api,
   signedInPage,
 }, testInfo) => {

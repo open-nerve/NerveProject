@@ -78,7 +78,12 @@ function pendingOf(submitterId: string) {
   return { status: "pending", snoozed_till: null, duplicate_to_id: null, written_by: submitterId };
 }
 
-test("H8 (page): alice, Web's admin, is refused a name too long as she types it, an empty one and one of spaces as she submits, nothing sent and the name focused; she submits Crash on save with a description, a priority, an assignee, a label and tomorrow as its due date, the body exactly the form's, her pending intake row and the work item made, the page selecting it, the list and the sidebar's count reading it; with Create more on, her next submission empties the form and keeps it open", async ({
+// Alice, Web's admin, is refused a name too long as she types it, an empty one and one of spaces as she submits,
+// nothing sent and the name focused; she submits Crash on save with a description, a priority, an assignee, a label
+// and tomorrow as its due date, the body exactly the form's, her pending intake row and the work item made, the page
+// selecting it, the list and the sidebar's count reading it; with Create more on, her next submission empties the form
+// and keeps it open.
+test("H8 (page): alice submits a work item to the intake, a name too long, empty or blank refused first", async ({
   api,
   browserName,
   db,
@@ -200,7 +205,10 @@ test("H8 (page): alice, Web's admin, is refused a name too long as she types it,
   await expectQuietConsole(page, watch);
 });
 
-test("H8 (page): bob, a member, and gus, a guest, each submit a work item from his own browser, the body exactly the form's, his pending intake row, the page selecting it and the list and the sidebar's count reading what he sees; with Web's intake turned off while gus's modal is open, his next submission is refused with the intake's toast, the form kept", async ({
+// Bob, a member, and gus, a guest, each submit a work item from his own browser, the body exactly the form's, his
+// pending intake row, the page selecting it and the list and the sidebar's count reading what he sees; with Web's
+// intake turned off while gus's modal is open, his next submission is refused with the intake's toast, the form kept.
+test("H8 (page): bob, a member, and gus, a guest, each submit a work item to the intake", async ({
   api,
   baseURL,
   browser,

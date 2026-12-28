@@ -70,7 +70,7 @@ function made(name: string, start: string, end: string, sort_order: number, owne
   return { name, description: "", start, end, sort_order, archived: false, deleted: false, owner, by: owner };
 }
 
-test("G3 (page): a right-click on Beta's row opens its menu, inert while closed, whose Edit opens Beta's dialog; mem renames Alpha Sprint A and moves its end by its dialog, which sends what changed and waits for nerve; on Sprint A's page its days moved onto Beta's first are refused and shown as nerve has them, and moved again shown once nerve has; Done, completed, offers no change and its days are disabled; its creator mem and the admin may delete Sprint A, nia, another member, may not, nor Web's guest or a workspace admin who is its guest change it; a deletion refused leaves its dialog open, one under way cannot be dismissed, and Sprint A is deleted", async ({
+test("G3 (page): mem changes a cycle by its dialog and on its page, and deletes it", async ({
   api,
   baseURL,
   browser,
@@ -82,185 +82,208 @@ test("G3 (page): a right-click on Beta's row opens its menu, inert while closed,
   test.setTimeout(90_000);
   const { admin, mem, nia, gus, wanda, slug, web, token } = await cyclePagesWorld(api, testInfo);
   const path = cyclesPath(slug, web.id);
-  // Alpha, mem's, and Beta, the admin's, a month and two months ahead by nerve's clock (a1 to a14, b1 to b14); Done,
-  // the admin's, ended in 2025.
+  let rows: CycleRow[] = [];
   const day = (n: number) => nerveDay(web.created_at, n);
   const [a1, a14, a20, a25, b1, b14] = [day(30), day(43), day(49), day(54), day(61), day(74)];
-  const alpha = await createCycle(api, mem.tokens.access_token, web.id, {
-    name: "Alpha",
-    start_date: a1,
-    end_date: a14,
-  });
-  const beta = await createCycle(api, token, web.id, {
-    name: "Beta",
-    start_date: b1,
-    end_date: b14,
-  });
-  const done = await createCycle(api, token, web.id, {
-    name: "Done",
-    start_date: "2025-01-01",
-    end_date: "2025-01-14",
-  });
-  let rows = [
-    made("Alpha", a1, a14, 65535, mem.email),
-    made("Beta", b1, b14, 55535, admin.email),
-    made("Done", "2025-01-01", "2025-01-14", 45535, admin.email),
-  ];
-  await expectCycles(db, web.id, rows);
-
-  // mem's menus: Alpha, his, offers its change and its deletion; Beta, the admin's, its change alone; Done, completed,
-  // neither, only its archive. None may be archived but Done.
-  const page = await signedInPage(mem.tokens);
-  const watch = await watchPage(page);
-  await page.goto(path);
-  await expect.poll(() => linkedCycles(cycleSection(page, "Upcoming cycle"))).toEqual([alpha.id, beta.id]);
-  await sectionToggle(page, "Completed cycle").click();
-  const upcomingEntries = ["Edit", "Open in new tab", "Copy link", "Archive (disabled)"];
-  expect([await menuEntries(page, "Alpha"), await menuEntries(page, "Beta"), await menuEntries(page, "Done")]).toEqual([
-    [...upcomingEntries, "Delete"],
-    upcomingEntries,
-    ["Open in new tab", "Copy link", "Archive"],
-  ]);
-
-  // Each row's right-click menu stays in the page while closed, inert: none is shown to assistive technology, and none
-  // of its entries takes the focus (M3 handoff 3, ruling F-14). A right-click on Beta's row opens its menu, the same
-  // entries as its button's, the first focused; Escape closes it, the focus back on the row's link, and it is inert
-  // again. Its Edit opens Beta's dialog, named for a change and holding Beta, which Escape closes.
-  await expect(page.getByRole("menu")).toHaveCount(0);
-  expect(await rowMenusKept(page)).toEqual({ entries: 12, focusable: 0 });
-  const betaLink = page.locator(`a[href="${cyclePath(slug, web.id, beta.id)}"]`);
-  await betaLink.click({ button: "right" });
-  const rowMenu = page.getByRole("menu");
-  expect(await entriesOf(rowMenu)).toEqual(upcomingEntries);
-  await expect(rowMenu.getByRole("menuitem", { name: "Edit", exact: true })).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(rowMenu).toHaveCount(0);
-  await expect(betaLink).toBeFocused();
-  expect(await rowMenusKept(page)).toEqual({ entries: 12, focusable: 0 });
-  await betaLink.click({ button: "right" });
-  await rowMenu.getByRole("menuitem", { name: "Edit", exact: true }).click();
-  await expect(rowMenu).toHaveCount(0);
-  const dialog = modalDialog(page);
-  await expect(dialog).toHaveAccessibleName("Update cycle");
-  const name = titleField(dialog);
-  await expect(name).toHaveValue("Beta");
-  expect(await closedByEscape(page)).toBe(true);
-
-  // Alpha's dialog, named for a change, holds Alpha; renamed Sprint A and its end moved to a20, it sends those
-  // alone, the days as a pair, and waits for nerve; it closes once nerve has changed it, and says so.
-  await chooseFromMenu(page, "Alpha", "Edit");
-  await expect(dialog).toHaveAccessibleName("Update cycle");
-  await expect(name).toHaveValue("Alpha");
-  const formDays = dialog.getByRole("button", { name: "Date range", exact: true });
-  await expect(formDays).toContainText(shownDay(a14));
-  await name.fill("Sprint A");
-  await pickDays(page, formDays, [a1, a20]);
-  await name.click();
-  const alphaPath = `/api/v0/cycles/${alpha.id}`;
-  const update = dialog.getByRole("button", { name: "Update cycle", exact: true });
-  const renamed = await sentHeld(page, "PATCH", alphaPath, () => update.click());
-  expect(renamed.body).toEqual({ name: "Sprint A", start_date: a1, end_date: a20 });
-  expect(await closedByEscape(page)).toBe(false);
-  expect(await enabledWithin(cancelButton(dialog))).toBe(false);
-  expect((await renamed.release()).status()).toBe(200);
-  expect(await closedWithin(page)).toBe(true);
-  await expect(toast(page, "Cycle updated successfully.")).toBeVisible();
-  await expect(itemMenu(page, "Sprint A")).toBeVisible();
-  rows = changed(rows, "Alpha", { name: "Sprint A", end: a20 });
-  await expectCycles(db, web.id, rows);
-
-  // The others' menus, each in a browser of his own: the admin may delete Sprint A, mem's, and Beta, his; nia, another
-  // member, changes them and deletes neither; Web's guest, and a workspace admin who is its guest, change none.
-  const menusOf = (email: string, want: string[][]) =>
-    seenBy(browser, baseURL ?? "", api, email, path, async (other) => {
-      await expect.poll(() => linkedCycles(cycleSection(other, "Upcoming cycle"))).toEqual([alpha.id, beta.id]);
-      expect([await menuEntries(other, "Sprint A"), await menuEntries(other, "Beta")], email).toEqual(want);
+  const { alpha, beta, done } =
+    await test.step("Alpha, mem's, and Beta, the admin's, a month and two months ahead by nerve's clock (a1 to a14, b1 to b14)", async () => {
+      // Done, the admin's, ended in 2025.
+      const alpha = await createCycle(api, mem.tokens.access_token, web.id, {
+        name: "Alpha",
+        start_date: a1,
+        end_date: a14,
+      });
+      const beta = await createCycle(api, token, web.id, {
+        name: "Beta",
+        start_date: b1,
+        end_date: b14,
+      });
+      const done = await createCycle(api, token, web.id, {
+        name: "Done",
+        start_date: "2025-01-01",
+        end_date: "2025-01-14",
+      });
+      rows = [
+        made("Alpha", a1, a14, 65535, mem.email),
+        made("Beta", b1, b14, 55535, admin.email),
+        made("Done", "2025-01-01", "2025-01-14", 45535, admin.email),
+      ];
+      await expectCycles(db, web.id, rows);
+      return { alpha, beta, done };
     });
-  const reads = ["Open in new tab", "Copy link"];
-  await menusOf(admin.email, [
-    [...upcomingEntries, "Delete"],
-    [...upcomingEntries, "Delete"],
-  ]);
-  await menusOf(nia.email, [upcomingEntries, upcomingEntries]);
-  await menusOf(gus.email, [reads, reads]);
-  await menusOf(wanda.email, [reads, reads]);
 
-  // On Sprint A's page, its sidebar's days picked again, to end on Beta's first day, b1: nerve refuses the overlap,
-  // said, and the days are nerve's again; nothing is written.
-  await dismissToasts(page);
-  await page.getByRole("link").filter({ hasText: "Sprint A" }).first().click();
-  await expectArrival(page, cyclePath(slug, web.id, alpha.id));
-  await expect(page.getByRole("heading", { name: "Sprint A", exact: true })).toBeVisible();
+  const { page, watch, upcomingEntries } =
+    await test.step("mem's menus: Alpha, his, offers its change and its deletion; Beta, the admin's, its change alone", async () => {
+      // Done, completed, neither, only its archive. None may be archived but Done.
+      const page = await signedInPage(mem.tokens);
+      const watch = await watchPage(page);
+      await page.goto(path);
+      await expect.poll(() => linkedCycles(cycleSection(page, "Upcoming cycle"))).toEqual([alpha.id, beta.id]);
+      await sectionToggle(page, "Completed cycle").click();
+      const upcomingEntries = ["Edit", "Open in new tab", "Copy link", "Archive (disabled)"];
+      expect([
+        await menuEntries(page, "Alpha"),
+        await menuEntries(page, "Beta"),
+        await menuEntries(page, "Done"),
+      ]).toEqual([[...upcomingEntries, "Delete"], upcomingEntries, ["Open in new tab", "Copy link", "Archive"]]);
+      return { page, watch, upcomingEntries };
+    });
+
+  const { dialog, name } =
+    await test.step("Each row's right-click menu stays in the page while closed, inert", async () => {
+      // None is shown to assistive technology, and none of its entries takes the focus (M3 handoff 3, ruling F-14).
+      // A right-click on Beta's row opens its menu, the same entries as its button's, the first focused; Escape
+      // closes it, the focus back on the row's link, and it is inert again. Its Edit opens Beta's dialog, named for
+      // a change and holding Beta, which Escape closes.
+      await expect(page.getByRole("menu")).toHaveCount(0);
+      expect(await rowMenusKept(page)).toEqual({ entries: 12, focusable: 0 });
+      const betaLink = page.locator(`a[href="${cyclePath(slug, web.id, beta.id)}"]`);
+      await betaLink.click({ button: "right" });
+      const rowMenu = page.getByRole("menu");
+      expect(await entriesOf(rowMenu)).toEqual(upcomingEntries);
+      await expect(rowMenu.getByRole("menuitem", { name: "Edit", exact: true })).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(rowMenu).toHaveCount(0);
+      await expect(betaLink).toBeFocused();
+      expect(await rowMenusKept(page)).toEqual({ entries: 12, focusable: 0 });
+      await betaLink.click({ button: "right" });
+      await rowMenu.getByRole("menuitem", { name: "Edit", exact: true }).click();
+      await expect(rowMenu).toHaveCount(0);
+      const dialog = modalDialog(page);
+      await expect(dialog).toHaveAccessibleName("Update cycle");
+      const name = titleField(dialog);
+      await expect(name).toHaveValue("Beta");
+      expect(await closedByEscape(page)).toBe(true);
+      return { dialog, name };
+    });
+
+  const alphaPath = `/api/v0/cycles/${alpha.id}`;
+  await test.step("Alpha's dialog, named for a change, holds Alpha", async () => {
+    // Renamed Sprint A and its end moved to a20, it sends those alone, the days as a pair, and waits for nerve; it
+    // closes once nerve has changed it, and says so.
+    await chooseFromMenu(page, "Alpha", "Edit");
+    await expect(dialog).toHaveAccessibleName("Update cycle");
+    await expect(name).toHaveValue("Alpha");
+    const formDays = dialog.getByRole("button", { name: "Date range", exact: true });
+    await expect(formDays).toContainText(shownDay(a14));
+    await name.fill("Sprint A");
+    await pickDays(page, formDays, [a1, a20]);
+    await name.click();
+    const update = dialog.getByRole("button", { name: "Update cycle", exact: true });
+    const renamed = await sentHeld(page, "PATCH", alphaPath, () => update.click());
+    expect(renamed.body).toEqual({ name: "Sprint A", start_date: a1, end_date: a20 });
+    expect(await closedByEscape(page)).toBe(false);
+    expect(await enabledWithin(cancelButton(dialog))).toBe(false);
+    expect((await renamed.release()).status()).toBe(200);
+    expect(await closedWithin(page)).toBe(true);
+    await expect(toast(page, "Cycle updated successfully.")).toBeVisible();
+    await expect(itemMenu(page, "Sprint A")).toBeVisible();
+    rows = changed(rows, "Alpha", { name: "Sprint A", end: a20 });
+    await expectCycles(db, web.id, rows);
+  });
+
+  await test.step("The others' menus, each in a browser of his own: the admin may delete Sprint A, mem's, and Beta, his", async () => {
+    // Nia, another member, changes them and deletes neither; Web's guest, and a workspace admin who is its guest,
+    // change none.
+    const menusOf = (email: string, want: string[][]) =>
+      seenBy(browser, baseURL ?? "", api, email, path, async (other) => {
+        await expect.poll(() => linkedCycles(cycleSection(other, "Upcoming cycle"))).toEqual([alpha.id, beta.id]);
+        expect([await menuEntries(other, "Sprint A"), await menuEntries(other, "Beta")], email).toEqual(want);
+      });
+    const reads = ["Open in new tab", "Copy link"];
+    await menusOf(admin.email, [
+      [...upcomingEntries, "Delete"],
+      [...upcomingEntries, "Delete"],
+    ]);
+    await menusOf(nia.email, [upcomingEntries, upcomingEntries]);
+    await menusOf(gus.email, [reads, reads]);
+    await menusOf(wanda.email, [reads, reads]);
+  });
+
   const days = page.getByRole("button", { name: "Date range", exact: true });
-  await expect(days).toHaveText(shownDays(a1, a20));
-  const overlap = await sentTo(page, "PATCH", alphaPath, () => pickDays(page, days, [a1, b1]));
-  expect([overlap.answer.status(), overlap.body]).toEqual([409, { start_date: a1, end_date: b1 }]);
-  await expect(toast(page, "These dates overlap another cycle of this project.")).toBeVisible();
-  await expect(days).toHaveText(shownDays(a1, a20));
-  expect(await shownWithin(toast(page, "Cycle updated successfully."))).toBe(false);
-  await expectCycles(db, web.id, rows);
+  await test.step("On Sprint A's page, its sidebar's days picked again, to end on Beta's first day, b1", async () => {
+    // Nerve refuses the overlap, said, and the days are nerve's again; nothing is written.
+    await dismissToasts(page);
+    await page.getByRole("link").filter({ hasText: "Sprint A" }).first().click();
+    await expectArrival(page, cyclePath(slug, web.id, alpha.id));
+    await expect(page.getByRole("heading", { name: "Sprint A", exact: true })).toBeVisible();
+    await expect(days).toHaveText(shownDays(a1, a20));
+    const overlap = await sentTo(page, "PATCH", alphaPath, () => pickDays(page, days, [a1, b1]));
+    expect([overlap.answer.status(), overlap.body]).toEqual([409, { start_date: a1, end_date: b1 }]);
+    await expect(toast(page, "These dates overlap another cycle of this project.")).toBeVisible();
+    await expect(days).toHaveText(shownDays(a1, a20));
+    expect(await shownWithin(toast(page, "Cycle updated successfully."))).toBe(false);
+    await expectCycles(db, web.id, rows);
+  });
 
-  // Moved to end on a25, the days picked show while nerve answers and no other may be picked; only once nerve has
-  // changed them does the sidebar say so.
-  await dismissToasts(page);
-  const moved = await sentHeld(page, "PATCH", alphaPath, () => pickDays(page, days, [a1, a25]));
-  expect(moved.body).toEqual({ start_date: a1, end_date: a25 });
-  await expect(days).toBeDisabled();
-  await expect(days).toHaveText(shownDays(a1, a25));
-  expect(await shownWithin(toast(page, "Cycle updated successfully."))).toBe(false);
-  expect((await moved.release()).status()).toBe(200);
-  await expect(toast(page, "Cycle updated successfully.")).toBeVisible();
-  await expect(days).toBeEnabled();
-  await expect(days).toHaveText(shownDays(a1, a25));
-  rows = changed(rows, "Sprint A", { end: a25 });
-  await expectCycles(db, web.id, rows);
+  await test.step("Moved to end on a25, the days picked show while nerve answers and no other may be picked", async () => {
+    // Only once nerve has changed them does the sidebar say so.
+    await dismissToasts(page);
+    const moved = await sentHeld(page, "PATCH", alphaPath, () => pickDays(page, days, [a1, a25]));
+    expect(moved.body).toEqual({ start_date: a1, end_date: a25 });
+    await expect(days).toBeDisabled();
+    await expect(days).toHaveText(shownDays(a1, a25));
+    expect(await shownWithin(toast(page, "Cycle updated successfully."))).toBe(false);
+    expect((await moved.release()).status()).toBe(200);
+    await expect(toast(page, "Cycle updated successfully.")).toBeVisible();
+    await expect(days).toBeEnabled();
+    await expect(days).toHaveText(shownDays(a1, a25));
+    rows = changed(rows, "Sprint A", { end: a25 });
+    await expectCycles(db, web.id, rows);
+  });
 
-  // Done's page, from the list: its days, ended, may not be changed, and its menu offers no change.
-  await openCyclesList(page, slug, web.id);
-  await sectionToggle(page, "Completed cycle").click();
-  await page.locator(`a[href="${cyclePath(slug, web.id, done.id)}"]`).click();
-  await expect(page.getByRole("heading", { name: "Done", exact: true })).toBeVisible();
-  await expect(days).toBeDisabled();
-  expect(await menuEntries(page, "Done")).toEqual(["Open in new tab", "Copy link", "Archive"]);
+  await test.step("Done's page, from the list: its days, ended, may not be changed, and its menu offers no change", async () => {
+    await openCyclesList(page, slug, web.id);
+    await sectionToggle(page, "Completed cycle").click();
+    await page.locator(`a[href="${cyclePath(slug, web.id, done.id)}"]`).click();
+    await expect(page.getByRole("heading", { name: "Done", exact: true })).toBeVisible();
+    await expect(days).toBeDisabled();
+    expect(await menuEntries(page, "Done")).toEqual(["Open in new tab", "Copy link", "Archive"]);
+  });
 
-  // Sprint A's deletion asked for, Web's cycles turned off meanwhile: nerve refuses it, said beside the dialog, which
-  // stays; Cancel closes it. Turned on again, the deletion waits for nerve, Escape not closing its dialog nor Cancel
-  // enabled; once nerve has deleted it, the dialog closes, says so, and Sprint A is listed no more.
-  await openCyclesList(page, slug, web.id);
-  await chooseFromMenu(page, "Sprint A", "Delete");
-  await expect(dialog).toHaveAccessibleName("Delete cycle");
-  await expect(dialog).toContainText("Sprint A");
-  await turnCycles(api, token, web, false);
-  const confirm = deleteButton(dialog);
-  const off = await sentTo(page, "DELETE", alphaPath, () => confirm.click());
-  expect(off.answer.status()).toBe(409);
-  const refusal = toast(page, "Cycles are turned off in this project. Turn them on to change them.");
-  await expect(refusal).toBeVisible();
-  expect(await announced(refusal)).toBe(true);
-  expect(await closedWithin(page)).toBe(false);
-  await expectCycles(db, web.id, rows);
-  await cancelButton(dialog).click();
-  expect(await closedWithin(page)).toBe(true);
-  await turnCycles(api, token, web, true);
-  await chooseFromMenu(page, "Sprint A", "Delete");
-  const deletion = await sentHeld(page, "DELETE", alphaPath, () => confirm.click());
-  expect(await closedByEscape(page)).toBe(false);
-  expect(await enabledWithin(cancelButton(dialog))).toBe(false);
-  expect((await deletion.release()).status()).toBe(204);
-  expect(await closedWithin(page)).toBe(true);
-  await expect(toast(page, "Cycle deleted successfully.")).toBeVisible();
-  await expect.poll(() => linkedCycles(cycleSection(page, "Upcoming cycle"))).toEqual([beta.id]);
-  rows = changed(rows, "Sprint A", { deleted: true });
-  await expectCycles(db, web.id, rows);
-  expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([
-    [`409 PATCH ${alphaPath}`, `409 DELETE ${alphaPath}`],
-    [],
-    [],
-  ]);
-  await expectQuietConsole(page, watch, { errors: failedLoads(browserName, 409, 409) });
+  await test.step("Sprint A's deletion asked for, Web's cycles turned off meanwhile", async () => {
+    // Nerve refuses it, said beside the dialog, which stays; Cancel closes it. Turned on again, the deletion waits
+    // for nerve, Escape not closing its dialog nor Cancel enabled; once nerve has deleted it, the dialog closes,
+    // says so, and Sprint A is listed no more.
+    await openCyclesList(page, slug, web.id);
+    await chooseFromMenu(page, "Sprint A", "Delete");
+    await expect(dialog).toHaveAccessibleName("Delete cycle");
+    await expect(dialog).toContainText("Sprint A");
+    await turnCycles(api, token, web, false);
+    const confirm = deleteButton(dialog);
+    const off = await sentTo(page, "DELETE", alphaPath, () => confirm.click());
+    expect(off.answer.status()).toBe(409);
+    const refusal = toast(page, "Cycles are turned off in this project. Turn them on to change them.");
+    await expect(refusal).toBeVisible();
+    expect(await announced(refusal)).toBe(true);
+    expect(await closedWithin(page)).toBe(false);
+    await expectCycles(db, web.id, rows);
+    await cancelButton(dialog).click();
+    expect(await closedWithin(page)).toBe(true);
+    await turnCycles(api, token, web, true);
+    await chooseFromMenu(page, "Sprint A", "Delete");
+    const deletion = await sentHeld(page, "DELETE", alphaPath, () => confirm.click());
+    expect(await closedByEscape(page)).toBe(false);
+    expect(await enabledWithin(cancelButton(dialog))).toBe(false);
+    expect((await deletion.release()).status()).toBe(204);
+    expect(await closedWithin(page)).toBe(true);
+    await expect(toast(page, "Cycle deleted successfully.")).toBeVisible();
+    await expect.poll(() => linkedCycles(cycleSection(page, "Upcoming cycle"))).toEqual([beta.id]);
+    rows = changed(rows, "Sprint A", { deleted: true });
+    await expectCycles(db, web.id, rows);
+    expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([
+      [`409 PATCH ${alphaPath}`, `409 DELETE ${alphaPath}`],
+      [],
+      [],
+    ]);
+    await expectQuietConsole(page, watch, { errors: failedLoads(browserName, 409, 409) });
+  });
 });
 
-test("G3 (page): Draft, a cycle of no days, is given two on its page by its admin: the first picked alone is sent nowhere and dropped as its calendar closes, two picked from none are sent once, as a pair; Now, in progress, ends on the one later day picked, its start gone by and kept, sent once too", async ({
+// Draft, a cycle of no days, is given two on its page by its admin: the first picked alone is sent nowhere and dropped
+// as its calendar closes, two picked from none are sent once, as a pair; Now, in progress, ends on the one later day
+// picked, its start gone by and kept, sent once too.
+test("G3 (page): a cycle of no days is given two on its page by its admin", async ({
   api,
   db,
   signedInPage,
@@ -317,7 +340,9 @@ test("G3 (page): Draft, a cycle of no days, is given two on its page by its admi
   await expectQuietConsole(page, watch);
 });
 
-test("G3 (page): the address of Gone, a cycle of Web deleted, says that the cycle does not exist and leads to Web's cycles; the page asks nerve's API alone, its reads of the cycle and of its progress not found, and logs nothing else", async ({
+// The address of Gone, a cycle of Web deleted, says that the cycle does not exist and leads to Web's cycles; the page
+// asks nerve's API alone, its reads of the cycle and of its progress not found, and logs nothing else.
+test("G3 (page): a deleted cycle's address says so and leads to Web's cycles", async ({
   api,
   browserName,
   signedInPage,

@@ -24,82 +24,92 @@ test("A2 (page): a refused sign-up says why in place, keeps the address and adds
   const watch = await watchPage(page);
 
   await page.goto("/sign-up");
-  // The address is a text input that a phone gives its email keypad (its input mode), not an email input.
-  await expect(emailInput).toHaveAttribute("inputmode", "email");
-  // An address the page's rule refuses, confirmed by Enter (nothing goes, the form not filled in): not read invalid while
-  // the field has the focus, its message shown once the field is left, and read invalid then, the message its
-  // description. An address only an email input's own rule refuses (a quoted name) is not read invalid at all: the
-  // page's rule is the field's only one.
-  await emailInput.fill("abc");
-  await emailInput.press("Enter");
-  await expect(emailInput).not.toHaveAttribute("aria-invalid");
-  await emailInput.press("Tab");
-  await expect(emailInput).toHaveAttribute("aria-invalid", "true");
-  await expect(emailInput).toHaveAccessibleDescription("Email is invalid");
-  await emailInput.fill('"ab"@example.com');
-  await emailInput.press("Enter");
-  await emailInput.press("Tab");
-  await expect(emailInput).not.toHaveAttribute("aria-invalid");
-  // The spaces around an address are dropped, as an email input drops them.
-  await emailInput.fill(" abc@example.com ");
-  await expect(emailInput).toHaveValue("abc@example.com");
+  await test.step("The address is a text input that a phone gives its email keypad (its input mode), not an email input", async () => {
+    await expect(emailInput).toHaveAttribute("inputmode", "email");
+  });
+  await test.step("An address the page's rule refuses, confirmed by Enter (nothing goes, the form not filled in)", async () => {
+    // Not read invalid while the field has the focus, its message shown once the field is left, and read invalid
+    // then, the message its description. An address only an email input's own rule refuses (a quoted name) is not
+    // read invalid at all: the page's rule is the field's only one.
+    await emailInput.fill("abc");
+    await emailInput.press("Enter");
+    await expect(emailInput).not.toHaveAttribute("aria-invalid");
+    await emailInput.press("Tab");
+    await expect(emailInput).toHaveAttribute("aria-invalid", "true");
+    await expect(emailInput).toHaveAccessibleDescription("Email is invalid");
+    await emailInput.fill('"ab"@example.com');
+    await emailInput.press("Enter");
+    await emailInput.press("Tab");
+    await expect(emailInput).not.toHaveAttribute("aria-invalid");
+  });
+  await test.step("The spaces around an address are dropped, as an email input drops them", async () => {
+    await emailInput.fill(" abc@example.com ");
+    await expect(emailInput).toHaveValue("abc@example.com");
+  });
 
-  // The address is taken: the message is above the form, the page and the address stay.
-  expect(await submitSignUp(page, email.toUpperCase(), password)).toBe(409);
-  await expect(formAlert(page)).toHaveText("An account with this email already exists.");
-  await expectArrival(page, "/sign-up");
-  await expect(emailInput).toHaveValue(email.toUpperCase());
+  await test.step("The address is taken: the message is above the form, the page and the address stay", async () => {
+    expect(await submitSignUp(page, email.toUpperCase(), password)).toBe(409);
+    await expect(formAlert(page)).toHaveText("An account with this email already exists.");
+    await expectArrival(page, "/sign-up");
+    await expect(emailInput).toHaveValue(email.toUpperCase());
+  });
 
-  // A weak password: the rules show under the field, and the page sends nothing (counted at the end).
-  await fillSignUp(page, newEmail, "password");
   const upperCaseRule = page.getByText("Min 1 upper-case letter", { exact: true });
-  await expect(page.getByText("8–128 characters", { exact: true })).toBeVisible();
-  await expect(upperCaseRule).toBeVisible();
-  await page.getByRole("button", { name: "Create account", exact: true }).click();
-  await expect(formAlert(page)).toHaveText("Try setting-up a strong password to proceed");
-  // A valid password: the rules go.
-  await page.getByLabel("Set a password", { exact: true }).fill("N3wPassw0rd!");
-  await expect(upperCaseRule).toHaveCount(0);
+  await test.step("A weak password: the rules show under the field, and the page sends nothing (counted at the end)", async () => {
+    await fillSignUp(page, newEmail, "password");
+    await expect(page.getByText("8–128 characters", { exact: true })).toBeVisible();
+    await expect(upperCaseRule).toBeVisible();
+    await page.getByRole("button", { name: "Create account", exact: true }).click();
+    await expect(formAlert(page)).toHaveText("Try setting-up a strong password to proceed");
+  });
+  await test.step("A valid password: the rules go", async () => {
+    await page.getByLabel("Set a password", { exact: true }).fill("N3wPassw0rd!");
+    await expect(upperCaseRule).toHaveCount(0);
+  });
 
-  // Common passwords, which only nerve knows: the message is under the field, none above the form. The field takes the
-  // focus, already read invalid, its message its description (as recorded when it takes it).
-  const expectTooCommon = async (common: string) => {
-    const focuses = await recordFocuses(page);
-    expect(await submitSignUp(page, newEmail, common), common).toBe(422);
-    await expect(page.getByText("This password is too common")).toBeVisible();
-    await expect(formAlert(page)).toHaveCount(0);
-    await expect(emailInput).toHaveValue(newEmail);
-    await expect(page.locator("#password")).toBeFocused();
-    expect((await focuses()).at(-1)).toMatchObject({
-      id: "password",
-      invalid: "true",
-      description: expect.stringMatching(/^This password is too common/),
-    });
-  };
-  await expectTooCommon("Password1!");
-  await expectTooCommon("Password1!~");
+  await test.step("Common passwords, which only nerve knows: the message is under the field, none above the form", async () => {
+    // The field takes the focus, already read invalid, its message its description (as recorded when it takes it).
+    const expectTooCommon = async (common: string) => {
+      const focuses = await recordFocuses(page);
+      expect(await submitSignUp(page, newEmail, common), common).toBe(422);
+      await expect(page.getByText("This password is too common")).toBeVisible();
+      await expect(formAlert(page)).toHaveCount(0);
+      await expect(emailInput).toHaveValue(newEmail);
+      await expect(page.locator("#password")).toBeFocused();
+      expect((await focuses()).at(-1)).toMatchObject({
+        id: "password",
+        invalid: "true",
+        description: expect.stringMatching(/^This password is too common/),
+      });
+    };
+    await expectTooCommon("Password1!");
+    await expectTooCommon("Password1!~");
+  });
 
-  // With sign-up off the header has no sign-up link, which it has with sign-up on; and nerve refuses
-  // every address alike, a taken one too.
-  const signUpLink = page.getByRole("link", { name: "Sign up", exact: true });
-  await showSignIn(page, nerve.baseURL);
-  await expect(signUpLink).toBeVisible();
-  const closed = await nerveWith({ NERVE_AUTH__SIGNUP_ENABLED: "false" });
-  await showSignIn(page, closed.baseURL);
-  await expect(signUpLink).toHaveCount(0);
-  await page.goto(`${closed.baseURL}/sign-up`);
-  const expectClosed = async (address: string) => {
-    expect(await submitSignUp(page, address, password), address).toBe(403);
-    await expect(formAlert(page)).toHaveText("Sign-up is closed.");
-  };
-  await expectClosed(newEmail);
-  await expectClosed(email);
+  await test.step("With sign-up off the header has no sign-up link, which it has with sign-up on", async () => {
+    // And nerve refuses every address alike, a taken one too.
+    const signUpLink = page.getByRole("link", { name: "Sign up", exact: true });
+    await showSignIn(page, nerve.baseURL);
+    await expect(signUpLink).toBeVisible();
+    const closed = await nerveWith({ NERVE_AUTH__SIGNUP_ENABLED: "false" });
+    await showSignIn(page, closed.baseURL);
+    await expect(signUpLink).toHaveCount(0);
+    await page.goto(`${closed.baseURL}/sign-up`);
+    const expectClosed = async (address: string) => {
+      expect(await submitSignUp(page, address, password), address).toBe(403);
+      await expect(formAlert(page)).toHaveText("Sign-up is closed.");
+    };
+    await expectClosed(newEmail);
+    await expectClosed(email);
+  });
 
-  // One registration went to nerve per submission above but the weak password's: the taken address, the
-  // two common passwords, the two addresses on the closed nerve. The CSP blocked nothing on either nerve.
-  expect(watch.apiRequests.filter((request) => request === "POST /api/v0/auth/register")).toHaveLength(5);
-  expect(watch.cspViolations).toEqual([]);
-  await expectNothingAdded(db, before);
+  await test.step("One registration went to nerve per submission above but the weak password's", async () => {
+    // The taken address, the two common passwords, the two addresses on the closed nerve. The CSP blocked nothing
+    // on either nerve.
+    expect(watch.apiRequests.filter((request) => request === "POST /api/v0/auth/register")).toHaveLength(5);
+    expect(watch.cspViolations).toEqual([]);
+    await expectNothingAdded(db, before);
+  });
 });
 
 /**

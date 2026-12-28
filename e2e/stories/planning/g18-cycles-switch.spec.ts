@@ -17,7 +17,10 @@ import { expect, test } from "../../fixtures/test";
 // refused, the reads answer as before, and what was written is all there again. The admin calls with a personal
 // access token, the member with the token of his sign-in.
 
-test("G18 (API): with Web's cycles off, every write of its member and its admin on them is refused and changes nothing, while its list, its archived catalog and each cycle are read as before; turned on again, its cycles are all there and the member renames Draft; Web archived, the writes are refused again and the reads still answer", async ({
+// With Web's cycles off, every write of its member and its admin on them is refused and changes nothing, while its
+// list, its archived catalog and each cycle are read as before; turned on again, its cycles are all there and the
+// member renames Draft; Web archived, the writes are refused again and the reads still answer.
+test("G18 (API): with Web's cycles off, its writes are refused and its reads answer as before", async ({
   api,
   db,
 }, testInfo) => {

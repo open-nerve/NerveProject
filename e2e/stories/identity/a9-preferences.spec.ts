@@ -20,97 +20,107 @@ test("A9 (page): the preferences page changes the theme, the language and the fi
   const watch = await watchPage(page);
   await page.goto("/settings/profile/preferences");
 
-  // In English, the theme's list opens beside its button. Dark: the page reloads itself to apply it.
-  const theme = page.getByRole("button", { name: "System Preference" });
-  await theme.click();
-  await expectListBesideButton(page, theme);
-  const reloaded = page.waitForEvent("load", { timeout: 10_000 });
-  const themed = await answerTo(page, "PATCH", "/api/v0/me/profile", () =>
-    page.getByRole("option", { name: "Dark", exact: true }).click()
-  );
-  expect(themed.status()).toBe(200);
-  await reloaded;
-  await expect(page.getByRole("button", { name: "Sunday" })).toBeVisible();
+  await test.step("In English, the theme's list opens beside its button", async () => {
+    // Dark: the page reloads itself to apply it.
+    const theme = page.getByRole("button", { name: "System Preference" });
+    await theme.click();
+    await expectListBesideButton(page, theme);
+    const reloaded = page.waitForEvent("load", { timeout: 10_000 });
+    const themed = await answerTo(page, "PATCH", "/api/v0/me/profile", () =>
+      page.getByRole("option", { name: "Dark", exact: true }).click()
+    );
+    expect(themed.status()).toBe(200);
+    await reloaded;
+    await expect(page.getByRole("button", { name: "Sunday" })).toBeVisible();
+  });
 
-  // The language: the page is in Chinese at once, the first day of the week too.
-  const language = page.getByRole("button", { name: "English" });
-  await language.click();
-  await expectListBesideButton(page, language);
-  const spoken = await answerTo(page, "PATCH", "/api/v0/me/profile", () =>
-    page.getByRole("option", { name: "简体中文" }).click()
-  );
-  expect(spoken.status()).toBe(200);
-  await expect(page.getByText("语言和时间")).toBeVisible();
-  await expect(page.getByText("一周的第一天", { exact: true })).toBeVisible();
+  await test.step("The language: the page is in Chinese at once, the first day of the week too", async () => {
+    const language = page.getByRole("button", { name: "English" });
+    await language.click();
+    await expectListBesideButton(page, language);
+    const spoken = await answerTo(page, "PATCH", "/api/v0/me/profile", () =>
+      page.getByRole("option", { name: "简体中文" }).click()
+    );
+    expect(spoken.status()).toBe(200);
+    await expect(page.getByText("语言和时间")).toBeVisible();
+    await expect(page.getByText("一周的第一天", { exact: true })).toBeVisible();
+  });
 
-  // In Chinese, the theme's list opens beside its button too; Escape closes it, and the next click opens it again.
-  const themeZh = page.getByRole("button", { name: "深色" });
-  await themeZh.click();
-  await expectListBesideButton(page, themeZh);
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("listbox")).toHaveCount(0);
-  await themeZh.click();
-  await expectListBesideButton(page, themeZh);
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("listbox")).toHaveCount(0);
+  await test.step("In Chinese, the theme's list opens beside its button too", async () => {
+    // Escape closes it, and the next click opens it again.
+    const themeZh = page.getByRole("button", { name: "深色" });
+    await themeZh.click();
+    await expectListBesideButton(page, themeZh);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("listbox")).toHaveCount(0);
+    await themeZh.click();
+    await expectListBesideButton(page, themeZh);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("listbox")).toHaveCount(0);
+  });
 
-  // The time zone's list speaks Chinese: its search, and what it says when nothing matches.
-  const timezone = page.getByRole("button", { name: "UTC" });
-  await timezone.click();
-  await expectListBesideButton(page, timezone);
-  await page.getByPlaceholder("搜索").fill("no such place");
-  await expect(page.getByText("未找到匹配项")).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("listbox")).toHaveCount(0);
+  await test.step("The time zone's list speaks Chinese: its search, and what it says when nothing matches", async () => {
+    const timezone = page.getByRole("button", { name: "UTC" });
+    await timezone.click();
+    await expectListBesideButton(page, timezone);
+    await page.getByPlaceholder("搜索").fill("no such place");
+    await expect(page.getByText("未找到匹配项")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("listbox")).toHaveCount(0);
+  });
 
-  // The first day of the week, from the keyboard: Tab reaches its button from the language's; an arrow opens its list
-  // beside it (Enter does not: it submits an enclosing form, as a native select's does), the arrows move, Enter picks
-  // and closes it.
-  const week = page.getByRole("button", { name: "星期日" });
-  await page.getByRole("button", { name: "简体中文" }).focus();
-  await page.keyboard.press("Tab");
-  await expect(week).toBeFocused();
-  await page.keyboard.press("ArrowDown");
-  await expectListBesideButton(page, week);
-  await expect(page.getByRole("option", { name: "星期日" })).toBeVisible();
-  await page.keyboard.press("ArrowDown");
-  const started = await answerTo(page, "PATCH", "/api/v0/me/profile", () => page.keyboard.press("Enter"));
-  expect(started.status()).toBe(200);
-  await expect(page.getByRole("listbox")).toHaveCount(0);
-  // Space opens it again; Escape closes it, and the focus is back on its button.
+  await test.step("The first day of the week, from the keyboard: Tab reaches its button from the language's", async () => {
+    // An arrow opens its list beside it (Enter does not: it submits an enclosing form, as a native select's does),
+    // the arrows move, Enter picks and closes it.
+    const week = page.getByRole("button", { name: "星期日" });
+    await page.getByRole("button", { name: "简体中文" }).focus();
+    await page.keyboard.press("Tab");
+    await expect(week).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expectListBesideButton(page, week);
+    await expect(page.getByRole("option", { name: "星期日" })).toBeVisible();
+    await page.keyboard.press("ArrowDown");
+    const started = await answerTo(page, "PATCH", "/api/v0/me/profile", () => page.keyboard.press("Enter"));
+    expect(started.status()).toBe(200);
+    await expect(page.getByRole("listbox")).toHaveCount(0);
+  });
   const weekMonday = page.getByRole("button", { name: "星期一" });
-  await expect(weekMonday).toBeFocused();
-  await page.keyboard.press("Space");
-  await expectListBesideButton(page, weekMonday);
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("listbox")).toHaveCount(0);
-  await expect(weekMonday).toBeFocused();
-  // A click on the day already picked closes the list: it sends that day again.
-  await weekMonday.click();
-  await expectListBesideButton(page, weekMonday);
-  const picked = page.getByRole("option", { selected: true });
-  await expect(picked).toHaveText("星期一");
-  const repicked = await answerTo(page, "PATCH", "/api/v0/me/profile", () => picked.click());
-  expect(repicked.status()).toBe(200);
-  expect(await repicked.json()).toMatchObject({ start_of_the_week: 1 });
-  await expect(page.getByRole("listbox")).toHaveCount(0);
-
-  await expectPreferences(db, email, { theme: "dark", language: "zh-CN", start_of_the_week: 1 });
-  // One change for each pick, the day picked again included; the time zone's search sent none.
-  expect(watch.apiRequests.filter((request) => request.startsWith("PATCH "))).toEqual(
-    Array(4).fill("PATCH /api/v0/me/profile")
-  );
-  // After a reload, the page shows them all, in Chinese.
-  await page.reload();
-  await expect(page.getByRole("button", { name: "深色" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "简体中文" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "星期一" })).toBeVisible();
-
-  expect(watch.apiFailures).toEqual([]);
-  expect(watch.oldApiRequests).toEqual([]);
-  expect(watch.pageErrors).toEqual([]);
-  // Three loads: the first, the theme's own reload, and the last.
-  await expectQuietConsole(page, watch);
+  await test.step("Space opens it again; Escape closes it, and the focus is back on its button", async () => {
+    await expect(weekMonday).toBeFocused();
+    await page.keyboard.press("Space");
+    await expectListBesideButton(page, weekMonday);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("listbox")).toHaveCount(0);
+    await expect(weekMonday).toBeFocused();
+  });
+  await test.step("A click on the day already picked closes the list: it sends that day again", async () => {
+    await weekMonday.click();
+    await expectListBesideButton(page, weekMonday);
+    const picked = page.getByRole("option", { selected: true });
+    await expect(picked).toHaveText("星期一");
+    const repicked = await answerTo(page, "PATCH", "/api/v0/me/profile", () => picked.click());
+    expect(repicked.status()).toBe(200);
+    expect(await repicked.json()).toMatchObject({ start_of_the_week: 1 });
+    await expect(page.getByRole("listbox")).toHaveCount(0);
+    await expectPreferences(db, email, { theme: "dark", language: "zh-CN", start_of_the_week: 1 });
+  });
+  await test.step("One change for each pick, the day picked again included; the time zone's search sent none", async () => {
+    expect(watch.apiRequests.filter((request) => request.startsWith("PATCH "))).toEqual(
+      Array(4).fill("PATCH /api/v0/me/profile")
+    );
+  });
+  await test.step("After a reload, the page shows them all, in Chinese", async () => {
+    await page.reload();
+    await expect(page.getByRole("button", { name: "深色" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "简体中文" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "星期一" })).toBeVisible();
+    expect(watch.apiFailures).toEqual([]);
+    expect(watch.oldApiRequests).toEqual([]);
+    expect(watch.pageErrors).toEqual([]);
+  });
+  await test.step("Three loads: the first, the theme's own reload, and the last", async () => {
+    await expectQuietConsole(page, watch);
+  });
 });
 
 /** Whether request is a change of the profile. */
@@ -130,65 +140,72 @@ test("A9 (page): two changes of the language in a row reach nerve one after the 
   const language = page.getByRole("button", { name: "English" });
   const html = page.locator("html");
   await expect(language).toBeVisible();
-  // The languages of the changes the page sends, in order, and in the order they go on to nerve: the first waits on
-  // its way until the test lets it go (M2 Codex review, 6).
   const sent: string[] = [];
   const passed: string[] = [];
   const firstMayGo = deferred();
-  await page.route("**/api/v0/me/profile", async (route) => {
-    if (!isProfileChange(route.request())) {
+  await test.step("The languages of the changes the page sends, in order, and in the order they go on to nerve", async () => {
+    // The first waits on its way until the test lets it go (M2 Codex review, 6).
+    await page.route("**/api/v0/me/profile", async (route) => {
+      if (!isProfileChange(route.request())) {
+        await route.fallback();
+        return;
+      }
+      const { language: lng } = route.request().postDataJSON() as { language: string };
+      sent.push(lng);
+      if (sent.length === 1) await firstMayGo.promise;
+      passed.push(lng);
       await route.fallback();
-      return;
-    }
-    const { language: lng } = route.request().postDataJSON() as { language: string };
-    sent.push(lng);
-    if (sent.length === 1) await firstMayGo.promise;
-    passed.push(lng);
-    await route.fallback();
+    });
   });
 
-  // 简体中文: the change leaves the page and waits. Until nerve answers it, the page is in English: English again.
-  await language.click();
-  const first = page.waitForRequest(isProfileChange, { timeout: 10_000 });
-  await page.getByRole("option", { name: "简体中文" }).click();
-  await first;
-  await language.click();
-  await page.getByRole("option", { name: "English" }).click();
-  // A request the page makes after the second choice, answered: a change sent at that choice would have reached the
-  // route before it. The page holds the second change until nerve has answered the first.
-  expect(await page.evaluate(async () => (await fetch("/api/v0/instance")).status)).toBe(200);
-  expect(sent).toEqual(["zh-CN"]);
+  await test.step("简体中文: the change leaves the page and waits", async () => {
+    // Until nerve answers it, the page is in English: English again.
+    await language.click();
+    const first = page.waitForRequest(isProfileChange, { timeout: 10_000 });
+    await page.getByRole("option", { name: "简体中文" }).click();
+    await first;
+    await language.click();
+    await page.getByRole("option", { name: "English" }).click();
+  });
+  await test.step("A request the page makes after the second choice, answered", async () => {
+    // A change sent at that choice would have reached the route before it. The page holds the second change until
+    // nerve has answered the first.
+    expect(await page.evaluate(async () => (await fetch("/api/v0/instance")).status)).toBe(200);
+    expect(sent).toEqual(["zh-CN"]);
+  });
 
-  // The first goes on to nerve; once it is answered, the second goes.
-  const second = page.waitForResponse(
-    (response) =>
-      isProfileChange(response.request()) &&
-      (response.request().postDataJSON() as { language: string }).language === "en",
-    { timeout: 10_000 }
-  );
-  firstMayGo.resolve();
-  expect((await second).status()).toBe(200);
-  expect(passed).toEqual(["zh-CN", "en"]);
+  await test.step("The first goes on to nerve; once it is answered, the second goes", async () => {
+    const second = page.waitForResponse(
+      (response) =>
+        isProfileChange(response.request()) &&
+        (response.request().postDataJSON() as { language: string }).language === "en",
+      { timeout: 10_000 }
+    );
+    firstMayGo.resolve();
+    expect((await second).status()).toBe(200);
+    expect(passed).toEqual(["zh-CN", "en"]);
+  });
 
-  // The page, nerve and a reload agree on the last choice: English.
-  await expect(page.getByText("Language & Time")).toBeVisible();
-  await expect(html).toHaveAttribute("lang", "en");
-  await expectPreferences(db, email, { theme: "system", language: "en", start_of_the_week: 0 });
-  const read = await api.GET("/api/v0/me/profile", { headers: bearer(tokens.access_token) });
-  expect(read.data?.language).toBe("en");
-  await page.reload();
-  await expect(page.getByText("Language & Time")).toBeVisible();
-  await expect(language).toBeVisible();
-  await expect(html).toHaveAttribute("lang", "en");
-
-  expect(watch.apiRequests.filter((request) => request.startsWith("PATCH "))).toEqual(
-    Array(2).fill("PATCH /api/v0/me/profile")
-  );
-  expect(watch.apiFailures).toEqual([]);
-  expect(watch.oldApiRequests).toEqual([]);
-  expect(watch.pageErrors).toEqual([]);
-  // Two loads: the first and the reload.
-  await expectQuietConsole(page, watch);
+  await test.step("The page, nerve and a reload agree on the last choice: English", async () => {
+    await expect(page.getByText("Language & Time")).toBeVisible();
+    await expect(html).toHaveAttribute("lang", "en");
+    await expectPreferences(db, email, { theme: "system", language: "en", start_of_the_week: 0 });
+    const read = await api.GET("/api/v0/me/profile", { headers: bearer(tokens.access_token) });
+    expect(read.data?.language).toBe("en");
+    await page.reload();
+    await expect(page.getByText("Language & Time")).toBeVisible();
+    await expect(language).toBeVisible();
+    await expect(html).toHaveAttribute("lang", "en");
+    expect(watch.apiRequests.filter((request) => request.startsWith("PATCH "))).toEqual(
+      Array(2).fill("PATCH /api/v0/me/profile")
+    );
+    expect(watch.apiFailures).toEqual([]);
+    expect(watch.oldApiRequests).toEqual([]);
+    expect(watch.pageErrors).toEqual([]);
+  });
+  await test.step("Two loads: the first and the reload", async () => {
+    await expectQuietConsole(page, watch);
+  });
 });
 
 /** nerve's answer when it cannot make a change, as a problem of status and code: the page says why by the code. */
@@ -272,64 +289,75 @@ test("A9 (page): a theme change nerve answers after the tab followed another acc
   const y = emailFor(testInfo, "y");
   const tabA = await signedInPage(await registerOnboarded(api, x));
   const watch = await watchPage(tabA);
-  // Y's theme is one X does not pick: the page shows it once the tab follows Y.
-  const { response } = await api.PATCH("/api/v0/me/profile", {
-    body: { theme: "light-contrast" },
-    headers: bearer((await registerOnboarded(api, y)).access_token),
-  });
-  expect(response.status).toBe(200);
-  await tabA.goto("/settings/profile/preferences");
   const html = tabA.locator("html");
   const theme = tabA.getByRole("button", { name: "System Preference", exact: true });
-  await expect(theme).toBeVisible();
-  await expect(html).toHaveAttribute("data-theme", "light");
-
-  // X picks Dark; nerve makes the change, and its answer waits.
-  const release = await holdAnswer(tabA, "PATCH", "/api/v0/me/profile");
-  await theme.click();
-  const sent = tabA.waitForRequest(
-    (request) => request.method() === "PATCH" && new URL(request.url()).pathname === "/api/v0/me/profile",
-    { timeout: 10_000 }
-  );
-  await tabA.getByRole("option", { name: "Dark", exact: true }).click();
-  await sent;
-  // Tab B keeps a sign-in of Y as the token manager does; tab A follows, and shows Y's theme.
-  await anotherTabSignsIn(context, api, y);
-  await expect(tabA.getByRole("button", { name: "Light high contrast", exact: true })).toBeVisible();
-  await expect(html).toHaveAttribute("data-theme", "light-contrast");
-
-  // nerve's answer to X's change reaches tab A. A reload would start a navigation of tab A at once: the change's
-  // continuation runs as its answer settles it, which is also what shows the success toast; the window of 2 s after
-  // the release, most of it after the toast, is two orders of magnitude longer than the moment the browser takes to
-  // start one. The document of before the release must still be there too.
-  await tabA.evaluate(() => {
-    (window as unknown as { beforeRelease?: true }).beforeRelease = true;
+  await test.step("Y's theme is one X does not pick: the page shows it once the tab follows Y", async () => {
+    const { response } = await api.PATCH("/api/v0/me/profile", {
+      body: { theme: "light-contrast" },
+      headers: bearer((await registerOnboarded(api, y)).access_token),
+    });
+    expect(response.status).toBe(200);
+    await tabA.goto("/settings/profile/preferences");
+    await expect(theme).toBeVisible();
+    await expect(html).toHaveAttribute("data-theme", "light");
   });
-  const reloaded = tabA
-    .waitForEvent("request", { predicate: (request) => request.isNavigationRequest(), timeout: 2_000 })
-    .then(
-      () => true,
-      () => false
-    );
-  const answered = await answerTo(tabA, "PATCH", "/api/v0/me/profile", release);
-  expect(answered.status()).toBe(200);
-  // The change succeeded, as X's, and says so; the page does not reload for it, so the toast does not say it will
-  // (counted at once: the toast's title and message show together, and a retrying check would pass once it goes).
-  await expect(tabA.getByText("Theme updated", { exact: true })).toBeVisible();
-  expect(await tabA.getByText("Reloading to apply changes...").count()).toBe(0);
-  expect(await reloaded).toBe(false);
-  expect(await tabA.evaluate(() => (window as unknown as { beforeRelease?: true }).beforeRelease)).toBe(true);
-  await expect(html).toHaveAttribute("data-theme", "light-contrast");
-  await expect(tabA.getByRole("button", { name: "Light high contrast", exact: true })).toBeVisible();
 
-  // nerve holds X's change; Y's theme is as it was.
-  await expectPreferences(db, x, { theme: "dark", language: "en", start_of_the_week: 0 });
-  await expectPreferences(db, y, { theme: "light-contrast", language: "en", start_of_the_week: 0 });
-  expect(watch.apiFailures).toEqual([]);
-  expect(watch.oldApiRequests).toEqual([]);
-  expect(watch.pageErrors).toEqual([]);
-  // One load of tab A.
-  await expectQuietConsole(tabA, watch);
+  const release = await test.step("X picks Dark; nerve makes the change, and its answer waits", async () => {
+    const release = await holdAnswer(tabA, "PATCH", "/api/v0/me/profile");
+    await theme.click();
+    const sent = tabA.waitForRequest(
+      (request) => request.method() === "PATCH" && new URL(request.url()).pathname === "/api/v0/me/profile",
+      { timeout: 10_000 }
+    );
+    await tabA.getByRole("option", { name: "Dark", exact: true }).click();
+    await sent;
+    return release;
+  });
+  await test.step("Tab B keeps a sign-in of Y as the token manager does; tab A follows, and shows Y's theme", async () => {
+    await anotherTabSignsIn(context, api, y);
+    await expect(tabA.getByRole("button", { name: "Light high contrast", exact: true })).toBeVisible();
+    await expect(html).toHaveAttribute("data-theme", "light-contrast");
+  });
+
+  const reloaded = await test.step("nerve's answer to X's change reaches tab A", async () => {
+    // A reload would start a navigation of tab A at once: the change's continuation runs as its answer settles it,
+    // which is also what shows the success toast; the window of 2 s after the release, most of it after the toast,
+    // is two orders of magnitude longer than the moment the browser takes to start one. The document of before the
+    // release must still be there too.
+    await tabA.evaluate(() => {
+      (window as unknown as { beforeRelease?: true }).beforeRelease = true;
+    });
+    const reloaded = tabA
+      .waitForEvent("request", { predicate: (request) => request.isNavigationRequest(), timeout: 2_000 })
+      .then(
+        () => true,
+        () => false
+      );
+    const answered = await answerTo(tabA, "PATCH", "/api/v0/me/profile", release);
+    expect(answered.status()).toBe(200);
+    return reloaded;
+  });
+  await test.step("The change succeeded, as X's, and says so", async () => {
+    // The page does not reload for it, so the toast does not say it will (counted at once: the toast's title and
+    // message show together, and a retrying check would pass once it goes).
+    await expect(tabA.getByText("Theme updated", { exact: true })).toBeVisible();
+    expect(await tabA.getByText("Reloading to apply changes...").count()).toBe(0);
+    expect(await reloaded).toBe(false);
+    expect(await tabA.evaluate(() => (window as unknown as { beforeRelease?: true }).beforeRelease)).toBe(true);
+    await expect(html).toHaveAttribute("data-theme", "light-contrast");
+    await expect(tabA.getByRole("button", { name: "Light high contrast", exact: true })).toBeVisible();
+  });
+
+  await test.step("nerve holds X's change; Y's theme is as it was", async () => {
+    await expectPreferences(db, x, { theme: "dark", language: "en", start_of_the_week: 0 });
+    await expectPreferences(db, y, { theme: "light-contrast", language: "en", start_of_the_week: 0 });
+    expect(watch.apiFailures).toEqual([]);
+    expect(watch.oldApiRequests).toEqual([]);
+    expect(watch.pageErrors).toEqual([]);
+  });
+  await test.step("One load of tab A", async () => {
+    await expectQuietConsole(tabA, watch);
+  });
 });
 
 test("A9 (API): a personal access token changes the theme, the language and the first day of the week", async ({

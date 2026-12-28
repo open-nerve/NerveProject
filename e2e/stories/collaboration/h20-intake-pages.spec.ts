@@ -125,7 +125,11 @@ async function landsOn(page: Page, name: string, target: ReturnType<typeof intak
   await expect(modalDialog(page)).toHaveCount(0);
 }
 
-test("H20 (page): alice marks three work items duplicates of Fix the login, by the picker opened from the header's menu by the keyboard, by the pointer, and from the narrow header's menu: each time it is named, holds the focus and makes the page behind it inert, cancelled the focus back on the menu's button; chosen, nerve's answer held, nothing closes it; once nerve answers, the header says Duplicate and the focus is on the detail, the selection kept", async ({
+// Alice marks three work items duplicates of Fix the login, by the picker opened from the header's menu by the
+// keyboard, by the pointer, and from the narrow header's menu: each time it is named, holds the focus and makes the
+// page behind it inert, cancelled the focus back on the menu's button; chosen, nerve's answer held, nothing closes it;
+// once nerve answers, the header says Duplicate and the focus is on the detail, the selection kept.
+test("H20 (page): alice marks work items duplicates by the keyboard, by the pointer and on a narrow screen", async ({
   api,
   browserName,
   signedInPage,
@@ -180,7 +184,11 @@ test("H20 (page): alice marks three work items duplicates of Fix the login, by t
   await expectQuietConsole(page, watch);
 });
 
-test("H20 (page): alice snoozes three work items from the header's menu, by the keyboard, by the pointer, and from the narrow header's menu: the modal named, holding the focus, the page behind it inert, cancelled back on the menu's button; sent, nerve's answer held, nothing closes it and its Cancel is out of use; once nerve answers, the selection moves to the next row and the focus with it, or, the list hidden on a narrow screen, to the detail", async ({
+// Alice snoozes three work items from the header's menu, by the keyboard, by the pointer, and from the narrow header's
+// menu: the modal named, holding the focus, the page behind it inert, cancelled back on the menu's button; sent,
+// nerve's answer held, nothing closes it and its Cancel is out of use; once nerve answers, the selection moves to the
+// next row and the focus with it, or, the list hidden on a narrow screen, to the detail.
+test("H20 (page): alice snoozes work items from the header's menu by the keyboard, by the pointer and on a narrow screen", async ({
   api,
   browserName,
   signedInPage,
@@ -249,7 +257,11 @@ test("H20 (page): alice snoozes three work items from the header's menu, by the 
   await expectQuietConsole(page, watch);
 });
 
-test("H20 (page): alice snoozes anew three snoozed work items, shown by the snoozed filter, from the header's menu by the keyboard, by the pointer, and from the narrow header's menu: cancelled, back on the menu's button; sent till the day each holds, nerve's answer held, nothing closes the modal; once nerve answers, the next row has the selection and the focus, or, the list hidden on a narrow screen, the detail", async ({
+// Alice snoozes anew three snoozed work items, shown by the snoozed filter, from the header's menu by the keyboard, by
+// the pointer, and from the narrow header's menu: cancelled, back on the menu's button; sent till the day each holds,
+// nerve's answer held, nothing closes the modal; once nerve answers, the next row has the selection and the focus, or,
+// the list hidden on a narrow screen, the detail.
+test("H20 (page): alice snoozes anew snoozed work items, by the keyboard, by the pointer and on a narrow screen", async ({
   api,
   signedInPage,
 }, testInfo) => {
@@ -306,7 +318,10 @@ test("H20 (page): alice snoozes anew three snoozed work items, shown by the snoo
   await expectQuietConsole(page, watch);
 });
 
-test("H20 (page): on a narrow screen, the list over the detail until a row's press hides it and its toggle shows it again, alice declines, accepts and deletes from the narrow header's menu: the focus lands on the detail the page then selects, which the screen shows, never on a row or a list it hides; the last one deleted, on the list's toggle", async ({
+// On a narrow screen, the list over the detail until a row's press hides it and its toggle shows it again, alice
+// declines, accepts and deletes from the narrow header's menu: the focus lands on the detail the page then selects,
+// which the screen shows, never on a row or a list it hides; the last one deleted, on the list's toggle.
+test("H20 (page): on a narrow screen, alice declines, accepts and deletes from the header's menu", async ({
   api,
   browserName,
   signedInPage,

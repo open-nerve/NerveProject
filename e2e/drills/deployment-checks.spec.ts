@@ -43,9 +43,10 @@ const readyz = (baseURL: string) =>
     () => 0 // no answer
   );
 
-test("deployment checks (drill): on compose's PostgreSQL with README's two roles, nerve serves as the runtime role, River's periodic jobs come back after the database was down past River's lease, labels fold and search finds Chinese and English words in compose's locale, and River starts once the database nerve started without comes up", async ({
-  drill,
-}) => {
+// On compose's PostgreSQL with README's two roles, nerve serves as the runtime role, River's periodic jobs come back
+// after the database was down past River's lease, labels fold and search finds Chinese and English words in compose's
+// locale, and River starts once the database nerve started without comes up.
+test("deployment checks (drill): nerve on compose's PostgreSQL with README's two roles", async ({ drill }) => {
   const server = await drill.install("checks");
   const { db, postgres } = server;
   const completed = async () =>

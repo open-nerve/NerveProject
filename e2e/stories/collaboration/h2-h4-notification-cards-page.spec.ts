@@ -163,7 +163,7 @@ async function alicesWrites(
   return { fix, parent, docs, tests, deploy };
 }
 
-test("H2–H4 (page): bob's notifications page lists a card for each of Alice's changes of Fix, by her name and her picture's letter, in words of the change and its values, with Fix's reference and name as they were, and none of its description, cycle and module; the mentions in the mentions tab alone; another end named only where he sees it; none of a deleted work item; an intake item's card embeds its intake detail, without triage; once he has left Web, the card he opens is not found, said once, gone, the preview back to nothing selected, and the refresh lists none of Web's", async ({
+test("H2–H4 (page): bob's cards say each of Alice's changes of a work item, her mentions and her comments", async ({
   api,
   browserName,
   db,
@@ -171,159 +171,182 @@ test("H2–H4 (page): bob's notifications page lists a card for each of Alice's 
 }, testInfo) => {
   const w = await notificationWorld(api, testInfo);
   const { alice, bob, slug, web } = w;
-  // API, a project of alice's of which bob is a member too, and its Rate limit, his: the cards of another project.
-  const apiProject = await createProject(api, alice.token, slug, { name: "API", identifier: "API" });
-  await addProjectMembers(api, alice.token, apiProject.id, [{ member_id: bob.id, role: 15 }]);
-  const rate = await createIssue(api, alice.token, apiProject.id, { name: "Rate limit", assignee_ids: [bob.id] });
-  const sent = async (count: number) => {
-    await notificationsSent(api, bob.token, slug, count);
-  };
-  const { fix, parent, docs, tests, deploy } = await alicesWrites(api, w, sent);
-  // Crash on save, submitted to Web's intake by alice for bob.
-  expect((await changeProject(api, alice.token, web.id, { intake_view: true })).status).toBe(200);
-  const crash = await submitIntakeIssue(api, alice.token, web.id, { name: "Crash on save", assignee_ids: [bob.id] });
-  const [all] = await Promise.all([
-    notificationsSent(api, bob.token, slug, 37),
-    notificationsSent(api, bob.token, slug, 2, { tab: "mentions" }),
-  ]);
-
-  // The page opened anew asks for the app's, the workspace's and the all tab's first page alone; the tabs say their
-  // unread.
-  const page = await signedInPage(bob.tokens);
-  const watch = await watchPage(page);
-  const requests = recordApi(page);
-  await page.goto(notificationsPath(slug));
-  const [fixed, login] = [ref(fix, "Fix"), ref(fix, "Fix the login")];
-  const fixCards = [
-    alices("removed an attachment", login),
-    alices("added an attachment", login),
-    alices("removed the link https://example.test/guide-v2", login),
-    alices("changed a link to https://example.test/guide-v2", login),
-    alices("added the link https://example.test/guide", login),
-    alices("deleted a comment", login),
-    alices("edited a comment", login, "Looks good now"),
-    alices("commented", login, "Looks good"),
-    alices("restored the work item", login),
-    alices("archived the work item", login),
-    alices("set the state to Done", login),
-    alices(`marked the work item as no longer related to ${ref(parent, "Parent")}`, login),
-    alices("marked the work item as no longer related to another work item", login),
-    alices(`marked the work item as blocked by ${ref(deploy, "Deploy")}`, login),
-    alices(`marked the work item as blocking ${ref(tests, "Tests")}`, login),
-    alices(`marked the work item as a duplicate of ${ref(docs, "Docs")}`, login),
-    alices("marked the work item as related to another work item", login),
-    alices(`marked the work item as related to ${ref(parent, "Parent")}`, login),
-    alices(`made the work item no longer a child of ${ref(parent, "Parent")}`, login),
-    alices(`set the parent to ${ref(parent, "Parent")}`, login),
-    alices("unassigned Walt", login),
-    alices("assigned Walt", login),
-    alices("removed the label Bug", login),
-    alices("added the label Bug", login),
-    alices("removed the due date", login),
-    alices("removed the start date", login),
-    alices("set the due date to Oct 20, 2026", login),
-    alices("set the start date to Oct 17, 2026", login),
-    alices("set the state to Todo", login),
-    alices("set the priority to High", login),
-    alices("renamed the work item to Fix the login", login),
-    alices("assigned Bob", fixed),
-    alices("created the work item", fixed),
-  ];
-  const crashCards = [
-    alices("assigned Bob", ref(crash, "Crash on save")),
-    alices("created the work item", ref(crash, "Crash on save")),
-  ];
-  const rateCards = [
-    alices("assigned Bob", ref(rate, "Rate limit", "API")),
-    alices("created the work item", ref(rate, "Rate limit", "API")),
-  ];
-  await expect.poll(() => shownCards(page)).toEqual([...crashCards, ...fixCards, ...rateCards]);
-  // The cards are there before the answer of the slowest read, the workspace's projects.
-  await readsSettled(requests);
-  expect(requests()).toEqual({
-    pending: 0,
-    requests: [
-      ...APP,
-      ...WORKSPACE.map((request) => valued(request, { [slug]: "{slug}" })),
-      `GET /api/v0/workspaces/${slug}/notifications?tab=all&archived=false&snoozed=false&limit=100`,
-    ].toSorted(),
+  const { rate, fix, parent, docs, tests, deploy } =
+    await test.step("API, a project of alice's of which bob is a member too, and its Rate limit, his", async () => {
+      // The cards of another project.
+      const apiProject = await createProject(api, alice.token, slug, { name: "API", identifier: "API" });
+      await addProjectMembers(api, alice.token, apiProject.id, [{ member_id: bob.id, role: 15 }]);
+      const rate = await createIssue(api, alice.token, apiProject.id, { name: "Rate limit", assignee_ids: [bob.id] });
+      const sent = async (count: number) => {
+        await notificationsSent(api, bob.token, slug, count);
+      };
+      const { fix, parent, docs, tests, deploy } = await alicesWrites(api, w, sent);
+      return { rate, fix, parent, docs, tests, deploy };
+    });
+  const { crash, all } = await test.step("Crash on save, submitted to Web's intake by alice for bob", async () => {
+    expect((await changeProject(api, alice.token, web.id, { intake_view: true })).status).toBe(200);
+    const crash = await submitIntakeIssue(api, alice.token, web.id, { name: "Crash on save", assignee_ids: [bob.id] });
+    const [all] = await Promise.all([
+      notificationsSent(api, bob.token, slug, 37),
+      notificationsSent(api, bob.token, slug, 2, { tab: "mentions" }),
+    ]);
+    return { crash, all };
   });
-  const tabs = page.getByRole("tab");
-  await expect(tabs.nth(0)).toHaveAccessibleName("All, 37 unread");
-  await expect(tabs.nth(1)).toHaveAccessibleName("Mentions, 2 unread");
-  // The excerpt is the comment's plain text: none of its markup.
-  await expect(cardSaying(page, "Alice commented").locator("strong, em")).toHaveCount(0);
 
-  // The mentions tab: alice's two mentions of bob, his alone, the comment's with its plain text.
-  await page.getByRole("tab", { name: "Mentions, 2 unread", exact: true }).click();
-  await expect
-    .poll(() => shownCards(page))
-    .toEqual([alices("mentioned you in a comment", login, "Hello"), alices("mentioned you in the description", login)]);
+  const { page, watch, requests, login, rateCards } =
+    await test.step("The page opened anew asks for the app's, the workspace's and the all tab's first page alone", async () => {
+      // The tabs say their unread.
+      const page = await signedInPage(bob.tokens);
+      const watch = await watchPage(page);
+      const requests = recordApi(page);
+      await page.goto(notificationsPath(slug));
+      const [fixed, login] = [ref(fix, "Fix"), ref(fix, "Fix the login")];
+      const fixCards = [
+        alices("removed an attachment", login),
+        alices("added an attachment", login),
+        alices("removed the link https://example.test/guide-v2", login),
+        alices("changed a link to https://example.test/guide-v2", login),
+        alices("added the link https://example.test/guide", login),
+        alices("deleted a comment", login),
+        alices("edited a comment", login, "Looks good now"),
+        alices("commented", login, "Looks good"),
+        alices("restored the work item", login),
+        alices("archived the work item", login),
+        alices("set the state to Done", login),
+        alices(`marked the work item as no longer related to ${ref(parent, "Parent")}`, login),
+        alices("marked the work item as no longer related to another work item", login),
+        alices(`marked the work item as blocked by ${ref(deploy, "Deploy")}`, login),
+        alices(`marked the work item as blocking ${ref(tests, "Tests")}`, login),
+        alices(`marked the work item as a duplicate of ${ref(docs, "Docs")}`, login),
+        alices("marked the work item as related to another work item", login),
+        alices(`marked the work item as related to ${ref(parent, "Parent")}`, login),
+        alices(`made the work item no longer a child of ${ref(parent, "Parent")}`, login),
+        alices(`set the parent to ${ref(parent, "Parent")}`, login),
+        alices("unassigned Walt", login),
+        alices("assigned Walt", login),
+        alices("removed the label Bug", login),
+        alices("added the label Bug", login),
+        alices("removed the due date", login),
+        alices("removed the start date", login),
+        alices("set the due date to Oct 20, 2026", login),
+        alices("set the start date to Oct 17, 2026", login),
+        alices("set the state to Todo", login),
+        alices("set the priority to High", login),
+        alices("renamed the work item to Fix the login", login),
+        alices("assigned Bob", fixed),
+        alices("created the work item", fixed),
+      ];
+      const crashCards = [
+        alices("assigned Bob", ref(crash, "Crash on save")),
+        alices("created the work item", ref(crash, "Crash on save")),
+      ];
+      const rateCards = [
+        alices("assigned Bob", ref(rate, "Rate limit", "API")),
+        alices("created the work item", ref(rate, "Rate limit", "API")),
+      ];
+      await expect.poll(() => shownCards(page)).toEqual([...crashCards, ...fixCards, ...rateCards]);
+      return { page, watch, requests, login, rateCards };
+    });
+  await test.step("The cards are there before the answer of the slowest read, the workspace's projects", async () => {
+    await readsSettled(requests);
+    expect(requests()).toEqual({
+      pending: 0,
+      requests: [
+        ...APP,
+        ...WORKSPACE.map((request) => valued(request, { [slug]: "{slug}" })),
+        `GET /api/v0/workspaces/${slug}/notifications?tab=all&archived=false&snoozed=false&limit=100`,
+      ].toSorted(),
+    });
+    const tabs = page.getByRole("tab");
+    await expect(tabs.nth(0)).toHaveAccessibleName("All, 37 unread");
+    await expect(tabs.nth(1)).toHaveAccessibleName("Mentions, 2 unread");
+  });
+  await test.step("The excerpt is the comment's plain text: none of its markup", async () => {
+    await expect(cardSaying(page, "Alice commented").locator("strong, em")).toHaveCount(0);
+  });
 
-  // Crash on save's card, in the intake, opened: bob's notification read, its intake detail embedded in the preview,
-  // pending, with its copy and its opening and the embed's Close (the toast's close is named so too: the preview's),
-  // no plain peek; bob, a member who did not submit it, has no triage. The embed reads the work item after the
-  // preview's read (the second here), and its description's versions; bob leaves Web below once they and the rest have
-  // answered (re-95 m12).
-  await page.getByRole("tab", { name: "All, 37 unread", exact: true }).click();
-  const crashNote = all.find((n) => n.issue_id === crash.id && n.data.change.field === "assignees");
-  const crashPath = `/api/v0/issues/${crash.id}`;
-  let crashReads = 0;
-  const embedReads = [
-    page.waitForResponse(
-      (r) => r.request().method() === "GET" && new URL(r.url()).pathname === crashPath && ++crashReads === 2
-    ),
-    page.waitForResponse((r) => crashReads >= 1 && new URL(r.url()).pathname === `${crashPath}/description-versions`),
-  ];
-  await cardSaying(page, "Alice assigned Bob").filter({ hasText: "Crash on save" }).getByRole("button").first().click();
-  const preview = page.getByRole("region", { name: "Preview", exact: true });
-  await expect(preview.getByRole("button", { name: "Close", exact: true })).toBeVisible();
-  await expectHeaderOf(page, crash);
-  await expect(shownStatus(page, "Pending")).toBeVisible();
-  await expect(preview.getByRole("button", { name: "Copy work item link", exact: true })).toBeVisible();
-  await expect(preview.getByRole("link", { name: "Open work item", exact: true })).toBeVisible();
-  await expect(closePeekButton(page)).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /^(Accept|Decline)$/ })).toHaveCount(0);
-  await expect
-    .poll(() => notificationStates(db, [crashNote?.id ?? ""]))
-    .toEqual([{ read: true, archived: false, snoozed: false, by_receiver: true }]);
-  await expect
-    .poll(() => shownCards(page))
-    .toContain(alices("assigned Bob", ref(crash, "Crash on save"), undefined, false));
+  await test.step("The mentions tab: alice's two mentions of bob, his alone, the comment's with its plain text", async () => {
+    await page.getByRole("tab", { name: "Mentions, 2 unread", exact: true }).click();
+    await expect
+      .poll(() => shownCards(page))
+      .toEqual([
+        alices("mentioned you in a comment", login, "Hello"),
+        alices("mentioned you in the description", login),
+      ]);
+  });
 
-  await Promise.all(embedReads);
-  await readsSettled(requests);
-  // bob leaves Web (in another sign-in of his) and opens its card of the priority, before the page's refresh: the
-  // preview reads its work item, not found, and says so, with a retry, while nerve's answer to marking the
-  // notification read is held; then that answer, not found too, is said in a toast, once, the card leaves and the
-  // preview shows nothing selected.
-  expect(await projectMemberWrites(api, web.id).leave(bob.token)).toEqual({ status: 204 });
-  const priorityNote = all.find((n) => n.issue_id === fix.id && n.data.change.field === "priority");
-  const release = await holdAnswer(page, "PATCH", `/api/v0/notifications/${priorityNote?.id}`);
-  const refused = page.waitForResponse((r) => new URL(r.url()).pathname === `/api/v0/issues/${fix.id}`);
-  await cardSaying(page, "Alice set the priority to High").getByRole("button").first().click();
-  expect((await refused).status()).toBe(404);
-  const failure = page.getByRole("alert").filter({ hasText: "The work item does not exist, or you cannot see it." });
-  await expect(retryButton(failure)).toBeVisible();
-  await release();
-  await expect(toast(page, "The notification does not exist, or you cannot see it.")).toHaveCount(1);
-  await expect(cardSaying(page, "Alice set the priority to High")).toHaveCount(0);
-  await expectNothingSelected(page);
-  // The refresh: Rate limit's cards alone.
-  await page.getByRole("button", { name: "Refresh", exact: true }).click();
-  await expect.poll(() => shownCards(page)).toEqual(rateCards);
+  const priorityNote = await test.step("Crash on save's card, in the intake, opened", async () => {
+    // Bob's notification read, its intake detail embedded in the preview, pending, with its copy and its opening
+    // and the embed's Close (the toast's close is named so too: the preview's), no plain peek; bob, a member who
+    // did not submit it, has no triage. The embed reads the work item after the preview's read (the second here),
+    // and its description's versions; bob leaves Web below once they and the rest have answered (re-95 m12).
+    await page.getByRole("tab", { name: "All, 37 unread", exact: true }).click();
+    const crashNote = all.find((n) => n.issue_id === crash.id && n.data.change.field === "assignees");
+    const crashPath = `/api/v0/issues/${crash.id}`;
+    let crashReads = 0;
+    const embedReads = [
+      page.waitForResponse(
+        (r) => r.request().method() === "GET" && new URL(r.url()).pathname === crashPath && ++crashReads === 2
+      ),
+      page.waitForResponse((r) => crashReads >= 1 && new URL(r.url()).pathname === `${crashPath}/description-versions`),
+    ];
+    await cardSaying(page, "Alice assigned Bob")
+      .filter({ hasText: "Crash on save" })
+      .getByRole("button")
+      .first()
+      .click();
+    const preview = page.getByRole("region", { name: "Preview", exact: true });
+    await expect(preview.getByRole("button", { name: "Close", exact: true })).toBeVisible();
+    await expectHeaderOf(page, crash);
+    await expect(shownStatus(page, "Pending")).toBeVisible();
+    await expect(preview.getByRole("button", { name: "Copy work item link", exact: true })).toBeVisible();
+    await expect(preview.getByRole("link", { name: "Open work item", exact: true })).toBeVisible();
+    await expect(closePeekButton(page)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^(Accept|Decline)$/ })).toHaveCount(0);
+    await expect
+      .poll(() => notificationStates(db, [crashNote?.id ?? ""]))
+      .toEqual([{ read: true, archived: false, snoozed: false, by_receiver: true }]);
+    await expect
+      .poll(() => shownCards(page))
+      .toContain(alices("assigned Bob", ref(crash, "Crash on save"), undefined, false));
+    await Promise.all(embedReads);
+    await readsSettled(requests);
+    // bob leaves Web (in another sign-in of his) and opens its card of the priority, before the page's refresh: the
+    // preview reads its work item, not found, and says so, with a retry, while nerve's answer to marking the
+    // notification read is held; then that answer, not found too, is said in a toast, once, the card leaves and the
+    // preview shows nothing selected.
+    expect(await projectMemberWrites(api, web.id).leave(bob.token)).toEqual({ status: 204 });
+    const priorityNote = all.find((n) => n.issue_id === fix.id && n.data.change.field === "priority");
+    const release = await holdAnswer(page, "PATCH", `/api/v0/notifications/${priorityNote?.id}`);
+    const refused = page.waitForResponse((r) => new URL(r.url()).pathname === `/api/v0/issues/${fix.id}`);
+    await cardSaying(page, "Alice set the priority to High").getByRole("button").first().click();
+    expect((await refused).status()).toBe(404);
+    const failure = page.getByRole("alert").filter({ hasText: "The work item does not exist, or you cannot see it." });
+    await expect(retryButton(failure)).toBeVisible();
+    await release();
+    await expect(toast(page, "The notification does not exist, or you cannot see it.")).toHaveCount(1);
+    await expect(cardSaying(page, "Alice set the priority to High")).toHaveCount(0);
+    await expectNothingSelected(page);
+    return priorityNote;
+  });
+  await test.step("The refresh: Rate limit's cards alone", async () => {
+    await page.getByRole("button", { name: "Refresh", exact: true }).click();
+    await expect.poll(() => shownCards(page)).toEqual(rateCards);
+  });
 
-  // The card's preview has Web's labels read again, not found, once SWR's 2 seconds since they were last read are over.
-  const labelsGone = `404 GET /api/v0/projects/${web.id}/labels`;
-  const readAgain = watch.apiFailures.includes(labelsGone) ? [labelsGone] : [];
-  expect([watch.apiFailures.toSorted(), watch.oldApiRequests, watch.pageErrors]).toEqual([
-    [
-      `404 GET /api/v0/issues/${fix.id}`,
-      ...readAgain,
-      `404 PATCH /api/v0/notifications/${priorityNote?.id}`,
-    ].toSorted(),
-    [],
-    [],
-  ]);
-  await expectQuietConsole(page, watch, { errors: failedLoads(browserName, 404, 404, ...readAgain.map(() => 404)) });
+  await test.step("The card's preview has Web's labels read again, not found", async () => {
+    // Once SWR's 2 seconds since they were last read are over.
+    const labelsGone = `404 GET /api/v0/projects/${web.id}/labels`;
+    const readAgain = watch.apiFailures.includes(labelsGone) ? [labelsGone] : [];
+    expect([watch.apiFailures.toSorted(), watch.oldApiRequests, watch.pageErrors]).toEqual([
+      [
+        `404 GET /api/v0/issues/${fix.id}`,
+        ...readAgain,
+        `404 PATCH /api/v0/notifications/${priorityNote?.id}`,
+      ].toSorted(),
+      [],
+      [],
+    ]);
+    await expectQuietConsole(page, watch, { errors: failedLoads(browserName, 404, 404, ...readAgain.map(() => 404)) });
+  });
 });

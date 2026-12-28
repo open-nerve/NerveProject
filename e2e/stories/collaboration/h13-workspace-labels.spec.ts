@@ -71,7 +71,7 @@ const byId = <T extends { id: string }>(items: T[]): T[] =>
 /** The names of labels, in their order. */
 const names = (labels: Label[] | undefined): string[] | undefined => labels?.map((label) => label.name);
 
-test("H13 (API): walt, acme's member, lists the labels of Alpha, Web and Shelf, his projects, by project, then sort order, then id, a label under another too, each project's as its own list one after another; Open, public, which he sees but is no member of, adds none; once Shelf is archived its labels leave his list, its own list still listing them; gus, acme's guest and Web's, lists Web's alone; alice, the admin, lists Open's too, and beta's labels in beta alone; beta, a workspace not his, and one that does not exist are not found", async ({
+test("H13 (API): walt lists the labels of his projects, by project, and not another project's", async ({
   api,
 }, testInfo) => {
   const [alice, walt, gus] = await Promise.all(
@@ -104,66 +104,82 @@ test("H13 (API): walt, acme's member, lists the labels of Alpha, Web and Shelf, 
     addProjectMembers(api, alice.token, shelf.id, [walts]),
   ]);
 
-  // Each project's labels one after another, each last of its project's: Alpha's Bug, Feature, and UI under Bug, then
-  // Feature moved before Bug; Web's Ops and Infra, Infra moved to Ops' sort order, the two then by id; Shelf's Old;
-  // Open's Secret; Lab's Bench.
-  const label = (project: Project, body: LabelCreate) => createLabel(api, alice.token, project.id, body);
-  const bug = await label(alpha, { name: "Bug" });
-  const feature = await label(alpha, { name: "Feature" });
-  await label(alpha, { name: "UI", parent_id: bug.id });
-  await moveLabel(api, alice.token, feature.id, bug.sort_order - 10000);
-  const ops = await label(web, { name: "Ops" });
-  const infra = await moveLabel(api, alice.token, (await label(web, { name: "Infra" })).id, ops.sort_order);
-  await label(shelf, { name: "Old" });
-  await label(open, { name: "Secret" });
-  await label(lab, { name: "Bench" });
-  const tied = byId([ops, infra]).map((l) => l.name);
-  const own: Record<string, string[]> = {
-    [alpha.id]: ["Feature", "Bug", "UI"],
-    [web.id]: tied,
-    [shelf.id]: ["Old"],
-    [open.id]: ["Secret"],
-  };
-  /** The names of the labels of projects, by their ids, each project's in its own order. */
-  const ownNames = (projects: Project[]) => byId(projects).flatMap((project) => own[project.id] ?? []);
   /** The labels of projects, by their ids, each as the caller of token lists its own. */
   const listedOneAfterAnother = async (token: string, projects: Project[]) =>
     (await Promise.all(byId(projects).map((project) => listLabels(api, token, project.id)))).flat();
+  const { tied, ownNames } =
+    await test.step("Each project's labels one after another, each last of its project's", async () => {
+      // Alpha's Bug, Feature, and UI under Bug, then Feature moved before Bug; Web's Ops and Infra, Infra moved to
+      // Ops' sort order, the two then by id; Shelf's Old; Open's Secret; Lab's Bench.
+      const label = (project: Project, body: LabelCreate) => createLabel(api, alice.token, project.id, body);
+      const bug = await label(alpha, { name: "Bug" });
+      const feature = await label(alpha, { name: "Feature" });
+      await label(alpha, { name: "UI", parent_id: bug.id });
+      await moveLabel(api, alice.token, feature.id, bug.sort_order - 10000);
+      const ops = await label(web, { name: "Ops" });
+      const infra = await moveLabel(api, alice.token, (await label(web, { name: "Infra" })).id, ops.sort_order);
+      await label(shelf, { name: "Old" });
+      await label(open, { name: "Secret" });
+      await label(lab, { name: "Bench" });
+      const tied = byId([ops, infra]).map((l) => l.name);
+      const own: Record<string, string[]> = {
+        [alpha.id]: ["Feature", "Bug", "UI"],
+        [web.id]: tied,
+        [shelf.id]: ["Old"],
+        [open.id]: ["Secret"],
+      };
+      /** The names of the labels of projects, by their ids, each project's in its own order. */
+      const ownNames = (projects: Project[]) => byId(projects).flatMap((project) => own[project.id] ?? []);
+      return { tied, ownNames };
+    });
 
-  // walt's: Alpha's, Web's and Shelf's, each in its own order, as their own lists one after another.
-  const hisProjects = [alpha, web, shelf];
-  const his = await workspaceLabels(api, walt.token, slug);
-  expect(his.status, "walt's list").toBe(200);
-  expect(names(his.labels), "walt's names").toEqual(ownNames(hisProjects));
-  expect(his.labels, "walt's list, as his projects' own").toEqual(await listedOneAfterAnother(walt.token, hisProjects));
-  // Open he sees, public, but is no member of: its labels refused him, and none of them in his list.
-  expect(await labelsListed(api, walt.token, open.id), "Open's labels, to walt").toEqual({
-    status: 403,
-    code: "forbidden",
+  await test.step("walt's: Alpha's, Web's and Shelf's, each in its own order, as their own lists one after another", async () => {
+    const hisProjects = [alpha, web, shelf];
+    const his = await workspaceLabels(api, walt.token, slug);
+    expect(his.status, "walt's list").toBe(200);
+    expect(names(his.labels), "walt's names").toEqual(ownNames(hisProjects));
+    expect(his.labels, "walt's list, as his projects' own").toEqual(
+      await listedOneAfterAnother(walt.token, hisProjects)
+    );
+  });
+  await test.step("Open he sees, public, but is no member of: its labels refused him, and none of them in his list", async () => {
+    expect(await labelsListed(api, walt.token, open.id), "Open's labels, to walt").toEqual({
+      status: 403,
+      code: "forbidden",
+    });
   });
 
-  // gus, acme's guest and Web's: Web's alone.
-  const guests = await workspaceLabels(api, gus.token, slug);
-  expect([guests.status, names(guests.labels)], "gus' list").toEqual([200, tied]);
-  expect(guests.labels, "gus' list, as Web's own").toEqual(await listLabels(api, gus.token, web.id));
+  await test.step("gus, acme's guest and Web's: Web's alone", async () => {
+    const guests = await workspaceLabels(api, gus.token, slug);
+    expect([guests.status, names(guests.labels)], "gus' list").toEqual([200, tied]);
+    expect(guests.labels, "gus' list, as Web's own").toEqual(await listLabels(api, gus.token, web.id));
+  });
 
-  // Shelf archived: its labels leave walt's list, though its own list still lists them.
-  await archiveProject(api, alice.token, shelf.id);
-  const archived = await workspaceLabels(api, walt.token, slug);
-  expect(names(archived.labels), "walt's names, Shelf archived").toEqual(ownNames([alpha, web]));
-  expect(archived.labels, "walt's list, Shelf archived").toEqual(await listedOneAfterAnother(walt.token, [alpha, web]));
-  expect(names(await listLabels(api, walt.token, shelf.id)), "Shelf's own list, archived").toEqual(["Old"]);
+  await test.step("Shelf archived: its labels leave walt's list, though its own list still lists them", async () => {
+    await archiveProject(api, alice.token, shelf.id);
+    const archived = await workspaceLabels(api, walt.token, slug);
+    expect(names(archived.labels), "walt's names, Shelf archived").toEqual(ownNames([alpha, web]));
+    expect(archived.labels, "walt's list, Shelf archived").toEqual(
+      await listedOneAfterAnother(walt.token, [alpha, web])
+    );
+    expect(names(await listLabels(api, walt.token, shelf.id)), "Shelf's own list, archived").toEqual(["Old"]);
+  });
 
-  // alice, acme's admin and a member of each of its projects: Open's too, Shelf's no longer; in beta, Lab's alone.
-  expect((await workspaceLabels(api, alice.token, slug)).labels, "alice's list").toEqual(
-    await listedOneAfterAnother(alice.token, [alpha, web, open])
-  );
-  const betas = await workspaceLabels(api, alice.token, betaSlug);
-  expect([betas.status, names(betas.labels)], "alice's list of beta").toEqual([200, ["Bench"]]);
+  await test.step("alice, acme's admin and a member of each of its projects: Open's too, Shelf's no longer", async () => {
+    // In beta, Lab's alone.
+    expect((await workspaceLabels(api, alice.token, slug)).labels, "alice's list").toEqual(
+      await listedOneAfterAnother(alice.token, [alpha, web, open])
+    );
+    const betas = await workspaceLabels(api, alice.token, betaSlug);
+    expect([betas.status, names(betas.labels)], "alice's list of beta").toEqual([200, ["Bench"]]);
+  });
 
-  // beta, a workspace walt is not a member of, and one that does not exist: not found.
-  const notFound = { status: 404, code: "workspace.not_found" };
-  expect(await workspaceLabels(api, walt.token, betaSlug), "beta's labels, to walt").toEqual(notFound);
-  expect(await workspaceLabels(api, gus.token, betaSlug), "beta's labels, to gus").toEqual(notFound);
-  expect(await workspaceLabels(api, walt.token, slugFor(testInfo, "none")), "no workspace's labels").toEqual(notFound);
+  await test.step("beta, a workspace walt is not a member of, and one that does not exist: not found", async () => {
+    const notFound = { status: 404, code: "workspace.not_found" };
+    expect(await workspaceLabels(api, walt.token, betaSlug), "beta's labels, to walt").toEqual(notFound);
+    expect(await workspaceLabels(api, gus.token, betaSlug), "beta's labels, to gus").toEqual(notFound);
+    expect(await workspaceLabels(api, walt.token, slugFor(testInfo, "none")), "no workspace's labels").toEqual(
+      notFound
+    );
+  });
 });

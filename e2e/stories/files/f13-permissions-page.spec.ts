@@ -11,7 +11,10 @@ import { createIssue } from "../../fixtures/issues";
 import { test } from "../../fixtures/profile-image-wire";
 import { expect } from "../../fixtures/test";
 
-test("F13 (page): a member made a guest, on the page that has not read his role since, is refused the next attachment of his own work item and nerve stores no row; taken out of the project, his download of the file he attached there is refused [local]", async ({
+// A member made a guest, on the page that has not read his role since, is refused the next attachment of his own work
+// item and nerve stores no row; taken out of the project, his download of the file he attached there is refused
+// [local].
+test("F13 (page): a member made a guest is refused the next attachment of his own work item", async ({
   imageWorld: world,
   browserName,
 }, info) => {

@@ -38,7 +38,11 @@ async function waysToModules(page: Page, path: string): Promise<{ sidebar: boole
   return { sidebar, palette: palette.map((text) => text.replace(/[A-Z]then[A-Z]$/, "")) };
 }
 
-test("G18 (acceptance): the admin turns Web's modules off: its sidebar and the palette give no way to them, Alpha's page read by its address still shows Alpha and its link Notes, and Web's list shows no modules column and offers no module filter, Alpha's condition staying with Plan, its value Alpha as read before and unavailable in a browser opened anew; turned on again, the way back, the column, the condition's Alpha and Alpha's page with Plan and Notes are all there", async ({
+// The admin turns Web's modules off: its sidebar and the palette give no way to them, Alpha's page read by its address
+// still shows Alpha and its link Notes, and Web's list shows no modules column and offers no module filter, Alpha's
+// condition staying with Plan, its value Alpha as read before and unavailable in a browser opened anew; turned on
+// again, the way back, the column, the condition's Alpha and Alpha's page with Plan and Notes are all there.
+test("G18 (acceptance): what the pages still show of Web's modules once the admin has turned them off", async ({
   api,
   baseURL,
   browser,

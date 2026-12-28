@@ -88,7 +88,12 @@ function answered(preferences: unknown) {
   return { status: 200, preferences };
 }
 
-test("G15 (API): mem's display settings on Sprint's and Launch's pages are the defaults, alike to either of his tokens, a read writing no row; his first change stores the defaults and it, a second replaces only the field it gives; the page's own filter key is refused by the body's shape and words no list has at their fields, his row as it was; Web's guest has his own row beside mem's; the admin deletes Sprint and Launch, and their rows are deleted with them, at that moment, by him", async ({
+// Mem's display settings on Sprint's and Launch's pages are the defaults, alike to either of his tokens, a read
+// writing no row; his first change stores the defaults and it, a second replaces only the field it gives; the page's
+// own filter key is refused by the body's shape and words no list has at their fields, his row as it was; Web's guest
+// has his own row beside mem's; the admin deletes Sprint and Launch, and their rows are deleted with them, at that
+// moment, by him.
+test("G15 (API): a caller's display settings of a cycle's and a module's page are his own, and default until saved", async ({
   api,
   db,
 }, testInfo) => {

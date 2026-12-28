@@ -77,7 +77,11 @@ async function paletteOffers(page: Page, shown: string, favorite?: RegExp): Prom
   return (await page.getByRole("option").allTextContents()).filter((title) => /favorites|Copy URL/.test(title));
 }
 
-test("H15 (page): bob, Acme's member, with no favorite, has no section; Web's card, his project's, offers its star, Open's, public but not his, none; pressed by Enter, held, the star is out of use, keeps the focus, and turns pressed once nerve made it, its kind and id alone sent, the section open on Web; pressed again, held, it removes it, and the section goes; Old, his but archived, has no star among the archived projects", async ({
+// Bob, Acme's member, with no favorite, has no section; Web's card, his project's, offers its star, Open's, public but
+// not his, none; pressed by Enter, held, the star is out of use, keeps the focus, and turns pressed once nerve made
+// it, its kind and id alone sent, the section open on Web; pressed again, held, it removes it, and the section goes;
+// Old, his but archived, has no star among the archived projects.
+test("H15 (page): bob stars Web's card, and his sidebar has a section of favorites", async ({
   api,
   db,
   signedInPage,
@@ -127,7 +131,10 @@ test("H15 (page): bob, Acme's member, with no favorite, has no section; Web's ca
   await expectQuietConsole(page, watch);
 });
 
-test("H15 (page): bob stars Sprint's row on Web's cycles list, held, its kind and id alone sent; on Sprint's page the palette offers its removal first, and Shift+F removes it; Core's row on the modules list, then its card, each pressed as the other leaves it; on Core's page the palette's Add to favorites favors it, and Shift+F removes it", async ({
+// Bob stars Sprint's row on Web's cycles list, held, its kind and id alone sent; on Sprint's page the palette offers
+// its removal first, and Shift+F removes it; Core's row on the modules list, then its card, each pressed as the other
+// leaves it; on Core's page the palette's Add to favorites favors it, and Shift+F removes it.
+test("H15 (page): bob stars a cycle and a module on their lists, sent held", async ({
   api,
   db,
   signedInPage,
@@ -207,7 +214,10 @@ test("H15 (page): bob stars Sprint's row on Web's cycles list, held, its kind an
   await expectQuietConsole(page, watch);
 });
 
-test("H15 (page): bob stars Triage's row on Web's views list, its kind and id alone sent; on the workspace's views list the four default views have no star and Roadmap's row has; Roadmap favored meanwhile in another session, its star still says Add, and pressed, nerve answers the favorite he has, listed once", async ({
+// Bob stars Triage's row on Web's views list, its kind and id alone sent; on the workspace's views list the four
+// default views have no star and Roadmap's row has; Roadmap favored meanwhile in another session, its star still says
+// Add, and pressed, nerve answers the favorite he has, listed once.
+test("H15 (page): bob stars a project's view on Web's views list and on its page", async ({
   api,
   db,
   signedInPage,
@@ -245,7 +255,10 @@ test("H15 (page): bob stars Triage's row on Web's views list, its kind and id al
   await expectQuietConsole(page, watch);
 });
 
-test("H15 (page): nia, Acme's member and Web's guest, has Sprint's and Core's stars and favors Sprint; gus, Acme's guest and Web's, has no star on Web's cycles, modules or views, nor the palette's command on Sprint's page, and Shift+F there sends nothing", async ({
+// Nia, Acme's member and Web's guest, has Sprint's and Core's stars and favors Sprint; gus, Acme's guest and Web's,
+// has no star on Web's cycles, modules or views, nor the palette's command on Sprint's page, and Shift+F there sends
+// nothing.
+test("H15 (page): nia, Acme's member and Web's guest, favors Web's cycle", async ({
   api,
   baseURL,
   browser,

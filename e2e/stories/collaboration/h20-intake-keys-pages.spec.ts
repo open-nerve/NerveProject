@@ -73,7 +73,11 @@ async function expectLocked(page: Page, cancel: Locator): Promise<void> {
   expect(await focusInDialog(page)).toBe(true);
 }
 
-test("H20 (page): alice works the tabs and the filters of Web's intake page by the keyboard: the tabs say their total and which is chosen, the arrow keys choosing; the filters are a named button saying whether it is expanded, its panel beside it, Tab going through its search and its options, each saying whether it is pressed, Enter and Space pressing one once, Escape closing it back onto its button", async ({
+// Alice works the tabs and the filters of Web's intake page by the keyboard: the tabs say their total and which is
+// chosen, the arrow keys choosing; the filters are a named button saying whether it is expanded, its panel beside it,
+// Tab going through its search and its options, each saying whether it is pressed, Enter and Space pressing one once,
+// Escape closing it back onto its button.
+test("H20 (page): alice works the tabs and the filters of Web's intake page by the keyboard", async ({
   api,
   browserName,
   signedInPage,
@@ -138,7 +142,11 @@ test("H20 (page): alice works the tabs and the filters of Web's intake page by t
   await expectQuietConsole(page, watch);
 });
 
-test("H20 (page): alice works the order, the header's menu, ↑ and ↓, and the accept, decline and delete modals of Web's intake page by the keyboard: each menu beside its button, closed by Escape back onto it; ↑ and ↓ step through the list outside the description's editor only; each modal named, holding the focus, the page behind it inert, closed by Escape back onto the control that opened it", async ({
+// Alice works the order, the header's menu, ↑ and ↓, and the accept, decline and delete modals of Web's intake page by
+// the keyboard: each menu beside its button, closed by Escape back onto it; ↑ and ↓ step through the list outside the
+// description's editor only; each modal named, holding the focus, the page behind it inert, closed by Escape back onto
+// the control that opened it.
+test("H20 (page): alice works the order, the header's menu, the arrows and the modals of the intake by the keyboard", async ({
   api,
   signedInPage,
 }, testInfo) => {
@@ -206,7 +214,10 @@ test("H20 (page): alice works the order, the header's menu, ↑ and ↓, and the
   await expectQuietConsole(page, watch);
 });
 
-test("H20 (page): alice accepts, declines and deletes from Web's intake page by the keyboard, nerve's answers held: each modal stays, its cancel out of use, the focus within it; once nerve answers, the focus is on the next row, or, the selection cleared, on the list; a link copied with the clipboard refused says it failed", async ({
+// Alice accepts, declines and deletes from Web's intake page by the keyboard, nerve's answers held: each modal stays,
+// its cancel out of use, the focus within it; once nerve answers, the focus is on the next row, or, the selection
+// cleared, on the list; a link copied with the clipboard refused says it failed.
+test("H20 (page): alice accepts, declines and deletes from the intake by the keyboard, nerve's answers held", async ({
   api,
   browserName,
   signedInPage,

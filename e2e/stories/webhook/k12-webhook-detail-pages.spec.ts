@@ -50,7 +50,10 @@ async function actionsOn(page: Page): Promise<number> {
   return counts.reduce((sum, count) => sum + count, 0);
 }
 
-test("K7, K12 (page): the owner's test delivery is said queued and reaches the receiver; its delivery log, reached by the keyboard, lists it, a test delivery answered 200, opened to its five headers and its body as text; another admin reads that the log is the owner's and none of her rows, and his test delivery is said queued, its record the owner's", async ({
+// The owner's test delivery is said queued and reaches the receiver; its delivery log, reached by the keyboard, lists
+// it, a test delivery answered 200, opened to its five headers and its body as text; another admin reads that the log
+// is the owner's and none of her rows, and his test delivery is said queued, its record the owner's.
+test("K7, K12 (page): the owner sends a test delivery and delivers it again from the log", async ({
   api,
   baseURL,
   browser,
@@ -124,7 +127,10 @@ test("K7, K12 (page): the owner's test delivery is said queued and reaches the r
   await his.close();
 });
 
-test("K12 (page): Back from A's page, its deletion's dialog open, to B's shows B's page and no dialog; on A again, the dialog is named, Escape gives the focus back to Delete, and the deletion says so and replaces A's page with the list, Back going to B's; nerve stamps the deletion, and A's address then says it cannot find it", async ({
+// Back from A's page, its deletion's dialog open, to B's shows B's page and no dialog; on A again, the dialog is
+// named, Escape gives the focus back to Delete, and the deletion says so and replaces A's page with the list, Back
+// going to B's; nerve stamps the deletion, and A's address then says it cannot find it.
+test("K12 (page): Back between two webhooks' pages ends the dialog of the page left", async ({
   api,
   browserName,
   db,
@@ -182,7 +188,10 @@ test("K12 (page): Back from A's page, its deletion's dialog open, to B's shows B
   await expectEnded(page, watch, [`404 GET /api/v0/webhooks/${a.id}`], failedLoads(browserName, 404));
 });
 
-test("K12 (page): an admin of two workspaces, at the other's address, finds neither a webhook of the first nor its log, nor anything to do to it; a member of the first is not let into the webhooks' pages, which ask nerve for nothing of them; the first's list, answered after a move to the other's, puts nothing of it in the other's", async ({
+// An admin of two workspaces, at the other's address, finds neither a webhook of the first nor its log, nor anything
+// to do to it; a member of the first is not let into the webhooks' pages, which ask nerve for nothing of them; the
+// first's list, answered after a move to the other's, puts nothing of it in the other's.
+test("K12 (page): an admin at another workspace's address finds no webhook of the first", async ({
   api,
   baseURL,
   browser,
@@ -241,7 +250,10 @@ test("K12 (page): an admin of two workspaces, at the other's address, finds neit
   await expectEnded(page, watch);
 });
 
-test("K12 (page): a webhook off for each of nerve's reasons says why on its page, since when it failed and how often, and that what was queued then ends; a secret it cannot use is said with the way to a new one, which turns it on again; turned on by its switch, nerve clears its failures", async ({
+// A webhook off for each of nerve's reasons says why on its page, since when it failed and how often, and that what
+// was queued then ends; a secret it cannot use is said with the way to a new one, which turns it on again; turned on
+// by its switch, nerve clears its failures.
+test("K12 (page): a webhook that nerve turned off says why on its page", async ({
   api,
   db,
   signedInPage,

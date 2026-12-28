@@ -63,7 +63,15 @@ function projectOf(entity_id: string): RecentVisitCreate {
   return { entity_type: "project", entity_id };
 }
 
-test("H17 (API): bob, acme's member, records his visits of Web and of its work item Fix, of the project the server finds, and visited again Web keeps its row and moves to the top; he lists them of a kind or both, a kind none of the two refused, each target as it is now, and his reads write no visit; Vault and Secret, private, Open and Notice, public but not his, and to olga, none of acme, Web and Fix answer as ids that never were; gus, acme's guest, records and lists his own, his visit of Fix kept and not listed once Web shows its guests their own alone; out of Web bob lists none of his visits of it, kept, until he joins it again; his twenty-first visit deletes for good Fix's, visited earliest, not Web's, made earliest, his visit elsewhere kept; alice's deletion of N1 deletes bob's visits of N1 and of N2 under it and hers of N1 at its moment, by her; with personal access tokens and browser sessions alike", async ({
+// Bob, acme's member, records his visits of Web and of its work item Fix, of the project the server finds, and visited
+// again Web keeps its row and moves to the top; he lists them of a kind or both, a kind none of the two refused, each
+// target as it is now, and his reads write no visit; Vault and Secret, private, Open and Notice, public but not his,
+// and to olga, none of acme, Web and Fix answer as ids that never were; gus, acme's guest, records and lists his own,
+// his visit of Fix kept and not listed once Web shows its guests their own alone; out of Web bob lists none of his
+// visits of it, kept, until he joins it again; his twenty-first visit deletes for good Fix's, visited earliest, not
+// Web's, made earliest, his visit elsewhere kept; alice's deletion of N1 deletes bob's visits of N1 and of N2 under it
+// and hers of N1 at its moment, by her; with personal access tokens and browser sessions alike.
+test("H17 (API): bob records his visits, and lists the last of each target he may still see", async ({
   api,
   db,
 }, testInfo) => {

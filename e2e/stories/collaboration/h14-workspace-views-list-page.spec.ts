@@ -48,7 +48,13 @@ const [OWN, SEEN] = [
   ["Open in new tab", "Copy link"],
 ];
 
-test("H14 (page): alice, Acme's admin, opened anew, reads the app's start, the workspace's and its views once, and lists the four default views, then Acme's own, the newest first; Add view hers, Edit of her own view and Delete of each, a default view's link and a new tab; each row's right-click menu its button's, inert while closed; the search, whatever its case, keeps the rows whose names hold it and says when none does, reading nothing; bob, a member, Add view, Edit and Delete of his own, alice's link and a new tab alone; gus, the guest, the default views alone, no Add view, no views read", async ({
+// Alice, Acme's admin, opened anew, reads the app's start, the workspace's and its views once, and lists the four
+// default views, then Acme's own, the newest first; Add view hers, Edit of her own view and Delete of each, a default
+// view's link and a new tab; each row's right-click menu its button's, inert while closed; the search, whatever its
+// case, keeps the rows whose names hold it and says when none does, reading nothing; bob, a member, Add view, Edit and
+// Delete of his own, alice's link and a new tab alone; gus, the guest, the default views alone, no Add view, no views
+// read.
+test("H14 (page): Acme's views, opened anew by alice, its admin, list the defaults and Acme's own", async ({
   api,
   baseURL,
   browser,
@@ -129,7 +135,11 @@ test("H14 (page): alice, Acme's admin, opened anew, reads the app's start, the w
   await expectQuietConsole(page, watch);
 });
 
-test("H14 (page): bob's Add view opens Create View, its name empty and focused; a blank name and one of 256 characters are refused under it, its focus, nothing sent; Plan, sent, closes the dialog and says so, the new view's page opening: its body the table's display and every property, no filters, a view of Acme's own, of no project, his as stored and as nerve reads it back, listed first of Acme's own", async ({
+// Bob's Add view opens Create View, its name empty and focused; a blank name and one of 256 characters are refused
+// under it, its focus, nothing sent; Plan, sent, closes the dialog and says so, the new view's page opening: its body
+// the table's display and every property, no filters, a view of Acme's own, of no project, his as stored and as nerve
+// reads it back, listed first of Acme's own.
+test("H14 (page): bob's Add view creates a view of Acme's own, its name asked for", async ({
   api,
   db,
   signedInPage,
@@ -213,7 +223,11 @@ test("H14 (page): bob's Add view opens Create View, its name empty and focused; 
   await expectQuietConsole(page, watch);
 });
 
-test("H14 (page): alice's deletion of Old from its own page's menu goes to Acme's views, saying so and never that Old does not exist; there, her Edit of Triage sends its new name alone; her Delete of bob's Bugs, by its row's right-click menu, says so and takes the row away, Bugs deleted by her as stored; Triage's link and Assigned's copied say so, and the browser refusing the clipboard, Triage's says it failed", async ({
+// Alice's deletion of Old from its own page's menu goes to Acme's views, saying so and never that Old does not exist;
+// there, her Edit of Triage sends its new name alone; her Delete of bob's Bugs, by its row's right-click menu, says so
+// and takes the row away, Bugs deleted by her as stored; Triage's link and Assigned's copied say so, and the browser
+// refusing the clipboard, Triage's says it failed.
+test("H14 (page): alice's deletion of a view from its own page goes to Acme's views, saying so", async ({
   api,
   browserName,
   db,

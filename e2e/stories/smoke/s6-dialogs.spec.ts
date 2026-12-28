@@ -21,7 +21,7 @@ import { expect, test } from "../../fixtures/test";
 // Headless UI's Dialog, which makes the page behind it inert and hidden while it is open): the command palette, its
 // list of keyboard shortcuts, and a dialog opened over another, the settings dialog's revoke dialog.
 
-test("S6 (page): the command palette and its list of keyboard shortcuts are modal dialogs, the palette's search keeping an Escape and a Backspace that end a composition: while each is open the page behind it is inert and hidden and Tab stays in it; Escape closes each and gives the page back; the palette's command that copies the page's address copies it and says so", async ({
+test("S6 (page): the command palette and its list of keyboard shortcuts are modal dialogs", async ({
   api,
   signedInPage,
 }, testInfo) => {
@@ -33,67 +33,78 @@ test("S6 (page): the command palette and its list of keyboard shortcuts are moda
   await page.goto(`/${slug}/projects`);
   await expect(page.getByRole("button", { name: "Add Project", exact: true })).toBeVisible();
 
-  // The palette: its search has the focus, and Tab goes round what it holds. An Escape that ends an input method's
-  // composition in the search is the method's: the palette, which an Escape in its empty search closes, stays open.
-  await page.keyboard.press("ControlOrMeta+k");
-  await expect(modalDialog(page).getByRole("combobox")).toBeFocused();
-  expect(await closedByComposingEscape(modalDialog(page).getByRole("combobox"))).toBe(false);
-  expect(await pageBehindHidden(page)).toBe(true);
-  const stops = await tabCycle(page, modalDialog(page));
-  expect(stops.filter((stop) => stop.startsWith("outside: "))).toEqual([]);
+  await test.step("The palette: its search has the focus, and Tab goes round what it holds", async () => {
+    // An Escape that ends an input method's composition in the search is the method's: the palette, which an
+    // Escape in its empty search closes, stays open.
+    await page.keyboard.press("ControlOrMeta+k");
+    await expect(modalDialog(page).getByRole("combobox")).toBeFocused();
+    expect(await closedByComposingEscape(modalDialog(page).getByRole("combobox"))).toBe(false);
+    expect(await pageBehindHidden(page)).toBe(true);
+    const stops = await tabCycle(page, modalDialog(page));
+    expect(stops.filter((stop) => stop.startsWith("outside: "))).toEqual([]);
+  });
   // A page of the palette (the first day of the week): a Backspace in its empty search goes back, but one that ends a
   // composition there is the method's, and the page stays.
   const paletteSearch = modalDialog(page).getByRole("combobox");
-  // Nonempty root text searches work items; commands remain keyboard-selectable from the empty root.
-  await selectCommand(page, /^Change first day of week/);
-  const monday = modalDialog(page).getByRole("option", { name: "Monday", exact: true });
-  await expect(monday).toBeVisible();
-  const left = hiddenWithin(monday);
-  await composingKey(paletteSearch, "Backspace");
-  expect(await left).toBe(false);
-  await page.keyboard.press("Backspace");
-  await expect(monday).toHaveCount(0);
-  expect(await closedByEscape(page)).toBe(true);
-  expect(await pageBehindHidden(page)).toBe(false);
+  await test.step("Nonempty root text searches work items; commands remain keyboard-selectable from the empty root", async () => {
+    await selectCommand(page, /^Change first day of week/);
+    const monday = modalDialog(page).getByRole("option", { name: "Monday", exact: true });
+    await expect(monday).toBeVisible();
+    const left = hiddenWithin(monday);
+    await composingKey(paletteSearch, "Backspace");
+    expect(await left).toBe(false);
+    await page.keyboard.press("Backspace");
+    await expect(monday).toHaveCount(0);
+    expect(await closedByEscape(page)).toBe(true);
+    expect(await pageBehindHidden(page)).toBe(false);
+  });
 
-  // The shortcuts, named by their title alone: from its search Tab goes to its list, which scrolls, then to its close
-  // button, named, and round; no stop outside it.
-  await page.keyboard.press("ControlOrMeta+/");
-  await expect(modalDialog(page)).toHaveAccessibleName("Keyboard shortcuts");
-  const search = page.getByRole("textbox", { name: "Search for shortcuts" });
-  await expect(search).toBeFocused();
-  expect(await pageBehindHidden(page)).toBe(true);
-  const shortcutStops = await tabCycle(page, modalDialog(page), 4);
-  expect(shortcutStops).toHaveLength(3);
-  expect(shortcutStops[0]).toMatch(/^Work item actions/);
-  expect(shortcutStops.slice(1)).toEqual(["Close", "Search for shortcuts"]);
-  // ModalCore's timing is its enter's and its leave's alone: opened, the panel keeps the default 150 ms, as a
-  // caller's own transition keeps its own
-  const panel = modalDialog(page).locator('[id^="headlessui-dialog-panel"]');
-  await transitionsEnded(panel);
-  await expect(panel).toHaveCSS("transition-duration", "0.15s");
-  expect(await closedByEscape(page)).toBe(true);
-  expect(await pageBehindHidden(page)).toBe(false);
+  await test.step("The shortcuts, named by their title alone", async () => {
+    // From its search Tab goes to its list, which scrolls, then to its close button, named, and round; no stop
+    // outside it.
+    await page.keyboard.press("ControlOrMeta+/");
+    await expect(modalDialog(page)).toHaveAccessibleName("Keyboard shortcuts");
+    const search = page.getByRole("textbox", { name: "Search for shortcuts" });
+    await expect(search).toBeFocused();
+    expect(await pageBehindHidden(page)).toBe(true);
+    const shortcutStops = await tabCycle(page, modalDialog(page), 4);
+    expect(shortcutStops).toHaveLength(3);
+    expect(shortcutStops[0]).toMatch(/^Work item actions/);
+    expect(shortcutStops.slice(1)).toEqual(["Close", "Search for shortcuts"]);
+  });
+  await test.step("ModalCore's timing is its enter's and its leave's alone", async () => {
+    // Opened, the panel keeps the default 150 ms, as a caller's own transition keeps its own
+    const panel = modalDialog(page).locator('[id^="headlessui-dialog-panel"]');
+    await transitionsEnded(panel);
+    await expect(panel).toHaveCSS("transition-duration", "0.15s");
+    expect(await closedByEscape(page)).toBe(true);
+    expect(await pageBehindHidden(page)).toBe(false);
+  });
 
-  // The help menu's "Keyboard shortcuts", chosen by the keyboard, opens the list too: the item is the menu's own, no
-  // button within it.
-  const help = page.getByRole("button", { name: "Help", exact: true });
-  await help.focus();
-  await chooseByKeyboard(page, help, "Keyboard shortcuts");
-  await expect(modalDialog(page)).toHaveAccessibleName("Keyboard shortcuts");
-  expect(await closedByEscape(page)).toBe(true);
+  await test.step(`The help menu's "Keyboard shortcuts", chosen by the keyboard, opens the list too`, async () => {
+    // The item is the menu's own, no button within it.
+    const help = page.getByRole("button", { name: "Help", exact: true });
+    await help.focus();
+    await chooseByKeyboard(page, help, "Keyboard shortcuts");
+    await expect(modalDialog(page)).toHaveAccessibleName("Keyboard shortcuts");
+    expect(await closedByEscape(page)).toBe(true);
+  });
 
-  // The palette's command that copies the page's address.
-  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.keyboard.press("ControlOrMeta+k");
-  await selectCommand(page, /^Copy current page URL/);
-  await expect(page.getByText("Current page URL copied to clipboard.")).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(page.url());
-  expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
-  await expectQuietConsole(page, watch);
+  await test.step("The palette's command that copies the page's address", async () => {
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.keyboard.press("ControlOrMeta+k");
+    await selectCommand(page, /^Copy current page URL/);
+    await expect(page.getByText("Current page URL copied to clipboard.")).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(page.url());
+    expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
+    await expectQuietConsole(page, watch);
+  });
 });
 
-test("S6 (page): a dialog opened over another, the revoke dialog over the settings dialog of the user menu: the settings dialog is inert and hidden behind it; Escape closes the top one alone, the focus back where it was, then its tooltip, then the other", async ({
+// A dialog opened over another, the revoke dialog over the settings dialog of the user menu: the settings dialog is
+// inert and hidden behind it; Escape closes the top one alone, the focus back where it was, then its tooltip, then the
+// other.
+test("S6 (page): a dialog opened over another keeps the focus and Escape its own", async ({
   api,
   signedInPage,
 }, testInfo) => {

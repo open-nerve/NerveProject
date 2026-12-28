@@ -36,12 +36,9 @@ import { descriptionEditorMounted, openIssueDetail } from "../../fixtures/issue-
 import { answerTo, bodiesSentTo, sentHeld } from "../../fixtures/settings-pages";
 import { inputTextIncludingControls, recordFocuses } from "../../fixtures/browser";
 
-test("I10 (page): URL refusals are described before focus; a confirmed link first shows its address, then real worker metadata without external image requests; title and URL edits, a duplicate refusal and deletion retain exact activity", async ({
-  api,
-  db,
-  page,
-  browserName,
-}, info) => {
+// URL refusals are described before focus; a confirmed link first shows its address, then real worker metadata without
+// external image requests; title and URL edits, a duplicate refusal and deletion retain exact activity.
+test("I10 (page): URL refusals are described before focus", async ({ api, db, page, browserName }, info) => {
   const seed = await issueListProject(api, info);
   const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "Read the release guide" });
   const source = await startLinkPage();
@@ -208,7 +205,9 @@ async function linkIssue(api: Api, info: TestInfo) {
   return { writer, issue };
 }
 
-test("I10 (API): a member adds a bare local URL, receives pending metadata, crawls its title and embedded icon, changes title without a job, changes URL with a fresh crawl, rejects a duplicate and deletes with activity", async ({
+// A member adds a bare local URL, receives pending metadata, crawls its title and embedded icon, changes title without
+// a job, changes URL with a fresh crawl, rejects a duplicate and deletes with activity.
+test("I10 (API): a member adds, retitles, readdresses and deletes a link, its title crawled", async ({
   api,
   db,
 }, info) => {

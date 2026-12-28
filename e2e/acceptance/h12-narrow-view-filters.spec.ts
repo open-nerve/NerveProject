@@ -13,7 +13,10 @@ import { listedViews, pageMain, viewWorld, viewsPath } from "../fixtures/view-pa
 // "筛选的按钮") asks of each of M7's callers what the stories assert of the other three: the button's name, its
 // aria-expanded, and the focus back on it after Escape. In each engine; the world is made through the API.
 
-test("H12 (acceptance): 700 px wide, Web's views list offers alice its filters in the narrow header, one button named Filters that says it is closed; Enter opens it, which it says, Tab moves within its panel and Escape closes it, which it says, the focus back on it; a click opens it again, bob as the owner lists his own, and Escape closes it, the focus back on it", async ({
+// 700 px wide, Web's views list offers alice its filters in the narrow header, one button named Filters that says it
+// is closed; Enter opens it, which it says, Tab moves within its panel and Escape closes it, which it says, the focus
+// back on it; a click opens it again, bob as the owner lists his own, and Escape closes it, the focus back on it.
+test("H12 (acceptance): 700 px wide, the views list gives its filters in the narrow header", async ({
   api,
   browserName,
   signedInPage,

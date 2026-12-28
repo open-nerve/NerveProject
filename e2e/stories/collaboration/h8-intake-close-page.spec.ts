@@ -96,7 +96,12 @@ async function expectEachAsks(page: Page, testInfo: TestInfo, check: () => Promi
 // chunks it preloaded for it unused and fetch them again, and it warns of each about 3 s later: a story that holds the
 // chunk and lasts longer than that cannot keep a quiet console there. This one runs in Chromium and Firefox; the close
 // rule with the editor built is the next one's, in WebKit too.
-test("H8 (page): with the description editor's chunk held from before the page loads, alice's empty form closes by Escape and by Discard; typed in, Escape, the backdrop and Discard each ask first, the confirmation's Cancel and Escape keeping the form with the focus in it, Discard's on Discard, its Discard closing both, the focus back on Add work item and the form empty again; a submission is refused with the editor not ready, sending nothing; the chunk let through, the empty form closes by the backdrop", async ({
+// With the description editor's chunk held from before the page loads, alice's empty form closes by Escape and by
+// Discard; typed in, Escape, the backdrop and Discard each ask first, the confirmation's Cancel and Escape keeping the
+// form with the focus in it, Discard's on Discard, its Discard closing both, the focus back on Add work item and the
+// form empty again; a submission is refused with the editor not ready, sending nothing; the chunk let through, the
+// empty form closes by the backdrop.
+test("H8 (page): with the editor's chunk held, the new intake form closes when empty and asks first when not", async ({
   api,
   browserName,
   db,
@@ -155,7 +160,13 @@ test("H8 (page): with the description editor's chunk held from before the page l
   }
 });
 
-test("H8 (page): with the description's editor built, typed in, Escape, the backdrop and Discard each ask first, as with it held; a submission out holds the modal: Escape and the backdrop close nothing and Discard and Create more are disabled, the focus staying in the modal, and after nerve's refusal too; Escape in the assignees' list and in the due date's calendar closes them alone; the assignees open by the keyboard beside their button, the search focused, Escape back on the button; Tab goes from the name through the description and the properties to Create work item and back to the name, and Shift+Tab leaves the description for Continue writing", async ({
+// With the description's editor built, typed in, Escape, the backdrop and Discard each ask first, as with it held; a
+// submission out holds the modal: Escape and the backdrop close nothing and Discard and Create more are disabled, the
+// focus staying in the modal, and after nerve's refusal too; Escape in the assignees' list and in the due date's
+// calendar closes them alone; the assignees open by the keyboard beside their button, the search focused, Escape back
+// on the button; Tab goes from the name through the description and the properties to Create work item and back to the
+// name, and Shift+Tab leaves the description for Continue writing.
+test("H8 (page): with the editor built and typed in, Escape, the backdrop and Discard each ask first", async ({
   api,
   browserName,
   signedInPage,

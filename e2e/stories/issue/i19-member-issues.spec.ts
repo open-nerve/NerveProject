@@ -466,7 +466,9 @@ test("I19 (page): view and target navigation end the old display panel and late 
   await expectListPageQuiet(page, watch);
 });
 
-test("I19 (page): a label selected from a visible detail remains a real restriction after a cold profile reload, its option still named there, the workspace's label catalog read once before the reload and once after", async ({
+// A label selected from a visible detail remains a real restriction after a cold profile reload, its option still
+// named there, the workspace's label catalog read once before the reload and once after.
+test("I19 (page): a label selected still restricts a member's work items after a reload", async ({
   api,
   page,
 }, info) => {

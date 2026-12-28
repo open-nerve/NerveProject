@@ -59,7 +59,7 @@ async function eachCall(api: Api, token: string, slug: string, id: string, url: 
   };
 }
 
-test("K1 (API): an admin creates, lists, reads, changes, gives a new secret to and deletes a webhook by her PAT: the creation and the new secret answer the secret this once, the list and the reads never, each with its owner and whether its secret is available, and nerve holds each secret sealed alone; a member is refused each call, and one who is not a member finds neither the workspace nor the webhook, which they leave as they were; another webhook's URL, once normalized, is refused to a creation and to a change", async ({
+test("K1 (API): an admin works a webhook by her PAT, and what is refused writes nothing", async ({
   api,
   db,
   webhookReceiver,
@@ -72,123 +72,142 @@ test("K1 (API): an admin creates, lists, reads, changes, gives a new secret to a
   await inviteAndAccept(api, alice.token, slug, bob, 15);
   const hers = (id: string) => ({ params: { path: { webhook_id: id } }, headers: bearer(alice.token) });
 
-  // Created: its secret answered this once, its owner alice, its secret available; nerve holds the secret sealed.
-  const url = webhookReceiver.url("/k1");
-  const { secret, ...created } = await createWebhook(api, alice.token, slug, { url, issue: true });
-  const { id } = created;
-  expect.soft(secret, "the creation's secret").toMatch(secretForm);
-  expect
-    .soft([created.owner_id, created.secret_available], "the creation: its owner, its secret")
-    .toEqual([alice.id, true]);
-  expect
-    .soft(await secretSealedOf(db, id, secret), "the creation's secret, as nerve holds it")
-    .toEqual({ sealed: true, plain_absent: true });
-  const row = await webhookRowOf(db, id);
-  expect.soft(row, "the webhook as nerve holds it").toEqual({
-    url,
-    owner_id: alice.id,
-    updated_by_id: alice.id,
-    project: false,
-    issue: true,
-    cycle: false,
-    module: false,
-    issue_comment: false,
-    is_active: true,
-    disabled_reason: null,
-    deleted: false,
-  });
-
-  // The list and the read: the webhook as its creation answered it, its owner and its secret available, no secret.
-  const listed = await api.GET("/api/v0/workspaces/{slug}/webhooks", {
-    params: { path: { slug } },
-    headers: bearer(alice.token),
-  });
-  expect.soft([listed.response.status, listed.data?.data], "the list, no secret").toEqual([200, [created]]);
-  const read = await api.GET("/api/v0/webhooks/{webhook_id}", hers(id));
-  expect.soft([read.response.status, read.data], "the read, no secret").toEqual([200, created]);
-
-  // Changed: what she gave, hers still, no secret.
-  const moved = webhookReceiver.url("/k1-moved");
-  const changed = await api.PATCH("/api/v0/webhooks/{webhook_id}", {
-    ...hers(id),
-    body: { url: moved, project: true },
-  });
-  expect
-    .soft([changed.response.status, changed.data], "her change, no secret")
-    .toEqual([200, { ...created, url: moved, project: true, updated_at: expect.any(String) }]);
-  expect
-    .soft(await webhookRowOf(db, id), "her change, as nerve holds it")
-    .toEqual({ ...row, url: moved, project: true });
-
-  // A new secret: answered this once, another, sealed; the read after it has none.
-  const renewed = await api.POST("/api/v0/webhooks/{webhook_id}/regenerate-secret", hers(id));
-  expect(renewed.response.status, `a new secret: ${JSON.stringify(renewed.error)}`).toBe(200);
-  const fresh = renewed.data?.secret ?? "";
-  expect
-    .soft([secretForm.test(fresh), fresh === secret], "the new secret: its form, not the first")
-    .toEqual([true, false]);
-  expect
-    .soft(await secretSealedOf(db, id, fresh), "the new secret, as nerve holds it")
-    .toEqual({ sealed: true, plain_absent: true });
-  const reread = await api.GET("/api/v0/webhooks/{webhook_id}", hers(id));
-  expect
-    .soft([reread.response.status, reread.data], "the read after the new secret, no secret")
-    .toEqual([200, { ...created, url: moved, project: true, updated_at: expect.any(String) }]);
-
-  // Another webhook's URL, its scheme in capitals: the same URL once normalized, refused to a creation and a change.
-  const other = await createWebhook(api, alice.token, slug, { url: webhookReceiver.url("/k1-other") });
-  const held = async () => ({ webhooks: await webhooksOf(db, slug), other: await webhookRowOf(db, other.id) });
-  const before = await held();
-  const taken = moved.replace(/^http:/, "HTTP:");
-  const urlTaken = { status: 409, code: "webhook.url_taken" };
-  expect
-    .soft([await creation(api, alice.token, slug, taken), await change(api, alice.token, other.id, taken)], "taken")
-    .toEqual([urlTaken, urlTaken]);
-  expect.soft(await held(), "taken: nothing written").toEqual(before);
-
-  // bob, a member: each call refused. olga, not a member: neither the workspace nor the webhook found. Nothing written.
-  const kept = { webhooks: await webhooksOf(db, slug), webhook: await webhookRowOf(db, id) };
-  const forbidden = { status: 403, code: "forbidden" };
-  expect.soft(await eachCall(api, bob.token, slug, id, webhookReceiver.url("/bob")), "to bob, a member").toEqual({
-    list: forbidden,
-    create: forbidden,
-    read: forbidden,
-    change: forbidden,
-    regenerate: forbidden,
-    delete: forbidden,
-  });
-  const [noWorkspace, noWebhook] = [
-    { status: 404, code: "workspace.not_found" },
-    { status: 404, code: "webhook.not_found" },
-  ];
-  expect
-    .soft(await eachCall(api, olga.token, slug, id, webhookReceiver.url("/olga")), "to olga, not a member")
-    .toEqual({
-      list: noWorkspace,
-      create: noWorkspace,
-      read: noWebhook,
-      change: noWebhook,
-      regenerate: noWebhook,
-      delete: noWebhook,
+  const { secret, created, id, row } =
+    await test.step("Created: its secret answered this once, its owner alice, its secret available", async () => {
+      // Nerve holds the secret sealed.
+      const url = webhookReceiver.url("/k1");
+      const { secret, ...created } = await createWebhook(api, alice.token, slug, { url, issue: true });
+      const { id } = created;
+      expect.soft(secret, "the creation's secret").toMatch(secretForm);
+      expect
+        .soft([created.owner_id, created.secret_available], "the creation: its owner, its secret")
+        .toEqual([alice.id, true]);
+      expect
+        .soft(await secretSealedOf(db, id, secret), "the creation's secret, as nerve holds it")
+        .toEqual({ sealed: true, plain_absent: true });
+      const row = await webhookRowOf(db, id);
+      expect.soft(row, "the webhook as nerve holds it").toEqual({
+        url,
+        owner_id: alice.id,
+        updated_by_id: alice.id,
+        project: false,
+        issue: true,
+        cycle: false,
+        module: false,
+        issue_comment: false,
+        is_active: true,
+        disabled_reason: null,
+        deleted: false,
+      });
+      return { secret, created, id, row };
     });
-  expect
-    .soft({ webhooks: await webhooksOf(db, slug), webhook: await webhookRowOf(db, id) }, "refused: nothing written")
-    .toEqual(kept);
 
-  // Deleted: stamped, hers still; off the list, and not found.
-  const deleted = await api.DELETE("/api/v0/webhooks/{webhook_id}", hers(id));
-  expect.soft(deleted.response.status, "her deletion").toBe(204);
-  expect
-    .soft(await webhookRowOf(db, id), "her deletion, as nerve holds it")
-    .toEqual({ ...kept.webhook, deleted: true });
-  expect
-    .soft(await webhooksOf(db, slug), "the workspace's webhooks after it")
-    .toEqual([{ id: other.id, url: other.url }]);
-  const gone = await api.GET("/api/v0/webhooks/{webhook_id}", hers(id));
-  expect.soft(answer(gone.response, gone.error), "a read of the deleted webhook").toEqual(noWebhook);
+  await test.step("The list and the read", async () => {
+    // The webhook as its creation answered it, its owner and its secret available, no secret.
+    const listed = await api.GET("/api/v0/workspaces/{slug}/webhooks", {
+      params: { path: { slug } },
+      headers: bearer(alice.token),
+    });
+    expect.soft([listed.response.status, listed.data?.data], "the list, no secret").toEqual([200, [created]]);
+    const read = await api.GET("/api/v0/webhooks/{webhook_id}", hers(id));
+    expect.soft([read.response.status, read.data], "the read, no secret").toEqual([200, created]);
+  });
+
+  const moved = webhookReceiver.url("/k1-moved");
+  await test.step("Changed: what she gave, hers still, no secret", async () => {
+    const changed = await api.PATCH("/api/v0/webhooks/{webhook_id}", {
+      ...hers(id),
+      body: { url: moved, project: true },
+    });
+    expect
+      .soft([changed.response.status, changed.data], "her change, no secret")
+      .toEqual([200, { ...created, url: moved, project: true, updated_at: expect.any(String) }]);
+    expect
+      .soft(await webhookRowOf(db, id), "her change, as nerve holds it")
+      .toEqual({ ...row, url: moved, project: true });
+  });
+
+  await test.step("A new secret: answered this once, another, sealed; the read after it has none", async () => {
+    const renewed = await api.POST("/api/v0/webhooks/{webhook_id}/regenerate-secret", hers(id));
+    expect(renewed.response.status, `a new secret: ${JSON.stringify(renewed.error)}`).toBe(200);
+    const fresh = renewed.data?.secret ?? "";
+    expect
+      .soft([secretForm.test(fresh), fresh === secret], "the new secret: its form, not the first")
+      .toEqual([true, false]);
+    expect
+      .soft(await secretSealedOf(db, id, fresh), "the new secret, as nerve holds it")
+      .toEqual({ sealed: true, plain_absent: true });
+    const reread = await api.GET("/api/v0/webhooks/{webhook_id}", hers(id));
+    expect
+      .soft([reread.response.status, reread.data], "the read after the new secret, no secret")
+      .toEqual([200, { ...created, url: moved, project: true, updated_at: expect.any(String) }]);
+  });
+
+  const other = await test.step("Another webhook's URL, its scheme in capitals", async () => {
+    // The same URL once normalized, refused to a creation and a change.
+    const other = await createWebhook(api, alice.token, slug, { url: webhookReceiver.url("/k1-other") });
+    const held = async () => ({ webhooks: await webhooksOf(db, slug), other: await webhookRowOf(db, other.id) });
+    const before = await held();
+    const taken = moved.replace(/^http:/, "HTTP:");
+    const urlTaken = { status: 409, code: "webhook.url_taken" };
+    expect
+      .soft([await creation(api, alice.token, slug, taken), await change(api, alice.token, other.id, taken)], "taken")
+      .toEqual([urlTaken, urlTaken]);
+    expect.soft(await held(), "taken: nothing written").toEqual(before);
+    return other;
+  });
+
+  const { kept, noWebhook } =
+    await test.step("bob, a member: each call refused. olga, not a member: neither the workspace nor the webhook found", async () => {
+      // Nothing written.
+      const kept = { webhooks: await webhooksOf(db, slug), webhook: await webhookRowOf(db, id) };
+      const forbidden = { status: 403, code: "forbidden" };
+      expect.soft(await eachCall(api, bob.token, slug, id, webhookReceiver.url("/bob")), "to bob, a member").toEqual({
+        list: forbidden,
+        create: forbidden,
+        read: forbidden,
+        change: forbidden,
+        regenerate: forbidden,
+        delete: forbidden,
+      });
+      const [noWorkspace, noWebhook] = [
+        { status: 404, code: "workspace.not_found" },
+        { status: 404, code: "webhook.not_found" },
+      ];
+      expect
+        .soft(await eachCall(api, olga.token, slug, id, webhookReceiver.url("/olga")), "to olga, not a member")
+        .toEqual({
+          list: noWorkspace,
+          create: noWorkspace,
+          read: noWebhook,
+          change: noWebhook,
+          regenerate: noWebhook,
+          delete: noWebhook,
+        });
+      expect
+        .soft({ webhooks: await webhooksOf(db, slug), webhook: await webhookRowOf(db, id) }, "refused: nothing written")
+        .toEqual(kept);
+      return { kept, noWebhook };
+    });
+
+  await test.step("Deleted: stamped, hers still; off the list, and not found", async () => {
+    const deleted = await api.DELETE("/api/v0/webhooks/{webhook_id}", hers(id));
+    expect.soft(deleted.response.status, "her deletion").toBe(204);
+    expect
+      .soft(await webhookRowOf(db, id), "her deletion, as nerve holds it")
+      .toEqual({ ...kept.webhook, deleted: true });
+    expect
+      .soft(await webhooksOf(db, slug), "the workspace's webhooks after it")
+      .toEqual([{ id: other.id, url: other.url }]);
+    const gone = await api.GET("/api/v0/webhooks/{webhook_id}", hers(id));
+    expect.soft(answer(gone.response, gone.error), "a read of the deleted webhook").toEqual(noWebhook);
+  });
 });
 
-test("K6 (API): another admin's change of a webhook that nerve turned off for its failures makes him its owner, as the answer says and nerve records, and keeps why it is off; its first owner's new secret takes it back the same way, the reason kept", async ({
+// Another admin's change of a webhook that nerve turned off for its failures makes him its owner, as the answer says
+// and nerve records, and keeps why it is off; its first owner's new secret takes it back the same way, the reason
+// kept.
+test("K6 (API): another admin's change of a webhook makes him its owner", async ({
   api,
   db,
   webhookReceiver,
@@ -252,7 +271,10 @@ test("K6 (API): another admin's change of a webhook that nerve turned off for it
     .toEqual({ ...off, project: true });
 });
 
-test("K9 (API): a creation and a change to the cloud's metadata address, to one in the fixed deny list alone, to a private address and to another loopback address outside the instance's allowed CIDRs are each refused as not allowed, leaving the workspace no other webhook and its webhook as it was", async ({
+// A creation and a change to the cloud's metadata address, to one in the fixed deny list alone, to a private address
+// and to another loopback address outside the instance's allowed CIDRs are each refused as not allowed, leaving the
+// workspace no other webhook and its webhook as it was.
+test("K9 (API): a webhook to an address nerve does not allow is refused", async ({
   api,
   db,
   webhookReceiver,

@@ -8,7 +8,9 @@ import { toast } from "../../fixtures/cycle-pages";
 import { test } from "../../fixtures/profile-image-wire";
 import { expect } from "../../fixtures/test";
 
-test("F1 (page): an attachment chosen on the work item's page is prepared, sent and confirmed; nerve stores it uploaded and bound with the chosen name and size, and its download answers as an attachment of exactly the chosen bytes [local]", async ({
+// An attachment chosen on the work item's page is prepared, sent and confirmed; nerve stores it uploaded and bound
+// with the chosen name and size, and its download answers as an attachment of exactly the chosen bytes [local].
+test("F1 (page): an attachment chosen on the work item's page is prepared, sent and confirmed", async ({
   imageWorld: world,
 }, info) => {
   const { page, db } = world;

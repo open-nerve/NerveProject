@@ -74,10 +74,7 @@ async function noteFocus(page: Page, testInfo: TestInfo, step: string): Promise<
   testInfo.annotations.push({ type: "focus", description: `${step}: ${await focusedName(page)}` });
 }
 
-test("H20 (page): Web's views read, answered after a move to Ops' views, lists nothing there; Hot's read, answered after Cold's switcher opened Hot by the keyboard and Back came to Cold, writes nothing into Cold's page, and Hot opened again reads it anew, as alice changed it meanwhile; Update view of Hot, answered after Back came to Cold, says nothing there, and Forward reads Hot anew too; Hot's read, held as Back and Forward entered Hot again, answered after that entry's own, leaves Hot's page as it is", async ({
-  api,
-  signedInPage,
-}, testInfo) => {
+test("H20 (page): Web's views read late change nothing on Ops' views", async ({ api, signedInPage }, testInfo) => {
   const w = await viewWorld(api, testInfo);
   await createIssue(api, w.alice.token, w.web.id, { name: "Crash", priority: "urgent" });
   await createIssue(api, w.alice.token, w.web.id, { name: "Typo", priority: "low" });
@@ -89,133 +86,148 @@ test("H20 (page): Web's views read, answered after a move to Ops' views, lists n
   const hotPath = `/api/v0/views/${hot.id}`;
   const issues = `/api/v0/projects/${w.web.id}/issues`;
 
-  // Cold's page, then Ops' views: both pages' code loaded before any route is (WebKit's preloads).
-  const page = await signedInPage(w.alice.tokens);
-  const watch = await watchPage(page);
-  const recorded = recordApi(page);
-  await page.goto(viewPath(w.slug, w.web.id, cold.id));
-  await expect.poll(() => shownItems(page)).toEqual(["Typo"]);
-  await readsSettled(recorded);
-  await moveWithinApp(page, viewsPath(w.slug, ops.id), () =>
-    expect.poll(() => listedViews(page)).toEqual(["Ops board"])
-  );
-  await readsSettled(recorded);
+  const { page, watch, recorded } =
+    await test.step("Cold's page, then Ops' views: both pages' code loaded before any route is (WebKit's preloads)", async () => {
+      const page = await signedInPage(w.alice.tokens);
+      const watch = await watchPage(page);
+      const recorded = recordApi(page);
+      await page.goto(viewPath(w.slug, w.web.id, cold.id));
+      await expect.poll(() => shownItems(page)).toEqual(["Typo"]);
+      await readsSettled(recorded);
+      await moveWithinApp(page, viewsPath(w.slug, ops.id), () =>
+        expect.poll(() => listedViews(page)).toEqual(["Ops board"])
+      );
+      await readsSettled(recorded);
+      return { page, watch, recorded };
+    });
 
-  // Web's views, their read held, then Ops' again: let through, Ops' list as it was; Back, Web's list.
-  const releaseList = await holdAnswer(page, "GET", webViews);
-  await moveWithinApp(page, viewsPath(w.slug, w.web.id), () =>
-    expect.poll(() => recorded().requests).toContain(viewsRead(w.web.id))
-  );
-  await moveWithinApp(page, viewsPath(w.slug, ops.id), () =>
-    expect.poll(() => listedViews(page)).toEqual(["Ops board"])
-  );
-  await readsSettled(recorded, 1);
-  expect((await answerTo(page, "GET", webViews, releaseList)).status()).toBe(200);
-  expect(await shownWithin(page.getByRole("link", { name: "Hot", exact: true })), "Web's Hot, on Ops' list").toBe(
-    false
-  );
-  expect(await listedViews(page)).toEqual(["Ops board"]);
-  await page.goBack();
-  await expect.poll(() => listedViews(page)).toEqual(["Cold", "Hot"]);
-  await readsSettled(recorded);
-
-  // Cold's page; its switcher, by the keyboard, opens Hot, whose read nerve answers and the page waits for, alice then
-  // changing Hot elsewhere; Back to Cold, then Hot's late answer: Cold's page as it was, its list, its name.
-  await answerTo(page, "GET", issues, () => page.getByRole("link", { name: "Cold", exact: true }).click());
-  await expect.poll(() => shownItems(page)).toEqual(["Typo"]);
-  await readsSettled(recorded);
-  const answered = deferred();
-  const releaseHot = await holdAnswer(page, "GET", hotPath, 1, () => answered.resolve());
-  await switchByKeyboard(page, recorded, "Cold", "Hot");
-  await expectArrival(page, viewPath(w.slug, w.web.id, hot.id));
-  await answered.promise;
-  viewOf(await viewCalls(api).update(w.alice.token, hot.id, { filters: {} }), 200);
-  // Cold mounted again reads Cold, then its list (the list's rows of before show meanwhile): both answered
-  await answerTo(page, "GET", issues, async () => {
+  await test.step("Web's views, their read held, then Ops' again: let through, Ops' list as it was; Back, Web's list", async () => {
+    const releaseList = await holdAnswer(page, "GET", webViews);
+    await moveWithinApp(page, viewsPath(w.slug, w.web.id), () =>
+      expect.poll(() => recorded().requests).toContain(viewsRead(w.web.id))
+    );
+    await moveWithinApp(page, viewsPath(w.slug, ops.id), () =>
+      expect.poll(() => listedViews(page)).toEqual(["Ops board"])
+    );
+    await readsSettled(recorded, 1);
+    expect((await answerTo(page, "GET", webViews, releaseList)).status()).toBe(200);
+    expect(await shownWithin(page.getByRole("link", { name: "Hot", exact: true })), "Web's Hot, on Ops' list").toBe(
+      false
+    );
+    expect(await listedViews(page)).toEqual(["Ops board"]);
     await page.goBack();
+    await expect.poll(() => listedViews(page)).toEqual(["Cold", "Hot"]);
+    await readsSettled(recorded);
   });
-  await expectArrival(page, viewPath(w.slug, w.web.id, cold.id));
-  await expect.poll(() => shownItems(page)).toEqual(["Typo"]);
-  await readsSettled(recorded, 1);
-  const late = recordApi(page);
-  expect((await answerTo(page, "GET", hotPath, releaseHot)).status()).toBe(200);
-  expect(await shownWithin(rowOptions(page, "Crash")), "Hot's Crash, on Cold's page").toBe(false);
-  expect(await shownItems(page)).toEqual(["Typo"]);
-  await expect(pageMain(page).getByRole("button", { name: "Cold", exact: true })).toBeVisible();
-  await readsSettled(late);
-  expect(late().requests, "what Hot's late answer read").toEqual([]);
 
-  // Hot again, by the switcher: read anew, once, its words nerve's now: none, Crash and Typo listed.
-  const again = recordApi(page);
-  await switchByKeyboard(page, recorded, "Cold", "Hot");
-  await expect.poll(() => shownItems(page)).toEqual(["Crash", "Typo"]);
-  await readsSettled(again);
-  expect(again().requests.filter((request) => request === viewRead(hot.id))).toHaveLength(1);
-  await expect(removeFilterButtons(pageMain(page))).toHaveCount(0);
+  const releaseHot = await test.step("Cold's page; its switcher, by the keyboard, opens Hot", async () => {
+    // Whose read nerve answers and the page waits for, alice then changing Hot elsewhere; Back to Cold, then Hot's
+    // late answer: Cold's page as it was, its list, its name.
+    await answerTo(page, "GET", issues, () => page.getByRole("link", { name: "Cold", exact: true }).click());
+    await expect.poll(() => shownItems(page)).toEqual(["Typo"]);
+    await readsSettled(recorded);
+    const answered = deferred();
+    const releaseHot = await holdAnswer(page, "GET", hotPath, 1, () => answered.resolve());
+    await switchByKeyboard(page, recorded, "Cold", "Hot");
+    await expectArrival(page, viewPath(w.slug, w.web.id, hot.id));
+    await answered.promise;
+    viewOf(await viewCalls(api).update(w.alice.token, hot.id, { filters: {} }), 200);
+    return releaseHot;
+  });
+  await test.step("Cold mounted again reads Cold, then its list (the list's rows of before show meanwhile)", async () => {
+    // Both answered
+    await answerTo(page, "GET", issues, async () => {
+      await page.goBack();
+    });
+    await expectArrival(page, viewPath(w.slug, w.web.id, cold.id));
+    await expect.poll(() => shownItems(page)).toEqual(["Typo"]);
+    await readsSettled(recorded, 1);
+    const late = recordApi(page);
+    expect((await answerTo(page, "GET", hotPath, releaseHot)).status()).toBe(200);
+    expect(await shownWithin(rowOptions(page, "Crash")), "Hot's Crash, on Cold's page").toBe(false);
+    expect(await shownItems(page)).toEqual(["Typo"]);
+    await expect(pageMain(page).getByRole("button", { name: "Cold", exact: true })).toBeVisible();
+    await readsSettled(late);
+    expect(late().requests, "what Hot's late answer read").toEqual([]);
+  });
 
-  // Low, the draft's; Update view, its answer held; Back to Cold. Let through: nothing said on Cold's page. alice then
-  // makes Hot urgent elsewhere; Forward: Hot read anew, once, its words nerve's now: urgent, Crash alone.
-  await addCondition(page, "Priority");
-  await answerTo(page, "GET", issues, () => page.getByRole("option", { name: "Low", exact: true }).click());
-  await page.keyboard.press("Escape");
-  await expect.poll(() => shownItems(page)).toEqual(["Typo"]);
-  await readsSettled(recorded);
-  const update = await sentHeld(page, "PATCH", hotPath, () => rowButton(page, "Update view").click());
-  await answerTo(page, "GET", issues, async () => {
-    await page.goBack();
+  await test.step("Hot again, by the switcher: read anew, once, its words nerve's now: none, Crash and Typo listed", async () => {
+    const again = recordApi(page);
+    await switchByKeyboard(page, recorded, "Cold", "Hot");
+    await expect.poll(() => shownItems(page)).toEqual(["Crash", "Typo"]);
+    await readsSettled(again);
+    expect(again().requests.filter((request) => request === viewRead(hot.id))).toHaveLength(1);
+    await expect(removeFilterButtons(pageMain(page))).toHaveCount(0);
   });
-  await expect.poll(() => shownItems(page)).toEqual(["Typo"]);
-  await expect(pageMain(page).getByRole("button", { name: "Cold", exact: true })).toBeVisible();
-  await readsSettled(recorded, 1);
-  expect((await update.release()).status()).toBe(200);
-  expect(await shownWithin(anyToast(page))).toBe(false);
-  await expectArrival(page, viewPath(w.slug, w.web.id, cold.id));
-  expect(update.body).toEqual({
-    filters: { priority: ["low"] },
-    display_filters: viewDefaults.display_filters,
-    display_properties: viewDefaults.display_properties,
-  });
-  viewOf(await viewCalls(api).update(w.alice.token, hot.id, { filters: { priority: ["urgent"] } }), 200);
-  const forward = recordApi(page);
-  await page.goForward();
-  await expect.poll(() => shownItems(page)).toEqual(["Crash"]);
-  await readsSettled(forward);
-  expect(forward().requests.filter((request) => request === viewRead(hot.id))).toHaveLength(1);
-  await expect(removeFilterButtons(pageMain(page))).toHaveCount(1);
-  await expect(rowButton(page, "Update view")).toHaveCount(0);
 
-  // Back to Cold; Forward enters Hot, its read held; Back to Cold again, and Forward enters Hot again, whose own read
-  // nerve answers. Then the held one: Hot's page as it was, Crash under its header, nothing read (review m1).
-  await answerTo(page, "GET", issues, async () => {
-    await page.goBack();
-  });
-  await expect.poll(() => shownItems(page)).toEqual(["Typo"]);
-  await readsSettled(recorded);
-  const releaseFirst = await holdAnswer(page, "GET", hotPath);
-  await page.goForward();
-  await expectArrival(page, viewPath(w.slug, w.web.id, hot.id));
-  await readsSettled(recorded, 1);
-  await answerTo(page, "GET", issues, async () => {
-    await page.goBack();
-  });
-  await expect.poll(() => shownItems(page)).toEqual(["Typo"]);
-  await answerTo(page, "GET", issues, async () => {
+  await test.step("Low, the draft's; Update view, its answer held; Back to Cold", async () => {
+    // Let through: nothing said on Cold's page. alice then makes Hot urgent elsewhere; Forward: Hot read anew,
+    // once, its words nerve's now: urgent, Crash alone.
+    await addCondition(page, "Priority");
+    await answerTo(page, "GET", issues, () => page.getByRole("option", { name: "Low", exact: true }).click());
+    await page.keyboard.press("Escape");
+    await expect.poll(() => shownItems(page)).toEqual(["Typo"]);
+    await readsSettled(recorded);
+    const update = await sentHeld(page, "PATCH", hotPath, () => rowButton(page, "Update view").click());
+    await answerTo(page, "GET", issues, async () => {
+      await page.goBack();
+    });
+    await expect.poll(() => shownItems(page)).toEqual(["Typo"]);
+    await expect(pageMain(page).getByRole("button", { name: "Cold", exact: true })).toBeVisible();
+    await readsSettled(recorded, 1);
+    expect((await update.release()).status()).toBe(200);
+    expect(await shownWithin(anyToast(page))).toBe(false);
+    await expectArrival(page, viewPath(w.slug, w.web.id, cold.id));
+    expect(update.body).toEqual({
+      filters: { priority: ["low"] },
+      display_filters: viewDefaults.display_filters,
+      display_properties: viewDefaults.display_properties,
+    });
+    viewOf(await viewCalls(api).update(w.alice.token, hot.id, { filters: { priority: ["urgent"] } }), 200);
+    const forward = recordApi(page);
     await page.goForward();
+    await expect.poll(() => shownItems(page)).toEqual(["Crash"]);
+    await readsSettled(forward);
+    expect(forward().requests.filter((request) => request === viewRead(hot.id))).toHaveLength(1);
+    await expect(removeFilterButtons(pageMain(page))).toHaveCount(1);
+    await expect(rowButton(page, "Update view")).toHaveCount(0);
   });
-  await expect.poll(() => shownItems(page)).toEqual(["Crash"]);
-  await readsSettled(recorded, 1);
-  const lateFirst = recordApi(page);
-  expect((await answerTo(page, "GET", hotPath, releaseFirst)).status()).toBe(200);
-  expect(await hiddenWithin(rowOptions(page, "Crash")), "Hot's Crash, as its first read answered").toBe(false);
-  await expect(pageMain(page).getByRole("button", { name: "Hot", exact: true })).toBeVisible();
-  await readsSettled(lateFirst);
-  expect(lateFirst().requests, "what Hot's first read's late answer read").toEqual([]);
 
-  expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
-  await expectQuietConsole(page, watch);
+  await test.step("Back to Cold; Forward enters Hot, its read held", async () => {
+    // Back to Cold again, and Forward enters Hot again, whose own read nerve answers. Then the held one: Hot's
+    // page as it was, Crash under its header, nothing read (review m1).
+    await answerTo(page, "GET", issues, async () => {
+      await page.goBack();
+    });
+    await expect.poll(() => shownItems(page)).toEqual(["Typo"]);
+    await readsSettled(recorded);
+    const releaseFirst = await holdAnswer(page, "GET", hotPath);
+    await page.goForward();
+    await expectArrival(page, viewPath(w.slug, w.web.id, hot.id));
+    await readsSettled(recorded, 1);
+    await answerTo(page, "GET", issues, async () => {
+      await page.goBack();
+    });
+    await expect.poll(() => shownItems(page)).toEqual(["Typo"]);
+    await answerTo(page, "GET", issues, async () => {
+      await page.goForward();
+    });
+    await expect.poll(() => shownItems(page)).toEqual(["Crash"]);
+    await readsSettled(recorded, 1);
+    const lateFirst = recordApi(page);
+    expect((await answerTo(page, "GET", hotPath, releaseFirst)).status()).toBe(200);
+    expect(await hiddenWithin(rowOptions(page, "Crash")), "Hot's Crash, as its first read answered").toBe(false);
+    await expect(pageMain(page).getByRole("button", { name: "Hot", exact: true })).toBeVisible();
+    await readsSettled(lateFirst);
+    expect(lateFirst().requests, "what Hot's first read's late answer read").toEqual([]);
+    expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
+    await expectQuietConsole(page, watch);
+  });
 });
 
-test("H20 (page): alice's deletion of Old from its page, answered after Back came to Keep, says nothing and goes nowhere; her Update view of Keep, answered after another tab signed bob in, says nothing on his page, Keep as nerve gives it to him", async ({
+// Alice's deletion of Old from its page, answered after Back came to Keep, says nothing and goes nowhere; her Update
+// view of Keep, answered after another tab signed bob in, says nothing on his page, Keep as nerve gives it to him.
+test("H20 (page): alice's deletion of a view, answered after Back, says nothing and goes nowhere", async ({
   api,
   context,
   db,
@@ -281,7 +293,11 @@ test("H20 (page): alice's deletion of Old from its page, answered after Back cam
   await expectQuietConsole(page, watch);
 });
 
-test("H20 (page): alice works Web's views by the keyboard: a row's menu opens and closes back onto its button; Add view's dialog goes round its icon, name, description, Cancel and Create View, its icon picker's Escape closing the picker alone, the next the dialog, back onto Add view; on Hot's page the wide header's Table and the narrow row's Calendar change the draft alone, and Update view saves it, the focus then on the filters row's Add filter", async ({
+// Alice works Web's views by the keyboard: a row's menu opens and closes back onto its button; Add view's dialog goes
+// round its icon, name, description, Cancel and Create View, its icon picker's Escape closing the picker alone, the
+// next the dialog, back onto Add view; on Hot's page the wide header's Table and the narrow row's Calendar change the
+// draft alone, and Update view saves it, the focus then on the filters row's Add filter.
+test("H20 (page): alice works Web's views and a view's page by the keyboard", async ({
   api,
   browserName,
   signedInPage,
