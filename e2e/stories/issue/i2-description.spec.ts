@@ -345,8 +345,9 @@ test("I2 (page): opening a task list another member wrote through the API change
 });
 
 // The description has not had the focus yet. The mention is of someone who is no member: a member's is a link to their
-// page. Without the caret there, what is typed next is lost, or is at the start of the text.
-test("I2 (page): a press on a to-do's checkbox or on a mention, let go of at once or held, puts the caret there", async ({
+// page. Without the caret there, what is typed next is lost, or is at the start of the text. A double click picks letters
+// of the name, where nothing can be typed either: it selects the mention, for what is typed next to replace.
+test("I2 (page): what is typed after a press on a to-do's checkbox or on a mention, held or double too, is there", async ({
   api,
   page,
 }, info) => {
@@ -362,25 +363,26 @@ test("I2 (page): a press on a to-do's checkbox or on a mention, let go of at onc
   await openIssueDetail(page, seed, issue);
   const editor = descriptionEditor(page, issue.id);
   const checkbox = editor.getByRole("checkbox");
-  const pressThenType = async (on: Locator, after: string[], held?: { delay: number }) => {
+  const pressThenType = async (press: () => Promise<void>, after: string[], ticks = false) => {
     await updateIssue(api, seed.member.token, issue.id, written);
     await page.reload();
     await expect(editor.locator("p")).toHaveText(["First", "Do", "See @suspended user later"]);
     const saved = await answerTo(page, "PATCH", `/api/v0/issues/${issue.id}`, async () => {
-      await on.click(held);
+      await press();
       // the caret comes a moment after the focus
       await expect.poll(() => editor.evaluate((text) => text.contains(document.getSelection()!.anchorNode))).toBe(true);
       await page.keyboard.type("X");
     });
     expect(saved.status()).toBe(200);
     await expect(editor.locator("p")).toHaveText(after);
-    await expect(checkbox).toBeChecked({ checked: on === checkbox });
+    await expect(checkbox).toBeChecked({ checked: ticks });
   };
   const mentioned = editor.getByText("@suspended user");
   for (const held of [undefined, { delay: 600 }]) {
-    await pressThenType(checkbox, ["First", "DoX", "See @suspended user later"], held);
-    await pressThenType(mentioned, ["First", "Do", "See @suspended userX later"], held);
+    await pressThenType(() => checkbox.click(held), ["First", "DoX", "See @suspended user later"], true);
+    await pressThenType(() => mentioned.click(held), ["First", "Do", "See @suspended userX later"]);
   }
+  await pressThenType(() => mentioned.dblclick(), ["First", "Do", "See X later"]);
 });
 
 // The very first character typed into an empty description, a new work item's description or a comment, or beside an

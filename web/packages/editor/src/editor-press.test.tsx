@@ -76,24 +76,56 @@ it("one ticked in an editor that has the focus leaves the caret where it is", as
   expect(editor.getHTML()).toContain('data-checked="true"');
 });
 
-/** What the browser does by itself in a name that is pressed on; the name's text is still selected if ProseMirror let it be. */
-async function selectInName(editor: Editor, from: number, to: number) {
+const nameText = () => host.querySelector("b")!.firstChild!;
+/** What the browser selects by itself as the pointer goes over a name. Says whether ProseMirror has let that be. */
+async function select(editor: Editor, from: [Node, number], to: [Node, number]) {
   editor.view.focus();
-  const name = host.querySelector("b")!.firstChild!;
   await act(async () => {
-    document.getSelection()!.setBaseAndExtent(name, from, name, to);
+    document.getSelection()!.setBaseAndExtent(...from, ...to);
     document.dispatchEvent(new Event("selectionchange"));
   });
-  return document.getSelection()!.anchorNode === name;
+  return document.getSelection()!.anchorNode === from[0];
 }
+/** The pointer lets go, over the name. */
+const letGo = () =>
+  act(async () => nameText().parentElement!.dispatchEvent(new MouseEvent("mouseup", { bubbles: true })));
 
 it("the browser's caret in a mention's name, where nothing can be typed, goes beside the mention", async () => {
   const editor = await mount();
-  expect(await selectInName(editor, 2, 2)).toBe(false);
+  expect(await select(editor, [nameText(), 2], [nameText(), 2])).toBe(false);
+  await letGo();
   typeText(editor, "X");
   expect(editor.getText()).toMatch(/^First\n[^X]*See @AdaX later$/);
 });
 
-it("letters selected in a mention's name, to be copied, stay so", async () => {
-  expect(await selectInName(await mount(), 1, 4)).toBe(true);
+it("a press let go of before the page has said where its caret is does not select the mention", async () => {
+  const editor = await mount();
+  editor.view.focus();
+  document.getSelection()!.collapse(nameText(), 2);
+  await letGo();
+  expect(editor.state.selection.empty).toBe(true);
+});
+
+it("letters picked in a mention's name have the whole mention selected, which what is typed next replaces", async () => {
+  const editor = await mount();
+  await select(editor, [nameText(), 1], [nameText(), 4]);
+  await letGo();
+  typeText(editor, "X");
+  expect(editor.getText()).toMatch(/^First\n[^X]*See X later$/);
+});
+
+it("a selection from the text before it into the name stays that", async () => {
+  const editor = await mount();
+  const see = host.querySelector("b")!.closest("p")!.firstChild!;
+  await select(editor, [see, 1], [nameText(), 4]);
+  await letGo();
+  typeText(editor, "X");
+  expect(editor.getText()).toMatch(/^First\n[^X]*SX later$/);
+});
+
+it("in a text that is only read, letters picked in the name stay selected, to be copied", async () => {
+  const editor = await mount(false);
+  expect(await select(editor, [nameText(), 1], [nameText(), 4])).toBe(true);
+  await letGo();
+  expect(document.getSelection()!.toString()).toBe("Ada");
 });
