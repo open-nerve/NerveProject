@@ -41,6 +41,7 @@ import {
 } from "../../fixtures/locators/issue-detail";
 import { issueRow } from "../../fixtures/locators/issue-list";
 import { closePeekButton, peekView } from "../../fixtures/locators/issue-peek";
+import { mainSidebar } from "../../fixtures/locators/workspace-menu";
 import { openCommands } from "../../fixtures/power-k";
 import { test } from "../../fixtures/profile-image-wire";
 import { expectDecoded } from "../../fixtures/profile-images-page";
@@ -368,9 +369,17 @@ for (const [status, kind] of [
     // The owner's refusal is a conclusion, not a passing failure: every input ends with it.
     await expect.poll(() => files.watch.apiFailures).toContain(`${status} GET /api/v0/issues/${issue.id}`);
 
-    // The same work item, visible again: a new owner holding none of the old input. The detail's reader asks for it;
-    // the peek's 404 has the page read again the list it came from, which still holds it, and it shows by itself.
-    if (kind === "detail") await retryButton(host.getByRole("alert")).click();
+    // The same work item, visible again: a new owner holding none of the old input. The detail reads it as it is opened
+    // again, and leaving it asks nothing, as it would of input still held; the peek's 404 has the page read again the
+    // list it came from, which still holds it, and it shows by itself.
+    if (kind === "detail") {
+      await expect(host.getByRole("alert")).toHaveText("Your role does not allow this.");
+      const { pathname } = new URL(page.url());
+      await mainSidebar(page).getByRole("link", { name: "Drafts", exact: true }).click();
+      await expect(page).toHaveURL(/\/drafts$/);
+      await expect(modalDialog(page)).toHaveCount(0);
+      await moveWithinApp(page, pathname, c.title);
+    }
     await expect(c.title).toHaveValue(issue.name);
     await expectNoOldInput(c);
     await pastAutosave(page);

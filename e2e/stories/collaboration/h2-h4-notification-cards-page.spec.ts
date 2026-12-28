@@ -309,7 +309,7 @@ test("H2–H4 (page): bob's cards say each of Alice's changes of a work item, he
     await Promise.all(embedReads);
     await readsSettled(requests);
     // bob leaves Web (in another sign-in of his) and opens its card of the priority, before the page's refresh: the
-    // preview reads its work item, not found, and says so, with a retry, while nerve's answer to marking the
+    // preview reads its work item, not found, and says so, with no retry, while nerve's answer to marking the
     // notification read is held; then that answer, not found too, is said in a toast, once, the card leaves and the
     // preview shows nothing selected.
     expect(await projectMemberWrites(api, web.id).leave(bob.token)).toEqual({ status: 204 });
@@ -319,7 +319,8 @@ test("H2–H4 (page): bob's cards say each of Alice's changes of a work item, he
     await cardSaying(page, "Alice set the priority to High").getByRole("button").first().click();
     expect((await refused).status()).toBe(404);
     const failure = page.getByRole("alert").filter({ hasText: "The work item does not exist, or you cannot see it." });
-    await expect(retryButton(failure)).toBeVisible();
+    await expect(failure).toBeVisible();
+    await expect(retryButton(failure)).toHaveCount(0);
     await release();
     await expect(toast(page, "The notification does not exist, or you cannot see it.")).toHaveCount(1);
     await expect(cardSaying(page, "Alice set the priority to High")).toHaveCount(0);
