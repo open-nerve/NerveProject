@@ -90,7 +90,7 @@ func TestCreateCycleDraft(t *testing.T) {
 	if !c.CreatedAt.Equal(w.clock.At) || !c.UpdatedAt.Equal(w.clock.At) || len(w.created) != 1 || w.created[0] != c {
 		t.Fatalf("stored %+v at %s/%s", w.created, c.CreatedAt, c.UpdatedAt)
 	}
-	sharedtest.WantWrites(t, w.calls, decided(domain.ActionCycleWrite, "Now", "CreateCycle", "Publish planning.cycle_created")...)
+	sharedtest.WantWrites(t, w.calls, decided(domain.ActionCycleWrite, "LowestCycleSortOrder", "Now", "CreateCycle", "Publish planning.cycle_created")...)
 	sharedtest.WantNone(t, w.calls, "ProjectCycleDates") // a draft has none to check
 }
 
