@@ -5,8 +5,8 @@
  */
 
 // local imports
-import { Button } from "../button/button";
 import { cn } from "@nerve/utils";
+import { EmptyStateActions } from "./actions";
 import { getDetailedAsset } from "./assets/asset-registry";
 import type { DetailedAssetType } from "./assets/asset-types";
 import type { BaseEmptyStateCommonProps } from "./types";
@@ -49,18 +49,7 @@ export function EmptyStateDetailed({
             </div>
           )}
 
-          {customButton
-            ? customButton
-            : actions &&
-              actions.length > 0 && (
-                <div className="flex flex-col gap-4 sm:flex-row">
-                  {actions.map(({ label, variant, ...rest }) => (
-                    <Button key={label} variant={variant} size="xl" {...rest}>
-                      {label}
-                    </Button>
-                  ))}
-                </div>
-              )}
+          {customButton || <EmptyStateActions actions={actions} size="xl" />}
         </div>
       </div>
     </div>

@@ -36,13 +36,15 @@ export const ProjectAccessRestriction = observer(function ProjectAccessRestricti
           assetKey="no-access"
           assetClassName="size-40"
           actions={[
-            {
-              label: props.isJoinButtonDisabled
-                ? t("project_empty_state.no_access.cta_loading")
-                : t("project_empty_state.no_access.cta_primary"),
-              onClick: props.handleJoinProject,
-              disabled: props.isJoinButtonDisabled,
-            },
+            props.isJoinButtonDisabled
+              ? {
+                  // not the native disabled, which takes the focus from it: refused, it is pressed again
+                  label: t("project_empty_state.no_access.cta_loading"),
+                  "aria-busy": true,
+                  "aria-disabled": true,
+                  className: "cursor-progress",
+                }
+              : { label: t("project_empty_state.no_access.cta_primary"), onClick: props.handleJoinProject },
           ]}
         />
       </div>
