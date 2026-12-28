@@ -138,6 +138,16 @@ func portOf(call string) string {
 	return name
 }
 
+// callName names the nth call of path, without its ids: the port, and that
+// it is asked again.
+func callName(path []string, n int) string {
+	name := portOf(path[n])
+	if slices.ContainsFunc(path[:n], func(call string) bool { return portOf(call) == name }) {
+		return name + " again"
+	}
+	return name
+}
+
 // failOn makes the nth call of path fail over f with errDisk: a port's name
 // says whose failure it is, and the second read of a row is f.store.reread's.
 func failOn(f *writeFixture, path []string, n int) {
@@ -161,7 +171,7 @@ func failOn(f *writeFixture, path []string, n int) {
 func TestLocksReturnEachFailure(t *testing.T) {
 	for _, w := range lockedWrites() {
 		for n := 1; n < len(w.path); n++ {
-			t.Run(fmt.Sprintf("%s, %s", w.name, w.path[n]), func(t *testing.T) {
+			t.Run(w.name+", "+callName(w.path, n), func(t *testing.T) {
 				f, err := w.write(func(f *writeFixture) { failOn(f, w.path, n) })
 				wantStoppedOnPath(t, f, err, errDisk, w.path[:n+1])
 			})

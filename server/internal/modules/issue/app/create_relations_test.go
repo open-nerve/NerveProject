@@ -267,9 +267,13 @@ type relateCase struct {
 // and, once the precheck's calls have passed, far's read and its decision
 // again under the locks (reachUnder), after reaching's calls up to it.
 func TestCreateIssueRelationsStopsAtAFailingPort(t *testing.T) {
-	for _, port := range []string{"GetIssue", "Authorize", line("GetIssue", farID), line("Authorize", alice, domain.ActionRead, acme, ops),
-		"LockMany", "Related", "InsertRelations", "MarkChanged", "InsertActivities", "UnfilteredIssueSummaries", "SubIssueCounts"} {
-		t.Run(port, func(t *testing.T) {
+	ports := map[string]string{"GetIssue of far": line("GetIssue", farID), "Authorize on far": line("Authorize", alice, domain.ActionRead, acme, ops)}
+	for _, port := range []string{"GetIssue", "Authorize", "LockMany", "Related", "InsertRelations", "MarkChanged", "InsertActivities",
+		"UnfilteredIssueSummaries", "SubIssueCounts"} {
+		ports[port] = port
+	}
+	for name, port := range ports {
+		t.Run(name, func(t *testing.T) {
 			uc, w, _, id, _ := newRelate()
 			w.log.fail = port
 			_, err := uc.Execute(as(alice), id, domain.RelatesTo, []uuid.UUID{farID, nearID})

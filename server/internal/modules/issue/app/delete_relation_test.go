@@ -224,13 +224,15 @@ func TestDeleteIssueRelationRefusals(t *testing.T) {
 func TestDeleteIssueRelationStopsAtAFailingPort(t *testing.T) {
 	far, near := line("Authorize", alice, domain.ActionUpdate, acme, ops), line("Authorize", alice, domain.ActionUpdate, acme, web)
 	for _, tt := range []struct {
-		port    string
-		answers []error // the Authorizer's
+		name, port string
+		answers    []error // the Authorizer's
 	}{
-		{"GetRelation", nil}, {"GetIssue", nil}, {line("GetIssue", nearID), nil}, {"Authorize", nil}, {near, []error{shared.Forbidden()}},
-		{"LockMany", nil}, {"DeleteRelation", nil}, {"MarkChanged", nil}, {"InsertActivities", nil},
+		{"GetRelation", "GetRelation", nil}, {"GetIssue", "GetIssue", nil}, {"GetIssue of near", line("GetIssue", nearID), nil},
+		{"Authorize", "Authorize", nil}, {"Authorize on near, far refused", near, []error{shared.Forbidden()}},
+		{"LockMany", "LockMany", nil}, {"DeleteRelation", "DeleteRelation", nil}, {"MarkChanged", "MarkChanged", nil},
+		{"InsertActivities", "InsertActivities", nil},
 	} {
-		t.Run(tt.port, func(t *testing.T) {
+		t.Run(tt.name, func(t *testing.T) {
 			uc, w, _ := newUnrelate()
 			w.log.fail, w.auth.answers = tt.port, tt.answers
 			wantStoppedAt(t, w, uc.Execute(as(alice), relationID), tt.port)

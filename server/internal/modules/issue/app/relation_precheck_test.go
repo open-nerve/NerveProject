@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -10,12 +11,15 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
+// endProjects are the projects of the relation's two ends, by the end.
+var endProjects = map[string]uuid.UUID{"near": web, "far": ops}
+
 // Removing either endpoint Find makes these refusals authorize or enter a gate.
 func TestDeleteRelationDeletedEndpointPrecheck(t *testing.T) {
 	for _, reverse := range []bool{false, true} {
-		for _, deleted := range []uuid.UUID{web, ops} {
+		for name, deleted := range endProjects {
 			for _, allowed := range []bool{false, true} {
-				t.Run(line("endpoint", reverse, deleted, allowed), func(t *testing.T) {
+				t.Run(fmt.Sprintf("%s's project deleted, reverse %t, allowed %t", name, reverse, allowed), func(t *testing.T) {
 					_, w, rel := newUnrelate()
 					if reverse {
 						fromNear(w, rel)
@@ -46,8 +50,8 @@ func TestDeleteRelationDeletedEndpointPrecheck(t *testing.T) {
 			}
 		}
 	}
-	for _, project := range []uuid.UUID{web, ops} {
-		t.Run(line("Find error", project), func(t *testing.T) {
+	for name, project := range endProjects {
+		t.Run("Find error of "+name+"'s project", func(t *testing.T) {
 			uc, w, _ := newUnrelate()
 			w.log.fail = line("Find", project)
 			if err := uc.Execute(as(alice), relationID); err != errDisk {
@@ -59,8 +63,8 @@ func TestDeleteRelationDeletedEndpointPrecheck(t *testing.T) {
 
 // Removing eitherWrite.lockAndDecide's map check lets a project disappearing after Find reach authorization.
 func TestDeleteRelationChecksBothLockedProjects(t *testing.T) {
-	for _, deleted := range []uuid.UUID{web, ops} {
-		t.Run(deleted.String(), func(t *testing.T) {
+	for name, deleted := range endProjects {
+		t.Run(name+"'s project deleted", func(t *testing.T) {
 			uc, w, rel := newUnrelate()
 			w.project.waited = func() {
 				if deleted == web {

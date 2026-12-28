@@ -211,8 +211,12 @@ func TestAutoArchiveRechecksPolicyUnderLock(t *testing.T) {
 	}
 }
 func TestAutoArchivePropagatesEveryPortFailure(t *testing.T) {
-	for _, port := range []string{"Scan", "Tx", "Lock", "States", "OpenTargets", "Update", "Activities", line("Event", bob), line("Event", dave)} {
-		t.Run(port, func(t *testing.T) {
+	ports := map[string]string{"the first event": line("Event", bob), "the last event": line("Event", dave)}
+	for _, port := range []string{"Scan", "Tx", "Lock", "States", "OpenTargets", "Update", "Activities"} {
+		ports[port] = port
+	}
+	for name, port := range ports {
+		t.Run(name, func(t *testing.T) {
 			f, d := archiveSetup()
 			f.log.fail = port
 			n, err := app.NewAutoArchive(d).Execute(context.Background())
