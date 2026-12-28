@@ -9,13 +9,13 @@ import {
   registeredPAT,
   removeRecord,
 } from "../../fixtures/auth";
-import { submitSignIn } from "../../fixtures/auth-pages";
+import { expectArrival, submitSignIn } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { recordApi } from "../../fixtures/cycle-pages";
 import { answerTo, holdAnswer, registerOnboarded, sentTo } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 import { invitationLinkOf } from "../../fixtures/workspace-pages";
-import { settled } from "../../fixtures/workspace-view-pages";
+import { readsSettled } from "../../fixtures/workspace-view-pages";
 
 // W5, accept or decline an invitation by its link (M3 design 2, 3.8; decision 1).
 
@@ -187,20 +187,20 @@ test("W5 (page): signed out, the link shows the workspace and the role and sends
   await page.getByRole("link", { name: "Sign in to accept" }).click();
   // the heading: "Join", the workspace's logo (its initial while it has no image), its name; read again there
   await expect(page.getByText(/^Join\s+A\s+Acme$/)).toBeVisible();
-  await settled(page, recorded);
+  await readsSettled(recorded);
   expect(await submitSignIn(page, carolEmail, password)).toBe(200);
-  await expect(page).toHaveURL(invitationLinkOf(toAcme));
+  await expectArrival(page, invitationLinkOf(toAcme));
 
   // She accepts, with a double click, the link read again, which its acceptance ends: the page sends the link's token
   // once, and opens Acme, which it writes as the one she opened last.
   await expect(page.getByRole("button", { name: "Accept" })).toBeVisible();
-  await settled(page, recorded);
+  await readsSettled(recorded);
   const acceptAcme = `/api/v0/workspace-invitations/${toAcme.id}/accept`;
   const accepted = await sentTo(page, "POST", acceptAcme, () =>
     page.getByRole("button", { name: "Accept" }).dblclick()
   );
   expect([accepted.answer.status(), accepted.body]).toEqual([200, { token: toAcme.token }]);
-  await expect(page).toHaveURL(`/${slug}`);
+  await expectArrival(page, `/${slug}`);
   await expectMembership(db, slug, carolEmail, { role: 5, is_active: true });
   await expect.poll(() => lastWorkspaceOf(db, carolEmail)).toBe(acme.id);
   expect(watch.apiRequests.filter((request) => request === `POST ${acceptAcme}`)).toEqual([`POST ${acceptAcme}`]);

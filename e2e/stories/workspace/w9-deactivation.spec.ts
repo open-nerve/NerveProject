@@ -10,6 +10,7 @@ import {
 import { accountOf, expectDeactivated, tokensOf } from "../../fixtures/assert/identity";
 import { expectMembership } from "../../fixtures/assert/workspace";
 import { accountId, bearer, emailFor, registeredPAT } from "../../fixtures/auth";
+import { jobsAtRest } from "../../fixtures/jobs";
 import { expect, test } from "../../fixtures/test";
 import { nerveUsers, nerveUsersFails } from "../../fixtures/users";
 import { nerveWorkspaces } from "../../fixtures/workspaces";
@@ -89,6 +90,7 @@ test("W9 (API): a deactivation is refused while the account is the only admin of
   };
 
   // B is acme's only admin, A its member: neither the API nor the command deactivates him.
+  await jobsAtRest(db);
   await refusedBoth("workspace.sole_admin", workspaceRefusal);
 
   // B makes A acme's admin; he is Lab's only admin still, C its member, in beta, where he is a member.
@@ -194,6 +196,7 @@ test("W9 (API): a deactivation is refused while the account is the only admin of
     { email: dEmail, slug: beta, deleted: false },
     { email: dEmail, slug: gamma, deleted: false },
   ]);
+  await jobsAtRest(db);
   const othersBefore = await others();
   expect(await deactivate(), "deactivateMe").toEqual([204, undefined, undefined]);
   await expectDeactivated(db, account, tokensBefore);

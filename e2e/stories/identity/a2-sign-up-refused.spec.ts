@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { createApi, type Api } from "../../fixtures/api";
 import { countIdentity, expectNothingAdded } from "../../fixtures/assert/identity";
-import { fillSignUp, formAlert, submitSignUp } from "../../fixtures/auth-pages";
+import { expectArrival, fillSignUp, formAlert, submitSignUp } from "../../fixtures/auth-pages";
 import { emailFor, password, register } from "../../fixtures/auth";
 import { recordFocuses, watchPage } from "../../fixtures/browser";
 import { expect, test } from "../../fixtures/test";
@@ -47,7 +47,7 @@ test("A2 (page): a refused sign-up says why in place, keeps the address and adds
   // The address is taken: the message is above the form, the page and the address stay.
   expect(await submitSignUp(page, email.toUpperCase(), password)).toBe(409);
   await expect(formAlert(page)).toHaveText("An account with this email already exists.");
-  await expect(page).toHaveURL("/sign-up");
+  await expectArrival(page, "/sign-up");
   await expect(emailInput).toHaveValue(email.toUpperCase());
 
   // A weak password: the rules show under the field, and the page sends nothing (counted at the end).

@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { components } from "@nerve/api-client";
 import type { Page } from "@playwright/test";
 
+import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { dismissToasts, failedLoads, menuEntries, recordApi, seenBy, toast } from "../../fixtures/cycle-pages";
 import { focusInDialog, modalDialog } from "../../fixtures/dialogs";
@@ -20,15 +21,15 @@ import {
   noteFocus,
   offered,
   orderBy,
-  settled,
+  readsSettled,
   switcher,
+  withoutRowProjects,
   workspaceListReads,
   workspaceViewContent,
   workspaceViewPath,
-  workspaceViewWorld,
   workspaceViewsPath,
   workspaceViewsRead,
-  withoutRowProjects,
+  workspaceViewWorld,
 } from "../../fixtures/workspace-view-pages";
 
 // H13's page version, a saved workspace view's page (M7 design 2, 3.7; M7/P6b spec 2.7–2.9, 2.15; R8, R10, R11, R29,
@@ -93,7 +94,7 @@ test("H13 (page): alice's view Hot, opened anew, reads the app's start, the work
   const recorded = recordApi(page);
   await page.goto(workspaceViewPath(w.slug, hot.id));
   await expect.poll(() => shownItems(page)).toEqual(["Crash", "Outage"]);
-  await settled(page, recorded);
+  await readsSettled(recorded);
   const [listRead, ...more] = workspaceListReads(recorded().requests, w.slug);
   expect(more).toEqual([]);
   expectQueryHolds(listRead ?? new URLSearchParams(), { ...savedQuery(hot), limit: "100" });
@@ -108,7 +109,7 @@ test("H13 (page): alice's view Hot, opened anew, reads the app's start, the work
   // The switcher reads Acme's own views once it opens, and only then, and offers them after the four default views.
   const switched = recordApi(page);
   await switcher(page, "Hot").click();
-  await settled(page, switched);
+  await readsSettled(switched);
   expect(await offered(page)).toEqual(["All work items", "Assigned", "Created", "Subscribed", "Hot"]);
   await page.keyboard.press("Escape");
   expect(switched().requests).toEqual([workspaceViewsRead(w.slug)]);
@@ -118,7 +119,7 @@ test("H13 (page): alice's view Hot, opened anew, reads the app's start, the work
   await answerTo(page, "GET", issues, () => orderBy(page, "Priority", "Urgent None"));
   await expect.poll(() => shownItems(page)).toEqual(["Crash"]);
   await expect(rowButton(page, "Update view")).toBeVisible();
-  await settled(page, recorded);
+  await readsSettled(recorded);
   const updating = recordApi(page);
 
   // Update view, its answer held: Confirming, every way to change the draft stopped; let through, said, gone.
@@ -135,7 +136,7 @@ test("H13 (page): alice's view Hot, opened anew, reads the app's start, the work
   const updated = (await answer.json()) as View;
   expect(updated).toEqual({ ...hot, ...body, updated_at: updated.updated_at });
   expect(await viewCalls(api).read(w.alice.token, hot.id)).toEqual({ status: 200, view: updated });
-  await settled(page, updating);
+  await readsSettled(updating);
   expect(updating().requests).toEqual([`PATCH ${change}`]);
   await dismissToasts(page);
 
@@ -155,7 +156,7 @@ test("H13 (page): alice's view Hot, opened anew, reads the app's start, the work
   );
   await expect.poll(() => shownItems(page)).toEqual(["Crash", "Outage"]);
   await expect(rowButton(page, "Update view")).toBeVisible();
-  await settled(page, recorded);
+  await readsSettled(recorded);
   expect(await viewCalls(api).remove(w.alice.token, hot.id)).toEqual({ status: 204 });
   const refused = await sentHeld(page, "PATCH", change, () => rowButton(page, "Update view").click());
   await expectPageControls(page, false, 1);
@@ -203,8 +204,9 @@ test("H13 (page): bob's view Plain, made through the API in the list layout, is 
   await dismissToasts(page);
 
   // Assigned: no Save view until a condition; Urgent, then Save view: a new view of Acme's own.
-  await answerTo(page, "GET", issues, () => moveWithinApp(page, workspaceViewPath(w.slug, "assigned")));
-  await expect(switcher(page, "Assigned")).toBeVisible();
+  await answerTo(page, "GET", issues, () =>
+    moveWithinApp(page, workspaceViewPath(w.slug, "assigned"), switcher(page, "Assigned"))
+  );
   await expect.poll(() => shownItems(page)).toEqual(["Crash"]);
   await expect(rowButton(page, "Save view")).toHaveCount(0);
   await choose(page, w.slug, "Priority", "Urgent");
@@ -233,10 +235,10 @@ test("H13 (page): bob's view Plain, made through the API in the list layout, is 
     },
   ]);
   await expect(toast(page, "View created successfully.")).toBeVisible();
-  await expect(page).toHaveURL(workspaceViewPath(w.slug, view.id));
+  await expectArrival(page, workspaceViewPath(w.slug, view.id));
   await expect(switcher(page, "Mine urgent")).toBeVisible();
   await expect.poll(() => shownItems(page)).toEqual(["Crash"]);
-  await settled(page, recorded);
+  await readsSettled(recorded);
   expect(recorded().requests.filter((request) => request === viewRead(view.id))).toHaveLength(1);
   expect(await viewCalls(api).read(w.bob.token, view.id)).toEqual({ status: 200, view });
 
@@ -263,20 +265,22 @@ test("H13 (page): a view nerve does not have and Web's project view, at a worksp
   const recorded = recordApi(page);
   await page.goto(workspaceViewPath(w.slug, mine.id));
   await expect.poll(() => shownItems(page)).toEqual(["Crash", "Deploy", "Note", "Typo"]);
-  await settled(page, recorded);
-  await answerTo(page, "GET", viewPath(absent), () => moveWithinApp(page, workspaceViewPath(w.slug, absent)));
-  await expect(notFound(page)).toBeVisible();
+  await readsSettled(recorded);
+  await answerTo(page, "GET", viewPath(absent), () =>
+    moveWithinApp(page, workspaceViewPath(w.slug, absent), notFound(page))
+  );
   await expect(switcher(page, "Mine")).toHaveCount(0);
   await answerTo(page, "GET", `/api/v0/workspaces/${w.slug}/views`, () =>
     page.getByRole("button", { name: "Go to views", exact: true }).click()
   );
-  await expect(page).toHaveURL(workspaceViewsPath(w.slug));
+  await expectArrival(page, workspaceViewsPath(w.slug));
   await expect(page.getByRole("link", { name: "Mine", exact: true })).toBeVisible();
-  await settled(page, recorded);
+  await readsSettled(recorded);
   // Web's view, which nerve gives at its id: not the workspace's own, so not found either.
-  await answerTo(page, "GET", viewPath(webView.id), () => moveWithinApp(page, workspaceViewPath(w.slug, webView.id)));
-  await expect(notFound(page)).toBeVisible();
-  await settled(page, recorded);
+  await answerTo(page, "GET", viewPath(webView.id), () =>
+    moveWithinApp(page, workspaceViewPath(w.slug, webView.id), notFound(page))
+  );
+  await readsSettled(recorded);
   expect(recorded().requests.filter((request) => request === viewRead(webView.id))).toHaveLength(1);
 
   // A read that failed (Chromium alone, a route that answers it 500 once): why, and Retry reads it again.
@@ -292,14 +296,13 @@ test("H13 (page): a view nerve does not have and Web's project view, at a worksp
         return route.fulfill({ status: 500, contentType: "application/problem+json", body: "{}" });
       }
     );
-    await moveWithinApp(page, workspaceViewPath(w.slug, mine.id));
-    await expect(page.getByRole("alert")).toBeVisible();
+    await moveWithinApp(page, workspaceViewPath(w.slug, mine.id), page.getByRole("alert"));
     await page.getByRole("button", { name: "Retry", exact: true }).click();
     await expect.poll(() => shownItems(page)).toEqual(["Crash", "Deploy", "Note", "Typo"]);
     failures.push(`500 GET /api/v0/views/${mine.id}`);
     errors.push("Failed to load resource: the server responded with a status of 500 (Internal Server Error)");
   }
-  await settled(page, recorded);
+  await readsSettled(recorded);
 
   // gus, the guest: Mine does not exist to him, and he reads no view.
   await seenBy(browser, baseURL ?? "", api, w.gus.email, workspaceViewPath(w.slug, mine.id), async (other, seen) => {

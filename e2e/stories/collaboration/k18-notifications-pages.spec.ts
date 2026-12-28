@@ -36,7 +36,7 @@ import {
 } from "../../fixtures/notifications";
 import { recordVisit } from "../../fixtures/recent-visits";
 import { expect, test } from "../../fixtures/test";
-import { settled } from "../../fixtures/workspace-view-pages";
+import { readsSettled } from "../../fixtures/workspace-view-pages";
 
 // K18, correctness and safety (M8 design 2 K18, §15 D; M8 P5 spec §2.14 item 2): notifications and states. The
 // archived view lists every archived notification, snoozed or not (§2.7, D2): snoozed applies to the ones not archived,
@@ -224,7 +224,7 @@ test("K18 (page): Note, assigned to bob in Old, which alice then archives: bob's
   await page.goto(`/${slug}`);
   await expect.poll(() => recentLinks(page)).toContain(noteLink);
   await expect.soft.poll(() => rowImages(page, noteLink), { message: "Note's row: its state" }).toContain(shown);
-  await settled(page, recorded);
+  await readsSettled(recorded);
   const home = recorded().requests;
   expect
     .soft(

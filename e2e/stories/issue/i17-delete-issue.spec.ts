@@ -1,3 +1,4 @@
+import { expectArrival } from "../../fixtures/auth-pages";
 import { furnishIssueFiles } from "../../fixtures/storage";
 import { furnishAcceptedIntake, furnishPlanningRows } from "../../fixtures/furnish";
 import { c12Evidence } from "../../fixtures/c12-evidence";
@@ -39,7 +40,7 @@ import {
 import { openIssueDetail } from "../../fixtures/issue-detail-page";
 import { dragOnto } from "../../fixtures/project-pages";
 import { answerTo, sentHeld, transitionsEnded } from "../../fixtures/settings-pages";
-import { settled } from "../../fixtures/workspace-view-pages";
+import { readsSettled } from "../../fixtures/workspace-view-pages";
 
 /** Include complete asset rows in the old-branch, live-neighbour and author comparisons. */
 async function deletionRows(db: import("../../fixtures/db").Database, ids: string[]) {
@@ -121,7 +122,7 @@ test("I17 (page): the confirmation names the whole subtree including archived de
   await furnishAcceptedIntake(api, seed.member.token, seed.project.id, root.id);
   const recorded = recordApi(page);
   const watch = await openIssueDetail(page, seed, root);
-  await settled(page, recorded);
+  await readsSettled(recorded);
   await page.getByRole("button", { name: `Options: ${root.name}`, exact: true }).click();
   await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Delete Work item", exact: true });
@@ -142,14 +143,14 @@ test("I17 (page): the confirmation names the whole subtree including archived de
     await c12Evidence(page, "B13", "subtree-delete-pending");
     await page.keyboard.press("Escape");
     await expect(dialog.getByRole("heading", { name: "Delete Work item" })).toBeVisible();
-    await expect(page).toHaveURL(`/${seed.slug}/browse/WEB-${root.sequence_id}`);
+    await expectArrival(page, `/${seed.slug}/browse/WEB-${root.sequence_id}`);
     expect(watch.apiRequests.filter((request) => request === `DELETE ${path}`)).toHaveLength(1);
   } finally {
     expect((await held.release()).status()).toBe(204);
   }
   await expect(dialog).toHaveCount(0);
   await expect(toast(page, "Work item deleted successfully")).toBeVisible();
-  await expect(page).toHaveURL(seed.path);
+  await expectArrival(page, seed.path);
   await expect(page.getByText(neighbor.name, { exact: true })).toBeVisible();
   await c12Evidence(page, "B13", "delete-confirmed-list");
   expect(await deletionRows(db, [old.id])).toEqual(oldRows);

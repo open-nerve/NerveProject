@@ -2,6 +2,7 @@ import type { Page, TestInfo } from "@playwright/test";
 
 import type { Api } from "../../fixtures/api";
 import { accountId, anotherTabSignsIn, bearer, createPAT, emailFor } from "../../fixtures/auth";
+import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, requestsElsewhere, watchPage, type PageWatch } from "../../fixtures/browser";
 import { tabKey } from "../../fixtures/cycle-pages";
 import type { Database } from "../../fixtures/db";
@@ -96,7 +97,7 @@ test("K10 (page): the log, reached by the keyboard next to the tokens, says what
   await page.getByRole("button", { name: "Personal Access Tokens", exact: true }).focus();
   await tabTo(page, tabKey(browserName), page.getByRole("button", { name: "API Call Log", exact: true }), 2);
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/\/settings\/profile\/api-calls$/);
+  await expectArrival(page, /\/settings\/profile\/api-calls$/);
   await Promise.all(
     explained.map((said, n) => expect.soft(page.getByText(said, { exact: true }), `explained, ${n + 1}`).toBeVisible())
   );

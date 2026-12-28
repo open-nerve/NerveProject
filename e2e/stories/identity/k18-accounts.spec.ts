@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 
 import { answer, createWorkspace, slugFor } from "../../fixtures/api";
 import { bearer, emailFor, password } from "../../fixtures/auth";
-import { signInPath, submitSignIn } from "../../fixtures/auth-pages";
+import { addressIs, signInPath, submitSignIn } from "../../fixtures/auth-pages";
 import { expectQuietConsole, requestsElsewhere, watchPage, type PageWatch } from "../../fixtures/browser";
 import type { Database } from "../../fixtures/db";
 import { recordApi } from "../../fixtures/cycle-pages";
@@ -11,7 +11,7 @@ import { modalDialog, sentWithin } from "../../fixtures/dialogs";
 import { moveWithinApp, registerOnboarded } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 import { invitationFormRow } from "../../fixtures/workspace-pages";
-import { settled } from "../../fixtures/workspace-view-pages";
+import { readsSettled } from "../../fixtures/workspace-view-pages";
 
 // K18, correctness and safety (M8 design 2 K18; M8 P5 spec §2.14 item 1): accounts. One rule of e-mail addresses for
 // the pages and nerve (§2.6, M3-08): an address is printable ASCII, an internationalised domain comes in its xn-- form
@@ -184,13 +184,13 @@ test("K18 (page): A signs out at Beta and B, no member of it, signs in on that p
   // page's reads are answered first, here and for B below: nerve refuses one whose session has ended meanwhile.
   await page.goto(`/${beta}`);
   await page.getByRole("button", { name: "Open workspace switcher", exact: true }).click();
-  await settled(page, requests);
+  await readsSettled(requests);
   await page.getByRole("menuitem", { name: "Sign out", exact: true }).click();
-  await expect.soft(page, "A signed out at Beta: next_path Beta").toHaveURL(signInPath(`/${beta}`));
+  await expect.soft(page, "A signed out at Beta: next_path Beta").toHaveURL(addressIs(signInPath(`/${beta}`)));
   // B signs in there: B's own workspace; what the tab committed since, read as B lands, holds no address of Beta.
   const signedOut = addresses.length;
   expect(await submitSignIn(page, bEmail, password), "B's sign-in").toBe(200);
-  await expect.soft(page, "B, signed in: B's own workspace").toHaveURL(`/${own}`);
+  await expect.soft(page, "B, signed in: B's own workspace").toHaveURL(addressIs(`/${own}`));
   const sinceB = addresses.slice(signedOut);
   expect
     .soft(
@@ -201,14 +201,17 @@ test("K18 (page): A signs out at Beta and B, no member of it, signs in on that p
 
   // B opens Beta, within the app (a load would cancel the reads of B's page still out): Workspace not found; B signs out
   // there: the sign-in page keeps Beta as next_path.
-  await settled(page, requests);
-  await moveWithinApp(page, `/${beta}`);
-  await expect.soft(page.getByText("Workspace not found").first(), "B at Beta: Workspace not found").toBeVisible();
+  await readsSettled(requests);
+  await moveWithinApp(page, `/${beta}`, () =>
+    expect.soft(page.getByText("Workspace not found").first(), "B at Beta: Workspace not found").toBeVisible()
+  );
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
-  await expect.soft(page, "B signed out on Workspace not found: next_path Beta").toHaveURL(signInPath(`/${beta}`));
+  await expect
+    .soft(page, "B signed out on Workspace not found: next_path Beta")
+    .toHaveURL(addressIs(signInPath(`/${beta}`)));
   // A signs in there: back at Beta.
   expect(await submitSignIn(page, aEmail, password), "A's sign-in").toBe(200);
-  await expect.soft(page, "A, signed in: back at Beta").toHaveURL(`/${beta}`);
+  await expect.soft(page, "A, signed in: back at Beta").toHaveURL(addressIs(`/${beta}`));
 
   await expectEnded(page, watch);
 });

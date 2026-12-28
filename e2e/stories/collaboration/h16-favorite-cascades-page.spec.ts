@@ -2,6 +2,7 @@
 import type { Locator, Page } from "@playwright/test";
 
 import { changeProject, createProject, projectMemberWrites, projectMembershipOf, type Api } from "../../fixtures/api";
+import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { archivedCyclesPath, cyclesPath, dismissToasts, recordApi, sectionToggle } from "../../fixtures/cycle-pages";
 import { createCycle } from "../../fixtures/cycles";
@@ -22,7 +23,7 @@ import { modulesPath } from "../../fixtures/module-pages";
 import { answerTo, holdAnswer, moveWithinApp, sentTo } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 import { listedViews, pageMain, viewsPath } from "../../fixtures/view-pages";
-import { settled, workspaceViewsPath } from "../../fixtures/workspace-view-pages";
+import { readsSettled, workspaceViewsPath } from "../../fixtures/workspace-view-pages";
 import { anotherBrowser } from "../../fixtures/workspace-pages";
 
 // H16's page version, favorites following their targets (M7 design 2, 3.8; M7/P7 spec 2.7, R12, R7): a cycle or a
@@ -83,7 +84,7 @@ async function projectAction(page: Page, project: { id: string; name: string }, 
 async function cardSettings(page: Page, project: { id: string; name: string }): Promise<void> {
   await page.getByRole("article", { name: project.name, exact: true }).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Settings", exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/settings/projects/${project.id}$`));
+  await expectArrival(page, new RegExp(`/settings/projects/${project.id}$`));
 }
 
 /** The caller of token's favorites of bodies' targets, made in order through the API: the last made shown first. */
@@ -143,7 +144,7 @@ test("H16 (page): alice archives Ended and deletes Sprint on Web's cycles, archi
   await expect.poll(() => shownFavorites(page)).toEqual(["Core", "Done", "Web"]);
 
   // Web's modules: Done, completed, archived; Core deleted.
-  await moveWithinApp(page, modulesPath(slug, web.id));
+  await moveWithinApp(page, modulesPath(slug, web.id), rowMenu(page, "Done"));
   await chooseOnRow(page, "Done", "Archive");
   await confirmed(page, "Archive module Done", "Archive", `POST /api/v0/modules/${done.id}/archive`, 200);
   await expect.poll(() => shownFavorites(page)).toEqual(["Core", "Web"]);
@@ -152,7 +153,7 @@ test("H16 (page): alice archives Ended and deletes Sprint on Web's cycles, archi
   await expect.poll(() => shownFavorites(page)).toEqual(["Web"]);
 
   // Ended restored from Web's archive of cycles: its favorite stays gone. Her favorites were read once, as she came.
-  await moveWithinApp(page, archivedCyclesPath(slug, web.id));
+  await moveWithinApp(page, archivedCyclesPath(slug, web.id), rowMenu(page, "Ended"));
   await rowMenu(page, "Ended").click();
   const restored = await answerTo(page, "POST", `/api/v0/cycles/${ended.id}/unarchive`, () =>
     page.getByRole("menuitem", { name: "Restore", exact: true }).click()
@@ -212,34 +213,30 @@ test("H16 (page): alice's favorites read after Web's cycles, modules and views (
   // Web's cycles, modules and views listed, and the workspace's views: each page's code loaded before any route is
   // (WebKit's preloads), each list read before her favorites are read again.
   await expect(rowMenu(page, "Sprint")).toBeVisible();
-  await moveWithinApp(page, modulesPath(slug, web.id));
-  await expect(rowMenu(page, "Core")).toBeVisible();
-  await moveWithinApp(page, viewsPath(slug, web.id));
-  await expect.poll(() => listedViews(page)).toEqual(["Triage"]);
-  await moveWithinApp(page, workspaceViewsPath(slug));
-  await expect(rowMenu(page, "Roadmap")).toBeVisible();
+  await moveWithinApp(page, modulesPath(slug, web.id), rowMenu(page, "Core"));
+  await moveWithinApp(page, viewsPath(slug, web.id), () => expect.poll(() => listedViews(page)).toEqual(["Triage"]));
+  await moveWithinApp(page, workspaceViewsPath(slug), rowMenu(page, "Roadmap"));
   // Past the window, the notifications (which have no app sidebar), and Back: the sidebar reads her favorites anew.
-  await settled(page, recorded);
+  await readsSettled(recorded);
   await page.clock.fastForward(3_000);
-  await moveWithinApp(page, `/${slug}/notifications`);
-  await expect(favoritesToggle(page)).toHaveCount(0);
+  await moveWithinApp(page, `/${slug}/notifications`, () => expect(favoritesToggle(page)).toHaveCount(0));
   const reread = await answerTo(page, "GET", favoritesPath(slug), async () => void (await page.goBack()));
   expect(reread.status()).toBe(200);
   await expect(rowMenu(page, "Roadmap")).toBeVisible();
-  await settled(page, recorded);
+  await readsSettled(recorded);
   const reads = favoritesReads(watch, slug);
 
   // Web's lists' own reads again held: each renamed target's copy is older than her favorites' list.
   const releases = await Promise.all(
     ["cycles", "modules", "views"].map((list) => holdAnswer(page, "GET", `/api/v0/projects/${web.id}/${list}`))
   );
-  await moveWithinApp(page, cyclesPath(slug, web.id));
+  await moveWithinApp(page, cyclesPath(slug, web.id), rowMenu(page, "Sprint"));
   await renamed(page, "Sprint", "Update cycle", "Sprint one", `/api/v0/cycles/${w.sprint.id}`);
   await expect.poll(() => shownFavorites(page)).toEqual(["Roadmap", "Triage", "Core", "Sprint one"]);
-  await moveWithinApp(page, modulesPath(slug, web.id));
+  await moveWithinApp(page, modulesPath(slug, web.id), rowMenu(page, "Core"));
   await renamed(page, "Core", "Update Module", "Core API", `/api/v0/modules/${w.core.id}`);
   await expect.poll(() => shownFavorites(page)).toEqual(["Roadmap", "Triage", "Core API", "Sprint one"]);
-  await moveWithinApp(page, viewsPath(slug, web.id));
+  await moveWithinApp(page, viewsPath(slug, web.id), rowMenu(page, "Triage"));
   await renamed(page, "Triage", "Update View", "Inbox", `/api/v0/views/${w.triage.id}`);
   await expect.poll(() => shownFavorites(page)).toEqual(["Roadmap", "Inbox", "Core API", "Sprint one"]);
   // Inbox, Triage renamed, deleted from Web's views.
@@ -250,11 +247,11 @@ test("H16 (page): alice's favorites read after Web's cycles, modules and views (
   expect(favoritesReads(watch, slug), "her favorites not read since the sidebar mounted again").toBe(reads);
   // The lists' answers let through, newer now: the new names stay.
   await Promise.all(releases.map((release) => release()));
-  await settled(page, recorded);
+  await readsSettled(recorded);
   expect(await shownFavorites(page)).toEqual(["Roadmap", "Core API", "Sprint one"]);
 
   // Roadmap deleted from the workspace's views.
-  await moveWithinApp(page, workspaceViewsPath(slug));
+  await moveWithinApp(page, workspaceViewsPath(slug), rowMenu(page, "Roadmap"));
   await chooseOnRow(page, "Roadmap", "Delete");
   await confirmed(page, deleteView, "Delete", `DELETE /api/v0/views/${w.roadmap.id}`, 204);
   await expect.poll(() => shownFavorites(page)).toEqual(["Core API", "Sprint one"]);
@@ -295,45 +292,45 @@ test("H16 (page): alice archives Arc from its settings: back on the projects, he
   // The archived projects, and back: their code loaded before any route is (WebKit's preloads).
   const archives = mainSidebar(page).getByRole("link", { name: "Archives", exact: true });
   await archives.click();
-  await expect(page).toHaveURL(`/${slug}/projects/archives`);
-  await settled(page, recorded);
+  await expectArrival(page, `/${slug}/projects/archives`);
+  await readsSettled(recorded);
   await page.goBack();
   await expect(page.getByRole("article", { name: "Arc", exact: true })).toBeVisible();
 
   // Arc archived from its settings, which have no app sidebar: back on the projects, the sidebar mounted again, Arc's
   // favorites are gone while the read of hers it may make is held.
   await cardSettings(page, arc);
-  await settled(page, recorded);
+  await readsSettled(recorded);
   const archiveRead = await holdAnswer(page, "GET", favoritesPath(slug));
   await page.getByRole("button", { name: "Archive", exact: true }).click();
   await confirmed(page, "Archive Arc", "Archive", `POST /api/v0/projects/${arc.id}/archive`, 200);
-  await expect(page).toHaveURL(`/${slug}/projects`);
+  await expectArrival(page, `/${slug}/projects`);
   await expect.poll(() => shownFavorites(page)).toEqual(["Doomed", "Pins", "Web"]);
   await archiveRead();
-  await settled(page, recorded);
+  await readsSettled(recorded);
   expect(await shownFavorites(page)).toEqual(["Doomed", "Pins", "Web"]);
 
   // Arc restored from the archived projects: none of its favorites back.
   await archives.click();
   await page.getByRole("main").getByRole("button", { name: "Restore" }).click();
   await confirmed(page, "Restore Arc", "Restore", `POST /api/v0/projects/${arc.id}/unarchive`, 200);
-  await expect(page).toHaveURL(`/${slug}/projects`);
+  await expectArrival(page, `/${slug}/projects`);
   await expect(page.getByRole("article", { name: "Arc", exact: true })).toBeVisible();
   expect(await shownFavorites(page)).toEqual(["Doomed", "Pins", "Web"]);
   await dismissToasts(page);
 
   // Doomed deleted from its settings, by its name and the words: gone as Arc's were, the read again held.
   await cardSettings(page, doomed);
-  await settled(page, recorded);
+  await readsSettled(recorded);
   const deleteRead = await holdAnswer(page, "GET", favoritesPath(slug));
   await page.getByRole("button", { name: "Delete", exact: true }).click();
   await page.locator("#projectName").fill("Doomed");
   await page.locator("#confirmDelete").fill("delete my project");
   await confirmed(page, "Delete project", "Delete project", `DELETE /api/v0/projects/${doomed.id}`, 204);
-  await expect(page).toHaveURL(`/${slug}/projects`);
+  await expectArrival(page, `/${slug}/projects`);
   await expect.poll(() => shownFavorites(page)).toEqual(["Pins", "Web"]);
   await deleteRead();
-  await settled(page, recorded);
+  await readsSettled(recorded);
   // Arc's went with its archive; Doomed's goes by its deletion's job, after nerve answered (as H16 (API) waits).
   await expect
     .poll(() => storedFavorites(db, alice.id, w.acme.id), { message: "Doomed's deleted by its job", timeout: 15_000 })

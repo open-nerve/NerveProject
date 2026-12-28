@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import type { Api } from "../../fixtures/api";
 import { accountOf, accountStateOf, expectDeactivated, tokensOf } from "../../fixtures/assert/identity";
-import { formAlert, signInPath, submitSignIn } from "../../fixtures/auth-pages";
+import { expectArrival, formAlert, signInPath, submitSignIn } from "../../fixtures/auth-pages";
 import { bearer, createPAT, emailFor, login, password, recordOf, register, registeredPAT } from "../../fixtures/auth";
 import { deferred } from "../../fixtures/deferred";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
@@ -11,7 +11,7 @@ import { closedByEscape, modalDialog } from "../../fixtures/dialogs";
 import { answerTo, registerOnboarded } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 import { nerveUsers } from "../../fixtures/users";
-import { settled } from "../../fixtures/workspace-view-pages";
+import { readsSettled } from "../../fixtures/workspace-view-pages";
 
 // A12, deactivating an account (M2 design 2, decision 3), with the
 // administrator's nerve users activate and deactivate.
@@ -60,7 +60,7 @@ test("A12 (page): the general page deactivates the account once confirmed; the s
   await expect(modalDialog(page)).toHaveAccessibleName("Deactivate your account");
   await expect(page.getByText("ask an administrator of this server to reactivate it", { exact: false })).toBeVisible();
   // nerve refuses a read whose session has ended: the page's are answered first.
-  await settled(page, recorded);
+  await readsSettled(recorded);
   const deactivated = await answerTo(page, "POST", "/api/v0/me/deactivate", () =>
     page.getByRole("button", { name: "Confirm" }).click()
   );
@@ -68,7 +68,7 @@ test("A12 (page): the general page deactivates the account once confirmed; the s
 
   // The page is back at sign-in, which comes back to the general page, in the default theme; the browser keeps no
   // session.
-  await expect(page).toHaveURL(signInPath("/settings/profile/general"));
+  await expectArrival(page, signInPath("/settings/profile/general"));
   await expect(page.getByText("Your account is deactivated.")).toBeVisible();
   await expect(html).toHaveAttribute("data-theme", "light");
   expect(await recordOf(page)).toBeNull();
@@ -83,7 +83,7 @@ test("A12 (page): the general page deactivates the account once confirmed; the s
     `activated ${email}: 1 API tokens are usable again\n`
   );
   expect(await submitSignIn(page, email, password)).toBe(200);
-  await expect(page).toHaveURL("/onboarding");
+  await expectArrival(page, "/onboarding");
   expect((await api.GET("/api/v0/me", { headers: bearer(pat.token) })).response.status).toBe(200);
 
   expect(watch.apiFailures).toEqual(["403 POST /api/v0/auth/login"]);
@@ -144,7 +144,7 @@ test("A12 (page): a deactivation nerve fails says why, sent once however often C
     "Something went wrong on the server. Please try again."
   );
   await expect(page.getByRole("button", { name: "Confirm" })).toBeVisible();
-  await expect(page).toHaveURL("/settings/profile/general");
+  await expectArrival(page, "/settings/profile/general");
   expect(await recordOf(page)).toEqual(held);
   expect(await accountStateOf(db, email)).toEqual(before);
   // Cancel, enabled again once nerve has answered, closes it.

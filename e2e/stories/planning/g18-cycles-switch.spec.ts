@@ -8,9 +8,9 @@ import {
   slugFor,
 } from "../../fixtures/api";
 import { expectCycles, type CycleRow } from "../../fixtures/assert/planning";
-import { frozenSnapshot } from "../../fixtures/assert/progress";
 import { login, newAccount } from "../../fixtures/auth";
 import { createCycle, cycleCalls, listCycles, readCycle } from "../../fixtures/cycles";
+import { jobsAtRest } from "../../fixtures/jobs";
 import { expect, test } from "../../fixtures/test";
 
 // G18, a project's cycles turned off and on again, and its archive (M6 design 3.6, M6 P1 spec R7): the writes are
@@ -91,10 +91,9 @@ test("G18 (API): with Web's cycles off, every write of its member and its admin 
     await listCycles(api, token, web.id, true),
     ...(await Promise.all([old, sprint, draft].map((c) => readCycle(api, token, c.id)))),
   ];
-  // Old and Sprint have ended: the periodic freeze (every 2s here) writes their progress once, whenever it next runs,
-  // and never again (M6 P4 spec R5, R6), so the reads are compared from once both are frozen.
-  await frozenSnapshot(db, old.id);
-  await frozenSnapshot(db, sprint.id);
+  // Old and Sprint have ended: the periodic freeze writes their progress once, whenever it next runs, and never again
+  // (M6 P4 spec R5, R6), so the reads are compared from once it has.
+  await jobsAtRest(db);
   const before = await reads(browser);
 
   /** Each write on Web's cycles, by mem's sign-in or the admin, each one a write that would pass were it allowed. */

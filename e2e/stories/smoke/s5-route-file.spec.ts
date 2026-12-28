@@ -2,6 +2,7 @@ import type { Page, TestInfo } from "@playwright/test";
 
 import { createProject, createWorkspace, slugFor, type Api } from "../../fixtures/api";
 import { emailFor, type AuthTokens } from "../../fixtures/auth";
+import { expectArrival } from "../../fixtures/auth-pages";
 import { tourTaken } from "../../fixtures/home-pages";
 import { failRouteModule } from "../../fixtures/route-modules";
 import { registerOnboarded } from "../../fixtures/settings-pages";
@@ -50,7 +51,7 @@ test("S5: a page whose file nerve does not give is loaded again once by itself, 
   await expect(said(page)).toBeVisible();
   await page.waitForTimeout(2_000);
   await expect(said(page)).toBeVisible();
-  await expect(page).toHaveURL(`/${slug}/projects`);
+  await expectArrival(page, `/${slug}/projects`);
   expect(documents.count, "loaded again by itself").toBe(1);
 
   // still not given: loaded again by the button, never by itself
@@ -63,7 +64,7 @@ test("S5: a page whose file nerve does not give is loaded again once by itself, 
   await file.mend();
   await retry(page).click();
   await expect(projects(page)).toBeVisible();
-  await expect(page).toHaveURL(`/${slug}/projects`);
+  await expectArrival(page, `/${slug}/projects`);
   expect(documents.count).toBe(3);
 });
 
@@ -76,7 +77,7 @@ test("S5: a page opened with the network gone says so in the app, never left for
   await page.context().setOffline(true);
   await toProjects(page);
   await expect(said(page)).toBeVisible();
-  await expect(page).toHaveURL(`/${slug}/projects`);
+  await expectArrival(page, `/${slug}/projects`);
   await retry(page).click();
   await expect(retry(page)).toBeEnabled();
   await expect(said(page)).toBeVisible();

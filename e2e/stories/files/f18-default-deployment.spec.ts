@@ -4,7 +4,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { createProject, createWorkspace } from "../../fixtures/api";
 import { expectStoredFiles } from "../../fixtures/assert/storage";
 import { bearer, login, password } from "../../fixtures/auth";
-import { submitSignIn } from "../../fixtures/auth-pages";
+import { addressIs, submitSignIn } from "../../fixtures/auth-pages";
 import { watchPage } from "../../fixtures/browser";
 import {
   chooseAttachment,
@@ -67,7 +67,7 @@ test("F18 (page): a default production deployment keeps every kind of file throu
   const watch = await watchPage(page);
   await page.goto(baseURL);
   expect(await submitSignIn(page, email, password)).toBe(200);
-  await expect(page).not.toHaveURL(`${baseURL}/`);
+  await expect(page).not.toHaveURL(addressIs(`${baseURL}/`));
   // The person moves on once a page has finished loading: a navigation never cuts off the last page's reads.
   const visit = async (address: string) => {
     await page.waitForLoadState("networkidle");

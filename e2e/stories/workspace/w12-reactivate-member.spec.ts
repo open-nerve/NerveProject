@@ -9,6 +9,7 @@ import {
 } from "../../fixtures/api";
 import { expectMembership, expectMembershipEnded, expectWrittenLastBy } from "../../fixtures/assert/workspace";
 import { accountId, bearer, emailFor, register, registeredPAT } from "../../fixtures/auth";
+import { jobsAtRest } from "../../fixtures/jobs";
 import { expect, test } from "../../fixtures/test";
 import { nerveUsers } from "../../fixtures/users";
 import { nerveWorkspaces, nerveWorkspacesFails } from "../../fixtures/workspaces";
@@ -139,6 +140,7 @@ test("W12: nerve workspaces reactivate-member restores a removed admin's members
   }
 
   // An unknown workspace, an unknown account and an account that was never acme's member change nothing.
+  await jobsAtRest(db);
   const before = await memberships();
   await nerveWorkspacesFails(db, reactivate(slugFor(testInfo, "nowhere"), bEmail), "No workspace has this slug.");
   await nerveWorkspacesFails(db, reactivate(slug, emailFor(testInfo, "nobody")), "No account has this e-mail address.");

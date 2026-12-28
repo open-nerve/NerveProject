@@ -11,6 +11,7 @@ import {
   lastWorkspaceOf,
 } from "../../fixtures/assert/workspace";
 import { anotherTabSignsIn, bearer, emailFor, register, registeredPAT } from "../../fixtures/auth";
+import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { deferred } from "../../fixtures/deferred";
 import { enabledWithin } from "../../fixtures/dialogs";
@@ -131,7 +132,7 @@ test("W1 (page): at /create-workspace an onboarded account is told under the fie
   await scripts.requested;
   expect(await enabledWithin(page.getByRole("button", { name: /^Creat(e|ing) workspace$/ }))).toBe(false);
   scripts.release();
-  await expect(page).toHaveURL(`/${slug}`);
+  await expectArrival(page, `/${slug}`);
   const id = await expectWorkspaceCreated(db, email, {
     name: "Acme Two",
     slug,
@@ -258,7 +259,7 @@ test("W1 (page): a newcomer's onboarding creates a workspace after the profile s
   const finished = await sentHeld(page, "PATCH", "/api/v0/me/profile", () => proceed.click());
   expect(await enabledWithin(proceed)).toBe(false);
   expect([(await finished.release()).status(), finished.body]).toEqual([200, FINISHED]);
-  await expect(page).toHaveURL(`/${slug}`);
+  await expectArrival(page, `/${slug}`);
   expect(await lastWorkspaceOf(db, email)).toBe(id);
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
   // The workspace's home.
@@ -291,7 +292,7 @@ test("W1 (page): a newcomer who puts off the invitations at their step lands in 
   const finished = await sentHeld(page, "PATCH", "/api/v0/me/profile", () => putOff.press("Enter"));
   expect(await enabledWithin(putOff)).toBe(false);
   expect([(await finished.release()).status(), finished.body]).toEqual([200, FINISHED]);
-  await expect(page).toHaveURL(`/${slug}`);
+  await expectArrival(page, `/${slug}`);
   expect(watch.apiRequests.filter((request) => request.endsWith(`/api/v0/workspaces/${slug}/invitations`))).toEqual([]);
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
   // The workspace's home.
@@ -336,7 +337,7 @@ test("W1 (page): a newcomer who puts off the invitations at their step lands in 
     there.page.getByRole("button", { name: "I’ll do it later", exact: true }).click()
   );
   expect([later.answer.status(), later.body]).toEqual([200, FINISHED]);
-  await expect(there.page).toHaveURL(`/${own}`);
+  await expectArrival(there.page, `/${own}`);
   expect(watchBob.apiFailures).toEqual(["503 PATCH /api/v0/me/profile"]);
   expect([watchBob.oldApiRequests, watchBob.pageErrors]).toEqual([[], []]);
   // The end refused, then the workspace's home.
@@ -371,7 +372,7 @@ test("W1 (page): one who joined a workspace before onboarding is done after the 
   const finished = await sentHeld(page, "PATCH", "/api/v0/me/profile", () => proceed.click());
   expect(await enabledWithin(proceed)).toBe(false);
   expect([(await finished.release()).status(), finished.body]).toEqual([200, FINISHED]);
-  await expect(page).toHaveURL(`/${alpha.slug}`);
+  await expectArrival(page, `/${alpha.slug}`);
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
   await expectQuietConsole(page, watch);
 

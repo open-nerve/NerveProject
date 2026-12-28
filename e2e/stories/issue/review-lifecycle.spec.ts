@@ -1,5 +1,6 @@
 import { addProjectMembers, changeProject, inviteAndAccept } from "../../fixtures/api";
 import { bearer, newAccount } from "../../fixtures/auth";
+import { expectArrival } from "../../fixtures/auth-pages";
 import { c12Evidence } from "../../fixtures/c12-evidence";
 import { deferred } from "../../fixtures/deferred";
 import { expectListPageQuiet, issueListProject, openIssueList } from "../../fixtures/issue-list-page";
@@ -17,11 +18,12 @@ for (const status of [403, 404]) {
     const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "Hot ID refusal" });
     const { watch } = await openIssueList(page, seed);
     const idPath = `${seed.path}/${issue.id}`;
-    await moveWithinApp(page, idPath);
-    await expect(page).toHaveURL(`/${seed.slug}/browse/WEB-${issue.sequence_id}`);
-    await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toHaveValue(issue.name);
-    await moveWithinApp(page, seed.path);
-    await expect(page.locator(`[data-issue-id="${issue.id}"]`)).toBeVisible();
+    const title = page.getByRole("textbox", { name: "Work item title", exact: true });
+    const listed = page.locator(`[data-issue-id="${issue.id}"]`);
+    await moveWithinApp(page, idPath, title);
+    await expectArrival(page, `/${seed.slug}/browse/WEB-${issue.sequence_id}`);
+    await expect(title).toHaveValue(issue.name);
+    await moveWithinApp(page, seed.path, listed);
     const path = `/api/v0/issues/${issue.id}`;
     const received = deferred();
     const released = deferred();
@@ -41,13 +43,13 @@ for (const status of [403, 404]) {
       });
     });
     try {
-      await moveWithinApp(page, idPath);
+      await moveWithinApp(page, idPath, () => expect(listed).toHaveCount(0));
       await received.promise;
-      await expect(page).toHaveURL(idPath);
+      await expectArrival(page, idPath);
       expect((await answerTo(page, "GET", path, async () => released.resolve())).status()).toBe(status);
       await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
-      await expect(page).toHaveURL(idPath);
-      await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toHaveCount(0);
+      await expectArrival(page, idPath);
+      await expect(title).toHaveCount(0);
       await c12Evidence(page, "B10", `review-hot-id-${status}`);
       await expectListPageQuiet(page, watch, {
         failures: [`${status} GET ${path}`],

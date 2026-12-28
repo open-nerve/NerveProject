@@ -3,6 +3,7 @@ import type { Locator, Page, TestInfo } from "@playwright/test";
 
 import { createProject, createWorkspace, slugFor } from "../../fixtures/api";
 import { anotherTabSignsIn } from "../../fixtures/auth";
+import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { cycleRow, cyclesPath, dismissToasts, recordApi, tabKey, tabStops, toast } from "../../fixtures/cycle-pages";
 import { hiddenWithin, shownWithin } from "../../fixtures/dialogs";
@@ -44,7 +45,7 @@ import { recordVisit } from "../../fixtures/recent-visits";
 import { answerTo, holdAnswer, moveWithinApp, sentHeld } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 import { pageMain, viewsPath } from "../../fixtures/view-pages";
-import { noteFocus, settled, workspaceViewsPath } from "../../fixtures/workspace-view-pages";
+import { noteFocus, readsSettled, workspaceViewsPath } from "../../fixtures/workspace-view-pages";
 import { switchWorkspace } from "../../fixtures/workspace-pages";
 
 // H20's page version for the favorites and the home (M7 design 2, H20; M7/P7 spec 2.3, 2.5, 2.9, R6, R9, R13; re-98
@@ -205,21 +206,21 @@ test("H20 (page): bob reaches by Tab the stars of Web's card, of Sprint's row on
   await page.goto(`/${slug}/projects`);
   const card = page.getByRole("article", { name: "Web", exact: true });
   await starByKeyboard(page, at, card, `/projects/${web.id}/issues`, ["project", web]);
-  await moveWithinApp(page, cyclesPath(slug, web.id));
+  await moveWithinApp(page, cyclesPath(slug, web.id), cycleRow(page, sprint.id, "Sprint"));
   await starByKeyboard(page, at, cycleRow(page, sprint.id, "Sprint"), `/cycles/${sprint.id}`, ["cycle", sprint]);
-  await moveWithinApp(page, modulesPath(slug, web.id));
+  await moveWithinApp(page, modulesPath(slug, web.id), moduleRow(page, core.id, "Core"));
   await starByKeyboard(page, at, moduleRow(page, core.id, "Core"), `/modules/${core.id}`, ["module", core]);
   await layoutButton(page, "Gallery layout").click();
   await expect(layoutButton(page, "Gallery layout")).toHaveAttribute("aria-pressed", "true");
   await starByKeyboard(page, at, moduleRow(page, core.id, "Core"), `/modules/${core.id}`, ["module", core]);
-  await moveWithinApp(page, viewsPath(slug, web.id));
   const main = pageMain(page);
+  await moveWithinApp(page, viewsPath(slug, web.id), linkIn(main, `/views/${triage.id}`));
   await starByKeyboard(page, at, main, `/views/${triage.id}`, ["view", triage]);
-  await moveWithinApp(page, workspaceViewsPath(slug));
+  await moveWithinApp(page, workspaceViewsPath(slug), linkIn(main, `/workspace-views/${roadmap.id}`));
   await starByKeyboard(page, at, main, `/workspace-views/${roadmap.id}`, ["view", roadmap]);
 
   // 800 pixels wide, on Web's views: Triage's star by Tab and Enter, then its row's menu by Tab, Enter and Escape.
-  await moveWithinApp(page, viewsPath(slug, web.id));
+  await moveWithinApp(page, viewsPath(slug, web.id), linkIn(main, `/views/${triage.id}`));
   await page.setViewportSize(NARROW);
   const star = starOf(main, "Triage");
   await linkIn(main, `/views/${triage.id}`).focus();
@@ -267,27 +268,27 @@ test("H20 (page): alice's favorites in Acme, read as she opened Acme from Beta's
   await page.goto(`/${betaSlug}`);
   await favoritesToggle(page).click();
   await expect.poll(() => shownFavorites(page)).toEqual(["Site"]);
-  await settled(page, recorded);
+  await readsSettled(recorded);
 
   // Acme from the workspace menu, its favorites' answer held: no section meanwhile.
   const release = await holdAnswer(page, "GET", favoritesPath(slug));
   const asked = page.waitForRequest((request) => new URL(request.url()).pathname === favoritesPath(slug));
   expect((await switchWorkspace(page, w.acme.id)).answer.status()).toBe(200);
-  await expect(page).toHaveURL(`/${slug}`);
+  await expectArrival(page, `/${slug}`);
   await asked;
   await expect(favoritesToggle(page)).toHaveCount(0);
-  await settled(page, recorded, 1);
+  await readsSettled(recorded, 1);
   // Back in Beta: Site. Acme's answer, late, is Acme's list alone: Beta's sidebar as it was.
   expect((await switchWorkspace(page, beta.id)).answer.status()).toBe(200);
-  await expect(page).toHaveURL(`/${betaSlug}`);
+  await expectArrival(page, `/${betaSlug}`);
   await expect.poll(() => shownFavorites(page)).toEqual(["Site"]);
-  await settled(page, recorded, 1);
+  await readsSettled(recorded, 1);
   expect((await answerTo(page, "GET", favoritesPath(slug), release)).status()).toBe(200);
   expect(await shownWithin(favoriteLink(page, "Web")), "Acme's Web in Beta's sidebar").toBe(false);
   expect(await shownFavorites(page)).toEqual(["Site"]);
   // Acme again: Web.
   expect((await switchWorkspace(page, w.acme.id)).answer.status()).toBe(200);
-  await expect(page).toHaveURL(`/${slug}`);
+  await expectArrival(page, `/${slug}`);
   await expect.poll(() => shownFavorites(page)).toEqual(["Web"]);
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
   await expectQuietConsole(page, watch);

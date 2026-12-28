@@ -1,3 +1,4 @@
+import { expectArrival } from "../../fixtures/auth-pages";
 import { c12Evidence } from "../../fixtures/c12-evidence";
 import { createLabel } from "../../fixtures/api";
 import { createIssue, createIssueRelations } from "../../fixtures/issues";
@@ -92,7 +93,7 @@ for (const control of ["identifier", "detail", "link", "relation", "sub-item", "
     await expect(page.getByText("Something went wrong. Please try again.", { exact: true })).toHaveCount(1);
     await c12Evidence(page, "B10", `copy-${control}-refused`);
     await expect(page.getByText(/^(Link copied|Work item (link|ID) copied to clipboard)$/)).toHaveCount(0);
-    await expect(page).toHaveURL(before);
+    await expectArrival(page, before);
     if (control !== "peek")
       await expect(page.getByRole("button", { name: "Close the peek view", exact: true })).toHaveCount(0);
     // the visit's record aside: its moment is not these steps', and H17 (page) counts it (M7/P7 spec 2.13)

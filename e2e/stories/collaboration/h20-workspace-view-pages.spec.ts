@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { createWorkspace, slugFor } from "../../fixtures/api";
 import { anotherTabSignsIn } from "../../fixtures/auth";
+import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { itemMenu, menuEntries, recordApi, tabKey, tabStops, toast } from "../../fixtures/cycle-pages";
 import { deferred } from "../../fixtures/deferred";
@@ -10,14 +11,14 @@ import { NARROW, expectLanded } from "../../fixtures/intake-focus";
 import { addCondition } from "../../fixtures/issue-filters-page";
 import { chooseByKeyboard } from "../../fixtures/menus";
 import { rowOptions, shownItems } from "../../fixtures/planning-list-pages";
-import { answerTo, holdAnswer, moveWithinApp, sentHeld, sentTo } from "../../fixtures/settings-pages";
+import { answerTo, holdAnswer, moveToWorkspace, sentHeld, sentTo } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 import { listedViews, pageMain, rowButton, viewRead } from "../../fixtures/view-pages";
 import { viewCalls, viewOf, viewRow } from "../../fixtures/views";
 import {
   noteFocus,
   orderBy,
-  settled,
+  readsSettled,
   switcher,
   workspaceViewContent,
   workspaceViewPath,
@@ -67,7 +68,7 @@ async function switchByKeyboard(page: Page, recorded: ReturnType<typeof recordAp
   await page.keyboard.type(to);
   await page.keyboard.press("ArrowDown");
   await expect(search).toHaveAttribute("aria-activedescendant", (await option.getAttribute("id")) ?? "");
-  await settled(page, recorded);
+  await readsSettled(recorded);
   await page.keyboard.press("Enter");
 }
 
@@ -90,22 +91,22 @@ test("H20 (page): Acme's views read, answered after a move to Beta's views, list
   const recorded = recordApi(page);
   await page.goto(workspaceViewPath(w.slug, cold.id));
   await expect.poll(() => shownItems(page)).toEqual(["Typo"]);
-  await settled(page, recorded);
+  await readsSettled(recorded);
   const toBeta = async () => {
-    await moveWithinApp(page, workspaceViewsPath(beta));
+    await moveToWorkspace(page, "Beta", workspaceViewsPath(beta));
     await expect(page).toHaveTitle("Beta - Views");
     await expect.poll(() => listedViews(page)).toEqual([...DEFAULTS, "Beta board"]);
   };
   await toBeta();
-  await settled(page, recorded);
+  await readsSettled(recorded);
 
   // Acme's views, their read held, then Beta's again: let through, Beta's list as it was; Back, Acme's own.
   const releaseList = await holdAnswer(page, "GET", `/api/v0/workspaces/${w.slug}/views`);
-  await moveWithinApp(page, workspaceViewsPath(w.slug));
+  await moveToWorkspace(page, "Acme", workspaceViewsPath(w.slug));
   await expect(page).toHaveTitle("Acme - Views");
   await expect.poll(() => recorded().requests).toContain(workspaceViewsRead(w.slug));
   await toBeta();
-  await settled(page, recorded, 1);
+  await readsSettled(recorded, 1);
   expect((await answerTo(page, "GET", `/api/v0/workspaces/${w.slug}/views`, releaseList)).status()).toBe(200);
   expect(await shownWithin(page.getByRole("link", { name: "Hot", exact: true })), "Acme's Hot, on Beta's list").toBe(
     false
@@ -114,39 +115,39 @@ test("H20 (page): Acme's views read, answered after a move to Beta's views, list
   await page.goBack();
   await expect(page).toHaveTitle("Acme - Views");
   await expect.poll(() => listedViews(page)).toEqual([...DEFAULTS, "Cold", "Hot"]);
-  await settled(page, recorded);
+  await readsSettled(recorded);
 
   // Cold's page; its switcher, by the keyboard, opens Hot, whose read nerve answers and the page waits for, alice then
   // changing Hot elsewhere; Back to Cold, then Hot's late answer: Cold's page as it was, its list, its name.
   await answerTo(page, "GET", issues, () => page.getByRole("link", { name: "Cold", exact: true }).click());
   await expect.poll(() => shownItems(page)).toEqual(["Typo"]);
-  await settled(page, recorded);
+  await readsSettled(recorded);
   const answered = deferred();
   const releaseHot = await holdAnswer(page, "GET", hotPath, 1, () => answered.resolve());
   await switchByKeyboard(page, recorded, "Cold", "Hot");
-  await expect(page).toHaveURL(workspaceViewPath(w.slug, hot.id));
+  await expectArrival(page, workspaceViewPath(w.slug, hot.id));
   await answered.promise;
   viewOf(await viewCalls(api).update(w.alice.token, hot.id, { filters: {} }), 200);
   // Cold mounted again reads Cold, then its list: both answered
   await answerTo(page, "GET", issues, async () => {
     await page.goBack();
   });
-  await expect(page).toHaveURL(workspaceViewPath(w.slug, cold.id));
+  await expectArrival(page, workspaceViewPath(w.slug, cold.id));
   await expect.poll(() => shownItems(page)).toEqual(["Typo"]);
-  await settled(page, recorded, 1);
+  await readsSettled(recorded, 1);
   const late = recordApi(page);
   expect((await answerTo(page, "GET", hotPath, releaseHot)).status()).toBe(200);
   expect(await shownWithin(rowOptions(page, "Crash")), "Hot's Crash, on Cold's page").toBe(false);
   expect(await shownItems(page)).toEqual(["Typo"]);
   await expect(switcher(page, "Cold")).toBeVisible();
-  await settled(page, late);
+  await readsSettled(late);
   expect(late().requests, "what Hot's late answer read").toEqual([]);
 
   // Hot again, by the switcher: read anew, once, its words nerve's now: none, Crash and Typo listed.
   const again = recordApi(page);
   await switchByKeyboard(page, recorded, "Cold", "Hot");
   await expect.poll(() => shownItems(page)).toEqual(["Crash", "Typo"]);
-  await settled(page, again);
+  await readsSettled(again);
   expect(again().requests.filter((request) => request === viewRead(hot.id))).toHaveLength(1);
   await expect(pageMain(page).getByRole("button", { name: "Remove filter", exact: true })).toHaveCount(0);
 
@@ -160,7 +161,7 @@ test("H20 (page): Acme's views read, answered after a move to Beta's views, list
   await pageMain(page).getByRole("button", { name: "Add view", exact: true }).click();
   await expect(modalDialog(page)).toHaveAccessibleName("Create View");
   await modalDialog(page).getByRole("textbox", { name: "Title", exact: true }).fill("Unsaved");
-  await settled(page, recorded);
+  await readsSettled(recorded);
   await answerTo(page, "GET", issues, async () => {
     await page.goBack();
   });
@@ -169,13 +170,13 @@ test("H20 (page): Acme's views read, answered after a move to Beta's views, list
   await expect.poll(() => shownItems(page)).toEqual(["Typo"]);
   await expect(pageMain(page).getByRole("button", { name: "Remove filter", exact: true })).toHaveCount(1);
   await expect(rowButton(page, "Update view")).toHaveCount(0);
-  await settled(page, recorded);
+  await readsSettled(recorded);
   const forward = recordApi(page);
   await answerTo(page, "GET", issues, async () => {
     await page.goForward();
   });
   await expect.poll(() => shownItems(page)).toEqual(["Crash", "Typo"]);
-  await settled(page, forward);
+  await readsSettled(forward);
   expect(forward().requests.filter((request) => request === viewRead(hot.id))).toHaveLength(1);
   await expect(modalDialog(page)).toHaveCount(0);
   await expect(pageMain(page).getByRole("button", { name: "Remove filter", exact: true })).toHaveCount(0);
@@ -186,13 +187,13 @@ test("H20 (page): Acme's views read, answered after a move to Beta's views, list
   const releaseAll = await holdAnswer(page, "GET", issues);
   await switcher(page, "Hot").click();
   await page.getByRole("option", { name: "All work items", exact: true }).click();
-  await settled(page, recorded, 1);
+  await readsSettled(recorded, 1);
   await switcher(page, "All work items").click();
   await answerTo(page, "GET", issues, () => page.getByRole("option", { name: "Assigned", exact: true }).click());
   await expect(switcher(page, "Assigned")).toBeVisible();
   await page.goBack();
   await expect(switcher(page, "All work items")).toBeVisible();
-  await settled(page, recorded, 1);
+  await readsSettled(recorded, 1);
   expect((await answerTo(page, "GET", issues, releaseAll)).status()).toBe(200);
   await expect.poll(() => shownItems(page)).toEqual(["Crash", "Typo"]);
 
@@ -229,7 +230,7 @@ test("H20 (page): alice's Update view of Old, answered after Back came to Keep, 
       await page.goBack();
     });
     await expect(switcher(page, "Keep")).toBeVisible();
-    await expect(page).toHaveURL(workspaceViewPath(w.slug, keep.id));
+    await expectArrival(page, workspaceViewPath(w.slug, keep.id));
     await expect.poll(() => shownItems(page)).toEqual(["Crash", "Typo"]);
   };
 
@@ -239,22 +240,22 @@ test("H20 (page): alice's Update view of Old, answered after Back came to Keep, 
   await answerTo(page, "GET", issues, () => page.getByRole("option", { name: "Old", exact: true }).click());
   await expect(switcher(page, "Old")).toBeVisible();
   await expect.poll(() => shownItems(page)).toEqual(["Crash", "Typo"]);
-  await settled(page, recorded);
+  await readsSettled(recorded);
   await urgent();
-  await settled(page, recorded);
+  await readsSettled(recorded);
   const update = await sentHeld(page, "PATCH", `/api/v0/views/${old.id}`, () => rowButton(page, "Update view").click());
   await backToKeep();
-  await settled(page, recorded, 1);
+  await readsSettled(recorded, 1);
   expect((await update.release()).status()).toBe(200);
   expect(await shownWithin(anyToast(page))).toBe(false);
-  await expect(page).toHaveURL(workspaceViewPath(w.slug, keep.id));
+  await expectArrival(page, workspaceViewPath(w.slug, keep.id));
   expect(update.body).toEqual(saved({ priority: ["urgent"] }));
   const forward = recordApi(page);
   await answerTo(page, "GET", issues, async () => {
     await page.goForward();
   });
   await expect.poll(() => shownItems(page)).toEqual(["Crash"]);
-  await settled(page, forward);
+  await readsSettled(forward);
   expect(forward().requests.filter((request) => request === viewRead(old.id))).toHaveLength(1);
   await expect(pageMain(page).getByRole("button", { name: "Remove filter", exact: true })).toHaveCount(1);
   await expect(rowButton(page, "Update view")).toHaveCount(0);
@@ -268,23 +269,23 @@ test("H20 (page): alice's Update view of Old, answered after Back came to Keep, 
     confirm.getByRole("button", { name: "Delete", exact: true }).click()
   );
   await backToKeep();
-  await settled(page, recorded, 1);
+  await readsSettled(recorded, 1);
   expect((await deleted.release()).status()).toBe(204);
   expect(await shownWithin(anyToast(page))).toBe(false);
-  await expect(page).toHaveURL(workspaceViewPath(w.slug, keep.id));
+  await expectArrival(page, workspaceViewPath(w.slug, keep.id));
   expect(await shownItems(page)).toEqual(["Crash", "Typo"]);
   expect(await viewRow(db, old.id)).toMatchObject({ deleted: true, written_by: w.alice.id });
 
   // Urgent, the draft's; Update view, its answer held; another tab signs bob in, whose page this becomes: Keep as nerve
   // has it, urgent, Crash alone, no Update view, his menu a member's. Let through: nothing said on his page.
   await urgent();
-  await settled(page, recorded);
+  await readsSettled(recorded);
   const kept = await sentHeld(page, "PATCH", `/api/v0/views/${keep.id}`, () => rowButton(page, "Update view").click());
   await expect(rowButton(page, "Confirming")).toBeDisabled();
   await (await anotherTabSignsIn(context, api, w.bob.email)).close();
   await expect(rowButton(page, "Confirming")).toHaveCount(0);
   await expect.poll(() => shownItems(page)).toEqual(["Crash"]);
-  await settled(page, recorded, 1);
+  await readsSettled(recorded, 1);
   expect(await menuEntries(page, "Keep")).toEqual(["Open in new tab", "Copy link"]);
   expect((await kept.release()).status()).toBe(200);
   expect(await shownWithin(anyToast(page))).toBe(false);
@@ -312,7 +313,7 @@ test("H20 (page): alice works Acme's views by the keyboard: Hot's row menu opens
   const recorded = recordApi(page);
   await page.goto(workspaceViewsPath(w.slug));
   await expect.poll(() => listedViews(page)).toEqual([...DEFAULTS, "Cold", "Hot"]);
-  await settled(page, recorded);
+  await readsSettled(recorded);
 
   // Hot's menu: Enter opens it, Escape closes it, back on its button.
   const menu = itemMenu(page, "Hot");
@@ -349,7 +350,7 @@ test("H20 (page): alice works Acme's views by the keyboard: Hot's row menu opens
   // Hot's page: Display, named so, closed, then open; Escape closes it, the focus back on it.
   await answerTo(page, "GET", issues, () => page.getByRole("link", { name: "Hot", exact: true }).click());
   await expect.poll(() => shownItems(page)).toEqual(["Crash"]);
-  await settled(page, recorded);
+  await readsSettled(recorded);
   const display = pageMain(page).getByRole("button", { name: "Display", exact: true });
   await expect(display).toHaveAttribute("aria-expanded", "false");
   await display.click();
@@ -361,9 +362,9 @@ test("H20 (page): alice works Acme's views by the keyboard: Hot's row menu opens
 
   // The switcher, by the keyboard: Cold.
   await answerTo(page, "GET", issues, () => switchByKeyboard(page, recorded, "Hot", "Cold"));
-  await expect(page).toHaveURL(workspaceViewPath(w.slug, cold.id));
+  await expectArrival(page, workspaceViewPath(w.slug, cold.id));
   await expect.poll(() => shownItems(page)).toEqual(["Typo"]);
-  await settled(page, recorded);
+  await readsSettled(recorded);
 
   // 800 px wide: the header's switcher, filters, Display, Add view and the view's menu are all on the screen.
   const viewport = page.viewportSize();
@@ -383,7 +384,7 @@ test("H20 (page): alice works Acme's views by the keyboard: Hot's row menu opens
   await answerTo(page, "GET", issues, () => orderBy(page, "Priority", "Urgent None"));
   const button = rowButton(page, "Update view");
   await expect(button).toBeVisible();
-  await settled(page, recorded);
+  await readsSettled(recorded);
   await button.focus();
   const sent = await sentTo(page, "PATCH", `/api/v0/views/${cold.id}`, () => page.keyboard.press("Enter"));
   expect(sent.answer.status()).toBe(200);

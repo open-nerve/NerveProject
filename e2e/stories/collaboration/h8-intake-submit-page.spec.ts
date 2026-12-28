@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { changeProject, createLabel } from "../../fixtures/api";
 import { contentOf, intakeNamesOf, intakeRowOf, submittedOf } from "../../fixtures/assert/intake";
+import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { dismissToasts, failedLoads, recordApi, toast } from "../../fixtures/cycle-pages";
 import {
@@ -32,6 +33,7 @@ import type { Issue } from "../../fixtures/issues";
 import { answerTo } from "../../fixtures/settings-pages";
 import { anotherBrowser } from "../../fixtures/workspace-pages";
 import { expect, test } from "../../fixtures/test";
+import { readsSettled } from "../../fixtures/workspace-view-pages";
 
 // H8's page version, submitting a work item to a project's intake through its create modal (M7 design 2, 3.5; P5b
 // spec 2.1, 2.8, R5): its admin, a member and a guest each submit one, the body exactly what the form holds, an intake
@@ -64,7 +66,7 @@ async function expectSelected(
   pending: number
 ) {
   await expect(createModal(page)).toHaveCount(0);
-  await expect(page).toHaveURL(selecting(issue));
+  await expectArrival(page, selecting(issue));
   await expectHeaderOf(page, issue);
   await expect(toast(page, CREATED)).toBeVisible();
   await expect.poll(() => shownRows(page)).toEqual(rows.map(rowName));
@@ -186,7 +188,7 @@ test("H8 (page): alice, Web's admin, is refused a name too long as she types it,
   // Emptied, it closes by Escape; the page still selects Crash on save, its list and count read Login is slow too.
   await page.keyboard.press("Escape");
   await expect(createModal(page)).toHaveCount(0);
-  await expect(page).toHaveURL(selecting(crash.issue));
+  await expectArrival(page, selecting(crash.issue));
   await expect.poll(() => shownRows(page)).toEqual([login.issue, crash.issue].map(rowName));
   await expect(intakeEntry(page, slug, web.id, 2)).toBeVisible();
   expect(
@@ -271,7 +273,7 @@ test("H8 (page): bob, a member, and gus, a guest, each submit a work item from h
     await openCreateModal(guest);
     await expect(descriptionEditor(guest)).toHaveCount(1);
     await nameField(guest).fill("Dark mode");
-    await expect.poll(() => reads().pending).toBe(0);
+    await readsSettled(reads);
     expect((await changeProject(api, alice.token, web.id, { intake_view: false })).status).toBe(200);
     const path = submitPath(web.id);
     const before = submissions(sent, web.id).length;

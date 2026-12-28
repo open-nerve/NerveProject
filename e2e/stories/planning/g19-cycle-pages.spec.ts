@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { addProjectMembers, createProject, createWorkspace, slugFor } from "../../fixtures/api";
 import { expectCycles, type CycleRow } from "../../fixtures/assert/planning";
 import { anotherTabSignsIn } from "../../fixtures/auth";
+import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, refuseClipboardWrites, watchPage } from "../../fixtures/browser";
 import {
   chooseFromMenu,
@@ -21,7 +22,7 @@ import { sidebarDetail } from "../../fixtures/cycle-progress-pages";
 import { createCycle } from "../../fixtures/cycles";
 import { closedByEscape, closedWithin, modalDialog, shownWithin } from "../../fixtures/dialogs";
 import { createIssue } from "../../fixtures/issues";
-import { moveWithinApp, sentHeld } from "../../fixtures/settings-pages";
+import { moveToWorkspace, moveWithinApp, sentHeld } from "../../fixtures/settings-pages";
 import { stateIds } from "../../fixtures/states";
 import { expect, test } from "../../fixtures/test";
 
@@ -91,7 +92,7 @@ test("G19 (page): mem's new cycle Held is made by nerve while its answer waits, 
     expect(await shownWithin(toast(page, "Cycle created successfully."))).toBe(false);
     expect(await closedWithin(page)).toBe(false);
     await expect(name).toHaveValue("Nia's own");
-    await expect(page).toHaveURL(path);
+    await expectArrival(page, path);
     expect(await closedByEscape(page)).toBe(true);
   } finally {
     if (!released) await held.release();
@@ -131,8 +132,7 @@ test("G19 (page): with mem's new cycle dialog open on Web's list and its cycle s
   await expect(empty).toBeVisible();
   // On Web's list, Roadmap's, no dialog is open: mem's dialog of the name given, its cycle sent and nerve's answer held.
   const heldOnWeb = async (name: string) => {
-    await moveWithinApp(page, webList);
-    await expect(itemMenu(page, "Roadmap")).toBeVisible();
+    await moveWithinApp(page, webList, itemMenu(page, "Roadmap"));
     expect(await shownWithin(modalDialog(page)), "a dialog open on Web's list").toBe(false);
     const dialog = await newCycleDialog(page, name);
     const held = await sentHeld(page, "POST", listed, () =>
@@ -143,12 +143,12 @@ test("G19 (page): with mem's new cycle dialog open on Web's list and its cycle s
   };
   // The page of path, empty of cycles, shows no dialog; nerve's answer, let through, says nothing there.
   const lateOn = async (path: string, held: Awaited<ReturnType<typeof heldOnWeb>>) => {
-    await expect(page).toHaveURL(path);
+    await expectArrival(page, path);
     await expect(empty).toBeVisible();
     await expect(modalDialog(page)).toHaveCount(0);
     expect((await held.release()).status()).toBe(201);
     expect(await shownWithin(toast(page, "Cycle created successfully."))).toBe(false);
-    await expect(page).toHaveURL(path);
+    await expectArrival(page, path);
   };
 
   // Back, to Ops.
@@ -157,16 +157,15 @@ test("G19 (page): with mem's new cycle dialog open on Web's list and its cycle s
   await lateOn(opsList, back);
   // A move to Ops, another project.
   const across = await heldOnWeb("Held across");
-  await moveWithinApp(page, opsList);
+  await moveWithinApp(page, opsList, empty);
   await lateOn(opsList, across);
   // A move to Infra, of another workspace.
   const away = await heldOnWeb("Held away");
-  await moveWithinApp(page, infraList);
+  await moveToWorkspace(page, "Beta", infraList);
   await lateOn(infraList, away);
 
   // Back on Web, no dialog opens; its drafts are listed by name, the three made by nerve, mem's.
-  await moveWithinApp(page, webList);
-  await expect(itemMenu(page, "Roadmap")).toBeVisible();
+  await moveWithinApp(page, webList, itemMenu(page, "Roadmap"));
   expect(await shownWithin(modalDialog(page)), "a dialog open on Web's list").toBe(false);
   const ids = Object.fromEntries(
     (
@@ -265,7 +264,7 @@ test("G19 (page): Web's list names each cycle's menu and its filters and their s
   const options = page.getByRole("option");
   await expect(options).toHaveText(["Beta", "Alpha"]);
   await options.filter({ hasText: "Beta" }).click();
-  await expect(page).toHaveURL(cyclePath(slug, web.id, beta.id));
+  await expectArrival(page, cyclePath(slug, web.id, beta.id));
   await expect(page.getByRole("heading", { name: "Beta", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Beta", exact: true })).toBeVisible();
   await expect(workItems).toHaveText("1/3");

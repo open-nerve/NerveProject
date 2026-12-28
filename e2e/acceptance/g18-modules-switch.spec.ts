@@ -2,6 +2,7 @@
 import type { Page } from "@playwright/test";
 
 import { changeProjectPreferences, readProjectPreferences } from "../fixtures/api";
+import { expectArrival } from "../fixtures/auth-pages";
 import { seenBy } from "../fixtures/cycle-pages";
 import { modulePath, modulesPath, turnModules } from "../fixtures/module-pages";
 import { createModule, createModuleLink, listModuleLinks, listModules } from "../fixtures/modules";
@@ -75,13 +76,12 @@ test("G18 (acceptance): the admin turns Web's modules off: its sidebar and the p
 
   // The switch, in Web's settings, turned off or on by the admin, who comes back to Web's list.
   const turn = async (on: boolean) => {
-    await moveWithinApp(page, settings);
     const toggle = page.getByRole("switch", { name: "Enable modules", exact: true });
+    await moveWithinApp(page, settings, toggle);
     await expect(toggle).toBeChecked({ checked: !on });
     expect((await answerTo(page, "PATCH", `/api/v0/projects/${web.id}`, () => toggle.click())).status()).toBe(200);
     await expect(toggle).toBeChecked({ checked: on });
-    await moveWithinApp(page, w.projectPath);
-    await expect(page.getByRole("button", { name: "Add filter", exact: true })).toBeVisible();
+    await moveWithinApp(page, w.projectPath, page.getByRole("button", { name: "Add filter", exact: true }));
   };
 
   // Off: no way to the modules; Plan's row has no modules column; no module filter is offered, Alpha's condition stays,
@@ -126,7 +126,7 @@ test("G18 (acceptance): the admin turns Web's modules off: its sidebar and the p
   await openCommands(page);
   await selectCommand(page, /^Open a module/);
   await selectCommand(page, /^Alpha$/);
-  await expect(page).toHaveURL(modulePath(w.slug, web.id, alpha.id));
+  await expectArrival(page, modulePath(w.slug, web.id, alpha.id));
   await expect.poll(() => shownItems(page)).toEqual(["Plan"]);
   await expect(page.getByRole("link", { name: "Notes", exact: true })).toBeVisible();
   expect((await listModules(api, token, web.id)).map((module) => module.name)).toEqual(["Alpha"]);

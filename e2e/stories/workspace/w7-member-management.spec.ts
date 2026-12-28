@@ -11,6 +11,7 @@ import {
 } from "../../fixtures/api";
 import { expectMembership, expectMembershipEnded, expectWrittenLastBy } from "../../fixtures/assert/workspace";
 import { accountId, bearer, emailFor, registeredPAT, shownNameOf } from "../../fixtures/auth";
+import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import type { Database } from "../../fixtures/db";
 import {
@@ -379,7 +380,7 @@ test("W7 (page): the admin makes a member a guest, in the workspace and in each 
   expect(await closedWithin(page)).toBe(false);
   await modalDialog(page).getByRole("button", { name: "Cancel" }).click();
   await expect(modalDialog(page)).toHaveCount(0);
-  await expect(page).toHaveURL(members);
+  await expectArrival(page, members);
   await expectMembership(db, slug, adminEmail, { role: 20, is_active: true });
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([
     [`409 ${leaving.method} ${leaving.path}`],

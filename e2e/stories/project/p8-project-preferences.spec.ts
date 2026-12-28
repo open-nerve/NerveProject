@@ -15,6 +15,7 @@ import {
   type ProjectPreferencesUpdate,
 } from "../../fixtures/api";
 import { accountId, bearer, emailFor, registeredPAT } from "../../fixtures/auth";
+import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import type { Database } from "../../fixtures/db";
 import { closedWithin, modalDialog, shownWithin } from "../../fixtures/dialogs";
@@ -348,7 +349,7 @@ test("P8 (page): the admin makes modules the tab Web opens on and moves its view
   await page.keyboard.press("ArrowUp");
   await expectActive(views);
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(`/${slug}/projects/${web.id}/views`);
+  await expectArrival(page, `/${slug}/projects/${web.id}/views`);
 
   // Gus is offered the same, on the tabs a guest has (not Modules): he makes views the tab Web opens on, by its tab's
   // menu, and drags Web, second in his sidebar, a step before Docs.
@@ -378,12 +379,12 @@ test("P8 (page): the admin makes modules the tab Web opens on and moves its view
   // it ends as a Back takes him to Web's work items, rather than ask it of Web (v0 design 7.7: a project's pages are
   // keyed by it).
   await inSidebar(theGuest.page, docs.id).locator("a").first().click();
-  await expect(theGuest.page).toHaveURL(`/${slug}/projects/${docs.id}/issues`);
+  await expectArrival(theGuest.page, `/${slug}/projects/${docs.id}/issues`);
   await headerActions(theGuest.page).click();
   await theGuest.page.getByRole("menuitem", { name: "Leave project" }).click();
   await expect(modalDialog(theGuest.page)).toHaveCount(1);
   await theGuest.page.goBack();
-  await expect(theGuest.page).toHaveURL(`/${slug}/projects/${web.id}/issues`);
+  await expectArrival(theGuest.page, `/${slug}/projects/${web.id}/issues`);
   expect(await closedWithin(theGuest.page)).toBe(true);
   expect(gusWatch.pageErrors).toEqual([]);
   await theGuest.close();

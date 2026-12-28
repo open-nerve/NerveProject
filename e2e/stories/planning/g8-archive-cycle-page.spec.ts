@@ -1,4 +1,5 @@
 import { expectCycles, type CycleRow } from "../../fixtures/assert/planning";
+import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import {
   archivedCyclesPath,
@@ -167,13 +168,13 @@ test("G8 (page): Web's archive of cycles, empty, says so at once and asks nerve'
   const listedThere = () => linkedCycles(page.getByRole("main").last());
   await expect.poll(listedThere).toEqual([q2.id, q1.id]);
   await page.locator(`a[href$="/cycles/${q1.id}"]`).click();
-  await expect(page).toHaveURL(`${archive}?peekCycle=${q1.id}`);
+  await expectArrival(page, `${archive}?peekCycle=${q1.id}`);
   const previewed = page.getByRole("heading", { name: "Q1", exact: true });
   await expect(previewed).toBeVisible();
   await expect(previewed.locator("xpath=..")).toContainText("Completed");
   await expect(page.getByRole("button", { name: "Date range", exact: true })).toBeDisabled();
   await page.getByRole("button", { name: "Close", exact: true }).click();
-  await expect(page).toHaveURL(archive);
+  await expectArrival(page, archive);
 
   // Q1 restored from its menu: said once nerve has restored it, and its row goes from the archive.
   const q1Restore = `/api/v0/cycles/${q1.id}/unarchive`;
@@ -184,7 +185,7 @@ test("G8 (page): Web's archive of cycles, empty, says so at once and asks nerve'
   expect(await shownWithin(toast(page, "The cycle has been restored."))).toBe(false);
   expect((await restoring.release()).status()).toBe(200);
   await expect(toast(page, "The cycle has been restored.")).toBeVisible();
-  await expect(page).toHaveURL(archive);
+  await expectArrival(page, archive);
   await expect.poll(listedThere).toEqual([q2.id]);
   rows = changed(rows, "Q1", { archived: false, by: mem.email });
   await expectCycles(db, web.id, rows);
@@ -217,8 +218,9 @@ test("G8 (page): Web's archive of cycles, empty, says so at once and asks nerve'
     await sectionToggle(other, "Completed cycle").click();
     await expect.poll(() => linkedCycles(cycleSection(other, "Completed cycle"))).toEqual([q1.id]);
     expect(await menuEntries(other, "Q1")).toEqual(["Open in new tab", "Copy link"]);
-    await moveWithinApp(other, archive);
-    await expect.poll(() => linkedCycles(other.getByRole("main").last())).toEqual([q2.id]);
+    await moveWithinApp(other, archive, () =>
+      expect.poll(() => linkedCycles(other.getByRole("main").last())).toEqual([q2.id])
+    );
     expect(await menuEntries(other, "Q2")).toEqual(["Open in new tab", "Copy link"]);
   };
   await seenBy(browser, baseURL ?? "", api, gus.email, cyclesPath(slug, web.id), neither);

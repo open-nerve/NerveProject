@@ -91,8 +91,7 @@ test("G4 (page): on Fix the login's page its cycle, opened by the keyboard besid
 
   // Web's list: Legacy's row names its cycle Old, captioned archived, once Web's archive is read, once. A row's control
   // is named by its value, its caption and its row, each a box of its own, which the name parts by a space as well.
-  await moveWithinApp(page, w.projectPath);
-  await expect(page.getByRole("button", { name: /^Cycle: Old ?, Archived ?, Legacy$/ })).toBeVisible();
+  await moveWithinApp(page, w.projectPath, page.getByRole("button", { name: /^Cycle: Old ?, Archived ?, Legacy$/ }));
   expect(
     requests().requests.filter((request) => request === `GET /api/v0/projects/${w.web.id}/cycles?archived=true`),
     "the reads of Web's archive of cycles"
@@ -100,8 +99,7 @@ test("G4 (page): on Fix the login's page its cycle, opened by the keyboard besid
 
   // Now's page's new work item: its dialog's cycle starts as Now; opened there, it offers the same cycles, and Next
   // picked is what the one creation sends; the work item is not Now's, and nerve has it in Next.
-  await moveWithinApp(page, w.path(now.id));
-  await expect.poll(() => shownItems(page)).toEqual(["Plan"]);
+  await moveWithinApp(page, w.path(now.id), () => expect.poll(() => shownItems(page)).toEqual(["Plan"]));
   const created = `/api/v0/projects/${w.web.id}/issues`;
   const creations = await bodiesSent(page, browserName, "POST", created);
   await page.getByRole("button", { name: "Add work item", exact: true }).click();

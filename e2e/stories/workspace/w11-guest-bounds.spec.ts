@@ -11,6 +11,7 @@ import {
 import { workspaceTables } from "../../fixtures/assert/catalog";
 import { expectMembership, expectMembershipEnded } from "../../fixtures/assert/workspace";
 import { accountId, bearer, emailFor, newAccount } from "../../fixtures/auth";
+import { expectArrival } from "../../fixtures/auth-pages";
 import { expectNoAddress, expectQuietConsole, watchPage } from "../../fixtures/browser";
 import {
   announced,
@@ -20,7 +21,15 @@ import {
   pageBehindHidden,
   shownWithin,
 } from "../../fixtures/dialogs";
-import { answerTo, holdAnswer, moveWithinApp, registerOnboarded } from "../../fixtures/settings-pages";
+import { jobsAtRest } from "../../fixtures/jobs";
+import {
+  answerTo,
+  holdAnswer,
+  moveToWorkspace,
+  moveWithinApp,
+  registerOnboarded,
+  workspaceMenuOf,
+} from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 import { anotherBrowser, askToEndMembership } from "../../fixtures/workspace-pages";
 
@@ -52,6 +61,7 @@ test("W11 (API): a guest of a workspace may not list its invitations nor create 
         ])
       )
     );
+  await jobsAtRest(db);
   const before = await tables();
 
   const invitations = await api.GET("/api/v0/workspaces/{slug}/invitations", {
@@ -144,18 +154,13 @@ test("W11 (page): a guest signs in: his sidebar lists Web, the project he is a g
   await createWorkspace(api, admin.access_token, { name: "Beta", slug: betaSlug });
   const theAdmin = await anotherBrowser(browser, baseURL ?? "", admin);
   const adminsMenu = theAdmin.page.getByRole("button", { name: "Open workspace switcher" });
-  /**
-   * Waits for the admin's page to show the workspace named once its address does: the router moves the address before
-   * it commits that workspace's content, keyed by it, and the page shows the one left until then (seen on CI: a menu
-   * opened meanwhile was the left one's, and went with its content). The menu's button is of that content and names its
-   * route's workspace.
-   */
-  const shows = (workspace: string) => expect(adminsMenu).toContainText(workspace);
+  /** Waits for the admin's page to show the workspace named: its address alone comes first (moveWithinApp says why). */
+  const shows = (workspace: string) => expect(workspaceMenuOf(theAdmin.page, workspace)).toBeVisible();
   /** Opens the admin's menu, follows the link of its entry named to the path given, and waits for its workspace. */
   const throughMenu = async (role: "menuitem" | "link", name: string | RegExp, path: string, workspace: string) => {
     await adminsMenu.click();
     await theAdmin.page.getByRole("menu").getByRole(role, { name, exact: true }).click();
-    await expect(theAdmin.page).toHaveURL(path);
+    await expectArrival(theAdmin.page, path);
     await shows(workspace);
   };
   await theAdmin.page.goto(`/${betaSlug}`);
@@ -164,10 +169,10 @@ test("W11 (page): a guest signs in: his sidebar lists Web, the project he is a g
   await theAdmin.page.getByRole("menuitem", { name: "Leave workspace" }).click();
   await expect(modalDialog(theAdmin.page)).toHaveCount(1);
   await theAdmin.page.goBack();
-  await expect(theAdmin.page).toHaveURL(`/${betaSlug}`);
+  await expectArrival(theAdmin.page, `/${betaSlug}`);
   expect(await closedWithin(theAdmin.page)).toBe(true);
   await theAdmin.page.goForward();
-  await expect(theAdmin.page).toHaveURL(`/${slug}`);
+  await expectArrival(theAdmin.page, `/${slug}`);
   await shows("Acme");
   expect(await shownWithin(modalDialog(theAdmin.page))).toBe(false);
   await throughMenu("menuitem", /Beta/, `/${betaSlug}`, "Beta");
@@ -177,37 +182,34 @@ test("W11 (page): a guest signs in: his sidebar lists Web, the project he is a g
   await askToEndMembership(theAdmin.page, gusEmail, "Remove");
   await expect(modalDialog(theAdmin.page)).toHaveCount(1);
   await theAdmin.page.evaluate(() => window.history.go(-2));
-  await expect(theAdmin.page).toHaveURL(`/${betaSlug}/settings/members`);
+  await expectArrival(theAdmin.page, `/${betaSlug}/settings/members`);
   expect(await closedWithin(theAdmin.page)).toBe(true);
   // So does the projects page's creation, whose open flag the command palette's store holds, above the key: its host
   // closes it as acme's content goes. From Beta's projects page to acme's (the router's own move), Add Project, and a
   // Back to Beta's: the dialog does not open there, to create the project in Beta.
-  /**
-   * The router's move to acme's projects page, done once acme's own content is up: Beta's projects page has the same
-   * "Add Project", and the move can return while Beta's content is still on screen (seen on CI: a key pressed then
-   * opened the palette in Beta's content, which closed it as it went). Secret, a project of acme's, is not on Beta's.
-   */
+  /** The router's move to acme's projects page, done once it shows Secret, a project of acme's. */
   const toAcmesProjects = async () => {
-    await moveWithinApp(theAdmin.page, `/${slug}/projects`);
+    await moveToWorkspace(theAdmin.page, "Acme", `/${slug}/projects`);
     await expect(theAdmin.page.getByText("Secret", { exact: true }).first()).toBeVisible();
   };
-  await moveWithinApp(theAdmin.page, `/${betaSlug}/projects`);
+  const addProject = theAdmin.page.getByRole("button", { name: "Add Project", exact: true });
+  await moveWithinApp(theAdmin.page, `/${betaSlug}/projects`, addProject);
   await toAcmesProjects();
-  await theAdmin.page.getByRole("button", { name: "Add Project", exact: true }).click();
+  await addProject.click();
   await expect(modalDialog(theAdmin.page)).toHaveCount(1);
   await theAdmin.page.goBack();
-  await expect(theAdmin.page).toHaveURL(`/${betaSlug}/projects`);
+  await expectArrival(theAdmin.page, `/${betaSlug}/projects`);
   expect(await closedWithin(theAdmin.page)).toBe(true);
   // So do the command palette and its list of shortcuts, whose open flags the power-K store holds, each by its own
   // host: opened by its keys on acme's projects page, each ends with the Back to Beta's.
   /** From Beta's projects page to acme's, opens a dialog by keys, Backs to Beta's: whether the dialog ended. */
   const endsOnBack = async (keys: string) => {
     await toAcmesProjects();
-    await expect(theAdmin.page.getByRole("button", { name: "Add Project", exact: true })).toBeVisible();
+    await expect(addProject).toBeVisible();
     await theAdmin.page.keyboard.press(keys);
     await expect(modalDialog(theAdmin.page)).toHaveCount(1);
     await theAdmin.page.goBack();
-    await expect(theAdmin.page).toHaveURL(`/${betaSlug}/projects`);
+    await expectArrival(theAdmin.page, `/${betaSlug}/projects`);
     return closedWithin(theAdmin.page);
   };
   expect(await endsOnBack("ControlOrMeta+k"), "the palette").toBe(true);
@@ -240,7 +242,7 @@ test("W11 (page): a guest signs in: his sidebar lists Web, the project he is a g
   await modalDialog(theAdmin.page).getByRole("button", { name: "Cancel" }).click();
   await expect(modalDialog(theAdmin.page)).toHaveCount(0);
   await expect(adminsMenu).toBeFocused();
-  await expect(theAdmin.page).toHaveURL(`/${slug}`);
+  await expectArrival(theAdmin.page, `/${slug}`);
   await expectMembership(db, slug, adminEmail, { role: 20, is_active: true });
   await theAdmin.close();
 
@@ -285,7 +287,7 @@ test("W11 (page): a guest signs in: his sidebar lists Web, the project he is a g
   expect(await closedByEscape(page)).toBe(false);
   await release();
   expect((await left).status()).toBe(204);
-  await expect(page).toHaveURL("/create-workspace");
+  await expectArrival(page, "/create-workspace");
   expect(watch.apiRequests.filter((request) => request === `POST ${leaving.path}`)).toEqual([`POST ${leaving.path}`]);
   await expectMembershipEnded(db, slug, gusEmail, gusEmail, 5, [{ identifier: "WEB", role: 5 }]);
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);

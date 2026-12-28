@@ -76,10 +76,8 @@ test("F16 (page): Back and Forward across workspace and project retire a pending
     { path: `/${image.workspace.slug}/settings/projects/${neighbor.id}`, name: neighbor.name },
   ].reduce(async (previous, entry) => {
     await previous;
-    await moveWithinApp(page, entry.path);
-    await expect(page.locator("#name")).toHaveValue(entry.name);
-    await moveWithinApp(page, current);
-    await expect(page.locator("#name")).toHaveValue(image.project.name);
+    await moveWithinApp(page, entry.path, () => expect(page.locator("#name")).toHaveValue(entry.name));
+    await moveWithinApp(page, current, () => expect(page.locator("#name")).toHaveValue(image.project.name));
     await page.getByRole("button", { name: "Change cover", exact: true }).click();
     await page.getByRole("button", { name: "Upload image", exact: true }).click();
     await image.select();

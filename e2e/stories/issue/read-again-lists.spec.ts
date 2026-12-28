@@ -27,7 +27,7 @@ import {
 } from "../../fixtures/read-again";
 import { holdAnswer, moveWithinApp } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
-import { settled } from "../../fixtures/workspace-view-pages";
+import { readsSettled } from "../../fixtures/workspace-view-pages";
 
 /** Has the member's page list the project by state in layout, in the order its work items were made. */
 async function listByState(api: Api, seed: MemberProject, layout: "list" | "kanban") {
@@ -59,7 +59,7 @@ async function reactInPeek(page: Page, recorded: Recorded, issue: Issue, trigger
   const peek = page.locator("#full-screen-portal");
   await trigger.getByText(issue.name, { exact: true }).click();
   await expect(peek.getByRole("button", { name: "👍\uFE0F 1", exact: true })).toBeVisible();
-  await settled(page, recorded);
+  await readsSettled(recorded);
   await readAgain(page, recorded, readsAfter(issue), async () => {
     await peek.getByRole("button", { name: "👍\uFE0F 1", exact: true }).press("Enter");
     await expect(peek.getByRole("button", { name: "👍\uFE0F 2", exact: true })).toBeVisible();
@@ -94,7 +94,7 @@ test("C12 (read again): a list read on to its second page and scrolled to its mi
   await row.getByRole("button", { name: "Sub-work items", exact: true }).click();
   const shown = ids.toSpliced(ids.indexOf(middle.id) + 1, 0, ...parts.map(({ id }) => id));
   await expectListOrder(todo, shown);
-  await settled(page, recorded);
+  await readsSettled(recorded);
 
   const list = await scrollerOf(row);
   const before = await atRest(list);
@@ -129,7 +129,7 @@ test("C12 (read again): a board scrolled to its last column, which is read on to
   await readOn(page, cancelled, ids);
   const card = cancelled.locator(`[id^="issue_${middle.id}_"]`);
   await card.evaluate((element) => element.scrollIntoView({ block: "center", inline: "center" }));
-  await settled(page, recorded);
+  await readsSettled(recorded);
 
   const [column, board] = [await scrollerOf(card), (await page.locator(".horizontal-scrollbar").elementHandle())!];
   const before = [await atRest(column), await atRest(board)];
@@ -157,7 +157,7 @@ async function longList(api: Api, page: Page, seed: MemberProject) {
   const todo = listGroup(page, "Todo");
   await expectListOrder(todo, ids.slice(0, 50));
   await readOn(page, todo, ids);
-  await settled(page, recorded);
+  await readsSettled(recorded);
   return { rows, ids, recorded, watch, queries, todo, reads: `/api/v0/projects/${seed.project.id}/issues` };
 }
 
@@ -176,7 +176,7 @@ test("C12 (read again): a list read on to its second page and scrolled to its mi
   await updateIssue(api, seed.owner.token, moved.id, { state_id: seed.states.Done });
   const above = todo.locator(`[id^="issue_${ids[26]}_"]`);
   await above.evaluate((element) => element.scrollIntoView({ block: "center" }));
-  await settled(page, recorded);
+  await readsSettled(recorded);
 
   const list = await scrollerOf(above);
   const before = await atRest(list);
@@ -197,7 +197,7 @@ test("C12 (read again): a list read on to its second page and scrolled to its mi
   expect((await atRest(list)).top, "how far it is while they are read").toBe(before.top);
   await release();
   await expectListOrder(listGroup(page, "Done"), [finished.id, moved.id]);
-  await settled(page, recorded);
+  await readsSettled(recorded);
   await expectListOrder(todo, others);
   expect((await atRest(list)).top, "how far it is after that").toBe(before.top);
   expect(await changed()).toEqual([]);
@@ -215,17 +215,16 @@ test("C12 (read again): a list come back to from another project's is there at o
   await addProjectMembers(api, owner.token, other.id, [{ member_id: member.id, role: 15 }]);
   const between = await createIssue(api, owner.token, other.id, { name: "Of the other project" });
   const { ids, recorded, watch, queries, todo, reads } = await longList(api, page, seed);
-  await moveWithinApp(page, `/${slug}/projects/${other.id}/issues`);
-  await expect(page.locator(`[data-issue-id="${between.id}"]`)).toBeVisible();
-  await settled(page, recorded);
+  await moveWithinApp(page, `/${slug}/projects/${other.id}/issues`, page.locator(`[data-issue-id="${between.id}"]`));
+  await readsSettled(recorded);
   await updateIssue(api, owner.token, ids[0]!, { name: "Row 1, renamed" });
   await updateIssue(api, owner.token, ids[54]!, { state_id: states.Done });
 
   const read = queries.length;
   const release = await holdAnswer(page, "GET", reads);
-  await moveWithinApp(page, seed.path);
   const reading = page.getByRole("progressbar", { name: "Loading", exact: true });
   const first = page.locator(`[data-issue-id="${ids[0]}"]`);
+  await moveWithinApp(page, seed.path, first);
   await expect(reading).toHaveCount(1);
   await expectListOrder(todo, ids);
   await expect(first).toContainText("Row 1");
@@ -234,7 +233,7 @@ test("C12 (read again): a list come back to from another project's is there at o
   await expect(first).toContainText("Row 1, renamed");
   await expectListOrder(todo, ids.slice(0, 54));
   await expectListOrder(listGroup(page, "Done"), [ids[54]!]);
-  await settled(page, recorded);
+  await readsSettled(recorded);
   await expect(reading).toHaveCount(0);
   // The first page of every group, and Todo from there on.
   expect(queries.slice(read).map((query) => [query.get("group_key"), query.has("cursor")])).toEqual([

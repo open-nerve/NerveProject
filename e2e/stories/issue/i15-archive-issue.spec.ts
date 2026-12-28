@@ -1,3 +1,4 @@
+import { expectArrival } from "../../fixtures/auth-pages";
 import { furnishIssueFiles } from "../../fixtures/storage";
 import { furnishAcceptedIntake, furnishPlanningRows } from "../../fixtures/furnish";
 import { c12Evidence } from "../../fixtures/c12-evidence";
@@ -320,7 +321,7 @@ test("I15 (page): a terminal row archives once while pending, its saved archive 
   });
   expect(watch.apiRequests.filter((request) => request === `POST ${restore}`)).toHaveLength(1);
   // Let the restore's real redirect and detail reads finish, its description's versions last, before leaving the page.
-  await expect(page).toHaveURL(`/${slug}/browse/WEB-${item.sequence_id}`);
+  await expectArrival(page, `/${slug}/browse/WEB-${item.sequence_id}`);
   await expect(page.getByRole("button", { name: "Add sub-work item", exact: true })).toBeVisible();
   await versionsRead;
   await page.goto(seed.path);
@@ -373,19 +374,19 @@ test("I15 (page): a nonterminal row offers no archive; a refused archive keeps i
     .getByRole("complementary", { name: "Main sidebar", exact: true })
     .getByRole("link", { name: "Projects", exact: true })
     .click();
-  await expect(page).toHaveURL(`/${slug}/projects`);
+  await expectArrival(page, `/${slug}/projects`);
   await page.getByRole("heading", { name: "Web", exact: true }).click();
-  await expect(page).toHaveURL(seed.path);
+  await expectArrival(page, seed.path);
   await page.getByRole("button", { name: `Options: ${item.name}`, exact: true }).click();
   await page.getByRole("menuitem", { name: "Archive", exact: true }).click();
   const held = await sentHeld(page, "POST", archive, () =>
     modalDialog(page).getByRole("button", { name: "Archive", exact: true }).click()
   );
   await page.goBack();
-  await expect(page).toHaveURL(`/${slug}/projects`);
+  await expectArrival(page, `/${slug}/projects`);
   await expect(modalDialog(page)).toHaveCount(0);
   expect((await held.release()).status()).toBe(200);
-  await expect(page).toHaveURL(`/${slug}/projects`);
+  await expectArrival(page, `/${slug}/projects`);
   await expect(page.getByText("Archive success", { exact: true })).toHaveCount(0);
   await expectIssueArchival(db, item.id, {
     archived: true,
@@ -461,7 +462,7 @@ test("I15 (page): an admin deletes an archived item through its read-only detail
       await answerTo(page, "DELETE", path, () => dialog.getByRole("button", { name: "Delete", exact: true }).click())
     ).status()
   ).toBe(204);
-  await expect(page).toHaveURL(archives);
+  await expectArrival(page, archives);
   await expectIssueDeleted(db, item.id, member.email);
   expect(
     watch.apiRequests.filter((request) => /^(PATCH|POST|DELETE) \/api\/v0\/(issues|comments)/.test(request))

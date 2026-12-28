@@ -4,7 +4,7 @@
 // once the user has left the row it was changed in, or is signing out, is told of by the work item's number.
 import type { Page, Request } from "@playwright/test";
 import { createLabel, readProjectPreferences } from "../../fixtures/api";
-import { signInPath } from "../../fixtures/auth-pages";
+import { expectArrival, signInPath } from "../../fixtures/auth-pages";
 import { attachmentsRead, chooseAttachment, textFile } from "../../fixtures/content-files-page";
 import { failedLoads, recordApi, recordToasts, toast } from "../../fixtures/cycle-pages";
 import { deferred } from "../../fixtures/deferred";
@@ -19,7 +19,7 @@ import { createIssue, issueArchived } from "../../fixtures/issues";
 import { openCommands, selectCommand } from "../../fixtures/power-k";
 import { answerTo, sentHeld } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
-import { settled } from "../../fixtures/workspace-view-pages";
+import { readsSettled } from "../../fixtures/workspace-view-pages";
 
 /** Signs out by the menu of the workspace the user is in. */
 async function signOutByMenu(page: Page) {
@@ -60,7 +60,7 @@ const PLACES = [
     leave: async (page: Page) => {
       await openCommands(page);
       await selectCommand(page, /^Go to account settings/);
-      await expect(page).toHaveURL("/settings/profile/general");
+      await expectArrival(page, "/settings/profile/general");
     },
     signOut: async (page: Page) => {
       await openCommands(page);
@@ -114,11 +114,11 @@ for (const { where, leave, signOut } of PLACES)
 
     await signOut(page);
     await expect(toast(page, "Saving…")).toBeVisible();
-    await expect(page).toHaveURL(pathname);
+    await expectArrival(page, pathname);
     expect(sent, "the second label waits for the first, and the sign-out for both").toEqual([`PATCH ${path}`]);
 
     expect((await first.release()).status()).toBe(200);
-    await expect(page).toHaveURL(signInPath(pathname));
+    await expectArrival(page, signInPath(pathname));
     expect(sent).toEqual([`PATCH ${path}`, `PATCH ${path}`, "POST /api/v0/auth/logout"]);
     expect(
       await db.query(
@@ -163,9 +163,9 @@ test("C12 (leaving): a state picked in a row of the list, which nerve refuses on
       .getByRole("complementary", { name: "Main sidebar", exact: true })
       .getByRole("link", { name: "Your work", exact: true })
       .click();
-    await expect(page).toHaveURL(new RegExp(`/${seed.slug}/profile/${seed.member.id}`));
+    await expectArrival(page, new RegExp(`/${seed.slug}/profile/${seed.member.id}`));
     await expect(row).toHaveCount(0);
-    await settled(page, recorded, held);
+    await readsSettled(recorded, held);
   };
   // There and back first: that page's code is loaded before any route is (WebKit's preloads).
   await expect(state).toBeVisible();
@@ -184,7 +184,7 @@ test("C12 (leaving): a state picked in a row of the list, which nerve refuses on
 
   const told = refusedAsArchived(issue);
   await expect(toast(page, told[0]!)).toBeVisible();
-  await settled(page, recorded);
+  await readsSettled(recorded);
   expect(await said()).toEqual(told);
   await expectListPageQuiet(page, watch, {
     failures: [`409 PATCH ${path}`],
@@ -219,7 +219,7 @@ test("C12 (leaving): a label picked on a work item, which nerve refuses as the u
 
   await signOutByMenu(page);
   await expect(toast(page, "Saving…")).toBeVisible();
-  await expect(page).toHaveURL(pathname);
+  await expectArrival(page, pathname);
   expect((await issueArchived(api, token, issue.id)).status).toBe(200);
   const [logout] = await Promise.all([
     page.waitForResponse((response) => new URL(response.url()).pathname === "/api/v0/auth/logout"),
@@ -227,7 +227,7 @@ test("C12 (leaving): a label picked on a work item, which nerve refuses as the u
   ]);
   expect(logout.status()).toBe(204);
 
-  await expect(page).toHaveURL(signInPath(pathname));
+  await expectArrival(page, signInPath(pathname));
   await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
   const [which, why] = refusedAsArchived(issue);
   await expect(toast(page, which!)).toBeVisible();
@@ -268,9 +268,9 @@ test("C12 (leaving): a file on its way to a work item, which storage does not ta
 
   await signOutByMenu(page);
   await expect(toast(page, "Saving…")).toBeVisible();
-  await expect(page).toHaveURL(pathname);
+  await expectArrival(page, pathname);
   answered.resolve();
-  await expect(page).toHaveURL(signInPath(pathname));
+  await expectArrival(page, signInPath(pathname));
   await expect(toast(page, "plan.txt did not finish uploading")).toBeVisible();
   await expect(toast(page, "Storage refused the upload. Check its status before uploading again.")).toBeVisible();
   await expectListPageQuiet(page, watch, { errors: failedLoads(browserName, 500) });

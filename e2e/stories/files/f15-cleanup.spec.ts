@@ -3,8 +3,8 @@ import { mkdir, readFile as readPhysicalFile, writeFile } from "node:fs/promises
 import path from "node:path";
 
 import { bearer, login } from "../../fixtures/auth";
-import { archiveWatermark, completedPeriodicJobs } from "../../fixtures/auto-archive";
 import { fileWorld } from "../../fixtures/file-world";
+import { completedPeriodicJobs, databaseNow } from "../../fixtures/jobs";
 import {
   fileContent,
   filePixel,
@@ -109,7 +109,7 @@ test("F15 (API): +61 business days cannot expire a runtime upload; process resta
     Buffer.from("recent live bytes")
   );
   await waitForFileSafety(db, [old.id, unbound.id, pending.asset.id]);
-  const watermark = await archiveWatermark(db);
+  const watermark = await databaseNow(db);
   await world.advance("1464h");
   api = world.current.api;
   w.owner.token = (await login(api, w.owner.email)).access_token;

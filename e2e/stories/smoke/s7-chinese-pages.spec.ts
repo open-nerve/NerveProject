@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { emailFor, shownNameOf } from "../../fixtures/auth";
+import { expectArrival } from "../../fixtures/auth-pages";
 import { speakChinese, wordsOf } from "../../fixtures/chinese";
 import { expect, test } from "../../fixtures/test";
 import { addressIn, NAMES, stopsOf, type Tour, type TourWorld } from "../../fixtures/whole-app-pages";
@@ -49,7 +50,7 @@ async function visit(page: Page, tour: Tour, w: TourWorld, known: string[], afte
     await prior;
     await test.step(stop.page, async () => {
       await page.goto(addressIn(stop.address ?? stop.route, w));
-      if (stop.redirectsTo) await expect(page).toHaveURL(addressIn(stop.redirectsTo, w));
+      if (stop.redirectsTo) await expectArrival(page, addressIn(stop.redirectsTo, w));
       await expectNoEnglish(page, all, stop.page);
       if (stop.page === "the work items, as a list")
         await ["看板布局", "日历布局", "表格布局"].reduce(async (before, layout) => {

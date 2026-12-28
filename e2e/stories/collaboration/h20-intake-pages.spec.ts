@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 
+import { addressIs, expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { failedLoads, tabKey } from "../../fixtures/cycle-pages";
 import {
@@ -139,7 +140,7 @@ test("H20 (page): alice marks three work items duplicates of Fix the login, by t
   const watch = await watchPage(page);
   await page.goto(intakePath(slug, web.id));
   await expect.poll(() => shownRows(page)).toEqual([fails, cannot, broken].map(rowName));
-  await expect(page).toHaveURL(selecting(fails));
+  await expectArrival(page, selecting(fails));
   const key = tabKey(browserName);
   const picker = dialogNamed(page, "Mark as duplicate");
   const candidate = `${identifierOf(fix)}Fix the login`;
@@ -165,7 +166,7 @@ test("H20 (page): alice marks three work items duplicates of Fix the login, by t
     expect(body).toEqual({ status: "duplicate", duplicate_to_id: fix.id });
     await landsOn(page, "region Intake work item", intakeDetail(page));
     await expect(shownStatus(page, "Duplicate")).toBeVisible();
-    await expect(page).toHaveURL(selecting(issue));
+    await expectArrival(page, selecting(issue));
   };
 
   // By the keyboard, Fails, selected first; by the pointer, Cannot log in, pressed; on a narrow screen, Login broken.
@@ -193,7 +194,7 @@ test("H20 (page): alice snoozes three work items from the header's menu, by the 
   const watch = await watchPage(page);
   await page.goto(intakePath(slug, web.id));
   await expect.poll(() => shownRows(page)).toEqual([crash, slow, dark, rest].map(rowName));
-  await expect(page).toHaveURL(selecting(crash));
+  await expectArrival(page, selecting(crash));
   const key = tabKey(browserName);
   const snoozing = dialogNamed(page, "Snooze work item");
   const cancel = () => closedByCancel(page, "Snooze work item");
@@ -214,7 +215,7 @@ test("H20 (page): alice snoozes three work items from the header's menu, by the 
   );
   expect(byKeyboard).toEqual({ status: "snoozed", snoozed_till: tomorrow });
   await landsOn(page, `link ${rowName(slow)}`, intakeRow(page, slow));
-  await expect(page).toHaveURL(selecting(slow));
+  await expectArrival(page, selecting(slow));
 
   // By the pointer: Slow snoozed; Dark selected and focused.
   await expectHeaderOf(page, slow);
@@ -228,7 +229,7 @@ test("H20 (page): alice snoozes three work items from the header's menu, by the 
     false
   );
   await landsOn(page, `link ${rowName(dark)}`, intakeRow(page, dark));
-  await expect(page).toHaveURL(selecting(dark));
+  await expectArrival(page, selecting(dark));
 
   // On a narrow screen, Dark pressed, the list hidden: snoozed from the narrow header's menu, Rest selected, the
   // focus on its detail, which the screen shows, not on its row, which it does not.
@@ -243,7 +244,7 @@ test("H20 (page): alice snoozes three work items from the header's menu, by the 
     false
   );
   await landsOn(page, "region Intake work item", intakeDetail(page));
-  await expect(page).toHaveURL(selecting(rest));
+  await expectArrival(page, selecting(rest));
   await expect(listToggle(page)).toHaveAttribute("aria-expanded", "false");
 
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
@@ -285,7 +286,7 @@ test("H20 (page): alice snoozes anew three snoozed work items, shown by the snoo
     snoozed_till: held,
   });
   await landsOn(page, `link ${rowName(two)}`, intakeRow(page, two));
-  await expect(page).toHaveURL(selecting(two));
+  await expectArrival(page, selecting(two));
 
   // Two, by the pointer: One selected and focused.
   await expectHeaderOf(page, two);
@@ -293,7 +294,7 @@ test("H20 (page): alice snoozes anew three snoozed work items, shown by the snoo
   await fromMenu(page, "pointer", "Change snooze date");
   await sentLocked(page, two, "Snooze work item", snoozeAgain, false);
   await landsOn(page, `link ${rowName(one)}`, intakeRow(page, one));
-  await expect(page).toHaveURL(selecting(one));
+  await expectArrival(page, selecting(one));
 
   // One, on a narrow screen, the list hidden by its press: Rest selected, the focus on its detail.
   await narrowOn(page, one);
@@ -301,7 +302,7 @@ test("H20 (page): alice snoozes anew three snoozed work items, shown by the snoo
   await fromMenu(page, "narrow", "Change snooze date");
   await sentLocked(page, one, "Snooze work item", snoozeAgain, false);
   await landsOn(page, "region Intake work item", intakeDetail(page));
-  await expect(page).toHaveURL(selecting(rest));
+  await expectArrival(page, selecting(rest));
 
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
   await expectQuietConsole(page, watch);
@@ -320,7 +321,7 @@ test("H20 (page): on a narrow screen, the list over the detail until a row's pre
   await page.setViewportSize(NARROW);
   await page.goto(intakePath(slug, web.id));
   await expect.poll(() => shownRows(page)).toEqual([d4, d3, d2, d1].map(rowName));
-  await expect(page).toHaveURL(selecting(d4));
+  await expectArrival(page, selecting(d4));
   await expect(listToggle(page)).toHaveAttribute("aria-expanded", "true");
 
   // D4 declined: D3 selected, the focus on its detail.
@@ -328,7 +329,7 @@ test("H20 (page): on a narrow screen, the list over the detail until a row's pre
   await fromMenu(page, "narrow", "Decline");
   await dialogNamed(page, "Decline work item").getByRole("button", { name: "Decline", exact: true }).click();
   await landsOn(page, "region Intake work item", intakeDetail(page));
-  await expect(page).toHaveURL(selecting(d3));
+  await expectArrival(page, selecting(d3));
 
   // D3 accepted through the modal: D2 selected, the focus on its detail.
   await narrowOn(page, d3);
@@ -337,21 +338,21 @@ test("H20 (page): on a narrow screen, the list over the detail until a row's pre
   await descriptionReady(accepting);
   await accepting.getByRole("button", { name: "Add to project", exact: true }).click();
   await landsOn(page, "region Intake work item", intakeDetail(page));
-  await expect(page).toHaveURL(selecting(d2));
+  await expectArrival(page, selecting(d2));
 
   // D2 deleted: the selection cleared, then D1, the page's first row, selected, the focus on its detail.
   await narrowOn(page, d2);
   await fromMenu(page, "narrow", "Delete");
   await dialogNamed(page, "Delete work item").getByRole("button", { name: "Delete", exact: true }).click();
   await landsOn(page, "region Intake work item", intakeDetail(page));
-  await expect(page).toHaveURL(selecting(d1));
+  await expectArrival(page, selecting(d1));
 
   // D1, the last, deleted: nothing selected nor to be, the focus on the list's toggle, which says the list is hidden.
   await narrowOn(page, d1);
   await fromMenu(page, "narrow", "Delete");
   await dialogNamed(page, "Delete work item").getByRole("button", { name: "Delete", exact: true }).click();
   await landsOn(page, "button Intake list", listToggle(page));
-  await expect(page).not.toHaveURL(/inboxIssueId/);
+  await expect(page).not.toHaveURL(addressIs(/inboxIssueId/));
   await expect(listToggle(page)).toHaveAttribute("aria-expanded", "false");
 
   // Each deletion's read again, in its turn, finds its work item gone (nerve's 404), as the deletion means.

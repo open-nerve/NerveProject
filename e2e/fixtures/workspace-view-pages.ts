@@ -154,15 +154,11 @@ export async function recordShown(page: Page, text: string): Promise<() => Promi
 }
 
 /**
- * Waits for the reads page has out to be answered (recordApi's), as a story does before it moves or changes nerve: all
- * of them, or all but held, those whose answers the story holds. An answer may have the page read more, so that none is
- * out for a moment: they are answered once it has sent none between two looks, 200 ms apart.
+ * Waits for the reads that recorded knows of (recordApi's) to be answered, as a story does before it moves or changes
+ * nerve: all of them, or all but held, those whose answers the story holds. An answer may have the page read more, so
+ * that none is out for a moment: they are answered once it has sent none between two looks, 200 ms apart.
  */
-export async function settled(
-  page: Page,
-  recorded: () => { pending: number; requests: string[] },
-  held = 0
-): Promise<void> {
+export async function readsSettled(recorded: () => { pending: number; requests: string[] }, held = 0): Promise<void> {
   let sent = -1;
   const look = () => {
     const { pending, requests } = recorded();

@@ -11,6 +11,7 @@ import {
 } from "../../fixtures/api";
 import { expectMember } from "../../fixtures/assert/project";
 import { accountId, bearer, emailFor, registeredPAT } from "../../fixtures/auth";
+import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, refuseClipboardWrites, watchPage } from "../../fixtures/browser";
 import { closedByEscape, closedWithin, enabledWithin, modalDialog } from "../../fixtures/dialogs";
 import { PROJECT_MEMBER, valued } from "../../fixtures/mounts";
@@ -172,7 +173,7 @@ test("P2 (page): a member opens a public project he is no member of by its addre
   expect(watch.apiRequests).toContain(`GET /api/v0/projects/${old.id}`);
   expect(watch.apiRequests.filter((request) => membersReads(old.id).includes(request))).toEqual([]);
   await page.getByRole("button", { name: "Archived projects" }).click();
-  await expect(page).toHaveURL(`/${slug}/projects/archives`);
+  await expectArrival(page, `/${slug}/projects/archives`);
 
   // The private project's 404, the browser's report of it
   expect([watch.cspViolations, watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([
@@ -254,7 +255,7 @@ test("P2 (page): the projects page shows a member the public project to join and
   expect(await closedByEscape(page)).toBe(false);
   expect((await release()).status()).toBe(200);
   // joined, the page opens the project's work items
-  await expect(page).toHaveURL(`/${slug}/projects/${web.id}/issues`);
+  await expectArrival(page, `/${slug}/projects/${web.id}/issues`);
   expect(watch.apiRequests.filter((request) => request === `POST /api/v0/projects/${web.id}/join`)).toHaveLength(1);
   await expectMember(db, web.id, memberEmail, { role: 15, is_active: true, sort_order: 65535, by: memberEmail });
   // The project's crumb in the header is one Tab stop, the button of its list (M3 design 7.7): its title, which opens

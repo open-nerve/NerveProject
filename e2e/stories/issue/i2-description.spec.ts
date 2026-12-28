@@ -298,8 +298,11 @@ test("I2 (page): a description in which another member put plain images through 
   await expect(history.getByText("After", { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(history).toHaveCount(0);
-  await moveWithinApp(page, seed.path);
-  await expect(page.getByRole("link").filter({ has: page.getByText(issue.name, { exact: true }) })).toBeVisible();
+  await moveWithinApp(
+    page,
+    seed.path,
+    page.getByRole("link").filter({ has: page.getByText(issue.name, { exact: true }) })
+  );
   expect(asked).toEqual([]);
 });
 
@@ -377,7 +380,7 @@ test("I2 (page): the very first character typed into an empty description, a new
   expect((await created.json()).description_html).toMatch(only);
   await expect(form).toHaveCount(0);
 
-  await moveWithinApp(page, `/${seed.slug}/browse/WEB-${issue.sequence_id}`);
+  await moveWithinApp(page, `/${seed.slug}/browse/WEB-${issue.sequence_id}`, editorOf(issue));
   await type(editorOf(issue));
   await expectStored(issue, only);
 
@@ -388,7 +391,7 @@ test("I2 (page): the very first character typed into an empty description, a new
   expect(commented.status()).toBe(201);
   expect((await commented.json()).comment_html).toMatch(only);
 
-  await moveWithinApp(page, `/${seed.slug}/browse/WEB-${launch.sequence_id}`);
+  await moveWithinApp(page, `/${seed.slug}/browse/WEB-${launch.sequence_id}`, editorOf(launch));
   await type(editorOf(launch), "Live 🚀");
   await expectStored(launch, /^<p[^>]*>Live 🚀中文<\/p>$/);
   await expectListPageQuiet(page, watch);
@@ -431,10 +434,9 @@ test("I2 (page): while the user of an input method looks for the characters, the
 
   await spellIn(description, "zaijian");
   const left = await answerTo(page, "PATCH", path, () =>
-    moveWithinApp(page, `/${seed.slug}/browse/WEB-${other.sequence_id}`)
+    moveWithinApp(page, `/${seed.slug}/browse/WEB-${other.sequence_id}`, () => expect(title).toHaveValue("Another"))
   );
   expect(left.status()).toBe(200);
-  await expect(title).toHaveValue("Another");
   expect(bodies.slice(2)).toEqual([{ description_html: expect.stringContaining(">Start你好zaijian<") }]);
   await expectListPageQuiet(page, watch);
 });

@@ -1,6 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { changeProject } from "../../fixtures/api";
 import { uploadsNamed } from "../../fixtures/assert/intake";
+import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole } from "../../fixtures/browser";
 import { chooseAttachment, downloadedExactly, textFile } from "../../fixtures/content-files-page";
 import { failedLoads, recordToasts, toast } from "../../fixtures/cycle-pages";
@@ -193,7 +194,7 @@ pageFileStory(
     await expect.poll(() => uploads.length).toBe(2);
     await admin.settled();
     await intakeRow(admin.page, login).click();
-    await expect(admin.page).toHaveURL(selecting(login));
+    await expectArrival(admin.page, selecting(login));
     await expectHeaderOf(admin.page, login);
     await expect(descriptionOf(admin.page, login)).toBeVisible();
     await expect.poll(listed).toEqual([trace.name]);

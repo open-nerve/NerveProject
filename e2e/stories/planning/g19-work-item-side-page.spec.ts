@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 
+import { expectArrival } from "../../fixtures/auth-pages";
 import { watchPage } from "../../fixtures/browser";
 import { dayFromToday, recordApi } from "../../fixtures/cycle-pages";
 import { modalDialog } from "../../fixtures/dialogs";
@@ -65,15 +66,14 @@ test("G19 (page): on Web's list the palette's search for spr names one cycle, Sp
   await page.getByRole("combobox").fill("spr");
   await expect(page.getByRole("group", { name: "Cycles", exact: true }).getByRole("option")).toHaveText(["WEB Sprint"]);
   await selectCommand(page, /^WEB ?Sprint$/);
-  await expect(page).toHaveURL(w.path(sprint.id));
+  await expectArrival(page, w.path(sprint.id));
   await expect(page.getByText("No work items to show in this cycle", { exact: true })).toBeVisible();
 
   // Fix the login's page, once its sidebar shows it in no cycle: Change cycle offers No cycle and the cycle it may
   // join, Sprint, never Ended; Sprint picked is one change of its cycle alone, shown once nerve has it. Bodies are read
   // from now on, the page loaded (bodiesSent).
-  await moveWithinApp(page, `/${w.slug}/browse/WEB-${fix.sequence_id}`);
+  await moveWithinApp(page, `/${w.slug}/browse/WEB-${fix.sequence_id}`, page.getByText("Created by", { exact: true }));
   const cycle = (name: string) => page.getByRole("button", { name: `Cycle: ${name}`, exact: true });
-  await expect(page.getByText("Created by", { exact: true })).toBeVisible();
   await expect(cycle("No cycle")).toBeVisible();
   const path = `/api/v0/issues/${fix.id}`;
   const changes = await bodiesSent(page, browserName, "PATCH", path);
@@ -152,8 +152,9 @@ test("G19 (page): Sprint's page opened wide and narrowed to 390 px gives its row
   await expect(page.getByRole("heading", { name: "Sprint", level: 4 })).toBeVisible();
 
   // Alpha's page, as narrow, once it lists Review (Sprint's never does): its display groups by cycle, never by module.
-  await moveWithinApp(page, modulePath(w.slug, w.web.id, alpha.id));
-  await expect.poll(() => shownItems(page)).toEqual(["Review"]);
+  await moveWithinApp(page, modulePath(w.slug, w.web.id, alpha.id), () =>
+    expect.poll(() => shownItems(page)).toEqual(["Review"])
+  );
   await expect(await groupings(page)).toHaveText([
     "States",
     "Priority",

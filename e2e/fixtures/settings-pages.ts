@@ -296,12 +296,39 @@ export async function keydownsReachingDocument(page: Page, key: string): Promise
 /**
  * Moves page to path as a link of the app would, without a load: React Router follows the history's popstate. A
  * story's stand-in for a link the app does not have yet.
+ *
+ * The router moves the address before it commits the page of path: until then the page left stays on screen, its
+ * controls with it, and what a story does next may land on them (W11, twice on CI). So this resolves once page shows
+ * landed, what the page of path shows and the page left does not, which is checked before the move. Where no one
+ * element tells the two apart, such as a field both pages have, landed is a check of its own.
  */
-export async function moveWithinApp(page: Page, path: string): Promise<void> {
+export async function moveWithinApp(
+  page: Page,
+  path: string,
+  landed: Locator | (() => Promise<unknown>)
+): Promise<void> {
+  if (typeof landed !== "function")
+    expect(await landed.isVisible(), `the page left shows ${landed}, given as what tells ${path} apart`).toBe(false);
   await page.evaluate((to) => {
     window.history.pushState(null, "", to);
     window.dispatchEvent(new PopStateEvent("popstate"));
   }, path);
+  await (typeof landed === "function" ? landed() : expect(landed, `landed on ${path}`).toBeVisible());
+}
+
+/**
+ * The button of the workspace menu, once page shows a page of the workspace of name. The pages of two workspaces have
+ * the same controls, keyed by their workspace: the button is one of them, and names the workspace whose they are.
+ */
+export function workspaceMenuOf(page: Page, name: string): Locator {
+  return page
+    .getByRole("button", { name: "Open workspace switcher", exact: true })
+    .filter({ has: page.getByText(name, { exact: true }) });
+}
+
+/** Moves page to path, a page of the workspace of name, from one of another workspace (moveWithinApp). */
+export async function moveToWorkspace(page: Page, name: string, path: string): Promise<void> {
+  await moveWithinApp(page, path, workspaceMenuOf(page, name));
 }
 
 /**

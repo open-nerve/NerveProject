@@ -1,7 +1,7 @@
 import { changeRole, createWorkspace, inviteAndAccept, slugFor } from "../../fixtures/api";
 import { accountStateOf } from "../../fixtures/assert/identity";
 import { expectMembership } from "../../fixtures/assert/workspace";
-import { signInPath } from "../../fixtures/auth-pages";
+import { expectArrival, signInPath } from "../../fixtures/auth-pages";
 import { accountId, emailFor } from "../../fixtures/auth";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { answerTo, holdAnswer, registerOnboarded } from "../../fixtures/settings-pages";
@@ -60,7 +60,7 @@ test("W9 (page): the only admin of a workspace with another member deactivates f
   // He makes the member an admin: the deactivation goes through, his membership ends, and the page is at sign-in.
   await changeRole(api, tokens.access_token, slug, await accountId(api, member.access_token), 20);
   expect((await confirmed()).status()).toBe(204);
-  await expect(page).toHaveURL(signInPath("/settings/profile/general"));
+  await expectArrival(page, signInPath("/settings/profile/general"));
   await expect(page.getByText("Your account is deactivated.")).toBeVisible();
   await expectMembership(db, slug, email, { role: 20, is_active: false });
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([

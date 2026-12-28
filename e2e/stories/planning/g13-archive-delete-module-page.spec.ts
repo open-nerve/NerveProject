@@ -1,6 +1,7 @@
 import { createProject, createWorkspace, slugFor } from "../../fixtures/api";
 import { expectModules } from "../../fixtures/assert/planning";
 import { emailFor } from "../../fixtures/auth";
+import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import {
   chooseFromMenu,
@@ -45,7 +46,7 @@ import {
 } from "../../fixtures/mounts";
 import { moveWithinApp, registerOnboarded, sentHeld, sentTo } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
-import { settled } from "../../fixtures/workspace-view-pages";
+import { readsSettled } from "../../fixtures/workspace-view-pages";
 
 // G13's page version (M6 P6a spec 2.6, R5, R11, R12): a project's closed modules archived from its list, its archive of
 // modules, a module's preview there, and its restore, by its member in his browser; a module's deletion, by those nerve
@@ -158,10 +159,9 @@ test("G13 (page): Web's archive of modules, empty, says so at once, never a plac
   // The archive lists Done and Dropped, in the list's order, by name. Done's row previews it, read as nerve has it,
   // completed, and read only.
   await dismissToasts(page);
-  await moveWithinApp(page, archive);
-  await expect.poll(listed).toEqual([done.id, dropped.id]);
+  await moveWithinApp(page, archive, () => expect.poll(listed).toEqual([done.id, dropped.id]));
   await page.locator(`a[href="${modulePath(slug, web.id, done.id)}"]`).click();
-  await expect(page).toHaveURL(`${archive}?peekModule=${done.id}`);
+  await expectArrival(page, `${archive}?peekModule=${done.id}`);
   const previewed = page.getByRole("heading", { name: "Done", exact: true });
   await expect(previewed).toBeVisible();
   // the preview's sidebar: the innermost part that holds the module's name and its details
@@ -182,7 +182,7 @@ test("G13 (page): Web's archive of modules, empty, says so at once, never a plac
   expect(await shownWithin(restored)).toBe(false);
   expect((await restoring.release()).status()).toBe(200);
   await expect(restored).toBeVisible();
-  await expect(page).toHaveURL(archive);
+  await expectArrival(page, archive);
   await expect.poll(listed).toEqual([dropped.id]);
   rows = changedModule(rows, "Done", { archived: false });
   await expectModules(db, web.id, rows);
@@ -268,9 +268,9 @@ test("G13 (page): Launch, mem's, offers him its deletion, and Beta, the admin's,
   // without Launch.
   await dismissToasts(page);
   await page.locator(`a[href="${modulePath(slug, web.id, launch.id)}"]`).click();
-  await expect(page).toHaveURL(modulePath(slug, web.id, launch.id));
+  await expectArrival(page, modulePath(slug, web.id, launch.id));
   await expect(page.getByRole("heading", { name: "Launch", exact: true })).toBeVisible();
-  await settled(page, recorded);
+  await readsSettled(recorded);
   await chooseFromMenu(page, "Launch", "Delete");
   await expect(dialog).toHaveAccessibleName("Delete module");
   const deletion = await sentHeld(page, "DELETE", launchPath, () => confirm.click());
@@ -279,7 +279,7 @@ test("G13 (page): Launch, mem's, offers him its deletion, and Beta, the admin's,
   expect((await deletion.release()).status()).toBe(204);
   expect(await closedWithin(page)).toBe(true);
   await expect(deleted).toBeVisible();
-  await expect(page).toHaveURL(path);
+  await expectArrival(page, path);
   await expect.poll(listed).toEqual([beta.id]);
   rows = changedModule(rows, "Launch", { deleted: true });
   await expectModules(db, web.id, rows);
@@ -328,7 +328,7 @@ test("G13 (page): the address of Gone, a module of Web deleted, says that the mo
   expect([watch.oldApiRequests, watch.pageErrors, watch.cspViolations]).toEqual([[], [], []]);
   // Its button leads to Web's modules, of which there is none.
   await page.getByRole("button", { name: "View other modules", exact: true }).click();
-  await expect(page).toHaveURL(modulesPath(slug, web.id));
+  await expectArrival(page, modulesPath(slug, web.id));
   await expect(noModulesYet(page)).toBeVisible();
   await expectQuietConsole(page, watch, { errors: failedLoads(browserName, 404, 404, 404) });
 });

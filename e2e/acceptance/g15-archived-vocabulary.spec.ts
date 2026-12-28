@@ -1,6 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Locator, Page } from "@playwright/test";
 
+import { expectArrival } from "../fixtures/auth-pages";
 import { dayFromToday } from "../fixtures/cycle-pages";
 import { issueArchived } from "../fixtures/issues";
 import { displayPanel } from "../fixtures/issue-filters-page";
@@ -83,7 +84,7 @@ test("G15 (acceptance): Web's archive, reached from its work items: its filter o
   await openCommands(page);
   await selectCommand(page, /^Go to project archives/);
   const archive = `/${w.slug}/projects/${web.id}/archives/issues`;
-  await expect(page).toHaveURL(archive);
+  await expectArrival(page, archive);
   await expect.poll(() => shownItems(page)).toEqual(["Old A", "Old B", "Old C", "Old D"]);
 
   // Its filter offers the cycle and the module, and its display groups by either.
@@ -114,16 +115,15 @@ test("G15 (acceptance): Web's archive, reached from its work items: its filter o
 
   // The admin turns Web's cycles and modules off in its settings, and comes back to its archive.
   const turnOff = async (feature: "cycles" | "modules", title: string) => {
-    await moveWithinApp(page, `/${w.slug}/settings/projects/${web.id}/features/${feature}`);
     const toggle = page.getByRole("switch", { name: title, exact: true });
+    await moveWithinApp(page, `/${w.slug}/settings/projects/${web.id}/features/${feature}`, toggle);
     await expect(toggle).toBeChecked();
     expect((await answerTo(page, "PATCH", `/api/v0/projects/${web.id}`, () => toggle.click())).status()).toBe(200);
     await expect(toggle).not.toBeChecked();
   };
   await turnOff("cycles", "Enable cycles");
   await turnOff("modules", "Enable modules");
-  await moveWithinApp(page, archive);
-  await expect.poll(() => shownItems(page)).toEqual(["Old A", "Old C"]);
+  await moveWithinApp(page, archive, () => expect.poll(() => shownItems(page)).toEqual(["Old A", "Old C"]));
 
   // The two not chosen are not offered: the module's filter, the grouping by cycle. The two chosen stay: Sprint's
   // condition, removable, and the grouping by module, pressed.

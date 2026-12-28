@@ -25,7 +25,7 @@ import {
 } from "../../fixtures/read-again";
 import { answerTo, holdAnswer } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
-import { settled } from "../../fixtures/workspace-view-pages";
+import { readsSettled } from "../../fixtures/workspace-view-pages";
 
 type Host = "detail" | "peek";
 
@@ -50,7 +50,7 @@ async function openOn(page: Page, seed: MemberProject, issue: Issue, host: Host)
   const description = region.locator(`[id="editor-container-${issue.id}"] .ProseMirror`);
   await expect(description).toBeVisible();
   await expect(region.getByText("Remark 8", { exact: true })).toBeVisible();
-  await settled(page, recorded);
+  await readsSettled(recorded);
   return { recorded, watch, region, description };
 }
 

@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { createProject, createWorkspace, slugFor } from "../../fixtures/api";
 import { expectModules, type ModuleRow } from "../../fixtures/assert/planning";
 import { emailFor, shownNameOf } from "../../fixtures/auth";
+import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage, type PageWatch } from "../../fixtures/browser";
 import {
   calendarOf,
@@ -295,7 +296,7 @@ test("G9 (page): mem's dialog of Alpha, named for a change and holding it, sends
   // and only then says so.
   await dismissToasts(page);
   await page.locator(`a[href="${modulePath(slug, web.id, alpha.id)}"]`).click();
-  await expect(page).toHaveURL(modulePath(slug, web.id, alpha.id));
+  await expectArrival(page, modulePath(slug, web.id, alpha.id));
   await expect(page.getByRole("heading", { name: "Sprint A", exact: true })).toBeVisible();
   const updated = toast(page, "Module updated successfully.");
   await page.getByRole("button", { name: "Planned", exact: true }).click();

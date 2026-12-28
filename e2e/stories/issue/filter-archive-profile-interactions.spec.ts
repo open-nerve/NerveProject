@@ -1,3 +1,4 @@
+import { expectArrival } from "../../fixtures/auth-pages";
 import { c12Evidence } from "../../fixtures/c12-evidence";
 import type { Locator, Page } from "@playwright/test";
 import { test } from "../../fixtures/filter-browser";
@@ -173,7 +174,7 @@ test("C9: an archive confirmation traps focus, cancels without a write and retur
   await page.getByRole("menuitem", { name: "Archive", exact: true }).click();
   await expect(dialog).toHaveCount(1);
   await page.goBack();
-  await expect(page).toHaveURL(`/${seed.slug}/projects`);
+  await expectArrival(page, `/${seed.slug}/projects`);
   await expect(dialog).toHaveCount(0);
   expect(watch.apiRequests.filter((request) => request === `POST /api/v0/issues/${item.id}/archive`)).toEqual([]);
   await expectListPageQuiet(page, watch);

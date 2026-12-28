@@ -30,7 +30,7 @@ import { APP, ARCHIVED, WORKSPACE, valued } from "../../fixtures/mounts";
 import { bodiesSentTo, sentHeld, sentTo } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 import { viewCalls } from "../../fixtures/views";
-import { settled } from "../../fixtures/workspace-view-pages";
+import { readsSettled } from "../../fixtures/workspace-view-pages";
 import { anotherBrowser } from "../../fixtures/workspace-pages";
 import { login } from "../../fixtures/auth";
 
@@ -319,7 +319,7 @@ test("H15 (page): bob, Acme's member, the same: his favorites read once as the p
   const opened = recordApi(guest.page);
   await guest.page.goto(`/${slug}/projects`);
   await expect(guest.page.getByRole("article", { name: "Web", exact: true })).toBeVisible();
-  await settled(guest.page, opened);
+  await readsSettled(opened);
   expect(opened().requests).toEqual(
     [...APP, ...WORKSPACE, ...ARCHIVED].map((request) => valued(request, { [slug]: "{slug}" })).toSorted()
   );

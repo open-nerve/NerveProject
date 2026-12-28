@@ -9,6 +9,7 @@ import {
   readProjectPreferences,
 } from "../../fixtures/api";
 import { accountId, emailFor } from "../../fixtures/auth";
+import { expectArrival } from "../../fixtures/auth-pages";
 import { c12Evidence } from "../../fixtures/c12-evidence";
 import { modalDialog } from "../../fixtures/dialogs";
 import { openIssueDetail } from "../../fixtures/issue-detail-page";
@@ -220,26 +221,26 @@ test("C12 (review): a hot ID entry waits for its new read and a retired entry ca
   const { watch } = await openIssueList(page, seed);
   const idPath = `${seed.path}/${issue.id}`;
   const numberPath = `/${seed.slug}/browse/WEB-${issue.sequence_id}`;
-  await moveWithinApp(page, idPath);
-  await expect(page).toHaveURL(numberPath);
-  await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toHaveValue(issue.name);
-  await moveWithinApp(page, seed.path);
-  await expect(page.locator(`[data-issue-id="${issue.id}"]`)).toBeVisible();
-  const fresh = await sentHeld(page, "GET", `/api/v0/issues/${issue.id}`, () => moveWithinApp(page, idPath));
+  const title = page.getByRole("textbox", { name: "Work item title", exact: true });
+  await moveWithinApp(page, idPath, title);
+  await expectArrival(page, numberPath);
+  await expect(title).toHaveValue(issue.name);
+  await moveWithinApp(page, seed.path, page.locator(`[data-issue-id="${issue.id}"]`));
+  // while the read of the work item is held, its page shows neither the list left nor the work item
+  const listed = page.locator(`[data-issue-id="${issue.id}"]`);
+  const toIdPath = () => moveWithinApp(page, idPath, () => expect(listed).toHaveCount(0));
+  const fresh = await sentHeld(page, "GET", `/api/v0/issues/${issue.id}`, toIdPath);
   await c12Evidence(page, "B10", "review-hot-id-read-pending");
-  await expect(page).toHaveURL(idPath);
+  await expectArrival(page, idPath);
   expect((await fresh.release()).status()).toBe(200);
-  await expect(page).toHaveURL(numberPath);
-  await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toHaveValue(issue.name);
-  await moveWithinApp(page, seed.path);
-  // The history helper changes the URL before React commits the destination. Retire
-  // this entry through the real list before testing a separate entry's late answer.
-  await expect(page.locator(`[data-issue-id="${issue.id}"]`)).toBeVisible();
-  const late = await sentHeld(page, "GET", `/api/v0/issues/${issue.id}`, () => moveWithinApp(page, idPath));
-  await moveWithinApp(page, `/${seed.slug}/projects`);
-  await expect(page.getByRole("button", { name: "Add Project", exact: true })).toBeVisible();
+  await expectArrival(page, numberPath);
+  await expect(title).toHaveValue(issue.name);
+  // This entry retired through the real list, before a separate entry's late answer is tested.
+  await moveWithinApp(page, seed.path, listed);
+  const late = await sentHeld(page, "GET", `/api/v0/issues/${issue.id}`, toIdPath);
+  await moveWithinApp(page, `/${seed.slug}/projects`, page.getByRole("button", { name: "Add Project", exact: true }));
   expect((await late.release()).status()).toBe(200);
-  await expect(page).toHaveURL(`/${seed.slug}/projects`);
+  await expectArrival(page, `/${seed.slug}/projects`);
   await c12Evidence(page, "B10", "review-retired-id-stays-away");
   await expectListPageQuiet(page, watch);
 });
@@ -274,7 +275,7 @@ test("C12 (review): a cold sibling menu stays open while the siblings are read a
   const opened = page.waitForEvent("popup");
   await target.click();
   const siblingPage = await opened;
-  await expect(siblingPage).toHaveURL(`/${seed.slug}/browse/WEB-${sibling.sequence_id}`);
+  await expectArrival(siblingPage, `/${seed.slug}/browse/WEB-${sibling.sequence_id}`);
   await expect(siblingPage.getByRole("textbox", { name: "Work item title", exact: true })).toHaveValue(sibling.name);
   await siblingPage.close();
   expect(await issueRead(api, seed.member.token, child.id)).toMatchObject({ issue: { parent_id: parent.id } });

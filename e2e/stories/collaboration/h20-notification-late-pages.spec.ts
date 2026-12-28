@@ -23,7 +23,7 @@ import {
   unreadReach,
 } from "../../fixtures/notification-pages";
 import { notificationsSent } from "../../fixtures/notifications";
-import { holdAnswer, moveWithinApp, sentHeld } from "../../fixtures/settings-pages";
+import { holdAnswer, moveToWorkspace, moveWithinApp, sentHeld } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 
 // H20's page version for the notifications page's late answers (M7 design 2, H20; P4 spec 2.3, 2.5, 2.6, 2.11, R3,
@@ -79,8 +79,8 @@ test("H20 (page): bob's card read while he goes Back leaves no peek and nothing 
   const watch = await watchPage(page);
   await page.goto(`/${slug}/projects/${web.id}/issues`);
   await expect(page.locator(`[data-issue-id="${fix.id}"]`)).toBeVisible();
-  await moveWithinApp(page, notificationsPath(slug));
   const cards = cardItems(page);
+  await moveWithinApp(page, notificationsPath(slug), cards.first());
   const more = page.getByRole("button", { name: "Load more", exact: true });
   await expect(cards).toHaveCount(100);
   const peekClose = page.getByRole("button", { name: "Close the peek view", exact: true });
@@ -136,7 +136,7 @@ test("H20 (page): bob's card read while he goes Back leaves no peek and nothing 
   await expect
     .poll(() => watch.apiRequests.slice(sent).filter((request) => request.startsWith(`GET ${acmeList}`)))
     .toEqual([`GET ${acmeList}`, `GET ${acmeList}`, countRead(slug)]);
-  await moveWithinApp(page, notificationsPath(beta.slug));
+  await moveToWorkspace(page, "Beta", notificationsPath(beta.slug));
   const betaCards = ["Alice assigned Bob", "Alice created the work item"];
   const tabs = page.getByRole("tab");
   await expect.poll(async () => (await shownCards(page)).map((card) => card.split(" | ")[2])).toEqual(betaCards);

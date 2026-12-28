@@ -2,6 +2,7 @@ import type { Locator, Page, TestInfo } from "@playwright/test";
 
 import { createProject, createWorkspace, slugFor, type Api } from "../../fixtures/api";
 import { emailFor } from "../../fixtures/auth";
+import { expectArrival } from "../../fixtures/auth-pages";
 import { favoritesPath, favoritesToggle, mainSidebar } from "../../fixtures/favorite-pages";
 import { createFavorite } from "../../fixtures/favorites";
 import { createIssue, updateIssue } from "../../fixtures/issues";
@@ -113,7 +114,7 @@ test("S5: a page's body crashes beside its sidebar, which goes to a page that is
   await page.goto(`/${slug}/projects/${project.id}/views`);
   await expect(crashed(page.locator("body"))).toBeVisible();
   await mainSidebar(page).getByRole("link", { name: "Projects", exact: true }).click();
-  await expect(page).toHaveURL(`/${slug}/projects`);
+  await expectArrival(page, `/${slug}/projects`);
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(page.getByRole("main").getByText("Web", { exact: true }).first()).toBeVisible();
 });

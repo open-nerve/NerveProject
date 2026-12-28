@@ -2,6 +2,7 @@ import { expect, type Locator, type Page, type TestInfo } from "@playwright/test
 
 import { changeProject, type Api, type Project } from "./api";
 import type { ModuleRow } from "./assert/planning";
+import { expectArrival } from "./auth-pages";
 import { cyclePagesWorld, itemMenu } from "./cycle-pages";
 
 // A project's module pages (M6 P6a spec 2.6, 2.7, 2.8, 2.11), as a person uses them: their addresses, what a story
@@ -55,7 +56,7 @@ export async function openModulesList(page: Page, slug: string, projectId: strin
     .and(page.locator(`a[href="${list}"]`))
     .first()
     .click();
-  await expect(page).toHaveURL(list);
+  await expectArrival(page, list);
 }
 
 /**

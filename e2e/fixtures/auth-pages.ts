@@ -30,12 +30,18 @@ export async function submitSignIn(page: Page, email: string, password: string):
 }
 
 /**
- * Waits until page is at path, which it goes to by itself. toHaveURL with a string reads the address inside the page,
- * so a page that is busy drawing a hundred rows right after it moved answers too late on a slow machine; a function is
- * asked with the address the browser reports, however busy the page is.
+ * Whether the address of a page is path, with its query and its hash, on the page's own origin unless path names
+ * another; or matches it, given a pattern. For toHaveURL, which asks a function with the address the browser reports,
+ * however busy the page is; given a string or a pattern it reads the address inside the page, so that a page busy
+ * drawing a hundred rows right after it moved answers too late on a slow machine.
  */
-export async function expectArrival(page: Page, path: string): Promise<void> {
-  await expect(page).toHaveURL((url) => url.pathname + url.search === path);
+export function addressIs(path: string | RegExp): (url: URL) => boolean {
+  return (url) => (typeof path === "string" ? url.href === new URL(path, url.origin).href : path.test(url.href));
+}
+
+/** Waits until page is at path (addressIs), which it goes to by itself. */
+export async function expectArrival(page: Page, path: string | RegExp, message = "the page's address"): Promise<void> {
+  await expect(page, `${message}: ${path}`).toHaveURL(addressIs(path));
 }
 
 /** Fills the sign-up form, which page shows, with password typed twice. */

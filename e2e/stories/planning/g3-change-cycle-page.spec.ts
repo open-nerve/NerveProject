@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { createProject, createWorkspace, slugFor } from "../../fixtures/api";
 import { expectCycles, type CycleRow } from "../../fixtures/assert/planning";
 import { emailFor } from "../../fixtures/auth";
+import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import {
   calendarOf,
@@ -186,7 +187,7 @@ test("G3 (page): a right-click on Beta's row opens its menu, inert while closed,
   // said, and the days are nerve's again; nothing is written.
   await dismissToasts(page);
   await page.getByRole("link").filter({ hasText: "Sprint A" }).first().click();
-  await expect(page).toHaveURL(cyclePath(slug, web.id, alpha.id));
+  await expectArrival(page, cyclePath(slug, web.id, alpha.id));
   await expect(page.getByRole("heading", { name: "Sprint A", exact: true })).toBeVisible();
   const days = page.getByRole("button", { name: "Date range", exact: true });
   await expect(days).toHaveText(shownDays(a1, a20));
@@ -354,6 +355,6 @@ test("G3 (page): the address of Gone, a cycle of Web deleted, says that the cycl
   await expectQuietConsole(page, watch, { errors: failedLoads(browserName, 404, 404) });
   // Its button leads to Web's cycles, of which there is none.
   await page.getByRole("button", { name: "View other cycles", exact: true }).click();
-  await expect(page).toHaveURL(cyclesPath(slug, web.id));
+  await expectArrival(page, cyclesPath(slug, web.id));
   await expect(page.getByText("Group and timebox your work in Cycles.", { exact: true })).toBeVisible();
 });

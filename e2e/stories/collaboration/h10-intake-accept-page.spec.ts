@@ -1,5 +1,6 @@
 import { projectMembershipOf, projectMemberWrites } from "../../fixtures/api";
 import { intakeRowOf, notificationRowsOf, triageActivities } from "../../fixtures/assert/intake";
+import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { dismissToasts, failedLoads, recordApi, toast } from "../../fixtures/cycle-pages";
 import { triageIntakeIssue } from "../../fixtures/intake";
@@ -22,6 +23,7 @@ import {
 import { createIssue } from "../../fixtures/issues";
 import { answerTo, bodiesSentTo, sentHeld } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
+import { readsSettled } from "../../fixtures/workspace-view-pages";
 
 // H10's page version, its acceptance (M7 design 2, 3.5; P5a spec 2.4, 2.8, 2.12, R4, R12, R14, R28, R29, R35; re-94
 // I2, m9): a work item of a project's intake accepted by its admin, on the intake page, through M4's issue modal.
@@ -52,7 +54,7 @@ test("H10 (page): alice, Web's admin, goes from its work items to its intake by 
   await page.evaluate(() => Object.assign(window, { h10: "loaded once" }));
   await intakeEntry(page, slug, web.id, 3).click();
   await expect.poll(() => shownRows(page)).toEqual([crash, slow, dark].map(rowName));
-  await expect(page).toHaveURL(selecting(crash));
+  await expectArrival(page, selecting(crash));
   // Its detail drawn before any request is read on its way: a route set while the page still loads the detail's code
   // makes WebKit fetch that code again, its preloads unused, and warn (as in h20-intake-late-pages.spec.ts;
   // cp0fix-red-h10-load, under load)
@@ -78,10 +80,10 @@ test("H10 (page): alice, Web's admin, goes from its work items to its intake by 
     exact: true,
   });
   await expect(accepted).toHaveCount(1);
-  await expect(page).toHaveURL(selecting(crash));
+  await expectArrival(page, selecting(crash));
   expect((await update.release()).status()).toBe(200);
   await expect(intakeRow(page, slow)).toBeFocused();
-  await expect(page).toHaveURL(selecting(slow));
+  await expectArrival(page, selecting(slow));
   await expect(accepted).toHaveCount(0);
   await expect(toast(page, "Work item updated successfully")).toBeVisible();
   await expect.poll(() => shownRows(page)).toEqual([slow, dark].map(rowName));
@@ -95,7 +97,7 @@ test("H10 (page): alice, Web's admin, goes from its work items to its intake by 
   const updates = await bodiesSentTo(page, "PATCH", `/api/v0/issues/${slow.id}`);
   await unchanged.getByRole("button", { name: "Add to project", exact: true }).click();
   await expect(intakeRow(page, dark)).toBeFocused();
-  await expect(page).toHaveURL(selecting(dark));
+  await expectArrival(page, selecting(dark));
   await expect(unchanged).toHaveCount(0);
   expect(triaged).toEqual([{ status: "accepted" }, { status: "accepted" }]);
   expect(updates).toEqual([]);
@@ -160,7 +162,7 @@ test("H10 (page): alice's acceptance through the modal, open while odo, Web's ot
   const watch = await watchPage(page);
   await page.goto(intakePath(slug, web.id));
   await expect.poll(() => shownRows(page)).toEqual([crash, dark].map(rowName));
-  await expect(page).toHaveURL(selecting(crash));
+  await expectArrival(page, selecting(crash));
 
   // The modal open, its priority changed; odo accepts Crash on save meanwhile; then her submit: nerve refuses the
   // triage, and no update follows.
@@ -181,14 +183,14 @@ test("H10 (page): alice's acceptance through the modal, open while odo, Web's ot
   ]);
   await expect(toast(page, "The intake work item cannot move from its status to the one you chose.")).toBeVisible();
   await expect(moving).toHaveCount(0);
-  await expect.poll(() => sent().pending).toBe(0);
+  await readsSettled(sent);
   expect(updates).toEqual([]);
 
   // Read again: accepted, nothing to triage; still selected, the focus on its detail; gone from the open tab's list.
   await expectHeaderOf(page, crash);
   await expect(shownStatus(page, "Accepted")).toBeVisible();
   await expect(intakeDetail(page).getByRole("button", { name: /^(Accept|Decline|Options)$/ })).toHaveCount(0);
-  await expect(page).toHaveURL(selecting(crash));
+  await expectArrival(page, selecting(crash));
   await expect(intakeDetail(page)).toBeFocused();
   await expect.poll(() => shownRows(page)).toEqual([rowName(dark)]);
   expect(await intakeRowOf(db, crash.id)).toEqual({ ...live, status: "accepted", written_by: odo.id });

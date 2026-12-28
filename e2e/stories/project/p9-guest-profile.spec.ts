@@ -1,5 +1,6 @@
 import { createWorkspace, inviteAndAccept, slugFor } from "../../fixtures/api";
 import { accountId, emailFor, named } from "../../fixtures/auth";
+import { expectArrival } from "../../fixtures/auth-pages";
 import { expectNoAddress, expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { registerOnboarded } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
@@ -27,7 +28,7 @@ test("P9 (page): a guest opens a member's profile: its card, without the address
   /** Opens the profile of id, which goes to its first tab, and checks what it shows of him named name. */
   const profileOf = async (id: string, name: string, display: string) => {
     await page.goto(`/${slug}/profile/${id}`);
-    await expect(page).toHaveURL(`/${slug}/profile/${id}/assigned`);
+    await expectArrival(page, `/${slug}/profile/${id}/assigned`);
     await expect(page.getByRole("heading", { level: 4, name }), name).toBeVisible();
     await expect(page.getByText(`(${display})`, { exact: true }), name).toBeVisible();
     await expect(page.getByText("You do not have the permission to access this page."), name).toBeVisible();

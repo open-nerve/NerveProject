@@ -14,11 +14,11 @@ import {
 } from "../../fixtures/api";
 import { expectIssuePage } from "../../fixtures/assert/issue";
 import { accountId, emailFor, named, newAccount, password } from "../../fixtures/auth";
-import { signInPath, submitSignIn } from "../../fixtures/auth-pages";
+import { expectArrival, signInPath, submitSignIn } from "../../fixtures/auth-pages";
 import type { Page, TestInfo } from "@playwright/test";
 import { watchPage } from "../../fixtures/browser";
 import { recordApi } from "../../fixtures/cycle-pages";
-import { settled } from "../../fixtures/workspace-view-pages";
+import { readsSettled } from "../../fixtures/workspace-view-pages";
 import { addCondition, displayPanel } from "../../fixtures/issue-filters-page";
 import {
   expectListPageQuiet,
@@ -308,7 +308,7 @@ test("I19 (page): three real relation tabs and both layouts group only the calle
   await relations.reduce(async (before, [title, relation, ids]) => {
     await before;
     if (relation !== "assigned") await page.getByRole("link", { name: title, exact: true }).click();
-    await expect(page).toHaveURL(`/${slug}/profile/${b.id}/${relation}`);
+    await expectArrival(page, `/${slug}/profile/${b.id}/${relation}`);
     await profileRows(page, ids);
     await c12Evidence(page, "B09", `profile-${relation}`);
     await (["List Layout", "Board Layout"] as const).reduce(async (prior, layout) => {
@@ -411,22 +411,22 @@ test("I19 (page): a created group keeps its relation and project restriction on 
     .getByRole("complementary", { name: "Main sidebar", exact: true })
     .getByRole("link", { name: "Your work", exact: true })
     .click();
-  await expect(page).toHaveURL(`/${slug}/profile/${member.id}/assigned`);
+  await expectArrival(page, `/${slug}/profile/${member.id}/assigned`);
   await profileRows(page, [seed.aOnly.id]);
   await expect(page.getByRole("button", { name: "Remove filter", exact: true })).toHaveCount(0);
   await page.goBack();
-  await expect(page).toHaveURL(`/${slug}/profile/${b.id}/assigned`);
+  await expectArrival(page, `/${slug}/profile/${b.id}/assigned`);
   await profileRows(page, [seed.assigned.id]);
   await expect(page.getByRole("button", { name: "Remove filter", exact: true })).toHaveCount(2);
   // Sign out and sign in through the real UI in the SAME context; local preferences remain in storage. The list shows
   // what it held while it reads again, and nerve refuses a read whose session has ended meanwhile.
   await page.getByRole("button", { name: "Open workspace switcher", exact: true }).click();
-  await settled(page, recorded);
+  await readsSettled(recorded);
   await page.getByRole("menuitem", { name: "Sign out", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Email", exact: true })).toBeVisible();
   await page.goto(signInPath(`/${slug}/profile/${b.id}/assigned`));
   expect(await submitSignIn(page, c.email, password)).toBe(200);
-  await expect(page).toHaveURL(`/${slug}/profile/${b.id}/assigned`);
+  await expectArrival(page, `/${slug}/profile/${b.id}/assigned`);
   await expect(page.locator(`[id^="issue_${seed.across.id}_"]`)).toBeAttached();
   await expect(page.locator(`[id^="issue_${seed.notOwn.id}_"]`)).toBeAttached();
   await expect(page.getByRole("button", { name: "Remove filter", exact: true })).toHaveCount(0);
@@ -451,13 +451,13 @@ test("I19 (page): view and target navigation end the old display panel and late 
     .getByRole("complementary", { name: "Main sidebar", exact: true })
     .getByRole("link", { name: "Your work", exact: true })
     .click();
-  await expect(page).toHaveURL(`/${seed.slug}/profile/${seed.a.id}/assigned`);
+  await expectArrival(page, `/${seed.slug}/profile/${seed.a.id}/assigned`);
   await profileRows(page, [seed.aOnly.id]);
   expect((await held.release()).status()).toBe(200);
   await profileRows(page, [seed.aOnly.id]);
   await expect(page.getByRole("button", { name: "Display", exact: true })).toHaveAttribute("aria-expanded", "false");
   await page.goBack();
-  await expect(page).toHaveURL(`/${seed.slug}/profile/${seed.b.id}/created`);
+  await expectArrival(page, `/${seed.slug}/profile/${seed.b.id}/created`);
   await profileRows(page, [seed.created.id, seed.across.id]);
   await expect(page.locator(`[id="${oldId}"]`)).toHaveCount(0);
   await expectListPageQuiet(page, watch);

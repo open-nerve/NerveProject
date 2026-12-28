@@ -23,6 +23,7 @@ import { focusedName } from "../../fixtures/intake-focus";
 import { intakePath, intakeWorld } from "../../fixtures/intake-pages";
 import { answerTo, expectPopupBesideButton, holdAnswer } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
+import { readsSettled } from "../../fixtures/workspace-view-pages";
 
 // H8's page version, closing the create modal of a project's intake (M7 design 2, 3.5; P5b spec 2.1, 2.8, R4, R7,
 // R21, R28): one rule for Escape, the backdrop and Discard. A form with nothing typed closes, its description's editor
@@ -174,7 +175,7 @@ test("H8 (page): with the description's editor built, typed in, Escape, the back
   await name.fill("Crash on save");
 
   // Web's intake turned off, the page's reads answered first, and the submission's answer held as it comes back.
-  await expect.poll(() => reads().pending).toBe(0);
+  await readsSettled(reads);
   expect((await changeProject(api, alice.token, web.id, { intake_view: false })).status).toBe(200);
   const path = submitPath(web.id);
   const answer = await holdAnswer(page, "POST", path);

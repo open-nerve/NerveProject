@@ -1,5 +1,6 @@
 import { addProjectMembers, createLabel, createProject } from "../../fixtures/api";
 import { intakeRowOf, triageActivities } from "../../fixtures/assert/intake";
+import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { recordApi, seenBy } from "../../fixtures/cycle-pages";
 import { submitIntakeIssue, triageIntakeIssue } from "../../fixtures/intake";
@@ -34,6 +35,7 @@ import {
 } from "../../fixtures/mounts";
 import { moveWithinApp, sentTo } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
+import { readsSettled } from "../../fixtures/workspace-view-pages";
 
 // H9's page version (M7 design 2, 3.5, 3.10; P5a spec 2.2, 2.5–2.7, 2.12, R6, R7, R9, R10, R21, R31; re-94 m9): a
 // project's intake page. Its open tab lists the pending work items, the newest first, 50 at a time, the next 50 read by
@@ -112,15 +114,14 @@ test("H9 (page): Web's empty intake, opened anew by alice, its admin, reads the 
   await expect.poll(closing).toEqual({ pending: 0, requests: [intakeListRead(web.id, CLOSED)] });
   await expect(page.getByText(EMPTY.closed, { exact: true })).toBeVisible();
   await expect(page.getByText(EMPTY.open, { exact: true })).toHaveCount(0);
-  await expect(page).toHaveURL(/[?&]currentTab=closed(&|$)/);
+  await expectArrival(page, /[?&]currentTab=closed(&|$)/);
   await expectTabs(page, "Open", "closed");
 
   // Ops' intake, its address followed within the app: the disabled page, its button alice's, and no list read.
   const moved = recordApi(page);
-  await moveWithinApp(page, intakePath(slug, ops.id));
-  await expect(page.getByText(DISABLED, { exact: true })).toBeVisible();
+  await moveWithinApp(page, intakePath(slug, ops.id), page.getByText(DISABLED, { exact: true }));
   await expect(page.getByRole("button", { name: "Manage features", exact: true })).toBeEnabled();
-  await expect.poll(() => moved().pending).toBe(0);
+  await readsSettled(moved);
   expect(intakeListReads(moved().requests)).toEqual([]);
 
   // bob, a member: offered Web's intake and its submission; Ops' disabled page, its button not his, no entry for it in
@@ -129,8 +130,7 @@ test("H9 (page): Web's empty intake, opened anew by alice, its admin, reads the 
     await expect(other.getByText(EMPTY.open, { exact: true })).toBeVisible();
     await expect(intakeEntry(other, slug, web.id)).toBeVisible();
     await expect(other.getByRole("button", { name: "Add work item", exact: true })).toBeVisible();
-    await moveWithinApp(other, intakePath(slug, ops.id));
-    await expect(other.getByText(DISABLED, { exact: true })).toBeVisible();
+    await moveWithinApp(other, intakePath(slug, ops.id), other.getByText(DISABLED, { exact: true }));
     await expect(other.getByRole("button", { name: "Manage features", exact: true })).toBeDisabled();
     const sidebar = other.getByRole("complementary", { name: "Main sidebar", exact: true });
     await expect(
@@ -187,11 +187,11 @@ test("H9 (page): Web's intake of 51 pending work items and one declined: the ope
   await expectTabs(page, "Open, 51 work items", "open");
   await expect(intakeEntry(page, slug, web.id, 51)).toBeVisible();
   await expect(intakeRows(page).first()).toHaveAttribute("aria-current", "true");
-  await expect(page).toHaveURL(new RegExp(`[?&]inboxIssueId=${selected.id}(&|$)`));
+  await expectArrival(page, new RegExp(`[?&]inboxIssueId=${selected.id}(&|$)`));
   await expect.poll(() => readsOf(loaded().requests, selected.id)).toEqual(detailReads(selected.id));
   const states = `GET /api/v0/projects/${web.id}/states`;
   await expect.poll(() => loaded().requests.filter((request) => request === states)).toEqual([states, states]);
-  await expect.poll(() => loaded().pending).toBe(0);
+  await readsSettled(loaded);
   expect(intakeListReads(loaded().requests)).toEqual([intakeListRead(web.id, OPEN)]);
 
   // Scrolled to the end by the wheel, as a person does: the next page, by nerve's cursor, and the 51st row.
@@ -221,7 +221,7 @@ test("H9 (page): Web's intake of 51 pending work items and one declined: the ope
   expect([declined.body, declined.answer.status()]).toEqual([{ status: "declined" }, 200]);
   await expect(intakeEntry(page, slug, web.id, 50)).toBeVisible();
   await expectTabs(page, "Open, 50 work items", "open");
-  await expect(page).toHaveURL(new RegExp(`[?&]inboxIssueId=${next.id}(&|$)`));
+  await expectArrival(page, new RegExp(`[?&]inboxIssueId=${next.id}(&|$)`));
   await expect(intakeRows(page)).toHaveCount(50);
   await expect(intakeRows(page).first()).toHaveAccessibleName(rowOf(next));
   await expect(intakeRows(page).first()).toBeFocused();
@@ -278,7 +278,7 @@ test("H9 (page): alice filters Web's intake by status, priority, assignee, creat
   await page.goto(intakePath(slug, web.id));
   await expect.poll(() => shownRows(page)).toEqual([slowRow, crashRow]);
   await expect(intakeDetail(page).getByText("created the work item.")).toBeVisible();
-  await expect.poll(() => loaded().pending).toBe(0);
+  await readsSettled(loaded);
   expect(readsOf(loaded().requests, slow.id)).toEqual(detailReads(slow.id));
 
   /** Runs act, then checks that the page read the list once, by query, and shows rows. */
@@ -393,7 +393,7 @@ test("H9 (page): odo, made Web's guest once he had submitted, sees his own work 
   await expectTabs(page, "Open, 1 work item", "open");
   await expect(intakeEntry(page, slug, web.id, 1)).toBeVisible();
   await expect(intakeDetail(page).getByText("created the work item.")).toBeVisible();
-  await expect.poll(() => loaded().pending).toBe(0);
+  await readsSettled(loaded);
   expect(readsOf(loaded().requests, made(report).id)).toEqual(detailReads(made(report).id, false));
   expect(intakeListReads(loaded().requests)).toEqual([intakeListRead(web.id, OPEN)]);
 

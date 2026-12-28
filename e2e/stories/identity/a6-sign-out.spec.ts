@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { accountOf, onboardingStepsOf } from "../../fixtures/assert/identity";
 import { expectRevoked, sessionOf } from "../../fixtures/assert/session";
-import { signInPath, submitSignIn } from "../../fixtures/auth-pages";
+import { expectArrival, signInPath, submitSignIn } from "../../fixtures/auth-pages";
 import {
   anotherTabSignsIn,
   bearer,
@@ -97,7 +97,7 @@ test("A6 (page): signing out in one tab signs every tab out", async ({ api, db, 
   // Both tabs are on the sign-in page, which comes back to where they were, in the default theme; the record is gone.
   await Promise.all(
     [tabA, tabB].map(async (tab) => {
-      await expect(tab).toHaveURL(signInPath("/onboarding"));
+      await expectArrival(tab, signInPath("/onboarding"));
       await expect(tab.getByRole("button", { name: "Go to workspace" })).toBeVisible();
       await expect(tab.locator("html")).toHaveAttribute("data-theme", "light");
     })
@@ -165,15 +165,15 @@ test("A6 (page): another tab signs out, then signs another account in: every tab
   const xHeld = (await recordOf(tabB))?.refresh_token ?? "";
 
   await signOutThroughMenu(tabB, x);
-  await expect(tabA).toHaveURL(signInPath("/onboarding"));
-  await expect(tabB).toHaveURL(signInPath("/onboarding"));
+  await expectArrival(tabA, signInPath("/onboarding"));
+  await expectArrival(tabB, signInPath("/onboarding"));
   await expectRevoked(db, xHeld, "logout");
 
   // Tab B signs Y in; tab A sees the record appear and comes in as Y too, back to where it was.
   expect(await submitSignIn(tabB, y, password)).toBe(200);
   await Promise.all(
     [tabB, tabA].map(async (tab) => {
-      await expect(tab).toHaveURL("/onboarding");
+      await expectArrival(tab, "/onboarding");
       await expect(accountMenu(tab, y)).toBeVisible();
     })
   );

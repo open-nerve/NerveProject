@@ -120,13 +120,13 @@ test("G15 (page): the module Now's page lists only Now's work items in the list,
   await quiet();
 
   // Other's page: Shared again, beside Other's own work item.
-  await moveWithinApp(page, w.path(other.id));
-  await expect.poll(() => shownItems(page)).toEqual(["Elsewhere", "Shared"]);
+  await moveWithinApp(page, w.path(other.id), () =>
+    expect.poll(() => shownItems(page)).toEqual(["Elsewhere", "Shared"])
+  );
   await quiet();
 
   // Old's page, archived: its own work item, which offers no change; no new work item.
-  await moveWithinApp(page, w.path(old.id));
-  await expect.poll(() => shownItems(page)).toEqual(["Shipped"]);
+  await moveWithinApp(page, w.path(old.id), () => expect.poll(() => shownItems(page)).toEqual(["Shipped"]));
   expect(await rowEntries(page, "Shipped")).toEqual(["Open in new tab", "Copy link"]);
   await expect(page.getByRole("button", { name: "Add work item", exact: true })).toHaveCount(0);
   await expect(quickAddButton(page)).toHaveCount(0);
@@ -134,9 +134,10 @@ test("G15 (page): the module Now's page lists only Now's work items in the list,
 
   // Web's modules off: Now's page, loaded again, shows that, and reads neither its preferences nor its work items.
   await turnModules(api, w.token, w.web, false);
-  await moveWithinApp(page, w.path(now.id));
   // the page has not read Web again: it shows Now's work items, read before Web's modules were turned off
-  await expect.poll(() => shownItems(page)).toEqual(["Build", "Plan", "Shared"]);
+  await moveWithinApp(page, w.path(now.id), () =>
+    expect.poll(() => shownItems(page)).toEqual(["Build", "Plan", "Shared"])
+  );
   await quiet();
   await loadedAnew(browser, baseURL ?? "", api, w.mem, w.path(now.id), async (again, seen) => {
     await expect(again.getByText("Modules are not enabled for the project.", { exact: true })).toBeVisible();

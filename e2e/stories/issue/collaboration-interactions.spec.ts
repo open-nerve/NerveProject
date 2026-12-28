@@ -10,7 +10,7 @@ import {
 } from "../../fixtures/issue-collaboration-page";
 import { createState } from "../../fixtures/states";
 import { modalDialog, pageBehindHidden } from "../../fixtures/dialogs";
-import { signInPath, submitSignIn } from "../../fixtures/auth-pages";
+import { expectArrival, signInPath, submitSignIn } from "../../fixtures/auth-pages";
 import { watchPage } from "../../fixtures/browser";
 import { createIssueComment } from "../../fixtures/comments";
 import { descriptionEditorMounted, openIssueDetail } from "../../fixtures/issue-detail-page";
@@ -18,7 +18,14 @@ import { expectListPageQuiet, issueListProject, openIssueList } from "../../fixt
 import { createDraft, createIssue, createIssueRelations, updateIssue } from "../../fixtures/issues";
 import { expect, test } from "../../fixtures/test";
 import { shownNameOf, emailFor, accountId, password } from "../../fixtures/auth";
-import { sentHeld, answerTo, moveWithinApp, registerOnboarded, transitionsEnded } from "../../fixtures/settings-pages";
+import {
+  answerTo,
+  moveToWorkspace,
+  moveWithinApp,
+  registerOnboarded,
+  sentHeld,
+  transitionsEnded,
+} from "../../fixtures/settings-pages";
 import { VISIT } from "../../fixtures/mounts";
 
 test("C6: activity filters keep one choice, support Enter and Space, persist sorting and return focus on Escape", async ({
@@ -253,9 +260,9 @@ test("C9: Back retires a pending draft save and its prompt before the confirmed 
   const beta = slugFor(info, "beta-drafts");
   await createWorkspace(api, seed.member.token, { name: "Beta drafts", slug: beta });
   const { watch } = await openIssueList(page, seed);
-  await moveWithinApp(page, `/${beta}/drafts`);
+  await moveToWorkspace(page, "Beta drafts", `/${beta}/drafts`);
   await expect(page.getByRole("button", { name: "Draft a work item", exact: true })).toBeVisible();
-  await moveWithinApp(page, seed.path);
+  await moveToWorkspace(page, "Lists", seed.path);
   await page.getByRole("button", { name: "Add work item", exact: true }).click();
   const form = page.getByRole("dialog", { name: "Create new work item", exact: true });
   await expect(form.locator('[contenteditable="true"]')).toBeVisible();
@@ -274,7 +281,7 @@ test("C9: Back retires a pending draft save and its prompt before the confirmed 
       )
       .toEqual([{ count: 1 }]);
     await page.goBack();
-    await expect(page).toHaveURL(`/${beta}/drafts`);
+    await expectArrival(page, `/${beta}/drafts`);
     await expect(modalDialog(page)).toHaveCount(0);
     await page.getByRole("button", { name: "Draft a work item", exact: true }).click();
     const next = page.getByRole("dialog", { name: "Create a draft", exact: true });
@@ -346,8 +353,9 @@ test("C9: a copied draft that was only opened and clicked into holds no unsaved 
   const payload = { name: "Written through the API", description_html: "<p>Only read</p>" };
   const draft = await createDraft(api, seed.member.token, seed.slug, { payload });
   const { watch } = await openIssueList(page, seed);
-  await moveWithinApp(page, `/${seed.slug}/drafts`);
-  await page.locator(`[data-issue-id="${draft.id}"] button[aria-haspopup="menu"]:visible`).last().click();
+  const row = page.locator(`[data-issue-id="${draft.id}"]`);
+  await moveWithinApp(page, `/${seed.slug}/drafts`, row);
+  await row.locator('button[aria-haspopup="menu"]:visible').last().click();
   await page.getByRole("menuitem", { name: "Make a copy", exact: true }).click();
   const form = page.getByRole("dialog", { name: "Create a draft", exact: true });
   const title = form.getByRole("textbox", { name: "Title", exact: true });
@@ -422,7 +430,7 @@ test("C7: empty-query commands use the current issue, Chinese state selection re
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(1);
   expect((await deletion.release()).status()).toBe(204);
-  await expect(page).toHaveURL(seed.path);
+  await expectArrival(page, seed.path);
   expect(watch.apiRequests.filter((item) => item === `DELETE ${path}`)).toHaveLength(1);
   expect(watch.requestUrls.filter((url) => new URL(url).pathname.endsWith("/search"))).toEqual([]);
   await expectListPageQuiet(page, watch);
@@ -581,7 +589,7 @@ for (const control of [
             "B20",
             `${control}-${gesture ? "keyboard" : "no-gesture"}-${result.returned ? "copied" : "refused"}`
           );
-          await expect(page).toHaveURL(before);
+          await expectArrival(page, before);
           const changes = watch.apiRequests.slice(requestsBefore).filter((r) => /^(POST|PATCH|DELETE) /.test(r));
           expect(changes.filter((r) => !VISIT.includes(r))).toEqual([]);
           await info.attach("lan-http-clipboard", {

@@ -3,6 +3,7 @@ import type { Page, Response } from "@playwright/test";
 import { addProjectMembers, createProject, projectMembershipOf, projectMemberWrites } from "../../fixtures/api";
 import { expectCountedInDatabase } from "../../fixtures/assert/progress";
 import { anotherTabSignsIn, shownNameOf } from "../../fixtures/auth";
+import { expectArrival } from "../../fixtures/auth-pages";
 import { watchPage } from "../../fixtures/browser";
 import { recordApi, tabKey, tabStops, toast } from "../../fixtures/cycle-pages";
 import { modalDialog, shownWithin } from "../../fixtures/dialogs";
@@ -32,7 +33,7 @@ import { memberships } from "../../fixtures/planning-lists";
 import { moduleProgress } from "../../fixtures/planning-progress";
 import { answerTo, moveWithinApp, sentHeld } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
-import { settled } from "../../fixtures/workspace-view-pages";
+import { readsSettled } from "../../fixtures/workspace-view-pages";
 
 // G19, a module's page's work items (M6 P6b spec 2.3, 2.6–2.8, 2.10, R3, R14, R15; M4 handoff M6-02; v0 design 7.7),
 // as mem and Web's guests use them in a browser: a list read belongs to its session and its page, so nerve's late
@@ -106,7 +107,7 @@ test("G19 (page): on the module Next's page the header's layouts, filters, displ
   const preferences = await sentHeld(page, "GET", `/api/v0/me/modules/${now.id}/preferences`, () =>
     switchModule(page, "Next", "Now")
   );
-  await expect(page).toHaveURL(w.path(now.id));
+  await expectArrival(page, w.path(now.id));
   await expect(page.getByRole("button", { name: "Now", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Add work item", exact: true })).toBeVisible();
   await expect(controls).toHaveCount(0);
@@ -118,7 +119,7 @@ test("G19 (page): on the module Next's page the header's layouts, filters, displ
   // The crumb opens Next again: Next's page lists Ship alone, and counts it; Now's answer comes to it late, and is not
   // shown.
   await switchModule(page, "Now", "Next");
-  await expect(page).toHaveURL(w.path(next.id));
+  await expectArrival(page, w.path(next.id));
   await expect.poll(() => shownItems(page)).toEqual(["Ship"]);
   await lateAnswerAway(page, switched, "Build");
   await expect(headerCount(page, "Next")).toHaveText("1");
@@ -127,10 +128,10 @@ test("G19 (page): on the module Next's page the header's layouts, filters, displ
   const back = await sentHeld(page, "GET", listed(w.web.id), async () => {
     await page.goBack();
   });
-  await expect(page).toHaveURL(w.path(now.id));
+  await expectArrival(page, w.path(now.id));
   await expect(headerCount(page, "Now")).toHaveText("2");
   await page.goForward();
-  await expect(page).toHaveURL(w.path(next.id));
+  await expectArrival(page, w.path(next.id));
   await expect.poll(() => shownItems(page)).toEqual(["Ship"]);
   await lateAnswerAway(page, back, "Build");
   expect(await shownItems(page), "Next's work items, after Now's late answer").toEqual(["Ship"]);
@@ -140,9 +141,10 @@ test("G19 (page): on the module Next's page the header's layouts, filters, displ
   const away = await sentHeld(page, "GET", listed(w.web.id), async () => {
     await page.goBack();
   });
-  await expect(page).toHaveURL(w.path(now.id));
-  await moveWithinApp(page, modulePath(w.slug, ops.id, launch.id));
-  await expect.poll(() => shownItems(page)).toEqual(["Deploy"]);
+  await expectArrival(page, w.path(now.id));
+  await moveWithinApp(page, modulePath(w.slug, ops.id, launch.id), () =>
+    expect.poll(() => shownItems(page)).toEqual(["Deploy"])
+  );
   await lateAnswerAway(page, away, "Build");
   await expect(headerCount(page, "Launch")).toHaveText("1");
   await quiet();
@@ -169,11 +171,11 @@ test("G19 (page): the module Now's page reads its list again and nerve's answer 
   const late = await sentHeld(page, "GET", listed(w.web.id), async () => {
     await page.goBack();
   });
-  await expect(page).toHaveURL(w.path(now.id));
+  await expectArrival(page, w.path(now.id));
   await expect(headerCount(page, "Now")).toHaveText("2");
   const membership = await projectMembershipOf(api, w.token, w.web.id, w.mem.id);
   // Whatever else is read of Web is answered while mem is still in it: all but the one held.
-  await settled(page, recorded, 1);
+  await readsSettled(recorded, 1);
   expect(await projectMemberWrites(api, w.web.id).remove(w.token, membership), "mem removed from Web").toEqual({
     status: 204,
   });
@@ -232,7 +234,7 @@ test("G19 (page): the module Now's list read is held as another tab signs wanda 
   const late = await sentHeld(page, "GET", listed(w.web.id), async () => {
     await page.goBack();
   });
-  await expect(page).toHaveURL(w.path(now.id));
+  await expectArrival(page, w.path(now.id));
   await (await anotherTabSignsIn(context, api, wanda.email)).close();
   await expect.poll(() => shownItems(page)).toEqual(["Wanda's own"]);
   await expect(headerCount(page, "Now")).toHaveText("1");
@@ -316,7 +318,7 @@ test("G19 (page): on the module Now's page the sidebar's row of mem adds him to 
   await openWebModules(page, w.slug, w.web.id, [now.id]);
   await moduleRow(page, now.id, "Now").hover();
   await page.getByRole("button", { name: "More details", exact: true }).click();
-  await expect(page).toHaveURL(`${modulesPath(w.slug, w.web.id)}?peekModule=${now.id}`);
+  await expectArrival(page, `${modulesPath(w.slug, w.web.id)}?peekModule=${now.id}`);
   await expect(page.getByRole("tabpanel").locator("li").filter({ hasText: name })).toBeVisible();
   await expect(his).toHaveCount(0);
   await expectListPageQuiet(page, watch);

@@ -5,6 +5,7 @@ import type { Download } from "@playwright/test";
 
 import { expectTokenStored } from "../../fixtures/assert/identity";
 import { anotherTabSignsIn, bearer, createPAT, emailFor, login, registeredPAT } from "../../fixtures/auth";
+import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import {
   closedByBackdropClick,
@@ -122,7 +123,7 @@ test("A11 (page): a token created on the page shows once, with the focus on it, 
   await expect(page.getByText("Never used")).toBeVisible();
   await expectTokenGone(page, created.token, log);
   await page.getByRole("button", { name: "Security" }).click();
-  await expect(page).toHaveURL("/settings/profile/security");
+  await expectArrival(page, "/settings/profile/security");
   await page.getByRole("button", { name: "Personal Access Tokens" }).click();
   await expect(page.getByText("deploy", { exact: true })).toBeVisible();
   await expectTokenGone(page, created.token, log);
@@ -153,7 +154,7 @@ test("A11 (page): a token created on the page shows once, with the focus on it, 
   expect((await api.GET("/api/v0/me", { headers: bearer(created.token) })).response.status).toBe(401);
   // The security page, which lists the tokens too, says there is none.
   await page.getByRole("button", { name: "Security" }).click();
-  await expect(page).toHaveURL("/settings/profile/security");
+  await expectArrival(page, "/settings/profile/security");
   await expect(page.getByText("You have no personal access tokens.")).toBeVisible();
 
   expect(watch.apiFailures).toEqual([]);
@@ -205,7 +206,7 @@ test("A11 (page): what a modal's opening left unfinished stays there: a token an
     expect(await closedByEscape(page)).toBe(false);
     expect(await closedByBackdropClick(page)).toBe(false);
     await page.goBack();
-    await expect(page).toHaveURL("/settings/profile/security");
+    await expectArrival(page, "/settings/profile/security");
     await expect(page.getByLabel("Title")).toHaveCount(0);
     return release;
   };
@@ -333,7 +334,7 @@ test("A11 (page): the list is the account's own: when another tab signs another 
   expect((await listed).status()).toBe(200);
   await expect(tabA.getByText("token of y")).toBeVisible();
   await expect(tabA.getByText("token of x")).toHaveCount(0);
-  await expect(tabA).toHaveURL("/settings/profile/api-tokens");
+  await expectArrival(tabA, "/settings/profile/api-tokens");
 
   expect(watch.apiFailures).toEqual([]);
   expect(watch.pageErrors).toEqual([]);

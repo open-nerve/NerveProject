@@ -150,8 +150,9 @@ test("H7 (page): bob's inbox dot and the notifications page's tabs say his unrea
   // Beta, through the workspace menu: its own two; back in Acme, none.
   await switchWorkspace(page, beta.id);
   await expect(dotOf(inbox(page, 2))).toBeVisible();
-  await moveWithinApp(page, notificationsPath(slug));
-  await expect(page.getByRole("tab").nth(1)).toHaveAccessibleName("Mentions");
+  await moveWithinApp(page, notificationsPath(slug), () =>
+    expect(page.getByRole("tab").nth(1)).toHaveAccessibleName("Mentions")
+  );
   await expect(dotOf(inbox(page, 0))).toHaveCount(0);
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
   await expectQuietConsole(page, watch);

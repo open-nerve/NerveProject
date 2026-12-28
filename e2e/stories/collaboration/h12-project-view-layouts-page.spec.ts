@@ -19,17 +19,13 @@ import {
   viewsPath,
 } from "../../fixtures/view-pages";
 import { savedQuery, viewDefaults } from "../../fixtures/views";
+import { readsSettled } from "../../fixtures/workspace-view-pages";
 
 // H12's page version, a project's view's page in each layout (M7 P6a spec 2.5, 2.11; R1; re-96 I3): a view saved in the
 // list, the board, the calendar and the table opens in its layout, each read once and the project's work items read
 // under its words with that layout's own options; the board pages a column by nerve's cursor; a row's change on the
 // view's page is that page's; and the ways the layouts add work items work on a view's page: a group's "+" and a
 // calendar day's "add existing". The view's page itself is h12-project-view-page.spec.ts's.
-
-/** Waits for the reads page has out to be answered (recordApi's), as a story does before it moves. */
-async function settled(page: Page, recorded: () => { pending: number }): Promise<void> {
-  await expect.poll(() => recorded().pending, "the reads out answered").toBe(0);
-}
 
 /** The display of a view of layout, grouped by groupBy (nerve's words), the rest nerve's defaults. */
 function shown(layout: IssueListDisplayFilters["layout"], groupBy: IssueListDisplayFilters["group_by"] = null) {
@@ -46,7 +42,7 @@ async function back(page: Page, slug: string, projectId: string, last: string): 
   const recorded = recordApi(page);
   await viewsCrumb(page, slug, projectId).click();
   await expect(page.getByRole("link", { name: last, exact: true })).toBeVisible();
-  await settled(page, recorded);
+  await readsSettled(recorded);
 }
 
 /**
@@ -63,7 +59,7 @@ async function opened(
   const recorded = recordApi(page);
   await page.getByRole("link", { name: view.name, exact: true }).click();
   await expect.poll(() => listReads(recorded().requests, projectId).length).toBe(1);
-  await settled(page, recorded);
+  await readsSettled(recorded);
   expect(viewReads(recorded().requests), `the reads of ${view.name}`).toEqual([viewRead(view.id)]);
   const reads = listReads(recorded().requests, projectId);
   expect(reads, `the list reads of ${view.name}`).toHaveLength(1);
@@ -182,9 +178,10 @@ test("H12 (page): alice's board of Web by state lists thirty of Backlog's 31 and
   });
 
   // The list by state: Todo's +, a new work item of Todo, which the view's list then shows.
-  await settled(page, recorded);
-  await moveWithinApp(page, `${viewsPath(w.slug, w.web.id)}/${byState.id}`);
-  await expect.poll(() => shownItems(page)).toEqual(["Plain"]);
+  await readsSettled(recorded);
+  await moveWithinApp(page, `${viewsPath(w.slug, w.web.id)}/${byState.id}`, () =>
+    expect.poll(() => shownItems(page)).toEqual(["Plain"])
+  );
   const created = await bodiesSent(page, browserName, "POST", `/api/v0/projects/${w.web.id}/issues`);
   await page.getByRole("button", { name: "Create work item: Todo", exact: true }).click();
   const form = page.getByRole("dialog", { name: "Create new work item", exact: true });
@@ -200,9 +197,9 @@ test("H12 (page): alice's board of Web by state lists thirty of Backlog's 31 and
   expect(created).toMatchObject([{ name: "Made in Todo", state_id: states.Todo }]);
 
   // The calendar: a day's Add existing work item searches Web's work items of no day, and Plain chosen takes that day.
-  await settled(page, recorded);
-  await moveWithinApp(page, `${viewsPath(w.slug, w.web.id)}/${calendar.id}`);
+  await readsSettled(recorded);
   const cell = page.locator(`button[aria-label="${day}"]`).locator("..");
+  await moveWithinApp(page, `${viewsPath(w.slug, w.web.id)}/${calendar.id}`, cell);
   await cell.getByRole("button", { name: "Add work item", exact: true }).click();
   const searched = await answerTo(page, "GET", `/api/v0/workspaces/${w.slug}/issue-search`, () =>
     page.getByRole("menuitem", { name: "Add existing work item", exact: true }).click()

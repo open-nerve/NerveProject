@@ -15,7 +15,7 @@ import {
 import { createdFor, expectIssueCreated } from "../../fixtures/assert/issue";
 import { expectInitialDescription } from "../../fixtures/assert/issue-collaboration";
 import { bearer, emailFor, newAccount, password } from "../../fixtures/auth";
-import { signInPath, submitSignIn } from "../../fixtures/auth-pages";
+import { expectArrival, signInPath, submitSignIn } from "../../fixtures/auth-pages";
 import { watchPage } from "../../fixtures/browser";
 import { focusInDialog, modalDialog, pageBehindHidden } from "../../fixtures/dialogs";
 import { expectListPageQuiet, issueListProject } from "../../fixtures/issue-list-page";
@@ -204,7 +204,7 @@ async function openDrafts(page: Page, slug: string, email: string) {
   const watch = await watchPage(page);
   await page.goto(signInPath(`/${slug}/drafts`));
   expect(await submitSignIn(page, email, password)).toBe(200);
-  await expect(page).toHaveURL(`/${slug}/drafts`);
+  await expectArrival(page, `/${slug}/drafts`);
   await expect(page.getByRole("button", { name: "Draft a work item", exact: true })).toBeVisible();
   return watch;
 }

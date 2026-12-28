@@ -1,3 +1,4 @@
+import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, refuseClipboardWrites, watchPage } from "../../fixtures/browser";
 import {
   chooseFromMenu,
@@ -18,8 +19,8 @@ import { expect, test } from "../../fixtures/test";
 import { listedViews, pageMain } from "../../fixtures/view-pages";
 import { viewCalls, viewDefaults, viewRow } from "../../fixtures/views";
 import {
+  readsSettled,
   recordShown,
-  settled,
   switcher,
   workspaceViewContent,
   workspaceViewPath,
@@ -62,7 +63,7 @@ test("H14 (page): alice, Acme's admin, opened anew, reads the app's start, the w
   const opened = recordApi(page);
   await page.goto(workspaceViewsPath(w.slug));
   await expect.poll(() => listedViews(page)).toEqual(all);
-  await settled(page, opened);
+  await readsSettled(opened);
   expect(opened().requests).toEqual(
     [
       ...[...APP, ...WORKSPACE, ...FAVORITES].map((request) => valued(request, { [w.slug]: "{slug}" })),
@@ -140,12 +141,12 @@ test("H14 (page): bob's Add view opens Create View, its name empty and focused; 
   const loaded = recordApi(page);
   await page.goto(workspaceViewPath(w.slug, board.id));
   await expect.poll(() => shownItems(page)).toEqual(["Crash", "Typo"]);
-  await settled(page, loaded);
+  await readsSettled(loaded);
   await answerTo(page, "GET", `/api/v0/workspaces/${w.slug}/views`, () =>
     pageMain(page).getByRole("link", { name: "Views", exact: true }).click()
   );
   await expect.poll(() => listedViews(page)).toEqual([...DEFAULTS, "Alice's board"]);
-  await settled(page, loaded);
+  await readsSettled(loaded);
 
   // Add view: Create View, its name empty and focused.
   await pageMain(page).getByRole("button", { name: "Add view", exact: true }).click();
@@ -177,7 +178,7 @@ test("H14 (page): bob's Add view opens Create View, its name empty and focused; 
   const made = (await sent.answer.json()) as typeof board;
   await expect(dialog).toHaveCount(0);
   await expect(toast(page, "View created successfully.")).toBeVisible();
-  await expect(page).toHaveURL(workspaceViewPath(w.slug, made.id));
+  await expectArrival(page, workspaceViewPath(w.slug, made.id));
   await expect(switcher(page, "Plan")).toBeVisible();
   expect(made).toEqual({
     ...viewDefaults,
@@ -202,7 +203,7 @@ test("H14 (page): bob's Add view opens Create View, its name empty and focused; 
   expect(await viewCalls(api).read(w.bob.token, made.id)).toEqual({ status: 200, view: made });
   // Back on the list by the crumb: Plan first of Acme's own.
   await expect.poll(() => shownItems(page)).toEqual(["Crash", "Typo"]);
-  await settled(page, loaded);
+  await readsSettled(loaded);
   await pageMain(page).getByRole("link", { name: "Views", exact: true }).click();
   await expect.poll(() => listedViews(page)).toEqual([...DEFAULTS, "Plan", "Alice's board"]);
 
@@ -228,7 +229,7 @@ test("H14 (page): alice's deletion of Old from its own page's menu goes to Acme'
   const recorded = recordApi(page);
   await page.goto(workspaceViewPath(w.slug, old.id));
   await expect.poll(() => shownItems(page)).toEqual(["Crash", "Typo"]);
-  await settled(page, recorded);
+  await readsSettled(recorded);
   await itemMenu(page, "Old").click();
   expect(await entriesOf(page.getByRole("menu"))).toEqual(OWN);
   await page.getByRole("menu").getByRole("menuitem", { name: "Delete", exact: true }).click();
@@ -239,11 +240,11 @@ test("H14 (page): alice's deletion of Old from its own page's menu goes to Acme'
   );
   expect(gone.status()).toBe(204);
   await expect(toast(page, "View deleted successfully.")).toBeVisible();
-  await expect(page).toHaveURL(workspaceViewsPath(w.slug));
+  await expectArrival(page, workspaceViewsPath(w.slug));
   await expect.poll(() => listedViews(page)).toEqual([...DEFAULTS, "Triage", "Bugs"]);
   expect(await notFound(), "Old's page said it does not exist").toBe(false);
   expect(await viewRow(db, old.id)).toMatchObject({ project_id: null, deleted: true, written_by: w.alice.id });
-  await settled(page, recorded);
+  await readsSettled(recorded);
   await dismissToasts(page);
 
   // Edit of Triage: Update View, its name the view's; the new name alone is sent.

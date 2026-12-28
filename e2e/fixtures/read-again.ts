@@ -10,7 +10,7 @@ import { issueListProject } from "./issue-list-page";
 import type { Issue } from "./issues";
 import { registerOnboarded } from "./settings-pages";
 import { expect } from "./test";
-import { settled } from "./workspace-view-pages";
+import { readsSettled } from "./workspace-view-pages";
 
 export type Recorded = ReturnType<typeof recordApi>;
 
@@ -54,7 +54,7 @@ export async function readAgain(page: Page, recorded: Recorded, reads: readonly 
     ),
     act(),
   ]);
-  await settled(page, recorded);
+  await readsSettled(recorded);
 }
 
 /** The nearest element around inner that scrolls up and down. */

@@ -118,8 +118,7 @@ test("G15 (page): on the module Now's page the header's new work item and a quic
 
   // Gone's page, archived: Leave, kept in it, offers only to be opened or linked; no new work item, in the header or
   // the list.
-  await moveWithinApp(page, w.path(gone.id));
-  await expect.poll(() => shownItems(page)).toEqual(["Leave"]);
+  await moveWithinApp(page, w.path(gone.id), () => expect.poll(() => shownItems(page)).toEqual(["Leave"]));
   expect(await rowEntries(page, "Leave")).toEqual(["Open in new tab", "Copy link"]);
   await expect(page.getByRole("button", { name: "Add work item", exact: true })).toHaveCount(0);
   await expect(quickAddButton(page)).toHaveCount(0);

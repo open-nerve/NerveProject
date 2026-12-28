@@ -18,7 +18,7 @@ import {
 import { createIssue } from "../../fixtures/issues";
 import { answerTo } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
-import { settled } from "../../fixtures/workspace-view-pages";
+import { readsSettled } from "../../fixtures/workspace-view-pages";
 
 // K18, correctness and safety (M8 design 2 K18; M8 P5 spec §2.13, §2.14 item 3; M6-14): a grouping nerve keeps that the
 // layouts have no columns for (target_date, which only the API saves) draws no group and never throws: the list, the
@@ -50,7 +50,7 @@ async function drawnWithout(
   groupBy: string,
   of: string
 ) {
-  await settled(page, recorded);
+  await readsSettled(recorded);
   const read = page.waitForResponse((response) => {
     const url = new URL(response.url());
     return (

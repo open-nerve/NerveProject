@@ -3,29 +3,6 @@ import { Client } from "pg";
 
 import type { Database } from "./db";
 
-/** Keep PostgreSQL's microseconds: never round the watermark through Date. */
-export async function archiveWatermark(db: Database): Promise<string> {
-  const [row] = await db.query<{ watermark: string }>("SELECT clock_timestamp()::text AS watermark");
-  if (!row) throw new Error("database returned no clock watermark");
-  return row.watermark;
-}
-
-/**
- * A completed attempt must have STARTED after every recent-control write. Each carries what the job recorded of its
- * run (its metadata's output, such as a purge's counts of what it deleted and what it left blocked), if any.
- */
-export function completedPeriodicJobs(db: Database, kind: string, watermark: string, startedAt: Date, id?: string) {
-  return db.query<{ id: string; attempted_at: string; finalized_at: string; output: Record<string, unknown> | null }>(
-    `SELECT id::text, attempted_at::text, finalized_at::text, metadata->'output' AS output FROM river_job
-     WHERE kind = $4 AND state = 'completed'
-       AND attempted_at > $1::timestamptz
-       AND finalized_at > $2::timestamptz
-       AND ($3::bigint IS NULL OR id = $3::bigint)
-     ORDER BY id`,
-    [watermark, startedAt.toISOString(), id ?? null, kind]
-  );
-}
-
 /** A pinned, read-only row lock: synchronization only, never seed business rows. */
 export async function blockArchiveProject(db: Database, projectId: string) {
   const client = new Client({ connectionString: db.url, connectionTimeoutMillis: 10_000, query_timeout: 10_000 });

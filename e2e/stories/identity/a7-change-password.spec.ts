@@ -1,5 +1,6 @@
 import { accountOf, expectPasswordChanged, tokensOf } from "../../fixtures/assert/identity";
 import { bearer, createPAT, emailFor, login, password, recordOf, registeredPAT } from "../../fixtures/auth";
+import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, recordFocuses, watchPage } from "../../fixtures/browser";
 import { fieldBlock, registerOnboarded, submitPasswordChange } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
@@ -80,7 +81,7 @@ test("A7 (page): the security page changes the password, keeps its own session, 
   expect(held, "the page's refresh token").toBeDefined();
   await expectPasswordChanged(db, before, tokensBefore, held);
   await page.reload();
-  await expect(page).toHaveURL("/settings/profile/security");
+  await expectArrival(page, "/settings/profile/security");
   await expect(page.getByText("deploy", { exact: true })).toBeVisible();
   expect((await api.GET("/api/v0/me", { headers: bearer(pat.token) })).response.status).toBe(200);
   const old = await api.POST("/api/v0/auth/login", { body: { email, password } });

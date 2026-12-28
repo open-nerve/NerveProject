@@ -2,6 +2,7 @@ import type { components } from "@nerve/api-client";
 import type { Page } from "@playwright/test";
 
 import { changeProject, createLabel, readProjectPreferences } from "../../fixtures/api";
+import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { modalDialog } from "../../fixtures/dialogs";
 import { cyclePath, dismissToasts, recordApi, toast } from "../../fixtures/cycle-pages";
@@ -25,6 +26,7 @@ import {
 } from "../../fixtures/view-pages";
 import { viewCalls, viewDefaults } from "../../fixtures/views";
 import { VISIT } from "../../fixtures/mounts";
+import { readsSettled } from "../../fixtures/workspace-view-pages";
 
 // H12's page version, Save as (M7 P6a spec 2.4, 2.7, 2.11; R7, R8, R18, R28, R30): the view's page, the project's, a
 // cycle's and a module's each offer Save view once the page's filters hold a condition, to those who may make a view; its
@@ -59,9 +61,9 @@ async function saveAs(page: Page, browserName: string, projectId: string, name: 
   await expect(dialog).toHaveCount(0);
   await expect(toast(page, "View created successfully.")).toBeVisible();
   // the new view's page, its read of the view and of the list answered
-  await expect(page).toHaveURL(new RegExp(`/views/${made.id}$`));
+  await expectArrival(page, new RegExp(`/views/${made.id}$`));
   await expect(pageMain(page).getByRole("button", { name, exact: true })).toBeVisible();
-  await expect.poll(() => recorded().pending).toBe(0);
+  await readsSettled(recorded);
   expect(recorded().requests).toContain(viewRead(made.id));
   await dismissToasts(page);
   return { body, made };
@@ -123,8 +125,9 @@ test("H12 (page): on alice's view Hot, the table chosen wide and the calendar na
   expect(await viewCalls(api).read(w.alice.token, fromView.made.id)).toEqual({ status: 200, view: fromView.made });
 
   // Web's work items: no Save view without a condition; with Urgent, the new view keeps it and Web's display.
-  await moveWithinApp(page, `/${w.slug}/projects/${w.web.id}/issues`);
-  await expect.poll(() => shownItems(page)).toEqual(["Crash", "Typo"]);
+  await moveWithinApp(page, `/${w.slug}/projects/${w.web.id}/issues`, () =>
+    expect.poll(() => shownItems(page)).toEqual(["Crash", "Typo"])
+  );
   await expect(rowButton(page, "Save view")).toHaveCount(0);
   await urgentOnly(page, w.web.id);
   const confirmed = await readProjectPreferences(api, w.alice.token, w.web.id);
@@ -171,7 +174,7 @@ test("H12 (page): Sprint's page and Alpha's offer Save view once they hold a con
     await expect(toggle).toHaveAttribute("aria-pressed", "false");
   };
   const savedFrom = async (path: string, pages: "cycle" | "module", id: string, read: () => Promise<unknown>) => {
-    await moveWithinApp(page, path);
+    await moveWithinApp(page, path, page.getByRole("button", { name: "Toggle details", exact: true }));
     await details();
     await expect.poll(() => shownItems(page)).toEqual(["Crash", "Typo"]);
     await expect(rowButton(page, "Save view")).toHaveCount(0);

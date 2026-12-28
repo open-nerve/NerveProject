@@ -1,3 +1,4 @@
+import { expectArrival } from "../../fixtures/auth-pages";
 import { c12Evidence } from "../../fixtures/c12-evidence";
 import { readFileSync } from "node:fs";
 import type { TestInfo } from "@playwright/test";
@@ -277,7 +278,7 @@ test("I18 (page): native command search keeps relevance order, exact Unicode and
     watch.apiRequests.filter((request) => request === `GET /api/v0/workspaces/${seed.slug}/projects`)
   ).toHaveLength(directoryBefore);
   await input.press("Enter");
-  await expect(page).toHaveURL(`/${seed.slug}/projects/${other.id}/issues`);
+  await expectArrival(page, `/${seed.slug}/projects/${other.id}/issues`);
   await expectListPageQuiet(page, watch);
 });
 
@@ -332,7 +333,7 @@ test("I18 (page): search errors offer GET retry and a delayed previous query can
   await expect(current).toBeVisible();
   await expect(firstResult).toHaveCount(0);
   await input.press("Enter");
-  await expect(page).toHaveURL(`/${seed.slug}/browse/WEB-${next.sequence_id}`);
+  await expectArrival(page, `/${seed.slug}/browse/WEB-${next.sequence_id}`);
   expect(watch.apiRequests.filter((request) => /^(PATCH|POST|DELETE) .*issues/.test(request))).toEqual([]);
   await expectListPageQuiet(page, watch, {
     failures: [`500 GET ${path}`],
@@ -401,11 +402,14 @@ test("I18 (page): Back and reopening the same query retire the previous project 
   try {
     await updateIssue(api, seed.member.token, old.id, { name: "Removed title" });
     const current = await createIssue(api, seed.member.token, seed.project.id, { name: "Current needle" });
-    await moveWithinApp(page, `/${seed.slug}/projects/${beta.id}/issues`);
-    await expect(page.locator(`[data-issue-id="${betaIssue.id}"]`)).toBeVisible();
+    await moveWithinApp(
+      page,
+      `/${seed.slug}/projects/${beta.id}/issues`,
+      page.locator(`[data-issue-id="${betaIssue.id}"]`)
+    );
     await expect(page.getByRole("combobox")).toHaveCount(0);
     await page.goBack();
-    await expect(page).toHaveURL(`/${seed.slug}/browse/WEB-${old.sequence_id}`);
+    await expectArrival(page, `/${seed.slug}/browse/WEB-${old.sequence_id}`);
     await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toBeVisible();
     await openCommands(page);
     await page.getByRole("combobox").fill("needle");
@@ -495,8 +499,11 @@ test("I18 (page): / opens the top navigation's search, and the list of shortcuts
   await page.keyboard.press("Escape");
   await expect(panel).toHaveCount(0);
 
-  await moveWithinApp(page, "/settings/profile/general");
-  await expect(page.getByRole("button", { name: "Save changes", exact: true })).toBeVisible();
+  await moveWithinApp(
+    page,
+    "/settings/profile/general",
+    page.getByRole("button", { name: "Save changes", exact: true })
+  );
   await page.evaluate(() => delete document.documentElement.dataset.lastKey);
   await page.keyboard.press("/");
   await expect(lastKey).toHaveAttribute("data-last-key", "/ left");
@@ -520,9 +527,9 @@ test("I18 (page): top navigation owns native search, IME and late answers across
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await input.dispatchEvent("keydown", { key: "Enter", isComposing: true, bubbles: true });
   await input.dispatchEvent("keydown", { key: "Enter", keyCode: 229, bubbles: true });
-  await expect(page).toHaveURL(seed.path);
+  await expectArrival(page, seed.path);
   await input.press("Enter");
-  await expect(page).toHaveURL(`/${seed.slug}/browse/${seed.project.identifier}-${issue.sequence_id}`);
+  await expectArrival(page, `/${seed.slug}/browse/${seed.project.identifier}-${issue.sequence_id}`);
   await expect(input).toHaveValue("");
   await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toHaveValue(issue.name);
   const path = `/api/v0/workspaces/${seed.slug}/issue-search`;
@@ -534,8 +541,11 @@ test("I18 (page): top navigation owns native search, IME and late answers across
     await received.promise;
     await updateIssue(api, seed.member.token, old.id, { name: "Retired" });
     const fresh = await createIssue(api, seed.member.token, seed.project.id, { name: "Late fresh" });
-    await moveWithinApp(page, `/${seed.slug}/projects/${other.id}/issues`);
-    await expect(page.getByRole("button", { name: "Add work item", exact: true })).toBeVisible();
+    await moveWithinApp(
+      page,
+      `/${seed.slug}/projects/${other.id}/issues`,
+      page.getByRole("button", { name: "Add work item", exact: true })
+    );
     await expect(input).toHaveValue("");
     await expect(page.locator("[cmdk-list]")).toHaveCount(0);
     await page.goBack();

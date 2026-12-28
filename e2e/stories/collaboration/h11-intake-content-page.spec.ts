@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { archiveProject } from "../../fixtures/api";
 import { contentOf, intakeRowOf } from "../../fixtures/assert/intake";
+import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { failedLoads, recordApi, toast } from "../../fixtures/cycle-pages";
 import { intakeIssueUpdated, submitIntakeIssue, triageIntakeIssue } from "../../fixtures/intake";
@@ -27,7 +28,7 @@ import {
 } from "../../fixtures/intake-pages";
 import { createIssue, type Issue } from "../../fixtures/issues";
 import { expect, test } from "../../fixtures/test";
-import { settled } from "../../fixtures/workspace-view-pages";
+import { readsSettled } from "../../fixtures/workspace-view-pages";
 
 // H11's page version, the text of a work item of a project's intake and who may change it (M7 design 2, 3.6; P5a
 // spec 2.4, 2.7, 2.9, 2.12, R3, R15, R16, R17, R20, R27): its admin changes its name, its description and its
@@ -86,7 +87,7 @@ test("H11 (page): alice, Web's admin, changes the name, the description and the 
   await page.goto(`/${slug}/projects/${web.id}/issues`);
   await expect(page.locator(`[data-issue-id="${fix.id}"]`)).toBeVisible();
   await intakeEntry(page, slug, web.id, 1).click();
-  await expect(page).toHaveURL(selecting(crash));
+  await expectArrival(page, selecting(crash));
   const description = intakeDescription(page, crash);
   await expect(description).toHaveText("It crashes often");
 
@@ -153,7 +154,7 @@ test("H11 (page): alice, Web's admin, changes the name, the description and the 
   expect(await intakeRowOf(db, crash.id)).toMatchObject({ status: "pending" });
 
   // Back on Web's work items by the sidebar, the detail's reads answered: the list held lists Fix the login alone.
-  await expect.poll(() => reads().pending).toBe(0);
+  await readsSettled(reads);
   await page
     .getByRole("complementary", { name: "Main sidebar", exact: true })
     .getByRole("link", { name: "Work items", exact: true })
@@ -197,7 +198,7 @@ test("H11 (page): bob, a member of Web, changes the name and the priority of the
   const open = page.getByRole("tab", { name: "Open", exact: true });
   await open.click();
   await expect.poll(() => shownRows(page)).toEqual([dark, idea].map(rowName));
-  await expect(page).toHaveURL(selecting(dark));
+  await expectArrival(page, selecting(dark));
   await expect(intakeDescription(page, dark)).toHaveText("Too bright");
 
   // His own: its name and its priority his to change, through the intake; its deletion alone in its menu.
@@ -240,7 +241,7 @@ test("H11 (page): bob, a member of Web, changes the name and the priority of the
   // list focused, Gus's idea selected in its place.
   await intakeRow(page, { ...dark, name: "Dark mode, please" }).click();
   await expectHeaderOf(page, dark);
-  await settled(page, recorded);
+  await readsSettled(recorded);
   await detail.getByRole("button", { name: "Options", exact: true }).click();
   await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
   const deleting = page.getByRole("dialog", { name: "Delete work item", exact: true });
@@ -248,7 +249,7 @@ test("H11 (page): bob, a member of Web, changes the name and the priority of the
   const confirm = deleting.getByRole("button", { name: "Delete", exact: true });
   expect(await wrote(page, writes, "DELETE", edit, () => confirm.click())).toEqual([null, 204]);
   await expect(page.getByRole("region", { name: "Intake work items", exact: true })).toBeFocused();
-  await expect(page).toHaveURL(selecting(idea));
+  await expectArrival(page, selecting(idea));
   await expect(deleting).toHaveCount(0);
   await expect(toast(page, "Work item deleted successfully")).toBeVisible();
   await expect.poll(() => shownRows(page)).toEqual([rowName(idea)]);
@@ -296,7 +297,7 @@ test("H11 (page): gus, a guest of Web, changes the name and the description of t
   const open = page.getByRole("tab", { name: "Open", exact: true });
   await open.click();
   await expect.poll(() => shownRows(page)).toEqual([rowName(idea)]);
-  await expect(page).toHaveURL(selecting(idea));
+  await expectArrival(page, selecting(idea));
   const description = intakeDescription(page, idea);
   await expect(description).toHaveText("Make it blue");
 
@@ -362,7 +363,7 @@ test("H11 (page): on Web's closed tab, alice, its admin, reads a declined work i
   const reads = recordApi(page);
   await page.goto(`${intakePath(slug, web.id)}?currentTab=closed`);
   await expect.poll(() => shownRows(page)).toEqual([spam, again].map(rowName));
-  await expect(page).toHaveURL(selecting(spam));
+  await expectArrival(page, selecting(spam));
   await expectHeaderOf(page, spam);
   await expect(shownStatus(page, "Declined")).toBeVisible();
   await expectReadOnly(page, spam);
@@ -390,13 +391,13 @@ test("H11 (page): on Web's closed tab, alice, its admin, reads a declined work i
   await expectQuietConsole(page, watch);
 
   // Web archived, its intake opened anew once the page's reads are answered: the archived page, and no list read.
-  await expect.poll(() => reads().pending).toBe(0);
+  await readsSettled(reads);
   await archiveProject(api, alice.token, web.id);
   const opened = recordApi(page);
   await page.goto(intakePath(slug, web.id));
   await expect(page.getByText("This project is archived", { exact: true })).toBeVisible();
   await expect(intakeDetail(page)).toHaveCount(0);
-  await expect.poll(() => opened().pending).toBe(0);
+  await readsSettled(opened);
   expect(intakeListReads(opened().requests)).toEqual([]);
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
 });

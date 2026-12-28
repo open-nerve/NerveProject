@@ -6,6 +6,7 @@ import type { BrowserContext, Locator, Page, Request } from "@playwright/test";
 
 import { createWorkspace, slugFor } from "../../fixtures/api";
 import { emailFor, recordOf } from "../../fixtures/auth";
+import { addressIs } from "../../fixtures/auth-pages";
 import { expectQuietConsole, requestsElsewhere, watchPage } from "../../fixtures/browser";
 import { tabKey } from "../../fixtures/cycle-pages";
 import { registerOnboarded } from "../../fixtures/settings-pages";
@@ -258,7 +259,7 @@ test("K11 (page): /api-docs shows every operation and webhooks: item, issue.upda
   const csp = (await docs.goto(`/api-docs?p3b-probe=${port}`))?.headers()["content-security-policy"] ?? "";
   expect.soft(csp, "the document's CSP, webui's").toMatch(/^default-src 'self'; script-src 'self'/);
   expect.soft(csp, "the document's CSP, webui's, with no worker-src").not.toContain("worker-src");
-  await expect.soft(docs, "signed out, the page stays").toHaveURL(`${origin}/api-docs?p3b-probe=${port}`);
+  await expect.soft(docs, "signed out, the page stays").toHaveURL(addressIs(`${origin}/api-docs?p3b-probe=${port}`));
   await expect(drawn(docs)).toBeVisible({ timeout: 30_000 });
 
   // Every operation's path, summary and problem codes, in the page's text at once; every webhooks: item, in the
@@ -362,7 +363,7 @@ test("K11 (page): /api-docs shows every operation and webhooks: item, issue.upda
     home.context().waitForEvent("page"),
     home.getByRole("menuitem", { name: "API documentation", exact: true }).click(),
   ]);
-  await expect.soft(tab, "the new tab's page").toHaveURL(`${origin}/api-docs`);
+  await expect.soft(tab, "the new tab's page").toHaveURL(addressIs(`${origin}/api-docs`));
   await expect(drawn(tab)).toBeVisible({ timeout: 30_000 });
   await leave(tab);
   // an API request comes from a frame, so from a page: the tab's, or home's

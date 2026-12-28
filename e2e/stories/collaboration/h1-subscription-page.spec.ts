@@ -191,8 +191,7 @@ test("H1 (page): bob subscribes to Fix the login by the peek's header on Web's l
   );
   expect(await subscriptionRows(db, fix.id, bob.id)).toEqual([{ live: false, hers: true, stamped: true }]);
   // Old, archived: its detail offers no subscription.
-  await moveWithinApp(page, detailPath(slug, "WEB", old.sequence_id));
-  await expect(page.getByText("Old", { exact: true })).toBeVisible();
+  await moveWithinApp(page, detailPath(slug, "WEB", old.sequence_id), page.getByText("Old", { exact: true }));
   await expect(page.getByRole("button", { name: "Copy link", exact: true })).toBeVisible();
   await expect(subscriptionButton(page)).toHaveCount(0);
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);

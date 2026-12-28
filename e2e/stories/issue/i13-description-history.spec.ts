@@ -26,6 +26,7 @@ import { expectListPageQuiet, issueListProject, openIssueList } from "../../fixt
 import { recordApi } from "../../fixtures/cycle-pages";
 import { answerTo, moveWithinApp, registerOnboarded, sentHeld } from "../../fixtures/settings-pages";
 import { pageBehindHidden, focusInDialog } from "../../fixtures/dialogs";
+import { readsSettled } from "../../fixtures/workspace-view-pages";
 
 // I13 creates independent history by changing author, without manipulating time.
 test("I13 (API): versions paginate newest first and details restore through ordinary PATCH; same-author saves merge and archived issues refuse restoration", async ({
@@ -121,12 +122,15 @@ test("I13 (page): history loads a second page, copies actual Markdown after sett
   const reads = recordApi(page);
   const path = `/api/v0/issues/${issue.id}`;
   const detailPath = `/${seed.slug}/browse/WEB-${issue.sequence_id}`;
-  await moveWithinApp(page, detailPath);
   const editor = page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`);
+  await moveWithinApp(page, detailPath, editor);
   await expect(editor).toHaveText("Revision 2");
-  await expect.poll(() => reads().pending).toBe(0);
-  await moveWithinApp(page, seed.path);
-  await expect(page.getByRole("link").filter({ has: page.getByText(issue.name, { exact: true }) })).toBeVisible();
+  await readsSettled(reads);
+  await moveWithinApp(
+    page,
+    seed.path,
+    page.getByRole("link").filter({ has: page.getByText(issue.name, { exact: true }) })
+  );
   const writes: IssueUpdate[] = [];
   page.on("request", (request) => {
     if (request.method() === "PATCH" && new URL(request.url()).pathname === path) writes.push(request.postDataJSON());
@@ -141,7 +145,9 @@ test("I13 (page): history loads a second page, copies actual Markdown after sett
     }
   );
   expect(
-    (await answerTo(page, "GET", `${path}/description-versions`, () => moveWithinApp(page, detailPath))).status()
+    (
+      await answerTo(page, "GET", `${path}/description-versions`, () => moveWithinApp(page, detailPath, editor))
+    ).status()
   ).toBe(200);
   await page.getByRole("button", { name: "Load more", exact: true }).click();
   await expect(page.getByRole("button", { name: "Load more", exact: true })).toHaveCount(0);
@@ -261,8 +267,11 @@ test("I13 (page): archived history keeps list and detail refusal retries separat
       });
     }
   );
-  await moveWithinApp(page, `/${seed.slug}/browse/WEB-${issue.sequence_id}`);
-  await expect(page.getByText(issue.name, { exact: true })).toBeVisible();
+  await moveWithinApp(
+    page,
+    `/${seed.slug}/browse/WEB-${issue.sequence_id}`,
+    page.getByText(issue.name, { exact: true })
+  );
   await expect(page.getByRole("alert")).toBeVisible();
   await page.getByRole("button", { name: "Retry", exact: true }).click();
   const trigger = page.getByRole("button", { name: /^Last edited by/ });

@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { createWorkspace, inviteAndAccept, slugFor } from "../../fixtures/api";
 import { deliveryLogsOf } from "../../fixtures/assert/webhook";
 import { accountId, emailFor } from "../../fixtures/auth";
+import { addressIs, expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, requestsElsewhere, watchPage, type PageWatch } from "../../fixtures/browser";
 import { dismissToasts, failedLoads, tabKey, toast } from "../../fixtures/cycle-pages";
 import { closedByEscape, modalDialog, shownWithin } from "../../fixtures/dialogs";
@@ -89,7 +90,7 @@ test("K7, K12 (page): the owner's test delivery is said queued and reaches the r
   await ping.focus();
   await tabTo(page, tabKey(browserName), page.getByRole("link", { name: "See its delivery log", exact: true }), 2);
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(new RegExp(`${detail}/deliveries$`));
+  await expectArrival(page, new RegExp(`${detail}/deliveries$`));
   const row = page.getByRole("button", { name: /Test delivery/ });
   await expect.soft(row, "the test delivery, answered 200").toContainText(/Attempt 1\s*200/);
   await row.press("Enter");
@@ -145,14 +146,13 @@ test("K12 (page): Back from A's page, its deletion's dialog open, to B's shows B
   // From the list to B's page, then A's (a link the app does not have); A's deletion opened; Back to B's.
   await page.goto(`/${slug}/settings/webhooks`);
   await page.getByRole("link", { name: b.url, exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`${pathB}$`));
+  await expectArrival(page, new RegExp(`${pathB}$`));
   await expect(del).toBeVisible();
-  await moveWithinApp(page, pathA);
-  await expect(showing(a.url)).toBeVisible();
+  await moveWithinApp(page, pathA, showing(a.url));
   await del.click();
   await expect(dialog).toHaveAccessibleName("Delete this webhook?");
   await page.goBack();
-  await expect(page).toHaveURL(new RegExp(`${pathB}$`));
+  await expectArrival(page, new RegExp(`${pathB}$`));
   await expect.soft(showing(b.url), "Back: B's page").toBeVisible();
   await expect.soft(dialog, "Back: no dialog of A's on B's page").toHaveCount(0);
 
@@ -168,11 +168,11 @@ test("K12 (page): Back from A's page, its deletion's dialog open, to B's shows B
     dialog.getByRole("button", { name: "Delete", exact: true }).click()
   );
   expect(deleted.status()).toBe(204);
-  await expect.soft(page, "the list, in A's place").toHaveURL(new RegExp(`/${slug}/settings/webhooks$`));
+  await expect.soft(page, "the list, in A's place").toHaveURL(addressIs(new RegExp(`/${slug}/settings/webhooks$`)));
   await expect.soft(toast(page, "The webhook is deleted."), "said").toBeVisible();
   await expect.soft(page.getByRole("link", { name: a.url, exact: true }), "A, off the list").toHaveCount(0);
   await page.goBack();
-  await expect.soft(page, "Back: B's page, not A's").toHaveURL(new RegExp(`${pathB}$`));
+  await expect.soft(page, "Back: B's page, not A's").toHaveURL(addressIs(new RegExp(`${pathB}$`)));
   const [stamped] = await db.query("SELECT deleted_at IS NOT NULL AS deleted FROM webhooks WHERE id = $1", [a.id]);
   expect.soft(stamped, "nerve's record of the deletion").toEqual({ deleted: true });
   // A's address: not found, nothing to do.
@@ -228,10 +228,10 @@ test("K12 (page): an admin of two workspaces, at the other's address, finds neit
   await page.goto(`/${x}/settings`);
   const listOfX = `/api/v0/workspaces/${x}/webhooks`;
   const release = await holdAnswer(page, "GET", listOfX);
-  await moveWithinApp(page, `/${x}/settings/webhooks`);
-  await expect.poll(() => watch.apiRequests).toContain(`GET ${listOfX}`);
-  await moveWithinApp(page, `/${y}/settings/webhooks`);
-  await expect(page.getByRole("link", { name: ofY.url, exact: true })).toBeVisible();
+  await moveWithinApp(page, `/${x}/settings/webhooks`, () =>
+    expect.poll(() => watch.apiRequests).toContain(`GET ${listOfX}`)
+  );
+  await moveWithinApp(page, `/${y}/settings/webhooks`, page.getByRole("link", { name: ofY.url, exact: true }));
   const answered = page.waitForResponse((response) => new URL(response.url()).pathname === listOfX);
   await release();
   await answered;

@@ -2,6 +2,7 @@ import type { Locator } from "@playwright/test";
 
 import { createProject, createWorkspace, slugFor } from "../../fixtures/api";
 import { emailFor } from "../../fixtures/auth";
+import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { chooseByKeyboard } from "../../fixtures/menus";
 import { registerOnboarded } from "../../fixtures/settings-pages";
@@ -110,7 +111,7 @@ test("S8 (page): the sidebar holds no control while it is collapsed, its toggle 
   await row.focus();
   await page.keyboard.press("Tab");
   await chooseByKeyboard(page, menu, "Settings");
-  await expect(page).toHaveURL(`/${slug}/settings/projects/${web.id}`);
+  await expectArrival(page, `/${slug}/settings/projects/${web.id}`);
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
   await expectQuietConsole(page, watch);
 });

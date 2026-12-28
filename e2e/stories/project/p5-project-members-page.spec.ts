@@ -9,6 +9,7 @@ import {
 } from "../../fixtures/api";
 import { expectMembers, type MemberRow } from "../../fixtures/assert/project";
 import { accountId, emailFor, newAccount, shownNameOf } from "../../fixtures/auth";
+import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { recordApi } from "../../fixtures/cycle-pages";
 import {
@@ -24,7 +25,7 @@ import { answerTo, holdAnswer, registerOnboarded, sentHeld, sentTo } from "../..
 import { endProjectMembership, leavingOf, removalOf } from "../../fixtures/project-pages";
 import { expect, test } from "../../fixtures/test";
 import { anotherBrowser, memberRow } from "../../fixtures/workspace-pages";
-import { settled } from "../../fixtures/workspace-view-pages";
+import { readsSettled } from "../../fixtures/workspace-view-pages";
 
 // P5's page version (M3 design 2, 3.5, 3.7, 7.6): a project's members on its settings page, as a project admin who is
 // no workspace admin adds, changes and removes them, and as its members leave. The API version is
@@ -216,7 +217,7 @@ test("P5 (page): a project admin who is no workspace admin filters the members b
     )
   ).toBeVisible();
   await expect(page.getByRole("dialog").getByRole("button", { name: "Leave", exact: true })).toBeEnabled();
-  await expect(page).toHaveURL(members);
+  await expectArrival(page, members);
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([
     [`409 ${leaving.method} ${leaving.path}`],
     [],
@@ -233,15 +234,15 @@ test("P5 (page): a project admin who is no workspace admin filters the members b
   const memberRecorded = recordApi(theMember.page);
   await theMember.page.goto(members);
   await expect(memberRow(theMember.page, bob.email)).toBeVisible();
-  await settled(theMember.page, memberRecorded);
+  await readsSettled(memberRecorded);
   const releaseLeaving = await holdAnswer(theMember.page, leaving.method, leaving.path);
   const left = endProjectMembership(theMember.page, bob.email, "Leave", leaving);
   const busy = theMember.page.getByRole("dialog").getByRole("button", { name: "Leaving" });
   expect(await enabledWithin(busy)).toBe(false);
-  await expect(theMember.page).toHaveURL(members);
+  await expectArrival(theMember.page, members);
   await releaseLeaving();
   expect((await left).status()).toBe(204);
-  await expect(theMember.page).toHaveURL(`/${slug}/projects`);
+  await expectArrival(theMember.page, `/${slug}/projects`);
   expect([memberWatch.apiFailures, memberWatch.oldApiRequests, memberWatch.pageErrors]).toEqual([[], [], []]);
   await expectQuietConsole(theMember.page, memberWatch);
   await theMember.close();

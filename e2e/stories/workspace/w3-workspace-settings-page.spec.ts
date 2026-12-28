@@ -1,6 +1,7 @@
 import { changeRole, createWorkspace, slugFor } from "../../fixtures/api";
 import { expectWorkspaceDeleted } from "../../fixtures/assert/workspace";
 import { accountId, anotherTabSignsIn, emailFor } from "../../fixtures/auth";
+import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { recordApi } from "../../fixtures/cycle-pages";
 import { closedByEscape } from "../../fixtures/dialogs";
@@ -8,7 +9,7 @@ import { furnishWorkspace } from "../../fixtures/furnish";
 import { answerTo, holdAnswer, registerOnboarded, sentTo } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 import { anotherBrowser, confirmDeletion, deleteFromGeneralPage, pickTimeZone } from "../../fixtures/workspace-pages";
-import { settled } from "../../fixtures/workspace-view-pages";
+import { readsSettled } from "../../fixtures/workspace-view-pages";
 
 // W3, the workspace's settings (M3 design 2): the page versions, with the session switch of 7.1. The API version is
 // in w3-workspace-settings.spec.ts.
@@ -95,7 +96,7 @@ test("W3, H18 (page): the admin changes the name, size and time zone, which hold
 
   // The admin deletes it; the root lands him on his other workspace, and the page says so.
   expect((await deleteFromGeneralPage(page, slug, "Acme, Inc.")).status()).toBe(204);
-  await expect(page).toHaveURL(`/${other}`);
+  await expectArrival(page, `/${other}`);
   await expect(page.getByText("Workspace deleted.")).toBeVisible();
   await expectWorkspaceDeleted(db, slug, adminEmail, ["workspace_member_invites"]);
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([
@@ -132,7 +133,7 @@ test("W3 (page): a deletion nerve made before another tab signed another account
   const recorded = recordApi(tabA);
   await tabA.goto(`/${slug}/settings`);
   await expect(tabA.locator("#name")).toHaveValue("Doomed");
-  await settled(tabA, recorded);
+  await readsSettled(recorded);
 
   // X deletes Doomed: nerve deletes it at once, and its answer waits (holdAnswer: route.fetch, later route.fulfill).
   const release = await holdAnswer(tabA, "DELETE", `/api/v0/workspaces/${slug}`);

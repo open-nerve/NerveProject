@@ -9,6 +9,7 @@ import {
 } from "../../fixtures/api";
 import { projectSettingsOf } from "../../fixtures/assert/project";
 import { accountId, emailFor, newAccount, shownNameOf } from "../../fixtures/auth";
+import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, requestsElsewhere, watchPage } from "../../fixtures/browser";
 import { announced, closedByEscape, closedWithin, enabledWithin, modalDialog } from "../../fixtures/dialogs";
 import {
@@ -355,18 +356,20 @@ test("P3 (page): another project's general page, reached without leaving the rou
   // the router's own move, as a switcher on the settings pages would make it: no link of the app does it yet
   await page.goto(`/${slug}/settings/projects/${web.id}`);
   await expect(page.locator("#name")).toHaveValue("Web");
-  await moveWithinApp(page, `/${slug}/settings/projects/${ops.id}`);
-  await expect(page.locator("#name")).toHaveValue("Ops");
+  await moveWithinApp(page, `/${slug}/settings/projects/${ops.id}`, () =>
+    expect(page.locator("#name")).toHaveValue("Ops")
+  );
   // Web's read is in the session's cache: the wrapper, mounted afresh for Web (the layout's content is keyed by the
   // project), shows its page at once
-  await moveWithinApp(page, `/${slug}/settings/projects/${web.id}`);
-  await expect(page.locator("#identifier")).toHaveValue("WEB");
+  await moveWithinApp(page, `/${slug}/settings/projects/${web.id}`, () =>
+    expect(page.locator("#identifier")).toHaveValue("WEB")
+  );
   // Web's archiving, asked, ends as a Back takes the route to Ops's general page, under the same layout: the dialog
   // does not stay to archive Ops (v0 design 7.7).
   await page.getByRole("button", { name: "Archive", exact: true }).click();
   await expect(modalDialog(page)).toHaveCount(1);
   await page.goBack();
-  await expect(page).toHaveURL(`/${slug}/settings/projects/${ops.id}`);
+  await expectArrival(page, `/${slug}/settings/projects/${ops.id}`);
   expect(await closedWithin(page)).toBe(true);
   await expect(page.locator("#name")).toHaveValue("Ops");
 

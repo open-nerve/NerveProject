@@ -7,6 +7,7 @@ import { expect, type Locator, type Page, type Request, type Response, type Test
 
 import { intakeFileOf } from "./assert/intake";
 import { bearer, signInContext, type AuthTokens } from "./auth";
+import { expectArrival } from "./auth-pages";
 import { watchPage, type PageWatch } from "./browser";
 import { pasteInto, type ContentFile } from "./content-files-page";
 import { deferred } from "./deferred";
@@ -91,7 +92,7 @@ export async function intakeFilesWorld(world: PageFileStoryWorld, info: TestInfo
    */
   const open = async (who: PersonPage, issue: Issue) => {
     await who.page.goto(`${world.baseURL}${intakePath(people.slug, people.web.id)}?inboxIssueId=${issue.id}`);
-    await expect(who.page).toHaveURL(selecting(issue));
+    await expectArrival(who.page, selecting(issue));
     await expectHeaderOf(who.page, issue);
     await expect(descriptionOf(who.page, issue)).toBeVisible();
     await who.settled();

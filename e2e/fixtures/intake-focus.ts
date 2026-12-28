@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
+import { expectArrival } from "./auth-pages";
 import { intakeDetail, intakeRow } from "./intake-pages";
 import type { Issue } from "./issues";
 import { chooseByKeyboard } from "./menus";
@@ -72,7 +73,7 @@ export async function narrowOn(page: Page, issue: Issue): Promise<void> {
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await intakeRow(page, issue).click();
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  await expect(page).toHaveURL(new RegExp(`[?&]inboxIssueId=${issue.id}(&|$)`));
+  await expectArrival(page, new RegExp(`[?&]inboxIssueId=${issue.id}(&|$)`));
 }
 
 /** Presses key (tabKey) on page until target has the focus, at most presses times: target, reached by the keyboard. */

@@ -5,7 +5,7 @@ import { issueListProject, openIssueList } from "../../fixtures/issue-list-page"
 import { openIssueDetail } from "../../fixtures/issue-detail-page";
 import { createIssue } from "../../fixtures/issues";
 import { password } from "../../fixtures/auth";
-import { signInPath, submitSignIn } from "../../fixtures/auth-pages";
+import { expectArrival, signInPath, submitSignIn } from "../../fixtures/auth-pages";
 import { answerTo, expectPopupBesideButton, transitionsEnded } from "../../fixtures/settings-pages";
 import { expectQuietConsole, requestsElsewhere, watchPage } from "../../fixtures/browser";
 import { editorChunks, holdEditorImplementation } from "../../fixtures/editor-chunks";
@@ -131,7 +131,7 @@ for (const entry of ["number", "id"] as const) {
       chunks.filter(({ file }) => watch.requestUrls.some((url) => new URL(url).pathname === `/assets/${file}`));
     expect(loaded(), "signed-out routing must not evaluate the editor").toEqual([]);
     expect(await submitSignIn(page, seed.member.email, password)).toBe(200);
-    await expect(page).toHaveURL(numbered);
+    await expectArrival(page, numbered);
     const editor = page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`);
     await expect(editor).toHaveText("Ready");
     expect(loaded()).toEqual(chunks);
@@ -168,7 +168,7 @@ test("C10 (page): personal settings keeps the command palette without loading a 
   const watch = await watchPage(page);
   await page.goto(signInPath("/settings/profile/security"));
   expect(await submitSignIn(page, seed.member.email, password)).toBe(200);
-  await expect(page).toHaveURL("/settings/profile/security");
+  await expectArrival(page, "/settings/profile/security");
   await expect(page.getByRole("textbox", { name: "Old password", exact: true })).toBeVisible();
   await page.keyboard.press("ControlOrMeta+k");
   await expect(page.getByRole("dialog")).toHaveCount(1);

@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 
+import { expectArrival } from "../../fixtures/auth-pages";
 import { watchPage, type PageWatch } from "../../fixtures/browser";
 import { unnamedControls } from "../../fixtures/names";
 import { manifestRoutes } from "../../fixtures/route-modules";
@@ -40,8 +41,7 @@ async function visit(page: Page, watch: PageWatch, tour: Tour, w: TourWorld, aft
     await prior;
     await test.step(stop.page, async () => {
       await page.goto(addressIn(stop.address ?? stop.route, w));
-      if (stop.redirectsTo)
-        await expect(page, `${stop.page}: where it sends`).toHaveURL(addressIn(stop.redirectsTo, w));
+      if (stop.redirectsTo) await expectArrival(page, addressIn(stop.redirectsTo, w), `${stop.page}: where it sends`);
       await expect(stop.shown(page), `${stop.page}: its main area`).toBeVisible({ timeout: 30_000 });
       await stop.act?.(page, watch);
       expectNothingElsewhere(page, watch, stop.page);

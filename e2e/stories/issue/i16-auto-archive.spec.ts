@@ -1,8 +1,10 @@
 import { changeProject, createProject, createWorkspace, slugFor } from "../../fixtures/api";
 import { login, newAccount, shownNameOf } from "../../fixtures/auth";
-import { archiveWatermark, blockArchiveProject, completedPeriodicJobs } from "../../fixtures/auto-archive";
+import { expectArrival } from "../../fixtures/auth-pages";
+import { blockArchiveProject } from "../../fixtures/auto-archive";
 import { activityPage, createIssue, issueRead, listIssues, updateIssue } from "../../fixtures/issues";
 import { expectListPageQuiet, issueListProject, openIssueList } from "../../fixtures/issue-list-page";
+import { completedPeriodicJobs, databaseNow } from "../../fixtures/jobs";
 import { answerTo } from "../../fixtures/settings-pages";
 import { listStates } from "../../fixtures/states";
 import { clockTest as test, expect } from "../../fixtures/test";
@@ -82,14 +84,14 @@ test("I16 (API): a fresh auto-archive attempt archives only old terminal issues 
     crossing = await blocker.waitForAttempt();
     // The worker has scanned early, and is genuinely running, blocked on late.
     // All recent writes are made now, on the already-scanned, unlocked project.
-    recentStarted = await archiveWatermark(db);
+    recentStarted = await databaseNow(db);
     const recent = await createIssue(world.current.api, token, early, {
       name: "recently created completed",
       state_id: state("completed"),
     });
     controls.push(recent);
     controls.push(await updateIssue(world.current.api, token, toComplete.id, { state_id: state("completed") }));
-    watermark = await archiveWatermark(db); // the final successful recent write precedes this DB timestamp
+    watermark = await databaseNow(db); // the final successful recent write precedes this DB timestamp
     expect(
       await completedPeriodicJobs(db, "issue.auto_archive", watermark, world.current.startedAt, historical),
       "historical completed must not satisfy freshness"
@@ -219,7 +221,7 @@ test("I16 (page): fresh clock process archives terminal issues and shows the sys
     state_id: completed,
   });
   await updateIssue(advanced.api, tokens.access_token, changed.id, { state_id: completed });
-  const watermark = await archiveWatermark(world.db);
+  const watermark = await databaseNow(world.db);
   await expect
     .poll(
       async () => (await completedPeriodicJobs(world.db, "issue.auto_archive", watermark, advanced.startedAt)).length,
@@ -250,7 +252,7 @@ test("I16 (page): fresh clock process archives terminal issues and shows the sys
     await expect(page.locator('[id^="issue_"]')).toHaveCount(1);
     await page.locator(`[data-issue-id="${old.id}"]`).click();
     await page.getByRole("link", { name: "Open work item in full screen", exact: true }).click();
-    await expect(page).toHaveURL(`/${seed.slug}/browse/WEB-${old.sequence_id}`);
+    await expectArrival(page, `/${seed.slug}/browse/WEB-${old.sequence_id}`);
     await expect(page.getByText(old.name, { exact: true })).toBeVisible();
     await expect(page.locator('textarea, [contenteditable="true"]')).toHaveCount(0);
     const archived = page.getByText("archived the work item.");
@@ -266,7 +268,7 @@ test("I16 (page): fresh clock process archives terminal issues and shows the sys
         )
       ).status()
     ).toBe(200);
-    await expect(page).toHaveURL(`/${seed.slug}/browse/WEB-${old.sequence_id}`);
+    await expectArrival(page, `/${seed.slug}/browse/WEB-${old.sequence_id}`);
     const restored = page.getByText("restored the work item.");
     await expect(restored.getByRole("link", { name: shownNameOf(seed.member.email), exact: true })).toBeVisible();
     await expect(restored.getByText("Nerve", { exact: true })).toHaveCount(0);

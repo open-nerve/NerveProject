@@ -40,7 +40,7 @@ import { holdAnswer } from "../../fixtures/settings-pages";
 import { stateIds } from "../../fixtures/states";
 import { fileDeleted, storedFile } from "../../fixtures/storage";
 import { expect, test } from "../../fixtures/test";
-import { settled } from "../../fixtures/workspace-view-pages";
+import { readsSettled } from "../../fixtures/workspace-view-pages";
 
 // H2–H4's page version (M7 design 2, 3.2–3.4; P4 spec 2.6, 2.11, R11, R12, R22, re-93 I4): the notifications of real
 // writes as their receiver reads them on the notifications page. Each card says who made the change, a member by his
@@ -237,7 +237,7 @@ test("H2–H4 (page): bob's notifications page lists a card for each of Alice's 
   ];
   await expect.poll(() => shownCards(page)).toEqual([...crashCards, ...fixCards, ...rateCards]);
   // The cards are there before the answer of the slowest read, the workspace's projects.
-  await settled(page, requests);
+  await readsSettled(requests);
   expect(requests()).toEqual({
     pending: 0,
     requests: [
@@ -290,7 +290,7 @@ test("H2–H4 (page): bob's notifications page lists a card for each of Alice's 
     .toContain(alices("assigned Bob", ref(crash, "Crash on save"), undefined, false));
 
   await Promise.all(embedReads);
-  await settled(page, requests);
+  await readsSettled(requests);
   // bob leaves Web (in another sign-in of his) and opens its card of the priority, before the page's refresh: the
   // preview reads its work item, not found, and says so, with a retry, while nerve's answer to marking the
   // notification read is held; then that answer, not found too, is said in a toast, once, the card leaves and the

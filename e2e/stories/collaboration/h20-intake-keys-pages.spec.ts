@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 
+import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, refuseClipboardWrites, watchPage } from "../../fixtures/browser";
 import { failedLoads, recordApi, tabKey, toast } from "../../fixtures/cycle-pages";
 import {
@@ -35,7 +36,7 @@ import {
 import { chooseByKeyboard } from "../../fixtures/menus";
 import { expectPopupBesideButton, holdAnswer, sentHeld } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
-import { settled } from "../../fixtures/workspace-view-pages";
+import { readsSettled } from "../../fixtures/workspace-view-pages";
 
 // H20's page version for the intake page's keys and names (M7 design 2, H20; P5a spec 2.6–2.8, 2.12, R5, R14, R35;
 // M3 closeout 48): the tabs say their total and which is chosen, the arrow keys choosing; the filters are a named
@@ -83,7 +84,7 @@ test("H20 (page): alice works the tabs and the filters of Web's intake page by t
   const watch = await watchPage(page);
   await page.goto(intakePath(slug, web.id));
   await expect.poll(() => shownRows(page)).toEqual([crash, slow].map(rowName));
-  await expect(page).toHaveURL(selecting(crash));
+  await expectArrival(page, selecting(crash));
   const key = tabKey(browserName);
 
   // The tabs: the open one says its total and is chosen; ArrowRight chooses the closed one, ArrowLeft the open again.
@@ -96,11 +97,11 @@ test("H20 (page): alice works the tabs and the filters of Web's intake page by t
   await page.keyboard.press("ArrowRight");
   await expect(closed).toBeFocused();
   await expectTabs(page, "Open", "closed");
-  await expect(page).toHaveURL(/[?&]currentTab=closed(&|$)/);
+  await expectArrival(page, /[?&]currentTab=closed(&|$)/);
   await page.keyboard.press("ArrowLeft");
   await expect(open).toBeFocused();
   await expectTabs(page, "Open, 2 work items", "open");
-  await expect(page).toHaveURL(selecting(crash));
+  await expectArrival(page, selecting(crash));
 
   // The filters: Enter opens the panel beside its button, which says so; Tab reaches its search, then Status, whose
   // options say whether each is pressed; Enter presses Snoozed once (one read of the list), Space lets it go once;
@@ -147,7 +148,7 @@ test("H20 (page): alice works the order, the header's menu, ↑ and ↓, and the
   const watch = await watchPage(page);
   await page.goto(intakePath(slug, web.id));
   await expect.poll(() => shownRows(page)).toEqual([spam, crash, slow].map(rowName));
-  await expect(page).toHaveURL(selecting(spam));
+  await expectArrival(page, selecting(spam));
 
   // The order: Enter opens its menu beside its button; Escape closes it, back on its button; Ascending chosen by the
   // keyboard, the button says so and the list is the oldest first; Descending again, the newest first.
@@ -182,10 +183,10 @@ test("H20 (page): alice works the order, the header's menu, ↑ and ↓, and the
   await page.keyboard.press("ArrowDown");
   await intakeDetail(page).focus();
   await page.keyboard.press("ArrowDown");
-  await expect(page).toHaveURL(selecting(crash));
+  await expectArrival(page, selecting(crash));
   await expectHeaderOf(page, crash);
   await page.keyboard.press("ArrowUp");
-  await expect(page).toHaveURL(selecting(spam));
+  await expectArrival(page, selecting(spam));
   await expectHeaderOf(page, spam);
 
   // Each modal by the keyboard, closed by Escape, back on its opener: accept, decline, and delete from the menu.
@@ -217,7 +218,7 @@ test("H20 (page): alice accepts, declines and deletes from Web's intake page by 
   const recorded = recordApi(page);
   await page.goto(intakePath(slug, web.id));
   await expect.poll(() => shownRows(page)).toEqual([spam, crash, slow, dark].map(rowName));
-  await expect(page).toHaveURL(selecting(spam));
+  await expectArrival(page, selecting(spam));
   const key = tabKey(browserName);
   const detail = intakeDetail(page);
   const options = optionsOf(page);
@@ -235,7 +236,7 @@ test("H20 (page): alice accepts, declines and deletes from Web's intake page by 
   expect((await accepted.release()).status()).toBe(200);
   await expect.poll(() => focusedName(page)).toBe(`link ${rowName(crash)}`);
   await expectLanded(intakeRow(page, crash));
-  await expect(page).toHaveURL(selecting(crash));
+  await expectArrival(page, selecting(crash));
 
   // Crash declined by Tab and Space, nerve's answer held: locked; then Slow selected and focused.
   await expectHeaderOf(page, crash);
@@ -250,13 +251,13 @@ test("H20 (page): alice accepts, declines and deletes from Web's intake page by 
   expect((await declined.release()).status()).toBe(200);
   await expect.poll(() => focusedName(page)).toBe(`link ${rowName(slow)}`);
   await expectLanded(intakeRow(page, slow));
-  await expect(page).toHaveURL(selecting(slow));
+  await expectArrival(page, selecting(slow));
 
   // Slow, all that the page reads of it answered, deleted by Tab and Enter, nerve's answer held: locked; then the
   // selection cleared, the focus on the list, which selects Dark, and the modal gone (checked after the focus, which
   // lands once the deletion is settled).
   await expectHeaderOf(page, slow);
-  await settled(page, recorded);
+  await readsSettled(recorded);
   await options.focus();
   await chooseByKeyboard(page, options, "Delete");
   const deleting = page.getByRole("dialog", { name: "Delete work item", exact: true });
@@ -267,7 +268,7 @@ test("H20 (page): alice accepts, declines and deletes from Web's intake page by 
   await release();
   await expect.poll(() => focusedName(page)).toBe("region Intake work items");
   await expectLanded(page.getByRole("region", { name: "Intake work items", exact: true }));
-  await expect(page).toHaveURL(selecting(dark));
+  await expectArrival(page, selecting(dark));
   await expect(modalDialog(page)).toHaveCount(0);
 
   // Dark's link copied, the clipboard refused: said not copied.

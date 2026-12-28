@@ -1,6 +1,5 @@
 import { changeProject } from "../../fixtures/api";
 import {
-  databaseNow,
   expectCountedInDatabase,
   freezeRanSince,
   frozenSnapshot,
@@ -9,6 +8,7 @@ import {
 } from "../../fixtures/assert/progress";
 import { createCycle, listCycles, readCycle } from "../../fixtures/cycles";
 import { createIssue, updateIssue } from "../../fixtures/issues";
+import { databaseNow } from "../../fixtures/jobs";
 import {
   burndown,
   byAssignee,

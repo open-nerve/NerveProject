@@ -16,11 +16,11 @@ import { expectIssueDeleted } from "../../fixtures/assert/issue";
 import { expectProjectDeleted } from "../../fixtures/assert/project-deletion";
 import { expectExpiredPreparations, expectRetainedBoundAssets } from "../../fixtures/assert/storage";
 import { expectWorkspaceDeleted } from "../../fixtures/assert/workspace";
-import { archiveWatermark, completedPeriodicJobs } from "../../fixtures/auto-archive";
 import { createCommentReaction, createIssueComment, createIssueReaction } from "../../fixtures/comments";
 import type { Database } from "../../fixtures/db";
 import { furnishAcceptedIntake, furnishIssueRows, furnishPlanningRows, furnishWorkspace } from "../../fixtures/furnish";
 import { createIssue, createIssueRelations, issueDeleted, issueRead } from "../../fixtures/issues";
+import { completedPeriodicJobs, databaseNow } from "../../fixtures/jobs";
 import { completedLinkCrawl, createIssueLink } from "../../fixtures/links";
 import { expectModuleLinkCrawled } from "../../fixtures/modules";
 import { filePixel, furnishIssueFiles, storedFile, waitForFileSafety } from "../../fixtures/storage";
@@ -343,7 +343,7 @@ test("I21 (API): a fresh purge after +61d physically removes old FK chains and P
       expect(await accountId(api, session.access_token)).toBe(account.id);
     })
   );
-  const watermark = await archiveWatermark(db); // after the final successful API write, never rounded through Date
+  const watermark = await databaseNow(db); // after the final successful API write, never rounded through Date
   // A purge leaves a row a constraint still protects (blocked) to its next run, as a tombstoned file whose object the
   // asset cleanup, running in the same tick, has not removed yet: the old rows are gone once a fresh run went through
   // every table (complete) and left none.

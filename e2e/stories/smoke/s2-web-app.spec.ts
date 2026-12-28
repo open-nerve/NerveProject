@@ -13,7 +13,7 @@ import {
   type Project,
 } from "../../fixtures/api";
 import { accountId, emailFor, register, type AuthTokens } from "../../fixtures/auth";
-import { signInPath } from "../../fixtures/auth-pages";
+import { expectArrival, signInPath } from "../../fixtures/auth-pages";
 import { expectQuietConsole, requestsElsewhere, watchPage, type PageWatch } from "../../fixtures/browser";
 import {
   APP,
@@ -119,7 +119,7 @@ test("S2: a user opens a deep link directly", async ({ page, request }) => {
   expect(document.headers()["content-type"]).toBe("text/html; charset=utf-8");
   expect(await document.body()).toEqual(await (await request.get("/")).body());
   // Signed out, the page behind the sign-in goes to the sign-in page, which comes back to it.
-  await expect(page).toHaveURL(signInPath(deepLink));
+  await expectArrival(page, signInPath(deepLink));
   expect(await failed()).toEqual([]);
   expect(elsewhere).toEqual([]);
   await expectQuietSignedOut(page, watch);
@@ -366,7 +366,7 @@ for (const account of ACCOUNTS) {
         if (account === "project non-member") await expect(join).toBeVisible();
         else await expect(join).toHaveCount(0);
       }
-      if (path === "/") await expect(page).toHaveURL(`/${slug}`);
+      if (path === "/") await expectArrival(page, `/${slug}`);
       if (path.includes("/profile/")) {
         if (account === "guest") {
           await expect(
@@ -508,7 +508,7 @@ test("S2: a newcomer opens /, which sends him to the onboarding: it asks for his
   const watch = await watchPage(page);
   const requests = followRequests(page, {});
   await page.goto("/");
-  await expect(page).toHaveURL("/onboarding");
+  await expectArrival(page, "/onboarding");
   await expect(page.getByText("Create your profile.")).toBeVisible();
   await expectExactly(page, watch, requests, APP);
 });

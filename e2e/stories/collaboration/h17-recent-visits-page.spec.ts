@@ -3,6 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import { createWorkspace, slugFor } from "../../fixtures/api";
 import { anotherTabSignsIn } from "../../fixtures/auth";
+import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage, type PageWatch } from "../../fixtures/browser";
 import { cyclesPath, failedLoads, recordApi } from "../../fixtures/cycle-pages";
 import { sentWithin, shownWithin } from "../../fixtures/dialogs";
@@ -35,7 +36,7 @@ import { recordVisit } from "../../fixtures/recent-visits";
 import { answerTo, holdAnswer, moveWithinApp } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 import { listedViews, pageMain, viewsPath } from "../../fixtures/view-pages";
-import { settled } from "../../fixtures/workspace-view-pages";
+import { readsSettled } from "../../fixtures/workspace-view-pages";
 import { switchWorkspace } from "../../fixtures/workspace-pages";
 
 // H17's page version, one's recent visits (M7 design 2, 3.9; M7/P7 spec 2.8–2.10, R11, R13, R14): the page records
@@ -102,58 +103,56 @@ test("H17 (page): alice's page records Spec's page, loaded, and not Web; Web ent
   await expect(titleIn(page)).toHaveValue("Spec");
   await expect.poll(sent).toBe(1);
   // Web entered: its visit, once, as she moves among its pages, selects Ask in its intake and peeks at Fix.
-  await moveWithinApp(page, issuesPath(slug, web.id));
-  await expect(issueRow(page, fix)).toBeVisible();
+  await moveWithinApp(page, issuesPath(slug, web.id), issueRow(page, fix));
   await expect.poll(sent).toBe(2);
-  await moveWithinApp(page, cyclesPath(slug, web.id));
-  await expect(rowMenu(page, "Sprint")).toBeVisible();
-  await moveWithinApp(page, modulesPath(slug, web.id));
-  await expect(rowMenu(page, "Core")).toBeVisible();
-  await moveWithinApp(page, viewsPath(slug, web.id));
-  await expect.poll(() => listedViews(page)).toEqual(["Triage"]);
-  await moveWithinApp(page, intakePath(slug, web.id));
+  await moveWithinApp(page, cyclesPath(slug, web.id), rowMenu(page, "Sprint"));
+  await moveWithinApp(page, modulesPath(slug, web.id), rowMenu(page, "Core"));
+  await moveWithinApp(page, viewsPath(slug, web.id), () => expect.poll(() => listedViews(page)).toEqual(["Triage"]));
+  await moveWithinApp(page, intakePath(slug, web.id), intakeRow(page, ask));
   await intakeRow(page, ask).click();
-  await expect(page).toHaveURL(selecting(ask));
+  await expectArrival(page, selecting(ask));
   await expectHeaderOf(page, ask);
-  await moveWithinApp(page, issuesPath(slug, web.id));
+  await moveWithinApp(page, issuesPath(slug, web.id), issueRow(page, fix));
   await issueRow(page, fix).getByText("Fix", { exact: true }).click();
   await expect(titleIn(page.locator("#full-screen-portal"))).toHaveValue("Fix");
   await closePeek(page).click();
   await expect(closePeek(page)).toHaveCount(0);
   expect(sent()).toBe(2);
   // Ask's address: in the intake, it goes to the intake's page selecting Ask, Web entered again; Ask not recorded.
-  await moveWithinApp(page, browsePath(slug, web, ask));
-  await expect(page).toHaveURL(selecting(ask));
-  await expectHeaderOf(page, ask);
+  await moveWithinApp(page, browsePath(slug, web, ask), () => expectHeaderOf(page, ask));
+  await expectArrival(page, selecting(ask));
   await expect.poll(sent).toBe(3);
   // Web's settings, its archived work items, outside its layout, and Old's page, archived: none.
   const settings = `/${slug}/settings/projects/${web.id}`;
-  expect((await answerTo(page, "GET", "/api/v0/timezones", () => moveWithinApp(page, settings))).status()).toBe(200);
+  const zones = await answerTo(page, "GET", "/api/v0/timezones", () =>
+    moveWithinApp(page, settings, () => expect(page.locator("#name")).toHaveValue(web.name))
+  );
+  expect(zones.status()).toBe(200);
   const archives = `/${slug}/projects/${web.id}/archives/issues`;
   const archived = await answerTo(page, "GET", `/api/v0/projects/${web.id}/issues`, () =>
-    moveWithinApp(page, archives)
+    moveWithinApp(page, archives, page.locator(`a[aria-current="page"][href="${archives}"]`))
   );
   expect(new URL(archived.url()).searchParams.get("archived")).toBe("true");
-  await moveWithinApp(page, issuesPath(slug, old.id));
-  await expect(page.getByText("This project is archived")).toBeVisible();
+  await moveWithinApp(page, issuesPath(slug, old.id), page.getByText("This project is archived"));
   expect(sent()).toBe(3);
 
   // Each body read as it leaves, every page's code loaded: Web and App entered, Back to Web, Forward to App, Fix's page.
   const bodies = await visitRoute(page);
-  await moveWithinApp(page, issuesPath(slug, web.id));
-  await expect(issueRow(page, fix)).toBeVisible();
-  await moveWithinApp(page, issuesPath(slug, app.id));
-  await expect(issueRow(page, ship)).toBeVisible();
+  await moveWithinApp(page, issuesPath(slug, web.id), issueRow(page, fix));
+  await moveWithinApp(page, issuesPath(slug, app.id), issueRow(page, ship));
   await page.goBack();
   await expect(issueRow(page, fix)).toBeVisible();
   await page.goForward();
   await expect(issueRow(page, ship)).toBeVisible();
-  const fixed = await answerTo(page, "POST", visitPath, () => moveWithinApp(page, browsePath(slug, web, fix)));
+  const fixed = await answerTo(page, "POST", visitPath, () =>
+    moveWithinApp(page, browsePath(slug, web, fix), () => expect(titleIn(page)).toHaveValue("Fix"))
+  );
   expect(fixed.status()).toBe(204);
-  await expect(titleIn(page)).toHaveValue("Fix");
   // Spec's page again, its lookup's answer held: what SWR kept of her first visit is not this visit's lookup's answer.
   const release = await holdAnswer(page, "GET", `/api/v0/workspaces/${slug}/issues/WEB-${spec.sequence_id}`);
-  const early = await sentWithin(page, "POST", visitPath, () => moveWithinApp(page, browsePath(slug, web, spec)));
+  const early = await sentWithin(page, "POST", visitPath, () =>
+    moveWithinApp(page, browsePath(slug, web, spec), () => expect(titleIn(page)).toHaveCount(0))
+  );
   expect(early, "Spec recorded before its lookup answered").toBe(false);
   expect((await answerTo(page, "POST", visitPath, release)).status()).toBe(204);
   await expect(titleIn(page)).toHaveValue("Spec");
@@ -185,26 +184,25 @@ test("H17 (page): alice's record of App, aborted on its way, is no failure of he
   // Her home, loaded: no recents; Web entered, and back home, read again, Web's row.
   await page.goto(`/${slug}`);
   await expect(recents(page).getByText(emptyRecents.All, { exact: true })).toBeVisible();
-  const entered = await answerTo(page, "POST", visitPath, () => moveWithinApp(page, issuesPath(slug, web.id)));
+  const entered = await answerTo(page, "POST", visitPath, () =>
+    moveWithinApp(page, issuesPath(slug, web.id), issueRow(page, fix))
+  );
   expect(entered.status()).toBe(204);
-  await expect(issueRow(page, fix)).toBeVisible();
-  await moveWithinApp(page, `/${slug}`);
-  await expect.poll(() => recentLinks(page)).toEqual([issuesPath(slug, web.id)]);
+  await moveWithinApp(page, `/${slug}`, () => expect.poll(() => recentLinks(page)).toEqual([issuesPath(slug, web.id)]));
 
   // From here (the home's and a project's code loaded): her next record aborted, the one after refused; her next two
   // reads of her recents failing. App entered: its record aborted, as by the network (M7/P7 spec 2.8; fix2).
   const bodies = await visitRoute(page, ["abort", 403]);
   await failRecentsReads(page, slug, 2);
   const aborted = page.waitForEvent("requestfailed", (request) => new URL(request.url()).pathname === visitPath);
-  await moveWithinApp(page, issuesPath(slug, app.id));
+  await moveWithinApp(page, issuesPath(slug, app.id), issueRow(page, ship));
   const error = (await aborted).failure()?.errorText ?? "";
   testInfo.annotations.push({ type: `the aborted record's error in ${browserName}`, description: error });
-  await expect(issueRow(page, ship)).toBeVisible();
   expect(await shownWithin(anyToast(page)), "a toast of the aborted record").toBe(false);
   expect(watch.apiFailures, "the aborted record is no failure of the page's").toEqual([]);
 
   // Home: All read again, refused: the rows held stay, no failure. Work items, never read, refused: why, and Retry.
-  const reread = await answerTo(page, "GET", recentsPath(slug), () => moveWithinApp(page, `/${slug}`));
+  const reread = await answerTo(page, "GET", recentsPath(slug), () => moveWithinApp(page, `/${slug}`, recents(page)));
   expect(reread.status()).toBe(500);
   expect(await shownWithin(recents(page).getByRole("alert")), "a failure shown over the rows held").toBe(false);
   expect(await recentLinks(page)).toEqual([issuesPath(slug, web.id)]);
@@ -216,9 +214,10 @@ test("H17 (page): alice's record of App, aborted on its way, is no failure of he
   await expect(recents(page).getByRole("alert")).toHaveCount(0);
 
   // Web entered again: nerve refuses the record (403), a failure of the page's, which says nothing of it.
-  const refused = await answerTo(page, "POST", visitPath, () => moveWithinApp(page, issuesPath(slug, web.id)));
+  const refused = await answerTo(page, "POST", visitPath, () =>
+    moveWithinApp(page, issuesPath(slug, web.id), issueRow(page, fix))
+  );
   expect(refused.status()).toBe(403);
-  await expect(issueRow(page, fix)).toBeVisible();
   expect(await shownWithin(anyToast(page)), "a toast of the refused record").toBe(false);
   // Another tab signs bob in, whose page this becomes: his entry into Web, recorded anew (R29), as his.
   const anew = await answerTo(page, "POST", visitPath, async () => {
@@ -288,7 +287,7 @@ test("H17 (page): bob's home lists his recents under an h3, the greeting its one
   await expect.poll(() => recentLinks(page)).toEqual([webLink, appLink]);
   expect((await chooseRecents(page, slug, "Projects", "All")).status()).toBe(200);
   await expect.poll(() => recentLinks(page)).toEqual([webLink, fixLink, appLink, noteLink]);
-  await settled(page, recorded);
+  await readsSettled(recorded);
   const read = `GET ${recentsPath(slug)}`;
   const reads = [read, read, `${read}?entity_type=issue`, `${read}?entity_type=project`];
   expect(recentsReads(recorded().requests, slug)).toEqual(reads);
@@ -300,7 +299,7 @@ test("H17 (page): bob's home lists his recents under an h3, the greeting its one
   // Fix's row: Web his, not archived: the home's peek, Web's labels read for it; the home stays, no visit.
   await recentLink(page, fixLink).getByText("Fix", { exact: true }).click();
   await expect(titleIn(page.locator("#full-screen-portal"))).toHaveValue("Fix");
-  await expect(page).toHaveURL(`/${slug}`);
+  await expectArrival(page, `/${slug}`);
   await expect.poll(() => recorded().requests).toContain(`GET /api/v0/projects/${web.id}/labels`);
   await closePeek(page).click();
   await expect(closePeek(page)).toHaveCount(0);
@@ -312,7 +311,7 @@ test("H17 (page): bob's home lists his recents under an h3, the greeting its one
     recentLink(page, noteLink).getByText("Note", { exact: true }).click()
   );
   expect(noted.status()).toBe(204);
-  await expect(page).toHaveURL(noteLink);
+  await expectArrival(page, noteLink);
   expect(await shownWithin(closePeek(page)), "a peek at Note").toBe(false);
   // Back home, Note leads; App's row follows its link, App entered; back home, App leads: one row each.
   await page.goBack();
@@ -321,7 +320,7 @@ test("H17 (page): bob's home lists his recents under an h3, the greeting its one
     recentLink(page, appLink).getByText("App", { exact: true }).click()
   );
   expect(entered.status()).toBe(204);
-  await expect(page).toHaveURL(appLink);
+  await expectArrival(page, appLink);
   await page.goBack();
   await expect.poll(() => recentLinks(page)).toEqual([appLink, noteLink, webLink, fixLink]);
   expect(await storedVisits(db, bob.id, w.acme.id)).toEqual([
@@ -336,7 +335,7 @@ test("H17 (page): bob's home lists his recents under an h3, the greeting its one
   expect(await clickPrevented(page, fixName, "modifier"), "Ctrl/⌘'s default kept from the browser").toBe(false);
   expect(await clickPrevented(page, fixName, "middle"), "the middle button's kept from the browser").toBe(false);
   expect(await shownWithin(closePeek(page)), "a peek at Fix").toBe(false);
-  await expect(page).toHaveURL(`/${slug}`);
+  await expectArrival(page, `/${slug}`);
   expect(visitsSent(watch)).toBe(2);
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
   await expectQuietConsole(page, watch);
@@ -359,19 +358,19 @@ test("H17 (page): gus, Acme's guest, has his Recents on its home; Beta, his own,
   const recorded = recordApi(page);
   await page.goto(`/${slug}`);
   await expect.poll(() => recentLinks(page)).toEqual([issuesPath(slug, web.id)]);
-  await settled(page, recorded);
+  await readsSettled(recorded);
   const switched = await switchWorkspace(page, beta.id);
   expect([switched.answer.status(), switched.body]).toEqual([200, { last_workspace_id: beta.id }]);
-  await expect(page).toHaveURL(`/${betaSlug}`);
+  await expectArrival(page, `/${betaSlug}`);
   await expect(recents(page).getByText(emptyRecents.All, { exact: true })).toBeVisible();
-  await settled(page, recorded);
+  await readsSettled(recorded);
   const read = `GET ${recentsPath(betaSlug)}`;
   expect(recentsReads(recorded().requests, betaSlug), "Beta's home read once (re-98 m5)").toEqual([read]);
   expect((await chooseRecents(page, betaSlug, "All", "Work items")).status()).toBe(200);
   await expect(recents(page).getByText(emptyRecents["Work items"], { exact: true })).toBeVisible();
   expect((await chooseRecents(page, betaSlug, "Work items", "Projects")).status()).toBe(200);
   await expect(recents(page).getByText(emptyRecents.Projects, { exact: true })).toBeVisible();
-  await settled(page, recorded);
+  await readsSettled(recorded);
   const reads = [read, `${read}?entity_type=issue`, `${read}?entity_type=project`];
   expect(recentsReads(recorded().requests, betaSlug)).toEqual(reads);
   expect(recentsReads(recorded().requests, slug)).toEqual([`GET ${recentsPath(slug)}`]);

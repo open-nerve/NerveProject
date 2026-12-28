@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 
 import { expectInstalled } from "../../fixtures/assert/deployment";
 import { password } from "../../fixtures/auth";
-import { submitSignIn } from "../../fixtures/auth-pages";
+import { expectArrival, submitSignIn } from "../../fixtures/auth-pages";
 import { watchPage } from "../../fixtures/browser";
 import { composeTest as test } from "../../fixtures/compose";
 import { saveProfileStep } from "../../fixtures/onboarding-pages";
@@ -26,7 +26,7 @@ test("K14 (page): following README, a person signs in to the example compose's n
   // The first account, as README's nerve users create made it: signed in, it starts the onboarding.
   await page.goto(baseURL);
   expect(await submitSignIn(page, installed.email, password)).toBe(200);
-  await expect(page).toHaveURL(`${baseURL}/onboarding`);
+  await expectArrival(page, `${baseURL}/onboarding`);
   await page.getByLabel("Name", { exact: true }).fill("Ada");
   expect(await saveProfileStep(page)).toBe(200);
 
@@ -39,7 +39,7 @@ test("K14 (page): following README, a person signs in to the example compose's n
     page.getByRole("button", { name: "Create workspace", exact: true }).click()
   );
   expect(created.status()).toBe(201);
-  await expect(page).toHaveURL(`${baseURL}/installed`);
+  await expectArrival(page, `${baseURL}/installed`);
   // The home's switcher names the workspace (the home's tour may open a dialog over it); the person moves on once the
   // page has finished loading.
   const switcher = page.getByRole("button", { name: "Open workspace switcher", exact: true, includeHidden: true });

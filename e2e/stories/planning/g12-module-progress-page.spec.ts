@@ -3,6 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 import { addProjectMembers, inviteAndAccept, projectMembershipOf, projectMemberWrites } from "../../fixtures/api";
 import { expectCountedInDatabase } from "../../fixtures/assert/progress";
 import { named, newAccount } from "../../fixtures/auth";
+import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { seenBy } from "../../fixtures/cycle-pages";
 import { burndownDots, onboard, pageSignIn, rowsOf, sidebarDetail } from "../../fixtures/cycle-progress-pages";
@@ -186,7 +187,7 @@ test("G12, G17 (page): Core, from two days ago to two days ahead, has six work i
   // Back on the list, still of cards: Loose's page has no burndown, no data yet, and its breakdowns all the same, by
   // assignee first, its own tab.
   await page.goBack();
-  await expect(page).toHaveURL(list);
+  await expectArrival(page, list);
   await expect(moduleRow(page, loose.id, "Loose")).toContainText("0/1 work item");
   await openModule(page, slug, web.id, loose.id, "Loose");
   await expect(sidebarDetail(page, "Work items")).toHaveText("0/1");

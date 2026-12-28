@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 
 import { expectRevoked, sessionOf } from "../../fixtures/assert/session";
-import { signInPath } from "../../fixtures/auth-pages";
+import { expectArrival, signInPath } from "../../fixtures/auth-pages";
 import { bearer, emailFor, recordOf, refresh, register } from "../../fixtures/auth";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { expect, test } from "../../fixtures/test";
@@ -37,7 +37,7 @@ test("A5 (page): when a copy of the page's refresh token was used, the page's ne
   // The page's next refresh, as it loads again, presents the retired token: nerve ends the session, and
   // the page goes to the sign-in page, which comes back here, in the default theme.
   await page.reload();
-  await expect(page).toHaveURL(signInPath("/onboarding"));
+  await expectArrival(page, signInPath("/onboarding"));
   await expect(page.getByRole("button", { name: "Go to workspace" })).toBeVisible();
   await expect(html).toHaveAttribute("data-theme", "light");
   expect(await recordOf(page)).toBeNull();

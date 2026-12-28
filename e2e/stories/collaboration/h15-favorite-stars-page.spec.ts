@@ -2,6 +2,7 @@
 import type { Locator, Page } from "@playwright/test";
 
 import { addProjectMembers, archiveProject, createProject } from "../../fixtures/api";
+import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { cycleRow, cyclePath, cyclesPath, dismissToasts, toast } from "../../fixtures/cycle-pages";
 import {
@@ -52,9 +53,9 @@ async function workspaceViews(page: Page, slug: string): Promise<void> {
     .getByRole("link", { name: "Views", exact: true })
     .and(page.locator(`a[href="${all}"]`))
     .click();
-  await expect(page).toHaveURL(all);
+  await expectArrival(page, all);
   await pageMain(page).getByRole("link", { name: "Views", exact: true }).click();
-  await expect(page).toHaveURL(workspaceViewsPath(slug));
+  await expectArrival(page, workspaceViewsPath(slug));
 }
 
 /** Presses Shift+F on page, the focus outside any field, and resolves with nerve's answer to the write it sends. */
@@ -150,7 +151,7 @@ test("H15 (page): bob stars Sprint's row on Web's cycles list, held, its kind an
     .locator(`a[href="${cyclePath(slug, w.web.id, w.sprint.id)}"]`)
     .getByText("Sprint")
     .click();
-  await expect(page).toHaveURL(cyclePath(slug, w.web.id, w.sprint.id));
+  await expectArrival(page, cyclePath(slug, w.web.id, w.sprint.id));
   expect(await paletteOffers(page, "Sprint", /^Remove from favorites/)).toEqual([
     expect.stringMatching(/^Remove from favorites/),
     expect.stringMatching(/^Copy URL/),
@@ -184,7 +185,7 @@ test("H15 (page): bob stars Sprint's row on Web's cycles list, held, its kind an
     .locator(`a[href="${modulePath(slug, w.web.id, w.core.id)}"]`)
     .getByText("Core")
     .click();
-  await expect(page).toHaveURL(modulePath(slug, w.web.id, w.core.id));
+  await expectArrival(page, modulePath(slug, w.web.id, w.core.id));
   expect(await paletteOffers(page, "Core", /^Add to favorites/)).toEqual([
     expect.stringMatching(/^Add to favorites/),
     expect.stringMatching(/^Copy URL/),
@@ -276,7 +277,7 @@ test("H15 (page): nia, Acme's member and Web's guest, has Sprint's and Core's st
     .locator(`a[href="${cyclePath(slug, w.web.id, w.sprint.id)}"]`)
     .getByText("Sprint")
     .click();
-  await expect(guest.page).toHaveURL(cyclePath(slug, w.web.id, w.sprint.id));
+  await expectArrival(guest.page, cyclePath(slug, w.web.id, w.sprint.id));
   expect(await paletteOffers(guest.page, "Sprint")).toEqual([expect.stringMatching(/^Copy URL/)]);
   await guest.page.keyboard.press("Escape");
   await expect(guest.page.getByRole("combobox")).toHaveCount(0);

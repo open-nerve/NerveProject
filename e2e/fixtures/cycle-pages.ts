@@ -12,6 +12,7 @@ import {
   type Project,
 } from "./api";
 import { accountId, emailFor, login, type AuthTokens } from "./auth";
+import { expectArrival } from "./auth-pages";
 import { expectQuietConsole, watchPage, type PageWatch } from "./browser";
 import { registerOnboarded } from "./settings-pages";
 import { anotherBrowser } from "./workspace-pages";
@@ -106,7 +107,7 @@ export async function openCyclesList(page: Page, slug: string, projectId: string
     .and(page.locator(`a[href="${list}"]`))
     .first()
     .click();
-  await expect(page).toHaveURL(list);
+  await expectArrival(page, list);
 }
 
 /** The part of a cycles list named name: the card of the cycle in progress, or a section of the others. */

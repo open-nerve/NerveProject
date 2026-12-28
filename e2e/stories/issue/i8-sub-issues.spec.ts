@@ -1,3 +1,4 @@
+import { expectArrival } from "../../fixtures/auth-pages";
 import { c12Evidence } from "../../fixtures/c12-evidence";
 import {
   addProjectMembers,
@@ -77,13 +78,13 @@ for (const layout of ["list", "spreadsheet"] as const) {
         await expect(count).toBeFocused();
         await page.keyboard.press("Enter");
       }
-      await expect(page).toHaveURL(address);
+      await expectArrival(page, address);
       await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toHaveValue(parent.name);
       await expect(page.locator(`[data-issue-id="${first.id}"]`)).toContainText(first.name);
       await expect(page.locator(`[data-issue-id="${second.id}"]`)).toContainText(second.name);
       await expect(page.getByRole("dialog")).toHaveCount(0);
       await page.goBack();
-      await expect(page).toHaveURL(seed.path);
+      await expectArrival(page, seed.path);
     }, Promise.resolve());
     await expectListPageQuiet(page, watch);
   });

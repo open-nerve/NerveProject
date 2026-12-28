@@ -10,14 +10,14 @@ import {
   slugFor,
 } from "../../fixtures/api";
 import { accountId, emailFor, password } from "../../fixtures/auth";
-import { signInPath, submitSignIn } from "../../fixtures/auth-pages";
+import { expectArrival, signInPath, submitSignIn } from "../../fixtures/auth-pages";
 import { watchPage } from "../../fixtures/browser";
 import { recordApi } from "../../fixtures/cycle-pages";
 import { createIssue } from "../../fixtures/issues";
 import { expectListPageQuiet, issueListProject, openIssueList } from "../../fixtures/issue-list-page";
 import { answerTo, moveWithinApp, registerOnboarded, sentHeld } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
-import { settled } from "../../fixtures/workspace-view-pages";
+import { readsSettled } from "../../fixtures/workspace-view-pages";
 
 test("I22 (page): a real creation is committed before another tab signs out and signs a different account in; the old reply cannot toast, navigate, project its hidden row or close the new account's form", async ({
   api,
@@ -79,8 +79,8 @@ test("I22 (page): a real creation is committed before another tab signs out and 
     await expect(form.getByRole("button", { name: "Saving", exact: true })).toBeDisabled();
     await second.getByRole("button", { name: "Open workspace switcher", exact: true }).click();
     // nerve refuses a read whose session has ended: both tabs' are answered first, but for the creation held.
-    await settled(page, recorded, 1);
-    await settled(second, secondRecorded);
+    await readsSettled(recorded, 1);
+    await readsSettled(secondRecorded);
     expect(
       (
         await answerTo(second, "POST", "/api/v0/auth/logout", () =>
@@ -88,26 +88,25 @@ test("I22 (page): a real creation is committed before another tab signs out and 
         )
       ).status()
     ).toBe(204);
-    await expect(page).toHaveURL(signInPath(seed.path));
-    await expect(second).toHaveURL(signInPath(seed.path));
+    await expectArrival(page, signInPath(seed.path));
+    await expectArrival(second, signInPath(seed.path));
     await expect(form).toHaveCount(0);
     expect(await submitSignIn(second, next.email, password)).toBe(200);
-    await expect(page).toHaveURL(seed.path);
+    await expectArrival(page, seed.path);
     await expect(page.locator(`[data-issue-id="${nextOwn.id}"]`)).toBeVisible();
     await expect(page.getByText(oldName, { exact: true })).toHaveCount(0);
     await page.getByRole("button", { name: "Open workspace switcher", exact: true }).click();
     await page.getByRole("menu").getByRole("menuitem", { name: /Beta/ }).click();
-    await expect(page).toHaveURL(`/${beta}`);
+    await expectArrival(page, `/${beta}`);
     const betaPath = `/${beta}/projects/${ops.id}/issues`;
-    await moveWithinApp(page, betaPath);
-    await expect(page.locator(`[data-issue-id="${nextItem.id}"]`)).toBeVisible();
+    await moveWithinApp(page, betaPath, page.locator(`[data-issue-id="${nextItem.id}"]`));
     await page.getByRole("button", { name: "Add work item", exact: true }).click();
     await form.getByRole("textbox", { name: "Title", exact: true }).fill("Keep next account's input");
     expect((await held.release()).status()).toBe(201);
     released = true;
     await expect(form.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("Keep next account's input");
     await c12Evidence(page, "B11", "late-creation-preserves-next-account-form");
-    await expect(page).toHaveURL(betaPath);
+    await expectArrival(page, betaPath);
     await expect(page.getByText("Work item created successfully", { exact: true })).toHaveCount(0);
     await expect(page.getByText(oldName, { exact: true })).toHaveCount(0);
     expect(watch.apiRequests.filter((request) => request === `POST ${path}`)).toHaveLength(1);
@@ -161,10 +160,9 @@ test("I22 (page): Back across workspace, project and issue ends creation, deleti
   ] as const;
   await cases.reduce(async (previousCase, entry) => {
     await previousCase;
-    // pushState changes the address before React commits the route. Establish each actual page, including
-    // Back/Forward destinations, so an action cannot open an old host that the pending navigation then retires.
+    // Each destination's own page, Back's and Forward's too, so that an action cannot open a host of the page left.
     const expectPreviousPage = async () => {
-      await expect(page).toHaveURL(entry.previous);
+      await expectArrival(page, entry.previous);
       if (entry.kind === "create" || entry.kind === "peek")
         await expect(page.locator(`[data-issue-id="${entry.previousItem.id}"]`)).toBeVisible();
       else
@@ -173,15 +171,13 @@ test("I22 (page): Back across workspace, project and issue ends creation, deleti
         );
     };
     const expectCurrentPage = async () => {
-      await expect(page).toHaveURL(entry.current);
+      await expectArrival(page, entry.current);
       if (entry.kind === "create" || entry.kind === "peek")
         await expect(page.locator(`[data-issue-id="${item.id}"]`)).toBeVisible();
       else await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toHaveValue(item.name);
     };
-    await moveWithinApp(page, entry.previous);
-    await expectPreviousPage();
-    await moveWithinApp(page, entry.current);
-    await expectCurrentPage();
+    await moveWithinApp(page, entry.previous, expectPreviousPage);
+    await moveWithinApp(page, entry.current, expectCurrentPage);
     if (entry.kind === "create") {
       await page.getByRole("button", { name: "Add work item", exact: true }).click();
       await page

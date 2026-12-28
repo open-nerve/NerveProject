@@ -1,6 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { changeProject, createLabel } from "../../fixtures/api";
 import { intakeRowOf } from "../../fixtures/assert/intake";
+import { addressIs, expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { createIssueComment } from "../../fixtures/comments";
 import { failedLoads, recordApi, seenBy, tabKey } from "../../fixtures/cycle-pages";
@@ -27,6 +28,7 @@ import { detailPath, expectNothingSelected, notificationsPath } from "../../fixt
 import { notificationsSent } from "../../fixtures/notifications";
 import { answerTo, expectPopupBesideButton, moveWithinApp } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
+import { readsSettled } from "../../fixtures/workspace-view-pages";
 
 // H10's page version, a work item of a project's intake embedded in the notifications page (M7 design 2, 3.5; P5b spec
 // 2.5, R16–R18, R26, R27, R30; re-95 I3, O5, O7): a notification of one not accepted (pending, snoozed, declined)
@@ -122,7 +124,7 @@ test("H10 (page): alice, Web's admin, opens the notifications of three pending w
   await expectHeaderOf(page, crash);
   await expect(shownStatus(page, "Declined")).toBeVisible();
   expect(await listedIds(page)).toEqual(ids);
-  await expect.poll(() => sent().pending).toBe(0);
+  await readsSettled(sent);
 
   // Slow search snoozed by the pointer, from the menu: still selected, its snooze's days to go, the focus on Accept.
   expect(await opened(page, cardButton(page, BOB_ASSIGNED_ALICE, slow), slow, { gets: 2, versions: true })).toBe(2);
@@ -139,7 +141,7 @@ test("H10 (page): alice, Web's admin, opens the notifications of three pending w
   await expectHeaderOf(page, slow);
   await expect(detail.getByText(/^\d+ days? to go$/).filter({ visible: true })).toBeVisible();
   expect(await listedIds(page)).toEqual(ids);
-  await expect.poll(() => sent().pending).toBe(0);
+  await readsSettled(sent);
 
   // On a narrow screen, Dark mode accepted from the narrow header's menu, no list toggle beside it, through the modal,
   // its state Web's default: still selected, Accepted, the list as it was, the focus on the embed's region.
@@ -162,7 +164,7 @@ test("H10 (page): alice, Web's admin, opens the notifications of three pending w
   await expect(shownStatus(page, "Accepted")).toBeVisible();
   await expect(page.getByRole("button", { name: "Close the peek view", exact: true })).toHaveCount(0);
   expect(await listedIds(page)).toEqual(ids);
-  await expect.poll(() => sent().pending).toBe(0);
+  await readsSettled(sent);
   expect(await Promise.all([crash, slow, dark].map(async (issue) => (await intakeRowOf(db, issue.id)).status))).toEqual(
     ["declined", "snoozed", "accepted"]
   );
@@ -321,8 +323,8 @@ test("H10 (page): alice leaves embedded work items: Close, by the keyboard, clea
   await page.getByRole("tab", { name: /^All/ }).click();
   expect(await opened(page, card(four), four, reads)).toBe(2);
   await intakeDetail(page).getByRole("link", { name: "Open work item", exact: true }).click();
-  await expect(page).toHaveURL(selecting(four));
-  await expect(page).toHaveURL(/[?&]currentTab=open(&|$)/);
+  await expectArrival(page, selecting(four));
+  await expectArrival(page, /[?&]currentTab=open(&|$)/);
   await expect(intakeRow(page, four)).toBeVisible();
   await expectHeaderOf(page, four);
 
@@ -380,27 +382,26 @@ test("H20 (page): alice opens the browse page of a pending work item of Web's in
   const crashRead = lookedUp(crash);
   await page.goto(detailPath(slug, "WEB", crash.sequence_id));
   expect((await crashRead).status()).toBe(200);
-  await expect(page).toHaveURL(selecting(crash));
-  await expect(page).toHaveURL(/[?&]currentTab=open(&|$)/);
+  await expectArrival(page, selecting(crash));
+  await expectArrival(page, /[?&]currentTab=open(&|$)/);
   await expectTabs(page, "Open, 1 work item", "open");
   await expectHeaderOf(page, crash);
-  await expect.poll(() => sent().pending).toBe(0);
+  await readsSettled(sent);
 
   // Buy now, declined, its browse address reached within the app: the closed tab selecting it.
   const spamRead = lookedUp(spam);
-  await moveWithinApp(page, detailPath(slug, "WEB", spam.sequence_id));
+  await moveWithinApp(page, detailPath(slug, "WEB", spam.sequence_id), () => expectHeaderOf(page, spam));
   expect((await spamRead).status()).toBe(200);
-  await expect(page).toHaveURL(selecting(spam));
-  await expect(page).toHaveURL(/[?&]currentTab=closed(&|$)/);
+  await expectArrival(page, selecting(spam));
+  await expectArrival(page, /[?&]currentTab=closed(&|$)/);
   await expectTabs(page, "Open", "closed");
-  await expectHeaderOf(page, spam);
   await expect(shownStatus(page, "Declined")).toBeVisible();
-  await expect.poll(() => sent().pending).toBe(0);
+  await readsSettled(sent);
 
   // Back: the pending one's intake page, which replaced its browse page; no browse page is left to go back to.
   await page.goBack();
-  await expect(page).toHaveURL(selecting(crash));
-  await expect(page).not.toHaveURL(/\/browse\//);
+  await expectArrival(page, selecting(crash));
+  await expect(page).not.toHaveURL(addressIs(/\/browse\//));
   await expectHeaderOf(page, crash);
 
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);

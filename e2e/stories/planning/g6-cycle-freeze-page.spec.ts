@@ -1,15 +1,10 @@
-import {
-  databaseNow,
-  expectCountedInDatabase,
-  freezeRanSince,
-  frozenSnapshot,
-  snapshotOf,
-} from "../../fixtures/assert/progress";
+import { expectCountedInDatabase, freezeRanSince, frozenSnapshot, snapshotOf } from "../../fixtures/assert/progress";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { cyclePath, cycleRow, cyclesPath, openCyclesList, sectionToggle } from "../../fixtures/cycle-pages";
 import { pageSignIn, rowsOf, sidebarDetail, transferEntry } from "../../fixtures/cycle-progress-pages";
 import { createCycle } from "../../fixtures/cycles";
 import { createIssue, updateIssue } from "../../fixtures/issues";
+import { databaseNow } from "../../fixtures/jobs";
 import {
   burndown,
   byAssignee,

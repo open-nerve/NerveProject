@@ -1,3 +1,4 @@
+import { expectArrival } from "../../fixtures/auth-pages";
 import { c12Evidence } from "../../fixtures/c12-evidence";
 import { bearer } from "../../fixtures/auth";
 import { focusOutline } from "../../fixtures/browser";
@@ -81,8 +82,9 @@ for (const kind of ["row", "column"] as const) {
       description_html: description,
     });
     const { watch } = await openIssueList(page, seed);
-    await moveWithinApp(page, `/${seed.slug}/drafts`);
-    await page.locator(`[data-issue-id="${draft.id}"] button[aria-haspopup="menu"]:visible`).last().click();
+    const drafted = page.locator(`[data-issue-id="${draft.id}"]`);
+    await moveWithinApp(page, `/${seed.slug}/drafts`, drafted);
+    await drafted.locator('button[aria-haspopup="menu"]:visible').last().click();
     await page.getByRole("menuitem", { name: "Make a copy", exact: true }).click();
     const form = page.getByRole("dialog", { name: "Create a draft", exact: true });
     const name = kind === "row" ? "Table row options" : "Table column options";
@@ -113,8 +115,8 @@ for (const kind of ["row", "column"] as const) {
     await expect(modalDialog(page)).toHaveCount(0);
     expect(await pageBehindHidden(page)).toBe(false);
     expect(watch.apiRequests.filter((request) => /^(POST|PATCH|DELETE) .*drafts/.test(request))).toEqual([]);
-    await moveWithinApp(page, seed.path);
     const row = page.locator(`[data-issue-id="${issue.id}"]`);
+    await moveWithinApp(page, seed.path, row);
     await row.click();
     const peek = page.locator("#full-screen-portal");
     await peek.locator('[contenteditable="true"]').getByText("Nested cell", { exact: true }).click();
@@ -211,9 +213,8 @@ for (const kind of ["row", "column"] as const) {
     ).toEqual([{ rows: kind === "row" ? 3 : 2, cells: 6 }]);
     expect(watch.apiRequests.filter((request) => request === `PATCH ${path}`)).toHaveLength(1);
     const detailPath = new URL(page.url()).pathname;
-    await moveWithinApp(page, seed.path);
-    await expect(page.locator(`[data-issue-id="${issue.id}"]`)).toBeVisible();
-    await moveWithinApp(page, detailPath);
+    await moveWithinApp(page, seed.path, page.locator(`[data-issue-id="${issue.id}"]`));
+    await moveWithinApp(page, detailPath, editor);
     // Handles belong to the currently selected table; select a cell in this newly mounted editor.
     await editor.getByText("Fourth", { exact: true }).click();
     await trigger.focus();
@@ -221,7 +222,7 @@ for (const kind of ["row", "column"] as const) {
     await expect(panel).toBeVisible();
     const beforeBack = watch.apiRequests.length;
     await page.goBack();
-    await expect(page).toHaveURL(seed.path);
+    await expectArrival(page, seed.path);
     await expect(panel).toHaveCount(0);
     // the visit's record aside: its moment is not these steps', and H17 (page) counts it (M7/P7 spec 2.13)
     expect(
@@ -252,8 +253,8 @@ test("C12 (cleanup): Chinese editor names identify the native table menus and co
     ).response.status
   ).toBe(200);
   const { watch } = await openIssueList(page, seed);
-  await moveWithinApp(page, `/${seed.slug}/browse/WEB-${issue.sequence_id}`);
   const editor = page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`);
+  await moveWithinApp(page, `/${seed.slug}/browse/WEB-${issue.sequence_id}`, editor);
   await expect(editor).toContainText("末尾单元格");
   const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
   await editor.getByText("末尾单元格", { exact: true }).click();

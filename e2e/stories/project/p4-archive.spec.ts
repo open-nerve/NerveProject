@@ -13,6 +13,7 @@ import {
 import { expectLabels, expectMember, expectProjectCreated, type LabelRow } from "../../fixtures/assert/project";
 import { expectProjectDeleted } from "../../fixtures/assert/project-deletion";
 import { accountId, bearer, emailFor, registeredPAT } from "../../fixtures/auth";
+import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import type { Database } from "../../fixtures/db";
 import {
@@ -273,7 +274,7 @@ test("P4 (page): the admin archives a project from its settings, the dialog held
   expect(await closedByEscape(page)).toBe(false);
   expect(new URL(page.url()).pathname).toBe(general);
   expect((await archive.release()).status()).toBe(200);
-  await expect(page).toHaveURL(`/${slug}/projects`);
+  await expectArrival(page, `/${slug}/projects`);
   await expect(page.getByText("Web has been archived successfully")).toBeVisible();
   const sidebar = page.getByRole("complementary", { name: "Main sidebar" });
   await expect(sidebar.getByText("Ops", { exact: true })).toBeVisible();
@@ -291,7 +292,7 @@ test("P4 (page): the admin archives a project from its settings, the dialog held
     theOtherAdmin.page.getByRole("dialog").getByRole("button", { name: "Restore" }).click()
   );
   expect(restored.status()).toBe(200);
-  await expect(theOtherAdmin.page).toHaveURL(`/${slug}/projects`);
+  await expectArrival(theOtherAdmin.page, `/${slug}/projects`);
   await expect(theOtherAdmin.page.getByText("You can find Web in your projects.")).toBeVisible();
   expect(await archiving(db, web.id)).toEqual({ archived: false, at_its_change: true, by: wesEmail });
   // Web's settings offer him archiving and deleting it, as they do its admins.

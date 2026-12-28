@@ -108,15 +108,6 @@ export async function frozenWrite(db: Database, id: string, written: string, fro
   return row;
 }
 
-/** The database's clock now, to the microsecond: a moment the runs of the periodic freeze are counted after. */
-export async function databaseNow(db: Database): Promise<string> {
-  const [row] = await db.query<{ now: string }>("SELECT clock_timestamp()::text AS now");
-  if (!row) {
-    throw new Error("the database answered no clock");
-  }
-  return row.now;
-}
-
 /** Waits, polling the database, until a run of the periodic freeze that started after since has completed. */
 export async function freezeRanSince(db: Database, since: string): Promise<void> {
   await expect

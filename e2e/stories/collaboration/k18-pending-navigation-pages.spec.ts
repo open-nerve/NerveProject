@@ -1,6 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Page } from "@playwright/test";
 
+import { addressIs } from "../../fixtures/auth-pages";
 import { expectQuietConsole, requestsElsewhere, watchPage, type PageWatch } from "../../fixtures/browser";
 import { recordApi, toast } from "../../fixtures/cycle-pages";
 import { modalDialog, shownWithin } from "../../fixtures/dialogs";
@@ -17,7 +18,7 @@ import { holdRouteModule } from "../../fixtures/route-modules";
 import { answerTo, holdAnswer } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 import { createWebhook } from "../../fixtures/webhook";
-import { settled } from "../../fixtures/workspace-view-pages";
+import { readsSettled } from "../../fixtures/workspace-view-pages";
 
 // K18, correctness and safety (M8 P5 spec §2.11's "pages", §2.14 item 4; the controller's ruling of 2026-12-10 on re-115
 // m4 ②): a late answer does not take the place of the user's navigation, on the real app (HydratedRouter, its routes'
@@ -99,7 +100,7 @@ test("K18 (page): alice's link pending, its route's module held: the intake's li
   await releaseList();
   await expect.poll(() => shownRows(page)).toEqual([a2, a1].map(rowName));
   issuesModule.release();
-  await expect.soft(page, "the intake part: she lands").toHaveURL(issues);
+  await expect.soft(page, "the intake part: she lands").toHaveURL(addressIs(issues));
   const landed = [...addresses];
   expect.soft(shownAddress(page), "the intake part: the address is Web's work items").toBe(issues);
   expect.soft((await historyLength(page)) - before, "the intake part: one entry more, hers").toBe(1);
@@ -118,11 +119,13 @@ test("K18 (page): alice's link pending, its route's module held: the intake's li
   expect.soft(left.includes("inboxIssueId="), "the intake she left: nothing selected").toBe(false);
   // Back on the intake, its first row selected; its detail's reads all sent and answered before the next load, which
   // would cancel those still out.
-  await expect.soft(page, "back on the intake: its first row selected").toHaveURL(new RegExp(`inboxIssueId=${a2.id}`));
+  await expect
+    .soft(page, "back on the intake: its first row selected")
+    .toHaveURL(addressIs(new RegExp(`inboxIssueId=${a2.id}`)));
   await expect
     .poll(() => readsOf(recorded().requests, a2.id), { message: "A2's detail read" })
     .toEqual(detailReads(a2.id));
-  await settled(page, recorded);
+  await readsSettled(recorded);
 
   // The webhook's page; the settings' Members pressed, its module held: pending. Deleted meanwhile, by its dialog.
   const membersModule = await holdRouteModule(page, ":workspaceSlug/settings/members");
@@ -147,7 +150,7 @@ test("K18 (page): alice's link pending, its route's module held: the intake's li
     .toBe(false);
   expect.soft(shownAddress(page), "the webhook part: the address meanwhile, the webhook's").toBe(detail);
   membersModule.release();
-  await expect.soft(page, "the webhook part: she lands").toHaveURL(members);
+  await expect.soft(page, "the webhook part: she lands").toHaveURL(addressIs(members));
   const landedMembers = addresses.slice(sinceDetail);
   expect.soft(shownAddress(page), "the webhook part: the address is Members").toBe(members);
   expect.soft((await historyLength(page)) - from, "the webhook part: one entry more, hers").toBe(1);

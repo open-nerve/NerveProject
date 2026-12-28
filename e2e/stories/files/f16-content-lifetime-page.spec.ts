@@ -458,8 +458,9 @@ test("F16 (page): a canonical 401 after another session changed the password end
   expect(await submitSignIn(page, other.email, password)).toBe(200);
   await expect(page.getByRole("button", { name: "Go to workspace", exact: true })).toHaveCount(0);
   if (!page.url().includes(`/browse/FILE-${issue.sequence_id}`))
-    await moveWithinApp(page, `/${workspace.slug}/browse/FILE-${issue.sequence_id}`);
-  await expect(c.title).toHaveValue(issue.name);
+    await moveWithinApp(page, `/${workspace.slug}/browse/FILE-${issue.sequence_id}`, () =>
+      expect(c.title).toHaveValue(issue.name)
+    );
   await expectNoOldInput(c);
   await page.waitForTimeout(2500);
   expect(bodies.saves).toHaveLength(1);
@@ -505,8 +506,9 @@ test("F16 (page): Back and Forward keep a left transfer's late end out of the wo
   const awayFiles = page.waitForResponse(
     (response) => new URL(response.url()).pathname === `/api/v0/issues/${next.id}/attachments`
   );
-  await moveWithinApp(page, `/${workspace.slug}/browse/FILE-${next.sequence_id}`);
-  await expect(away.title).toHaveValue(next.name);
+  await moveWithinApp(page, `/${workspace.slug}/browse/FILE-${next.sequence_id}`, () =>
+    expect(away.title).toHaveValue(next.name)
+  );
   await awayFiles;
   await page.goBack();
   await expect(detail.title).toHaveValue(issue.name);
@@ -578,8 +580,9 @@ test("F16 (page): a transfer left behind in one workspace ends there; in another
   const awayFiles = page.waitForResponse(
     (response) => new URL(response.url()).pathname === `/api/v0/issues/${away.id}/attachments`
   );
-  await moveWithinApp(page, `/${elsewhere.slug}/browse/ELSE-${away.sequence_id}`);
-  await expect(thereControls.title).toHaveValue(away.name);
+  await moveWithinApp(page, `/${elsewhere.slug}/browse/ELSE-${away.sequence_id}`, () =>
+    expect(thereControls.title).toHaveValue(away.name)
+  );
   await awayFiles;
   putReleased.resolve();
   await page.waitForTimeout(1500);
@@ -598,8 +601,9 @@ test("F16 (page): a transfer left behind in one workspace ends there; in another
   const hereFiles = page.waitForResponse(
     (response) => new URL(response.url()).pathname === `/api/v0/issues/${issue.id}/attachments`
   );
-  await moveWithinApp(page, `/${workspace.slug}/browse/FILE-${issue.sequence_id}`);
-  await expect(here.title).toHaveValue(issue.name);
+  await moveWithinApp(page, `/${workspace.slug}/browse/FILE-${issue.sequence_id}`, () =>
+    expect(here.title).toHaveValue(issue.name)
+  );
   await hereFiles;
   await expect(page.getByRole("button", { name: "Attachments 0", exact: true })).toBeVisible();
   expect(await told()).not.toContain("File uploaded.");

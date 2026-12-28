@@ -6,6 +6,7 @@ import { bearer } from "../../fixtures/auth";
 import { fileStory } from "../../fixtures/file-story";
 import { fileWorld } from "../../fixtures/file-world";
 import { createIssue, updateIssue } from "../../fixtures/issues";
+import { jobsAtRest } from "../../fixtures/jobs";
 import { duplicateFile, filePixel, readFile, storedFile } from "../../fixtures/storage";
 import { expect } from "../../fixtures/test";
 
@@ -93,6 +94,7 @@ fileStory(
           ? { purpose: "PROJECT_COVER", scope: { kind: "project", id: second.id } }
           : { purpose: "ISSUE_ATTACHMENT", scope: { kind: "issue", id: w.issue.id } },
       });
+    await jobsAtRest(db);
     const before = await db.query("SELECT to_jsonb(a) AS row FROM file_assets a ORDER BY id");
     const targetDenied = await request(source.id, true);
     expect(targetDenied.response.status).toBe(403);

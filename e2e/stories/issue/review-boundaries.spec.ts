@@ -22,7 +22,7 @@ import {
 import { createIssue } from "../../fixtures/issues";
 import { answerTo, holdAnswer, moveWithinApp, registerOnboarded } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
-import { settled } from "../../fixtures/workspace-view-pages";
+import { readsSettled } from "../../fixtures/workspace-view-pages";
 
 test.describe("New York date boundaries", () => {
   test.use({ timezoneId: "America/New_York" });
@@ -267,8 +267,8 @@ for (const language of ["en", "zh-CN"] as const) {
     // The ordinary sign-in helper's title lookup is translated; use the read-only text argument to select the value host.
     const watch =
       language === "en" ? await openIssueDetail(page, seed, issue) : (await openIssueList(page, seed)).watch;
-    if (language === "zh-CN") await moveWithinApp(page, `/${seed.slug}/browse/WEB-${issue.sequence_id}`);
     const reaction = page.getByRole("button", { name: "👍\uFE0F 6", exact: true });
+    if (language === "zh-CN") await moveWithinApp(page, `/${seed.slug}/browse/WEB-${issue.sequence_id}`, reaction);
     await expect(reaction).toHaveAttribute("aria-pressed", "true");
     const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
     await reaction.focus();
@@ -339,15 +339,14 @@ test("C12 (review): a full catalog revokes a private hot project's visibility be
   await trigger.click();
   await request.promise;
   // Whatever else is read of the project is answered while the reader is still in it: all but the one held.
-  await settled(page, recorded, 1);
+  await readsSettled(recorded, 1);
   expect(
     await projectMemberWrites(api, seed.project.id).remove(
       seed.member.token,
       await projectMembershipOf(api, seed.member.token, seed.project.id, member.id)
     )
   ).toEqual({ status: 204 });
-  await moveWithinApp(page, `/${seed.slug}/projects`);
-  await expect(page.getByRole("button", { name: "Add Project", exact: true })).toBeVisible();
+  await moveWithinApp(page, `/${seed.slug}/projects`, page.getByRole("button", { name: "Add Project", exact: true }));
   // Expire only the browser's SWR deduplication window; business data and server time stay real.
   await page.clock.fastForward(3_000);
   const catalogPath = `/api/v0/workspaces/${seed.slug}/projects`;
