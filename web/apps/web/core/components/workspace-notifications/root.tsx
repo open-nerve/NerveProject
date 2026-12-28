@@ -31,6 +31,7 @@ import { SessionChangedError } from "@/lib/auth/token-manager";
 import { useSession } from "@/lib/auth/use-session";
 import { problemMessageKey } from "@/lib/error-messages";
 import { inIntake } from "@/lib/intake/status";
+import { rereadOvertaken, useReread } from "@/lib/overtaken-read";
 import { OWN_READ, useOwnRead } from "@/lib/use-own-read";
 // local imports
 import { useNotificationLanding } from "./landing";
@@ -109,6 +110,7 @@ const NotificationPreview = observer(function NotificationPreview(props: Preview
   const { settled } = useOwnRead(read, !readable);
   // this preview's read settled and the caller has no role still: refused, or answered without one
   const unreadable = !readable && settled && (read.error !== undefined || read.data !== undefined);
+  useReread(rereadOvertaken(read, settled && !readable));
   // whether the preview has said why it cannot show the work item, which it says once
   const said = useRef(false);
 

@@ -8,10 +8,15 @@ import type { MemberUser, Workspace } from "@nerve/api-client";
 // hooks
 import { useMember } from "@/hooks/store/use-member";
 import { useWorkspaceMembersFetch } from "@/hooks/use-workspace-members-fetch";
+// lib
+import { rereadOvertaken, type Reread } from "@/lib/overtaken-read";
 
-/** What a profile page shows of its user: a wait for the members, that they failed to load, or whether he is one. */
+/**
+ * What a profile page shows of its user: a wait for the members, with their read again when another overtook the page's,
+ * which his card makes; that they failed to load; or whether he is one.
+ */
 type ProfileMember =
-  | { kind: "loading"; member: undefined }
+  | { kind: "loading"; member: undefined; reread?: Reread }
   | { kind: "load-failed"; member: undefined }
   | { kind: "not-a-member"; member: undefined }
   | { kind: "member"; member: MemberUser; joinedAt: string };
@@ -34,6 +39,6 @@ export const useProfileMember = (workspace: Workspace | null, userId: string): P
 
   if (membership) return { kind: "member", member: membership.member, joinedAt: membership.created_at };
   if (members.error) return { kind: "load-failed", member: undefined };
-  if (members.data === undefined) return { kind: "loading", member: undefined };
+  if (members.data === undefined) return { kind: "loading", member: undefined, reread: rereadOvertaken(members) };
   return { kind: "not-a-member", member: undefined };
 };

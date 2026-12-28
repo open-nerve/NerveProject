@@ -16,6 +16,7 @@ import { useProjectState } from "@/hooks/store/use-project-state";
 import { useWorkspace } from "@/hooks/store/use-workspace";
 // lib
 import { isDenied, problemCode } from "@/lib/api-error";
+import { rereadOvertaken, type Reread } from "@/lib/overtaken-read";
 import { planningOn } from "@/lib/planning-switch";
 import { useSessionSWR } from "@/lib/use-session-swr";
 
@@ -27,7 +28,7 @@ import { useSessionSWR } from "@/lib/use-session-swr";
  */
 export type ProjectAccess =
   | { kind: "unavailable"; retry: () => void }
-  | { kind: "loading"; reread?: () => Promise<unknown> }
+  | { kind: "loading"; reread?: Reread }
   | { kind: "not-found" }
   | { kind: "archived"; project: Project }
   | { kind: "not-member"; project: Project }
@@ -72,23 +73,17 @@ export function useProjectFetch(workspaceSlug: string | undefined, projectId: st
   return access;
 }
 
-/** Of the SWR answer to the read of the project, what the decision takes. */
-type Read = { data?: unknown; error?: unknown; isValidating: boolean; mutate: () => Promise<unknown> };
-
 /**
  * The decision, in this order: nerve's refusal of the read (the project not found, else nerve not reached, unless it
- * gave the project before and the store has it still, which decides as below); no answer yet, out or overtaken: a read
- * that another read of the project overtook settles with nothing (the store gives it none, Reconciled), which SWR keeps
- * as no error and no data, its read over (not validating, which loading implies), and the wrapper reads again, its read
- * then the newest; the project as the store now gives it (none once deleted or left, or of another workspace than the
+ * gave the project before and the store has it still, which decides as below); no answer yet, out or overtaken by
+ * another read of the project, whose read again the wrapper makes (rereadOvertaken); the project as the store now gives it (none once deleted or left, or of another workspace than the
  * address's), archived whatever his role, else member_role says whether he is a member.
  */
-function decide(read: Read, project: Project | undefined): ProjectAccess {
+function decide(read: ReturnType<typeof useProjectRead>, project: Project | undefined): ProjectAccess {
   if (problemCode(read.error) === "project.not_found") return { kind: "not-found" };
   const held = read.data !== undefined && project !== undefined;
   if (read.error && (!held || isDenied(read.error))) return { kind: "unavailable", retry: () => void read.mutate() };
-  if (read.data === undefined)
-    return read.isValidating ? { kind: "loading" } : { kind: "loading", reread: read.mutate };
+  if (read.data === undefined) return { kind: "loading", reread: rereadOvertaken(read) };
   if (project === undefined) return { kind: "not-found" };
   if (project.archived_at !== null) return { kind: "archived", project };
   return project.member_role === null ? { kind: "not-member", project } : { kind: "member", project };

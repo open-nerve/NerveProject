@@ -5,13 +5,15 @@
  */
 
 import type { ReactNode } from "react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 // components
 import { SessionUnavailable } from "@/components/account/session-unavailable";
 import { ProjectAccessRestriction } from "@/components/auth-screens/project/project-access-restriction";
 import { useJoinProject } from "@/components/project/use-join-project";
+// lib
+import { useReread } from "@/lib/overtaken-read";
 // local imports
 import { useProjectFetch } from "./use-project-fetch";
 
@@ -32,9 +34,7 @@ export const ProjectAuthWrapper = observer(function ProjectAuthWrapper(props: IP
   // the project side of what every page of a project fetches (M3 design 7.1), and what nerve's read of the project
   // decides it is to the caller (3.19)
   const access = useProjectFetch(workspaceSlug, projectId);
-  // its read of the project, overtaken by another, answered nothing: it reads again, and shows nothing meanwhile
-  const reread = access.kind === "loading" ? access.reread : undefined;
-  useEffect(() => void reread?.(), [reread]);
+  useReread(access.kind === "loading" ? access.reread : undefined);
 
   // One join at a time, the button disabled until nerve has answered and the page has followed (useJoinProject):
   // joined, the store has the caller a member, and the project's pages show.

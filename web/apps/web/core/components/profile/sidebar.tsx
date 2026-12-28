@@ -20,6 +20,8 @@ import { useAppTheme } from "@/hooks/store/use-app-theme";
 import { useCommandPalette } from "@/hooks/store/use-command-palette";
 import { useUser } from "@/hooks/store/user";
 import { useRouteWorkspace } from "@/hooks/use-route-workspace";
+// lib
+import { useReread } from "@/lib/overtaken-read";
 // local imports
 import { useProfileMember } from "./use-profile-member";
 
@@ -37,6 +39,7 @@ export const ProfileSidebar = observer(function ProfileSidebar() {
   collapsed.current = profileSidebarCollapsed;
   const { toggleProfileSettingsModal } = useCommandPalette();
   const profileMember = useProfileMember(workspace, userId ?? "");
+  useReread(profileMember.kind === "loading" ? profileMember.reread : undefined);
   const { t, language } = useTranslation();
 
   useOutsideClickDetector(ref, () => {
