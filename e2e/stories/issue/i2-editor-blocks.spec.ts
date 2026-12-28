@@ -746,3 +746,49 @@ test("C12 (review): in a new work item, a draft and the peek, what is chosen by 
   await expect(closePeekButton(peek)).toBeVisible();
   await expectListPageQuiet(page, watch);
 });
+
+test("C12 (review): what the mouse chooses for a row leaves the caret in its own cell, in the table, and the page where it is", async ({
+  api,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const issue = await createIssue(api, seed.member.token, seed.project.id, {
+    name: "A long table",
+    description_html: `<table><tbody>${Array.from({ length: 40 }, (_, row) => `<tr><td><p>a${row}</p></td><td><p>b${row}</p></td></tr>`).join("")}</tbody></table>`,
+  });
+  const watch = await openIssueDetail(page, seed, issue);
+  const editor = descriptionEditor(page, issue.id);
+  const cells = editor.locator("td");
+  const handle = editor.getByRole("button", { name: "Table row options", exact: true });
+  const menu = page.getByRole("dialog", { name: "Table row options", exact: true });
+
+  await cells.nth(1).getByText("b0", { exact: true }).click();
+  await expect(handle).toHaveCount(40);
+  await cells.nth(60).scrollIntoViewIfNeeded();
+  await cells.nth(60).hover();
+  await expect(cells.nth(1)).not.toBeInViewport();
+  const place = await cells.nth(60).boundingBox();
+  await handle.nth(30).click();
+  await menu.getByRole("button", { name: "Gray", exact: true }).click();
+  await expect(menu).toHaveCount(0);
+  await expect(editor).toBeFocused();
+  expect(await cells.nth(60).boundingBox()).toEqual(place);
+  await page.keyboard.type("+");
+  await expect(cells.nth(1)).toHaveText(/^(?=.*[+])[b0+]{3}$/);
+  await expect(cells.nth(60)).toHaveText("a30");
+  await expect(cells.nth(61)).toHaveText("b30");
+
+  await cells.nth(79).getByText("b39", { exact: true }).click();
+  await handle.last().click();
+  await menu.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(cells).toHaveCount(78);
+  await expect(editor).toBeFocused();
+  await page.keyboard.type("+");
+  await expect(cells.last()).toHaveText("+b38");
+  // Only the handle has been pressed: the row is selected, to be emptied.
+  await handle.last().click();
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(editor.locator("td.selectedCell")).toHaveCount(2);
+  await expectListPageQuiet(page, watch);
+});

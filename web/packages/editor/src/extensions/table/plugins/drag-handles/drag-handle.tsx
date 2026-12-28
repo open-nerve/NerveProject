@@ -32,7 +32,9 @@ import type { Axis } from "@/extensions/table/table/utilities/helpers";
 // local imports
 import { inWholeTable } from "../table-editing";
 import { getMove, moveSelected } from "./actions";
+import { endWithCaret } from "./caret";
 import { TableAxisOptions } from "./dropdown";
+import type { TableAction } from "./dropdown";
 import { getDragMarker, getDropMarker, hideMarker, showDragMarker, showDropMarker } from "./marker-utils";
 import { constructDragPreview, getDropLine, getEdges, getTableSize, selectByHandle, showCellContent } from "./utils";
 
@@ -74,6 +76,9 @@ export function TableDragHandle(props: TableDragHandleProps) {
     mousemove?: (e: MouseEvent) => void;
   }>({});
 
+  // whether the user was in the text when the menu opened
+  const hadCaretRef = useRef(false);
+
   // Cleanup window event listeners on unmount
   useEffect(() => {
     const listenersRef = activeListenersRef.current;
@@ -101,7 +106,10 @@ export function TableDragHandle(props: TableDragHandleProps) {
     open: isDropdownOpen,
     onOpenChange: (open) => {
       setIsDropdownOpen(open);
-      if (open) selectByHandle(editor, select, index);
+      if (!open) return;
+      const { dom } = editor.view;
+      hadCaretRef.current = dom.contains(dom.ownerDocument.activeElement);
+      selectByHandle(editor, select, index);
     },
     whileElementsMounted: autoUpdate,
   });
@@ -132,6 +140,13 @@ export function TableDragHandle(props: TableDragHandleProps) {
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [isDropdownOpen, context, refs.domReference]);
+
+  const handleChoose = (action: TableAction) => {
+    const handle = refs.domReference.current;
+    if (handle instanceof HTMLElement) endWithCaret(editor, handle, hadCaretRef.current);
+    action(editor);
+    context.onOpenChange(false);
+  };
 
   const handleMouseDown = useCallback(
     (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -256,7 +271,7 @@ export function TableDragHandle(props: TableDragHandleProps) {
                 zIndex: 100,
               }}
             >
-              <TableAxisOptions axis={axis} editor={editor} onClose={() => context.onOpenChange(false)} />
+              <TableAxisOptions axis={axis} onChoose={handleChoose} />
             </div>
           </FloatingFocusManager>
         </FloatingPortal>

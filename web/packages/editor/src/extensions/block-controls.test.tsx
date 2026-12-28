@@ -132,9 +132,12 @@ const task = (says: string, more = "") =>
   `<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>${says}</p>${more}</li></ul>`;
 const callout = (content: string) => `<div data-block-type="callout-component">${content}</div>`;
 const CODE = "<pre><code>code</code></pre>";
-const TABLE =
-  "<table><tbody><tr><td><p>a</p></td><td><p>b</p></td><td><p>c</p></td></tr>" +
-  "<tr><td><p>d</p></td><td><p>e</p></td><td><p>f</p></td></tr></tbody></table>";
+/** A table of the rows, with a letter in each cell. */
+const grid = (...rows: string[]) =>
+  `<table><tbody>${rows
+    .map((row) => `<tr>${[...row].map((cell) => `<td><p>${cell}</p></td>`).join("")}</tr>`)
+    .join("")}</tbody></table>`;
+const TABLE = grid("abc", "def");
 const PERSON = `<p><mention-component entity_name="user_mention" entity_identifier="${ADA.id}"></mention-component>person</p>`;
 const EVERY_KIND = [
   task("task"),
@@ -145,6 +148,17 @@ const EVERY_KIND = [
   "<image-component></image-component>",
   PERSON,
 ];
+
+/** Where the cells of the tables are. */
+const cellsOf = ({ state: { doc } }: Editor) => {
+  const at: number[] = [];
+  doc.descendants(({ type }, pos) => void (type.name === "tableCell" && at.push(pos)));
+  return at;
+};
+
+/** What can be chosen from the menu that is open. */
+const items = () => [...document.querySelectorAll('[role="dialog"] button')];
+const nameOf = (item: Element) => item.getAttribute("aria-label") ?? item.textContent!;
 
 describe("the Tab key", () => {
   /** What it stops at in the editor, apart from the text itself. */
@@ -411,11 +425,8 @@ describe("by the keyboard alone", () => {
   });
 
   // The caret is where it was, whatever has been done: what is typed next goes there, and takes nothing away.
-  describe("what is typed behind each item of a table's menu goes to where the caret was", () => {
-    const GRID =
-      "<table><tbody><tr><td><p>a</p></td><td><p>b</p></td><td><p>c</p></td></tr>" +
-      "<tr><td><p>d</p></td><td><p>e</p></td><td><p>f</p></td></tr>" +
-      "<tr><td><p>g</p></td><td><p>h</p></td><td><p>i</p></td></tr></tbody></table>";
+  describe("what is typed behind what a table's menu does", () => {
+    const GRID = grid("abc", "def", "ghi");
     /** The items that change the rows. The others only change how the cells look. */
     const ROWS: Record<string, Record<string, string[]>> = {
       "Table row options": {
@@ -425,8 +436,8 @@ describe("by the keyboard alone", () => {
         // the row that was there, not its copy
         Duplicate: ["a b c", "d e! f", "d e f", "g h i"],
         "Clear contents": ["a b c", "_ ! _", "g h i"],
-        // that place is gone: the next one
-        Delete: ["a b c", "!g h i"],
+        // that cell is gone: the one in its place
+        Delete: ["a b c", "g !h i"],
       },
       "Table column options": {
         "Header column": ["#a b c", "#d e! f", "#g h i"],
@@ -438,32 +449,195 @@ describe("by the keyboard alone", () => {
       },
     };
     const LOOKS = ["a b c", "d e! f", "g h i"];
+    const HANDLES = Object.keys(ROWS);
 
-    it.each(Object.keys(ROWS))("%s", async (handle) => {
-      const openMenu = async () => {
-        const { editor } = await goTo(GRID, "e", handle);
-        await press("Enter");
-        return editor;
-      };
-      await openMenu();
-      const names = [...document.querySelectorAll('[role="dialog"] button')]
-        .map((item) => item.getAttribute("aria-label") ?? item.textContent!)
-        // shows and hides the colors
-        .filter((name) => name !== "Color");
-      expect(names).toEqual(expect.arrayContaining(Object.keys(ROWS[handle]!)));
-      expect(names.length).toBeGreaterThan(12);
-      const typed: Record<string, string[]> = {};
-      for (const name of names) {
-        // oxlint-disable no-await-in-loop -- one after the other
-        await act(async () => root.render(null));
-        const editor = await openMenu();
-        await choose(name);
-        expect(focused(), name).toBe("the text");
-        await act(async () => typeText(editor, "!"));
-        typed[name] = tableRows(editor);
-        // oxlint-enable no-await-in-loop
+    /** A press of the mouse. It takes the focus to a button, unless that prevents it, and to nothing else here. */
+    const click = async (element: Element) => {
+      const init = { bubbles: true, cancelable: true };
+      await act(async () => {
+        if (element.dispatchEvent(new MouseEvent("mousedown", init))) (element as HTMLElement).focus();
+      });
+      await act(async () => {
+        element.dispatchEvent(new MouseEvent("mouseup", init));
+        (element as HTMLElement).click();
+      });
+      await act(async () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+    };
+    const handleOf = (name: string, index: number) => host.querySelectorAll(`[aria-label="${name}"]`)[index]!;
+    const clickOnItem = (name: string) => click(items().find((item) => nameOf(item) === name)!);
+    const clear = () => act(async () => root.render(null));
+    const typed = async (editor: Editor) => {
+      expect(focused()).toBe("the text");
+      await act(async () => typeText(editor, "!"));
+      return tableRows(editor);
+    };
+
+    const BY = {
+      "the keyboard": {
+        openMenu: async (handle: string) => {
+          const { editor } = await goTo(GRID, "e", handle);
+          await press("Enter");
+          return editor;
+        },
+        choose,
+      },
+      "the mouse": {
+        openMenu: async (handle: string) => {
+          const editor = await open(GRID);
+          await caretIn(editor, "e");
+          await click(handleOf(handle, 1));
+          return editor;
+        },
+        choose: clickOnItem,
+      },
+    };
+    it.each(HANDLES.flatMap((handle) => (["the keyboard", "the mouse"] as const).map((by) => ({ handle, by }))))(
+      "goes to where the caret was: each of the $handle, by $by",
+      async ({ handle, by }) => {
+        const { openMenu, choose: chooseItem } = BY[by];
+        await openMenu(handle);
+        // the one that shows and hides the colors changes nothing
+        const names = items()
+          .map(nameOf)
+          .filter((name) => name !== "Color");
+        expect(names).toEqual(expect.arrayContaining(Object.keys(ROWS[handle]!)));
+        expect(names.length).toBeGreaterThan(12);
+        const rows: Record<string, string[]> = {};
+        for (const name of names) {
+          // oxlint-disable no-await-in-loop -- one after the other
+          await clear();
+          const editor = await openMenu(handle);
+          await chooseItem(name);
+          rows[name] = await typed(editor);
+          // oxlint-enable no-await-in-loop
+        }
+        expect(rows).toEqual(Object.fromEntries(names.map((name) => [name, ROWS[handle]![name] ?? LOOKS])));
       }
-      expect(typed).toEqual(Object.fromEntries(names.map((name) => [name, ROWS[handle]![name] ?? LOOKS])));
+    );
+
+    it.each([
+      { handle: "Table row options", index: 2, caret: "h", rows: ["a b c", "d !e f"] },
+      { handle: "Table column options", index: 2, caret: "f", rows: ["a b", "d !e", "g h"] },
+    ])("stays in the table when the last one goes: $handle", async ({ handle, index, caret, rows }) => {
+      const content = `${GRID}<p>behind</p>`;
+      const byKeys = (await goTo(content, caret, handle)).editor;
+      await press("Enter");
+      await choose("Delete");
+      expect(await typed(byKeys)).toEqual(rows);
+      await clear();
+      const byMouse = await open(content);
+      await caretIn(byMouse, caret);
+      await click(handleOf(handle, index));
+      await clickOnItem("Delete");
+      expect(await typed(byMouse)).toEqual(rows);
+    });
+
+    it("goes to where the caret was in another row than the one of the menu", async () => {
+      const editor = await open(GRID);
+      await caretIn(editor, "b");
+      await click(handleOf("Table row options", 2));
+      await clickOnItem("Insert above");
+      expect(await typed(editor)).toEqual(["a b! c", "d e f", "_ _ _", "g h i"]);
+    });
+
+    it.each([
+      { handle: "Table row options", rows: ["a b c", "_ _ _", "!d e f", "g h i"], item: "Insert above" },
+      { handle: "Table column options", rows: ["a _ !b c", "d _ e f", "g _ h i"], item: "Insert left" },
+    ])("goes to the first cell of the $handle when there was no caret", async ({ handle, rows, item }) => {
+      const editor = await open(GRID);
+      expect(focused()).toBe("nothing");
+      await click(handleOf(handle, 1));
+      await clickOnItem(item);
+      expect(await typed(editor)).toEqual(rows);
+    });
+
+    it("empties the row that a handle has selected, as long as nothing is done", async () => {
+      const editor = await open(GRID);
+      await caretIn(editor, "e");
+      await click(handleOf("Table row options", 1));
+      await press("Escape", "Escape");
+      expect(await typed(editor)).toEqual(["a b c", "_ _ !", "g h i"]);
+    });
+
+    it.each(["the keyboard", "the mouse"] as const)(
+      "goes to where the caret was in a table that lacked a cell, by %s",
+      async (by) => {
+        const lacking = grid("ab", "de", "ghi");
+        const row = "Table row options";
+        const editor = by === "the mouse" ? await open(lacking) : (await goTo(lacking, "e", row)).editor;
+        if (by === "the mouse") {
+          await caretIn(editor, "e");
+          await click(handleOf(row, 1));
+        } else await press("Enter");
+        await BY[by].choose("Insert above");
+        expect(await typed(editor)).toEqual(["a b _", "_ _ _", "d e! _", "g h i"]);
+      }
+    );
+
+    it("goes to where the caret was when the keys have opened the menu and the mouse chooses from it", async () => {
+      const { editor } = await goTo(GRID, "e", "Table row options");
+      await press("Enter");
+      await clickOnItem("Gray");
+      expect(await typed(editor)).toEqual(LOOKS);
+    });
+
+    it("goes to the first cell when the caret was outside of the table that the user has selected cells of", async () => {
+      const editor = await open(`<p>x</p>${GRID}`);
+      await caretIn(editor, "x");
+      const [, , , d, e] = cellsOf(editor);
+      // as an undo does, which brings back what was selected
+      await act(async () => editor.commands.setCellSelection({ anchorCell: d!, headCell: e }));
+      await click(handleOf("Table row options", 1));
+      await clickOnItem("Gray");
+      expect(await typed(editor)).toEqual(["a b c", "!d e f", "g h i"]);
+    });
+
+    it.each(["the keyboard", "the mouse"] as const)(
+      "takes the place of an image that was selected, by %s",
+      async (by) => {
+        const editor = await open(`<table><tbody><tr><td><p>a</p></td><td>${IMAGE}<p>b</p></td></tr></tbody></table>`);
+        await select(editor, "imageComponent");
+        const { selection } = editor.state;
+        if (by === "the mouse") await click(handleOf("Table row options", 0));
+        else {
+          await press("Alt+F10");
+          while (focused() !== "Table row options")
+            // oxlint-disable-next-line no-await-in-loop -- one after the other
+            await press("Tab");
+          await press("Enter");
+        }
+        await BY[by].choose("Gray");
+        expect(focused()).toBe("the text");
+        expect(editor.state.selection.eq(selection)).toBe(true);
+      }
+    );
+
+    it("empties the cells that the user had selected himself before the keys went to the menu", async () => {
+      const editor = await open(GRID);
+      await caretIn(editor, "e");
+      const [, , , d, e] = cellsOf(editor);
+      await act(async () => editor.commands.setCellSelection({ anchorCell: d!, headCell: e }));
+      await press("Alt+F10", "Enter");
+      await choose("Gray");
+      expect(await typed(editor)).toEqual(["a b c", "_ ! f", "g h i"]);
+    });
+
+    it("goes into the text around a table that goes as a whole", async () => {
+      const { editor } = await goTo(`<p>x</p>${grid("ab")}<p>y</p>`, "b", "Table row options");
+      await press("Enter");
+      await choose("Delete");
+      expect(focused()).toBe("the text");
+      await act(async () => typeText(editor, "!"));
+      expect(bare(editor.getHTML())).toBe("<p>x</p><p>!y</p>");
+    });
+
+    // There the text has the focus before the change is made, which is for the row that the menu has selected.
+    it("goes to where the caret was on a tablet too", async () => {
+      vi.spyOn(navigator, "platform", "get").mockReturnValue("iPad");
+      const { editor } = await goTo(GRID, "e", "Table row options");
+      await press("Enter");
+      await choose("Insert below");
+      expect(await typed(editor)).toEqual(["a b c", "d e! f", "_ _ _", "g h i"]);
     });
   });
 
