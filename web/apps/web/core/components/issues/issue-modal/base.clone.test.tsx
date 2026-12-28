@@ -15,6 +15,7 @@ import { StoreContext } from "@/hooks/store/store-context";
 import type { IssueDescriptionEditor } from "./components/description-editor";
 import { CreateUpdateIssueModalBase } from "./base";
 import type { IssueModalMode } from "./mode";
+import type { IssueActions } from "@/hooks/use-issues-actions";
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 const withStore = (node: React.ReactNode) => <StoreContext.Provider value={tab.app}>{node}</StoreContext.Provider>;
 const boundary = vi.hoisted(() => ({ fetch: vi.fn(), create: vi.fn(), update: vi.fn() }));
@@ -46,7 +47,10 @@ vi.mock("@/hooks/store/workspace-draft", () => ({
 }));
 vi.mock("@/hooks/use-issue-layout-store", () => ({ useIssueStoreType: () => EIssuesStoreType.PROJECT }));
 vi.mock("@/hooks/use-issues-actions", () => ({
-  useIssuesActions: () => ({ createIssueAsGiven: boundary.create, updateIssue: boundary.update }),
+  useIssuesActions: (): Partial<IssueActions> => ({
+    createIssueAsGiven: boundary.create,
+    updateIssue: boundary.update,
+  }),
 }));
 vi.mock("@/components/issues/create-issue-toast-action-items", () => ({ CreateIssueToastActionItems: () => null }));
 vi.mock("./components/default-properties", () => ({ IssueDefaultProperties: () => null }));

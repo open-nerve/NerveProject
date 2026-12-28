@@ -59,6 +59,33 @@ function preparedAsset(id: string, input: NewAsset): PreparedAsset {
   };
 }
 
+/**
+ * nerve's side of a page's files (server/internal/modules/asset): each prepared, then uploaded, with the address to read
+ * it by, kept in assets as it then is. Which of them is bound to what is the business of the page's own server.
+ */
+export function assetService(assets: Map<string, Asset>, id: () => string) {
+  let grants = 0;
+  return {
+    prepare(call: Call) {
+      const prepared = preparedAsset(id(), call.body as NewAsset);
+      assets.set(prepared.asset.id, prepared.asset);
+      call.answer(json(201, prepared));
+    },
+    /** The file is there; gives it as nerve now has it. */
+    complete(call: Call, asset: Asset, bound: boolean) {
+      const row: Asset = { ...asset, state: "uploaded", is_bound: bound, width: 2, height: 2 };
+      assets.set(row.id, row);
+      call.answer(json(200, row));
+      return row;
+    },
+    /** Another address at each reading. */
+    content(call: Call, assetId: string) {
+      const expires_at = new Date(Date.now() + 60_000).toISOString();
+      call.answer(json(200, { url: `/static/${assetId}?grant=${++grants}`, expires_at }));
+    },
+  };
+}
+
 /** Real root, API service and PUT; only the two network edges wait for answers chosen by the test. */
 export async function assetTab() {
   const tab = await issueStoreTab();

@@ -9,10 +9,9 @@ import type {
   DraftUpdate,
   DuplicateAsset,
   IssueDetail,
-  NewAsset,
 } from "@nerve/api-client";
 import { StoreContext } from "@/hooks/store/store-context";
-import { contentAssetOf, contentAssetTab } from "@/store/asset/fake-assets";
+import { assetService, contentAssetOf, contentAssetTab } from "@/store/asset/fake-assets";
 import { pickerDOM, waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { issueDetailOf } from "@/store/issue/fake-issues";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
@@ -28,8 +27,8 @@ export async function draftFilesTab() {
   const tab = await pickerDOM(await contentAssetTab());
   const slug = tab.workspace.slug;
   let sequence = 0;
-  let grants = 0;
   const id = () => `22222222-2222-4222-8222-${String(++sequence).padStart(12, "0")}`;
+  const service = assetService(tab.assets, id);
   let drafts: Draft[] = [];
   const attachments = new Map<string, Attachment[]>();
   const issues: IssueDetail[] = [];
@@ -93,30 +92,7 @@ export async function draftFilesTab() {
       tab.assets.set(row.id, row);
       call.answer(json(201, row));
     },
-    prepare: (call: Call) => {
-      const row: Asset = {
-        ...(call.body as NewAsset),
-        id: id(),
-        state: "pending",
-        is_bound: false,
-        width: null,
-        height: null,
-        created_at: now(),
-        updated_at: now(),
-      };
-      tab.assets.set(row.id, row);
-      call.answer(
-        json(201, {
-          asset: row,
-          upload: {
-            method: "PUT",
-            url: `/static/${row.id}?upload=1`,
-            headers: [{ name: "Content-Type", value: row.content_type }],
-            expires_at: new Date(Date.now() + 60_000).toISOString(),
-          },
-        })
-      );
-    },
+    prepare: service.prepare,
   };
   const held: Call[] = [];
   tab.nerve.respond = (call) => {
@@ -143,22 +119,9 @@ export async function draftFilesTab() {
       const asset = tab.assets.get(key!);
       if (!asset) return call.answer(problem(404, "asset.not_found"));
       if (rest === "duplicate") return control.duplicate(call, asset);
-      if (rest === "content")
-        return call.answer(
-          json(200, {
-            url: `/static/${key}?grant=${++grants}`,
-            expires_at: new Date(Date.now() + 60_000).toISOString(),
-          })
-        );
+      if (rest === "content") return service.content(call, asset.id);
       if (rest === "complete") {
-        const row: Asset = {
-          ...asset,
-          state: "uploaded",
-          is_bound: asset.purpose.endsWith("ATTACHMENT"),
-          width: 2,
-          height: 2,
-        };
-        tab.assets.set(row.id, row);
+        const row = service.complete(call, asset, asset.purpose.endsWith("ATTACHMENT"));
         if (row.purpose === "DRAFT_ISSUE_ATTACHMENT")
           attachments.set(row.scope.id!, [
             ...(attachments.get(row.scope.id!) ?? []),
@@ -171,7 +134,7 @@ export async function draftFilesTab() {
               created_by_id: "u-actor",
             },
           ]);
-        return call.answer(json(200, row));
+        return;
       }
       if (call.method === "DELETE") {
         tab.assets.delete(asset.id);

@@ -12,7 +12,6 @@ import type {
   IssueCommentUpdate,
   IssueDetail,
   IssueUpdate,
-  NewAsset,
 } from "@nerve/api-client";
 import type { EditorImages } from "@nerve/editor";
 import { CommentCreate } from "@/components/comments/comment-create";
@@ -22,7 +21,7 @@ import { IssueDetailHost } from "./detail-host";
 import { DescriptionVersionsModal } from "@/components/core/description-versions/modal";
 import { useIssueImages } from "@/hooks/editor/use-issue-images";
 import { StoreContext } from "@/hooks/store/store-context";
-import { contentAssetTab } from "@/store/asset/fake-assets";
+import { assetService, contentAssetTab } from "@/store/asset/fake-assets";
 import { pickerDOM, waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { loadProjects } from "@/store/project/fake-projects";
@@ -82,8 +81,8 @@ export async function bodyImagesTab() {
     },
   };
   let sequence = 0;
-  let grants = 0;
   const id = () => `11111111-1111-4111-8111-${String(++sequence).padStart(12, "0")}`;
+  const service = assetService(tab.assets, id);
   tab.nerve.respond = (call) => {
     if (call.path === `/api/v0/issues/${issue.id}`) {
       if (call.method === "GET") control.core(call);
@@ -99,49 +98,13 @@ export async function bodyImagesTab() {
     ) {
       control.comment(call);
     } else if (call.path === "/api/v0/assets" && call.method === "POST") {
-      const row: Asset = {
-        ...(call.body as NewAsset),
-        id: id(),
-        state: "pending",
-        is_bound: false,
-        width: null,
-        height: null,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      };
-      tab.assets.set(row.id, row);
-      call.answer(
-        json(201, {
-          asset: row,
-          upload: {
-            method: "PUT",
-            url: `/static/${row.id}?upload=1`,
-            headers: [{ name: "Content-Type", value: row.content_type }],
-            expires_at: new Date(Date.now() + 60_000).toISOString(),
-          },
-        })
-      );
+      service.prepare(call);
     } else if (call.path.endsWith("/complete")) {
-      const currentID = call.path.split("/").at(-2)!;
-      const prepared = tab.assets.get(currentID)!;
-      const row = {
-        ...prepared,
-        state: "uploaded" as const,
-        // what is attached to a comment not sent yet is bound as nerve takes the comment
-        is_bound: prepared.purpose.endsWith("ATTACHMENT") && prepared.scope.kind !== "new_comment",
-        width: 2,
-        height: 2,
-      };
-      tab.assets.set(currentID, row);
-      call.answer(json(200, row));
+      const asset = tab.assets.get(call.path.split("/").at(-2)!)!;
+      // what is attached to a comment not sent yet is bound as nerve takes the comment
+      service.complete(call, asset, asset.purpose.endsWith("ATTACHMENT") && asset.scope.kind !== "new_comment");
     } else if (call.path.endsWith("/content")) {
-      const currentID = call.path.split("/").at(-2)!;
-      call.answer(
-        json(200, {
-          url: `/static/${currentID}?grant=${++grants}`,
-          expires_at: new Date(Date.now() + 60_000).toISOString(),
-        })
-      );
+      service.content(call, call.path.split("/").at(-2)!);
     } else if (call.path.startsWith("/api/v0/assets/") && call.method === "GET") {
       control.asset(call, tab.assets.get(call.path.split("/").at(-1)!));
     } else if (call.method === "GET") call.answer(json(200, { data: [], next_cursor: null }));

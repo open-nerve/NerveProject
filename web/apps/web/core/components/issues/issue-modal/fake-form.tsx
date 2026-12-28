@@ -18,6 +18,7 @@ import { CreateUpdateIssueModalBase } from "./base";
 import { IssueFormRoot, type IssueFormProps } from "./form";
 import { issueModalUse, type IssueModalMode } from "./mode";
 import type { IssueFormData, IssueFormValues } from "./types";
+import type { IssueActions } from "@/hooks/use-issues-actions";
 
 // The project selector stays real; its decorative logo's browser font polling does not belong to jsdom's form owner.
 vi.mock("@nerve/propel/emoji-icon-picker", () => ({ Logo: () => null }));
@@ -31,7 +32,10 @@ vi.mock("@/hooks/store/user", () => ({
 }));
 vi.mock("@/hooks/use-issue-layout-store", () => ({ useIssueStoreType: () => EIssuesStoreType.PROJECT }));
 vi.mock("@/hooks/use-issues-actions", () => ({
-  useIssuesActions: () => ({ createIssueAsGiven: create, updateIssue: formUI.updates ? update : undefined }),
+  useIssuesActions: (): Partial<Record<keyof IssueActions, unknown>> => ({
+    createIssueAsGiven: create,
+    updateIssue: formUI.updates ? update : undefined,
+  }),
 }));
 vi.mock("@/components/issues/create-issue-toast-action-items", () => ({ CreateIssueToastActionItems: () => null }));
 vi.mock("./components/parent-tag", () => ({ IssueParentTag: () => null }));

@@ -11,7 +11,6 @@ import { draftOf, issueDetailOf, requestedIssue } from "@/store/issue/fake-issue
 import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { toasts } from "@/lib/fake-toast";
 import { EIssuesStoreType } from "@nerve/types";
-import { StoreContext } from "@/hooks/store/store-context";
 import { CreateUpdateIssueModalBase } from "./base";
 import { DraftIssueBlock } from "../workspace-draft/draft-issue-block";
 import type { IssuesModalProps } from "./modal";
@@ -19,8 +18,6 @@ import type { IssueModalMode } from "./mode";
 import type { AlertModalCore } from "@nerve/ui";
 const ui = vi.hoisted(() => ({
   close: vi.fn(),
-  create: vi.fn(),
-  update: vi.fn(),
   projects: [] as string[],
 }));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws" }) }));
@@ -29,11 +26,7 @@ vi.mock("@/components/issues/issue-modal/use-issue-modal", () => ({
     allowedProjectIds: ui.projects,
   }),
 }));
-vi.mock("@/hooks/store/use-issues", () => ({ useIssues: () => ({ issues: tab.app.issue.workspaceDraftIssues }) }));
 vi.mock("@/hooks/use-issue-layout-store", () => ({ useIssueStoreType: () => EIssuesStoreType.DEFAULT }));
-vi.mock("@/hooks/use-issues-actions", () => ({
-  useIssuesActions: () => ({ createIssue: ui.create, updateIssue: ui.update }),
-}));
 vi.mock("@/components/issues/create-issue-toast-action-items", () => ({ CreateIssueToastActionItems: () => null }));
 vi.mock("./components/default-properties", () => ({ IssueDefaultProperties: () => null }));
 vi.mock("./components/parent-tag", () => ({ IssueParentTag: () => null }));
@@ -59,7 +52,6 @@ vi.mock("@/components/dropdowns/project/dropdown", () => ({
   ),
 }));
 vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/fake-editor"));
-vi.mock("@/hooks/store/use-app-theme", () => ({ useAppTheme: () => ({ sidebarCollapsed: false }) }));
 vi.mock("../workspace-draft/draft-issue-properties", () => ({ DraftIssueProperties: () => null }));
 vi.mock("../workspace-draft/quick-action", () => ({
   WorkspaceDraftIssueQuickActions: ({ MENU_ITEMS }: { MENU_ITEMS: { key: string; action: () => void }[] }) => (
@@ -127,11 +119,10 @@ afterEach(async () => {
   await takeDown();
   tab.app.dispose();
 });
-const withStore = (node: React.ReactNode) => <StoreContext.Provider value={tab.app}>{node}</StoreContext.Provider>;
 /** Opens the draft, or a new one for null. */
 const render = (draft: Draft | null = row, offersPublish = false) => {
   const mode: IssueModalMode = draft ? { kind: "draft-edit", draft, offersPublish } : { kind: "draft-create" };
-  return draw(withStore(<CreateUpdateIssueModalBase {...mode} isOpen onClose={ui.close} />));
+  return draw(<CreateUpdateIssueModalBase {...mode} isOpen onClose={ui.close} />, tab.app);
 };
 async function input(selector: string, text: string) {
   const node = host.querySelector<HTMLInputElement | HTMLTextAreaElement>(selector)!;
@@ -160,7 +151,7 @@ it("savesUnassignedDraftWithoutLosingUntouchedFields: empty name preserves the p
   expect(tab.nerve.calls).toHaveLength(1);
 });
 it.each(["submit", "close"])("copying a native draft preserves its unresolved payload via %s", async (action) => {
-  await draw(withStore(<DraftIssueBlock workspaceSlug="ws" issueId="d" />));
+  await draw(<DraftIssueBlock workspaceSlug="ws" issueId="d" />, tab.app);
   await click("make-a-copy");
   await input('input[name="name"]', "Copied draft");
   if (action === "submit") await submit();
@@ -303,7 +294,7 @@ it("publishSavesThenSendsNoBody and confirmedPublishRetriesOnlyReads: confirmed 
 });
 
 it("editsAndDeletesAnUnassignedDraft: the actual row opens an unassigned draft and deletes it with workspace membership", async () => {
-  await draw(withStore(<DraftIssueBlock workspaceSlug="ws" issueId="d" />));
+  await draw(<DraftIssueBlock workspaceSlug="ws" issueId="d" />, tab.app);
   expect(host.textContent).toContain(row.payload.name);
   await act(async () =>
     host.querySelector('[data-issue-id="d"]')!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))
@@ -327,7 +318,7 @@ it("editsAndDeletesAnUnassignedDraft: the actual row opens an unassigned draft a
   expect(host.querySelector('[data-issue-id="d"]')).toBeNull();
 });
 it.each([403, 422])("a refused draft deletion leaves the actual dialog and record present (%s)", async (status) => {
-  await draw(withStore(<DraftIssueBlock workspaceSlug="ws" issueId="d" />));
+  await draw(<DraftIssueBlock workspaceSlug="ws" issueId="d" />, tab.app);
   await click("delete");
   await click("confirm delete");
   await act(async () => until(() => tab.nerve.calls.length === 1, "refused delete"));

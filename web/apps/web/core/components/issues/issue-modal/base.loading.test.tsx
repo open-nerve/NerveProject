@@ -18,6 +18,7 @@ import { FakeNerve, answered, json, problem, type Call } from "@/lib/auth/fake-n
 import { issueOf } from "@/store/issue/fake-issues";
 import { workspaceOf, loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { projectOf, loadProjects, stateOf } from "@/store/project/fake-projects";
+import type { IssueActions } from "@/hooks/use-issues-actions";
 const { RootStore } = await import("@/store/root.store");
 let app: InstanceType<typeof RootStore>;
 let nerve: FakeNerve;
@@ -62,7 +63,7 @@ vi.mock("@/hooks/store/workspace-draft", () => ({
 }));
 vi.mock("@/hooks/use-issue-layout-store", () => ({ useIssueStoreType: () => EIssuesStoreType.PROJECT }));
 vi.mock("@/hooks/use-issues-actions", () => ({
-  useIssuesActions: () => ({ createIssueAsGiven: ui.create, updateIssue: ui.update }),
+  useIssuesActions: (): Partial<IssueActions> => ({ createIssueAsGiven: ui.create, updateIssue: ui.update }),
 }));
 vi.mock("@/components/issues/create-issue-toast-action-items", () => ({ CreateIssueToastActionItems: () => null }));
 vi.mock("./components/default-properties", () => ({ IssueDefaultProperties: () => null }));
