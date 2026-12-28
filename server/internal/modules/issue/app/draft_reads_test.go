@@ -59,8 +59,11 @@ func TestDraftReadVisibility(t *testing.T) {
 		limit := 1
 		u := app.NewListDrafts(app.ListDraftsDeps{ReadTx: fakeTx{log: w.log}, Locks: w.locks(), Workspaces: w.w, Projects: w.p, Drafts: w.s})
 		page, err := u.Execute(as(alice), "acme", &limit, nil)
-		if err != nil || len(page.Data) != 1 || page.Total != 7 || page.NextCursor == nil || w.s.list.Limit != 2 || w.s.list.ActorID != alice || w.s.list.WorkspaceID != acme || len(w.s.list.ProjectIDs) != 2 {
-			t.Fatalf("page=%+v read=%+v err=%v", page, w.s.list, err)
+		if err != nil || len(page.Data) != 1 || page.Total != 7 || page.NextCursor == nil {
+			t.Fatalf("page=%+v err=%v; want one row of 7 and a cursor", page, err)
+		}
+		if read := w.s.list; read.Limit != 2 || read.ActorID != alice || read.WorkspaceID != acme || len(read.ProjectIDs) != 2 {
+			t.Fatalf("read=%+v; want alice's of acme's two projects, one more than the page", read)
 		}
 		cursor, err := domain.ParseRowCursor(page.NextCursor)
 		if err != nil || cursor.ID != w.s.row.ID || !cursor.At.Equal(earlier) {
