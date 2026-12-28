@@ -10,7 +10,7 @@ import { Link } from "react-router";
 // icons
 import { ChevronDownOutline, LogOutOutline, PlusCircleOutline } from "@makeplane/propel/icons";
 // ui
-// oxlint-disable-next-line no-restricted-imports -- the workspaces' menu: entries with links beside them
+// oxlint-disable-next-line no-restricted-imports -- the workspaces' menu: entries with items side by side
 import { Menu, Transition } from "@headlessui/react";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
@@ -61,7 +61,7 @@ export const WorkspaceMenuRoot = observer(function WorkspaceMenuRoot() {
         as="div"
         className="relative flex h-full w-fit max-w-48 flex-grow justify-stretch truncate text-left whitespace-nowrap"
       >
-        {({ open, close }: { open: boolean; close: () => void }) => {
+        {({ open }: { open: boolean }) => {
           return (
             <>
               {/* as the keyboard focuses it (Headless UI's data-focus), the ring @nerve/ui's selects show on their button,
@@ -119,7 +119,6 @@ export const WorkspaceMenuRoot = observer(function WorkspaceMenuRoot() {
                               activeWorkspace={activeWorkspace}
                               handleItemClick={closeNarrowSidebar}
                               handleWorkspaceNavigation={handleWorkspaceNavigation}
-                              handleClose={close}
                             />
                           ))}
                         </div>
