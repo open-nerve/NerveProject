@@ -28,7 +28,8 @@ type Props = {
  * the one line that says so, which stands above what scrolls; as nerve refuses one, the list goes. A line along its top
  * says that the list it shows is read again, however far it is scrolled, its rows staying in use: it is never marked as
  * busy (aria-busy), which has a screen reader such as JAWS leave out all that it holds. What there is to see of a next
- * page, the layout draws itself.
+ * page, the layout draws itself. It is marked (data-issue-list) for what in it goes as it is pressed, whose focus it is
+ * given (NoMatchEmptyState).
  */
 export const IssueListFrame = observer(function IssueListFrame({ reads = [], children }: Props) {
   const { issues } = useIssuesStore();
@@ -38,7 +39,7 @@ export const IssueListFrame = observer(function IssueListFrame({ reads = [], chi
   return (
     <ReadGate reads={[...own, ...reads, ...Object.values(useShellReads())]} held={children}>
       {(layout) => (
-        <div className="relative h-full w-full overflow-auto bg-surface-1">
+        <div data-issue-list className="relative h-full w-full overflow-auto bg-surface-1">
           {reading && <ReadingLine />}
           {layout}
         </div>

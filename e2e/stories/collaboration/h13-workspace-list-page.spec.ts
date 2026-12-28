@@ -125,15 +125,16 @@ test("H13 (page): bob's All work items, opened anew, reads the app's start and t
     ]);
   }
 
-  // On Subscribed, High: nothing, and Clear all filters, which gives the three back.
+  // On Subscribed, High: nothing, and Clear all filters, which gives the three back, and the keyboard's place to them.
   await addCondition(page, "Priority");
   await answerTo(page, "GET", issues, () => page.getByRole("option", { name: "High", exact: true }).click());
   await page.keyboard.press("Escape");
   await expect(page.getByText("No matching results.", { exact: true })).toBeVisible();
   await answerTo(page, "GET", issues, () =>
-    page.getByRole("button", { name: "Clear all filters", exact: true }).click()
+    page.getByRole("button", { name: "Clear all filters", exact: true }).press("Enter")
   );
   await expect.poll(() => shownItems(page)).toEqual(["Crash", "Deploy", "Typo"]);
+  await expect(page.locator("[data-issue-list]")).toBeFocused();
 
   expect(watch.apiRequests.filter((request) => !request.startsWith("GET "))).toEqual(["POST /api/v0/auth/refresh"]);
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);

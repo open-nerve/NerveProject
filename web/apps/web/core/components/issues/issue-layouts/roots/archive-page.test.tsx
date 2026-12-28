@@ -90,6 +90,19 @@ it("restores local archive filters and renders properties read-only without a pr
   expect(tab.app.issue.archivedIssuesFilter.getIssueFilters("A", "ws")?.displayProperties?.state).toBe(false);
   expect(tab.nerve.calls.every((call) => call.method === "GET")).toBe(true);
 });
+it("clears its filters from its empty state, and hands the focus to the list", async () => {
+  await tab.app.issue.archivedIssuesFilter.updateFilterExpression("ws", "A", { and: [{ priority__in: "none" }] });
+  await mount();
+  await act(async () => until(() => lists().length === 1, "archive list"));
+  await act(async () => lists()[0]!.answer(json(200, issuePageOf([]))));
+  await click("project_issues.empty_state.issues_empty_filter.secondary_button.text");
+  expect(document.activeElement).toBe(document.querySelector("[data-issue-list]"));
+  await act(async () => until(() => lists().length === 2, "the list again"));
+  expect(lists()[1]!.query.priority).toBeUndefined();
+  await act(async () => lists()[1]!.answer(json(200, issuePageOf([archived]))));
+  expect(document.querySelector('[data-issue-id="old"]')).not.toBeNull();
+  expect(document.activeElement).toBe(document.querySelector("[data-issue-list]"));
+});
 it("says of an empty archive what comes into it, and offers no new work item", async () => {
   await mount();
   await act(async () => until(() => lists().length === 1, "archive list"));
