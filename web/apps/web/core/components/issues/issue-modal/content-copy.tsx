@@ -13,6 +13,9 @@ import { useRefusalToast } from "@/hooks/use-refusal-toast";
 import { contentImageIDs, withContentImages, withoutContentImages } from "@/hooks/editor/verify-images";
 import type { RootStore } from "@/store/root.store";
 
+/** nerve's refusals to copy an image whose file is not there, or is not the person's to read. */
+const FILE_GONE = new Set<string | undefined>(["asset.not_found", "asset.object_missing"]);
+
 /** The outcome of the previous attempt is unconfirmed; nothing is sent until the user has checked. */
 export class CopyUnconfirmedError extends Error {
   constructor() {
@@ -37,9 +40,7 @@ export class ContentCopy {
   private base: DraftBase | undefined = undefined;
   constructor(
     private readonly root: RootStore,
-    private readonly slug: string,
-    /** Whether what it copies is of a draft that is gone, whose images' files may be gone with it: it does without them. */
-    private readonly isOfGone = false
+    private readonly slug: string
   ) {
     makeObservable(this, {
       target: observable.ref,
@@ -86,7 +87,7 @@ export class ContentCopy {
     this.reset();
     return { made, lost };
   }
-  /** Copies the images that are not copied yet, and returns those whose files are gone with their draft. */
+  /** Copies the images that are not copied yet, and returns those that no retry would copy. */
   private async copyImages(target: Draft, html: string): Promise<string[]> {
     const lost: string[] = [];
     const view = this.root.asset.openContent({
@@ -104,7 +105,7 @@ export class ContentCopy {
           const copy = await this.root.asset.duplicateImage(view, source, view.signal);
           this.copies.set(source, copy.id);
         } catch (error) {
-          if (!this.isOfGone || problemCode(error) !== "asset.not_found") throw error;
+          if (!FILE_GONE.has(problemCode(error))) throw error;
           lost.push(source);
         }
       }
