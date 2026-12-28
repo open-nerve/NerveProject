@@ -12,12 +12,9 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
-
 	argon2adapter "github.com/open-nerve/NerveProject/server/internal/modules/identity/adapter/argon2"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/adapter/authn"
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/identity/adapter/http"
-	postgresadapter "github.com/open-nerve/NerveProject/server/internal/modules/identity/adapter/postgres"
 	riveradapter "github.com/open-nerve/NerveProject/server/internal/modules/identity/adapter/river"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/adapter/signing"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/app"
@@ -35,8 +32,9 @@ type SignupInvitation = app.SignupInvitation
 type Deps struct {
 	ImageBindings app.ImageBindings
 	Images        app.ImageReader
-	Pool          *pgxpool.Pool
-	Tx            shared.TxManager
+	// Ports are Provide's.
+	Ports Provided
+	Tx    shared.TxManager
 	// ReadTx supplies GetMe's read-only snapshot transactions, each its own.
 	ReadTx shared.TxManager
 	Clock  app.Clock
@@ -89,7 +87,7 @@ func New(d Deps) (*Module, error) {
 		return nil, fmt.Errorf("hash the dummy password: %w", err)
 	}
 	rules := domain.NewPasswordRules()
-	store := postgresadapter.New(d.Pool)
+	store := d.Ports.store
 	lock := credentialLock(store)
 	tokens := signing.NewAccessTokens(d.Keys.signing)
 	issuance := app.Issuance{

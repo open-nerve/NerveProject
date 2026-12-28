@@ -131,7 +131,7 @@ func TestPurgePlanningTables(t *testing.T) {
 		t.Run(table, func(t *testing.T) {
 			_, pool := newStore(t)
 			w := newWorld(t, pool)
-			purgetest.Table{Name: table, Pool: pool, Tx: postgres.NewTxManager(pool, time.Second), Purger: planning.Provide(pool, nil).Purger, Now: now,
+			purgetest.Table{Name: table, Pool: pool, Tx: postgres.NewTxManager(pool, time.Second), Purger: planning.Provide(pool).Purger, Now: now,
 				Insert: func(n int, deleted *time.Time) { planningRow(t, pool, w, table, w.web, purgetest.ID(n), deleted) }}.Check(t)
 		})
 	}
@@ -143,7 +143,7 @@ func TestPurgePlanningTables(t *testing.T) {
 func TestModulePurgeChildrenFirst(t *testing.T) {
 	_, pool := newStore(t)
 	w := newWorld(t, pool)
-	purger := planning.Provide(pool, nil).Purger
+	purger := planning.Provide(pool).Purger
 	cutoff, old := now.Add(-60*24*time.Hour), now.Add(-61*24*time.Hour)
 	module := uuid.NewV7()
 	exec(t, pool, `INSERT INTO modules (id, workspace_id, project_id, name, deleted_at) VALUES ($1, $2, $3, 'Gone', $4)`, module, w.workspace, w.web, old)

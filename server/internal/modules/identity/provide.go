@@ -74,6 +74,7 @@ type Provided struct {
 	PublicProfiles  PublicProfiles
 	CredentialLock  CredentialLock
 	CredentialCheck CredentialCheck
+	store           *postgresadapter.Store
 }
 
 // Provide builds identity's adapters for the other modules.
@@ -84,6 +85,7 @@ func Provide(pool *pgxpool.Pool) Provided {
 		Purger:          store.Purger(),
 		Accounts:        store, PublicProfiles: store,
 		CredentialLock: callerLock{lock: credentialLock(store)}, CredentialCheck: credentialCheck(store),
+		store: store,
 	}
 }
 

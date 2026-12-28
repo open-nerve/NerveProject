@@ -24,7 +24,7 @@ func TestIssuePurgeAllTables(t *testing.T) {
 			p := newProject(t, pool, newWorkspace(t, pool, "purge"), "PURGE")
 			parent := uuid.NewV7()
 			newIssue(t, pool, p, parent, 1, by)
-			purgetest.Table{Name: st.table, Pool: pool, Tx: postgres.NewTxManager(pool, time.Second), Purger: issue.Provide(pool, nil).Purger, Now: now,
+			purgetest.Table{Name: st.table, Pool: pool, Tx: postgres.NewTxManager(pool, time.Second), Purger: issue.Provide(pool).Purger, Now: now,
 				Insert: func(n int, deleted *time.Time) {
 					st.insert(t, pool, p, parent, purgetest.ID(n), by, n)
 					if deleted != nil {
@@ -46,7 +46,7 @@ func TestIssuePurgeAllTables(t *testing.T) {
 		}{{30, &old}, {10, &old}, {20, &cutoff}, {40, &recent}, {50, nil}} {
 			workspaceDraft(t, pool, purgetest.ID(row.n), workspace, by, row.at)
 		}
-		if count, err := purgetest.All(ctx, issue.Provide(pool, nil).Purger, cutoff, 1); err != nil || count != 2 {
+		if count, err := purgetest.All(ctx, issue.Provide(pool).Purger, cutoff, 1); err != nil || count != 2 {
 			t.Fatalf("workspace-only drafts=%d,%v; want 2", count, err)
 		}
 		var ids []uuid.UUID
@@ -103,7 +103,7 @@ func testIssuePurgeGraph(t *testing.T) {
 	// (aCycleRow, anIntakeRow), whose old cycle and intake rows count
 	// directly only when cycle_issues and intake_issues go before issues.
 	const wantDirect = 21
-	if count, err := purgetest.All(ctx, issue.Provide(pool, nil).Purger, cutoff, 1); err != nil || count != wantDirect {
+	if count, err := purgetest.All(ctx, issue.Provide(pool).Purger, cutoff, 1); err != nil || count != wantDirect {
 		t.Fatalf("graph direct count=%d,%v; want %d", count, err, wantDirect)
 	}
 	var remaining []uuid.UUID

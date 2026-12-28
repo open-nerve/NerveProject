@@ -19,15 +19,16 @@ import (
 // in its order, children before the parents they hang from.
 func (c composition) purgeModules() []purgeModule {
 	files := asset.NewPurger(c.asset, c.imageReferrers(), c.tx.patient)
+	kept := protectedAssetReferences()
 	return []purgeModule{
 		{"asset", forAssetPurge(files)},
 		{"notification", c.notification.Purger},
 		{"navigation", c.navigation.Purger},
 		{"webhook", c.webhook.Purger},
-		{"issue", c.issue.Purger},
+		{"issue", c.issue.Purger.Keeping(kept)},
 		{"planning", c.planning.Purger},
-		{"project", c.project.Purger},
-		{"workspace", c.workspace.Purger},
+		{"project", c.project.Purger.Keeping(kept)},
+		{"workspace", c.workspace.Purger.Keeping(kept)},
 		{"identity", c.identity.Purger},
 	}
 }

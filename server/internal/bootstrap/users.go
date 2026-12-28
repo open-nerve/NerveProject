@@ -35,13 +35,13 @@ func Users(ctx context.Context, cfg config.Config, logOut, out io.Writer, cmd Us
 	defer pool.Close()
 	businessClock := newClock(cfg)
 	admin := identity.NewAdmin(identity.AdminDeps{
-		Pool:     pool,
+		Ports:    identity.Provide(pool),
 		Tx:       newCommandTx(pool, cfg.Database),
 		Clock:    businessClock,
 		Logger:   logger,
 		Password: passwordHashing(cfg.Auth.Password),
 		Memberships: workspace.NewDeactivator(workspace.DeactivatorDeps{
-			Pool: pool, Clock: businessClock, Projects: project.NewCascade(project.CascadeDeps{Pool: pool}),
+			Ports: workspace.Provide(pool), Clock: businessClock, Projects: project.NewCascade(project.Provide(pool)),
 		}),
 	})
 	line, err := cmd(ctx, admin)

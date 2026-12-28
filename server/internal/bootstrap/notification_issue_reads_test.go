@@ -30,7 +30,7 @@ func TestIssueTellsTheNotificationModuleAboutAWorkItem(t *testing.T) {
 	w.send(t, "alice", http.MethodPatch, "/api/v0/issues/"+id.String(), fmt.Sprintf(`{"assignee_ids":[%q]}`, bob), http.StatusOK)
 	w.send(t, "walt", http.MethodPost, subscriptionOf(id, "unsubscribe"), "", http.StatusNoContent)
 	comment := w.newComment(t, "bob", id)
-	reads := issue.Provide(w.pool, nil).NotificationIssues
+	reads := issue.Provide(w.pool).NotificationIssues
 	for _, q := range []struct {
 		creator       *uuid.UUID
 		account       uuid.UUID

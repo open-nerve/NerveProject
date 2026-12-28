@@ -111,11 +111,11 @@ func TestAssetProtectedParentsProgressAndConverge(t *testing.T) {
 				var p purger
 				switch target {
 				case "states", "projects":
-					p = project.Provide(pool, refs).Purger
+					p = project.Provide(pool).Purger.Keeping(refs)
 				case "workspaces":
-					p = workspace.Provide(pool, refs).Purger
+					p = workspace.Provide(pool).Purger.Keeping(refs)
 				default:
-					p = issue.Provide(pool, refs).Purger
+					p = issue.Provide(pool).Purger.Keeping(refs)
 				}
 				scan, deleted, blocked := drainAssetParentTable(t, p, target, cutoff, batch)
 				if scan != 3 || deleted != 1 || blocked != 2 {

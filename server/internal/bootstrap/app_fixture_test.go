@@ -412,7 +412,7 @@ func newObservedIssueWorldWith(t *testing.T, configure func(*config.Config)) iss
 // Run the real trim worker with the raw JobTx, while exposing only its own PID.
 func observedTrim(t *testing.T, pool *pgxpool.Pool, release func()) (*requestProbe, func()) {
 	t.Helper()
-	ports := project.Provide(pool, nil)
+	ports := project.Provide(pool)
 	probe := &requestProbe{TxManager: newTransactions(pool, testDatabaseConfig).jobs}
 	uc := issueapp.NewTrimVersions(issueapp.TrimVersionsDeps{Projects: newIssueProjects(ports), Gate: newIssueProjects(ports), Rows: issuepostgres.New(pool), Tx: probe})
 	collect := requestBackground(t, func() error { return riveradapter.NewTrimVersionsWorker(uc).Work(context.Background(), nil) }, release)

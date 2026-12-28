@@ -58,19 +58,11 @@ type Cascade interface {
 	EndMemberships(ctx context.Context, workspaceIDs []uuid.UUID, userID, by uuid.UUID, now time.Time) error
 }
 
-// CascadeDeps are what a composition that wants the cascade alone gives
-// it (M3 design 6.3, 6.6).
-type CascadeDeps struct {
-	Pool *pgxpool.Pool
-}
-
-// NewCascade builds the module's Cascade alone, on the pool: for the
-// command line, whose `nerve users deactivate` ends memberships through it
-// and builds no HTTP side (M3 design 6.3, 6.6). New builds its own through
-// it.
-func NewCascade(d CascadeDeps) Cascade {
-	store := postgresadapter.New(d.Pool)
-	return app.NewCascade(store, store, store, store)
+// NewCascade is the module's Cascade over p: the workspace module's, and the
+// command line's, whose `nerve users deactivate` ends memberships through it
+// (M3 design 6.3, 6.6).
+func NewCascade(p Provided) Cascade {
+	return app.NewCascade(p.store, p.store, p.store, p.store)
 }
 
 // ProjectAccess reads a project for the access module's decision (M3
@@ -126,11 +118,11 @@ type Provided struct {
 	// Projects, Members, Catalogs, Directory and IssueNumbers are what the
 	// other modules' reads and writes under a project ask of it, by role
 	// (module_projects.go).
-	Projects                Projects
-	Members                 Members
-	Catalogs                Catalogs
-	Directory               Directory
-	IssueNumbers            IssueNumbers
+	Projects     Projects
+	Members      Members
+	Catalogs     Catalogs
+	Directory    Directory
+	IssueNumbers IssueNumbers
 	ImageReferences         purge.Referrer
 	AssetParents            AssetParents
 	Purger                  *purge.Purger
@@ -141,16 +133,17 @@ type Provided struct {
 	ProjectMembershipCounts ProjectMembershipCounts
 	NavigationTargets       NavigationTargets
 	NotificationStates      NotificationStates
+	store                   *postgresadapter.Store
 }
 
 // Provide builds project's adapters for the other modules.
-func Provide(pool *pgxpool.Pool, protected []purge.Reference) Provided {
+func Provide(pool *pgxpool.Pool) Provided {
 	store := postgresadapter.New(pool)
 	return Provided{
 		Projects: store, Members: store, Catalogs: store, Directory: store, IssueNumbers: store,
-		ImageReferences: store.ImageReferences(), AssetParents: store, Purger: store.Purger(protected), ArchivePolicies: store,
+		ImageReferences: store.ImageReferences(), AssetParents: store, Purger: store.Purger(), ArchivePolicies: store,
 		ProjectAccess: store, ProjectAccessMany: store, MemberProjectAccess: store, ProjectMembershipCounts: store,
-		NavigationTargets: store, NotificationStates: store,
+		NavigationTargets: store, NotificationStates: store, store: store,
 	}
 }
 
@@ -166,8 +159,9 @@ type Deps struct {
 	ImageBindings app.ImageBindings
 	Images        app.ImageReader
 	Events        shared.EventPublisher
-	Pool          *pgxpool.Pool
-	Tx            shared.TxManager
+	// Ports are Provide's.
+	Ports Provided
+	Tx    shared.TxManager
 	// ReadTx supplies the read-only snapshot transactions, each its own, of
 	// the reads that sign images.
 	ReadTx     shared.TxManager
@@ -187,19 +181,17 @@ type Deps struct {
 // Module is the wired project module.
 type Module struct {
 	assets          *app.AssetAccess
-	cascade         Cascade
 	uc              httpadapter.UseCases
 	webhookRenderer httpadapter.WebhookRenderer
 }
 
 // New wires the module's use cases and its HTTP side from d; nothing is
-// registered or injected after it (M3 design 6.6). bootstrap builds it
-// before workspace, which takes its Cascade.
+// registered or injected after it (M3 design 6.6).
 func New(d Deps) *Module {
-	store := postgresadapter.New(d.Pool)
+	store := d.Ports.store
 	locks := app.NewLocks(store, d.Workspaces, d.Members, d.Authorizer)
 	webhookRenderer := httpadapter.NewWebhookRenderer(app.NewWebhookRender(app.WebhookRenderDeps{Rows: store, Projects: store, Auth: d.Authorizer}))
-	return &Module{assets: app.NewAssetAccess(store, d.Authorizer), cascade: NewCascade(CascadeDeps{Pool: d.Pool}), webhookRenderer: webhookRenderer, uc: httpadapter.UseCases{
+	return &Module{assets: app.NewAssetAccess(store, d.Authorizer), webhookRenderer: webhookRenderer, uc: httpadapter.UseCases{
 		CreateProject: app.NewCreateProject(app.CreateProjectDeps{
 			Workspaces: d.Workspaces, Members: d.Members, Projects: store, Auth: d.Authorizer, Tx: d.Tx, Clock: d.Clock, Caller: d.Caller, Bindings: d.ImageBindings, Images: d.Images, Events: d.Events,
 		}),
@@ -236,11 +228,6 @@ func New(d Deps) *Module {
 // Register mounts the module's API on router behind api's middlewares.
 func (m *Module) Register(router *httpserver.Router, api *httpserver.API) {
 	httpadapter.Register(router, api, m.uc)
-}
-
-// Cascade is the module's implementation of workspace's ProjectCascade.
-func (m *Module) Cascade() Cascade {
-	return m.cascade
 }
 
 // WebhookRenderer renders a project for a webhook's delivery as reader

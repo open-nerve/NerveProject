@@ -190,7 +190,7 @@ func TestIssueLinkWriteRollback(t *testing.T) {
 				t.Fatal(err)
 			}
 			store := issuepg.New(w.pool)
-			projects := newIssueProjects(project.Provide(w.pool, nil))
+			projects := newIssueProjects(project.Provide(w.pool))
 			locks := issueapp.NewLocks(projects, store, authorizerOn(w.pool), newWriteGate(testIssueConfig.WriteGate), postgres.NewTxManager(w.pool, 2*time.Second))
 			ctx := shared.WithActor(pgtest.Soon(t), shared.Actor{UserID: w.ids["alice"]})
 			writePort := map[string]string{"createIssueLink": "InsertLink", "updateIssueLink": "UpdateLink", "deleteIssueLink": "DeleteLink"}[operation]

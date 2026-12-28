@@ -161,7 +161,7 @@ func TestWorkspaceIssueList(t *testing.T) {
 func workspaceListSnapshot(t *testing.T, w workspaceListWorld, want []uuid.UUID) {
 	t.Helper()
 	one := poolOfOne(t, w.pool.Config().ConnString())
-	projects, workspaces := project.Provide(one, nil), workspace.Provide(one, nil)
+	projects, workspaces := project.Provide(one), workspace.Provide(one)
 	auth := authorizerOn(one)
 	dirs := newIssueProjects(projects)
 	listing := listingOn(one)

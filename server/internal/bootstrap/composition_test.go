@@ -10,7 +10,6 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/open-nerve/NerveProject/server/internal/modules/asset"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
@@ -72,7 +71,7 @@ func composed(t *testing.T, cfg config.Config) (composition, modules) {
 func TestTheAppDoesNotStartWithoutAWorkerForWhatItEnqueues(t *testing.T) {
 	t.Parallel()
 	c, m := composed(t, testConfig(t, pgtest.NewDatabase(t), false))
-	all := m.served(asset.TransferLimiters{})
+	all := m.served()
 	var refusals []string
 	for n := range all {
 		without := slices.Clone(all)

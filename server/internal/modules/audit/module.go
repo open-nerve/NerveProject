@@ -46,7 +46,8 @@ const FlushInterval = time.Second
 type Provided struct {
 	// Logs expire the call log: bootstrap's cleanup.expire_logs (M8 P3a
 	// spec §2.8, R8).
-	Logs ExpiringLogs
+	Logs  ExpiringLogs
+	store *postgresadapter.Store
 }
 
 // ExpiringLogs deletes the call log's rows past their retention (M8 design
@@ -59,12 +60,14 @@ type ExpiringLogs interface {
 
 // Provide builds, over pool, the call log's expiry.
 func Provide(pool *pgxpool.Pool) Provided {
-	return Provided{Logs: postgresadapter.New(pool)}
+	store := postgresadapter.New(pool)
+	return Provided{Logs: store, store: store}
 }
 
 // Deps are what the module needs (M8 P3a spec §2.7).
 type Deps struct {
-	Pool *pgxpool.Pool
+	// Ports are Provide's.
+	Ports Provided
 	// Clock is the business clock, the moment a call is stamped with (M8
 	// P3a spec R5, R13).
 	Clock app.Clock
@@ -84,7 +87,7 @@ type Module struct {
 // into it, stamped with a new UUIDv7 and the business clock's moment; and
 // the read of the caller's own calls.
 func New(d Deps) *Module {
-	store := postgresadapter.New(d.Pool)
+	store := d.Ports.store
 	writer := app.NewWriter(store, d.Logger, time.Now)
 	return &Module{writer: writer, recorder: httpadapter.NewRecorder(app.NewRecordCall(writer, d.Clock, uuid.NewV7)),
 		list: app.NewListCalls(store)}

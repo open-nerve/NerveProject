@@ -50,7 +50,7 @@ func (r *retentionRows) TrimDescriptionVersions(ctx context.Context, id uuid.UUI
 	return r.DescriptionVersionTrimmer.TrimDescriptionVersions(ctx, id)
 }
 func retentionJob(w issueWorld, tx shared.TxManager, rows issueapp.DescriptionVersionTrimmer) *issueapp.TrimVersions {
-	p := newIssueProjects(project.Provide(w.pool, nil))
+	p := newIssueProjects(project.Provide(w.pool))
 	return issueapp.NewTrimVersions(issueapp.TrimVersionsDeps{Projects: p, Gate: p, Rows: rows, Tx: tx})
 }
 func retentionTx(w issueWorld) *requestProbe {

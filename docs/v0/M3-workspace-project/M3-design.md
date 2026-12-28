@@ -1069,7 +1069,7 @@ modules/project/
 ```
 - 一个用例一个文件（总体设计 6.1），每个预计 40–120 行；`domain` 的文件都在 400 行以内。按调用者过滤的列表（项目、工作区的状态）在适配器里写专门的查询（总体设计 6.3"明确不做的事"），它们与规则表一致由 9.3 的测试守住（3.4）。
 - `cascade.go` 的方法只用 `project` 自己的仓储，时间和操作者由调用方传入，事务取自调用方的 `ctx`；`New` 建出它，由 `Cascade()` 交出。
-- `NewCascade` 只建这一个实现，给只要连带、不建 HTTP 一侧的命令行组合（6.6）。它随第一个调用连带的命令加入，按现在的规划是 P6 的 `nerve users deactivate`：没有使用者的构造不先写。在那之前 `project` 只有 `New` 和它的 `Cascade()`（P4a、P4b、P5a、P5b 都不建 `NewCascade`）；有了 `NewCascade` 之后，`New` 用它建出同一个实现。
+- `NewCascade` 只建这一个实现，给只要连带、不建 HTTP 一侧的命令行组合（6.6）。它随第一个调用连带的命令加入，按现在的规划是 P6 的 `nerve users deactivate`：没有使用者的构造不先写。在那之前 `project` 只有 `New` 和它的 `Cascade()`（P4a、P4b、P5a、P5b 都不建 `NewCascade`）；有了 `NewCascade` 之后，`New` 用它建出同一个实现。（2026-12-28 起它收 `Provide` 的结果，workspace 与命令行都从它取，`Module.Cascade()` 去掉。）
 
 ### 6.4 `access` 模块的结构
 ```

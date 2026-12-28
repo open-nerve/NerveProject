@@ -100,17 +100,18 @@ type Provided struct {
 	WorkspaceLocks           WorkspaceLocks
 	WorkspaceMembers         WorkspaceMembers
 	WorkspaceMemberDirectory WorkspaceMemberDirectory
+	store                    *postgresadapter.Store
 }
 
 // Provide builds workspace's adapters for the other modules.
-func Provide(pool *pgxpool.Pool, protected []purge.Reference) Provided {
+func Provide(pool *pgxpool.Pool) Provided {
 	directory := postgresadapter.NewDirectory(pool)
 	store := postgresadapter.New(pool)
 	return Provided{
 		ImageReferences: store.ImageReferences(),
-		Purger:          store.Purger(protected),
+		Purger:          store.Purger(),
 		AssetParents:    store, WorkspaceRoles: store, WorkspaceRolesMany: store, WorkspaceDirectory: directory,
-		WorkspaceLocks: directory, WorkspaceMembers: directory, WorkspaceMemberDirectory: directory,
+		WorkspaceLocks: directory, WorkspaceMembers: directory, WorkspaceMemberDirectory: directory, store: store,
 	}
 }
 
@@ -133,8 +134,9 @@ type Deps struct {
 	Images        app.ImageReader
 	ImageBindings app.ImageBindings
 	Events        shared.EventPublisher
-	Pool          *pgxpool.Pool
-	Tx            shared.TxManager
+	// Ports are Provide's.
+	Ports Provided
+	Tx    shared.TxManager
 	// ReadTx supplies the read-only snapshot transactions, each its own, of
 	// the reads that sign images.
 	ReadTx     shared.TxManager
@@ -178,8 +180,8 @@ type SignupInvitations interface {
 // New wires the module's use cases and its HTTP side from d; nothing is
 // registered or injected after it (M3 design 6.6).
 func New(d Deps) *Module {
-	store := postgresadapter.New(d.Pool)
-	deactivator := NewDeactivator(DeactivatorDeps{Pool: d.Pool, Clock: d.Clock, Projects: d.Projects})
+	store := d.Ports.store
+	deactivator := NewDeactivator(DeactivatorDeps{Ports: d.Ports, Clock: d.Clock, Projects: d.Projects})
 	return &Module{assets: app.NewAssetAccess(d.Authorizer), signup: app.NewSignupInvitations(store, d.InvitationMAC), deactivator: deactivator, uc: httpadapter.UseCases{
 		ListWorkspaces: app.NewListWorkspaces(app.ListWorkspacesDeps{Workspaces: store, Caller: d.CallerCheck, Images: d.Images, ReadTx: d.ReadTx, Clock: d.Clock}),
 		CreateWorkspace: app.NewCreateWorkspace(app.CreateWorkspaceDeps{

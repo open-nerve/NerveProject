@@ -12,7 +12,6 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/open-nerve/NerveProject/server/internal/modules/asset"
 	"github.com/open-nerve/NerveProject/server/internal/modules/audit"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook"
@@ -162,10 +161,7 @@ func (a *app) build(keys *identity.Keys, invitations identity.MAC, webhookSealer
 		return err
 	}
 	a.callLog = m.audit
-	all := m.served(asset.TransferLimiters{
-		Upload: bucket(c.limiter, "file_upload", a.cfg.Files.UploadRate),
-		Read:   bucket(c.limiter, "file_read", a.cfg.Files.ReadRate),
-	})
+	all := m.served()
 	if a.jobs, err = c.schedule(all, a.checkNotNewer); err != nil {
 		return err
 	}
