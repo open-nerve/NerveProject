@@ -86,7 +86,7 @@ export async function unmount() {
   page.host?.remove();
 }
 
-/** Renders the sidebar of the module of moduleId, of a project in acme; close is its handleClose. */
+/** Renders the sidebar of the module of moduleId, of a project in acme. */
 export const renderSidebar = (props: Omit<ComponentProps<typeof ModuleDetailsSidebar>, "workspaceSlug">) =>
   act(async () =>
     page.root?.render(

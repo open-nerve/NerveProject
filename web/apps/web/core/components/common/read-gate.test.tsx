@@ -20,7 +20,7 @@ const refused = (code = "server_busy", status = 503) => ({
 });
 type Gate = Parameters<typeof ReadGate>[0];
 const show = (held: string[] | undefined, ...reads: Gate["reads"]) => gate({ held, reads });
-const gate = ({ held, reads, ...rest }: Pick<Gate, "reads" | "whole" | "retry" | "above"> & { held?: string[] }) =>
+const gate = ({ held, reads, ...rest }: Pick<Gate, "reads" | "whole" | "retry"> & { held?: string[] }) =>
   draw(
     <ReadGate reads={reads} held={held} loader={<p>loading</p>} {...rest}>
       {(rows) => rows.map((row) => <li key={row}>{row}</li>)}
@@ -86,13 +86,11 @@ it("keeps the whole of what it shows from standing without a part no read has gi
   expect(rows()).toEqual(["one"]);
 });
 
-it("offers no retry where none can be pressed, and stands what its place has above why nothing is there", async () => {
+it("offers no retry where none can be pressed", async () => {
   await gate({ held: ["one"], reads: [refused()], retry: false });
   expect([rows(), all("button")]).toEqual([["one"], []]);
-  await gate({ reads: [refused()], retry: false, above: <a href="/">close</a> });
-  expect([all("button"), host.textContent]).toEqual([[], "closeerrors.server_busy"]);
-  await gate({ held: ["one"], reads: [refused()], above: <a href="/">close</a> });
-  expect(host.textContent).not.toContain("close");
+  await gate({ reads: [refused()], retry: false });
+  expect([all("button"), host.textContent]).toEqual([[], "errors.server_busy"]);
 });
 
 it.each([

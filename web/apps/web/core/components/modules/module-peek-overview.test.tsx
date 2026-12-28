@@ -31,12 +31,8 @@ vi.mock("@/hooks/use-planning-reads", () => ({
   },
 }));
 vi.mock("./progress-sidebar/root", () => ({
-  ModuleDetailsSidebar: (props: { moduleId: string; projectId: string; handleClose: () => void }) => (
-    <aside aria-label={`${props.moduleId} of ${props.projectId}`}>
-      <button type="button" onClick={props.handleClose}>
-        close
-      </button>
-    </aside>
+  ModuleDetailsSidebar: (props: { moduleId: string; projectId: string }) => (
+    <aside aria-label={`${props.moduleId} of ${props.projectId}`} />
   ),
 }));
 
@@ -85,11 +81,33 @@ it("reads and shows nothing without a module to preview", async () => {
   expect(host.textContent).toBe("The list");
 });
 
-it("closes by the sidebar's close, the address keeping the rest of its query", async () => {
+it("closes by its Close, the address keeping the rest of its query", async () => {
   await previewing("?layout=list&peekModule=m-auth");
   await act(async () => button("close").click());
   expect(location?.search).toBe("?layout=list");
   expect(sidebar()).toBeUndefined();
+});
+
+it("has one Close all along, first in it: as it reads, with its sidebar, with why there is none, and read again", async () => {
+  await previewing("?peekModule=m-auth");
+  const close = button("close");
+  const isStill = () => {
+    expect(button("close")).toBe(close);
+    expect(host.querySelector('[role="region"]')?.querySelector("button, aside, [role=alert]")).toBe(close);
+  };
+  held.modules.show("modules", "p-web", [{ id: "m-auth", project_id: "p-web" } as ModuleListItem]);
+  await held.modules.answer("module", { project_id: "p-web" });
+  await held.modules.answer("links", []);
+  isStill();
+  await held.modules.refuse("progress", refusal(503, "server_busy"));
+  expect([sidebar(), host.querySelector('[role="alert"]') === null]).toEqual([undefined, false]);
+  isStill();
+  await act(async () => button("common.retry").click());
+  await held.modules.answer("progress", {});
+  expect(sidebar()).toBe("m-auth of p-web");
+  isStill();
+  await act(async () => close.click());
+  expect([location?.search, sidebar()]).toEqual(["", undefined]);
 });
 
 it.each(["module", "progress", "links"])(

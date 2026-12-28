@@ -86,7 +86,7 @@ async function shown(caller: Caller, fields: Partial<Module> = {}, project: Part
   held.permissions = permissions;
   const auth = moduleOf(web, "Auth", { ...AUTH, ...fields });
   held.modules = sidebarModules(auth);
-  await renderSidebar({ moduleId: auth.id, projectId: web.id, handleClose: () => undefined });
+  await renderSidebar({ moduleId: auth.id, projectId: web.id });
   return auth;
 }
 

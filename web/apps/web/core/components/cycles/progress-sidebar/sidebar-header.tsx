@@ -7,7 +7,6 @@
 import { useState } from "react";
 import { observer } from "mobx-react";
 // nerve imports
-import { ChevronRightOutline } from "@makeplane/propel/icons";
 import type { Cycle } from "@nerve/api-client";
 import { CYCLE_STATUS } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
@@ -26,16 +25,15 @@ type Props = {
   cycle: Cycle;
   workspaceSlug: string;
   projectId: string;
-  handleClose: () => void;
 };
 
 /**
- * The head of a cycle's progress sidebar (P5a spec 2.5): its close button, the cycle's name, its status as nerve gives
- * it, and its days, which the caller changes here while he writes the project's cycles (canWriteCycles, R8) and the
- * cycle has neither ended nor been archived; nerve refuses a change of the others.
+ * The head of a cycle's progress sidebar (P5a spec 2.5): the cycle's name, its status as nerve gives it, and its days,
+ * which the caller changes here while he writes the project's cycles (canWriteCycles, R8) and the cycle has neither
+ * ended nor been archived; nerve refuses a change of the others.
  */
 export const CycleSidebarHeader = observer(function CycleSidebarHeader(props: Props) {
-  const { cycle, workspaceSlug, projectId, handleClose } = props;
+  const { cycle, workspaceSlug, projectId } = props;
   // hooks
   const { t } = useTranslation();
   const { canWriteCycles } = useUserPermissions();
@@ -45,37 +43,23 @@ export const CycleSidebarHeader = observer(function CycleSidebarHeader(props: Pr
   const status = CYCLE_STATUS.find((one) => one.value === cycle.status);
 
   return (
-    <>
-      <div className="sticky top-0 z-10 flex items-center justify-between bg-surface-1 pt-2">
-        <div className="flex size-5 items-center justify-center">
-          <button
-            type="button"
-            aria-label={t("close")}
-            className="flex size-6 flex-shrink-0 items-center justify-center rounded-full bg-layer-3 hover:bg-layer-3-hover"
-            onClick={handleClose}
+    <div className="flex w-full flex-col gap-2">
+      <div className="flex items-start justify-between gap-3 pt-2">
+        <h4 className="w-full text-18 font-semibold break-words text-primary">{cycle.name}</h4>
+        {status && (
+          <span
+            className="flex h-6 min-w-20 items-center justify-center truncate rounded-sm px-3 text-center text-11 font-medium whitespace-nowrap"
+            style={{
+              color: status.color,
+              backgroundColor: `${status.color}20`,
+            }}
           >
-            <ChevronRightOutline className="size-4 text-secondary" aria-hidden="true" />
-          </button>
-        </div>
+            {t(status.i18n_title)}
+          </span>
+        )}
       </div>
-      <div className="flex w-full flex-col gap-2">
-        <div className="flex items-start justify-between gap-3 pt-2">
-          <h4 className="w-full text-18 font-semibold break-words text-primary">{cycle.name}</h4>
-          {status && (
-            <span
-              className="flex h-6 min-w-20 items-center justify-center truncate rounded-sm px-3 text-center text-11 font-medium whitespace-nowrap"
-              style={{
-                color: status.color,
-                backgroundColor: `${status.color}20`,
-              }}
-            >
-              {t(status.i18n_title)}
-            </span>
-          )}
-        </div>
-        <CycleDates cycle={cycle} editable={editable} />
-      </div>
-    </>
+      <CycleDates cycle={cycle} editable={editable} />
+    </div>
   );
 });
 

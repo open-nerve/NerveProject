@@ -797,6 +797,7 @@ ProseMirror 接不上时会选中旁边的整块，再按一下，连里面的�
 - **窄窗口**：侧栏、周期与模块的进度栏、两个列表的预览、个人主页的资料卡盖住正文时，正文不可用（`PageWithPanel`、`OutOfReach`：React 管的 `inert` 与 Headless UI 写的分在两层），焦点进去、关上还回来，顶栏照样能用；进度栏与资料卡每次进页面是收着的。
 - **不挪动**：编辑器载入前按正文留出高度；下拉的面板跟着按钮走，按钮不可用时关上；周期、模块、视图的页头给“…”留好位置，放不下时最后一节面包屑截短名字，手机上“添加视图”写“添加”，模块列表的排序与筛选在页头窄时只留图标，个人主页的页签放不下就换行；有弹窗开着时，消息从上边正中出来，弹窗开着时看见过的，弹窗关了也留在原处。
 - **收集箱的预览**：关闭按钮从头到尾只有一个（`core/components/common/embed-close.tsx` 的 `EmbedClose`），由预览画，盖在左上角；速览与收件详情嵌在这里时不画自己的，页头留出地方。读完那一刻按着它不丢。`IssuePeekOverviewError`、`IntakeEmbedClose` 去掉。
+- **周期、模块的面板**：关闭按钮由预览与它们自己的页面画（`core/components/common/panel-close.tsx` 的 `PanelClose`），从头到尾一个，滚动时停在最上面；`CycleDetailsSidebar`、`ModuleDetailsSidebar` 不再有关闭按钮，也不再收 `handleClose`；`PageWithPanel` 滚动时在上面留 48 像素，免得它压住 Tab 走到的控件。
 - **会话**：“这个会话还在不在”与权限的水位由会话的根（`core/store/session.store.ts`）来答，不再经工作项的根。
 
 列表与菜单：

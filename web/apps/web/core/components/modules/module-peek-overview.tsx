@@ -7,11 +7,11 @@
 import type { ReactNode } from "react";
 import { observer } from "mobx-react";
 import { useSearchParams } from "react-router";
-import { ChevronRightOutline } from "@makeplane/propel/icons";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
 // components
 import { PageWithPanel } from "@/components/common/page-with-panel";
+import { PanelClose } from "@/components/common/panel-close";
 import { ReadGate } from "@/components/common/read-gate";
 // hooks
 import { useModules } from "@/hooks/store/use-modules";
@@ -74,17 +74,6 @@ export const ModulePeekOverview = observer(function ModulePeekOverview(props: Pr
     (held !== undefined && held.project_id !== projectId) ||
     reads.some(({ error }) => problemCode(error) === "planning.module_not_found");
   const handleClose = () => peek(null);
-  // the sidebar's close, which the panel has without the sidebar
-  const close = (
-    <button
-      type="button"
-      aria-label={t("close")}
-      className="mt-5 flex size-5 flex-shrink-0 items-center justify-center rounded-full bg-layer-3 hover:bg-layer-3-hover"
-      onClick={handleClose}
-    >
-      <ChevronRightOutline className="size-3 text-secondary" aria-hidden="true" />
-    </button>
-  );
   return (
     <PageWithPanel
       label={isNotFound ? undefined : held?.name}
@@ -95,31 +84,31 @@ export const ModulePeekOverview = observer(function ModulePeekOverview(props: Pr
           "0px 1px 4px 0px rgba(0, 0, 0, 0.06), 0px 2px 4px 0px rgba(16, 24, 40, 0.06), 0px 1px 8px -1px rgba(16, 24, 40, 0.06)",
       }}
       panel={
-        previewed &&
-        (isNotFound ? (
+        previewed && (
           <>
-            {close}
-            <div role="alert" className="flex size-full items-center justify-center text-13 text-secondary">
-              {t("project_module.not_found.title")}
-            </div>
-          </>
-        ) : (
-          // Drawn in one place from the first, not anew as it is read: a press on its close would be lost.
-          <ReadGate whole reads={reads} held={previewed} above={close}>
-            {() => (
-              // Keyed by the module previewed (v0 design 7.7), as a module's own page is: the preview of another mounts
-              // its sidebar afresh, so nothing of the module before (days picked, a change still out, its progress'
-              // tab) carries into it.
-              <ModuleDetailsSidebar
-                key={previewed}
-                moduleId={previewed}
-                projectId={projectId}
-                workspaceSlug={workspaceSlug}
-                handleClose={handleClose}
-              />
+            <PanelClose of="module" onClose={handleClose} />
+            {isNotFound ? (
+              <div role="alert" className="flex size-full items-center justify-center text-13 text-secondary">
+                {t("project_module.not_found.title")}
+              </div>
+            ) : (
+              // Drawn in one place from the first, not anew as it is read: a press in it would be lost.
+              <ReadGate whole reads={reads} held={previewed}>
+                {() => (
+                  // Keyed by the module previewed (v0 design 7.7), as a module's own page is: the preview of another
+                  // mounts its sidebar afresh, so nothing of the module before (days picked, a change still out, its
+                  // progress' tab) carries into it.
+                  <ModuleDetailsSidebar
+                    key={previewed}
+                    moduleId={previewed}
+                    projectId={projectId}
+                    workspaceSlug={workspaceSlug}
+                  />
+                )}
+              </ReadGate>
             )}
-          </ReadGate>
-        ))
+          </>
+        )
       }
     >
       {children}

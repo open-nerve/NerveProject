@@ -121,13 +121,13 @@ const rows = () => [...(page.host?.querySelectorAll('[role="tabpanel"] li') ?? [
 
 async function shown(cycle: Cycle, read: Partial<{ row: ReturnType<typeof rowOf>; progress: CycleProgress }>) {
   held.cycles = sidebarCycles(cycle, read);
-  await renderSidebar({ cycleId: cycle.id, projectId: web.id, handleClose: () => undefined });
+  await renderSidebar({ cycleId: cycle.id, projectId: web.id });
 }
 
 it("waits for the store to give the cycle", async () => {
   held.cycles = sidebarCycles(sprint);
   held.cycles.show({ cycle: undefined });
-  await renderSidebar({ cycleId: sprint.id, projectId: web.id, handleClose: () => undefined });
+  await renderSidebar({ cycleId: sprint.id, projectId: web.id });
   expect(text()).not.toContain("Sprint");
   expect(page.host?.querySelector("dt")).toBeNull();
 });

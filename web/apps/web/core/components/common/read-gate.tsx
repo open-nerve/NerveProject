@@ -34,8 +34,6 @@ type Props<T> = Omit<FirstReadProps, "onward"> & {
   held: T | null | undefined;
   /** Whether it is made of all its reads: without what one of them has never given, it is not shown. */
   whole?: boolean;
-  /** What the place has over why nothing is there, which what it shows has itself: its close. */
-  above?: ReactNode;
   children: (held: T) => ReactNode;
 };
 
@@ -46,16 +44,11 @@ type Props<T> = Omit<FirstReadProps, "onward"> & {
  * not there, and what is held goes, one refusal of several reads being enough.
  */
 export const ReadGate = observer(function ReadGate<T>(props: Props<T>) {
-  const { reads, loader, retry = true, held, whole = false, above, children } = props;
+  const { reads, loader, retry = true, held, whole = false, children } = props;
   const failure = failureOf(reads);
   const missing = whole && reads.some((read) => read?.error !== undefined && read.data === undefined);
   if (held === undefined || held === null || failure?.denied || missing)
-    return (
-      <>
-        {failure && above}
-        <FirstRead reads={reads} loader={loader} retry={retry} />
-      </>
-    );
+    return <FirstRead reads={reads} loader={loader} retry={retry} />;
   return (
     <>
       {failure && <RereadFailure error={failure.error} onRetry={retry ? failure.retry : undefined} />}
