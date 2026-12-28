@@ -4,12 +4,12 @@
  * See the LICENSE file for details.
  */
 
-import { useContext, useLayoutEffect, useRef, useState, type FormEvent } from "react";
-import { useForm } from "react-hook-form";
+import { useContext, useLayoutEffect, useRef, type FormEvent } from "react";
 // nerve imports
 import type { Project } from "@nerve/api-client";
 // hooks
 import { StoreContext } from "@/hooks/store/store-context";
+import { useFollowingForm } from "@/hooks/use-following-form";
 // lib
 import { changedFields, isEmptyChange } from "@/lib/changed-fields";
 // local imports
@@ -18,10 +18,10 @@ import { projectDetailsOf, useUpdateProjectDetails, type ProjectDetails } from "
 
 /**
  * The form of a project's general settings, its cover's draft among them, and who may send it: editable while the
- * caller is the project's admin and it is not archived, in the session the page is of. It sends the fields changed
- * since it opened alone, with a cover chosen, and nothing while none is (unchanged); saved, it opens again with nerve's
- * answer. One submission at a time: asked again while it is out, submit sends nothing. It follows nerve's answer while the page is still of the same
- * project, with the cover it sent and the caller's right to it unbroken: lost and given back meanwhile, his answer is
+ * caller is the project's admin and it is not archived, in the session the page is of. It shows the project as the
+ * store has it (useFollowingForm), and sends the fields changed alone, with a cover chosen, and nothing while none is
+ * (unchanged). One submission at a time: asked again while it is out, submit sends nothing. It follows nerve's answer
+ * while the page is still of the same project, with the cover it sent and the caller's right to it unbroken: lost and given back meanwhile, his answer is
  * of the right he had before (permissionReads). The page is busy until nerve has answered and the page has followed.
  */
 export function useProjectDetailsForm(project: Project, workspaceSlug: string) {
@@ -38,8 +38,7 @@ export function useProjectDetailsForm(project: Project, workspaceSlug: string) {
   };
   const editable = canEdit();
   const draft = useCoverDraft(project.id, editable);
-  const [opened, setOpened] = useState(() => projectDetailsOf(project));
-  const form = useForm<ProjectDetails>({ defaultValues: opened, shouldFocusError: false });
+  const { form, opened, follow } = useFollowingForm(projectDetailsOf(project));
   const changeOf = (details: ProjectDetails) => ({ ...changedFields(opened, details), ...draft.fields() });
   const updateDetails = useUpdateProjectDetails();
   // the submission out, and the page of this project, which another project's or another session's takes the place of
@@ -72,8 +71,7 @@ export function useProjectDetailsForm(project: Project, workspaceSlug: string) {
         const saved = await updateDetails(project, workspaceSlug, change, form.setError, current);
         if (!saved || !current()) return;
         draft.saved();
-        setOpened(projectDetailsOf(saved));
-        form.reset(projectDetailsOf(saved));
+        follow(projectDetailsOf(saved), details);
       })(event);
     } finally {
       out.current = false;

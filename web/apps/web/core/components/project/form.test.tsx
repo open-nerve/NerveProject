@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
+import { observer } from "mobx-react";
 import { Routes, Route } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
@@ -16,6 +17,11 @@ import { ProjectDetailsForm } from "./form";
 import { ProjectCard } from "./card";
 
 let tab: Awaited<ReturnType<typeof coverPage>>;
+/** The form as its page shows it: of the project as the store has it. */
+const Settings = observer(function Settings({ project }: { project: Project }) {
+  const held = tab.app.projectRoot.project.getProjectById(project.id) ?? project;
+  return <ProjectDetailsForm project={held} workspaceSlug={tab.workspace.slug} />;
+});
 const render = (project = tab.project()) =>
   tab.render(
     <Routes location={`/${tab.workspace.slug}/settings/projects/${project.id}`}>
@@ -24,7 +30,7 @@ const render = (project = tab.project()) =>
         element={
           <>
             <div data-testid="settings">
-              <ProjectDetailsForm project={project} workspaceSlug={tab.workspace.slug} />
+              <Settings project={project} />
             </div>
             <div data-testid="card">
               <ProjectCard project={project} openDialog={() => {}} />
@@ -94,6 +100,20 @@ it("sends the fields changed since it opened alone, so that another admin's chan
   expect(button("common.update_project").disabled).toBe(false);
   await tab.name("Mine");
   expect(button("common.update_project").disabled).toBe(true);
+});
+
+it("shows another admin's change as the store has it, a field changed here as it was left, and sends that one alone", async () => {
+  await render();
+  await tab.name("Mine");
+  const theirs = { ...tab.project(), name: "Theirs", description: "Theirs too" };
+  tab.nerve.respond = undefined;
+  await act(async () => loadProject(tab.nerve, tab.app.projectRoot.project, theirs));
+  tab.nerve.respond = tab.answer;
+  expect(document.querySelector<HTMLInputElement>("#name")?.value).toBe("Mine");
+  expect(document.querySelector<HTMLTextAreaElement>("#description")?.value).toBe("Theirs too");
+  await click("common.update_project");
+  await saved();
+  expect(tab.writes().map((call) => call.body)).toEqual([{ name: "Mine" }]);
 });
 
 it.each(["preset", "clear"])(

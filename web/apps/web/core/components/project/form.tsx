@@ -39,8 +39,8 @@ export interface IProjectDetailsForm {
 }
 
 /**
- * A project's general settings (M3 design 7.6), as nerve last answered them when the page opened them: its page mounts
- * one per project. Its admin changes them; anyone else sees them, in a form he cannot change (useProjectDetailsForm).
+ * A project's general settings (M3 design 7.6), as the store has them but for what is changed here: its page mounts one
+ * per project. Its admin changes them; anyone else sees them, in a form he cannot change (useProjectDetailsForm).
  */
 export const ProjectDetailsForm = observer(function ProjectDetailsForm(props: IProjectDetailsForm) {
   const { project, workspaceSlug } = props;

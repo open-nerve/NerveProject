@@ -4,9 +4,9 @@
  * See the LICENSE file for details.
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { observer } from "mobx-react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller } from "react-hook-form";
 import { useParams } from "react-router";
 // Nerve Imports
 import { Field, FieldError } from "@makeplane/propel/components/field";
@@ -27,6 +27,7 @@ import { TimezoneSelect } from "@/components/global/timezone-select";
 import { useWorkspace } from "@/hooks/store/use-workspace";
 import { useUserPermissions } from "@/hooks/store/user";
 import { useCopyLink } from "@/hooks/use-copy-link";
+import { useFollowingForm } from "@/hooks/use-following-form";
 import { useRouteWorkspace } from "@/hooks/use-route-workspace";
 // components
 import { DeleteWorkspaceSection } from "@/components/workspace/delete-workspace-section";
@@ -75,7 +76,6 @@ const WorkspaceDetailsForm = observer(function WorkspaceDetailsForm({ workspace 
   // states
   const [isLoading, setIsLoading] = useState(false);
   const [isLogoOpen, setIsLogoOpen] = useState(false);
-  const [opened, setOpened] = useState(() => formValues(workspace));
   // router
   const { workspaceSlug } = useParams();
   // store hooks
@@ -87,35 +87,16 @@ const WorkspaceDetailsForm = observer(function WorkspaceDetailsForm({ workspace 
   const copyLink = useCopyLink();
 
   // form info
+  const { form, opened, follow } = useFollowingForm(formValues(workspace));
   const {
     handleSubmit,
     control,
-    getValues,
-    reset,
     setError,
     watch,
     formState: { errors, submitCount },
-  } = useForm<TWorkspaceForm>({
-    defaultValues: opened,
-    shouldFocusError: false,
-  });
+  } = form;
   // the first field refused takes the focus once its message shows (useRefusedFocus), not react-hook-form's before
   const formRef = useRefusedFocus<HTMLDivElement>(submitCount);
-
-  /** The form opens anew with next, but for the fields changed since it held since. */
-  const follow = useCallback(
-    (next: TWorkspaceForm, since: TWorkspaceForm) => {
-      const changed = changedFields(since, getValues());
-      setOpened(next);
-      reset({ ...next, ...changed });
-    },
-    [getValues, reset]
-  );
-  const { name, organization_size, timezone } = workspace;
-  useEffect(() => {
-    const held = formValues({ name, organization_size, timezone });
-    if (!isEmptyChange(changedFields(opened, held))) follow(held, opened);
-  }, [name, organization_size, timezone, opened, follow]);
 
   // the page follows the change only in the session it was sent in (M3 design 7.1)
   const onSubmit = async (formData: TWorkspaceForm) => {
