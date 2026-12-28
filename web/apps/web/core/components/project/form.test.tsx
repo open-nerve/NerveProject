@@ -116,6 +116,23 @@ it("shows another admin's change as the store has it, a field changed here as it
   expect(tab.writes().map((call) => call.body)).toEqual([{ name: "Mine" }]);
 });
 
+it("another admin's change that comes while a save is out waits for its end: the form stays stopped until then", async () => {
+  await render();
+  await tab.name("Mine");
+  let save: Call | undefined;
+  tab.nerve.respond = (call) => void (save = call);
+  await click("common.update_project");
+  await act(async () => until(() => !!save, "the save"));
+  tab.nerve.respond = undefined;
+  const theirs = { ...tab.project(), description: "Theirs too" };
+  await act(async () => loadProject(tab.nerve, tab.app.projectRoot.project, theirs));
+  expect(button("updating").disabled).toBe(true);
+  await act(async () => save!.answer(json(200, { ...theirs, name: "Mine" })));
+  await saved();
+  expect(document.querySelector<HTMLTextAreaElement>("#description")?.value).toBe("Theirs too");
+  expect(button("common.update_project").disabled).toBe(true);
+});
+
 it.each(["preset", "clear"])(
   "the chosen %s keeps stable fields and reaches both settings and card after save",
   async (kind) => {
