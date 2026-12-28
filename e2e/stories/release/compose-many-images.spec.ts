@@ -5,9 +5,9 @@ import { expect, type Locator, type Page } from "@playwright/test";
 
 import { accept, type Api, createApi, createProject, createWorkspace, invite } from "../../fixtures/api";
 import { imageHTML } from "../../fixtures/assert/storage";
-import { type AuthTokens, bearer, password, signInContext } from "../../fixtures/auth";
+import { type AuthTokens, bearer, emailFor, password, signInContext } from "../../fixtures/auth";
 import { watchPage } from "../../fixtures/browser";
-import { composeTest as test, createAccounts } from "../../fixtures/compose";
+import { composeTest as test, createAccount } from "../../fixtures/compose";
 import { createIssue } from "../../fixtures/issues";
 import { editorImages } from "../../fixtures/locators/editor";
 import { descriptionEditor } from "../../fixtures/locators/issue-detail";
@@ -72,23 +72,22 @@ test("compose with pages full of images (release): under the limits nerve ships 
   installed,
   page,
 }, info) => {
+  // It takes 32 s on a development machine: under 20 s of work, most of it docker compose's, and waits for the limits.
+  // One ten times slower works for 200 s, by when the limits have nothing left to wait for, and may take 20 s to show
+  // each page (expectImagesShown): 240 s, and a quarter more.
+  info.setTimeout(300_000);
   const { baseURL } = installed;
   const api = createApi(baseURL);
   const slug = "pictures";
 
   const { tokens, issue, project } =
     await test.step("A workspace of 25 members, each with an avatar, and a work item whose description has 25 images", async () => {
-      const emails = await createAccounts(installed.project, info, "member", count - 1);
       const tokens = await signIn(api, installed.email);
       const owner = tokens.access_token;
       await onboard(api, owner);
       await createWorkspace(api, owner, { name: "Pictures", slug });
-      const invitations = await invite(
-        api,
-        owner,
-        slug,
-        emails.map((email) => ({ email, role: 15 }))
-      );
+      const project = await createProject(api, owner, slug, { name: "Web", identifier: "WEB" });
+      const issue = await createIssue(api, owner, project.id, { name: "Pictures" });
       const withAvatar = async (token: string, name: string) => {
         const avatar = await uploadImage(api, token, "USER_AVATAR", { kind: "user" }, name);
         const { response } = await api.PATCH("/api/v0/me", {
@@ -97,18 +96,24 @@ test("compose with pages full of images (release): under the limits nerve ships 
         });
         expect(response.status, name).toBe(200);
       };
-      await withAvatar(owner, "owner.png");
-      for (const invitation of invitations) {
-        const { access_token } = await signIn(api, invitation.email);
-        await accept(api, access_token, invitation);
-        await withAvatar(access_token, `${invitation.email}.png`);
-      }
-      const project = await createProject(api, owner, slug, { name: "Web", identifier: "WEB" });
-      const issue = await createIssue(api, owner, project.id, { name: "Pictures" });
       const images: string[] = [];
-      for (let n = 1; n <= count; n++) {
+      const addImage = async () => {
         const scope = { kind: "issue", id: issue.id } as const;
-        images.push((await uploadImage(api, owner, "ISSUE_DESCRIPTION", scope, `image-${n}.png`)).id);
+        const name = `image-${images.length + 1}.png`;
+        images.push((await uploadImage(api, owner, "ISSUE_DESCRIPTION", scope, name)).id);
+      };
+      await withAvatar(owner, "owner.png");
+      await addImage();
+      // Ten sign-ins may come at once and one more every two seconds, twenty uploads and one more every second: a
+      // member at a time, with all that is his and one image, both limits refill meanwhile, and least is waited for.
+      for (let n = 1; n < count; n++) {
+        const email = emailFor(info, `member-${n}`);
+        await createAccount(installed.project, email);
+        const { access_token } = await signIn(api, email);
+        const [invitation] = await invite(api, owner, slug, [{ email, role: 15 }]);
+        await accept(api, access_token, invitation!);
+        await withAvatar(access_token, `${email}.png`);
+        await addImage();
       }
       const { response } = await api.PATCH("/api/v0/issues/{issue_id}", {
         params: { path: { issue_id: issue.id } },
