@@ -4,7 +4,7 @@ import type { IntakeStatus, IssueIntake, Project } from "@nerve/api-client";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { loadProject, loadProjects, projectOf } from "@/store/project/fake-projects";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
-import { contentAssetTab } from "./fake-assets";
+import { avatarTarget, contentAssetTab } from "./fake-assets";
 
 const close: (() => void)[] = [];
 beforeEach(() => vi.useFakeTimers());
@@ -297,4 +297,25 @@ it("the comment hosts of an issue declined in the intake keep their own rule", a
 it("removing an attachment follows canWrite: an admin removes none of an issue declined in the intake", async () => {
   expect(removes(await heldInIntake("admin", intakeOf("pending")))).toBe(true);
   expect(removes(await heldInIntake("admin", intakeOf("declined")))).toBe(false);
+});
+
+it("nothing of the files is opened, read or sent once the session is over", async () => {
+  const tab = await fixture();
+  const { asset } = tab.app;
+  const view = asset.openContent(tab.hosts.issue);
+  tab.app.dispose();
+  for (const open of [
+    () => asset.openContent(tab.hosts.issue),
+    () => asset.createUpload(avatarTarget),
+    () => asset.createContentUpload(view, "attachment"),
+    () => asset.attachments(view),
+  ])
+    expect(open).toThrow(SessionChangedError);
+  for (const send of [
+    asset.inspect(view, "image", "description"),
+    asset.duplicateImage(view, "image", new AbortController().signal),
+  ])
+    // oxlint-disable-next-line no-await-in-loop -- each is refused at once
+    await expect(send).rejects.toBeInstanceOf(SessionChangedError);
+  expect(tab.nerve.calls).toHaveLength(0);
 });
