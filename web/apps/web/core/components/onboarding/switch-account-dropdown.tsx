@@ -47,7 +47,7 @@ export const SwitchAccountDropdown = observer(function SwitchAccountDropdown(pro
               source={{ kind: "self", image: "avatar" }}
               alt=""
               className="flex h-full w-full items-center justify-center rounded-full object-cover"
-              fallback={fullName?.[0] ?? "R"}
+              fallback={displayName?.[0]}
             />
           </div>
           <span className="text-13 font-medium text-secondary">{displayName}</span>
