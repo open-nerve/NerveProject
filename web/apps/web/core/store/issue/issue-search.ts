@@ -58,7 +58,7 @@ export class IssueSearch {
           await Promise.all(
             projects.map(async (id) => {
               current();
-              if (!directory.getProjectById(id)) await directory.fetchProject(id);
+              await directory.ensureProject(workspace.id, id);
               current();
               if (directory.getProjectById(id)?.workspace_id !== workspace.id) throw new SessionChangedError();
               root.assertProjectReadable(workspace.slug, id);

@@ -61,6 +61,7 @@ export interface IProjectStore {
   fetchProjects: (workspace: WorkspaceRef) => Promise<Project[] | undefined>;
   fetchArchivedProjects: (workspace: WorkspaceRef) => Promise<Project[] | undefined>;
   fetchProject: (projectId: string) => Promise<Project | null | undefined>;
+  ensureProject: (workspaceId: string, projectId: string) => Promise<void>;
   checkProjectIdentifier: (workspaceSlug: string, identifier: string) => Promise<IdentifierAvailability>;
   // changes
   createProject: (workspaceSlug: string, data: ProjectCreate) => Promise<Project>;
@@ -214,6 +215,16 @@ export class ProjectStore implements IProjectStore {
     this.rootStore.observeProfileRead({ kind: "project", id: projectId }, () =>
       this.facts.fetchDetail(projectId, () => this.service.get(projectId))
     );
+
+  /**
+   * @description has the project held, for what nerve answered of it before the store knew it: while the workspace's
+   * projects are being read, they are waited for, and only one they do not bring is read alone. Otherwise a list of
+   * many projects' work items, answered first, would read each of them.
+   */
+  ensureProject = async (workspaceId: string, projectId: string): Promise<void> => {
+    if (!this.getProjectById(projectId)) await this.facts.directoryRead(workspaceId);
+    if (!this.getProjectById(projectId)) await this.fetchProject(projectId);
+  };
 
   /** @description whether identifier can name a new project of the workspace */
   checkProjectIdentifier = (workspaceSlug: string, identifier: string): Promise<IdentifierAvailability> =>

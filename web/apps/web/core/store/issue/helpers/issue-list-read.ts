@@ -136,11 +136,7 @@ export async function readPage(
     !returnedProjects.length || list.root.isReadCurrent(token, returnedProjects, list.scope.workspaceID);
   if (!returnedCurrent()) throw new SessionChangedError();
   const projectStore = list.root.rootStore.projectRoot.project;
-  await Promise.all(
-    returnedProjects.map(async (projectID) => {
-      if (!projectStore.getProjectById(projectID)) await projectStore.fetchProject(projectID);
-    })
-  );
+  await Promise.all(returnedProjects.map((projectID) => projectStore.ensureProject(list.scope.workspaceID, projectID)));
   if (!returnedCurrent() || !currentScope() || !list.root.isReadCurrent(token, projects, list.scope.workspaceID))
     throw new SessionChangedError();
   if (issues.some((issue) => !list.root.canSeeIssue(issue)))

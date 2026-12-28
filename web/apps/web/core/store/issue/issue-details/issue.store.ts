@@ -134,7 +134,7 @@ export class IssueStore implements IIssueStore {
         if (issue.workspace_id !== workspace.id || !read.isCurrent([issue.project_id])) throw new SessionChangedError();
         const directory = this.root.rootStore.projectRoot.project;
         // The server parses the identifier; unknown projects then need current directory proof.
-        if (!directory.getProjectById(issue.project_id)) await directory.fetchProject(issue.project_id);
+        await directory.ensureProject(workspace.id, issue.project_id);
         if (!read.isCurrent([issue.project_id])) throw new SessionChangedError();
         const project = directory.getProjectById(issue.project_id);
         if (project?.workspace_id !== workspace.id) throw new SessionChangedError();
