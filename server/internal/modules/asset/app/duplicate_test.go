@@ -10,6 +10,7 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 func (f *files) duplicate(t *testing.T, in domain.DuplicateAsset) (domain.Asset, error) {
@@ -97,8 +98,8 @@ func TestACopyIsRefused(t *testing.T) {
 			f.edit(accessID(30), func(a *domain.Asset) { a.Placement.IssueID = accessID(41) })
 		}, domain.ErrAssetScopeChanged},
 		{"bound meanwhile", func(f *files, _ *domain.DuplicateAsset) { f.boundMeanwhile() }, domain.ErrAssetScopeChanged},
-		{"the target may not be written", func(f *files, _ *domain.DuplicateAsset) { f.fail = "check:" + f.target.ID.String() }, nil},
-		{"the row is not made", func(f *files, _ *domain.DuplicateAsset) { f.fail = "create" }, nil},
+		{"the target may not be written", func(f *files, _ *domain.DuplicateAsset) { f.fail = "Check " + f.target.ID.String() }, nil},
+		{"the row is not made", func(f *files, _ *domain.DuplicateAsset) { f.fail = "CreateAsset" }, nil},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			f := newFiles()
@@ -113,9 +114,10 @@ func TestACopyIsRefused(t *testing.T) {
 			if got, err := f.duplicate(t, in); !errors.Is(err, want) || !reflect.DeepEqual(got, domain.Asset{}) {
 				t.Errorf("copied %+v, %v; want %v", got, err, want)
 			}
-			if len(f.rows) != rows || slices.Contains(f.log, "head o") {
-				t.Errorf("left %+v by %q; want no copy and the storage not asked", f.rows, f.log)
+			if len(f.rows) != rows {
+				t.Errorf("left %+v; want no copy", f.rows)
 			}
+			sharedtest.WantNone(t, f.log, "Storage.Inspect")
 		})
 	}
 	f := newFiles()
@@ -128,8 +130,11 @@ func TestACopyIsRefused(t *testing.T) {
 }
 
 // What goes wrong once the copy's row is made is the answer, leaves it
-// without content and its attempt recorded, for the cleanup.
+// without content and its attempt recorded, for the cleanup. A write that
+// fails takes those before it back with its transaction.
 func TestACopyThatFailsLeavesItsAttempt(t *testing.T) {
+	made := []string{"Begin", "CredentialClock.Now", "Clock.Now", "CreateAsset", "End"}
+	sealed := append(slices.Clone(made), "Storage.Seal outside tx")
 	meanwhile := func(change func(*files)) func(*files) {
 		return func(f *files) { f.storage.meanwhile = func() { change(f) } }
 	}
@@ -140,24 +145,28 @@ func TestACopyThatFailsLeavesItsAttempt(t *testing.T) {
 		name string
 		make func(*files)
 		want error
+		// before are its steps before the transaction that publishes, and at
+		// the last of publishing that it came to.
+		before []string
+		at     string
 	}{
-		{"its content is gone", func(f *files) { clear(f.storage.held) }, domain.ErrAssetObjectMissing},
-		{"the storage is down", func(f *files) { f.fail = "seal" }, domain.AssetStorageUnavailable()},
-		{"sealed past its lease", meanwhile(func(f *files) { f.now = f.now.Add(domain.CandidateLease) }), domain.ErrAssetScopeChanged},
-		{"the file deleted meanwhile", editSource(func(a *domain.Asset) { a.MarkDeleted(domain.DeletionStamp{At: time.Unix(20, 0)}) }), domain.ErrAssetNotFound},
-		{"the file's content in another object meanwhile", editSource(func(a *domain.Asset) { a.Metadata.Final.Key = objectKey('o', a.ID, 9) }), domain.ErrAssetScopeChanged},
-		{"the file's content of another checksum meanwhile", editSource(func(a *domain.Asset) { a.Metadata.Final.SHA256 = object{"other", "text/plain"}.sum() }), domain.ErrAssetScopeChanged},
-		{"the file's content of another version meanwhile", editSource(func(a *domain.Asset) { a.Metadata.Final.ETag = object{"other", "text/plain"}.etag() }), domain.ErrAssetScopeChanged},
-		{"the file bound elsewhere meanwhile", editSource(func(a *domain.Asset) { a.BoundAt = &a.CreatedAt }), domain.ErrAssetScopeChanged},
-		{"the file's content being reclaimed", editSource(func(a *domain.Asset) { a.Metadata.Final.Phase = domain.ObjectReclaiming }), domain.ErrAssetNotFound},
+		{"its content is gone", func(f *files) { clear(f.storage.held) }, domain.ErrAssetObjectMissing, made, "Clock.Now"},
+		{"the storage is down", func(f *files) { f.fail = "Storage.Seal" }, domain.AssetStorageUnavailable(), sealed, "Clock.Now"},
+		{"sealed past its lease", meanwhile(func(f *files) { f.now = f.now.Add(domain.CandidateLease) }), domain.ErrAssetScopeChanged, sealed, "Clock.Now"},
+		{"the file deleted meanwhile", editSource(func(a *domain.Asset) { a.MarkDeleted(domain.DeletionStamp{At: time.Unix(20, 0)}) }), domain.ErrAssetNotFound, sealed, "CredentialClock.Now"},
+		{"the file's content in another object meanwhile", editSource(func(a *domain.Asset) { a.Metadata.Final.Key = objectKey('o', a.ID, 9) }), domain.ErrAssetScopeChanged, sealed, "Clock.Now"},
+		{"the file's content of another checksum meanwhile", editSource(func(a *domain.Asset) { a.Metadata.Final.SHA256 = object{"other", "text/plain"}.sum() }), domain.ErrAssetScopeChanged, sealed, "Clock.Now"},
+		{"the file's content of another version meanwhile", editSource(func(a *domain.Asset) { a.Metadata.Final.ETag = object{"other", "text/plain"}.etag() }), domain.ErrAssetScopeChanged, sealed, "Clock.Now"},
+		{"the file bound elsewhere meanwhile", editSource(func(a *domain.Asset) { a.BoundAt = &a.CreatedAt }), domain.ErrAssetScopeChanged, sealed, "Clock.Now"},
+		{"the file's content being reclaimed", editSource(func(a *domain.Asset) { a.Metadata.Final.Phase = domain.ObjectReclaiming }), domain.ErrAssetNotFound, sealed, "CredentialClock.Now"},
 		// Its owner still sees such a file.
 		{"the content of the caller's own file being reclaimed", func(f *files) {
 			f.edit(accessID(30), func(a *domain.Asset) { a.Placement.UserID = f.actor.UserID })
 			editSource(func(a *domain.Asset) { a.Metadata.Final.Phase = domain.ObjectReclaiming })(f)
-		}, domain.ErrAssetScopeChanged},
-		{"the write fails", func(f *files) { f.fail = "save uploaded" }, nil},
-		{"the binding fails", func(f *files) { f.fail = "bind" }, nil},
-		{"the event fails", func(f *files) { f.fail = "publish" }, nil},
+		}, domain.ErrAssetScopeChanged, sealed, "Clock.Now"},
+		{"the write fails", func(f *files) { f.fail = "SaveAsset uploaded" }, nil, sealed, "SaveAsset uploaded"},
+		{"the binding fails", func(f *files) { f.fail = "BindAttachment" }, nil, sealed, "BindAttachment"},
+		{"the event fails", func(f *files) { f.fail = "Publish" }, nil, sealed, "Publish"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			f := newFiles()
@@ -168,12 +177,13 @@ func TestACopyThatFailsLeavesItsAttempt(t *testing.T) {
 			if want == nil {
 				want = f.failure
 			}
-			if got, err := f.duplicate(t, f.onTarget()); !errors.Is(err, want) || !reflect.DeepEqual(got, domain.Asset{}) {
+			got, err := f.duplicate(t, f.onTarget())
+			if !errors.Is(err, want) || !reflect.DeepEqual(got, domain.Asset{}) {
 				t.Errorf("copied %+v, %v; want %v", got, err, want)
 			}
-			row := f.copied(t)
-			if row.Uploaded || row.Metadata.Final != nil || row.BoundAt != nil || len(row.Metadata.Candidates) != 1 || len(f.events) != 0 || f.storage.open != 0 {
-				t.Errorf("left %+v, events %+v and %d readers open; want the one attempt alone", row, f.events, f.storage.open)
+			f.wantRolledBack(t, err, slices.Concat(tt.before, sharedtest.Through(publishing, tt.at))...)
+			if row := f.copied(t); !row.Uploaded && len(row.Metadata.Candidates) != 1 || f.storage.open != 0 {
+				t.Errorf("left %+v and %d readers open; want the one attempt alone", row, f.storage.open)
 			}
 		})
 	}
@@ -219,9 +229,10 @@ func TestAnExpiredLeaseIsNotUsed(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			f := newFiles()
 			f.tick = domain.CandidateLease
-			if _, err := tt.use(f); !errors.Is(err, domain.ErrAssetScopeChanged) || len(f.only("head u", "head o", "seal")) != 0 {
-				t.Errorf("%s: %v by %q; want %v and the storage not asked", tt.name, err, f.log, domain.ErrAssetScopeChanged)
+			if _, err := tt.use(f); !errors.Is(err, domain.ErrAssetScopeChanged) {
+				t.Errorf("%s: %v; want %v", tt.name, err, domain.ErrAssetScopeChanged)
 			}
+			sharedtest.WantNone(t, f.log, "Storage.Inspect", "Storage.Seal")
 		})
 	}
 }

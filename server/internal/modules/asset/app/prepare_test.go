@@ -20,10 +20,13 @@ type uploads struct {
 	grants []domain.UploadGrant
 }
 
-func (u *uploads) TransferBudget(int64) (time.Duration, error) { return u.budget, u.f.step("budget") }
-func (u *uploads) SignUpload(_ context.Context, g domain.UploadGrant) (domain.SignedRequest, error) {
+func (u *uploads) TransferBudget(int64) (time.Duration, error) {
+	u.f.log = append(u.f.log, "TransferBudget")
+	return u.budget, u.f.failed("TransferBudget")
+}
+func (u *uploads) SignUpload(ctx context.Context, g domain.UploadGrant) (domain.SignedRequest, error) {
 	u.grants = append(u.grants, g)
-	return domain.SignedRequest{Method: "PUT", URL: "signed", ExpiresAt: g.ExpiresAt.Add(u.late)}, u.f.write("sign")
+	return domain.SignedRequest{Method: "PUT", URL: "signed", ExpiresAt: g.ExpiresAt.Add(u.late)}, u.f.write(ctx, "SignUpload")
 }
 
 func (u *uploads) prepare(t *testing.T, in domain.NewAsset) (PreparedAsset, error) {
@@ -62,22 +65,24 @@ func TestAFileIsPrepared(t *testing.T) {
 	}
 }
 
-// A preparation that is refused, or that fails, leaves no row and hands out
-// no upload.
+// A preparation that is refused, or that fails, leaves no row, a row made
+// before it rolled back, and hands out no upload.
 func TestAPreparationIsRefused(t *testing.T) {
+	preparing := []string{"TransferBudget", "Begin", "CredentialClock.Now", "Clock.Now", "CreateAsset", "SignUpload"}
 	for _, tt := range []struct {
 		name string
 		make func(*uploads, *domain.NewAsset)
 		want error
+		at   string // the last of preparing that it came to; none of them is ""
 	}{
-		{"nobody", func(u *uploads, _ *domain.NewAsset) { u.f.actor = shared.Actor{} }, shared.Unauthenticated()},
-		{"over the limit", func(_ *uploads, in *domain.NewAsset) { in.Size = 101 }, domain.ErrAssetTooLarge},
-		{"no image, for an image's use", func(_ *uploads, in *domain.NewAsset) { in.Purpose = domain.IssueDescription }, domain.ErrAssetTypeUnsupported},
-		{"signed until another moment", func(u *uploads, _ *domain.NewAsset) { u.late = time.Second }, domain.ErrInvalidUpload},
-		{"no budget", func(u *uploads, _ *domain.NewAsset) { u.f.fail = "budget" }, nil},
-		{"the host may not be written", func(u *uploads, _ *domain.NewAsset) { u.f.fail = "check:" + u.f.source.ID.String() }, nil},
-		{"the row is not made", func(u *uploads, _ *domain.NewAsset) { u.f.fail = "create" }, nil},
-		{"it is not signed", func(u *uploads, _ *domain.NewAsset) { u.f.fail = "sign" }, nil},
+		{"nobody", func(u *uploads, _ *domain.NewAsset) { u.f.actor = shared.Actor{} }, shared.Unauthenticated(), ""},
+		{"over the limit", func(_ *uploads, in *domain.NewAsset) { in.Size = 101 }, domain.ErrAssetTooLarge, ""},
+		{"no image, for an image's use", func(_ *uploads, in *domain.NewAsset) { in.Purpose = domain.IssueDescription }, domain.ErrAssetTypeUnsupported, ""},
+		{"signed until another moment", func(u *uploads, _ *domain.NewAsset) { u.late = time.Second }, domain.ErrInvalidUpload, "SignUpload"},
+		{"no budget", func(u *uploads, _ *domain.NewAsset) { u.f.fail = "TransferBudget" }, nil, "TransferBudget"},
+		{"the host may not be written", func(u *uploads, _ *domain.NewAsset) { u.f.fail = "Check " + u.f.source.ID.String() }, nil, "CredentialClock.Now"},
+		{"the row is not made", func(u *uploads, _ *domain.NewAsset) { u.f.fail = "CreateAsset" }, nil, "CreateAsset"},
+		{"it is not signed", func(u *uploads, _ *domain.NewAsset) { u.f.fail = "SignUpload" }, nil, "SignUpload"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			f := newFiles()
@@ -87,9 +92,11 @@ func TestAPreparationIsRefused(t *testing.T) {
 			if want == nil {
 				want = f.failure
 			}
-			if got, err := u.prepare(t, in); !errors.Is(err, want) || !reflect.DeepEqual(got, PreparedAsset{}) || len(f.rows) != 0 {
-				t.Errorf("prepared %+v, %v, storing %+v; want %v and no row", got, err, f.rows, want)
+			got, err := u.prepare(t, in)
+			if !errors.Is(err, want) || !reflect.DeepEqual(got, PreparedAsset{}) {
+				t.Errorf("prepared %+v, %v; want %v", got, err, want)
 			}
+			f.wantRolledBack(t, err, throughOr(preparing, tt.at)...)
 		})
 	}
 	f := newFiles()
