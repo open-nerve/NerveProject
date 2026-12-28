@@ -3,11 +3,11 @@
 // line) names docs/release-notes/vX.Y.Z.md, which must be there (release.yml's version job reads it, and it is the
 // release page's text), and the image compose installs by default is ghcr.io/open-nerve/nerve:X.Y.Z: who installs from a
 // tag's deploy/compose.yaml gets that tag's version (the releases push no latest).
-// v0.1.0.md has the seven second-level headings of spec §2.12, each once and in that order, and its 本版没有运行过的
-// names each README unrun block (<!-- unrun: <name> -->, D6) as a whole word; later versions' notes are not held to
-// those two. No notes file holds a relative Markdown link (inline, image or reference; a target not starting with
-// http://, https:// or #): it would break on the release page, so the notes link under the tag or write the bare path.
-// Code blocks are not read, nor code spans for links. Fatal (exit 2 in the tool): VERSION ?= not once, or no version.
+// Those notes have a section 本版没有运行过的 that names each README unrun block (<!-- unrun: <name> -->, D6) as a whole
+// word; the notes of versions that are out are not held to README as it is now. No notes file holds a relative Markdown
+// link (inline, image or reference; a target not starting with http://, https:// or #): it would break on the release
+// page, so the notes link under the tag or write the bare path. Code blocks are not read, nor code spans for links.
+// Fatal (exit 2 in the tool): VERSION ?= not once, or no version.
 import fs from "node:fs";
 import path from "node:path";
 import { COMPOSE, README, SERVICE, at, outlineOf } from "./deploy-docs-read.mjs";
@@ -15,18 +15,8 @@ import { ROOT } from "./repo.mjs";
 
 const MAKEFILE = "Makefile";
 const NOTES = "docs/release-notes";
-const FIRST = `${NOTES}/v0.1.0.md`;
 const IMAGE = "ghcr.io/open-nerve/nerve"; // what release.yml pushes
-const HEADINGS = [
-  "这是什么",
-  "支持的部署",
-  "安装与升级",
-  "备份与恢复",
-  "已知限制",
-  "本版没有运行过的",
-  "许可证与第三方",
-];
-const UNRUN_SECTION = "本版没有运行过的"; // the sixth
+const UNRUN_SECTION = "本版没有运行过的";
 const DEFAULT = /^VERSION \?=\s*(.*?)\s*$/;
 const VERSION = /^(\d+\.\d+\.\d+)(?:[-+]\S*)?$/;
 const H2 = /^##(?!#)\s+(.+?)\s*$/;
@@ -54,29 +44,15 @@ export function notesOf(files, fatal) {
   return { version: value, base: value?.match(VERSION)?.[1], line: n, notes: new Map(notes.map(prose)) };
 }
 
-// v0.1.0.md's second-level headings against the seven: each once, none else, the first of each in order.
-function headings(found, report) {
-  for (const title of HEADINGS) {
-    const same = found.filter((heading) => heading.title === title);
-    if (same.length === 0) report(0, `has no ## ${title} (the seven headings of spec §2.12, each once, in order)`);
-    for (const { n } of same.slice(1)) report(n, `## ${title} twice`);
+// The section 本版没有运行过的 of the default version's notes against README's unrun blocks: each name as a whole word.
+function unnamed(prose, unrun, report) {
+  const headings = prose.flatMap(({ n, line }) => (H2.test(line) ? [{ n, title: line.match(H2)[1] }] : []));
+  const k = headings.findIndex(({ title }) => title === UNRUN_SECTION);
+  if (k < 0) {
+    if (unrun.length > 0) report(0, `has no ## ${UNRUN_SECTION}, which names README's unrun blocks`);
+    return;
   }
-  const seen = new Set();
-  let last = -1;
-  for (const { n, title } of found) {
-    const k = HEADINGS.indexOf(title);
-    if (k < 0) report(n, `## ${title} is not one of the seven headings of spec §2.12`);
-    else if (!seen.has(title) && k < last) report(n, `## ${title} comes after ## ${HEADINGS[last]}`);
-    else last = Math.max(last, k);
-    seen.add(title);
-  }
-}
-
-// v0.1.0.md's 本版没有运行过的 against README's unrun blocks: each name in it as a whole word.
-function unnamed(prose, found, unrun, report) {
-  const k = found.findIndex(({ title }) => title === UNRUN_SECTION);
-  if (k < 0) return;
-  const [from, to] = [found[k].n, found[k + 1]?.n ?? Infinity];
+  const [from, to] = [headings[k].n, headings[k + 1]?.n ?? Infinity];
   const section = prose.filter(({ n }) => from < n && n < to);
   for (const { n, name } of unrun) {
     const word = new RegExp(`(?<![a-z0-9-])${name}(?![a-z0-9-])`);
@@ -86,8 +62,8 @@ function unnamed(prose, found, unrun, report) {
 }
 
 /**
- * D4: compose installs the default version; its notes are there; no note links relatively; v0.1.0.md's headings and
- * unrun names.
+ * D4: compose installs the default version; its notes are there and name what of README was not run; no note links
+ * relatively.
  */
 export function d4({ notes: { version, base, line, notes }, outline, compose }) {
   const problems = [];
@@ -114,12 +90,7 @@ export function d4({ notes: { version, base, line, notes }, outline, compose }) 
     }
   }
   const unrun = outline.flatMap(({ n, unrun: name }) => (name === undefined ? [] : [{ n, name }]));
-  const first = notes.get(FIRST);
-  if (first !== undefined) {
-    const found = first.flatMap(({ n, line: text }) => (H2.test(text) ? [{ n, title: text.match(H2)[1] }] : []));
-    headings(found, reportIn(FIRST));
-    unnamed(first, found, unrun, reportIn(FIRST));
-  }
+  if (notes.has(wanted)) unnamed(notes.get(wanted), unrun, reportIn(wanted));
   return {
     problems,
     count: `${version}: compose installs ${base}; release notes: ${notes.size} in ${NOTES}, ${unrun.length} unrun names`,

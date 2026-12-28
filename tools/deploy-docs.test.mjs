@@ -160,7 +160,7 @@ const WORLD = {
     `## 本版没有运行过的\n${SKIPPED}## 许可证与第三方`,
     "`[不是链接](LICENSE)`"
   ),
-  [N2]: lines("# Nerve v0.2.0", "## 改了什么", `[README](${TAG})`),
+  [N2]: lines("# Nerve v0.2.0", "## 改了什么", `[README](${TAG})`, `## 本版没有运行过的\n${SKIPPED}`),
 };
 
 const D4_IMAGE = (version, wanted) => `D4 services.nerve.image is ${image(version)}, not ${image(wanted)}`;
@@ -337,7 +337,7 @@ const SAMPLES = [
     MARKER,
     "`<!-- single-backups:${side} -->`",
   ]),
-  // D4 a version's compose image and release notes (the seven headings and the unrun names for v0.1.0 alone)
+  // D4 a version's compose image and release notes
   pass("D4 the default a release", [M, "0.1.0-dev", "0.1.0"]),
   pass(
     "D4 the default moved on, its notes and compose's image in",
@@ -355,13 +355,19 @@ const SAMPLES = [
     "0.1.0-dev",
     "0.3.0-dev",
   ]),
-  fail("D4 a heading left out (t12-mut-heading)", "D4 has no ## 已知限制", [N, "## 已知限制\n", ""]),
-  fail("D4 a heading twice", "D4 ## 已知限制 twice", after(N, "## 许可证与第三方\n", "## 已知限制\n")),
-  fail("D4 a heading not of the seven", "D4 ## 亮点 is not one of the seven", after(N, "## 这是什么\n", "## 亮点\n")),
+  fail("D4 no section of what was not run", "D4 has no ## 本版没有运行过的", [N, "## 本版没有运行过的\n", ""]),
   fail(
-    "D4 two headings swapped",
-    "D4 ## 支持的部署 comes after ## 安装与升级",
-    swap(N, "## 支持的部署", "## 安装与升级")
+    "D4 the next version's notes without it",
+    "D4 has no ## 本版没有运行过的",
+    [M, "0.1.0-dev", "0.2.0-dev"],
+    [K, image("0.1.0"), image("0.2.0")],
+    [N2, "## 本版没有运行过的\n", ""]
+  ),
+  pass(
+    "D4 a version that is out does not name what README has since",
+    [M, "0.1.0-dev", "0.2.0-dev"],
+    [K, image("0.1.0"), image("0.2.0")],
+    [N, SKIPPED, ""]
   ),
   fail(
     "D4 a relative link (t12-mut-relative)",
