@@ -102,7 +102,7 @@ func testIssueLinkPrecheckResources(t *testing.T) {
 	waitUniqueLinkCrawl(t, w, link)
 	one := poolOfOne(t, w.pool.Config().ConnString())
 	store := issuepg.New(one)
-	projects := newIssueProjects(project.Provide(one, nil))
+	projects := newIssueProjects(project.Provide(one))
 	resources := &collaborationWriteResources{}
 	locks := issueapp.NewLocks(projects, store, authorizerOn(one), resources, resources)
 	// The fixture's notification fan-outs lock work items' rows FOR SHARE and,

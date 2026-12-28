@@ -71,7 +71,7 @@ export async function mount(layout: "month" | "week" = "month", answer = true) {
   if (answer) await act(async () => lists()[0]!.answer(json(200, page())));
 }
 export const cards = (day: string) =>
-  [...dayOf(day).querySelectorAll<HTMLElement>("a[data-issue-id]")].map((node) => node.dataset.issueId);
+  [...dayOf(day).querySelectorAll<HTMLElement>("[data-issue-id]")].map((node) => node.dataset.issueId);
 /** The first work item as it is picked up. */
 export async function pickedUp() {
   const drag = await dragBy(cardOf(first.id));

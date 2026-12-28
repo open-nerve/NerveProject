@@ -189,21 +189,13 @@ export class IssueListPages {
       const { starts } = this;
       const sent = list.root.readSerial;
       const request: ReadRequest = { part, first: false, cursor: held.nextCursor, lower: held.cursorBoundary };
-      let counted: number | undefined;
-      const read = async () => {
-        const answer = await this.read(request);
-        counted = list.group(part.group, part.subgroup)?.total;
-        return answer;
-      };
-      const value = await list.reconciled.fetchPart(key, read, this.merge);
+      const value = await list.reconciled.fetchPart(key, () => this.read(request), this.merge);
       if (value === undefined) return this.starts > starts || list.deletedSince(sent) ? send() : undefined;
-      const group = groupAt(value, part);
       const { query } = list.scope;
-      // Somebody else has changed the cell, whose column and lane were counted before that, or a part that is not read.
-      const isBehind =
-        mayShare(query) && ((part.subgroup !== undefined && group?.total !== counted) || !makeUpTheList(value, query));
+      // Somebody else has changed a part that is not read.
+      const isBehind = mayShare(query) && !makeUpTheList(value, query);
       // Read again from its start, which ends there whatever that brings (toWhereItWas).
-      if (isBehind || !addsUp(group)) list.markStale(part);
+      if (isBehind || !addsUp(groupAt(value, part))) list.markStale(part);
       return value;
     };
     try {

@@ -31,7 +31,7 @@ import (
 // archivePlanning is planning's IssueTargets as the job's OpenPlanning, as
 // the app wires it (issue.Deps.Planning).
 func archivePlanning(w issueWorld) issueapp.OpenPlanning {
-	return issuePlanning{IssueTargets: planning.Provide(w.pool, newPlanningProjects(project.Provide(w.pool, nil))).IssueTargets}
+	return issuePlanning{IssueTargets: planning.NewIssueTargets(planning.Provide(w.pool), newPlanningProjects(project.Provide(w.pool)))}
 }
 
 // The literal dates distinguish 30-day months from calendar months and 31 days.
@@ -210,7 +210,7 @@ func TestAutoArchiveJobLockTimeoutPreservesPostgresError(t *testing.T) {
 	w.send(t, "alice", http.MethodPatch, "/api/v0/projects/"+w.web.String(), `{"archive_in":1}`, 200)
 	holder := holding(t, w.pool, "SELECT 1 FROM projects WHERE id=$1 FOR UPDATE", w.web)
 	defer release(t, holder)
-	p := project.Provide(w.pool, nil)
+	p := project.Provide(w.pool)
 	c := &eventCountingClock{base: clocktest.At(time.Now())}
 	probe := &requestProbe{TxManager: newTransactions(w.pool, config.DatabaseConfig{CommitTimeout: 2 * time.Second, LockTimeout: 300 * time.Millisecond}).jobs}
 	uc := issueapp.NewAutoArchive(issueapp.AutoArchiveDeps{Policies: p.ArchivePolicies, Projects: newIssueProjects(p), States: newIssueProjects(p), Planning: archivePlanning(w), Issues: issuepostgres.New(w.pool), Tx: probe, Clock: c, Events: discardIssueEvents{}})

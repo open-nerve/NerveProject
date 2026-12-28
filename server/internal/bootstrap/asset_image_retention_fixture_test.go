@@ -125,10 +125,10 @@ func (w imageRetentionWorld) age(t *testing.T, g imageReferenceWorld, days int, 
 func imagePurgeModules(pool *pgxpool.Pool) []purgeModule {
 	return []purgeModule{
 		{"asset", forAssetPurge(asset.NewPurger(asset.Provide(pool), providedImageReferences(pool), postgres.NewTxManager(pool, time.Second)))},
-		{"issue", issue.Provide(pool, protectedAssetReferences()).Purger},
-		{"planning", planning.Provide(pool, nil).Purger},
-		{"project", project.Provide(pool, protectedAssetReferences()).Purger},
-		{"workspace", workspace.Provide(pool, protectedAssetReferences()).Purger},
+		{"issue", issue.Provide(pool).Purger.Keeping(protectedAssetReferences())},
+		{"planning", planning.Provide(pool).Purger},
+		{"project", project.Provide(pool).Purger.Keeping(protectedAssetReferences())},
+		{"workspace", workspace.Provide(pool).Purger.Keeping(protectedAssetReferences())},
 		{"identity", identity.Provide(pool).Purger},
 	}
 }
@@ -177,7 +177,7 @@ func (s imageDeleteFault) Delete(ctx context.Context, key assetdomain.ObjectKey)
 func cleanImageObjects(t *testing.T, w imageRetentionWorld, objects assetStore) int {
 	t.Helper()
 	rows := assetpg.New(w.pool)
-	parents := assetParentReader{workspaces: workspace.Provide(w.pool, protectedAssetReferences()).AssetParents, projects: project.Provide(w.pool, protectedAssetReferences()).AssetParents, issues: issue.Provide(w.pool, protectedAssetReferences()).AssetParents}
+	parents := assetParentReader{workspaces: workspace.Provide(w.pool).AssetParents, projects: project.Provide(w.pool).AssetParents, issues: issue.Provide(w.pool).AssetParents}
 	uc := assetapp.NewCleanup(assetapp.CleanupDeps{Rows: rows, References: rows, Locks: rows, Writer: rows, Parents: parents, Objects: objects, Inventory: objects, Temporary: objects,
 		Tx: postgres.NewTxManager(w.pool, time.Second), Clock: clockAt(w.now), RuntimeNow: time.Now, Batch: 1, Budget: time.Minute, OperationTimeout: time.Minute, PurgeAfter: 60 * 24 * time.Hour})
 	var cursor assetapp.SweepCursor

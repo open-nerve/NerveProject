@@ -30,12 +30,7 @@ type Props = {
 export const ProjectsAppPowerKModalWrapper = observer(function ProjectsAppPowerKModalWrapper(props: Props) {
   const { commandsListComponent: CommandsListComponent, context, isOpen, onClose } = props;
   const { t } = useTranslation();
-  const { list, setIsWorkspaceLevel, handleKeyDown, shouldFilter } = usePaletteHost({
-    context,
-    isOpen,
-    onClose,
-    escapeEmptiesFirst: true,
-  });
+  const { list, setIsWorkspaceLevel, handleKeyDown, shouldFilter } = usePaletteHost({ context, isOpen, onClose });
 
   return (
     <ModalCore

@@ -50,7 +50,7 @@ function shown(): Layout | undefined {
   if (document.querySelector("table")) return "spreadsheet";
   if (document.querySelector("button[aria-pressed]")) return "calendar";
   if (document.querySelector(".horizontal-scrollbar")) return "kanban";
-  if (document.querySelector('a[data-issue-id="first"]')) return "list";
+  if (document.querySelector('[data-issue-id="first"]')) return "list";
   return undefined;
 }
 

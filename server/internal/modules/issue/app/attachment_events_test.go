@@ -70,9 +70,13 @@ func TestAttachmentEventsPayload(t *testing.T) {
 		item := domain.Issue{ID: id, WorkspaceID: e.WorkspaceID, ProjectID: e.ProjectID}
 		store := &attachmentChanges{item: &item, insert: func(got context.Context, row ActivityRow) error {
 			calls++
-			if got != ctx || row.ID == uuid.Nil() || row.WorkspaceID != e.WorkspaceID || row.ProjectID != e.ProjectID || row.IssueID != id || row.ActorID == nil || *row.ActorID != *e.ActorID || !row.At.Equal(e.OccurredAt) {
-				t.Errorf("lost context/stamp/host: %+v", row)
-			}
+			sharedtest.WantAll(t, row, map[string]bool{
+				"in the publishing transaction": got == ctx,
+				"an id":                         row.ID != uuid.Nil(),
+				"of the event's work item":      row.WorkspaceID == e.WorkspaceID && row.ProjectID == e.ProjectID && row.IssueID == id,
+				"the event's actor":             row.ActorID != nil && *row.ActorID == *e.ActorID,
+				"the event's moment":            row.At.Equal(e.OccurredAt),
+			})
 			a := row.Activity
 			if a.Field == nil || *a.Field != "attachment" || a.OldValue != nil || a.NewValue != nil {
 				t.Errorf("private or wrong activity: %+v", a)

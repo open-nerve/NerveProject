@@ -34,6 +34,8 @@ type Deps struct {
 	ReadSigner   app.ReadSigner
 	Sealing      app.SealingDeps
 	PurgeAfter   time.Duration
+	// Transfers are the raw transfers' buckets.
+	Transfers TransferLimiters
 }
 
 // Files are the files' settings the module goes by; the storage's are the
@@ -47,6 +49,7 @@ type Files struct {
 
 type Module struct {
 	transfer                       *httpadapter.Transfer
+	limiters                       TransferLimiters
 	useCases                       httpadapter.UseCases
 	cleanup                        *app.Cleanup
 	deleteScope                    *app.DeleteScope
@@ -100,18 +103,18 @@ func New(d Deps) (*Module, error) {
 		ResolveContent: app.NewResolveContent(app.ResolveContentDeps{Rows: d.Ports.store, Hosts: d.Access.Hosts, Caller: d.CallerCheck, Signer: d.ReadSigner,
 			ReadTx: d.ReadTx, Clock: d.Access.CredentialClock, RuntimeNow: d.RuntimeNow}),
 	}
-	return &Module{transfer: transfer, useCases: uc, cleanup: cleanup, deleteScope: deletion, cleanupInterval: files.CleanupInterval, cleanupBudget: files.CleanupBudget}, nil
+	return &Module{transfer: transfer, limiters: d.Transfers, useCases: uc, cleanup: cleanup, deleteScope: deletion, cleanupInterval: files.CleanupInterval, cleanupBudget: files.CleanupBudget}, nil
 }
 
 // TransferLimiters are the raw transfers' buckets by client IP: uploads and
 // reads take no unit from each other.
 type TransferLimiters struct{ Upload, Read *ratelimit.Bucket }
 
-func (m *Module) Register(router *httpserver.Router, api *httpserver.API, limiters TransferLimiters) {
+func (m *Module) Register(router *httpserver.Router, api *httpserver.API) {
 	httpadapter.Register(router, api, m.useCases)
-	read := api.TransferMiddleware(limiters.Read.Name(), limiters.Read)
+	read := api.TransferMiddleware(m.limiters.Read.Name(), m.limiters.Read)
 	if m.transfer != nil {
-		m.transfer.Register(router, api.TransferMiddleware(limiters.Upload.Name(), limiters.Upload), read)
+		m.transfer.Register(router, api.TransferMiddleware(m.limiters.Upload.Name(), m.limiters.Upload), read)
 	} else {
 		httpadapter.RegisterStorageNamespace(router, read)
 	}

@@ -23,6 +23,6 @@ func EventTypes() []string {
 // attachment's change, a link's crawl, a project's or a workspace's
 // deletion, and a cycle's or a module's deletion (M6 P3a spec R6).
 func Subscribers(ports Provided, inserter riveradapter.Inserter) []shared.EventSubscriber {
-	return []shared.EventSubscriber{app.NewAttachmentChanges(ports.attachmentChanges), app.NewCrawlOnLinkChange(riveradapter.NewLinkCrawls(inserter)),
-		shared.OnParentDeletion("issue_delete_rows_on_deletion", riveradapter.EnqueueDeleteRows(inserter)), app.NewMembershipRemovals(ports.membershipRemovals)}
+	return []shared.EventSubscriber{app.NewAttachmentChanges(ports.store), app.NewCrawlOnLinkChange(riveradapter.NewLinkCrawls(inserter)),
+		shared.OnParentDeletion("issue_delete_rows_on_deletion", riveradapter.EnqueueDeleteRows(inserter)), app.NewMembershipRemovals(ports.store)}
 }

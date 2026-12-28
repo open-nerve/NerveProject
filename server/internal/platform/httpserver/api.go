@@ -50,6 +50,11 @@ type APIConfig struct {
 	// Calls takes every call that reaches the call log's hook; optional:
 	// nil, and the hook is not there (M8 P3a spec R10).
 	Calls CallRecorder
+	// Answer gives an error of a request that is no ProblemError the one it is
+	// to be answered with, itself with it for the log, and returns any other as
+	// it is; optional. It is for what any request can fail of, whichever
+	// module's it is and before it is any's: the credential's read too.
+	Answer func(err error) error
 }
 
 // API is what the platform hands to every module's HTTP adapter: the error
@@ -69,7 +74,7 @@ type API struct {
 }
 
 // NewAPI returns the API value for cfg; every dependency of cfg is required
-// but Calls, and IPv6PrefixLen is from 1 to 128. The error names every
+// but Calls and Answer, and IPv6PrefixLen is from 1 to 128. The error names every
 // problem at once.
 func NewAPI(cfg APIConfig) (*API, error) {
 	var missing, problems []string
@@ -101,7 +106,7 @@ func NewAPI(cfg APIConfig) (*API, error) {
 		public[p] = true
 	}
 	return &API{
-		Errors:         NewAPIErrors(cfg.Logger),
+		Errors:         APIErrors{logger: cfg.Logger, answer: cfg.Answer},
 		logger:         cfg.Logger,
 		authenticator:  cfg.Authenticator,
 		public:         public,

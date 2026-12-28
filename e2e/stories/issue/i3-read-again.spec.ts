@@ -14,7 +14,7 @@ import {
   saveListPreferences,
 } from "../../fixtures/issue-list-page";
 import { createIssue, updateIssue, type Issue } from "../../fixtures/issues";
-import { issueBlock, issueRow, listGroup } from "../../fixtures/locators/issue-list";
+import { issueBlock, issueLink, issueRow, listGroup } from "../../fixtures/locators/issue-list";
 import { closePeekButton, peekView } from "../../fixtures/locators/issue-peek";
 import {
   atRest,
@@ -55,10 +55,11 @@ async function readOn(page: Page, group: Locator, ids: readonly string[]) {
   await expectListOrder(group, ids);
 }
 
-/** In the peek, opened from trigger and then closed, the member adds an emoji to the owner's. */
-async function reactInPeek(page: Page, recorded: Recorded, issue: Issue, trigger: Locator) {
+/** In the peek, opened from the work item's link and then closed, the member adds an emoji to the owner's. */
+async function reactInPeek(page: Page, recorded: Recorded, issue: Issue) {
   const peek = peekView(page);
-  await trigger.getByText(issue.name, { exact: true }).click();
+  const link = issueLink(page, issue.id);
+  await link.click();
   await expect(peek.getByRole("button", { name: "👍\uFE0F 1", exact: true })).toBeVisible();
   await readsSettled(recorded);
   await readAgain(page, recorded, readsAfter(issue), async () => {
@@ -66,7 +67,7 @@ async function reactInPeek(page: Page, recorded: Recorded, issue: Issue, trigger
     await expect(peek.getByRole("button", { name: "👍\uFE0F 2", exact: true })).toBeVisible();
   });
   await closePeekButton(peek).press("Enter");
-  await expect(trigger).toBeFocused();
+  await expect(link).toBeFocused();
 }
 
 /** Has nerve answer the page's next read of the project's work items that it is busy; gives how a failed read is said. */
@@ -132,7 +133,7 @@ test("C12 (read again): a list scrolled into its second page stays as it is when
   expect(before.top, "how far the list is scrolled down").toBeGreaterThan(0);
   const changed = await follow(page.locator("main"), { list, row: (await row.elementHandle())! });
   const read = queries.length;
-  await reactInPeek(page, recorded, middle, issueRow(page, middle.id));
+  await reactInPeek(page, recorded, middle);
   expect(await atRest(list)).toEqual(before);
   await expectListOrder(todo, shown);
   expect(await changed()).toEqual([]);
@@ -170,7 +171,7 @@ test("C12 (read again): a board scrolled to its last column stays as it is when 
   expect(before[1]!.left, "how far the board is scrolled to its end").toBeGreaterThan(0);
   const changed = await follow(page.locator("main"), { board, column, card: (await card.elementHandle())! });
   const read = queries.length;
-  await reactInPeek(page, recorded, middle, card);
+  await reactInPeek(page, recorded, middle);
   expect([await atRest(column), await atRest(board)]).toEqual(before);
   await expectListOrder(cancelled, ids);
   expect(await changed()).toEqual([]);

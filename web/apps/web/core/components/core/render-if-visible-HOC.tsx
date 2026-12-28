@@ -14,7 +14,8 @@ type Props = {
   verticalOffset?: number;
   horizontalOffset?: number;
   root?: MutableRefObject<HTMLElement | null>;
-  children: ReactNode;
+  /** What is shown in sight; or what is shown either way, told whether it is in sight, of which some stays drawn. */
+  children: ReactNode | ((isInSight: boolean) => ReactNode);
   // @types/react 19 removed the global JSX namespace; it now lives under React.
   as?: keyof React.JSX.IntrinsicElements;
   classNames?: string;
@@ -87,9 +88,10 @@ function RenderIfVisible(props: Props) {
     };
   }, [shouldVisible, intersectionRef, shouldRecordHeights]);
 
-  const child = shouldVisible ? <>{children}</> : placeholderChildren;
+  const staysDrawn = typeof children === "function";
+  const child = staysDrawn ? children(shouldVisible) : shouldVisible ? <>{children}</> : placeholderChildren;
   const style = shouldVisible || !shouldRecordHeights ? {} : { height: placeholderHeight.current, width: "100%" };
-  const className = shouldVisible || placeholderChildren ? classNames : cn(classNames, "bg-layer-1");
+  const className = shouldVisible || staysDrawn || placeholderChildren ? classNames : cn(classNames, "bg-layer-1");
 
   return React.createElement(as, { ref: intersectionRef, style, className }, child);
 }

@@ -18,7 +18,7 @@ func (s *Store) MarkReadBatch(ctx context.Context, b app.ReadBatch) (app.MarkedB
 		return app.MarkedBatch{}, err
 	}
 	ids, own := grantArrays(b.Grants)
-	marked, err := s.queries(ctx).MarkNotificationsRead(ctx, gen.MarkNotificationsReadParams{Now: b.Now, ReceiverID: b.ReceiverID, WorkspaceID: b.WorkspaceID,
+	marked, err := s.queries(ctx).MarkNotificationsRead(ctx, gen.MarkNotificationsReadParams{Now: b.Now, ActorID: b.ReceiverID, WorkspaceID: b.WorkspaceID,
 		ProjectIds: ids, ProjectOwn: own, Senders: senderTexts(b.Filter.Senders), Archived: b.Filter.Archived, Snoozed: b.Filter.Snoozed, After: b.After,
 		Batch: int32(b.Limit)})
 	if err != nil {

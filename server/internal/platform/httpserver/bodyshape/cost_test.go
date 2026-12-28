@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"runtime"
+	"runtime/debug"
 	"slices"
 	"strings"
 	"testing"
@@ -67,8 +68,12 @@ func TestCheckListsAtMostSixteenProblems(t *testing.T) {
 // of strings, a date, and a number in a value of any type. The number is
 // under 9,990 arrays: a check that read the value once a level would cost
 // the square of the depth. Not parallel: TotalAlloc counts the whole
-// process.
+// process. Not under the race detector, whose own bookkeeping is most of what
+// is allocated there: the limits are of what Check allocates.
 func TestCheckCostsAboutTheBody(t *testing.T) {
+	if built, ok := debug.ReadBuildInfo(); ok && slices.Contains(built.Settings, debug.BuildSetting{Key: "-race", Value: "true"}) {
+		t.Skip("the race detector allocates more than the limits here allow")
+	}
 	// An open map of closed objects: a client's key is part of every path under it.
 	groups := &Table{
 		Nodes: []Node{

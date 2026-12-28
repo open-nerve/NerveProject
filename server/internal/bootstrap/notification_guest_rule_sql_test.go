@@ -70,7 +70,7 @@ func TestNotificationGuestRuleSQLIsHiddenFrom(t *testing.T) {
 	}
 
 	store := notificationpg.New(pool)
-	rule := notificationIssues{issue.Provide(pool, nil).NotificationIssues}
+	rule := notificationIssues{issue.Provide(pool).NotificationIssues}
 	tx := postgres.NewTxManager(pool, 5*time.Second)
 	filter := notificationdomain.Filter{Senders: notificationdomain.TabSenders(notificationdomain.TabAll)}
 	inbox := func(cells ...guestCell) notificationapp.Inbox {

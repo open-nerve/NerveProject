@@ -157,7 +157,7 @@ func TestIssueLinkCountCursorAuthorization(t *testing.T) {
 	grouped := w.newWorkItemBy(t, "walt", w.web, fmt.Sprintf(`{"name":"Other group","state_id":%q}`, w.done))
 	unrel := w.newWorkItemBy(t, "walt", w.web, `{"name":"No subscription"}`)
 	for _, id := range []uuid.UUID{visible, filtered, grouped} {
-		listSeedSQL(t, w, `INSERT INTO issue_subscribers(id,workspace_id,project_id,issue_id,subscriber_id) VALUES($1,$2,$3,$4,$5)`, uuid.NewV7(), w.acme, w.web, id, w.ids["bob"])
+		insertIssueSubscriber(t, w.pool, itemPlace{w.acme, w.web, id}, w.ids["bob"])
 	}
 	outside := createdProject(t, w.contract, w.base, w.tokens["alice"], "acme", "Private", "PRIVATE")
 	private := w.newWorkItemIn(t, outside, `{"name":"Private"}`)

@@ -2,11 +2,13 @@ package bootstrap
 
 import (
 	"context"
+	"time"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
+	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
 // workspaceIDs is workspace's WorkspaceDirectory for the modules that take a
@@ -65,6 +67,17 @@ func (a workspaceAccounts) ShareAccount(ctx context.Context, id uuid.UUID) (work
 func (a workspaceAccounts) ShareAccountByEmail(ctx context.Context, email string) (workspace.AccountState, bool, error) {
 	state, found, err := a.accounts.ShareAccountByEmail(ctx, email)
 	return workspace.AccountState(state), found, err
+}
+
+// workspaceCallerAccount is identity's CredentialLock as workspace's
+// CallerAccountLock: the same lock, its answer converted.
+type workspaceCallerAccount struct {
+	lock identity.CredentialLock
+}
+
+func (a workspaceCallerAccount) LockCallerAccount(ctx context.Context, actor shared.Actor, now time.Time) (workspace.AccountState, error) {
+	state, err := a.lock.LockCallerAccount(ctx, actor, now)
+	return workspace.AccountState(state), err
 }
 
 // workspaceProfiles is identity's PublicProfiles as workspace's

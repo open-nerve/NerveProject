@@ -353,10 +353,8 @@ test("H13 (page): bob's All work items pages past a hundred work items across pr
   const recorded = recordApi(page);
   await page.goto(workspaceViewPath(slug, "all-issues"));
   const rows = page.getByRole("table").locator("tbody > tr");
-  // The table's first draw is one long task after the list's answer, with nothing on the page in between (the loader
-  // gives way to the table in the same commit): its work items are seconds old, so every row is drawn in full at once
-  // (isIssueNew), cells and all. From the goto's end to the hundredth row: 0.8 s on a developer's laptop, 3.2, 4.9 and
-  // 6.8 s under its 4×, 6× and 8× CPU throttling (M7/P8 h13ci); a slow CI runner went past the default 5 s.
+  // From the goto's end the app starts, reads and draws its table: 0.8 s on a developer's laptop, 4.4 s under its 8× CPU
+  // throttling, which leaves the default 5 s too little on a slow CI runner.
   await expect(rows).toHaveCount(100, { timeout: 15_000 });
   await readsSettled(recorded);
   // Scrolled to the table's Load more, which a click would also take (WebKit loads the rest on the scroll alone, and

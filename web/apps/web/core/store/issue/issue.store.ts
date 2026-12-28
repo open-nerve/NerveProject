@@ -17,6 +17,8 @@ export class IssueStore {
   /** The work items hidden with a deleted ancestor (withdraw) that no read has brought back since. */
   private readonly withdrawn = observable.set<string>();
   readonly issuesIdentifierMap: Record<string, string> = {};
+  /** The work item this tab made last: its row is drawn as it comes into a list, before the window has it in view. */
+  madeLast: string | undefined;
   constructor(private readonly root: IssueRootStore) {
     makeObservable(this, { issuesIdentifierMap: observable });
   }

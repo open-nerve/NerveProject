@@ -25,24 +25,24 @@ import (
 func assetOwners(w issueWorld) assetHostAccess {
 	c := composedOn(w.pool, moduleConfig)
 	projects := project.New(c.projectDeps())
-	return assetHostAccess{workspace.New(c.workspaceDeps(projects)).AssetAccess(), projects.AssetAccess(), issue.New(c.issueDeps()).AssetAccess()}
+	return assetHostAccess{workspace.New(c.workspaceDeps()).AssetAccess(), projects.AssetAccess(), issue.New(c.issueDeps()).AssetAccess()}
 }
 
 func checkAssetOwner(t *testing.T, w issueWorld, a assetHostAccess, actor shared.Actor, q assetapp.HostRequest, h assetapp.Host) error {
 	t.Helper()
 	return postgres.NewTxManager(w.pool, 2*time.Second).WithinTx(t.Context(), func(ctx context.Context) error {
 		if h.WorkspaceID != uuid.Nil() {
-			if _, err := (assetWorkspaceLocks{workspace.Provide(w.pool, nil).AssetParents}).ShareMany(ctx, []uuid.UUID{h.WorkspaceID}); err != nil {
+			if _, err := (assetWorkspaceLocks{workspace.Provide(w.pool).AssetParents}).ShareMany(ctx, []uuid.UUID{h.WorkspaceID}); err != nil {
 				return err
 			}
 		}
 		if h.ProjectID != uuid.Nil() {
-			if _, err := (assetProjectLocks{project.Provide(w.pool, nil).Projects}).LockMany(ctx, []uuid.UUID{h.ProjectID}); err != nil {
+			if _, err := (assetProjectLocks{project.Provide(w.pool).Projects}).LockMany(ctx, []uuid.UUID{h.ProjectID}); err != nil {
 				return err
 			}
 		}
 		if h.DraftID != uuid.Nil() {
-			if _, err := (assetDraftLocks{issue.Provide(w.pool, nil).AssetParents}).LockMany(ctx, []uuid.UUID{h.DraftID}); err != nil {
+			if _, err := (assetDraftLocks{issue.Provide(w.pool).AssetParents}).LockMany(ctx, []uuid.UUID{h.DraftID}); err != nil {
 				return err
 			}
 		}

@@ -27,7 +27,7 @@ func TestIssueDeleteSubscriberRegistration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	subs := issue.Subscribers(issue.Provide(pool, nil), jobInserter{client: client})
+	subs := issue.Subscribers(issue.Provide(pool), jobInserter{client: client})
 	index := slices.IndexFunc(subs, func(s shared.EventSubscriber) bool { return s.Name == "issue_delete_rows_on_deletion" })
 	if index < 0 || !reflect.DeepEqual(subs[index].Types, []string{"project.deleted", "workspace.deleted"}) {
 		t.Fatalf("missing deletion subscriber: %+v", subs)
@@ -70,7 +70,7 @@ func TestIssueDeleteSubscriberRegistration(t *testing.T) {
 			var caller context.Context
 			var tx pgx.Tx
 			var visible int
-			subscribers := issue.Subscribers(issue.Provide(pool, nil), jobInserter{client: client})
+			subscribers := issue.Subscribers(issue.Provide(pool), jobInserter{client: client})
 			subscribers = append(subscribers, shared.EventSubscriber{Name: "observe original transaction", Types: []string{"project.deleted", "workspace.deleted"}, Handle: func(ctx context.Context, _ shared.Event) error {
 				got, ok := postgres.Tx(ctx)
 				if !ok || got != tx || ctx != caller {
@@ -186,7 +186,7 @@ func TestNewAppDeleteRowsJobRuns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d, err := newDispatcher(eventTypes(), issue.Subscribers(issue.Provide(w.pool, nil), jobInserter{client: client}))
+	d, err := newDispatcher(eventTypes(), issue.Subscribers(issue.Provide(w.pool), jobInserter{client: client}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,7 +227,7 @@ func TestNewAppDeleteRowsJobRuns(t *testing.T) {
 	}
 	// A periodic purge may run between job completion and the audit read.
 	// Exercise that order explicitly: this fixture must remain within retention.
-	if count, err := drainPurgeModule(issue.Provide(w.pool, nil).Purger, pgtest.Soon(t), time.Now().Add(-retention), 1); err != nil || count != 0 {
+	if count, err := drainPurgeModule(issue.Provide(w.pool).Purger, pgtest.Soon(t), time.Now().Add(-retention), 1); err != nil || count != 0 {
 		t.Fatalf("purge removed audit fixtures: count=%d err=%v", count, err)
 	}
 	for _, target := range []struct {

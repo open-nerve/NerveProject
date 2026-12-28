@@ -88,13 +88,15 @@ type scope struct {
 // reachingWrite.reach, in its order, as reached under the lock (reachUnder);
 // and, for a write on either of two work items, its second, as read under
 // the lock, and the grant the decision that let the write through answered,
-// on either work item's project.
+// on either work item's project. states are the project's, once the write has
+// read them under the lock (IssueUpdate.check), nil before.
 type held struct {
 	project LockedProject
 	issue   domain.Issue
 	grant   shared.Grant
 	reached []end
 	instead end
+	states  []StateRef
 }
 
 // run takes w's precheck, before any lock and outside any transaction; then,

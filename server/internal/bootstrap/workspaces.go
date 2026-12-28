@@ -35,12 +35,12 @@ func Workspaces(ctx context.Context, cfg config.Config, logOut, out io.Writer, c
 	defer pool.Close()
 	businessClock := newClock(cfg)
 	admin := workspace.NewAdmin(workspace.AdminDeps{
-		Pool:     pool,
+		Ports:    workspace.Provide(pool),
 		Tx:       newCommandTx(pool, cfg.Database),
 		Clock:    businessClock,
 		Logger:   logger,
 		Accounts: workspaceAccounts{accounts: identity.Provide(pool).Accounts},
-		Counts:   project.Provide(pool, nil).ProjectMembershipCounts,
+		Counts:   project.Provide(pool).ProjectMembershipCounts,
 	})
 	line, err := cmd(ctx, admin)
 	if err != nil {

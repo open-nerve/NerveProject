@@ -114,7 +114,7 @@ func wantAnswer(t *testing.T, w *triageWorld, got domain.Issue, facts domain.Int
 // read; the intake row, accepted, alice's at that moment; its activity,
 // from the row's effective status, pending for a snooze run out, to
 // accepted; then the update core with the patch {state: Backlog}, at the
-// same moment: the state read again and checked, the work item moved from
+// same moment, on the states as already read: the work item moved from
 // Triage to Backlog, not completed, its activity after the triage's,
 // issue.updated with the triage's change of intake first, then the
 // state's, as the activity has them (M8 P2a spec 2.2, 2.8), the work item
@@ -138,8 +138,9 @@ func TestTriageIntakeIssueAcceptsIntoTheDefaultState(t *testing.T) {
 				t.Fatalf("Execute() = %v", err)
 			}
 			calls := append(triaged(id), line("States", web), line("TriageIntake", id, domain.IntakeAccepted), line("InsertActivities", 1),
-				line("States", web), line("UpdateIssue", id), line("InsertActivities", 1), line("GetIssue", id), counted(id))
+				line("UpdateIssue", id), line("InsertActivities", 1), line("GetIssue", id), counted(id))
 			sharedtest.WantWrites(t, w.log.calls, calls...)
+			sharedtest.WantNone(t, sharedtest.After(t, w.log.calls, "States"), "States")
 			if want := []app.IntakeTriage{{IssueID: id, Status: domain.IntakeAccepted, By: alice, At: clockNow}}; !reflect.DeepEqual(w.intake.triages, want) {
 				t.Errorf("the triages written %+v, want %+v", w.intake.triages, want)
 			}
@@ -335,7 +336,7 @@ func TestATriagePublishesAfterItsWrites(t *testing.T) {
 		}},
 		{"an accept", domain.Triage{Status: domain.IntakeAccepted}, func(id uuid.UUID) []string {
 			return append(triaged(id), line("States", web), line("TriageIntake", id, domain.IntakeAccepted), line("InsertActivities", 1),
-				line("States", web), line("UpdateIssue", id), line("InsertActivities", 1))
+				line("UpdateIssue", id), line("InsertActivities", 1))
 		}},
 	} {
 		for _, failing := range []bool{false, true} {

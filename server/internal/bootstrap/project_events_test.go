@@ -72,7 +72,7 @@ func TestProjectWritesPublishTheirEvents(t *testing.T) {
 	w := newIssueWorld(t)
 	probe := &projectProbe{t: t, pool: w.pool}
 	route := newProjectRouteWithPublisher(t, w.pool, postgres.NewTxManager(w.pool, 2*time.Second), authorizerOn(w.pool),
-		workspace.Provide(w.pool, nil).WorkspaceMembers, projectDeletionPublisher(t, w.pool, probe.subscriber()))
+		workspace.Provide(w.pool).WorkspaceMembers, projectDeletionPublisher(t, w.pool, probe.subscriber()))
 	alice, bob := w.ids["alice"], w.ids["bob"]
 	send := func(method, path, body string, want int) string {
 		t.Helper()

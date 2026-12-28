@@ -157,6 +157,19 @@ export async function press(target: Target, within: Within = document) {
 }
 
 /**
+ * The pointer comes onto it and rests there, long enough for a tooltip to open: a mouse's events as a browser gives
+ * them, the pointer's and then the mouse's, on the element alone and up from it.
+ */
+export async function rest(target: Element | null | undefined) {
+  await act(async () => {
+    if (!target) throw new Error("There is nothing there to rest on");
+    for (const type of ["pointerover", "pointerenter", "mouseover", "mouseenter", "mousemove"])
+      target.dispatchEvent(new MouseEvent(type, { bubbles: !type.endsWith("enter") }));
+  });
+  await settle(1_000);
+}
+
+/**
  * Picks an option, by its name or as an element, with the pointer: a list that opens under a field picks as the pointer
  * goes down, before the field would lose the focus, or at the click. No time passes.
  */

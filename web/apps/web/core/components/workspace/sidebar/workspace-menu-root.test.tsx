@@ -37,7 +37,11 @@ afterEach(() => tab.close());
 const reads = () => tab.nerve.to("/api/v0/workspaces");
 const asked = (count: number) => act(async () => until(() => reads().length === count, `read ${count}`));
 const inMenu = (selector: string) => [...document.querySelectorAll(`[role="menu"] ${selector}`)];
-const entries = () => inMenu("a[id]").map((entry) => entry.getAttribute("href"));
+/** The links that open a workspace, not those of the one shown (its settings, inviting) nor a new one's. */
+const entries = () =>
+  inMenu("a")
+    .map((entry) => entry.getAttribute("href"))
+    .filter((href) => href !== "/create-workspace" && !href?.includes("/settings"));
 
 it("reads the workspaces again as it opens, the ones held there meanwhile, and shows one joined since", async () => {
   expect(reads()).toEqual([]);

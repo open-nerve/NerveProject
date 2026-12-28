@@ -470,6 +470,11 @@ test("I18 (page): / opens the top navigation's search, and the list of shortcuts
     "data-value",
     `issue-${issue.id}`
   );
+  // Escape empties the search first, and closes the box once it is empty.
+  await page.keyboard.press("Escape");
+  await expect(input).toHaveValue("");
+  await expect(input).toBeFocused();
+  await expect(panel).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(panel).toHaveCount(0);
 

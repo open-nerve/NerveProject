@@ -42,8 +42,8 @@ func (c gatedClock) Now() time.Time {
 // transactions tx, clock its clock, and a write gate it must not enter.
 func cyclePreferencesChange(t *testing.T, pool *pgxpool.Pool, tx shared.TxManager, clock planningapp.Clock) *planningapp.UpdateCyclePreferences {
 	store := planningpg.New(pool)
-	locks := planningapp.NewLocks(newPlanningProjects(project.Provide(pool, nil)), store, authorizerOn(pool), noWriteGate{t}, tx)
-	return planningapp.NewUpdateCyclePreferences(planningapp.UpdatePreferencesDeps{Locks: locks, Settings: issue.Provide(pool, nil).ListSettings,
+	locks := planningapp.NewLocks(newPlanningProjects(project.Provide(pool)), store, authorizerOn(pool), noWriteGate{t}, tx)
+	return planningapp.NewUpdateCyclePreferences(planningapp.UpdatePreferencesDeps{Locks: locks, Settings: issue.Provide(pool).ListSettings,
 		Clock: clock, Preferences: store})
 }
 

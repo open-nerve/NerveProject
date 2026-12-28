@@ -10,6 +10,11 @@ export function issueRow(host: Page | Locator, id: string): Locator {
   return host.locator(`[data-issue-id="${id}"]`);
 }
 
+/** The link of the work item's row (issueRow): of its name alone, it takes the presses of all of the row but its controls. */
+export function issueLink(host: Page | Locator, id: string): Locator {
+  return issueRow(host, id).locator("a[data-row-link]");
+}
+
 /** The wrapper that a list or a board keeps in its group for the work item of id, its content drawn or not. */
 export function issueBlock(host: Page | Locator, id: string): Locator {
   return host.locator(`[id^="issue_${id}_"]`);

@@ -38,17 +38,23 @@ func (h handler) ListWebhookDeliveries(ctx context.Context, req gen.ListWebhookD
 }
 
 // deliveryOf is the log row l as the API shows it (WebhookDelivery): its
-// five request headers as they were sent; its status and the start of the
+// five request headers as they were sent, null when it is of a delivery given
+// up, which says after how many tries; its status and the start of the
 // receiver's body, or with neither its kind of error, the others null.
 // Never its webhook or its owner, the list's and the caller.
 func deliveryOf(l app.DeliveryLog) gen.WebhookDelivery {
 	d := gen.WebhookDelivery{ID: l.ID, DeliveryID: l.DeliveryID, EventID: l.EventID, EventType: l.EventType, Attempt: l.Attempt,
-		RequestURL: l.RequestURL, RequestHeaders: gen.WebhookDeliveryHeaders{ContentType: l.RequestHeaders["Content-Type"],
-			UserAgent: l.RequestHeaders["User-Agent"], XNerveEvent: l.RequestHeaders["X-Nerve-Event"],
-			XNerveDelivery: l.RequestHeaders["X-Nerve-Delivery"], XNerveSignature: l.RequestHeaders["X-Nerve-Signature"]},
+		RequestURL: l.RequestURL, RequestHeaders: nullable.NewNullNullable[gen.WebhookDeliveryHeaders](),
 		RequestBody: l.RequestBody, RequestTruncated: l.RequestTruncated, ResponseStatus: nullable.NewNullNullable[int](),
-		ErrorKind: nullable.NewNullNullable[gen.WebhookDeliveryError](), ResponseBody: nullable.NewNullNullable[string](),
-		DurationMs: l.DurationMS, CreatedAt: l.CreatedAt}
+		ErrorKind: nullable.NewNullNullable[gen.WebhookDeliveryError](), GivenUpAfter: nullable.NewNullNullable[int](),
+		ResponseBody: nullable.NewNullNullable[string](), DurationMs: l.DurationMS, CreatedAt: l.CreatedAt}
+	if h := l.RequestHeaders; h != nil {
+		d.RequestHeaders = nullable.NewNullableWithValue(gen.WebhookDeliveryHeaders{ContentType: h["Content-Type"], UserAgent: h["User-Agent"],
+			XNerveEvent: h["X-Nerve-Event"], XNerveDelivery: h["X-Nerve-Delivery"], XNerveSignature: h["X-Nerve-Signature"]})
+	}
+	if l.GivenUpAfter != 0 {
+		d.GivenUpAfter = nullable.NewNullableWithValue(l.GivenUpAfter)
+	}
 	if l.ResponseStatus != nil {
 		d.ResponseStatus = nullable.NewNullableWithValue(*l.ResponseStatus)
 	}

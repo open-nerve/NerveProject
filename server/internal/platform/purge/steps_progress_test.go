@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -27,7 +28,7 @@ func (q *protectedProbe) Delete(ctx context.Context, p deleteParams) ([]uuid.UUI
 
 // page is one page of the probe's step after after.
 func (q *protectedProbe) page(ctx context.Context, after uuid.UUID, limit int) (Page, error) {
-	return Protected("probe", q.Candidates, q.Delete, protectedRefs()).Delete(ctx, Batch{Cutoff: time.Now(), After: after, Limit: limit})
+	return Protected("probe", q.Candidates, q.Delete).Delete(ctx, Batch{Cutoff: time.Now(), After: after, Limit: limit, References: protectedRefs()})
 }
 
 func TestProtectedPurgeKeepsCommittedProgressOnError(t *testing.T) {
@@ -138,7 +139,22 @@ func TestRowsIsOneStatementAPage(t *testing.T) {
 	if got, err := step.Delete(t.Context(), Batch{Cutoff: cutoff, After: protectedID(9), Limit: 5}); err != lost || got != (Page{After: protectedID(9)}) {
 		t.Errorf("a failed page = %+v, %v", got, err)
 	}
-	if p := New([]Step{step, Protected("other", (&protectedProbe{}).Candidates, (&protectedProbe{}).Delete, nil)}); !slices.Equal(p.ProtectedTables(), []string{"other"}) {
+	if p := New([]Step{step, Protected("other", (&protectedProbe{}).Candidates, (&protectedProbe{}).Delete)}); !slices.Equal(p.ProtectedTables(), []string{"other"}) {
 		t.Errorf("protected %v, want only the step of Protected", p.ProtectedTables())
+	}
+}
+
+// The references a row may be kept by are the Purger's (Keeping), not the
+// step's: the row one of them refers to is passed over, blocked, and the page
+// is good; the same Purger without them fails on it, saying which table.
+func TestKeepingPassesOverTheRowsItsReferencesReferTo(t *testing.T) {
+	q := &protectedProbe{candidates: []uuid.UUID{protectedID(1)}, remove: func(context.Context, []uuid.UUID) ([]uuid.UUID, error) { return nil, protectedError() }}
+	p := New([]Step{Protected("probe", q.Candidates, q.Delete)})
+	got, err := p.Keeping(protectedRefs()).Page(t.Context(), time.Now(), 5, Cursor{})
+	if want := (Progress{Cursor: Cursor{Table: "probe", After: protectedID(1)}, Scanned: 1, Blocked: 1}); err != nil || got != want {
+		t.Errorf("keeping: %+v, %v; want %+v", got, err, want)
+	}
+	if got, err := p.Page(t.Context(), time.Now(), 5, Cursor{}); err == nil || !strings.Contains(err.Error(), "purge probe") || got.Scanned != 0 {
+		t.Errorf("without its references: %+v, %v; want the refusal", got, err)
 	}
 }

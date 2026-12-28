@@ -28,11 +28,11 @@ func TestModulePurge(t *testing.T) {
 		t.Run(table, func(t *testing.T) {
 			s, pool := newStore(t)
 			parent := purgeParent(t, s, pool)
-			purgetest.Table{Name: table, Pool: pool, Tx: postgres.NewTxManager(pool, time.Second), Purger: project.Provide(pool, nil).Purger, Now: now,
+			purgetest.Table{Name: table, Pool: pool, Tx: postgres.NewTxManager(pool, time.Second), Purger: project.Provide(pool).Purger, Now: now,
 				Insert: func(n int, deleted *time.Time) { purgeRow(t, s, pool, table, purgetest.ID(n), parent, nil, deleted) }}.Check(t)
 		})
 	}
-	if tables := project.Provide(nil, nil).Purger.Tables(); !slices.Equal(tables, purgedTables) {
+	if tables := project.Provide(nil).Purger.Tables(); !slices.Equal(tables, purgedTables) {
 		t.Errorf("purges %q, want %q", tables, purgedTables)
 	}
 	t.Run("child before parent direct counts", func(t *testing.T) {
@@ -47,7 +47,7 @@ func TestModulePurge(t *testing.T) {
 		purgeRow(t, s, pool, "labels", labelParent, root, nil, &old)
 		purgeRow(t, s, pool, "labels", purgetest.ID(93), root, &labelParent, &old)
 		purgeRow(t, s, pool, "states", purgetest.ID(94), root, nil, &old)
-		count, err := purgetest.All(t.Context(), project.Provide(pool, nil).Purger, cutoff, 1)
+		count, err := purgetest.All(t.Context(), project.Provide(pool).Purger, cutoff, 1)
 		if err != nil || count != 6 {
 			t.Fatalf("child-before-parent direct count=%d,%v; want 6 (no CASCADE stealing eligible rows)", count, err)
 		}
@@ -64,7 +64,7 @@ func TestModulePurge(t *testing.T) {
 		purgeRow(t, s, pool, "labels", labelParent, root, nil, &recent)
 		purgeRow(t, s, pool, "labels", purgetest.ID(93), root, &labelParent, &recent)
 		purgeRow(t, s, pool, "states", purgetest.ID(94), root, nil, &recent)
-		count, err := purgetest.All(t.Context(), project.Provide(pool, nil).Purger, cutoff, 1)
+		count, err := purgetest.All(t.Context(), project.Provide(pool).Purger, cutoff, 1)
 		if err != nil || count != 1 {
 			t.Fatalf("recent CASCADE direct count=%d,%v; want parent only", count, err)
 		}

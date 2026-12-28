@@ -11,6 +11,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/clock/clocktest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // The use cases of the caller's account and preferences: UpdateMe,
@@ -60,7 +61,7 @@ func TestUpdateProfile(t *testing.T) {
 		Theme: ptr("dark"), OnboardingStep: domain.OnboardingStepsPatch{ProfileComplete: ptr(true)}, LastWorkspaceSet: true,
 	}
 
-	got, err := app.NewUpdateProfile(account, clocktest.At(now)).Execute(shared.WithActor(context.Background(), tokenActor), patch)
+	got, err := app.NewUpdateProfile(account, &sharedtest.Tx{}, clocktest.At(now)).Execute(shared.WithActor(context.Background(), tokenActor), patch)
 
 	if err != nil || got != account.profile {
 		t.Errorf("Execute() = %+v, %v; want %+v", got, err, account.profile)
@@ -84,7 +85,7 @@ func TestAccountPatchesAreChecked(t *testing.T) {
 			return err
 		}, []string{"display_name", "user_timezone"}},
 		{"UpdateProfile", func(f *fakeAccount) error {
-			_, err := app.NewUpdateProfile(f, clocktest.At(now)).Execute(ctx, domain.ProfilePatch{Theme: ptr("neon"), StartOfTheWeek: ptr(7)})
+			_, err := app.NewUpdateProfile(f, &sharedtest.Tx{}, clocktest.At(now)).Execute(ctx, domain.ProfilePatch{Theme: ptr("neon"), StartOfTheWeek: ptr(7)})
 			return err
 		}, []string{"theme", "start_of_the_week"}},
 	}
@@ -131,7 +132,7 @@ func TestAccountUseCasesErrors(t *testing.T) {
 			return err
 		}},
 		{"UpdateProfile", func(ctx context.Context, f *fakeAccount) error {
-			_, err := app.NewUpdateProfile(f, clocktest.At(now)).Execute(ctx, domain.ProfilePatch{})
+			_, err := app.NewUpdateProfile(f, &sharedtest.Tx{}, clocktest.At(now)).Execute(ctx, domain.ProfilePatch{})
 			return err
 		}},
 	}

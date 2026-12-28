@@ -119,9 +119,12 @@ test("C7: top navigation keeps a multi-select command open for confirmed label c
     )
     .toEqual([alpha.id, beta.id].toSorted());
   await expect(page.getByRole("option", { name: "Beta label", exact: true })).toBeVisible();
+  // as in the palette, Escape empties the search first, and closes the panel once it is empty
+  await input.press("Escape");
+  await expect(input).toHaveValue("");
+  await expect(page.locator("[cmdk-list]")).toHaveCount(1);
   await input.press("Escape");
   await expect(page.locator("[cmdk-list]")).toHaveCount(0);
-  await expect(input).toHaveValue("");
   expect(watch.apiRequests.filter((item) => item === `PATCH ${path}`)).toHaveLength(2);
   await input.click();
   await expect(page.getByRole("option", { name: /^Add labels/ })).toBeVisible();
@@ -131,6 +134,67 @@ test("C7: top navigation keeps a multi-select command open for confirmed label c
   await input.click();
   await expect(page.getByRole("option", { name: /^Add labels/ })).toBeVisible();
   await input.press("Escape");
+  await expectListPageQuiet(page, watch);
+});
+
+test("C7: commands and labels picked by the pointer leave the focus in the search, where what is typed next goes", async ({
+  api,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  await createLabel(api, seed.member.token, seed.project.id, { name: "Alpha label" });
+  await createLabel(api, seed.member.token, seed.project.id, { name: "Beta label" });
+  const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "Labels by the pointer" });
+  const watch = await openIssueDetail(page, seed, issue);
+  const top = page.getByPlaceholder("Search commands...", { exact: true });
+  const labels = (name: string | RegExp) => page.getByRole("option", { name, exact: true });
+  for (const [host, search] of [
+    ["the top navigation's box", top],
+    ["the palette", page.getByRole("combobox")],
+  ] as const) {
+    await test.step(host, async () => {
+      if (search === top) await top.click();
+      else await openCommands(page);
+      await labels(/^Add labels/).click();
+      await expect(search).toBeFocused();
+      const picked = await answerTo(page, "PATCH", `/api/v0/issues/${issue.id}`, () => labels("Alpha label").click());
+      expect(picked.status()).toBe(200);
+      await page.keyboard.type("Beta");
+      await expect(search).toHaveValue("Beta");
+      await expect(labels(/label$/)).toHaveText(["Beta label"]);
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("option")).toHaveCount(0);
+    });
+  }
+  await expectListPageQuiet(page, watch);
+});
+
+test("C7: the palette's search names its selected row to a screen reader, as it opens and as the search leaves others", async ({
+  api,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "Told of rows" });
+  const watch = await openIssueDetail(page, seed, issue);
+  await openCommands(page);
+  const search = page.getByRole("combobox");
+  /** Waits for the search to name a row that is selected, and gives its text. */
+  const told = async () => {
+    await expect
+      .poll(async () => {
+        const id = await search.getAttribute("aria-activedescendant");
+        return id && page.locator(`[id="${id}"]`).getAttribute("aria-selected");
+      })
+      .toBe("true");
+    return page.locator('[role="option"][aria-selected="true"]').innerText();
+  };
+  const first = await told();
+  await selectCommand(page, /^Change state/);
+  const second = await told();
+  await search.fill("Done");
+  await expect(page.getByRole("option")).toHaveText(["Done"]);
+  expect([first === second, await told()]).toEqual([false, "Done"]);
   await expectListPageQuiet(page, watch);
 });
 

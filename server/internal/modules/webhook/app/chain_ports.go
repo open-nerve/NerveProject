@@ -63,7 +63,7 @@ type DrainedChain interface {
 	// else the row due by now earliest, then by id (R4), else HeadNone. Two probes of the head index, each by its own
 	// condition.
 	Head(ctx context.Context, webhookID, chainID uuid.UUID, now time.Time) (HeadRow, HeadState, error)
-	// Finish deletes the row id: delivered, given up or ended.
+	// Finish deletes the row id: delivered, given up or ended. It is called after the log row of its transaction, if any.
 	Finish(ctx context.Context, id uuid.UUID) error
 	// Reschedule counts an attempt of the row id and makes it due at at.
 	Reschedule(ctx context.Context, id uuid.UUID, at time.Time) error

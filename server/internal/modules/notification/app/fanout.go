@@ -43,7 +43,9 @@ func NewFanout(d FanoutDeps) *Fanout { return &Fanout{d: d} }
 // name its work item, its id, its moment or a real actor is refused. The
 // work item is locked first (ShareIssue), and one deleted writes nothing;
 // then only reads that take no lock (spec 2.6): the work item's columns and
-// subscribers, the recipients of what e notifies of (domain.Recipients),
+// those who subscribe to it and did at e's moment, so that no one hears of a
+// change from before he followed the work item, the recipients of what e
+// notifies of (domain.Recipients),
 // the names of its state and its project, the recheck of issue.read on its
 // row's workspace and project, and the text of a comment e is of; and the
 // insert of the rows the recheck allows, by the issue module's guest rule
@@ -77,7 +79,7 @@ func (u *Fanout) Execute(ctx context.Context, e shared.Event) error {
 		if !found {
 			return fmt.Errorf("work item %s is locked but not read", item)
 		}
-		subscribers, err := u.d.Issues.SubscriberIDs(ctx, item)
+		subscribers, err := u.d.Issues.SubscriberIDs(ctx, item, e.OccurredAt)
 		if err != nil {
 			return err
 		}

@@ -12,7 +12,7 @@ import { createDraft, createIssue, issueArchived } from "../../fixtures/issues";
 import { deleteButton } from "../../fixtures/locators/controls";
 import { editable } from "../../fixtures/locators/editor";
 import { descriptionBox, descriptionEditor, issueTitle } from "../../fixtures/locators/issue-detail";
-import { issueRow } from "../../fixtures/locators/issue-list";
+import { issueLink, issueRow } from "../../fixtures/locators/issue-list";
 import { closePeekButton, peekView } from "../../fixtures/locators/issue-peek";
 import { VISIT } from "../../fixtures/mounts";
 import { answerTo } from "../../fixtures/requests";
@@ -121,7 +121,7 @@ for (const kind of ["row", "column"] as const) {
     await expect(modalDialog(page)).toHaveCount(0);
     expect(await pageBehindHidden(page)).toBe(false);
     expect(watch.apiRequests.filter((request) => /^(POST|PATCH|DELETE) .*drafts/.test(request))).toEqual([]);
-    const row = issueRow(page, issue.id);
+    const row = issueLink(page, issue.id);
     await moveWithinApp(page, seed.path, row);
     await row.click();
     const peek = peekView(page);

@@ -27,6 +27,26 @@ func (f *fakeCallerLock) LockCaller(ctx context.Context, actor shared.Actor, now
 	return f.err
 }
 
+// fakeCallerAccountLock is fakeCallerLock that answers the caller's account of
+// accounts, and err, or 401 as identity's does, for one deactivated or gone.
+type fakeCallerAccountLock struct {
+	log      *callLog
+	accounts *fakeAccounts
+	err      error
+}
+
+func (f *fakeCallerAccountLock) LockCallerAccount(ctx context.Context, actor shared.Actor, now time.Time) (app.AccountState, error) {
+	f.log.add(ctx, "LockCallerAccount %s session %s token %s at %s", actor.UserID, actor.SessionID, actor.APITokenID, now.Format(time.RFC3339Nano))
+	i := slices.IndexFunc(f.accounts.accounts, func(a app.AccountState) bool { return a.ID == actor.UserID })
+	switch {
+	case f.err != nil:
+		return app.AccountState{}, f.err
+	case i < 0 || !f.accounts.accounts[i].Active:
+		return app.AccountState{}, shared.Unauthenticated()
+	}
+	return f.accounts.accounts[i], nil
+}
+
 // fakeMAC tags a message with the first 16 bytes of HMAC-SHA256 under a key
 // of its own, as identity's does, and logs each Verify with the invitation
 // id its message names. Two fakeMACs of other keys tag differently.

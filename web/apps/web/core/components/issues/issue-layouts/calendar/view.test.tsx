@@ -16,8 +16,8 @@ import {
 } from "./fake-calendar";
 import { act } from "react";
 import type { Profile } from "@nerve/api-client";
-import { expect, it, vi } from "vitest";
-import { click, type } from "@/lib/fake-dom";
+import { afterEach, expect, it, vi } from "vitest";
+import { all, click, get, rest, type } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
@@ -27,6 +27,13 @@ import { changedElsewhere } from "@/store/issue/fake-issue-tab";
 import { HIGHLIGHT_CLASS } from "@/hooks/use-drop-highlight";
 import { dayOf } from "../fake-issue-drag";
 import { isAnyDragged } from "@/lib/fake-drag";
+
+const device = vi.hoisted(() => ({ isMobile: false }));
+vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => device }));
+afterEach(() => {
+  device.isMobile = false;
+});
+
 it.each(["Enter", " "])("the calendar card menu is keyboard reachable by %s and does not open peek", async (key) => {
   await mount();
   const button = dayOf(sourceDate).querySelector<HTMLButtonElement>('[aria-haspopup="menu"]')!;
@@ -145,6 +152,19 @@ it("shows a card of the day chosen below the month too, where it is no place tha
   const both = [...document.querySelectorAll('[data-issue-id="first"]')];
   expect(both.map((card) => dayOf(sourceDate).contains(card))).toEqual([true, false]);
   expect(both.map((card) => card.hasAttribute("id"))).toEqual([true, false]);
+});
+it.each([
+  { does: "shows its preview on a computer, and opens in the peek", isMobile: false, previews: 1, peeked: "first" },
+  { does: "shows none on a phone, and opens on its page", isMobile: true, previews: 0, peeked: undefined },
+])("a card $does", async ({ isMobile, previews, peeked }) => {
+  device.isMobile = isMobile;
+  await mount();
+  const day = dayOf(sourceDate);
+  await rest(day.querySelector('[data-issue-id="first"]'));
+  expect(all("dialog")).toHaveLength(previews);
+  await click(get("link", "first", day));
+  expect(tab.app.issue.issueDetail.peekIssue?.issueId).toBe(peeked);
+  if (isMobile) expect(all("dialog")).toHaveLength(0);
 });
 it("date drag has no premature highlight or move, confirms only target_date and does not repeat a same-day drop", async () => {
   await mount();

@@ -12,10 +12,11 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/clock/clocktest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 func revoke(tokens *fakeAPITokens, logs *bytes.Buffer) error {
-	uc := app.NewRevokeAPIToken(tokens, clocktest.At(now), slog.New(slog.NewJSONHandler(logs, nil)))
+	uc := app.NewRevokeAPIToken(tokens, &sharedtest.Tx{}, clocktest.At(now), slog.New(slog.NewJSONHandler(logs, nil)))
 	return uc.Execute(shared.WithActor(context.Background(), sessionActor), tokenID)
 }
 

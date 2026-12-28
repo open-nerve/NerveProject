@@ -3,6 +3,7 @@ package postgresadapter_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -257,6 +258,30 @@ func TestListWorkspaces(t *testing.T) {
 	if w := got[0]; w.Name != "Acme" || w.Slug != "acme" || w.Timezone != "UTC" || w.OrganizationSize != nil || !w.CreatedAt.Equal(now) ||
 		!w.UpdatedAt.Equal(later) {
 		t.Errorf("ListWorkspaces()[0] = %+v, want acme as stored, made at %v, changed at %v", w, now, later)
+	}
+}
+
+// The workspaces are by name as a reader looks one up, any case and a letter
+// with marks beside its own, in a database of any locale: the names are of
+// the "C" order here, as those of a database initialized with C.UTF-8 are.
+func TestListWorkspacesOrdersNamesAlikeInAnyLocale(t *testing.T) {
+	s, pool := newStore(t)
+	exec(t, pool, `ALTER TABLE workspaces ALTER COLUMN name TYPE varchar(80) COLLATE "C"`)
+	alice := newAccount(t, pool, "alice@corp.com")
+	want := []string{"9 lives", "acme", "Acme", "Ärger", "Beta", "zeta", "项目"}
+	for n, name := range []string{"zeta", "Beta", "项目", "Ärger", "Acme", "9 lives", "acme"} {
+		newWorkspace(t, s, name, fmt.Sprintf("w%d", n), alice)
+	}
+	list, err := s.ListWorkspaces(context.Background(), alice)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, w := range list {
+		got = append(got, w.Name)
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("the workspaces by name %q, want %q", got, want)
 	}
 }
 

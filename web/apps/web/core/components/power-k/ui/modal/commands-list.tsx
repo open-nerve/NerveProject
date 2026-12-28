@@ -4,9 +4,11 @@
  * See the LICENSE file for details.
  */
 
+import type { RefObject } from "react";
 import type { TPowerKCommandConfig, TPowerKContext, TPowerKPage } from "@/lib/power-k/types";
 import { PowerKModalDefaultPage } from "../pages/default";
 import { PowerKModalSearchMenu } from "./search-menu";
+import { KeepSelectionAtStart, type SelectionStart } from "./selection-start";
 
 export type TPowerKCommandsListProps = {
   context: TPowerKContext;
@@ -16,18 +18,21 @@ export type TPowerKCommandsListProps = {
   isWorkspaceLevel: boolean;
   searchTerm: string;
   setSearchTerm: (value: string) => void;
+  start: RefObject<SelectionStart>;
   isOpen: boolean;
 };
 
 /** The active command's page; with none, the commands, or in a workspace what the search finds in it. */
 export function ProjectsAppPowerKCommandsList(props: TPowerKCommandsListProps) {
-  const { context, handleCommandSelect, handlePick, isWorkspaceLevel, searchTerm, setSearchTerm, isOpen } = props;
+  const { context, handleCommandSelect, handlePick, isWorkspaceLevel, searchTerm, setSearchTerm, start, isOpen } =
+    props;
   const { activeCommand } = context;
 
   const searching = !!context.params.workspaceSlug && searchTerm.trim().length > 0;
 
   return (
     <>
+      <KeepSelectionAtStart start={start} shows={JSON.stringify([activeCommand?.id, searchTerm])} />
       <PowerKModalSearchMenu
         context={context}
         isWorkspaceLevel={!context.params.projectId || isWorkspaceLevel}

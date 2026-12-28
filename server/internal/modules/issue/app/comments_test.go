@@ -46,12 +46,20 @@ func TestCreateComment(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got.ID == (uuid.UUID{}) || got.IssueID != id || got.ActorID != alice || got.EditedAt != nil || got.HTML != content.NewSanitizer().Clean(tt.html).HTML || !got.CreatedAt.Equal(clockNow) || !got.UpdatedAt.Equal(clockNow) || got.Reactions == nil || len(got.Reactions) != 0 {
-				t.Fatalf("creation shape: %+v", got)
-			}
-			if f.inserted == nil || f.inserted.By != alice || !f.inserted.At.Equal(clockNow) || f.marked == nil || !f.marked.At.Equal(clockNow) || f.subscribed == nil || !f.subscribed.At.Equal(clockNow) {
-				t.Fatalf("wrote the comment %+v, the change %+v and the subscribers %+v; want each by alice at %v", f.inserted, f.marked, f.subscribed, clockNow)
-			}
+			sharedtest.WantAll(t, got, map[string]bool{
+				"an id":                            got.ID != uuid.UUID{},
+				"on the work item":                 got.IssueID == id,
+				"alice's":                          got.ActorID == alice,
+				"not edited":                       got.EditedAt == nil,
+				"its HTML clean":                   got.HTML == content.NewSanitizer().Clean(tt.html).HTML,
+				"created and changed at the clock": got.CreatedAt.Equal(clockNow) && got.UpdatedAt.Equal(clockNow),
+				"no reactions, not null":           got.Reactions != nil && len(got.Reactions) == 0,
+			})
+			sharedtest.WantAll(t, f, map[string]bool{
+				"the comment written by alice then": f.inserted != nil && f.inserted.By == alice && f.inserted.At.Equal(clockNow),
+				"the work item changed then":        f.marked != nil && f.marked.At.Equal(clockNow),
+				"the subscribers written then":      f.subscribed != nil && f.subscribed.At.Equal(clockNow),
+			})
 			if w.issues.activities != nil {
 				t.Fatalf("a comment wrote the activities %+v, want none", w.issues.activities)
 			}

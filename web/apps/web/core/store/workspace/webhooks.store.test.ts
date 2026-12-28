@@ -96,6 +96,7 @@ const deliveryOf = (n: number): WebhookDelivery => ({
   request_truncated: false,
   response_status: 200,
   error_kind: null,
+  given_up_after: null,
   response_body: "",
   duration_ms: 12,
   created_at: "2026-11-30T10:00:00Z",

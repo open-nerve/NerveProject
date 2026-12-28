@@ -10,6 +10,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // Reordering W/auth/P/D, taking a gate, or locking a nil/duplicate project
@@ -107,9 +108,10 @@ func TestDraftLocksRejectProjectVisibilityLostWhileWaiting(t *testing.T) {
 	w.auth.answers = []error{nil, nil, nil, shared.ErrNotVisible}
 	_, err := w.update().Execute(as(alice), w.s.row.ID, domain.DraftPatch{SetProject: true, ProjectID: &web})
 	var e *shared.Error
-	if !errors.As(err, &e) || e.Kind != shared.KindInvalid || len(e.Fields) != 1 || e.Fields[0].Field != "project_id" || w.s.written.ID != (uuid.UUID{}) || slices.Contains(w.log.calls, "Now") {
-		t.Fatalf("err=%v calls=%q", err, w.log.calls)
+	if !errors.As(err, &e) || e.Kind != shared.KindInvalid || len(e.Fields) != 1 || e.Fields[0].Field != "project_id" {
+		t.Fatalf("err=%v; want 422 on project_id", err)
 	}
+	sharedtest.WantNone(t, w.log.calls, "Now", "UpdateDraft")
 }
 
 func TestDraftLocksRejectOwnerLostWhileWaiting(t *testing.T) {

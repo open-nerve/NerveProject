@@ -13,12 +13,15 @@ import (
 )
 
 const deleteProjectFavorites = `-- name: DeleteProjectFavorites :many
-UPDATE user_favorites AS t
-SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
-WHERE t.id IN (
+WITH locked AS MATERIALIZED (
     SELECT r.id FROM user_favorites r
     WHERE r.project_id = $3::uuid AND r.deleted_at IS NULL AND r.id > $4::uuid
-    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE)
+    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE
+)
+UPDATE user_favorites AS t
+SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
+FROM locked
+WHERE t.id = locked.id
 RETURNING t.id
 `
 
@@ -60,12 +63,15 @@ func (q *Queries) DeleteProjectFavorites(ctx context.Context, arg DeleteProjectF
 }
 
 const deleteProjectRecentVisits = `-- name: DeleteProjectRecentVisits :many
-UPDATE user_recent_visits AS t
-SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
-WHERE t.id IN (
+WITH locked AS MATERIALIZED (
     SELECT r.id FROM user_recent_visits r
     WHERE r.project_id = $3::uuid AND r.deleted_at IS NULL AND r.id > $4::uuid
-    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE)
+    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE
+)
+UPDATE user_recent_visits AS t
+SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
+FROM locked
+WHERE t.id = locked.id
 RETURNING t.id
 `
 
@@ -108,12 +114,15 @@ func (q *Queries) DeleteProjectRecentVisits(ctx context.Context, arg DeleteProje
 }
 
 const deleteProjectViews = `-- name: DeleteProjectViews :many
-UPDATE issue_views AS t
-SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
-WHERE t.id IN (
+WITH locked AS MATERIALIZED (
     SELECT r.id FROM issue_views r
     WHERE r.project_id = $3::uuid AND r.deleted_at IS NULL AND r.id > $4::uuid
-    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE)
+    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE
+)
+UPDATE issue_views AS t
+SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
+FROM locked
+WHERE t.id = locked.id
 RETURNING t.id
 `
 
@@ -128,7 +137,8 @@ type DeleteProjectViewsParams struct {
 // The deletion of a deleted project's views (P3b spec 2.7): a batch of its undeleted views after the id `after`, in id
 // order, locked FOR NO KEY UPDATE as they come and soft-deleted at the moment and by the account of the project's
 // deletion. The caller runs it again from the batch's greatest id until a batch finds none (a view deleted while the
-// batch waits for it is passed over; each batch reads a new snapshot).
+// batch waits for it is passed over; each batch reads a new snapshot). The locked rows are a MATERIALIZED CTE, read
+// once, as the issue module's DeleteProjectIssueRows says why (M7-M8-05).
 func (q *Queries) DeleteProjectViews(ctx context.Context, arg DeleteProjectViewsParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, deleteProjectViews,
 		arg.At,
@@ -156,13 +166,16 @@ func (q *Queries) DeleteProjectViews(ctx context.Context, arg DeleteProjectViews
 }
 
 const deleteWorkspaceFavoriteFolders = `-- name: DeleteWorkspaceFavoriteFolders :many
-UPDATE user_favorites AS t
-SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
-WHERE t.id IN (
+WITH locked AS MATERIALIZED (
     SELECT r.id FROM user_favorites r
     WHERE r.workspace_id = $3 AND r.project_id IS NULL AND r.entity_type = 'folder' AND r.deleted_at IS NULL
         AND r.id > $4::uuid
-    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE)
+    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE
+)
+UPDATE user_favorites AS t
+SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
+FROM locked
+WHERE t.id = locked.id
 RETURNING t.id
 `
 
@@ -203,13 +216,16 @@ func (q *Queries) DeleteWorkspaceFavoriteFolders(ctx context.Context, arg Delete
 }
 
 const deleteWorkspaceFavoriteItems = `-- name: DeleteWorkspaceFavoriteItems :many
-UPDATE user_favorites AS t
-SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
-WHERE t.id IN (
+WITH locked AS MATERIALIZED (
     SELECT r.id FROM user_favorites r
     WHERE r.workspace_id = $3 AND r.project_id IS NULL AND r.entity_type <> 'folder' AND r.deleted_at IS NULL
         AND r.id > $4::uuid
-    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE)
+    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE
+)
+UPDATE user_favorites AS t
+SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
+FROM locked
+WHERE t.id = locked.id
 RETURNING t.id
 `
 
@@ -250,12 +266,15 @@ func (q *Queries) DeleteWorkspaceFavoriteItems(ctx context.Context, arg DeleteWo
 }
 
 const deleteWorkspaceViews = `-- name: DeleteWorkspaceViews :many
-UPDATE issue_views AS t
-SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
-WHERE t.id IN (
+WITH locked AS MATERIALIZED (
     SELECT r.id FROM issue_views r
     WHERE r.workspace_id = $3 AND r.project_id IS NULL AND r.deleted_at IS NULL AND r.id > $4::uuid
-    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE)
+    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE
+)
+UPDATE issue_views AS t
+SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
+FROM locked
+WHERE t.id = locked.id
 RETURNING t.id
 `
 

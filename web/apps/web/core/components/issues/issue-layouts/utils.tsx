@@ -4,8 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import type { Issue } from "@nerve/api-client";
-
 // nerve imports
 import { SUB_ISSUES_DEFAULT_DISPLAY_PROPERTIES } from "@nerve/constants";
 // nerve types
@@ -24,18 +22,6 @@ import type {
  */
 export const getIssueBlockId = (issueId: string | undefined, groupId: string | undefined, within?: string) =>
   `issue_${issueId}_${groupId}_${within}`;
-
-/**
- * This Method returns if the issue is new or not
- * @param issue
- * @returns
- */
-export const isIssueNew = (issue: Issue) => {
-  const createdDate = new Date(issue.created_at);
-  const currentDate = new Date();
-  const diff = currentDate.getTime() - createdDate.getTime();
-  return diff < 30000;
-};
 
 /**
  * This method returns if the filters are applied

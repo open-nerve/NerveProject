@@ -21,13 +21,14 @@ import (
 
 // verdict is what a row's recheck (tx①) came to: taken, the head was read, head, so that an error from then on is
 // the row's; done, the chain has ended, its token is another's or its webhook's row is gone; poison, the head did not
-// read and was ended; deliver, the head goes out to to, as event.
+// read and was ended; deliver, the head goes out to to, as event, if he reads its resource, which the render decides:
+// reads, once it has decided that he does.
 type verdict struct {
-	taken, done, deliver bool
-	head                 HeadRow
-	poison               error
-	to                   addressee
-	event                domain.External
+	taken, done, deliver, reads bool
+	head                        HeadRow
+	poison                      error
+	to                          addressee
+	event                       domain.External
 }
 
 // addressee is what the recheck read of the webhook to deliver to: the owner it renders for, whose the log row is;
@@ -178,21 +179,22 @@ func readEvent(c Chain, head HeadRow) (domain.External, error) {
 // render renders the resource of v's event as its owner reads it, in a read-only snapshot of its own (ReadTx), after
 // tx① committed (M8 design 3.6's table, M8 P2c spec §2.10 step 4, R6): visible, the JSON its port answered; deleted
 // but read, its ids (domain.GoneData); else nothing to deliver, and nothing to log. A test delivery's data is its
-// webhook's id (domain.PingData), read by no one and in no transaction.
-func (u *Drain) render(ctx context.Context, c Chain, v verdict) ([]byte, bool, error) {
+// webhook's id (domain.PingData), read by no one and in no transaction. reads tells whether he reads the resource, or
+// it is a test delivery, with an error too: false when that was not decided before it.
+func (u *Drain) render(ctx context.Context, c Chain, v verdict) (data []byte, reads bool, err error) {
 	if v.head.Ping {
 		return domain.PingData(c.WebhookID), true, nil
 	}
 	r := v.event.Resource
 	var rendering shared.Rendering
-	err := u.d.ReadTx.WithinTx(ctx, func(ctx context.Context) error {
+	err = u.d.ReadTx.WithinTx(ctx, func(ctx context.Context) error {
 		var err error
 		rendering, err = u.d.Renderer.Render(ctx, v.to.owner, r)
 		return err
 	})
 	switch {
 	case err != nil:
-		return nil, false, err
+		return nil, rendering.Seen != shared.RenderHidden, err
 	case rendering.Seen == shared.RenderVisible:
 		return rendering.JSON, true, nil
 	case rendering.Seen == shared.RenderGone:

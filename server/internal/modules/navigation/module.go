@@ -77,7 +77,8 @@ type (
 
 // Deps are what the module needs.
 type Deps struct {
-	Pool *pgxpool.Pool
+	// Ports are Provide's.
+	Ports Provided
 	// Tx are the transactions of the views' and the favorites' writes and
 	// of the recent visits' recordings, which enter no write gate (P3b spec
 	// 2.4, P3c spec 2.4, P3d spec 2.4): each lock wait at most
@@ -127,7 +128,7 @@ type Module struct {
 // takes its locks through RecentVisitLocks (P3d spec 2.8); both read the
 // visits' targets through the one RecentTargets.
 func New(d Deps) *Module {
-	store := postgresadapter.New(d.Pool)
+	store := d.Ports.store
 	reads := app.NewViewReads(d.Workspaces, d.Projects, store, d.Authorizer, d.ReadTx)
 	writes := app.ViewWriteDeps{Locks: app.NewViewLocks(d.Workspaces, d.Projects, store, store, d.Authorizer, d.Tx), Views: store, Favorites: store,
 		Clock: d.Clock, Words: app.ViewWords{Project: d.ListSettings, Workspace: d.WorkspaceListSettings}}

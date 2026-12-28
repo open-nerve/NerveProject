@@ -57,18 +57,30 @@ func eventUpdate(w *world, p shared.EventPublisher) *app.UpdateIssue {
 	return app.NewUpdateIssue(app.UpdateIssueDeps{Locks: w.locks, Clock: w.log.clock(), Update: app.NewIssueUpdate(app.IssueUpdateDeps{Events: p, Answers: w.answers, Issues: w.issues, States: w.project, Labels: w.project, Members: w.project, Profiles: w.profiles, Sanitizer: descriptionSanitizer{}})})
 }
 func evptr[T any](v T) *T { return &v }
+
+// wantEnvelope checks all of e but its changes: of kind, about entity, in
+// project of acme, by alice at the write's moment, with an id of its own.
+func wantEnvelope(t *testing.T, e shared.Event, kind string, project uuid.UUID, entity shared.EntityRef) {
+	t.Helper()
+	sharedtest.WantAll(t, e, map[string]bool{
+		"an id":                 e.ID != uuid.UUID{},
+		"not its entity's":      e.ID != entity.ID,
+		"of " + kind:            e.Type == kind,
+		"about its entity":      e.Entity == entity,
+		"in acme":               e.WorkspaceID == acme,
+		"in its project":        e.ProjectID == project,
+		"by alice":              e.ActorID != nil && *e.ActorID == alice,
+		"at the write's moment": e.OccurredAt.Equal(clockNow),
+	})
+}
+
 func wantIssueEvent(t *testing.T, p *recordedEvents, kind string, id uuid.UUID, changes []shared.Change) shared.Event {
 	t.Helper()
 	if len(p.rows) != 1 {
 		t.Fatalf("published %d events, want one %s", len(p.rows), kind)
 	}
 	e := p.rows[0]
-	if e.ID == (uuid.UUID{}) || e.ID == id {
-		t.Errorf("event identity %s must be nonzero and distinct from entity %s", e.ID, id)
-	}
-	if e.Type != kind || e.Entity != (shared.EntityRef{Kind: "issue", ID: id}) || e.WorkspaceID != acme || e.ProjectID != web || e.ActorID == nil || *e.ActorID != alice || !e.OccurredAt.Equal(clockNow) {
-		t.Errorf("event envelope = %+v", e)
-	}
+	wantEnvelope(t, e, kind, web, shared.EntityRef{Kind: "issue", ID: id})
 	if !reflect.DeepEqual(e.Changes, changes) {
 		t.Errorf("changes = %+v\nwant %+v", e.Changes, changes)
 	}

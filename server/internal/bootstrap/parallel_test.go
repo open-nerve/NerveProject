@@ -92,19 +92,20 @@ func alone(t *testing.T, why whyAlone) {
 }
 
 // The server that the tests running at once share takes the connections they
-// may have open together: of each, an app's pool and the test's own beside
-// it, at most 24 (newSignedWorld) and 8 (openPool).
+// may have open together: of each, an app's pool (testConfig) and the test's
+// own beside it (openPool).
 func TestTheServerHasAConnectionForEachParallelTest(t *testing.T) {
 	t.Parallel()
 	atOnce, err := strconv.Atoi(flag.Lookup("test.parallel").Value.String())
 	if err != nil {
 		t.Fatal(err)
 	}
+	own := openPool(t, pgtest.NewDatabase(t))
 	var limit int
-	if err := openPool(t, pgtest.NewDatabase(t)).QueryRow(pgtest.Soon(t), "SELECT current_setting('max_connections')::int").Scan(&limit); err != nil {
+	if err := own.QueryRow(pgtest.Soon(t), "SELECT current_setting('max_connections')::int").Scan(&limit); err != nil {
 		t.Fatal(err)
 	}
-	if most := atOnce * (24 + 8); limit <= most {
+	if most := atOnce * int(testConfig(t, "", false).Database.MaxConns+own.Config().MaxConns); limit <= most {
 		t.Errorf("the server takes %d connections; want more than the %d that %d tests at once may open", limit, most, atOnce)
 	}
 }
