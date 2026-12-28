@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math"
 	"slices"
 	"testing"
@@ -109,7 +110,7 @@ func (f *tables) steps() []Step {
 // runner deletes two rows a batch; its budget is up after the given number of
 // committed batches.
 func (f *tables) runner(batches int) *Runner {
-	return NewRunner(f, f.now, 2, time.Duration(batches)*time.Minute)
+	return NewRunner(f, slog.New(slog.DiscardHandler), f.now, 2, time.Duration(batches)*time.Minute)
 }
 
 // deletion is long past by the business clock, whose moments a run only
@@ -255,7 +256,7 @@ func TestRunRefusesAnIncompleteDeletion(t *testing.T) {
 	}
 	for _, batch := range []int{0, -1, math.MaxInt32 + 1} {
 		f := newTables(1)
-		if got, err := NewRunner(f, f.now, batch, time.Hour).Run(t.Context(), f.steps(), deletion()); err == nil || got != (Result{}) || len(f.ran) != 0 {
+		if got, err := NewRunner(f, slog.New(slog.DiscardHandler), f.now, batch, time.Hour).Run(t.Context(), f.steps(), deletion()); err == nil || got != (Result{}) || len(f.ran) != 0 {
 			t.Errorf("batches of %d: Run() = %+v, %v after %v", batch, got, err, f.ran)
 		}
 	}

@@ -2,6 +2,7 @@ package rowdeletion
 
 import (
 	"context"
+	"log/slog"
 	"time"
 	"uuid"
 
@@ -34,8 +35,10 @@ type Worker[T Args] struct {
 	Hold func(ctx context.Context, parent uuid.UUID, enqueued time.Time) (bool, error)
 }
 
-// Work runs the job's deletion once. An error is River's to retry; a run that
-// its budget ended, or that is held, goes on in the same attempt.
+// Work runs the job's deletion once, and logs how many rows the run deleted:
+// one that failed or that its budget ended too, so that the lines of a job add
+// up to what it deleted. An error is River's to retry; a run that its budget
+// ended, or that is held, goes on in the same attempt.
 func (w *Worker[T]) Work(ctx context.Context, job *river.Job[T]) error {
 	d := job.Args.Deletion()
 	if w.Hold != nil {
@@ -48,6 +51,8 @@ func (w *Worker[T]) Work(ctx context.Context, job *river.Job[T]) error {
 		}
 	}
 	result, err := w.Runner.Run(ctx, w.Steps[d.Scope], d)
+	w.Runner.logger.InfoContext(ctx, "rows deleted", slog.String("kind", job.Args.Kind()), slog.Int64("job_id", job.ID),
+		slog.String("scope", d.Scope), slog.String("parent_id", d.Parent.String()), slog.Int("rows", result.Deleted), slog.Bool("complete", result.Complete))
 	if err != nil {
 		return err
 	}
