@@ -2,9 +2,12 @@
 import { createElement, useMemo, type ReactNode } from "react";
 import { cn } from "@nerve/utils";
 
-/** The blocks a text is drawn in, with the editor's classes for each, which say its height. */
+/**
+ * What the editor draws of a stored text, with its classes, which say how high each is. LINES hold words. What holds
+ * blocks holds words only in a paragraph, which the editor puts them in.
+ */
 const HEADING = "editor-heading-block";
-const CLASSES: Record<string, string | undefined> = {
+const LINES: Record<string, string | undefined> = {
   p: "editor-paragraph-block",
   h1: HEADING,
   h2: HEADING,
@@ -12,61 +15,109 @@ const CLASSES: Record<string, string | undefined> = {
   h4: HEADING,
   h5: HEADING,
   h6: HEADING,
-  pre: "my-2 p-4 whitespace-pre-wrap",
+};
+const FRAMES: Record<string, string | undefined> = {
   ul: "list-disc pl-7 space-y-(--list-spacing-y)",
   ol: "list-decimal pl-7 space-y-(--list-spacing-y)",
   li: "not-prose space-y-2",
   blockquote: undefined,
-  table: undefined,
-  tbody: undefined,
-  tr: undefined,
-  th: undefined,
-  td: undefined,
 };
-const BLOCKS = Object.keys(CLASSES).join();
-const NOTHING = "\u00a0";
+const TASKS = '[data-type="taskList"]';
+const RULE = 'hr, [data-type="horizontalRule"]';
+const CALLOUT = '[data-block-type="callout-component"]';
+const BLOCKS = [...Object.keys(LINES), ...Object.keys(FRAMES), "pre, table", RULE, CALLOUT].join();
+/** How wide the editor makes a column of a cell that says no width, and what it takes each column to be at the least. */
+const [COLUMN, LEAST] = [150, 100];
 
-/** What is in element: its blocks, or, of one that has none, its words. */
-function contentOf(element: Element): ReactNode {
-  const blocks = [...element.children].filter((child) => child.matches(BLOCKS) || child.querySelector(BLOCKS));
-  return blocks.length ? blocks.map(blockOf) : element.textContent || NOTHING;
-}
-/** A block as the editor draws it, of its words alone; what holds blocks and is none, a callout say, as a frame. */
-function blockOf(element: Element, key: number): ReactNode {
-  const { localName: tag } = element;
-  if (element instanceof HTMLTableElement) return tableOf(element, key);
-  const block = createElement(
-    tag in CLASSES ? tag : "div",
-    {
-      key,
-      className: CLASSES[tag],
-      ...(element instanceof HTMLTableCellElement ? { colSpan: element.colSpan, rowSpan: element.rowSpan } : {}),
-    },
-    contentOf(element)
-  );
-  // the editor's has a frame of its own, which keeps its margin at the end of the text
-  return tag === "pre" ? <div key={key}>{block}</div> : block;
-}
-/** A table in the editor's frame, its columns as wide as the cells of its first row are stored to be. */
-function tableOf(table: HTMLTableElement, key: number): ReactNode {
-  const widths = [...(table.rows[0]?.cells ?? [])].flatMap((cell) => {
-    const given = cell.getAttribute("colwidth")?.split(",") ?? [];
-    return Array.from({ length: cell.colSpan }, (_, column) => Number.parseInt(given[column] ?? "", 10) || 0);
+/** An element of a text, whose blocks and words have no names to tell them apart by. */
+const drawn = (tag: string, props: object, children: ReactNode[]) => createElement(tag, props, ...children);
+
+/** The words in the nodes, and the breaks of their lines; of none, a line all the same. */
+function wordsOf(nodes: Node[]): ReactNode[] {
+  const words = nodes.flatMap((node): ReactNode[] => {
+    if (node instanceof HTMLBRElement) return [createElement("br")];
+    return node instanceof Element && node.querySelector("br") ? wordsOf([...node.childNodes]) : [node.textContent];
   });
-  const width = widths.every(Boolean) ? widths.reduce((sum, column) => sum + column, 0) : undefined;
+  return words.some(Boolean) ? words : ["\u00a0"];
+}
+const paragraphOf = (nodes: Node[]) => drawn("p", { className: LINES.p }, wordsOf(nodes));
+
+/** What is in a frame: its blocks, and a paragraph of the words beside them. */
+function blocksOf(frame: Element): ReactNode[] {
+  const blocks: ReactNode[] = [];
+  let loose: Node[] = [];
+  const endLine = () => {
+    if (loose.some((node) => node.textContent?.trim())) blocks.push(paragraphOf(loose));
+    loose = [];
+  };
+  for (const node of frame.childNodes) {
+    if (node instanceof Element && (node.matches(BLOCKS) || node.querySelector(BLOCKS))) {
+      endLine();
+      blocks.push(blockOf(node));
+    } else loose.push(node);
+  }
+  endLine();
+  return blocks.length ? blocks : [paragraphOf([])];
+}
+
+function blockOf(element: Element): ReactNode {
+  const { localName: tag } = element;
+  if (element instanceof HTMLTableElement) return tableOf(element);
+  if (tag in LINES) return drawn(tag, { className: LINES[tag] }, wordsOf([...element.childNodes]));
+  if (tag === "pre")
+    return (
+      <div>
+        <pre className="my-2 p-4">
+          <code className="block whitespace-pre-wrap">{element.textContent}</code>
+        </pre>
+      </div>
+    );
+  if (element.matches(RULE))
+    return (
+      <div data-type="horizontalRule" className="py-4">
+        <div />
+      </div>
+    );
+  if (element.matches(TASKS))
+    return drawn(
+      "ul",
+      { "data-type": "taskList", className: "not-prose pl-2 space-y-2" },
+      [...element.children].map(taskOf)
+    );
+  // beside its picture, which is as high as a callout is at the least
+  if (element.matches(CALLOUT)) return drawn("div", { className: "my-2 min-h-16 p-4 pl-16" }, blocksOf(element));
+  return drawn(tag in FRAMES ? tag : "div", { className: FRAMES[tag] }, blocksOf(element));
+}
+
+/** An item of a list of tasks: what it says is beside its box, which takes no height. */
+const taskOf = (task: Element) =>
+  drawn("li", { className: "relative" }, [drawn("div", {}, blocksOf(task.querySelector(":scope > div") ?? task))]);
+
+/** A table in the editor's frame, all its rows in one part, its columns as wide as the cells of its first row say. */
+function tableOf({ rows: [...rows] }: HTMLTableElement): ReactNode {
+  const widths = [...(rows[0]?.cells ?? [])].flatMap((cell) => {
+    const given = cell.getAttribute("colwidth")?.split(",") ?? [COLUMN];
+    return Array.from({ length: cell.colSpan }, (_, column) => Number(given[column]) || undefined);
+  });
+  const width = widths.reduce<number>((sum, column) => sum + (column ?? LEAST), 0);
+  const columns = widths.map((column) => createElement("col", { style: { width: column } }));
   return (
-    <div key={key} className="table-wrapper">
-      <table style={{ width }}>
-        <colgroup>
-          {widths.map((column, place) => (
-            // oxlint-disable-next-line react/no-array-index-key -- the columns of one table, which have no names
-            <col key={place} style={{ width: column || undefined }} />
-          ))}
-        </colgroup>
-        {contentOf(table)}
+    <div className="table-wrapper">
+      <table style={widths.includes(undefined) ? { minWidth: width } : { width }}>
+        {drawn("colgroup", {}, columns)}
+        {drawn("tbody", {}, rows.map(rowOf))}
       </table>
     </div>
   );
+}
+const rowOf = ({ cells: [...cells] }: HTMLTableRowElement) => drawn("tr", {}, cells.map(cellOf));
+const cellOf = (cell: HTMLTableCellElement) =>
+  drawn(cell.localName, { colSpan: cell.colSpan, rowSpan: cell.rowSpan }, blocksOf(cell));
+
+function readText(html: string | undefined): ReactNode[] {
+  const { body } = new DOMParser().parseFromString(html ?? "", "text/html");
+  for (const unread of body.querySelectorAll("script, style")) unread.remove();
+  return blocksOf(body);
 }
 
 type Props = {
@@ -82,13 +133,10 @@ type Props = {
  * nothing. An image's height nobody knows before it is there.
  */
 export function TextRoom({ html, className, fontSize = "large-font" }: Props) {
-  const content = useMemo(() => {
-    const { body } = new DOMParser().parseFromString(html ?? "", "text/html");
-    return body.querySelector(BLOCKS) ? contentOf(body) : <p className={CLASSES.p}>{contentOf(body)}</p>;
-  }, [html]);
+  const blocks = useMemo(() => readText(html), [html]);
   return (
     <div aria-hidden className={cn("editor-container line-spacing-regular invisible", fontSize, className)}>
-      <div className="tiptap ProseMirror prose-brand max-w-full prose">{content}</div>
+      {drawn("div", { className: "tiptap ProseMirror prose-brand max-w-full prose" }, blocks)}
     </div>
   );
 }

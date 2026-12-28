@@ -21,27 +21,64 @@ it.each<{ of: string; html: string | undefined; is: Drawn[] }>([
   {
     of: "a text of many blocks, each once and in its place",
     html:
-      "<h2>Heading</h2><p>It&#39;s <strong>here</strong></p><ul><li><p>one</p><ol><li><p>two</p></li></ol></li><li>three</li></ul>" +
-      '<pre><code>a\nb</code></pre><blockquote><p>said</p></blockquote><div data-callout="1"><p>note</p></div>',
+      "<h2>Heading</h2><p>It&#39;s <strong>here</strong></p><ol><li><p>one</p></li></ol>" +
+      "<pre><code>a\nb</code></pre><blockquote><p>said</p></blockquote>",
     is: [
       ["h2", "Heading"],
       ["p", "It's here"],
+      ["ol", [["li", [["p", "one"]]]]],
+      ["div", [["pre", [["code", "a\nb"]]]]],
+      ["blockquote", [["p", "said"]]],
+    ],
+  },
+  {
+    of: "words beside a block, which the editor puts in a paragraph",
+    html: "<ul><li>one <b>and</b><ul><li>two</li></ul>\n</li></ul>",
+    is: [
       [
         "ul",
         [
           [
             "li",
             [
-              ["p", "one"],
-              ["ol", [["li", [["p", "two"]]]]],
+              ["p", "one and"],
+              ["ul", [["li", [["p", "two"]]]]],
             ],
           ],
-          ["li", "three"],
         ],
       ],
-      ["div", [["pre", "a\nb"]]],
-      ["blockquote", [["p", "said"]]],
+    ],
+  },
+  {
+    of: "lines broken in a paragraph",
+    html: "<p>one<br><b>two<br>three</b></p>",
+    is: [
+      [
+        "p",
+        [
+          ["br", ""],
+          ["br", ""],
+        ],
+      ],
+    ],
+  },
+  {
+    of: "a rule, a callout and tasks, as the editor or another program writes them",
+    html:
+      '<hr><div data-type="horizontalRule"><div></div></div><div data-block-type="callout-component"><p>note</p></div>' +
+      '<ul data-type="taskList"><li data-type="taskItem"><label><input type="checkbox"><span></span></label><div><p>a</p></div></li>' +
+      '<li data-type="taskItem"><p>b</p></li></ul>',
+    is: [
+      ["div", [["div", ""]]],
+      ["div", [["div", ""]]],
       ["div", [["p", "note"]]],
+      [
+        "ul",
+        [
+          ["li", [["div", [["p", "a"]]]]],
+          ["li", [["div", [["p", "b"]]]]],
+        ],
+      ],
     ],
   },
 ])("keeps the room of $of, unseen and unread", async ({ html, is }) => {
@@ -80,7 +117,7 @@ it("keeps a table's room by its cells, beside one another in its rows, in column
           ],
         ],
         ["td", [["p", "c"]]],
-        ["td", "\u00a0"],
+        ["td", [["p", "\u00a0"]]],
       ],
     ],
   ]);
@@ -89,9 +126,27 @@ it("keeps a table's room by its cells, beside one another in its rows, in column
   expect([columns, table.style.width]).toEqual([["150px", "80px", "90px"], "320px"]);
 });
 
-it("gives a table whose columns have no width all of the text's", async () => {
-  await draw(<TextRoom html="<table><tbody><tr><td><p>a</p></td><td>b</td></tr></tbody></table>" />);
-  expect(host.querySelector("table")!.style.width).toBe("");
+it.each([
+  { of: "says none", cells: "<td><p>a</p></td><td>b</td>", widths: ["150px", "150px"], width: "300px", least: "" },
+  {
+    of: "says none, over two columns",
+    cells: '<td colspan="2">a</td><td>b</td>',
+    widths: ["150px", "", "150px"],
+    width: "",
+    least: "400px",
+  },
+  {
+    of: "says it has none",
+    cells: '<td colwidth="0">a</td><td colwidth="90">b</td>',
+    widths: ["", "90px"],
+    width: "",
+    least: "190px",
+  },
+])("makes the column of a cell that $of as wide as the editor does", async ({ cells, widths, width, least }) => {
+  await draw(<TextRoom html={`<table><tbody><tr>${cells}</tr></tbody></table>`} />);
+  const table = host.querySelector("table")!;
+  expect([...table.querySelectorAll("col")].map(({ style }) => style.width)).toEqual(widths);
+  expect([table.style.width, table.style.minWidth]).toEqual([width, least]);
 });
 
 it("runs and loads nothing of the text", async () => {

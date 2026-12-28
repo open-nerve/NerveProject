@@ -40,11 +40,17 @@ test("C10 (page): what is under a description and in the comments stays where it
       row(cell(`<p>${line}</p>`, "td", 2), cell("<p></p>")),
       row(cell("<p>c</p>"), cell("<ul><li><p>one</p></li><li><p>two</p></li></ul>"), cell("<p>d</p>")),
     ].join("")}</tbody></table>`;
+    // as another program writes it: no widths, words beside blocks and in cells, and none of the editor's frames
+    const others =
+      `<table><thead><tr><th>Name</th><th>Text</th></tr></thead><tbody><tr><td>${line.repeat(4)}</td><td>b</td></tr></tbody></table>` +
+      `<ul><li>one<ul><li>two<ul><li>three</li></ul></li></ul></li></ul><p>a<br>b<br>c</p><blockquote>${line}</blockquote><hr>` +
+      `<ul data-type="taskList"><li data-type="taskItem"><p>do</p></li><li data-type="taskItem"><p>done</p></li></ul>` +
+      `<div data-block-type="callout-component" data-logo-in-use="emoji" data-emoji-unicode="128161"><p>note</p></div>`;
     const parent = await createIssue(api, seed.member.token, seed.project.id, {
       name: "Loading parent",
       description_html:
         `<h2>Heading</h2><p>${line}</p><ul><li><p>one</p></li><li><p>two</p></li></ul>` +
-        `<p>${line.repeat(12)}</p>${table}<p></p><pre><code>code</code></pre>`,
+        `<p>${line.repeat(12)}</p>${table}${others}<p></p><pre><code>code</code></pre>`,
     });
     await createIssue(api, seed.member.token, seed.project.id, { name: "Loading child", parent_id: parent.id });
     await createIssueComment(api, seed.member.token, parent.id, `<p>${line.repeat(3)}</p><p>${line}</p>`);
