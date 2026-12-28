@@ -33,7 +33,8 @@ beforeEach(async () => {
 afterEach(async () => {
   await tab?.dispose();
 });
-async function render(next_cursor: string | null = null) {
+/** Draws the section, whose first read is then out. */
+async function mount() {
   await act(async () =>
     tab.renderer.render(
       <StoreContext.Provider value={tab.app}>
@@ -42,6 +43,9 @@ async function render(next_cursor: string | null = null) {
     )
   );
   await act(async () => until(() => tab.nerve.to(tab.path).length === 1, "attachment read"));
+}
+async function render(next_cursor: string | null = null) {
+  await mount();
   tab.nerve
     .to(tab.path)[0]!
     .answer(json(200, { data: [{ ...attachmentOf("file-a"), size: 10_485_760 }], next_cursor }));
@@ -63,6 +67,20 @@ const says = () => document.body.textContent!.includes("content_files.reading");
 const names = () => [...document.querySelectorAll("li")].map((row) => /file-\w/.exec(row.textContent!)![0]);
 /** What the section says that a read failed by. */
 const failure = () => document.querySelector('[role="alert"]')?.textContent;
+it("says that a first read has failed, not that there are no files, and shows them once it is asked to read again", async () => {
+  await mount();
+  expect(says()).toBe(true);
+  await act(async () => tab.nerve.to(tab.path)[0]!.answer(problem(503, "server_busy")));
+  expect([says(), failure()]).toEqual([false, "errors.server_busy"]);
+  expect(document.body.textContent).not.toContain("content_files.empty");
+  await click("content_files.refresh");
+  await act(async () => until(() => tab.nerve.to(tab.path).length === 2, "the files, asked for again"));
+  expect([says(), failure()]).toEqual([true, undefined]);
+  await act(async () =>
+    tab.nerve.to(tab.path)[1]!.answer(json(200, { data: [attachmentOf("file-a")], next_cursor: null }))
+  );
+  expect([says(), names(), failure()]).toEqual([false, ["file-a"], undefined]);
+});
 it("says that it reads the files once the user asks for that, those it has and the focus staying where they are", async () => {
   await render();
   const [row, refresh] = [document.querySelector("li"), button("content_files.refresh")];

@@ -2,13 +2,14 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { IssueDetailHost } from "../detail-host";
 import React, { act, useState } from "react";
-import { draw, host, takeDown } from "@/lib/fake-dom";
+import { all, draw, find, host, press, takeDown } from "@/lib/fake-dom";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import type { Issue } from "@nerve/api-client";
 import type { IssuesModalProps } from "../issue-modal/modal";
 import { issueDetailOf } from "@/store/issue/fake-issues";
 import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { json, problem } from "@/lib/auth/fake-nerve";
+import { track, until } from "@/lib/auth/fake-time";
 import { RelationsCollapsibleContent } from "../issue-detail-widgets/relations/content";
 import { RelationIssueListItem } from "./issue-list-item";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
@@ -166,6 +167,28 @@ it("offers a working read-only retry when confirmed relations make endpoint deta
   });
   expect(nerve.calls.filter((call) => call.method === "POST")).toHaveLength(1);
   expect(host.querySelector('[role="alert"]')).toBeNull();
+});
+it("a first read that fails is said to have, with a retry that shows the relations once they are read", async () => {
+  const { app, nerve } = binding.tab!;
+  app.issue.issues.acceptRead(issueDetailOf("other"), app.issue.captureRead());
+  nerve.respond = undefined;
+  const reads = () => nerve.to("/api/v0/issues/other/relations");
+  const first = track(app.issue.issueDetail.relation.fetchRelations("ws", "A", "other"));
+  await until(() => reads().length === 1, "the first read");
+  reads()[0]!.answer(problem(503, "server_busy"));
+  await until(() => first.settled, "its failure");
+  await draw(
+    <IssueDetailHost workspaceSlug="ws" projectId="A" issueId="other">
+      <RelationsCollapsibleContent workspaceSlug="ws" issueId="other" disabled={false} />
+    </IssueDetailHost>,
+    app
+  );
+  expect(host.textContent).toBe("errors.server_busy common.retry");
+  await press("common.retry");
+  const related = { id: "r", relation_type: "blocking", issue: issueDetailOf("target"), created_at: "2026-10-29" };
+  await act(async () => reads()[1]!.answer(json(200, { data: [related] })));
+  expect(all("alert")).toEqual([]);
+  expect(find("button", "Edit target")).toBeDefined();
 });
 it("the actual cross-project row removes its relation in the source project's scope", async () => {
   const { app, nerve, project, workspace } = binding.tab!;
