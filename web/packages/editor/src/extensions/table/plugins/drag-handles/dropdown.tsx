@@ -40,13 +40,15 @@ const duplicate = (change: (table: TableNodeLocation, selection: Selection, tr: 
   key: "duplicate",
   i18n_label: "editor.duplicate",
   icon: CopyOutline,
-  action: (editor) =>
+  action: (editor) => {
     inWholeTable(({ selection, tr }, dispatch) => {
       const table = findTable(selection);
       if (!table) return false;
       dispatch?.(change(table, selection, tr));
       return true;
-    })(editor.state, editor.view.dispatch),
+    })(editor.state, editor.view.dispatch);
+    editor.commands.focus();
+  },
 });
 
 const CLEAR_CONTENTS: Item = {

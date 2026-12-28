@@ -5,6 +5,7 @@ import { tableSize } from "../../fixtures/assert/issue";
 import { storedRows } from "../../fixtures/assert/stored";
 import { bearer } from "../../fixtures/auth";
 import { focusOutline } from "../../fixtures/browser";
+import { pasteInto } from "../../fixtures/content-files-page";
 import { composingKey, modalDialog, pageBehindHidden } from "../../fixtures/dialogs";
 import { openIssueDetail } from "../../fixtures/issue-detail-page";
 import { expectListPageQuiet, issueListProject, openIssueList } from "../../fixtures/issue-list-page";
@@ -12,6 +13,7 @@ import { createDraft, createIssue, issueArchived } from "../../fixtures/issues";
 import { deleteButton } from "../../fixtures/locators/controls";
 import { editable } from "../../fixtures/locators/editor";
 import { descriptionBox, descriptionEditor, issueTitle } from "../../fixtures/locators/issue-detail";
+import { newIssueDialog } from "../../fixtures/locators/issue-dialog";
 import { issueLink, issueRow } from "../../fixtures/locators/issue-list";
 import { closePeekButton, peekView } from "../../fixtures/locators/issue-peek";
 import { VISIT } from "../../fixtures/mounts";
@@ -626,5 +628,121 @@ test("C12 (review): Alt+F10 goes to the buttons of the block with the caret, the
   });
   // beside the three of the header
   expect(await tableSize(db, issue.id)).toEqual([{ rows: 2, cells: 3 }]);
+  await expectListPageQuiet(page, watch);
+});
+
+// A paste goes on in the line with the caret, and takes the first block out of what it is in.
+const CALLOUT_AND_TABLE =
+  '<p>Before</p><div data-block-type="callout-component"><p>Tip</p></div>' +
+  "<table><tbody><tr><td><p>a</p></td><td><p>b</p></td></tr><tr><td><p>c</p></td><td><p>d</p></td></tr></tbody></table>";
+
+/** Chooses by Alt+F10 in a text of a callout and a table, and writes on each time: a sign, where the caret was. */
+async function choosesAndWritesOn(page: Page, editor: Locator, tab: string) {
+  const button = (name: string) => editor.getByRole("button", { name, exact: true });
+  const callout = editor.locator(".editor-callout-component p");
+  await callout.click();
+  await page.mouse.move(0, 0);
+  await goToControl(page, button("Color"));
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowRight");
+  await visibleFocus(button("Background color: Gray"));
+  await page.keyboard.press("Enter");
+  await expect(button("Background color: Gray")).toHaveCount(0);
+  await expect(editor).toBeFocused();
+  await page.keyboard.type("+");
+  await expect(callout).toHaveText(/^(?=.*[+])[Tip+]{4}$/);
+
+  const cells = editor.locator("td");
+  const menu = page.getByRole("dialog", { name: "Table row options", exact: true });
+  /** The caret is in the last cell, and stays there. */
+  const chooseForRow = async (name: string) => {
+    await goToControl(page, button("Table row options").last());
+    await page.keyboard.press("Enter");
+    await expect(menu.getByRole("button", { name: "Header row", exact: true })).toBeFocused();
+    const item = menu.getByRole("button", { name, exact: true });
+    for (let others = 0; others < 20 && !(await item.evaluate((one) => one === document.activeElement)); others++)
+      await page.keyboard.press(tab);
+    await expect(item).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(menu).toHaveCount(0);
+    await expect(editor).toBeFocused();
+  };
+  await cells.last().click();
+  await page.mouse.move(0, 0);
+  await chooseForRow("Gray");
+  await page.keyboard.type("+");
+  await expect(cells).toHaveText(["a", "b", "c", /^([+]d|d[+])$/]);
+  await chooseForRow("Duplicate");
+  await page.keyboard.type("-");
+  await expect(cells).toHaveText(["a", "b", "c", /^(?=.*-)[d+-]{3}$/, "c", /^[d+]{2}$/]);
+}
+
+test("C12 (review): in a new work item, a draft and the peek, what is chosen by Alt+F10 leaves the caret where it was, and the dialog open", async ({
+  api,
+  page,
+  browserName,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+  const draft = await createDraft(api, seed.member.token, seed.slug, {
+    payload: { name: "A draft", description_html: CALLOUT_AND_TABLE },
+  });
+  const issue = await createIssue(api, seed.member.token, seed.project.id, {
+    name: "In the peek",
+    description_html: "<p>Above</p>".repeat(60) + CALLOUT_AND_TABLE,
+  });
+  const { watch } = await openIssueList(page, seed);
+
+  await page.getByRole("button", { name: "New work item", exact: true }).first().click();
+  const created = newIssueDialog(page);
+  const text = editable(created);
+  await text.click();
+  await pasteInto(text, { "text/html": CALLOUT_AND_TABLE });
+  await choosesAndWritesOn(page, text, tab);
+  // the text keeps an Escape to itself, and the dialog hears none
+  await page.keyboard.press("Escape");
+  await expect(text).toBeFocused();
+  // where a description is not saved as it is written, no block has actions of its own
+  await expect(created.locator(".editor-drag-handle")).toHaveCount(0);
+  await created.getByRole("button", { name: "Discard", exact: true }).click();
+  const asking = page.getByRole("dialog", { name: "Save this draft?", exact: true });
+  await asking.getByRole("button", { name: "Discard", exact: true }).click();
+  await expect(modalDialog(page)).toHaveCount(0);
+
+  const drafted = issueRow(page, draft.id);
+  await moveWithinApp(page, `/${seed.slug}/drafts`, drafted);
+  await drafted.locator('button[aria-haspopup="menu"]:visible').last().click();
+  await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
+  const form = modalDialog(page);
+  await choosesAndWritesOn(page, editable(form), tab);
+  await page.keyboard.press("Escape");
+  await expect(form).toHaveCount(1);
+  await expect(form.locator(".editor-drag-handle")).toHaveCount(0);
+
+  const row = issueLink(page, issue.id);
+  await page.goto(seed.path);
+  await row.click();
+  const peek = peekView(page);
+  const description = descriptionEditor(peek, issue.id);
+  await choosesAndWritesOn(page, description, tab);
+  // there, each has: their menu opens by the keyboard, and closes alone
+  const actions = descriptionBox(peek, issue.id).getByRole("button", { name: "Block actions", exact: true });
+  // beside its block, which is scrolled to
+  const above = description.getByText("Above", { exact: true });
+  await above.last().click();
+  await page.mouse.move(0, 0);
+  await above.first().scrollIntoViewIfNeeded();
+  await expect(above.last()).not.toBeInViewport();
+  await goToControl(page, actions);
+  await expect(actions).toBeInViewport();
+  await page.keyboard.press("Enter");
+  const menu = page.getByRole("group", { name: "Block actions", exact: true });
+  await expect(deleteButton(menu)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(actions).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(description).toBeFocused();
+  await expect(closePeekButton(peek)).toBeVisible();
   await expectListPageQuiet(page, watch);
 });

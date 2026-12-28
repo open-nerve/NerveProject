@@ -1,6 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { Extension } from "@tiptap/core";
-import { NodeSelection, Plugin, PluginKey } from "@tiptap/pm/state";
+import { NodeSelection, Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import type { EditorState, Selection, SelectionBookmark } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import { isComposing } from "@nerve/utils";
@@ -25,7 +25,10 @@ export const controlTabIndex = (isEditable: boolean) => (isEditable ? CONTROL_TA
 
 const STEPS: Partial<Record<string, 1 | -1>> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
 
-/** While the focus is on a control: which, and the selection that the text had, to which it goes back. */
+/**
+ * From the first control on until the text has the focus again, or a pointer is pressed: the control that had it last,
+ * and the selection that the text had. That is what comes back, whatever the controls have done and selected for it.
+ */
 type Visit = { control: HTMLElement; selection: SelectionBookmark };
 const KEY = new PluginKey<Visit | null>("blockControls");
 
@@ -86,14 +89,15 @@ const controlsOf = (view: EditorView, pos: number) => {
  */
 const SHOWN = { focusVisible: true, preventScroll: false };
 
-/** Gives the focus to a control, or back to the text, where the selection is what it was before the first control. */
+/** Gives the focus to a control, or back to the text, and the text its own selection. */
 const goTo = (view: EditorView, control?: HTMLElement) => {
   const { state } = view;
   const selection = KEY.getState(state)?.selection ?? state.selection.getBookmark();
   const tr = state.tr
     .setSelection(selection.resolve(state.doc))
     .setMeta(KEY, control ? ({ control, selection } satisfies Visit) : null);
-  view.dispatch(control ? tr : tr.scrollIntoView());
+  // for a control too: the actions of a block are beside what is in sight of it
+  view.dispatch(tr.scrollIntoView());
   if (control) control.focus(SHOWN);
   else view.focus();
 };
@@ -145,22 +149,32 @@ export const BlockControlsExtension = Extension.create({
         key: KEY,
         state: {
           init: () => null,
-          apply: (tr, visit, before, after) => {
+          apply: (tr, visit, { doc, selection }, after) => {
             const next = tr.getMeta(KEY) as Visit | null | undefined;
             if (next !== undefined) return next;
             // a menu selects what it is for, for as long as it is open
             if (!visit || !tr.docChanged) return visit;
+            const own = visit.selection.resolve(doc);
             // The editor's own selection stays on an image that is changed. A bookmark of it would not.
-            const isOwn = visit.selection.resolve(before.doc).eq(before.selection);
-            return { ...visit, selection: isOwn ? after.selection.getBookmark() : visit.selection.map(tr.mapping) };
+            if (own.eq(selection)) return { ...visit, selection: after.selection.getBookmark() };
+            const { mapping } = tr;
+            // A cell that is emptied gets another text: a caret goes before that and into it, not behind it to the next cell.
+            const before = {
+              map: (pos: number) => mapping.map(pos, -1),
+              mapResult: (pos: number) => mapping.mapResult(pos),
+            };
+            return { ...visit, selection: visit.selection.map(own instanceof TextSelection ? before : mapping) };
           },
         },
         props: {
           handleDOMEvents: {
             keydown: isOfControl,
             keypress: isOfControl,
+            // What a menu does ends with the focus in the text. On a phone that comes first, and the change behind it.
             focus: (view) => {
-              if (isOnControl(view.state)) view.dispatch(view.state.tr.setMeta(KEY, null));
+              queueMicrotask(() => {
+                if (!view.isDestroyed && view.hasFocus() && isOnControl(view.state)) goTo(view);
+              });
               return false;
             },
           },
@@ -170,20 +184,29 @@ export const BlockControlsExtension = Extension.create({
           const handleKey = (event: KeyboardEvent) => handleControlKey(view, event);
           // before the control, and before what else hears of an Escape: a page or a dialog closes at it
           dom.addEventListener("keydown", handleKey, true);
-          // A control may go with what it did: a color is chosen, an upload is over. The focus would go to no element.
+          // A control may go with what it did: a color is chosen, an upload is over. The focus is on no element then, or a
+          // dialog around the text takes it (keepFocusIn), where a key writes nothing and an Escape closes the dialog.
           const observer = new MutationObserver(() => {
             const visit = KEY.getState(view.state);
-            const { activeElement, body } = dom.ownerDocument;
-            if (visit && !visit.control.isConnected && (!activeElement || activeElement === body)) goTo(view);
+            const { activeElement } = dom.ownerDocument;
+            const isAround = !activeElement || (activeElement !== dom && activeElement.contains(dom));
+            if (visit && !visit.control.isConnected && isAround) goTo(view);
           });
+          // A pointer goes where it likes, and the caret with it: in the text, or to its end, by the button that is there.
+          const end = () => view.dispatch(view.state.tr.setMeta(KEY, null));
+          const stopWatching = () => {
+            observer.disconnect();
+            dom.ownerDocument.removeEventListener("mousedown", end, true);
+          };
           return {
             update: () => {
-              if (isOnControl(view.state)) observer.observe(dom, { childList: true, subtree: true });
-              else observer.disconnect();
+              if (!isOnControl(view.state)) return stopWatching();
+              observer.observe(dom, { childList: true, subtree: true });
+              dom.ownerDocument.addEventListener("mousedown", end, true);
             },
             destroy: () => {
               dom.removeEventListener("keydown", handleKey, true);
-              observer.disconnect();
+              stopWatching();
             },
           };
         },

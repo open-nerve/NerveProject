@@ -99,6 +99,22 @@ pageFileStory(
     await files.downloaded(filesOf(modal).getByRole("button", { name: `Download ${note.name}`, exact: true }), note);
     const ids = [noteID, pictureID];
 
+    // Aligned by the keyboard alone, the image stays selected in the text, which keeps the Escape to itself.
+    await editorImages(modal).click();
+    await page.mouse.move(0, 0);
+    await page.keyboard.press("Alt+F10");
+    await page.keyboard.press("ArrowRight");
+    await expect(modal.getByRole("button", { name: "Align image", exact: true })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    await expect(modal.getByRole("button", { name: "Align center", exact: true })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(modal.getByRole("button", { name: "Align center", exact: true })).toHaveCount(0);
+    await expect(editorOf(modal)).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(modal).toHaveCount(1);
+
     // A move carries every file of the draft to the new project, under a fresh content lifetime.
     await chooseProject(page, modal, project.name);
     const moved = page.waitForResponse(
@@ -107,6 +123,8 @@ pageFileStory(
     await modal.getByRole("button", { name: "Update", exact: true }).click();
     expect((await moved).status()).toBe(200);
     await expect(modal).toHaveCount(0);
+    const aligned = await draftRead(api, owner.token, draft.id);
+    expect("draft" in aligned && aligned.draft.payload.description_html).toContain('alignment="center"');
     for (const row of await assetRows(db, ids))
       expect(row).toMatchObject({ draft_issue_id: draft.id, project_id: project.id, issue_id: null });
 

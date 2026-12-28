@@ -5,7 +5,7 @@ import type { Editor } from "@tiptap/core";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RichTextEditorWithRef } from "@/components/editors";
-import { ADA, bare, getEditorMetaData, tableRows } from "../editor-test-fixture";
+import { ADA, bare, getEditorMetaData, tableRows, typeText } from "../editor-test-fixture";
 import { fakeEditorImages, SOURCE_IMAGE } from "../fake-editor-images";
 
 // The Tab key leaves a text that is edited in one press, whatever controls the blocks in it have. Alt-F10 goes to those of
@@ -320,6 +320,27 @@ describe("by the keyboard alone", () => {
     expect(editor.state.selection.eq(before)).toBe(true);
   });
 
+  // A dialog takes the focus that is lost in it (keepFocusIn, @nerve/ui).
+  it.each([
+    { does: "a callout gets another color", content: callout("<p>n</p>"), keys: ["Tab", "Enter", "Tab", "Enter"] },
+    { does: "an image is put in the middle", content: IMAGE, keys: ["Tab", "Enter", "Tab", "Tab", "Enter"] },
+  ])("$does in a dialog, which leaves the focus to the text", async ({ content, keys }) => {
+    host.tabIndex = -1;
+    const taking = new MutationObserver(() => {
+      if (document.activeElement === document.body) host.focus();
+    });
+    taking.observe(host, { childList: true, subtree: true });
+    const editor = await open(content);
+    if (content === IMAGE) await select(editor, "imageComponent");
+    else await caretIn(editor, "n");
+    const { from } = editor.state.selection;
+    await press("Alt+F10", ...keys);
+    taking.disconnect();
+    expect(editor.getHTML()).toMatch(content === IMAGE ? /alignment="center"/ : /data-background="\w+"/);
+    expect(focused()).toBe("the text");
+    expect(editor.state.selection.from).toBe(from);
+  });
+
   it("the icons of a callout open, can be gone through, and close", async () => {
     vi.stubGlobal(
       "ResizeObserver",
@@ -389,6 +410,63 @@ describe("by the keyboard alone", () => {
     expect(focused()).toBe("the text");
   });
 
+  // The caret is where it was, whatever has been done: what is typed next goes there, and takes nothing away.
+  describe("what is typed behind each item of a table's menu goes to where the caret was", () => {
+    const GRID =
+      "<table><tbody><tr><td><p>a</p></td><td><p>b</p></td><td><p>c</p></td></tr>" +
+      "<tr><td><p>d</p></td><td><p>e</p></td><td><p>f</p></td></tr>" +
+      "<tr><td><p>g</p></td><td><p>h</p></td><td><p>i</p></td></tr></tbody></table>";
+    /** The items that change the rows. The others only change how the cells look. */
+    const ROWS: Record<string, Record<string, string[]>> = {
+      "Table row options": {
+        "Header row": ["#a #b #c", "d e! f", "g h i"],
+        "Insert above": ["a b c", "_ _ _", "d e! f", "g h i"],
+        "Insert below": ["a b c", "d e! f", "_ _ _", "g h i"],
+        // the row that was there, not its copy
+        Duplicate: ["a b c", "d e! f", "d e f", "g h i"],
+        "Clear contents": ["a b c", "_ ! _", "g h i"],
+        // that place is gone: the next one
+        Delete: ["a b c", "!g h i"],
+      },
+      "Table column options": {
+        "Header column": ["#a b c", "#d e! f", "#g h i"],
+        "Insert left": ["a _ b c", "d _ e! f", "g _ h i"],
+        "Insert right": ["a b _ c", "d e! _ f", "g h _ i"],
+        Duplicate: ["a b b c", "d e! e f", "g h h i"],
+        "Clear contents": ["a _ c", "d ! f", "g _ i"],
+        Delete: ["a c", "d !f", "g i"],
+      },
+    };
+    const LOOKS = ["a b c", "d e! f", "g h i"];
+
+    it.each(Object.keys(ROWS))("%s", async (handle) => {
+      const openMenu = async () => {
+        const { editor } = await goTo(GRID, "e", handle);
+        await press("Enter");
+        return editor;
+      };
+      await openMenu();
+      const names = [...document.querySelectorAll('[role="dialog"] button')]
+        .map((item) => item.getAttribute("aria-label") ?? item.textContent!)
+        // shows and hides the colors
+        .filter((name) => name !== "Color");
+      expect(names).toEqual(expect.arrayContaining(Object.keys(ROWS[handle]!)));
+      expect(names.length).toBeGreaterThan(12);
+      const typed: Record<string, string[]> = {};
+      for (const name of names) {
+        // oxlint-disable no-await-in-loop -- one after the other
+        await act(async () => root.render(null));
+        const editor = await openMenu();
+        await choose(name);
+        expect(focused(), name).toBe("the text");
+        await act(async () => typeText(editor, "!"));
+        typed[name] = tableRows(editor);
+        // oxlint-enable no-await-in-loop
+      }
+      expect(typed).toEqual(Object.fromEntries(names.map((name) => [name, ROWS[handle]![name] ?? LOOKS])));
+    });
+  });
+
   it.each([
     {
       button: "Insert rows",
@@ -428,12 +506,14 @@ describe("by the keyboard alone", () => {
     expect(editor.state.selection.eq(before)).toBe(true);
     await press("Alt+F10", "Enter");
     await choose("Duplicate");
-    expect(bare(editor.getHTML())).toBe("<p>x</p><p>x</p><p>y</p>");
     expect(focused()).toBe("the text");
-    await caretIn(editor, "y");
+    // in the one that was there, before its copy
+    await act(async () => typeText(editor, "!"));
+    expect(bare(editor.getHTML())).toBe("<p>x!</p><p>x</p><p>y</p>");
     await press("Alt+F10", "Enter", "Enter");
-    expect(bare(editor.getHTML())).toBe("<p>x</p><p>x</p>");
     expect(focused()).toBe("the text");
+    await act(async () => typeText(editor, "!"));
+    expect(bare(editor.getHTML())).toBe("<p>!x</p><p>y</p>");
   });
 
   describe("an image", () => {
@@ -504,6 +584,31 @@ describe("by the keyboard alone", () => {
     });
   });
 });
+
+it.each(["where it is pressed in the text", "at the end, by the button that goes on writing"])(
+  "a pointer that ends the way through the controls leaves the caret %s",
+  async (where) => {
+    const editor = await open("<p>first</p><p>last</p>");
+    await caretIn(editor, "first");
+    await press("Alt+F10");
+    const isInText = where.includes("pressed");
+    vi.spyOn(editor.view, "posAtCoords").mockReturnValue(null);
+    const target = isInText
+      ? editor.view.dom.querySelectorAll("p")[1]!
+      : host.querySelector<HTMLElement>('button[aria-label="Continue writing"]')!;
+    await act(async () => {
+      target.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+      if (isInText) {
+        // what the browser does then
+        editor.view.focus();
+        editor.commands.setTextSelection(9);
+      } else target.click();
+    });
+    await act(async () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+    expect(focused()).toBe("the text");
+    expect(editor.state.selection.$from.parent.textContent).toBe("last");
+  }
+);
 
 it("a control that goes while the focus is elsewhere on the page takes nobody back to the text", async () => {
   const editor = await open(callout("<p>n</p>"));
