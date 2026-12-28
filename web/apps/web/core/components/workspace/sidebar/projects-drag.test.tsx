@@ -1,11 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import type { draggable, dropTargetForElements } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
-import type { Input } from "@atlaskit/pragmatic-drag-and-drop/types";
 import { MemoryRouter, Route, Routes, useNavigate, type NavigateFunction } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { draw, host, takeDown } from "@/lib/fake-dom";
+import { dragBy, gripIn } from "@/lib/fake-drag";
 import { ExtendedProjectSidebar } from "@/app/(all)/[workspaceSlug]/(projects)/extended-project-sidebar";
 import { FakeNerve, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -18,23 +17,7 @@ import { SidebarProjectsList } from "./projects-list";
 // Dragging the projects of the caller's sidebar (M3 design 3.18). Each of its two lists may show a part of them: the
 // sidebar's the first ten, unless he changed the limit, the extended one those its search finds. Under the last row a
 // list shows, a project goes right after that row's, not past the last of them all. The sidebars, the stores and the
-// hitbox are real, over a fake nerve that gives each move the place asked for; pragmatic-dnd's registrations are caught
-// and played as it plays them, the browser's drag transport and the rows' boxes (each 40 high, at 0) alone replaced.
-
-type Drag = Parameters<typeof draggable>[0];
-type Drop = Parameters<typeof dropTargetForElements>[0];
-const registered = vi.hoisted(() => ({ drags: new Map<Element, unknown>(), drops: new Map<Element, unknown>() }));
-vi.mock("@atlaskit/pragmatic-drag-and-drop/element/adapter", async (original) => ({
-  ...(await original<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter")>()),
-  draggable: (args: Drag) => {
-    registered.drags.set(args.element, args);
-    return () => registered.drags.delete(args.element);
-  },
-  dropTargetForElements: (args: Drop) => {
-    registered.drops.set(args.element, args);
-    return () => registered.drops.delete(args.element);
-  },
-}));
+// drag are real, over a fake nerve that gives each move the place asked for (fake-drag.ts gives the browser's events).
 
 const acme = workspaceOf("acme");
 /** The caller's projects, by their place in his sidebar: twelve, of which the second, the fifth and the eighth are apps. */
@@ -55,7 +38,6 @@ function Address() {
 let nerve: FakeNerve, app: RootStore;
 beforeEach(async () => {
   vi.useFakeTimers();
-  vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 200, 40));
   nerve = new FakeNerve();
   app = new RootStore(nerve.client());
   await loadWorkspaces(nerve, app.workspaceRoot, [acme]);
@@ -105,24 +87,11 @@ const shownIn = (list: List) => rowsOf(list).map((row) => Number(/\d+/.exec(row.
 /** The row of a project in a list, by the number it is named by. */
 const rowOf = (list: List, number: number) => rowsOf(list)[shownIn(list).indexOf(number)]!;
 
-/** Drops the project from, taken by its row, on the bottom quarter of the row onto, as pragmatic-dnd does. */
+/** Drags the project of the row from, by its grip, to the bottom quarter of the row onto, and drops it. */
 async function dropUnder(from: HTMLElement, onto: HTMLElement) {
-  const input = { clientX: 50, clientY: 38, pageX: 50, pageY: 38 } as Input;
-  const data = (registered.drags.get(from) as Drag).getInitialData!({ element: from, dragHandle: null, input });
-  const source = { element: from, dragHandle: null, data };
-  const target = registered.drops.get(onto) as Drop;
-  const feedback = { input, source, element: onto };
-  expect(target.canDrop!(feedback)).toBe(true);
-  const self = {
-    element: onto,
-    data: target.getData!(feedback),
-    dropEffect: "move" as const,
-    isActiveDueToStickiness: false,
-  };
-  const over = { input, dropTargets: [self] };
-  const location = { initial: over, current: over, previous: { dropTargets: [] } };
-  await act(async () => target.onDrag!({ source, self, location }));
-  await act(async () => target.onDrop!({ source, self, location }));
+  const drag = await dragBy(gripIn(from)!);
+  expect(await drag!.over(onto, 0.95)).toBe(true);
+  await drag!.drop();
   await act(async () => until(() => nerve.calls.length === 1, "the move"));
 }
 

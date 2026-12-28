@@ -1,17 +1,13 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import type {
-  ElementDragPayload,
-  draggable,
-  dropTargetForElements,
-} from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
-import type { Input } from "@atlaskit/pragmatic-drag-and-drop/types";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { draggable } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import type { Favorite } from "@nerve/api-client";
 import { AppSidebar } from "@/app/(all)/[workspaceSlug]/(projects)/sidebar";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
+import { dragBy, gripIn } from "@/lib/fake-drag";
 import { toasts } from "@/lib/fake-toast";
 import { at, favoriteFolder, favoriteOfTarget } from "@/store/favorites/fake-favorites";
 import {
@@ -34,23 +30,8 @@ import {
 // last, or nothing (the same place, into the folder it is in, out while at the top); nothing shows moved before nerve
 // answers; a refusal is said. A row whose change is queued or out is not dragged again; a drag that is no favorite's
 // lands on none. The sidebar's other parts and the targets' stores are fake-favorites-sidebar.tsx's; the favorites
-// store, SWR and HTTP are real; pragmatic-dnd's registrations are caught and played as it plays them, the browser's
-// drag transport and the rows' boxes (each 40 high, at 0) alone replaced.
+// store, SWR, HTTP and the drag are real (fake-drag.ts gives the browser's events).
 
-type Drag = Parameters<typeof draggable>[0];
-type Drop = Parameters<typeof dropTargetForElements>[0];
-const registered = vi.hoisted(() => ({ drags: new Map<Element, unknown>(), drops: new Map<Element, unknown>() }));
-vi.mock("@atlaskit/pragmatic-drag-and-drop/element/adapter", async (original) => ({
-  ...(await original<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter")>()),
-  draggable: (args: Drag) => {
-    registered.drags.set(args.element, args);
-    return () => registered.drags.delete(args.element);
-  },
-  dropTargetForElements: (args: Drop) => {
-    registered.drops.set(args.element, args);
-    return () => registered.drops.delete(args.element);
-  },
-}));
 vi.mock("@/hooks/store/use-favorites", () => import("./fake-favorites-sidebar"));
 vi.mock("@/hooks/store/use-workspace", () => import("./fake-favorites-sidebar"));
 vi.mock("@/hooks/store/user", () => import("./fake-favorites-sidebar"));
@@ -69,7 +50,6 @@ vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 200, 40));
   newTab(15);
 });
 afterEach(async () => {
@@ -89,12 +69,12 @@ const listed = [a, b, c, later, x, y, done];
 const shownAtFirst = ["A", "B", "C", "Later", "X", "Y", "Done"];
 const byName: Record<string, Favorite> = { A: a, B: b, C: c, Later: later, X: x, Y: y, Done: done };
 
-/** Where the pointer is over a row 40 high: a favorite's halves, a folder's quarters and middle. */
-const TOP = 5;
-const UPPER = 10;
-const MIDDLE = 20;
-const LOWER = 30;
-const BOTTOM = 35;
+/** How far down a row the pointer is: a favorite's halves, a folder's quarters and middle. */
+const TOP = 0.1;
+const UPPER = 0.25;
+const MIDDLE = 0.5;
+const LOWER = 0.75;
+const BOTTOM = 0.9;
 /** The section's header, which takes a favorite out of its folder. */
 const HEADER = "the header";
 
@@ -111,7 +91,7 @@ const sent = () => sidebar.tab.nerve.calls.slice(1);
 
 /** The element a favorite's drag and drop is on: its row, or a folder's line, by the name it shows; or the header. */
 function elementOf(name: string): HTMLElement {
-  const element = [...registered.drops.keys()].find((one) =>
+  const element = [...document.querySelectorAll("[data-drop-target-for-element]")].find((one) =>
     name === HEADER
       ? one.contains(toggle() ?? null)
       : one.querySelector("a[href], button[aria-expanded]:not([aria-haspopup])")?.textContent?.trim() === name
@@ -119,25 +99,10 @@ function elementOf(name: string): HTMLElement {
   expect(element, `${name} takes a drop`).toBeDefined();
   return element as HTMLElement;
 }
-const input = (clientY: number) => ({ clientX: 50, clientY, pageX: 50, pageY: clientY }) as Input;
+type Drag = NonNullable<Awaited<ReturnType<typeof dragBy>>>;
 
-/** Takes the favorite of name by its grip, as pragmatic-dnd does at a drag's start; nothing when it may not start. */
-async function grab(name: string): Promise<ElementDragPayload | undefined> {
-  const element = elementOf(name);
-  const drag = registered.drags.get(element) as Drag | undefined;
-  expect(drag, `${name} is dragged`).toBeDefined();
-  const dragHandle = drag!.dragHandle ?? null;
-  expect(dragHandle !== null && element.contains(dragHandle), `${name} is dragged by a grip in it`).toBe(true);
-  const feedback = { element, dragHandle, input: input(MIDDLE) };
-  if (drag!.canDrag && !drag!.canDrag(feedback)) return undefined;
-  const source = { element, dragHandle, data: drag!.getInitialData?.(feedback) ?? {} };
-  const location = {
-    initial: { input: input(MIDDLE), dropTargets: [] },
-    current: { input: input(MIDDLE), dropTargets: [] },
-  };
-  await act(async () => drag!.onDragStart?.({ source, location: { ...location, previous: { dropTargets: [] } } }));
-  return source;
-}
+/** Takes the favorite of name by its grip; nothing when it may not start. */
+const grab = (name: string) => dragBy(gripIn(elementOf(name))!);
 
 /** The drop point a target shows: a line above or below its row, a ring round it (into, or over the header); none. */
 function pointOf(element: HTMLElement): string {
@@ -147,50 +112,22 @@ function pointOf(element: HTMLElement): string {
   return element.className.includes("ring-2") ? (element.contains(toggle() ?? null) ? "over" : "into") : "none";
 }
 
-/**
- * Drops source on the row of name (or the header) at clientY, as pragmatic-dnd does: a target that would not take it
- * gets no drag over it nor the drop ("refused"); else what drop point it showed while the drag was over it.
- */
-async function drop(source: ElementDragPayload, name: string, clientY: number): Promise<string> {
+/** Drops the drag on the row of name (or the header) at y: "refused" where it takes none, else the drop point it showed. */
+async function drop(drag: Drag, name: string, y: number): Promise<string> {
   const element = elementOf(name);
-  const target = registered.drops.get(element) as Drop;
-  const feedback = { input: input(clientY), source, element };
-  const end = async () => {
-    const location = { input: input(clientY), dropTargets: [] };
-    const drag = registered.drags.get(source.element) as Drag | undefined;
-    await act(async () =>
-      drag?.onDrop?.({ source, location: { initial: location, current: location, previous: location } })
-    );
-  };
-  if (target.canDrop && !target.canDrop(feedback)) {
-    await end();
-    return "refused";
-  }
-  const self = {
-    element,
-    data: target.getData?.(feedback) ?? {},
-    dropEffect: "move" as const,
-    isActiveDueToStickiness: false,
-  };
-  const over = { input: input(clientY), dropTargets: [self] };
-  const location = { initial: over, current: over, previous: { dropTargets: [] } };
-  await act(async () => {
-    target.onDragEnter?.({ source, self, location });
-    target.onDrag?.({ source, self, location });
-  });
-  const shown = pointOf(element);
-  await act(async () => target.onDrop?.({ source, self, location }));
-  await end();
+  const taken = await drag.over(element, y);
+  const shown = taken ? pointOf(element) : "refused";
+  await drag.drop();
   await settle();
   expect(pointOf(element), "no drop point once dropped").toBe("none");
   return shown;
 }
 
-/** Drags the favorite of name onto the row of onto (or the header) at clientY: the drop point it showed. */
-async function dragOnto(name: string, onto: string, clientY: number): Promise<string> {
-  const source = await grab(name);
-  expect(source, `${name}'s drag starts`).toBeDefined();
-  return drop(source!, onto, clientY);
+/** Drags the favorite of name onto the row of onto (or the header) at y: the drop point it showed. */
+async function dragOnto(name: string, onto: string, y: number): Promise<string> {
+  const drag = await grab(name);
+  expect(drag, `${name}'s drag starts`).toBeDefined();
+  return drop(drag!, onto, y);
 }
 
 it.each<[string, string, string, number, string, Record<string, unknown>]>([
@@ -218,9 +155,9 @@ it.each<[string, string, string, number, string, Record<string, unknown>]>([
   // rule 4: a folder among the rows at the top
   ["Done on A's top half: 10000 past the first", "Done", "A", UPPER, "above", { sequence: 40000 }],
   ["Done on Later's top quarter: between C and Later", "Done", "Later", TOP, "above", { sequence: 15000 }],
-])("sends one PATCH of what changes: %s", async (_, name, onto, clientY, point, body) => {
+])("sends one PATCH of what changes: %s", async (_, name, onto, y, point, body) => {
   await opened();
-  expect(await dragOnto(name, onto, clientY)).toBe(point);
+  expect(await dragOnto(name, onto, y)).toBe(point);
   await until(() => sent().length === 1, "the move");
   expect(sent()).toMatchObject([{ method: "PATCH", path: at(byName[name]!) }]);
   expect(sent()[0]!.body).toEqual(body);
@@ -243,9 +180,9 @@ it.each<[string, string, string, number, string]>([
   ["X on Later's middle: in Later already", "X", "Later", MIDDLE, "into"],
   ["A on the header: at the top already", "A", HEADER, MIDDLE, "over"],
   ["Done on the header: at the top already", "Done", HEADER, MIDDLE, "over"],
-])("sends nothing: %s", async (_, name, onto, clientY, point) => {
+])("sends nothing: %s", async (_, name, onto, y, point) => {
   await opened();
-  expect(await dragOnto(name, onto, clientY)).toBe(point);
+  expect(await dragOnto(name, onto, y)).toBe(point);
   await act(async () => vi.advanceTimersByTimeAsync(1_000));
   expect(sent()).toEqual([]);
   expect(shownNames()).toEqual(shownAtFirst);
@@ -277,7 +214,9 @@ it("drags no row again while its change is out, and drags it once nerve has answ
   await dragOnto("C", "A", LOWER);
   await until(() => sent().length === 1, "the move");
   expect(await grab("C")).toBeUndefined();
-  expect(await grab("B")).toBeDefined();
+  const other = await grab("B");
+  expect(other).toBeDefined();
+  await other!.cancel();
   await act(async () => sent()[0]!.answer(json(200, { ...c, sequence: 29500 })));
   await settle();
   expect(await grab("C")).toBeDefined();
@@ -285,14 +224,12 @@ it("drags no row again while its change is out, and drags it once nerve has answ
 
 it("takes no drag that is no favorite's: a project's from the sidebar's list lands on no row, nor on the header", async () => {
   await opened();
-  const project = {
-    element: document.createElement("div"),
-    dragHandle: null,
-    data: { id: "p-a", dragInstanceId: "PROJECTS" },
-  };
-  expect(await drop(project, "B", LOWER)).toBe("refused");
-  expect(await drop(project, "Later", MIDDLE)).toBe("refused");
-  expect(await drop(project, HEADER, MIDDLE)).toBe("refused");
+  const project = document.createElement("div");
+  document.body.append(project);
+  onTestFinished(draggable({ element: project, getInitialData: () => ({ id: "p-a", dragInstanceId: "PROJECTS" }) }));
+  expect(await drop((await dragBy(project))!, "B", LOWER)).toBe("refused");
+  expect(await drop((await dragBy(project))!, "Later", MIDDLE)).toBe("refused");
+  expect(await drop((await dragBy(project))!, HEADER, MIDDLE)).toBe("refused");
   expect(sent()).toEqual([]);
 });
 
@@ -301,7 +238,7 @@ it.each(["A", "X", "Later"])(
   async (name) => {
     await opened();
     const element = elementOf(name);
-    const grip = (registered.drags.get(element) as Drag).dragHandle!;
+    const grip = gripIn(element)!.parentElement!;
     expect(grip.closest('[aria-hidden="true"]') ?? grip.querySelector('[aria-hidden="true"]'), name).not.toBeNull();
     // the pointer resting on it, as a browser gives it, entering the grip and what is in it (Base UI's tooltips open
     // once it rests on their trigger): no tooltip
