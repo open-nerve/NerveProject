@@ -196,3 +196,47 @@ test("I6 (page): a member moves between Done cards once, reorders below a middle
         : [],
   });
 });
+
+for (const sign of [1, -1]) {
+  test(`C12 (review): board drag retains a finite midpoint between extreme neighbors, sign=${sign}`, async ({
+    api,
+    db,
+    page,
+  }, info) => {
+    const seed = await issueListProject(api, info);
+    const { Done: done, Todo: todo } = seed.states;
+    const left = await createIssue(api, seed.member.token, seed.project.id, { name: "Extreme left", state_id: done });
+    const right = await createIssue(api, seed.member.token, seed.project.id, { name: "Extreme right", state_id: done });
+    const moving = await createIssue(api, seed.member.token, seed.project.id, {
+      name: "Move between extremes",
+      state_id: todo,
+    });
+    await updateIssue(api, seed.member.token, left.id, { sort_order: sign > 0 ? 1e308 : -1.6e308 });
+    await updateIssue(api, seed.member.token, right.id, { sort_order: sign > 0 ? 1.6e308 : -1e308 });
+    const prefs = await readProjectPreferences(api, seed.member.token, seed.project.id);
+    await saveListPreferences(api, seed, {
+      display_filters: {
+        ...prefs.display_filters,
+        layout: "kanban",
+        group_by: "state_id",
+        sub_group_by: null,
+        order_by: "sort_order",
+        show_empty_groups: true,
+      },
+    });
+    const { watch } = await openIssueList(page, seed);
+    const column = page.locator(`[id^="${done}__"]`);
+    const card = (id: string) => issueBlock(page, id);
+    await expectListOrder(column, [left.id, right.id]);
+    const held = await sentHeld(page, "PATCH", `/api/v0/issues/${moving.id}`, () =>
+      dragOnto(page, card(moving.id), card(moving.id), card(right.id), { x: 100, y: 4 })
+    );
+    expect(held.body).toEqual({ state_id: done, sort_order: sign * 1.3e308 });
+    expect((await held.release()).status()).toBe(200);
+    await expectListOrder(column, [left.id, moving.id, right.id]);
+    expect(await db.query("SELECT sort_order FROM issues WHERE id=$1", [moving.id])).toEqual([
+      { sort_order: sign * 1.3e308 },
+    ]);
+    await expectListPageQuiet(page, watch);
+  });
+}

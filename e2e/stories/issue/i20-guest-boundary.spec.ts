@@ -1,3 +1,4 @@
+import { moveWithinApp } from "../../fixtures/addresses";
 import {
   addProjectMembers,
   changeProject,
@@ -13,6 +14,8 @@ import {
 import { expectIssuePage } from "../../fixtures/assert/issue";
 import { accountId, emailFor, shownNameOf } from "../../fixtures/auth";
 import { commentPage, createIssueComment } from "../../fixtures/comments";
+import { deferred } from "../../fixtures/deferred";
+import { modalDialog } from "../../fixtures/dialogs";
 import { createIssue, issueCreated, issueRead, listIssues } from "../../fixtures/issues";
 import {
   issueListProject,
@@ -22,9 +25,10 @@ import {
 } from "../../fixtures/issue-list-page";
 import { deleteItem } from "../../fixtures/locators/controls";
 import { commentOf, issueTitle, newCommentEditor } from "../../fixtures/locators/issue-detail";
-import { addIssueButton, issueRow } from "../../fixtures/locators/issue-list";
+import { addIssueButton, issueBlock, issueRow } from "../../fixtures/locators/issue-list";
+import { mainSidebar } from "../../fixtures/locators/workspace-menu";
 import { newAccount, registerOnboarded } from "../../fixtures/people";
-import { answerTo } from "../../fixtures/requests";
+import { answerTo, holdAnswer, readsSettled, recordApi } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 
 test("I20 (API): a member creates his issue before becoming a guest; own-only hides another detail and list row, creation is forbidden but his own comment is accepted", async ({
@@ -196,3 +200,115 @@ for (const workspaceAdmin of [false, true]) {
     });
   });
 }
+
+test("C12 (review): a full catalog revokes a private hot project's visibility before an old issue read returns", async ({
+  api,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  expect((await changeProject(api, seed.member.token, seed.project.id, { network: 0 })).status).toBe(200);
+  const email = emailFor(info, "private-reader");
+  const tokens = await registerOnboarded(api, email);
+  const member = { email, token: tokens.access_token, id: await accountId(api, tokens.access_token) };
+  await inviteAndAccept(api, seed.member.token, seed.slug, member, 15);
+  await addProjectMembers(api, seed.member.token, seed.project.id, [{ member_id: member.id, role: 15 }]);
+  const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "Private hot facts" });
+  await page.clock.install();
+  const recorded = recordApi(page);
+  const { watch } = await openIssueList(page, { ...seed, member });
+  const trigger = issueRow(page, issue.id);
+  await expect(trigger).toBeVisible();
+  const request = deferred();
+  const release = await holdAnswer(page, "GET", `/api/v0/issues/${issue.id}`, 1, request.resolve);
+  await trigger.click();
+  await request.promise;
+  // Whatever else is read of the project is answered while the reader is still in it: all but the one held.
+  await readsSettled(recorded, 1);
+  expect(
+    await projectMemberWrites(api, seed.project.id).remove(
+      seed.member.token,
+      await projectMembershipOf(api, seed.member.token, seed.project.id, member.id)
+    )
+  ).toEqual({ status: 204 });
+  await moveWithinApp(page, `/${seed.slug}/projects`, page.getByRole("button", { name: "Add Project", exact: true }));
+  // Expire only the browser's SWR deduplication window; business data and server time stay real.
+  await page.clock.fastForward(3_000);
+  const catalogPath = `/api/v0/workspaces/${seed.slug}/projects`;
+  const catalogAnswer = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return (
+      response.request().method() === "GET" &&
+      url.pathname === catalogPath &&
+      url.searchParams.get("archived") === "false"
+    );
+  });
+  await page.keyboard.press("ControlOrMeta+k");
+  await expect(modalDialog(page).getByRole("combobox")).toBeFocused();
+  const catalog = await catalogAnswer;
+  expect(catalog.status()).toBe(200);
+  expect((await catalog.json()).data).toEqual([]);
+  await expect(mainSidebar(page).locator(`a[href="${seed.path}"]`)).toHaveCount(0);
+  expect((await answerTo(page, "GET", `/api/v0/issues/${issue.id}`, release)).status()).toBe(200);
+  expect(
+    (
+      await answerTo(page, "GET", `/api/v0/workspaces/${seed.slug}/issue-search`, () =>
+        modalDialog(page).getByRole("combobox").fill(issue.name)
+      )
+    ).status()
+  ).toBe(200);
+  await expect(page.getByRole("option").filter({ hasText: issue.name })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(mainSidebar(page).locator(`a[href="${seed.path}"]`)).toHaveCount(0);
+  await expectListPageQuiet(page, watch);
+});
+
+test("C12 (review): a guest clears personal empty-result filters but cannot create in a swimlane header", async ({
+  api,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const email = emailFor(info, "filter-guest");
+  const tokens = await registerOnboarded(api, email);
+  const guest = { email, token: tokens.access_token, id: await accountId(api, tokens.access_token) };
+  await inviteAndAccept(api, seed.member.token, seed.slug, guest, 15);
+  await addProjectMembers(api, seed.member.token, seed.project.id, [{ member_id: guest.id, role: 15 }]);
+  const own = await createIssue(api, guest.token, seed.project.id, {
+    name: "Guest visible row",
+    priority: "none",
+    state_id: seed.states.Todo,
+  });
+  expect(
+    (await changeProject(api, seed.member.token, seed.project.id, { guest_view_all_features: false })).status
+  ).toBe(200);
+  expect(
+    await projectMemberWrites(api, seed.project.id).change(
+      seed.member.token,
+      await projectMembershipOf(api, seed.member.token, seed.project.id, guest.id),
+      5
+    )
+  ).toEqual({ status: 200 });
+  await changeRole(api, seed.member.token, seed.slug, guest.id, 5);
+  const guestSeed = { ...seed, member: guest };
+  const prefs = await readProjectPreferences(api, guest.token, seed.project.id);
+  await saveListPreferences(api, guestSeed, {
+    filters: { priority: ["urgent"] },
+    display_filters: {
+      ...prefs.display_filters,
+      layout: "kanban",
+      group_by: "state_id",
+      sub_group_by: "priority",
+      show_empty_groups: true,
+    },
+  });
+  const { watch } = await openIssueList(page, guestSeed);
+  const clear = page.getByRole("button", { name: "Clear all filters", exact: true });
+  await expect(clear).toBeEnabled();
+  expect(
+    (await answerTo(page, "PATCH", `/api/v0/me/projects/${seed.project.id}/preferences`, () => clear.click())).status()
+  ).toBe(200);
+  await expect(issueBlock(page, own.id)).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Create work item:/ })).toHaveCount(0);
+  await expect(addIssueButton(page)).toHaveCount(0);
+  expect((await readProjectPreferences(api, guest.token, seed.project.id)).filters).toEqual({});
+  await expectListPageQuiet(page, watch);
+});

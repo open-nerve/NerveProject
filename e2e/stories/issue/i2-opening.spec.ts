@@ -9,8 +9,41 @@ import { issueTitle } from "../../fixtures/locators/issue-detail";
 import { issueRow } from "../../fixtures/locators/issue-list";
 import { peekView } from "../../fixtures/locators/issue-peek";
 import { newAccount } from "../../fixtures/people";
-import { answerTo } from "../../fixtures/requests";
+import { answerTo, sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
+
+// A work item the page already holds, opened again: at once from what it holds, then as nerve answers.
+
+test("C12 (review): a hot ID entry waits for its new read and a retired entry cannot navigate on the late answer", async ({
+  api,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "Fresh ID read" });
+  const { watch } = await openIssueList(page, seed);
+  const idPath = `${seed.path}/${issue.id}`;
+  const numberPath = `/${seed.slug}/browse/WEB-${issue.sequence_id}`;
+  const title = issueTitle(page);
+  await moveWithinApp(page, idPath, title);
+  await expectArrival(page, numberPath);
+  await expect(title).toHaveValue(issue.name);
+  await moveWithinApp(page, seed.path, issueRow(page, issue.id));
+  // while the read of the work item is held, its page shows neither the list left nor the work item
+  const listed = issueRow(page, issue.id);
+  const toIdPath = () => moveWithinApp(page, idPath, () => expect(listed).toHaveCount(0));
+  const fresh = await sentHeld(page, "GET", `/api/v0/issues/${issue.id}`, toIdPath);
+  await expectArrival(page, idPath);
+  expect((await fresh.release()).status()).toBe(200);
+  await expectArrival(page, numberPath);
+  await expect(title).toHaveValue(issue.name);
+  // This entry retired through the real list, before a separate entry's late answer is tested.
+  await moveWithinApp(page, seed.path, listed);
+  const late = await sentHeld(page, "GET", `/api/v0/issues/${issue.id}`, toIdPath);
+  await moveWithinApp(page, `/${seed.slug}/projects`, page.getByRole("button", { name: "Add Project", exact: true }));
+  expect((await late.release()).status()).toBe(200);
+  await expectArrival(page, `/${seed.slug}/projects`);
+  await expectListPageQuiet(page, watch);
+});
 
 for (const status of [403, 404]) {
   test(`C12 (review): a hot ID remains at its address when the current read answers ${status}`, async ({

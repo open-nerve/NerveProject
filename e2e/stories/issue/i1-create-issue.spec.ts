@@ -13,6 +13,7 @@ import {
 import { byId, createdFor, expectIssueCreated } from "../../fixtures/assert/issue";
 import { expectInitialDescription } from "../../fixtures/assert/issue-collaboration";
 import { shownNameOf } from "../../fixtures/auth";
+import { modalDialog, pageBehindHidden } from "../../fixtures/dialogs";
 import { createIssue, issueCreated } from "../../fixtures/issues";
 import { saveButton } from "../../fixtures/locators/controls";
 import { editable } from "../../fixtures/locators/editor";
@@ -22,7 +23,7 @@ import { newAccount } from "../../fixtures/people";
 import { answerTo, bodiesSentTo, holdAnswer } from "../../fixtures/requests";
 import { stateIds } from "../../fixtures/states";
 import { expect, test } from "../../fixtures/test";
-import { inputTextIncludingControls, recordFocuses } from "../../fixtures/browser";
+import { inputTextIncludingControls, recordFocuses, transitionsEnded } from "../../fixtures/browser";
 import { expectListPageQuiet, issueListProject, openIssueList } from "../../fixtures/issue-list-page";
 
 test("I1 (page): c opens a named form; field refusals retain it, native controls create one numbered work item with a mention, and a held confirmation cannot be submitted twice", async ({
@@ -383,3 +384,136 @@ test("I1 (API): a member creates a work item with its state, assignees, labels a
     code: "project.archived",
   });
 });
+
+test("C4: creation owns dismissal, nested draft confirmation owns its Escape and Tab loop, and date/label portals retain the outer form and its focus", async ({
+  api,
+  db,
+  page,
+  browserName,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  await createLabel(api, seed.member.token, seed.project.id, { name: "Visible label" });
+  const { watch } = await openIssueList(page, seed);
+  const create = addIssueButton(page);
+  await create.focus();
+  await page.keyboard.press("Enter");
+  const outer = newIssueDialog(page);
+  await expect(outer).toHaveCount(1);
+  await expect(titleField(outer)).toBeVisible();
+  await transitionsEnded(outer);
+  expect(await pageBehindHidden(page)).toBe(true);
+
+  const date = outer.getByRole("button", { name: "Start date", exact: true });
+  await date.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Start date", exact: true })).toBeVisible();
+  expect(await pageBehindHidden(page)).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Start date", exact: true })).toHaveCount(0);
+  await expect(modalDialog(page)).toHaveCount(1);
+  await expect(date).toBeFocused();
+  const labels = outer.getByRole("button", { name: "Labels", exact: true });
+  await labels.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("option", { name: "Visible label", exact: true })).toBeVisible();
+  expect(await pageBehindHidden(page)).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  await expect(modalDialog(page)).toHaveCount(1);
+  await expect(labels).toBeFocused();
+  // A clean form leaves directly, through the same decision used by Escape and its Discard button.
+  await page.mouse.click(1, 1);
+  await expect(modalDialog(page)).toHaveCount(0);
+  await expect(create).toBeFocused();
+  expect(await pageBehindHidden(page)).toBe(false);
+
+  await create.click();
+  const title = titleField(outer);
+  await title.fill("Keep this input");
+  const discard = outer.getByRole("button", { name: "Discard", exact: true });
+  await discard.focus();
+  await page.keyboard.press("Enter");
+  const inner = page.getByRole("dialog", { name: "Save this draft?", exact: true });
+  await expect(inner).toHaveCount(1);
+  await transitionsEnded(inner);
+  expect(await pageBehindHidden(page)).toBe(true);
+  const first = inner.getByRole("button", { name: "Discard", exact: true });
+  const last = inner.getByRole("button", { name: "Save to Drafts", exact: true });
+  await first.focus();
+  // Safari on macOS traverses all controls with Option-Tab (the same native path used by C2).
+  const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+  await page.keyboard.press(`Shift+${tab}`);
+  await expect(last).toBeFocused();
+  await page.keyboard.press(tab);
+  await expect(first).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(inner).toHaveCount(0);
+  await expect(modalDialog(page)).toHaveCount(1);
+  await expect(title).toHaveValue("Keep this input");
+  await expect(discard).toBeFocused();
+
+  // The inner backdrop cancels only the confirmation; the dirty outer still owns the draft.
+  await page.mouse.click(1, 1);
+  await expect(inner).toHaveCount(1);
+  await transitionsEnded(inner);
+  await page.mouse.click(1, 1);
+  await expect(inner).toHaveCount(0);
+  await expect(modalDialog(page)).toHaveCount(1);
+  await expect(title).toHaveValue("Keep this input");
+  await title.focus();
+  await expect(title).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(inner).toHaveCount(1);
+  await inner.getByRole("button", { name: "Discard", exact: true }).click();
+  await expect(modalDialog(page)).toHaveCount(0);
+  await expect(create).toBeFocused();
+  expect(await pageBehindHidden(page)).toBe(false);
+  expect(
+    watch.apiRequests.filter((request) => request.startsWith("POST /api/v0/projects/") || request.includes("/drafts"))
+  ).toEqual([]);
+  expect(await db.query("SELECT id FROM issues WHERE project_id=$1", [seed.project.id])).toEqual([]);
+  await expectListPageQuiet(page, watch);
+});
+
+for (const dirty of [false, true]) {
+  test(`C4: native parent search owns only its inner Escape and restores a ${dirty ? "dirty" : "clean"} creation form`, async ({
+    api,
+    page,
+  }, info) => {
+    const seed = await issueListProject(api, info);
+    await createIssue(api, seed.member.token, seed.project.id, { name: "Candidate parent" });
+    const { watch } = await openIssueList(page, seed);
+    const create = addIssueButton(page);
+    await create.click();
+    const outer = newIssueDialog(page);
+    const title = titleField(outer);
+    await expect(title).toBeVisible();
+    if (dirty) await title.fill("Unsaved child");
+    const parent = outer.getByRole("button", { name: "Add parent", exact: true });
+    await parent.focus();
+    const found = await answerTo(page, "GET", `/api/v0/workspaces/${seed.slug}/issue-search`, () =>
+      page.keyboard.press("Enter")
+    );
+    expect(Object.fromEntries(new URL(found.url()).searchParams)).toEqual({ project_id: seed.project.id });
+    const inner = page.getByRole("dialog", { name: "Add parent work item", exact: true });
+    await expect(inner.getByRole("option").filter({ hasText: "Candidate parent" })).toBeVisible();
+    expect(await pageBehindHidden(page)).toBe(true);
+    await inner.getByRole("combobox").focus();
+    await page.keyboard.press("Escape");
+    await expect(modalDialog(page)).toHaveCount(1);
+    await expect(inner).toHaveCount(0);
+    await expect(parent).toBeFocused();
+    await expect(title).toHaveValue(dirty ? "Unsaved child" : "");
+    await expect(page.getByRole("dialog", { name: "Save this draft?", exact: true })).toHaveCount(0);
+    await outer.getByRole("button", { name: "Discard", exact: true }).click();
+    if (dirty)
+      await page
+        .getByRole("dialog", { name: "Save this draft?", exact: true })
+        .getByRole("button", { name: "Discard", exact: true })
+        .click();
+    await expect(modalDialog(page)).toHaveCount(0);
+    await expect(create).toBeFocused();
+    expect(watch.apiRequests.filter((request) => request.startsWith("POST /api/v0/projects/"))).toEqual([]);
+    await expectListPageQuiet(page, watch);
+  });
+}

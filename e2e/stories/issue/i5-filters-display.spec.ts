@@ -1,7 +1,17 @@
-import { expectArrival } from "../../fixtures/addresses";
 import type { Locator, Page } from "@playwright/test";
+
+import { readProjectPreferences } from "../../fixtures/api";
+import { bearer } from "../../fixtures/auth";
+import { expectQuietConsole, requestsElsewhere, transitionsEnded, watchPage } from "../../fixtures/browser";
 import { test } from "../../fixtures/filter-browser";
-import { cancelButton } from "../../fixtures/locators/controls";
+import { addCondition, displayPanel } from "../../fixtures/issue-filters-page";
+import {
+  expectListPageQuiet,
+  issueListProject,
+  openIssueList,
+  saveListPreferences,
+} from "../../fixtures/issue-list-page";
+import { createIssue } from "../../fixtures/issues";
 import { issueRow } from "../../fixtures/locators/issue-list";
 import { peekView } from "../../fixtures/locators/issue-peek";
 import {
@@ -10,15 +20,12 @@ import {
   groupByToggle,
   removeFilterButtons,
 } from "../../fixtures/locators/list-controls";
-import { mainSidebar } from "../../fixtures/locators/workspace-menu";
 import { expectPopupBesideButton } from "../../fixtures/menus";
+import { answerTo } from "../../fixtures/requests";
 import { expect } from "../../fixtures/test";
-import { bearer } from "../../fixtures/auth";
-import { expectQuietConsole, requestsElsewhere, transitionsEnded, watchPage } from "../../fixtures/browser";
-import { issueListProject, openIssueList, expectListPageQuiet } from "../../fixtures/issue-list-page";
-import { addCondition, displayPanel } from "../../fixtures/issue-filters-page";
-import { createIssue } from "../../fixtures/issues";
-import { modalDialog, pageBehindHidden } from "../../fixtures/dialogs";
+
+// The filters' and the display panel's controls: their search, focus and place, in a window of a phone too, in Chinese,
+// and a preference nerve refuses.
 
 async function searchAndClear(page: Page, search: string, noResults = "No options found") {
   const input = page.getByRole("combobox");
@@ -139,46 +146,6 @@ test("C2: display panels anchor and return focus on desktop and mobile; mobile l
   await page.keyboard.press("Enter");
   await page.getByRole("menuitem", { name: "Board", exact: true }).click();
   await expect(layout).toHaveAttribute("aria-expanded", "false");
-  await expectListPageQuiet(page, watch);
-});
-
-test("C9: an archive confirmation traps focus, cancels without a write and returns to its row; Back closes it", async ({
-  api,
-  page,
-  browserName,
-}, info) => {
-  const seed = await issueListProject(api, info);
-  const item = await createIssue(api, seed.member.token, seed.project.id, {
-    name: "Focus archive",
-    state_id: seed.states.Done,
-  });
-  const { watch } = await openIssueList(page, seed);
-  const options = page.getByRole("button", { name: "Options: Focus archive", exact: true });
-  await options.focus();
-  await page.keyboard.press("Enter");
-  await page.getByRole("menuitem", { name: "Archive", exact: true }).focus();
-  await page.keyboard.press("Enter");
-  const dialog = modalDialog(page);
-  await transitionsEnded(dialog);
-  expect(await pageBehindHidden(page)).toBe(true);
-  await dialog.getByRole("button", { name: "Archive", exact: true }).focus();
-  await page.keyboard.press(browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab");
-  await expect.poll(() => dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true);
-  await expect(cancelButton(dialog)).toBeFocused();
-  await expect(cancelButton(dialog)).toHaveCSS("outline-style", /auto|solid/);
-  await page.keyboard.press("Escape");
-  await expect(dialog).toHaveCount(0);
-  expect(await pageBehindHidden(page)).toBe(false);
-  await expect(options).toBeFocused();
-  await mainSidebar(page).getByRole("link", { name: "Projects", exact: true }).click();
-  await page.getByRole("heading", { name: "Web", exact: true }).click();
-  await options.click();
-  await page.getByRole("menuitem", { name: "Archive", exact: true }).click();
-  await expect(dialog).toHaveCount(1);
-  await page.goBack();
-  await expectArrival(page, `/${seed.slug}/projects`);
-  await expect(dialog).toHaveCount(0);
-  expect(watch.apiRequests.filter((request) => request === `POST /api/v0/issues/${item.id}/archive`)).toEqual([]);
   await expectListPageQuiet(page, watch);
 });
 
@@ -317,4 +284,80 @@ test("C2: Chinese project filters translate condition names, built-in choices an
   await expect(page.getByRole("option", { name: "介于", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expectListPageQuiet(page, watch);
+});
+
+test("C12 (review): mobile layout, display and grouping refusals are reported once and successful retry follows confirmed preferences", async ({
+  api,
+  page,
+  browserName,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "Mobile preference row" });
+  const prefs = await readProjectPreferences(api, seed.member.token, seed.project.id);
+  await saveListPreferences(api, seed, {
+    display_filters: { ...prefs.display_filters, layout: "list", group_by: null },
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { watch, queries } = await openIssueList(page, seed);
+  // The URL can settle before lazy route modules finish loading. Reach the actual
+  // row before routing disables the HTTP cache used by those module preloads.
+  await expect(issueRow(page, issue.id)).toBeVisible();
+  const path = `/api/v0/me/projects/${seed.project.id}/preferences`;
+  let refuse = true;
+  await page.route(`**${path}`, async (route) => {
+    if (route.request().method() !== "PATCH" || !refuse) return route.fallback();
+    await route.fulfill({
+      status: 403,
+      contentType: "application/problem+json",
+      body: JSON.stringify({ type: "about:blank", title: "Forbidden", status: 403, code: "forbidden" }),
+    });
+  });
+  const actions = [
+    async () => {
+      await page.getByRole("button", { name: "Layout", exact: true }).click();
+      await page.getByRole("menuitem", { name: "Board", exact: true }).click();
+    },
+    async () => {
+      await displayButton(page).click();
+      await page
+        .getByRole("button", { name: "Display Properties", exact: true })
+        .locator("../..")
+        .getByRole("button", { name: "Priority", exact: true })
+        .click();
+    },
+    async () => {
+      await displayButton(page).click();
+      await groupByToggle(page).locator("../..").getByRole("button", { name: "Priority", exact: true }).click();
+    },
+  ];
+  await actions.reduce(async (prior, action, index) => {
+    await prior;
+    expect((await answerTo(page, "PATCH", path, action)).status()).toBe(403);
+    await expect(page.getByText("Your role does not allow this.", { exact: true })).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    // Menu selection restores focus on a later frame. Wait for that close
+    // postcondition before handing focus to the toast viewport with F6.
+    await expect(page.getByRole("button", { name: index === 0 ? "Layout" : "Display", exact: true })).toBeFocused();
+    await page.keyboard.press("F6");
+    await page
+      .getByRole("region", { name: "Notifications", exact: true })
+      .getByRole("button", { name: "Close", exact: true })
+      .click();
+    await expect(page.getByText("Your role does not allow this.", { exact: true })).toHaveCount(0);
+    expect(await readProjectPreferences(api, seed.member.token, seed.project.id)).toMatchObject({
+      display_filters: { layout: "list", group_by: null },
+      display_properties: prefs.display_properties,
+    });
+  }, Promise.resolve());
+  refuse = false;
+  expect((await answerTo(page, "PATCH", path, actions[2]!)).status()).toBe(200);
+  await page.keyboard.press("Escape");
+  await expect.poll(() => queries.at(-1)?.get("group_by")).toBe("priority");
+  await expectListPageQuiet(page, watch, {
+    failures: Array(3).fill(`403 PATCH ${path}`),
+    errors:
+      browserName === "firefox"
+        ? []
+        : Array(3).fill("Failed to load resource: the server responded with a status of 403 (Forbidden)"),
+  });
 });

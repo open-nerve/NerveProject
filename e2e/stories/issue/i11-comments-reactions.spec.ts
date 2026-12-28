@@ -1,5 +1,7 @@
+import { moveWithinApp } from "../../fixtures/addresses";
 import { addProjectMembers, createProject, createWorkspace, inviteAndAccept, slugFor } from "../../fixtures/api";
 import { bearer, accountId, emailFor, shownNameOf } from "../../fixtures/auth";
+import { transitionsEnded } from "../../fixtures/browser";
 import {
   commentDeleted,
   commentPage,
@@ -11,13 +13,14 @@ import {
 import { closedByEscape } from "../../fixtures/dialogs";
 import { createIssue, issueArchived } from "../../fixtures/issues";
 import { cancelButton, deleteButton, deleteItem, saveButton } from "../../fixtures/locators/controls";
-import { editable } from "../../fixtures/locators/editor";
-import { commentOf, newCommentEditor } from "../../fixtures/locators/issue-detail";
+import { editable, editorImages } from "../../fixtures/locators/editor";
+import { commentOf, descriptionBox, newCommentEditor } from "../../fixtures/locators/issue-detail";
 import { newAccount, registerOnboarded } from "../../fixtures/people";
 import { answerTo, sentHeld } from "../../fixtures/requests";
+import { filePixel, storedFile } from "../../fixtures/storage";
 import { expect, test } from "../../fixtures/test";
 import { descriptionEditorMounted, openIssueDetail } from "../../fixtures/issue-detail-page";
-import { expectListPageQuiet, issueListProject } from "../../fixtures/issue-list-page";
+import { expectListPageQuiet, issueListProject, openIssueList } from "../../fixtures/issue-list-page";
 import { VISIT } from "../../fixtures/mounts";
 import { toast } from "../../fixtures/toasts";
 
@@ -330,3 +333,232 @@ test("I11 (page): both reactions remove only the current actor after confirmatio
   );
   await expectListPageQuiet(page, watch);
 });
+
+test("C12 (review): comments out of sight can be searched and linked to, and are as high as the editors that take their place", async ({
+  api,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "Many comments" });
+  const long = "Words that go on for long enough to break into another line of the column. ".repeat(4);
+  const mention = `<mention-component entity_identifier="${seed.member.id}" entity_name="user_mention"></mention-component>`;
+  const comments: string[] = [];
+  for (const html of [
+    ...Array.from({ length: 10 }, (_, index) => `<p>Filler ${index}</p><p>${long}</p>`),
+    `<p>${long}</p><p></p><p>a<br>b<br></p><h1>One</h1><h3>Three</h3><p>needle in the hay</p>`,
+    `<ul><li><p>one</p><ul><li><p>${long}</p></li></ul></li></ul><ol><li><p>two</p></li></ol><blockquote><p>${long}</p></blockquote>`,
+    '<ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>done</p></li><li data-type="taskItem" data-checked="false"><p>open</p></li></ul>',
+    `<p>${mention} ${long} ${mention}</p><p>${mention}</p><div data-type="horizontalRule"><div></div></div><p>below</p>`,
+    "<p>above</p><pre><code>const a = 1;\nconst b = 2;\n</code></pre><p>below</p>",
+    '<div data-block-type="callout-component" data-logo-in-use="emoji" data-emoji-unicode="128161"><p>note</p></div>',
+    "<table><tbody><tr><th><p>a</p></th><th><p>b</p></th></tr><tr><td><p>c</p></td><td><p>d</p><p>e</p></td></tr></tbody></table>",
+    "<p>picture</p>",
+  ])
+    // eslint-disable-next-line no-await-in-loop -- they are shown in the order they are made in
+    comments.push((await createIssueComment(api, seed.member.token, issue.id, html)).id);
+  const kinds = comments.slice(10);
+  const pictured = kinds.at(-1)!;
+  const host = { kind: "comment", id: pictured } as const;
+  const { token } = seed.member;
+  const image = await storedFile(api, token, "COMMENT_DESCRIPTION", host, filePixel, "image/png", "pixel.png");
+  const size = 'width="200px" height="200px" aspectratio="1"';
+  const picture = `<p>picture</p><image-component src="${image.id}" ${size}></image-component><p>below</p>`;
+  expect((await commentUpdated(api, token, pictured, picture)).status).toBe(200);
+  const watch = await openIssueDetail(page, seed, issue);
+  const frame = (id: string) => descriptionBox(page, id);
+  const editor = (id: string) => frame(id).getByRole("textbox");
+  // The picture has its place, and nothing is said of it.
+  await expect(frame(pictured)).toHaveText("picturebelow");
+  expect((await frame(pictured).boundingBox())!.height).toBeGreaterThan(200);
+  await expect(editor(comments[0]!)).toHaveCount(1);
+  await Promise.all(kinds.map((id) => expect(editor(id)).toHaveCount(0)));
+  await expect(frame(kinds[3]!).locator(".mention-component")).toHaveText([/^@\S/, /^@\S/, /^@\S/]);
+
+  // each height that a frame of the page is drawn with, from here on
+  const heights = await page.evaluateHandle((ids) => {
+    const seen = Object.fromEntries(ids.map((id) => [id, new Set<number>()]));
+    const look = () => {
+      for (const id of ids)
+        seen[id]!.add(Math.round(document.getElementById(`editor-container-${id}`)!.getBoundingClientRect().height));
+      requestAnimationFrame(look);
+    };
+    look();
+    return seen;
+  }, kinds);
+
+  // The browser's own search cannot be opened from here. This one finds the same, and selects it, which is to stay.
+  const found = await page.evaluate(() => {
+    const isFound = (window as unknown as { find: (text: string) => boolean }).find("needle in the");
+    getSelection()!.focusNode?.parentElement?.scrollIntoView({ block: "center" });
+    return isFound;
+  });
+  expect(found).toBe(true);
+  await expect(frame(kinds[0]!)).toBeInViewport();
+  await expect(editor(kinds[1]!)).toHaveCount(1);
+  expect(await page.evaluate(() => getSelection()!.toString())).toBe("needle in the");
+  await page.evaluate(() => getSelection()!.removeAllRanges());
+  await expect(editor(kinds[0]!)).toHaveCount(1);
+
+  // A task is not ticked by a key either, in a text without an editor, which stays as long as the focus is in it.
+  const task = frame(kinds[2]!).getByRole("checkbox", { name: "Task item checkbox for open", exact: true });
+  await task.focus();
+  await page.keyboard.press("Space");
+  await expect(task).not.toBeChecked();
+  await expect(editor(kinds[2]!)).toHaveCount(0);
+  await task.blur();
+  await expect(editor(kinds[2]!)).toHaveCount(1);
+
+  for (const id of kinds) {
+    // eslint-disable-next-line no-await-in-loop -- one page scrolls to them, one after another
+    await frame(id).scrollIntoViewIfNeeded();
+    // eslint-disable-next-line no-await-in-loop -- as above
+    await expect(editor(id)).toBeVisible();
+  }
+  await expect(editorImages(frame(pictured))).toHaveJSProperty("complete", true);
+  await transitionsEnded(page.locator("body"));
+  const drawn = await heights.evaluate((seen) => Object.values(seen).map((each) => Array.from(each)));
+  expect(
+    drawn.map((each) => each.length),
+    JSON.stringify(drawn)
+  ).toEqual(kinds.map(() => 1));
+
+  await page.goto(`${new URL(page.url()).pathname}#comment-${kinds[0]!}`);
+  await page.reload();
+  await expect(editor(kinds[0]!)).toHaveCount(1);
+  await expect(frame(kinds[0]!)).toBeInViewport({ ratio: 0.9 });
+  await expect(editor(comments[5]!)).toHaveCount(0);
+  await expectListPageQuiet(page, watch);
+});
+
+test("C6: reaction picker has one named button, keyboard focus returns on Escape, another emoji is taken while one is on its way, and combined emoji data stays on this origin", async ({
+  api,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "Emoji controls" });
+  const comment = await createIssueComment(api, seed.member.token, issue.id, "<p>Discuss emoji</p>");
+  const watch = await openIssueDetail(page, seed, issue);
+  const row = commentOf(page, comment.id);
+  const name = `Add reaction to ${shownNameOf(seed.member.email)}’s comment`;
+  const header = row.getByRole("button", { name, exact: true }).first();
+  await expect(header).toBeVisible();
+  await expect(row.locator("button button")).toHaveCount(0);
+  await header.press("Enter");
+  const search = page.getByRole("searchbox", { name: "Search", exact: true });
+  await expect(search).toBeFocused();
+  await search.press("Escape");
+  await expect(search).toHaveCount(0);
+  await expect(header).toBeFocused();
+  await header.press("Space");
+  await search.fill("woman technologist");
+  const choice = page.getByRole("gridcell", { name: "Woman technologist", exact: true });
+  await expect(choice).toBeVisible();
+  const code = "128105-8205-128187";
+  const path = `/api/v0/issue-comments/${comment.id}/reactions`;
+  const held = await sentHeld(page, "POST", path, () => choice.press("Enter"));
+  expect(held.body).toEqual({ reaction: code });
+  await expect(search).toHaveCount(0);
+  await expect(row.getByRole("button", { name: /👩‍💻/ })).toHaveCount(0);
+  // The next emoji is taken meanwhile, and has its turn once nerve has answered this one.
+  await header.press("Enter");
+  await search.fill("thumbs up");
+  await page.getByRole("gridcell", { name: "Thumbs up", exact: true }).press("Enter");
+  await expect(search).toHaveCount(0);
+  expect((await held.release()).status()).toBe(201);
+  await expect(row.getByRole("button", { name: "👩‍💻 1", exact: true })).toBeVisible();
+  // As the picker gives it: with the variation selector that one made through the API is without.
+  await expect(row.getByRole("button", { name: "👍\uFE0F 1", exact: true })).toBeVisible();
+  await expect(row.getByRole("button", { name, exact: true })).toHaveCount(2);
+  const footer = row.getByRole("button", { name, exact: true }).last();
+  await expect(footer).toBeEnabled();
+  await footer.press("Space");
+  await expect(search).toBeFocused();
+  await search.press("Escape");
+  await expect(footer).toBeFocused();
+  const issueAdd = page.getByRole("button", { name: "Add reaction", exact: true });
+  await expect(issueAdd.locator("button")).toHaveCount(0);
+  await issueAdd.press("Enter");
+  await search.fill("woman technologist");
+  const issuePath = `/api/v0/issues/${issue.id}/reactions`;
+  const issueHeld = await sentHeld(page, "POST", issuePath, () => choice.press("Space"));
+  expect(issueHeld.body).toEqual({ reaction: code });
+  expect((await issueHeld.release()).status()).toBe(201);
+  await expect(page.getByRole("button", { name: "👩‍💻 1", exact: true })).toHaveCount(2);
+  expect(watch.requestUrls.some((url) => new URL(url).pathname === "/assets/emojibase/15.3.2/en/data.json")).toBe(true);
+  expect(watch.apiRequests.filter((request) => request === `POST ${path}`)).toHaveLength(2);
+  expect(watch.apiRequests.filter((request) => request === `POST ${issuePath}`)).toHaveLength(1);
+  await expectListPageQuiet(page, watch);
+});
+
+for (const language of ["en", "zh-CN"] as const) {
+  test(`C12 (review): ${language} feedback exposes reaction counts, pressed state, tooltip and a working named toast close`, async ({
+    api,
+    page,
+    browserName,
+  }, info) => {
+    const seed = await issueListProject(api, info);
+    if (language === "zh-CN")
+      expect(
+        (await api.PATCH("/api/v0/me/profile", { headers: bearer(seed.member.token), body: { language } })).response
+          .status
+      ).toBe(200);
+    const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "Reaction feedback" });
+    const comment = await createIssueComment(api, seed.member.token, issue.id, "<p>Comment reaction</p>");
+    await createIssueReaction(api, seed.member.token, issue.id);
+    await createCommentReaction(api, seed.member.token, comment.id);
+    await [0, 1, 2, 3, 4].reduce(async (prior, index) => {
+      await prior;
+      const person = await newAccount(api, info, `reaction-${index}`);
+      await inviteAndAccept(api, seed.member.token, seed.slug, person, 15);
+      await addProjectMembers(api, seed.member.token, seed.project.id, [{ member_id: person.id, role: 15 }]);
+      await createIssueReaction(api, person.token, issue.id);
+    }, Promise.resolve());
+    // The ordinary sign-in helper's title lookup is translated; use the read-only text argument to select the value host.
+    const watch =
+      language === "en" ? await openIssueDetail(page, seed, issue) : (await openIssueList(page, seed)).watch;
+    const reaction = page.getByRole("button", { name: "👍\uFE0F 6", exact: true });
+    if (language === "zh-CN") await moveWithinApp(page, `/${seed.slug}/browse/WEB-${issue.sequence_id}`, reaction);
+    await expect(reaction).toHaveAttribute("aria-pressed", "true");
+    const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+    await reaction.focus();
+    await page.keyboard.press(tab);
+    await page.keyboard.press(`Shift+${tab}`);
+    await expect(reaction).toBeFocused();
+    await expect(reaction).toHaveCSS("outline-style", /^(auto|solid)$/);
+    const tooltip = page.getByRole("tooltip").filter({ hasText: language === "en" ? "and 1 more" : "和另外 1 人" });
+    await expect(tooltip).toBeVisible();
+    expect((await reaction.getAttribute("aria-describedby"))?.split(" ")).toContain(await tooltip.getAttribute("id"));
+    await page.keyboard.press("Escape");
+    await expect(tooltip).toHaveCount(0);
+    await page.locator(`#comment-${comment.id}`).getByRole("button", { name: "👍\uFE0F 1", exact: true }).focus();
+    await expect(page.getByRole("tooltip")).toBeVisible();
+    await page.keyboard.press("Escape");
+    // The description's editor mounts late and moves the reactions down (M6-M8-13); click them once it is there.
+    await descriptionEditorMounted(page, issue);
+    const path = `/api/v0/issues/${issue.id}/reactions/128077-65039`;
+    expect((await answerTo(page, "DELETE", path, () => reaction.click())).status()).toBe(204);
+    await expect(page.getByRole("button", { name: "👍\uFE0F 5", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "false"
+    );
+    // A real copy action supplies a toast; only the clipboard boundary is substituted.
+    await page.evaluate(() =>
+      Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async () => {} } })
+    );
+    await page.getByRole("button", { name: language === "en" ? "Copy link" : "复制链接", exact: true }).click();
+    // Base UI exposes toast actions after keyboard focus enters the viewport (F6).
+    await page.keyboard.press("F6");
+    const close = page
+      .getByRole("region")
+      .getByRole("button", { name: language === "en" ? "Close" : "关闭", exact: true });
+    await expect(close).toHaveCount(1);
+    // F6 focuses the region; its first Tab enters the toast root, the next reaches Close.
+    await page.keyboard.press(tab);
+    await page.keyboard.press(tab);
+    await expect(close).toBeFocused();
+    await expect(close).toHaveCSS("outline-style", /^(auto|solid)$/);
+    await page.keyboard.press("Enter");
+    await expect(close).toHaveCount(0);
+    await expectListPageQuiet(page, watch);
+  });
+}

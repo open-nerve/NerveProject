@@ -251,50 +251,50 @@
     {
       "id": "C2",
       "source": "M4 设计 §9.7“控制者的浏览器核对”（`docs/v0/M4-issue-core/M4-design.md:1833-1847`）",
-      "why": "浏览器核对：筛选的工具栏与显示设置；不是 §2 的故事表的行，不计入分母（M8 P6 spec R2；M5 设计 `:29` 并称“M4 已完成的 I / C 编号”）；不带标签的标题 5 条在 `e2e/stories/issue/filter-archive-profile-interactions.spec.ts`"
+      "why": "浏览器核对：筛选的工具栏与显示设置；不是 §2 的故事表的行，不计入分母（M8 P6 spec R2；M5 设计 `:29` 并称“M4 已完成的 I / C 编号”）；不带标签的标题 5 条在 `e2e/stories/issue/i5-filters-display.spec.ts`"
     },
     {
       "id": "C3",
       "source": "M4 设计 §9.7“控制者的浏览器核对”（`docs/v0/M4-issue-core/M4-design.md:1833-1847`）",
-      "why": "浏览器核对：下拉框；不计入分母（M8 P6 spec R2）；不带标签的标题 6 条在 `e2e/stories/issue/list-interactions.spec.ts`"
+      "why": "浏览器核对：下拉框；不计入分母（M8 P6 spec R2）；不带标签的标题 6 条在 `e2e/stories/issue/i3-list-controls.spec.ts`"
     },
     {
       "id": "C4",
       "class": "ui",
       "source": "M4 设计 §9.7“控制者的浏览器核对”（`docs/v0/M4-issue-core/M4-design.md:1833-1847`）",
-      "why": "纯界面：工作项弹窗里 Tab、Escape、点外面与焦点的回归；不计入分母（M8 P6 spec R2）；页面版在 `e2e/stories/issue/detail-interactions.spec.ts:14`，另两条不带标签"
+      "why": "纯界面：工作项弹窗里 Tab、Escape、点外面与焦点的回归；不计入分母（M8 P6 spec R2）；页面版在 `e2e/stories/issue/i2-copy-link.spec.ts`，另两条不带标签，在 `i1-create-issue.spec.ts`"
     },
     {
       "id": "C6",
       "source": "M4 设计 §9.7“控制者的浏览器核对”（`docs/v0/M4-issue-core/M4-design.md:1833-1847`）",
-      "why": "浏览器核对：评论；不计入分母（M8 P6 spec R2）；不带标签的标题 2 条在 `e2e/stories/issue/collaboration-interactions.spec.ts`"
+      "why": "浏览器核对：评论；不计入分母（M8 P6 spec R2）；不带标签的标题 2 条在 `e2e/stories/issue/i11-comments-reactions.spec.ts`、`i12-activity.spec.ts`"
     },
     {
       "id": "C7",
       "source": "M4 设计 §9.7“控制者的浏览器核对”（`docs/v0/M4-issue-core/M4-design.md:1833-1847`）",
-      "why": "浏览器核对：命令面板；不计入分母（M8 P6 spec R2）；不带标签的标题 4 条在 `e2e/stories/issue/collaboration-interactions.spec.ts`、`command-theme-interactions.spec.ts`"
+      "why": "浏览器核对：命令面板；不计入分母（M8 P6 spec R2）；不带标签的标题 4 条在 `e2e/stories/issue/i18-commands.spec.ts`"
     },
     {
       "id": "C8",
       "source": "M4 设计 §9.7“控制者的浏览器核对”（`docs/v0/M4-issue-core/M4-design.md:1833-1847`）",
-      "why": "浏览器核对：局域网 HTTP 上的复制；不计入分母（M8 P6 spec R2）；不带标签的标题在 `e2e/stories/issue/collaboration-interactions.spec.ts` 的三元式里"
+      "why": "浏览器核对：局域网 HTTP 上的复制；不计入分母（M8 P6 spec R2）；不带标签的标题在 `e2e/stories/issue/i2-copy-link.spec.ts` 的三元式里"
     },
     {
       "id": "C9",
       "source": "M4 设计 §9.7“控制者的浏览器核对”（`docs/v0/M4-issue-core/M4-design.md:1833-1847`）",
-      "why": "浏览器核对：草稿、归档页与个人主页；不计入分母（M8 P6 spec R2）；不带标签的标题 5 条在 `e2e/stories/issue/collaboration-interactions.spec.ts`、`filter-archive-profile-interactions.spec.ts`"
+      "why": "浏览器核对：草稿、归档页与个人主页；不计入分母（M8 P6 spec R2）；不带标签的标题 5 条在 `e2e/stories/issue/i14-drafts.spec.ts`、`i15-archive-issue.spec.ts`"
     },
     {
       "id": "C10",
       "class": "ui",
       "source": "M4 设计 §9.7“控制者的浏览器核对”（`docs/v0/M4-issue-core/M4-design.md:1833-1847`）",
-      "why": "纯界面：编辑器的块晚到、没有 CDN 的请求与 CSP 违规；不计入分母（M8 P6 spec R2）；页面版 5 条在 `e2e/stories/issue/editor-loading.spec.ts`"
+      "why": "纯界面：编辑器的块晚到、没有 CDN 的请求与 CSP 违规；不计入分母（M8 P6 spec R2）；页面版 5 条在 `e2e/stories/issue/i2-editor-loading.spec.ts`"
     },
     {
       "id": "C12",
       "class": "ui",
       "source": "M4 设计 §9.7“控制者的浏览器核对”（`docs/v0/M4-issue-core/M4-design.md:1833-1847`）",
-      "why": "纯界面：三个浏览器各走一遍主路径、焦点的轮廓、右键菜单（浏览器兼容）；不计入分母（M8 P6 spec R2）；页面版在 `e2e/stories/issue/editor-loading.spec.ts`，另 28 条带 `review`、`cleanup` 标签或不带标签"
+      "why": "纯界面：三个浏览器各走一遍主路径、焦点的轮廓、右键菜单（浏览器兼容）；不计入分母（M8 P6 spec R2）；页面版在 `e2e/stories/issue/i2-editor-loading.spec.ts`，另 28 条带 `review`、`cleanup` 标签或不带标签"
     }
   ]
 }

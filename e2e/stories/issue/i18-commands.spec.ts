@@ -1,11 +1,149 @@
-/** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+import { expectArrival } from "../../fixtures/addresses";
+import { createLabel } from "../../fixtures/api";
+import { anotherTabSignsIn, bearer, emailFor } from "../../fixtures/auth";
+import { transitionsEnded, watchPage } from "../../fixtures/browser";
+import { openIssueDetail } from "../../fixtures/issue-detail-page";
+import { expectListPageQuiet, issueListProject } from "../../fixtures/issue-list-page";
+import { createIssue } from "../../fixtures/issues";
+import { cancelButton, deleteButton } from "../../fixtures/locators/controls";
+import { issueTitle } from "../../fixtures/locators/issue-detail";
 import { registerOnboarded } from "../../fixtures/people";
 import { openCommands, selectCommand } from "../../fixtures/power-k";
-import { transitionsEnded, watchPage } from "../../fixtures/browser";
-import { expectListPageQuiet } from "../../fixtures/issue-list-page";
 import { answerTo, sentHeld } from "../../fixtures/requests";
+import { createState } from "../../fixtures/states";
 import { expect, test } from "../../fixtures/test";
-import { anotherTabSignsIn, bearer, emailFor } from "../../fixtures/auth";
+
+// The commands of the palette and of the top navigation's search: the ones a work item offers, one that takes several
+// values, and the theme.
+
+test("C7: empty-query commands use the current issue, Chinese state selection respects IME, and deletion keeps its confirmation and focus", async ({
+  api,
+  page,
+  db,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const state = await createState(api, seed.member.token, seed.project.id, {
+    name: "处理中",
+    color: "#333333",
+    group: "started",
+  });
+  const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "Command target" });
+  const watch = await openIssueDetail(page, seed, issue);
+  const title = issueTitle(page);
+  await title.focus();
+  await openCommands(page);
+  await selectCommand(page, /^Change state/);
+  const input = page.getByRole("combobox");
+  await input.fill("处理");
+  await expect(page.getByRole("option", { name: "处理中", exact: true })).toBeVisible();
+  const path = `/api/v0/issues/${issue.id}`;
+  const writes = () => watch.apiRequests.filter((item) => item === `PATCH ${path}`);
+  await input.dispatchEvent("keydown", { key: "Enter", isComposing: true, bubbles: true });
+  await expect(input).toHaveValue("处理");
+  expect(writes()).toHaveLength(0);
+  const held = await sentHeld(page, "PATCH", path, () => selectCommand(page, /^处理中$/));
+  expect(held.body).toEqual({ state_id: state.id });
+  await expect(page.getByRole("combobox")).toHaveCount(0);
+  await expect(page.getByText("处理中", { exact: true })).toHaveCount(0);
+  expect((await held.release()).status()).toBe(200);
+  await expect(page.getByRole("combobox")).toHaveCount(0);
+  await expect
+    .poll(
+      async () =>
+        (await db.query<{ state_id: string }>("SELECT state_id FROM issues WHERE id=$1", [issue.id]))[0]?.state_id
+    )
+    .toBe(state.id);
+  await title.focus();
+  await openCommands(page);
+  await selectCommand(page, /^Delete/);
+  const dialog = page.getByRole("dialog", { name: "Delete Work item", exact: true });
+  await expect(dialog).toHaveCount(1);
+  await expect(cancelButton(dialog)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(title).toBeFocused();
+  expect(watch.apiRequests.filter((item) => item === `DELETE ${path}`)).toHaveLength(0);
+  await openCommands(page);
+  await selectCommand(page, /^Delete/);
+  const deletion = await sentHeld(page, "DELETE", path, () => deleteButton(dialog).click());
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(1);
+  expect((await deletion.release()).status()).toBe(204);
+  await expectArrival(page, seed.path);
+  expect(watch.apiRequests.filter((item) => item === `DELETE ${path}`)).toHaveLength(1);
+  expect(watch.requestUrls.filter((url) => new URL(url).pathname.endsWith("/search"))).toEqual([]);
+  await expectListPageQuiet(page, watch);
+});
+
+test("C7: top navigation keeps a multi-select command open for confirmed label changes and respects IME", async ({
+  api,
+  page,
+  db,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const [alpha, beta] = await Promise.all([
+    createLabel(api, seed.member.token, seed.project.id, { name: "Alpha label" }),
+    createLabel(api, seed.member.token, seed.project.id, { name: "Beta label" }),
+  ]);
+  const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "Top command labels" });
+  const watch = await openIssueDetail(page, seed, issue);
+  const input = page.getByPlaceholder("Search commands...", { exact: true });
+  await input.click();
+  await selectCommand(page, /^Add labels/, input);
+  await input.fill("Alpha");
+  const path = `/api/v0/issues/${issue.id}`;
+  await input.dispatchEvent("keydown", { key: "Enter", isComposing: true, bubbles: true });
+  expect(watch.apiRequests.filter((item) => item === `PATCH ${path}`)).toHaveLength(0);
+  const first = await sentHeld(page, "PATCH", path, () => selectCommand(page, /^Alpha label$/, input));
+  try {
+    expect(first.body).toEqual({ add_label_ids: [alpha.id] });
+    await expect(page.getByRole("option", { name: "Alpha label", exact: true })).toBeVisible();
+  } finally {
+    expect((await first.release()).status()).toBe(200);
+  }
+  await expect
+    .poll(async () =>
+      (
+        await db.query<{ id: string }>(
+          "SELECT label_id::text AS id FROM issue_labels WHERE issue_id=$1 AND deleted_at IS NULL ORDER BY label_id",
+          [issue.id]
+        )
+      ).map((row) => row.id)
+    )
+    .toEqual([alpha.id]);
+  await input.fill("Beta");
+  const second = await sentHeld(page, "PATCH", path, () => selectCommand(page, /^Beta label$/, input));
+  try {
+    expect(second.body).toEqual({ add_label_ids: [beta.id] });
+    await expect(page.getByRole("option", { name: "Beta label", exact: true })).toBeVisible();
+  } finally {
+    expect((await second.release()).status()).toBe(200);
+  }
+  await expect
+    .poll(async () =>
+      (
+        await db.query<{ id: string }>(
+          "SELECT label_id::text AS id FROM issue_labels WHERE issue_id=$1 AND deleted_at IS NULL ORDER BY label_id",
+          [issue.id]
+        )
+      ).map((row) => row.id)
+    )
+    .toEqual([alpha.id, beta.id].toSorted());
+  await expect(page.getByRole("option", { name: "Beta label", exact: true })).toBeVisible();
+  await input.press("Escape");
+  await expect(page.locator("[cmdk-list]")).toHaveCount(0);
+  await expect(input).toHaveValue("");
+  expect(watch.apiRequests.filter((item) => item === `PATCH ${path}`)).toHaveLength(2);
+  await input.click();
+  await expect(page.getByRole("option", { name: /^Add labels/ })).toBeVisible();
+  await input.press("Backspace");
+  await expect(page.getByRole("option", { name: /^Add labels/ })).toHaveCount(0);
+  await input.press("Escape");
+  await input.click();
+  await expect(page.getByRole("option", { name: /^Add labels/ })).toBeVisible();
+  await input.press("Escape");
+  await expectListPageQuiet(page, watch);
+});
 
 test("C7: keyboard theme selection waits for confirmation, reports native refusal, then reloads only after success", async ({
   api,

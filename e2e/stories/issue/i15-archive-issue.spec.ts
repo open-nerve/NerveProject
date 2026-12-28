@@ -41,8 +41,8 @@ import {
   createIssueReaction,
 } from "../../fixtures/comments";
 import { accountId, bearer, emailFor } from "../../fixtures/auth";
-import { watchPage } from "../../fixtures/browser";
-import { modalDialog, sentWithin } from "../../fixtures/dialogs";
+import { transitionsEnded, watchPage } from "../../fixtures/browser";
+import { modalDialog, pageBehindHidden, sentWithin } from "../../fixtures/dialogs";
 import { addCondition } from "../../fixtures/issue-filters-page";
 import { expectListPageQuiet, issueListProject, openIssueList } from "../../fixtures/issue-list-page";
 import {
@@ -582,5 +582,45 @@ test("I15 (page): a project guest may read a visible archived detail without wri
   expect(
     watch.apiRequests.filter((request) => /^(PATCH|POST|DELETE) \/api\/v0\/(issues|comments)/.test(request))
   ).toEqual([]);
+  await expectListPageQuiet(page, watch);
+});
+
+test("C9: an archive confirmation traps focus, cancels without a write and returns to its row; Back closes it", async ({
+  api,
+  page,
+  browserName,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const item = await createIssue(api, seed.member.token, seed.project.id, {
+    name: "Focus archive",
+    state_id: seed.states.Done,
+  });
+  const { watch } = await openIssueList(page, seed);
+  const options = page.getByRole("button", { name: "Options: Focus archive", exact: true });
+  await options.focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("menuitem", { name: "Archive", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  const dialog = modalDialog(page);
+  await transitionsEnded(dialog);
+  expect(await pageBehindHidden(page)).toBe(true);
+  await dialog.getByRole("button", { name: "Archive", exact: true }).focus();
+  await page.keyboard.press(browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab");
+  await expect.poll(() => dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true);
+  await expect(cancelButton(dialog)).toBeFocused();
+  await expect(cancelButton(dialog)).toHaveCSS("outline-style", /auto|solid/);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  expect(await pageBehindHidden(page)).toBe(false);
+  await expect(options).toBeFocused();
+  await mainSidebar(page).getByRole("link", { name: "Projects", exact: true }).click();
+  await page.getByRole("heading", { name: "Web", exact: true }).click();
+  await options.click();
+  await page.getByRole("menuitem", { name: "Archive", exact: true }).click();
+  await expect(dialog).toHaveCount(1);
+  await page.goBack();
+  await expectArrival(page, `/${seed.slug}/projects`);
+  await expect(dialog).toHaveCount(0);
+  expect(watch.apiRequests.filter((request) => request === `POST /api/v0/issues/${item.id}/archive`)).toEqual([]);
   await expectListPageQuiet(page, watch);
 });

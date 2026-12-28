@@ -1,18 +1,23 @@
+import type { Locator, Page } from "@playwright/test";
+
 import { expectArrival, moveWithinApp } from "../../fixtures/addresses";
 import { bearer } from "../../fixtures/auth";
 import { focusOutline } from "../../fixtures/browser";
-import type { Locator } from "@playwright/test";
-import { createDraft, createIssue } from "../../fixtures/issues";
+import { composingKey, modalDialog, pageBehindHidden } from "../../fixtures/dialogs";
 import { openIssueDetail } from "../../fixtures/issue-detail-page";
 import { expectListPageQuiet, issueListProject, openIssueList } from "../../fixtures/issue-list-page";
-import { composingKey, modalDialog, pageBehindHidden } from "../../fixtures/dialogs";
+import { createDraft, createIssue, issueArchived } from "../../fixtures/issues";
+import { deleteButton } from "../../fixtures/locators/controls";
 import { editable } from "../../fixtures/locators/editor";
 import { descriptionBox, descriptionEditor, issueTitle } from "../../fixtures/locators/issue-detail";
 import { issueRow } from "../../fixtures/locators/issue-list";
 import { closePeekButton, peekView } from "../../fixtures/locators/issue-peek";
-import { answerTo } from "../../fixtures/requests";
 import { VISIT } from "../../fixtures/mounts";
+import { answerTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
+
+// The description's editor, block by block: its tables and their menus, moving and deleting a block, a callout's icon, a
+// code block's copy, writing on past the last one; by the pointer and by the keyboard, and in Chinese.
 
 /** Check the actual focus indicator against the viewport and each clipping ancestor (focusOutline). */
 async function visibleFocus(control: Locator) {
@@ -276,5 +281,151 @@ test("C12 (cleanup): Chinese editor names identify the native table menus and co
   await page.keyboard.press(`Shift+${tab}`);
   await page.keyboard.press(tab);
   await visibleFocus(continueWriting);
+  await expectListPageQuiet(page, watch);
+});
+
+async function tabBackTo(page: Page, control: Locator, browserName: string) {
+  const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+  await control.focus();
+  await page.keyboard.press(tab);
+  await page.keyboard.press(`Shift+${tab}`);
+  await expect(control).toBeFocused();
+  await expect(control).toHaveCSS("opacity", "1");
+  await expect(control).toHaveCSS("outline-style", /^(auto|solid)$/);
+}
+
+test("C12 (review): keyboard and pointer block actions target their own block, retain focus and disappear in read-only detail", async ({
+  api,
+  db,
+  page,
+  browserName,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const issue = await createIssue(api, seed.member.token, seed.project.id, {
+    name: "Block ownership",
+    state_id: seed.states.Done,
+    description_html: "<p>First block</p><p>Second block</p>",
+  });
+  const path = `/api/v0/issues/${issue.id}`;
+  const watch = await openIssueDetail(page, seed, issue);
+  const container = descriptionBox(page, issue.id);
+  const editor = editable(container);
+  const handle = container.getByRole("button", { name: "Block actions", exact: true });
+  const menu = page.getByRole("group", { name: "Block actions", exact: true });
+  await editor.getByText("Second block", { exact: true }).click();
+  await page.mouse.move(0, 0);
+  await tabBackTo(page, handle, browserName);
+  await page.keyboard.press("Enter");
+  await expect(menu).toHaveCount(1);
+  const remove = deleteButton(menu);
+  await expect(remove).toBeFocused();
+  await composingKey(remove, "Escape");
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(handle).toBeFocused();
+  expect(
+    (
+      await answerTo(page, "PATCH", path, async () => {
+        await page.keyboard.press("Enter");
+        await menu.getByRole("button", { name: "Duplicate", exact: true }).click();
+      })
+    ).status()
+  ).toBe(200);
+  await expect(editor.locator(":scope > p")).toHaveText(["First block", "Second block", "Second block"]);
+  // Pointer focus must not jump from the hovered first block back to the keyboard's prior block.
+  await editor.getByText("First block", { exact: true }).hover();
+  const firstBox = await editor.getByText("First block", { exact: true }).boundingBox();
+  const handleBox = await handle.boundingBox();
+  if (!firstBox || !handleBox) throw new Error("missing first block or its handle");
+  expect(Math.abs(firstBox.y - handleBox.y)).toBeLessThan(40);
+  expect(
+    (
+      await answerTo(page, "PATCH", path, async () => {
+        await handle.click();
+        await menu.getByRole("button", { name: "Duplicate", exact: true }).click();
+      })
+    ).status()
+  ).toBe(200);
+  await expect(editor.locator(":scope > p")).toHaveText(["First block", "First block", "Second block", "Second block"]);
+  expect(await db.query("SELECT description_stripped FROM issues WHERE id=$1", [issue.id])).toEqual([
+    { description_stripped: "First block First block Second block Second block" },
+  ]);
+  expect(watch.apiRequests.filter((request) => request === `PATCH ${path}`)).toHaveLength(2);
+  expect((await issueArchived(api, seed.member.token, issue.id)).status).toBe(200);
+  await page.reload();
+  // Absence alone also passes while the detail's lazy editor has not mounted.
+  const archivedEditor = container.locator(".tiptap");
+  await expect(archivedEditor).toBeVisible();
+  await expect(archivedEditor).toHaveAttribute("contenteditable", "false");
+  await expect(archivedEditor.locator(":scope > p")).toHaveText([
+    "First block",
+    "First block",
+    "Second block",
+    "Second block",
+  ]);
+  await expect(editable(container)).toHaveCount(0);
+  await expect(menu).toHaveCount(0);
+  await expect(container.getByRole("button", { name: "Block actions", exact: true })).not.toBeVisible();
+  await expectListPageQuiet(page, watch);
+});
+
+test("C12 (review): the icon of a callout between two blocks is chosen in its panel, and saved", async ({
+  api,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const issue = await createIssue(api, seed.member.token, seed.project.id, {
+    name: "Callout icon",
+    description_html:
+      '<p>Before</p><div data-block-type="callout-component" data-logo-in-use="emoji" data-emoji-unicode="128161"><p>Tip</p></div><p>After</p>',
+  });
+  const watch = await openIssueDetail(page, seed, issue);
+  const editor = descriptionEditor(page, issue.id);
+  // The panel marks the blocks around the callout as it opens. ProseMirror took the marks for changes of the text and
+  // drew the callout again, which closed the panel.
+  await editor.getByRole("button", { name: "Callout icon", exact: true }).click();
+  await page.getByRole("tab", { name: "Icon", exact: true }).click();
+  const saved = await answerTo(page, "PATCH", `/api/v0/issues/${issue.id}`, () =>
+    page.getByRole("button", { name: "Bell", exact: true }).click()
+  );
+  expect(saved.status()).toBe(200);
+  await expect(page.getByRole("tab")).toHaveCount(0);
+  await page.reload();
+  await expect(editor.locator(".editor-callout-component svg.lucide-bell")).toBeVisible();
+  await expect(editor.locator("p")).toHaveText(["Before", "Tip", "After"]);
+  await expectListPageQuiet(page, watch);
+});
+
+test("C12 (review): code copy is reachable by native Tab with a named tooltip and copies that code", async ({
+  api,
+  page,
+  browserName,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const issue = await createIssue(api, seed.member.token, seed.project.id, {
+    name: "Accessible code copy",
+    description_html: "<pre><code>const answer = 42;</code></pre>",
+  });
+  const watch = await openIssueDetail(page, seed, issue);
+  // Only the clipboard boundary is substituted; real DOM focus, tooltip and click handler are exercised.
+  const calls = await page.evaluateHandle(() => {
+    const copied: string[] = [];
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async (text: string) => void copied.push(text) },
+    });
+    return copied;
+  });
+  const copy = descriptionBox(page, issue.id).getByRole("button", { name: "Copy code", exact: true });
+  await page.mouse.move(0, 0);
+  await tabBackTo(page, copy, browserName);
+  const tooltip = page.getByRole("tooltip", { name: "Copy code", exact: true });
+  await expect(tooltip).toBeVisible();
+  await expect(tooltip).toHaveAttribute("id", /.+/);
+  expect(await copy.getAttribute("aria-describedby")).toBe(await tooltip.getAttribute("id"));
+  await page.keyboard.press("Enter");
+  await expect.poll(() => calls.jsonValue()).toEqual(["const answer = 42;"]);
+  await expect(descriptionBox(page, issue.id).locator("code")).toHaveText("const answer = 42;");
   await expectListPageQuiet(page, watch);
 });

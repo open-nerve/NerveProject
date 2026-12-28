@@ -1,19 +1,22 @@
-import { transitionsEnded } from "../../fixtures/browser";
-import type { Locator, Page, TestInfo } from "@playwright/test";
 import { type Api, changeProject, createLabel, readProjectPreferences } from "../../fixtures/api";
+import type { Locator, Page, TestInfo } from "@playwright/test";
+import { transitionsEnded } from "../../fixtures/browser";
+import { composingKey, modalDialog, pageBehindHidden } from "../../fixtures/dialogs";
+import {
+  expectListPageQuiet,
+  issueListProject,
+  openIssueList,
+  saveListPreferences,
+} from "../../fixtures/issue-list-page";
 import { createIssue, issueRead } from "../../fixtures/issues";
+import { newIssueDialog, titleField } from "../../fixtures/locators/issue-dialog";
 import { addIssueButton, issueBlock, issueRow } from "../../fixtures/locators/issue-list";
 import { closePeekButton, peekView } from "../../fixtures/locators/issue-peek";
 import { expectListBesideButton, expectPopupBesideButton } from "../../fixtures/menus";
 import { answerTo, sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
-import {
-  issueListProject,
-  saveListPreferences,
-  openIssueList,
-  expectListPageQuiet,
-} from "../../fixtures/issue-list-page";
-import { modalDialog, pageBehindHidden, composingKey } from "../../fixtures/dialogs";
+
+// The controls of a list's rows and of what opens beside it: dates, properties, dropdowns, a group's head, the peek.
 
 async function controlsProject(api: Api, info: TestInfo) {
   const seed = await issueListProject(api, info);
@@ -316,3 +319,52 @@ test("C3: settings selects and API-token calendar preserve keyboard focus, place
   expect(watch.apiRequests.filter((request) => request === "POST /api/v0/me/api-tokens")).toEqual([]);
   await expectListPageQuiet(page, watch);
 });
+
+async function keyboardFocus(page: Page, control: Locator, browserName: string) {
+  const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+  await control.focus();
+  await page.keyboard.press(tab);
+  await page.keyboard.press(`Shift+${tab}`);
+  await expect(control).toBeFocused();
+  await expect(control).toHaveCSS("outline-style", /^(auto|solid)$/);
+}
+
+for (const layout of ["list", "kanban"] as const) {
+  test(`C12 (review): ${layout} group controls fold, reopen and create through native keyboard focus`, async ({
+    api,
+    page,
+    browserName,
+  }, info) => {
+    const seed = await issueListProject(api, info);
+    const issue = await createIssue(api, seed.member.token, seed.project.id, {
+      name: "Keyboard group row",
+      state_id: seed.states.Todo,
+    });
+    const prefs = await readProjectPreferences(api, seed.member.token, seed.project.id);
+    await saveListPreferences(api, seed, {
+      display_filters: { ...prefs.display_filters, layout, group_by: "state_id", sub_group_by: null },
+    });
+    const { watch } = await openIssueList(page, seed);
+    const fold = page.getByRole("button", { name: "Todo", exact: true });
+    const card = issueBlock(page, issue.id);
+    await expect(card).toBeVisible();
+    await keyboardFocus(page, fold, browserName);
+    await page.keyboard.press("Enter");
+    await expect(fold).toHaveAttribute("aria-expanded", "false");
+    await expect(card).toHaveCount(0);
+    await page.keyboard.press("Space");
+    await expect(fold).toHaveAttribute("aria-expanded", "true");
+    await expect(card).toBeVisible();
+    const create = page.getByRole("button", { name: "Create work item: Todo", exact: true });
+    await keyboardFocus(page, create, browserName);
+    await page.keyboard.press("Enter");
+    const form = newIssueDialog(page);
+    await expect(titleField(form)).toBeVisible();
+    await expect(form.getByRole("button", { name: "State: Todo", exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(form).toHaveCount(0);
+    await expect(create).toBeFocused();
+    expect(watch.apiRequests.filter((request) => /^(POST|PATCH|DELETE) \/api\/v0\/issues\//.test(request))).toEqual([]);
+    await expectListPageQuiet(page, watch);
+  });
+}

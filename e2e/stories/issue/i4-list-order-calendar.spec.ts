@@ -18,6 +18,7 @@ import { startLinkPage } from "../../fixtures/link-page";
 import { createIssueLink, issueLinkDeleted } from "../../fixtures/links";
 import { addIssueButton, issueRow } from "../../fixtures/locators/issue-list";
 import { newAccount } from "../../fixtures/people";
+import { selectCommand } from "../../fixtures/power-k";
 import { sentHeld } from "../../fixtures/requests";
 import { createState } from "../../fixtures/states";
 import { createCycle } from "../../fixtures/cycles";
@@ -30,7 +31,7 @@ import {
 } from "../../fixtures/issue-list-page";
 import { changed, createdFor, expectIssueUpdated, madeBy } from "../../fixtures/assert/issue";
 import { dragOnto } from "../../fixtures/project-pages";
-import { closedWithin } from "../../fixtures/dialogs";
+import { closedWithin, modalDialog } from "../../fixtures/dialogs";
 import { expect, test } from "../../fixtures/test";
 
 test("I4 (API): all ordering words traverse real second and terminal pages with distinct keys or UUID ties; calendar ranges AND and missing dates stay separate", async ({
@@ -419,4 +420,40 @@ test.describe("calendar in UTC+14", () => {
           : [],
     });
   });
+});
+
+test("C12 (review): changing the first weekday retains a navigated week outside the active month", async ({
+  api,
+  page,
+}, info) => {
+  await page.clock.setFixedTime(new Date("2026-12-31T12:00:00+08:00"));
+  const seed = await issueListProject(api, info);
+  const january = await createIssue(api, seed.member.token, seed.project.id, {
+    name: "January week",
+    target_date: "2027-01-07",
+  });
+  const prefs = await readProjectPreferences(api, seed.member.token, seed.project.id);
+  await saveListPreferences(api, seed, {
+    display_filters: {
+      ...prefs.display_filters,
+      layout: "calendar",
+      calendar: { layout: "week", show_weekends: true },
+    },
+  });
+  const { watch, queries } = await openIssueList(page, seed);
+  await expect.poll(() => queries.at(-1)?.get("target_date")).toBe("2026-12-27..2027-01-02");
+  await page.getByRole("button", { name: "Next period", exact: true }).click();
+  await expect(issueRow(page, january.id)).toBeVisible();
+  await expect.poll(() => queries.at(-1)?.get("target_date")).toBe("2027-01-03..2027-01-09");
+  await page.keyboard.press("ControlOrMeta+k");
+  await selectCommand(page, /^Change first day of week/);
+  const held = await sentHeld(page, "PATCH", "/api/v0/me/profile", () =>
+    modalDialog(page).getByRole("option", { name: "Monday", exact: true }).click()
+  );
+  expect(held.body).toEqual({ start_of_the_week: 1 });
+  expect(queries.at(-1)?.get("target_date")).toBe("2027-01-03..2027-01-09");
+  expect((await held.release()).status()).toBe(200);
+  await expect.poll(() => queries.at(-1)?.get("target_date")).toBe("2027-01-04..2027-01-10");
+  await expect(issueRow(page, january.id)).toBeVisible();
+  await expectListPageQuiet(page, watch);
 });

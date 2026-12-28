@@ -392,3 +392,39 @@ test("I8 (API): a member puts work items under one, orders them and takes them o
     await expectIssueUpdated(db, draft.id, draftAlone);
   });
 });
+
+test("C12 (review): a cold sibling menu stays open while the siblings are read and an archived detail offers no parent removal", async ({
+  api,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const parent = await createIssue(api, seed.member.token, seed.project.id, { name: "Parent facts" });
+  const child = await createIssue(api, seed.member.token, seed.project.id, {
+    name: "Archived child",
+    parent_id: parent.id,
+    state_id: seed.states.Done,
+  });
+  const sibling = await createIssue(api, seed.member.token, seed.project.id, {
+    name: "Sibling target",
+    parent_id: parent.id,
+  });
+  expect((await issueArchived(api, seed.member.token, child.id)).status).toBe(200);
+  const watch = await openIssueDetail(page, seed, child, child.name);
+  const trigger = page.getByRole("button", { name: "Sibling work items", exact: true });
+  const held = await sentHeld(page, "GET", `/api/v0/issues/${parent.id}/sub-issues`, () => trigger.click());
+  await expect(trigger).toBeVisible();
+  await expect(page.getByRole("menu")).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Remove parent work item", exact: true })).toHaveCount(0);
+  expect((await held.release()).status()).toBe(200);
+  const target = page.getByRole("menuitem", { name: `WEB-${sibling.sequence_id}`, exact: true });
+  await expect(target).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Remove parent work item", exact: true })).toHaveCount(0);
+  const opened = page.waitForEvent("popup");
+  await target.click();
+  const siblingPage = await opened;
+  await expectArrival(siblingPage, `/${seed.slug}/browse/WEB-${sibling.sequence_id}`);
+  await expect(issueTitle(siblingPage)).toHaveValue(sibling.name);
+  await siblingPage.close();
+  expect(await issueRead(api, seed.member.token, child.id)).toMatchObject({ issue: { parent_id: parent.id } });
+  await expectListPageQuiet(page, watch);
+});

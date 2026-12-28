@@ -229,3 +229,62 @@ test("I12 (page): hidden historical relation references stay absent while the ne
   ).toEqual([null, "name"]);
   await expectListPageQuiet(page, watch);
 });
+
+test("C6: activity filters keep one choice, support Enter and Space, persist sorting and return focus on Escape", async ({
+  api,
+  page,
+  browserName,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "Activity controls" });
+  const first = await createIssueComment(api, seed.member.token, issue.id, "<p>First comment</p>");
+  await updateIssue(api, seed.member.token, issue.id, { name: "Updated title" });
+  const last = await createIssueComment(api, seed.member.token, issue.id, "<p>Last comment</p>");
+  const watch = await openIssueDetail(page, seed, issue);
+  const filter = page.getByRole("button", { name: "Filters", exact: true });
+  const sort = page.getByRole("button", { name: "Toggle sort order", exact: true });
+  const firstRow = commentOf(page, first.id);
+  const timeline = firstRow.locator("..");
+  const updated = page.getByText("set the name to Updated title.");
+  const commentOrder = () => timeline.locator("xpath=./div[@id]").evaluateAll((rows) => rows.map((row) => row.id));
+  await expect(firstRow).toBeVisible();
+  await expect(updated).toBeVisible();
+  expect(await commentOrder()).toEqual([`comment-${first.id}`, `comment-${last.id}`]);
+  await expect(filter.locator("button")).toHaveCount(0);
+  await expect(filter.locator("xpath=ancestor::button")).toHaveCount(0);
+  await filter.focus();
+  await page.keyboard.press("Enter");
+  const updates = page.getByRole("button", { name: "Updates", exact: true });
+  const comments = page.getByRole("button", { name: "Comments", exact: true });
+  // Safari on macOS includes buttons in sequential navigation through Option-Tab.
+  await page.keyboard.press(browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab");
+  await expect(updates).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(updates).toHaveAttribute("aria-pressed", "false");
+  await expect(updated).toHaveCount(0);
+  await page.getByRole("button", { name: "State", exact: true }).press("Enter");
+  await page.getByRole("button", { name: "Assignee", exact: true }).press("Space");
+  await expect(comments).toHaveAttribute("aria-disabled", "true");
+  await comments.press("Enter");
+  await expect(comments).toHaveAttribute("aria-pressed", "true");
+  await expect(firstRow).toBeVisible();
+  await comments.press("Escape");
+  await expect(updates).toHaveCount(0);
+  await expect(filter).toBeFocused();
+  await sort.press("Space");
+  await expect.poll(commentOrder).toEqual([`comment-${last.id}`, `comment-${first.id}`]);
+  await page.reload();
+  await expect(firstRow).toBeVisible();
+  expect(await commentOrder()).toEqual([`comment-${last.id}`, `comment-${first.id}`]);
+  await expect(updated).toHaveCount(0);
+  await filter.press("Space");
+  await expect(comments).toHaveAttribute("aria-pressed", "true");
+  await expect(updates).toHaveAttribute("aria-pressed", "false");
+  await updates.press("Enter");
+  await expect(updated).toBeVisible();
+  await updates.press("Escape");
+  await expect(filter).toBeFocused();
+  await sort.press("Enter");
+  await expect.poll(commentOrder).toEqual([`comment-${first.id}`, `comment-${last.id}`]);
+  await expectListPageQuiet(page, watch);
+});

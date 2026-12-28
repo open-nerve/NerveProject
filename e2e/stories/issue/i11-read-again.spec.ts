@@ -1,7 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 // A change of what hangs on a work item has the page read that work item again. All the page shows of it stays
 // meanwhile: the same elements, scrolled as far as the user has read. A work item nerve no longer has for the user
-// leaves with that read, at once. The list it was opened from is read-again-lists.spec.ts's.
+// leaves with that read, at once. The list it was opened from is i3-read-again.spec.ts's.
 import type { Locator, Page } from "@playwright/test";
 
 import { projectMembershipOf, projectMemberWrites, type Api } from "../../fixtures/api";
