@@ -6,6 +6,7 @@ import { promisify } from "node:util";
 import { expect, test } from "@playwright/test";
 
 import { pickHostPort } from "../fixtures/host-port";
+import { runLabel } from "../fixtures/run";
 import { createS3World } from "../fixtures/s3-world";
 import { removeS3Container, startS3Process } from "../fixtures/s3-process";
 import { sharedS3, startS3 } from "../fixtures/s3";
@@ -13,13 +14,14 @@ import { sharedS3, startS3 } from "../fixtures/s3";
 // oxlint-disable-next-line no-empty-pattern -- Playwright requires destructured fixture arguments.
 test("S3 fixture: a world takes buckets from the run's service and concurrent close removes them, its process, secrets and database connection", async ({}, info) => {
   test.setTimeout(200_000);
-  const before = await ownedContainers();
+  const before = await runContainers();
   const world = await createS3World(info);
   const name = world.storage.name;
   const checks = sharedS3();
   try {
-    // The world started no container of its own: the run's service is the one global-setup started.
-    expect(await ownedContainers()).toEqual(before);
+    // The world started no container of its own: the run has the two global-setup started, PostgreSQL's and the service.
+    expect(await runContainers()).toEqual(before);
+    expect(before).toHaveLength(2);
     expect(before).toContain(name);
     const { stdout } = await promisify(execFile)("docker", [
       "inspect",
@@ -45,7 +47,7 @@ test("S3 fixture: a world takes buckets from the run's service and concurrent cl
     await expect(access(world.secretsDirectory)).rejects.toMatchObject({ code: "ENOENT" });
     await expect(world.storage.createBucket()).rejects.toThrow("closed");
     expect(await Promise.all(buckets.map((bucket) => checks.exists(bucket)))).toEqual([false, false]);
-    expect(await ownedContainers()).toEqual(before);
+    expect(await runContainers()).toEqual(before);
   } finally {
     await world.close();
     await checks.close();
@@ -135,12 +137,11 @@ async function absent(name: string) {
   });
 }
 
-/** The S3 fixture containers that exist now, by name; only test-generated names carry the owner label. */
-async function ownedContainers(): Promise<string[]> {
-  const { stdout } = await promisify(execFile)(
-    "docker",
-    ["ps", "--all", "--filter", "label=nerve.test-owner", "--format", "{{.Names}}"],
-    { timeout: 5000 }
-  );
+/** The containers of this run that exist now, by name: another run on the machine starts and removes its own. */
+async function runContainers(): Promise<string[]> {
+  const filters = Object.entries(runLabel()).flatMap((label) => ["--filter", `label=${label.join("=")}`]);
+  const { stdout } = await promisify(execFile)("docker", ["ps", "--all", ...filters, "--format", "{{.Names}}"], {
+    timeout: 5000,
+  });
   return stdout.split("\n").filter(Boolean).toSorted();
 }

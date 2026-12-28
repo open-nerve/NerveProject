@@ -2,6 +2,8 @@ import { execFile, fork, type ChildProcess } from "node:child_process";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 
+import { runLabel } from "./run";
+
 /** Only a test-generated container name is accepted, never a shared Docker resource. */
 export async function removeS3Container(name: string, timeout = 10_000): Promise<void> {
   if (!/^nerve-s3-e2e-[a-f0-9]{32}$/.test(name)) throw new Error("invalid owned container name");
@@ -48,7 +50,7 @@ export function startS3Process(
       else if (!message.endpoint || !message.id) reject(new Error("S3 child startup failed"));
       else resolve({ endpoint: message.endpoint, id: message.id });
     });
-    child.send({ action: "start", name, auth, port });
+    child.send({ action: "start", name, auth, port, labels: runLabel() });
   });
   let closing: Promise<void> | undefined;
   return {
