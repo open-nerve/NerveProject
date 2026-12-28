@@ -506,3 +506,17 @@ it("moving a completed image inside the document preserves its UUID without copy
   expect(tab.pending).toHaveLength(0);
   expect(tab.editor.getJSON().content?.at(-1)?.attrs?.src).toBe(SOURCE_IMAGE);
 });
+
+// Chrome puts the caret at the start of an editor that has the focus and no selection yet, as the button is let go of.
+// ProseMirror takes that for the person's own where it comes long after the press, and Delete would eat the text there.
+it("a press on an image, the focus elsewhere, has the editor take the focus with the image selected at once", async () => {
+  const tab = await fixture(`<p>Text</p><image-component src="${SOURCE_IMAGE}"></image-component>`);
+  const { view } = tab.editor;
+  const img = tab.host.querySelector("img.image-component")!;
+  expect(view.hasFocus()).toBe(false);
+  await act(async () => img.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true })));
+  expect(view.state.selection).toBeInstanceOf(NodeSelection);
+  expect(view.hasFocus()).toBe(true);
+  const range = document.getSelection()!.getRangeAt(0);
+  expect(range.startContainer.childNodes[range.startOffset]!.contains(img)).toBe(true);
+});

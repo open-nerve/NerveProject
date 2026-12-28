@@ -64,8 +64,9 @@ pageFileStory(
     expect(sent).toEqual([]);
     expect(await versions()).toBe(versionsBefore);
 
-    // Replacing it: the old image leaves the body, the new one is saved by identity, and the old asset is kept.
-    await editor.locator("img.image-component").click();
+    // Replacing it: the old image leaves the body, the new one is saved by identity, and the old asset is kept. The
+    // button is held a while, as a person's is: what the browser does as it is let go of leaves the image selected.
+    await editor.locator("img.image-component").click({ delay: 600 });
     await page.keyboard.press("Delete");
     await expect(editor.locator("img.image-component")).toHaveCount(0);
     const replacement = pngFile("replacement.png", redPixel);
