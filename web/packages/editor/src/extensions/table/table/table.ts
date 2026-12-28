@@ -21,6 +21,8 @@ import {
 } from "@tiptap/pm/tables";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
+// helpers
+import { backspaceKeys, deleteKeys } from "@/helpers/delete-keys";
 // local imports
 import { DEFAULT_COLUMN_WIDTH } from "../column-widths";
 import { TableDragStatePlugin } from "../plugins/drag-state";
@@ -166,6 +168,9 @@ export const Table = Node.create<TableOptions>({
   },
 
   addKeyboardShortcuts() {
+    // prosemirror-tables has the second for the plain keys, and those with Command, alone
+    const onDelete = () =>
+      handleDeleteKeyOnTable(this.editor) || deleteCellSelection(this.editor.state, this.editor.view.dispatch);
     return {
       Tab: () => {
         if (!this.editor.isActive(CORE_EXTENSIONS.TABLE)) return false;
@@ -198,10 +203,8 @@ export const Table = Node.create<TableOptions>({
 
         return this.editor.commands.goToPreviousCell();
       },
-      Backspace: handleDeleteKeyOnTable,
-      "Mod-Backspace": handleDeleteKeyOnTable,
-      Delete: handleDeleteKeyOnTable,
-      "Mod-Delete": handleDeleteKeyOnTable,
+      ...backspaceKeys(onDelete),
+      ...deleteKeys(onDelete),
     };
   },
 

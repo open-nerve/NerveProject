@@ -5,7 +5,7 @@
  */
 
 import { findParentNodeClosestToPos } from "@tiptap/core";
-import type { Editor, KeyboardShortcutCommand } from "@tiptap/core";
+import type { Editor } from "@tiptap/core";
 import type { CellSelection } from "@tiptap/pm/tables";
 import { TableMap } from "@tiptap/pm/tables";
 // constants
@@ -25,8 +25,7 @@ type TableInfo = {
   totalRows: number;
 };
 
-export const handleDeleteKeyOnTable: KeyboardShortcutCommand = (props) => {
-  const { editor } = props;
+export const handleDeleteKeyOnTable = (editor: Editor): boolean => {
   const { selection } = editor.state;
 
   try {

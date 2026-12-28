@@ -140,13 +140,170 @@ it.each<[what: string, before: string, after: string]>([
   expect(read()).toBe(after);
 });
 
-it.each<[key: "Backspace" | "h", held: KeyboardEventInit]>([
-  ["Backspace", { shiftKey: true }],
+/** Selects the whole of the cell that holds the bar, as a drag over its edge does. */
+function openCell(written: string) {
+  open(written);
+  const { $from } = editor.state.selection;
+  const cell = $from.before(-1);
+  editor.commands.setCellSelection({ anchorCell: cell, headCell: cell });
+}
+
+it.each<[what: string, before: string, presses: 1 | 2, after: string]>([
+  ["keeps what its text says", "table(row(cell(p:|a)))", 2, "table(row(cell(p:|a)))"],
+  ["joins its second paragraph to the first", "table(row(cell(p:a p:|b)))", 1, "table(row(cell(p:a|b)))"],
+  ["joins one to an empty one", "table(row(cell(p: p:|)))", 1, "table(row(cell(p:|)))"],
+  ["keeps the image in it", "table(row(cell(p:| image)))", 2, "table(row(cell(p:| image)))"],
+  ["takes the table away once there is nothing in it", "p:a table(row(cell(p:|))) p:b", 2, "p:a p:|b"],
+])("Backspace in a table of one cell %s", (_what, before, presses, after) => {
+  open(before);
+  for (let count = 0; count < presses; count++) press(editor, "Backspace");
+  expect(read()).toBe(after);
+});
+
+it.each<["Backspace" | "Delete", KeyboardEventInit]>([
+  ["Backspace", {}],
+  ["Delete", {}],
   ["Backspace", { altKey: true }],
-  ["Backspace", { metaKey: true }],
-  ["h", { ctrlKey: true }],
-])("%s with %j at a callout's start does what Backspace alone does", (key, held) => {
-  open("ul(li(p:a)) callout(p:|b)");
-  press(editor, key, held);
-  expect(read()).toBe("ul(li(p:a|)) callout(p:b)");
+  ["Delete", { altKey: true }],
+])(
+  "%s with %j on a selected cell takes out the image that is all it holds, and its row once it is empty",
+  (key, held) => {
+    openCell("table(row(cell(p:a)) row(cell(image p:|)))");
+    press(editor, key, held);
+    expect(read()).toBe("table(row(cell(p:a)) row(cell(p:)))");
+    press(editor, key, held);
+    expect(read().replace("|", "")).toBe("table(row(cell(p:a)))");
+  }
+);
+
+// Every block beside every other, and each inside of what can hold it, beside a paragraph. The x are letters, each its own.
+const BLOCKS = [
+  "p:x",
+  "p:",
+  "h:x",
+  "code:x",
+  "ul(li(p:x) li(p:x))",
+  "ol(li(p:x) li(p:x))",
+  "tasks(task(p:x) task(p:x))",
+  "ul(li(p:x ul(li(p:x))))",
+  "quote(p:x)",
+  "quote(p:x p:x)",
+  "callout(p:x)",
+  "callout(p:x p:x)",
+  "table(row(cell(p:x) cell(p:x)))",
+  "table(row(cell(p:x)))",
+  "image",
+  "rule",
+];
+const HOLDERS = ["quote(_)", "callout(_)", "ul(li(p:x _))", "table(row(cell(_)))", "table(row(cell(p: _)))"];
+const DOCUMENTS = [
+  ...BLOCKS.flatMap((above) => BLOCKS.map((below) => `${above} ${below}`)),
+  ...HOLDERS.flatMap((holder) =>
+    BLOCKS.map((block) => holder.replace("_", block)).flatMap((held) => [`p:x ${held}`, `${held} p:x`])
+  ),
+].map((written) => {
+  let letter = 0;
+  return written.replace(/:x/g, () => `:${String.fromCharCode(97 + letter++)}`);
+});
+
+type Deleting = "Backspace" | "Delete";
+/** Opens each of the documents with the caret in each of its texts, where the key goes on into the block beside it. */
+function* carets(key: Deleting) {
+  for (const written of DOCUMENTS) {
+    const doc = parse(written);
+    const texts: number[] = [];
+    doc.descendants((block, pos) => {
+      if (block.isTextblock) texts.push(key === "Backspace" ? pos + 1 : pos + 1 + block.content.size);
+    });
+    for (const caret of texts) {
+      show(doc, caret);
+      const { state } = editor;
+      yield { before: read(), reopen: () => editor.view.updateState(state) };
+    }
+  }
+}
+
+/** All there is to lose, in its order, and where: the letters, the images and the rules. */
+function contentOf(doc: Node) {
+  const content: { what: string; pos: number }[] = [];
+  doc.descendants((node, pos) => {
+    if (node.isText)
+      for (const [index, letter] of [...node.text!].entries()) content.push({ what: letter, pos: pos + index });
+    else if (node.isAtom) content.push({ what: NAMES[node.type.name]!, pos });
+  });
+  return content;
+}
+const said = (content: { what: string }[]) => content.map(({ what }) => what).join(" ");
+
+/** The block that is selected, with the one that is all it holds. */
+const nameOf = (block: Node): string =>
+  block.type.name !== TYPES.table && block.childCount === 1
+    ? `${NAMES[block.type.name]}(${nameOf(block.child(0))})`
+    : NAMES[block.type.name]!;
+
+// What ProseMirror does with a block that no text can be joined to is left to it: an image or a rule right beside the
+// caret goes at once; a table is selected, and what is selected goes with the next press.
+it.each<[Deleting, selects: string[]]>([
+  ["Backspace", ["image", "rule", "table"]],
+  ["Delete", ["callout(table)", "image", "quote(table)", "rule", "table"]],
+])(
+  "%s, pressed on wherever two blocks meet, takes away nothing but an image, a rule or a table, and changes no order",
+  (key, selects) => {
+    const wrong: string[] = [];
+    const selected = new Set<string>();
+    for (const { before } of carets(key))
+      for (let presses = 0; presses < 4; presses++) {
+        const { doc, selection } = editor.state;
+        const content = contentOf(doc);
+        const beside =
+          key === "Backspace"
+            ? content.findLast(({ pos }) => pos < selection.from)
+            : content.find(({ pos }) => pos >= selection.from);
+        const goes = (one: (typeof content)[number]) =>
+          selection instanceof NodeSelection
+            ? one.pos >= selection.from && one.pos < selection.to
+            : selection.empty && one === beside && one.what.length > 1;
+        press(editor, key);
+        const left = said(contentOf(editor.state.doc));
+        if (left !== said(content) && left !== said(content.filter((one) => !goes(one))))
+          wrong.push(`${before} -> ${read()}`);
+        if (editor.state.selection instanceof NodeSelection) selected.add(nameOf(editor.state.selection.node));
+      }
+    expect(wrong).toEqual([]);
+    expect([...selected].toSorted()).toEqual(selects);
+  }
+);
+
+it.each<[Deleting, [key: Parameters<typeof press>[1], held: KeyboardEventInit][]]>([
+  [
+    "Backspace",
+    [
+      ["Backspace", { shiftKey: true }],
+      ["Backspace", { altKey: true }],
+      ["Backspace", { metaKey: true }],
+      ["h", { ctrlKey: true }],
+    ],
+  ],
+  [
+    "Delete",
+    [
+      ["Delete", { altKey: true }],
+      ["Delete", { metaKey: true }],
+      ["d", { ctrlKey: true }],
+      ["d", { altKey: true }],
+      ["Backspace", { ctrlKey: true, altKey: true }],
+    ],
+  ],
+])("%s by its other names, with Option or Command too, does the same there", (key, others) => {
+  const wrong: string[] = [];
+  for (const { before, reopen } of carets(key)) {
+    press(editor, key);
+    const after = read();
+    for (const [other, held] of others) {
+      reopen();
+      press(editor, other, held);
+      if (read() !== after) wrong.push(`${JSON.stringify(held)} ${other}: ${before} -> ${read()}, not ${after}`);
+    }
+  }
+  expect(wrong).toEqual([]);
 });
