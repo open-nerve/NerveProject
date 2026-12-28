@@ -20,7 +20,7 @@ function rulesOf(sheet: string) {
     if (mark === "{") {
       if (inner.startsWith("@media")) around.push({ selector, when: [...when, inner.slice(6).trim()] });
       else if (inner.startsWith("@"))
-        around.push({ selector, when: inner.startsWith("@layer") ? when : [...when, "not known"] });
+        around.push({ selector, when: inner.startsWith("@layer") ? when : [...when, inner] });
       else around.push({ selector: selector ? inner.replaceAll("&", selector) : inner, when });
       continue;
     }
@@ -45,30 +45,44 @@ function holds(condition: string, { width = 1280, pointer = true }: Seen): boole
   if (/^\(hover:\s*hover\)$/.test(condition)) return pointer;
   if (/^\(hover:\s*none\)$/.test(condition)) return !pointer;
   const [, than, rem] = /^\(width (>=|<) ([\d.]+)rem\)$/.exec(condition) ?? [];
-  if (!than) return false;
+  if (!than) throw new Error(`fake-look.ts cannot tell whether "${condition}" holds`);
   return than === "<" ? width < Number(rem) * 16 : width >= Number(rem) * 16;
 }
 
-/** What its classes give the element of the property; undefined when none gives it any. */
+/**
+ * What its classes give the element of the property, or its own style, which comes before them; undefined when neither
+ * gives it any. Fails on a rule for it whose condition it cannot tell.
+ */
 export function look(element: Element, property: string, seen: Seen = {}): string | undefined {
-  for (let each = seen.over ?? null; each; each = each.parentElement) each.setAttribute("data-under-pointer", "");
-  const given = [...element.classList]
-    .toSorted((a, b) => (order.get(a) ?? -1) - (order.get(b) ?? -1))
-    .flatMap((name) => sheet.get(name) ?? [])
-    .findLast(
-      (rule) =>
-        rule.property === property &&
-        rule.when.every((condition) => holds(condition, seen)) &&
-        element.matches(rule.selector.replace(/(?<!\\):hover/g, "[data-under-pointer]"))
-    )?.value;
-  for (const each of document.querySelectorAll("[data-under-pointer]")) each.removeAttribute("data-under-pointer");
-  return given;
+  const own = (element as HTMLElement).style.getPropertyValue(property);
+  if (own) return own;
+  const under: Element[] = [];
+  for (let each = seen.over ?? null; each; each = each.parentElement) under.push(each);
+  for (const each of under) each.setAttribute("data-under-pointer", "");
+  try {
+    return [...element.classList]
+      .toSorted((a, b) => (order.get(a) ?? -1) - (order.get(b) ?? -1))
+      .flatMap((name) => sheet.get(name) ?? [])
+      .findLast(
+        (rule) =>
+          rule.property === property &&
+          element.matches(rule.selector.replace(/(?<!\\):hover/g, "[data-under-pointer]")) &&
+          rule.when.every((condition) => holds(condition, seen))
+      )?.value;
+  } finally {
+    for (const each of under) each.removeAttribute("data-under-pointer");
+  }
 }
 
 /** Whether the element is there to be seen: neither it nor what holds it is taken away or transparent. */
 export function isSeen(element: Element, seen?: Seen): boolean {
   for (let each: Element | null = element; each; each = each.parentElement) {
-    if (look(each, "display", seen) === "none" || look(each, "visibility", seen) === "hidden") return false;
+    if (
+      each.hasAttribute("hidden") ||
+      look(each, "display", seen) === "none" ||
+      look(each, "visibility", seen) === "hidden"
+    )
+      return false;
     if (["0", "0%"].includes(look(each, "opacity", seen) ?? "")) return false;
   }
   return true;

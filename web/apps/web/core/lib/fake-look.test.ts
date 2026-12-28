@@ -36,3 +36,19 @@ it("reads one that waits for the window's width", () => {
   expect([1023, 1024].map((width) => isSeen(element, { width }))).toEqual([true, false]);
   expect(isSeen(within, { width: 1024 }), "what is in it goes with it").toBe(false);
 });
+
+it("reads its own style before its classes, and the hidden attribute", () => {
+  const { element, within } = page("block");
+  element.style.display = "none";
+  expect([look(element, "display"), isSeen(within)]).toEqual(["none", false]);
+  element.style.display = "";
+  expect(isSeen(within)).toBe(true);
+  element.hidden = true;
+  expect(isSeen(within)).toBe(false);
+});
+
+it("fails on a rule whose condition it cannot tell, rather than leaving it out", () => {
+  const { element } = page("motion-reduce:opacity-0");
+  expect(() => isSeen(element)).toThrow('cannot tell whether "(prefers-reduced-motion: reduce)" holds');
+  expect(document.querySelector("[data-under-pointer]")).toBeNull();
+});
