@@ -225,7 +225,7 @@ export const WorkspaceCreateStep = observer(function WorkspaceCreateStep({ onCre
           </Field>
         </div>
       </div>
-      <Button variant="primary" type="submit" size="xl" className="w-full" disabled={isSubmitting}>
+      <Button variant="primary" type="submit" size="xl" className="w-full" loading={isSubmitting}>
         {isSubmitting ? <Spinner height="20px" width="20px" /> : t("workspace_creation.button.default")}
       </Button>
     </form>

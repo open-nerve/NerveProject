@@ -1,140 +1,107 @@
-/**
- * Copyright (c) 2026-present OpenNerve
- * SPDX-License-Identifier: AGPL-3.0-only
- */
-
-import { renderToStaticMarkup } from "react-dom/server";
+// @vitest-environment jsdom
+/** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+import { act } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Project, ProjectUpdate } from "@nerve/api-client";
-import { heldChange, lateSettlingsAnswering, pageSettled, switchAccount } from "@/lib/auth/fake-tab";
-import { emptyShown, shown } from "@/lib/fake-controls";
-import { refusal } from "@/lib/fake-refusal";
+import type { Project } from "@nerve/api-client";
+import { json, problem, refusedField } from "@/lib/auth/fake-nerve";
+import { switchAccount } from "@/lib/auth/fake-tab";
+import { all, pick, press } from "@/lib/fake-dom";
 import { toasts } from "@/lib/fake-toast";
-import { projectOf } from "@/store/project/fake-projects";
-import type { ProjectToggleField } from "@/store/project/project.store";
-import { callerInWeb, its, type Caller } from "@/store/user/fake-permissions";
-import type { IUserPermissionStore } from "@/store/user/permissions.store";
+import { pageTab, type PageTab } from "@/store/fake-page-tab";
+import { loadWorkspaceMembers, membershipOf } from "@/store/member/workspace/fake-members";
+import { loadProjectMembers, projectMemberOf } from "@/store/project/fake-projects";
+import { its, type Caller } from "@/store/user/fake-permissions";
 import { ProjectSettingsMemberDefaults } from "./project-settings-member-defaults";
 
-// What the project's member defaults send (v0 design 7.7: a change whose body depends on what the store holds is
-// built in its turn), what the page says of them (M3 design 7.1), and whom it lets change them (3.4): the page renders
-// on the server with stand-ins for the member selects and the guests' switch (fake-controls.ts), which keep the props
-// they were given, and for the project store, whose changes nerve has not answered yet unless the test says. Its
-// session is fake-tab.ts's; the caller's permissions are the store's own, over acme and web as nerve lists them to him
-// (fake-permissions.ts): web's admin, unless the test says.
+// What the project's member defaults send (v0 design 7.7: a change whose body depends on what the store holds is built
+// in its turn), what the page says of them (M3 design 7.1), and whom it lets change them (3.4). The page, its lists and
+// the stores are real, over a fake nerve; web's lead is bob and its default assignee cat, both its members, as ann is.
 
-type Select = { onChange: (value: string) => void; isDisabled?: boolean };
-const page = vi.hoisted(() => {
-  const selects: Select[] = [];
-  // nerve has not answered: a change stays out, unless a test answers it
-  const updateProject = vi.fn((_projectId: string, _data: ProjectUpdate): Promise<unknown> => new Promise(() => {}));
-  const toggleProject = vi.fn(
-    (_projectId: string, _field: ProjectToggleField): Promise<unknown> => new Promise(() => {})
+let tab: PageTab;
+async function opened(caller: Pick<Caller, "workspaceRole" | "projectRole"> = its.admin) {
+  tab = await pageTab(caller, { project_lead_id: "u-bob", default_assignee_id: "u-cat" });
+  const { nerve, app, acme, web, show } = tab;
+  await loadWorkspaceMembers(
+    nerve,
+    app.memberRoot,
+    acme,
+    ["ann", "bob", "cat"].map((name) => membershipOf(name))
   );
-  return { selects, updateProject, toggleProject };
-});
-const caller = vi.hoisted(() => {
-  const held: { permissions?: IUserPermissionStore } = {};
-  return held;
-});
-const web: Project = projectOf("WEB", "id-acme", { project_lead_id: "u-bob", default_assignee_id: "u-cat" });
-vi.mock("@/hooks/store/use-project", () => ({
-  useProject: () => ({
-    getProjectById: () => web,
-    updateProject: page.updateProject,
-    toggleProject: page.toggleProject,
-  }),
-}));
-vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => caller.permissions }));
-vi.mock("./member-select", () => ({
-  MemberSelect: (props: Select) => {
-    page.selects.push(props);
-    return null;
-  },
-}));
-vi.mock("@makeplane/propel/components/switch", () => import("@/lib/fake-controls"));
-
-/** The page's controls, as render gives them. */
-type Shown = ReturnType<typeof render>;
-
-/** Renders the page: gives its two member selects, the lead's then the default assignee's, and its switch. */
-function render() {
-  page.selects.length = 0;
-  emptyShown();
-  renderToStaticMarkup(<ProjectSettingsMemberDefaults workspaceSlug="acme" projectId={web.id} />);
-  const [lead, assignee] = page.selects;
-  const [guests] = shown.switches;
-  if (!lead || !assignee || !guests) throw new Error("the page showed no member selects or no switch");
-  return { lead, assignee, guests };
+  await loadProjectMembers(
+    nerve,
+    app.memberRoot,
+    web.id,
+    ["ann", "bob", "cat"].map((name) => projectMemberOf(web, name))
+  );
+  nerve.calls.length = 0;
+  await show(<ProjectSettingsMemberDefaults workspaceSlug="acme" projectId={web.id} />);
 }
-
 beforeEach(async () => {
-  caller.permissions = (await callerInWeb(15, 20)).permissions;
-  page.updateProject.mockClear();
-  page.toggleProject.mockClear();
+  vi.useFakeTimers();
+  await opened();
 });
+
+const lead = () => all("button")[0]!;
+const assignee = () => all("button")[1]!;
+const guests = () => document.querySelector<HTMLElement>('[role="switch"]')!;
+/** Picks, in a select, the option of name. */
+async function choose(select: HTMLElement, name: string) {
+  await press(select);
+  await pick(all("option").find((option) => option.textContent?.endsWith(name)));
+}
+const path = () => `/api/v0/projects/${tab.web.id}`;
+const made = (fields: Partial<Project>) => json(200, { ...tab.web, ...fields });
 
 describe("the project's member defaults", () => {
-  it("changes the lead, then the default assignee, each alone: nerve keeps the other as it has it", () => {
-    const { lead, assignee } = render();
-    lead.onChange("u-ann");
+  it("changes the lead, then the default assignee, each alone: nerve keeps the other as it has it", async () => {
+    await choose(lead(), "ann");
     // the lead's change is still out: nerve has not answered it
-    assignee.onChange("none");
-    expect(page.updateProject.mock.calls).toEqual([
-      [web.id, { project_lead_id: "u-ann" }],
-      [web.id, { default_assignee_id: null }],
+    await choose(assignee(), "none");
+    await tab.answer(made({ project_lead_id: "u-ann" }));
+    expect(tab.sent()).toEqual([
+      ["PATCH", path(), { project_lead_id: "u-ann" }],
+      ["PATCH", path(), { default_assignee_id: null }],
+    ]);
+    await tab.answer(made({ project_lead_id: "u-ann", default_assignee_id: null }));
+    expect([lead().textContent, assignee().textContent]).toEqual(["Aann", "none"]);
+  });
+
+  it("turns the guests' view from nerve's last answer, not the switch's value: turned twice, it ends as it was", async () => {
+    await press(guests());
+    await press(guests());
+    await tab.answer(made({ guest_view_all_features: true }));
+    expect(tab.sent()).toEqual([
+      ["PATCH", path(), { guest_view_all_features: true }],
+      ["PATCH", path(), { guest_view_all_features: false }],
     ]);
   });
 
-  it("turns the guests' view with the store's toggle, from nerve's last answer, not the switch's value", () => {
-    const { guests } = render();
-    guests.onCheckedChange(true);
-    expect(page.toggleProject.mock.calls).toEqual([[web.id, "guest_view_all_features"]]);
-    expect(page.updateProject).not.toHaveBeenCalled();
-  });
-
   it("says a change is made, and nerve's reason for refusing one", async () => {
-    page.updateProject.mockResolvedValueOnce(web);
-    page.updateProject.mockRejectedValueOnce(
-      refusal(422, "validation_failed", [{ field: "project_lead_id", code: "not_allowed" }])
-    );
-    const { lead } = render();
-    lead.onChange("u-ann");
-    lead.onChange("u-gus");
-    await vi.waitFor(() => expect(toasts).toHaveLength(2));
+    await choose(lead(), "ann");
+    await tab.answer(made({ project_lead_id: "u-ann" }));
+    await choose(lead(), "cat");
+    await tab.answer(refusedField("project_lead_id", "not_allowed"));
     expect(toasts).toEqual([
       { type: "success", title: "success!", message: "project_settings.general.toast.success" },
       { type: "error", title: "toast.error", message: "errors.validation_failed" },
     ]);
+    expect(lead().textContent).toBe("Aann");
   });
 
-  // each of the page's three changes, sent before another tab moved this one and settled after; nerve answers with the
-  // project, as it would
   describe.each([
-    { change: "the lead's change", send: ({ lead }: Shown) => lead.onChange("u-ann"), store: page.updateProject },
-    {
-      change: "the default assignee's change",
-      send: ({ assignee }: Shown) => assignee.onChange("u-ann"),
-      store: page.updateProject,
-    },
-    {
-      change: "the guests' view's change",
-      send: ({ guests }: Shown) => guests.onCheckedChange(true),
-      store: page.toggleProject,
-    },
-  ])("$change", ({ send, store }) => {
-    it.each(lateSettlingsAnswering(web))(
-      "says nothing when it $settles after another tab moved this one",
-      async ({ settle }) => {
-        const change = heldChange<Project>();
-        store.mockReturnValueOnce(change.sent);
-        send(render());
-        switchAccount();
-        settle(change);
-        await pageSettled();
-        expect(toasts).toEqual([]);
-      }
-    );
+    { change: "the lead's change", send: () => choose(lead(), "ann") },
+    { change: "the default assignee's change", send: () => choose(assignee(), "ann") },
+    { change: "the guests' view's change", send: () => press(guests()) },
+  ])("$change", ({ send }) => {
+    it.each([
+      { settles: "is made", response: () => made({}) },
+      { settles: "is refused", response: () => problem(403, "forbidden") },
+    ])("says nothing when it $settles after another tab moved this one", async ({ response }) => {
+      await send();
+      await act(async () => switchAccount());
+      await tab.answer(response());
+      expect(toasts).toEqual([]);
+    });
   });
 
   // whom nerve lets change the project (project.update: its admins, and its members who are the workspace's admins)
@@ -144,9 +111,15 @@ describe("the project's member defaults", () => {
     { ...its.member, changes: false },
     { ...its.guest, changes: false },
     { ...its.outsider, changes: false },
-  ])("lets $who change them when nerve does", async ({ workspaceRole, projectRole, changes }) => {
-    caller.permissions = (await callerInWeb(workspaceRole, projectRole)).permissions;
-    const { lead, assignee, guests } = render();
-    expect([lead.isDisabled, assignee.isDisabled, guests.disabled]).toEqual([!changes, !changes, !changes]);
+  ])("lets $who change them when nerve does", async ({ changes, ...caller }) => {
+    await opened(caller);
+    const offered = [];
+    for (const select of [lead(), assignee()]) {
+      // oxlint-disable-next-line no-await-in-loop -- one after the other
+      await press(select);
+      offered.push(all("option").length > 0);
+    }
+    await press(guests());
+    expect([...offered, tab.sent().length]).toEqual([changes, changes, changes ? 1 : 0]);
   });
 });

@@ -130,10 +130,11 @@ it("shows the favorites filter alone applied above the list, and brings the list
   expect([rows(), applied()]).toEqual([["Board", "Triage", "Bugs"], false]);
   await favoritesOnly();
   expect([rows(), applied()]).toEqual([["Bugs"], true]);
-  // the menu stays open to be read: the click moves no focus out of it
   await click("common.remove_item favorites");
   await settle();
   expect([rows(), applied()]).toEqual([["Board", "Triage", "Bugs"], false]);
+  // the menu closed as the focus left it
+  await press("common.filters", header());
   expect(favoritesOption()?.getAttribute("aria-pressed")).toBe("false");
 });
 
@@ -148,5 +149,6 @@ it("keeps the favorites the list's other filters keep, and clears it with them",
   await click("common.clear_all");
   await settle();
   expect([rows(), applied()]).toEqual([["Board", "Triage", "Bugs"], false]);
+  await press("common.filters", header());
   expect(favoritesOption()?.getAttribute("aria-pressed")).toBe("false");
 });

@@ -100,6 +100,8 @@ it("shows a current loading refusal with retry and ignores the previous config's
     retry!.click();
   });
   expect(document.querySelector('[role="alert"]')).toBeNull();
+  // the retry is beside the list, which the focus going there has closed
+  await act(async () => host.querySelector("button")!.click());
   expect(document.querySelector('[role="option"]')?.textContent).toContain("Retried");
   expect(calls).toBe(2);
 });

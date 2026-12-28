@@ -100,7 +100,7 @@ export const NotificationHeaderOptions = observer(function NotificationHeaderOpt
           variant="ghost"
           icon={marking ? Spinner : CheckDoneOutline}
           aria-label={markAllLabel}
-          disabled={marking}
+          loading={marking}
           onClick={() => void markAll()}
         />
       </Tooltip>
@@ -111,7 +111,7 @@ export const NotificationHeaderOptions = observer(function NotificationHeaderOpt
           icon={RefreshOutline}
           iconClassName={cn({ "animate-spin": refreshing })}
           aria-label={refreshLabel}
-          disabled={refreshing}
+          loading={refreshing}
           onClick={() => void refresh()}
         />
       </Tooltip>

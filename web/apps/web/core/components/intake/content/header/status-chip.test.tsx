@@ -1,11 +1,11 @@
+// @vitest-environment jsdom
 /**
  * Copyright (c) 2026-present OpenNerve
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { enableStaticRendering } from "mobx-react";
-import { renderToStaticMarkup } from "react-dom/server";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { draw, host } from "@/lib/fake-dom";
 import { snoozeInstant } from "@/lib/intake/status";
 import { IntakeStatusChip } from "./status-chip";
 
@@ -15,14 +15,10 @@ import { IntakeStatusChip } from "./status-chip";
 
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 
-// Each chip is drawn once, by the clock of its own test: none goes on following it.
-beforeAll(() => enableStaticRendering(true));
-afterAll(() => enableStaticRendering(false));
-
-const chip = (snoozed_till: string) =>
-  renderToStaticMarkup(
-    <IntakeStatusChip intake={{ status: "snoozed", snoozed_till, duplicate_to_id: null }} />
-  ).replace(/<[^>]*>/g, "");
+const chip = async (snoozed_till: string) => {
+  await draw(<IntakeStatusChip intake={{ status: "snoozed", snoozed_till, duplicate_to_id: null }} />);
+  return host.textContent;
+};
 
 describe.each(["Asia/Shanghai", "UTC", "America/Los_Angeles"])("in %s", (zone) => {
   beforeEach(() => void vi.stubEnv("TZ", zone));
@@ -30,11 +26,14 @@ describe.each(["Asia/Shanghai", "UTC", "America/Los_Angeles"])("in %s", (zone) =
     vi.unstubAllEnvs();
   });
 
-  it.each([0, 9, 23])("counts from today to the day the dialog snoozed it till, at %i o'clock", (hour) => {
+  it.each([0, 9, 23])("counts from today to the day the dialog snoozed it till, at %i o'clock", async (hour) => {
     vi.useFakeTimers({ now: new Date(2026, 11, 24, hour, 30) });
-    const said = [25, 26, 27].map((day) => chip(snoozeInstant(new Date(2026, 11, day))));
-    expect(said).toEqual([1, 2, 3].map((days) => `intake_issue.status.snoozed.description ${days}`));
+    for (const days of [1, 2, 3])
+      // oxlint-disable-next-line no-await-in-loop -- one chip after the other
+      expect(await chip(snoozeInstant(new Date(2026, 11, 24 + days)))).toBe(
+        `intake_issue.status.snoozed.description ${days}`
+      );
     // a time later today, which only the API can snooze it till
-    expect(chip(new Date(2026, 11, 24, 23, 59).toISOString())).toBe("intake_issue.status.snoozed.description 0");
+    expect(await chip(new Date(2026, 11, 24, 23, 59).toISOString())).toBe("intake_issue.status.snoozed.description 0");
   });
 });

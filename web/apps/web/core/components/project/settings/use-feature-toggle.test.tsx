@@ -1,102 +1,103 @@
-/**
- * Copyright (c) 2026-present OpenNerve
- * SPDX-License-Identifier: AGPL-3.0-only
- */
-
-import { renderToStaticMarkup } from "react-dom/server";
+// @vitest-environment jsdom
+/** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+import { act } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Project, ProjectUpdate } from "@nerve/api-client";
+import type { Project } from "@nerve/api-client";
 import { ProjectSettingsFeatureControlItem } from "@/components/settings/project/content/feature-control-item";
-import { heldChange, lateSettlings, pageSettled, switchAccount } from "@/lib/auth/fake-tab";
-import { drawnOnce } from "@/lib/fake-component";
-import { emptyShown, shown } from "@/lib/fake-controls";
-import { refusal } from "@/lib/fake-refusal";
+import { json, problem } from "@/lib/auth/fake-nerve";
+import { switchAccount } from "@/lib/auth/fake-tab";
+import { press } from "@/lib/fake-dom";
 import { toasts } from "@/lib/fake-toast";
-import { projectOf } from "@/store/project/fake-projects";
-import type { ProjectToggleField } from "@/store/project/project.store";
+import { pageTab, type PageTab } from "@/store/fake-page-tab";
 import { ProjectFeaturesList } from "./features-list";
-import { useFeatureToggle } from "./use-feature-toggle";
 
-// What a flip of a feature's switch asks the project store (v0 design 7.7: a change whose body depends on what the
-// store holds is built in its turn), and what the page says of it (M3 design 7.1): the hook runs in a component drawn
-// once, and the two pages that flip a feature render on the server, with stand-ins for their switches
-// (fake-controls.ts), which keep the props they were given, and for the project store, whose changes record their
-// arguments. Its session is fake-tab.ts's.
+// What a flip of a feature's switch sends (v0 design 7.7: a change whose body depends on what the store holds is built
+// in its turn), and what the page says of it (M3 design 7.1), on the two pages that flip one: the switches and the
+// stores are real, over a fake nerve.
 
-const web: Project = projectOf("WEB", "w-acme", { cycle_view: true, module_view: false });
-const store = vi.hoisted(() => ({
-  toggleProject: vi.fn((_projectId: string, _field: ProjectToggleField): Promise<unknown> => Promise.resolve()),
-  updateProject: vi.fn((_projectId: string, _data: ProjectUpdate): Promise<unknown> => Promise.resolve()),
-}));
-vi.mock("@/hooks/store/use-project", () => ({
-  useProject: () => ({
-    getProjectById: () => web,
-    toggleProject: store.toggleProject,
-    updateProject: store.updateProject,
-  }),
-}));
-vi.mock("@makeplane/propel/components/switch", () => import("@/lib/fake-controls"));
-
-beforeEach(() => {
-  store.toggleProject.mockClear();
-  store.updateProject.mockClear();
-  emptyShown();
+let tab: PageTab;
+beforeEach(async () => {
+  vi.useFakeTimers();
+  tab = await pageTab(undefined, {
+    cycle_view: true,
+    module_view: false,
+    issue_views_view: true,
+    intake_view: false,
+  });
 });
+const switches = () => [...document.querySelectorAll<HTMLElement>('[role="switch"]')];
+const flip = (name: string) => press(switches().find((each) => each.getAttribute("aria-label") === name));
+const made = (fields: Partial<Project>) => json(200, { ...tab.web, ...fields });
+const bodies = () =>
+  tab.sent().map(([method, path, body]) => {
+    expect([method, path]).toEqual(["PATCH", `/api/v0/projects/${tab.web.id}`]);
+    return body;
+  });
 
-describe("useFeatureToggle", () => {
-  it("turns a feature with the store's toggle, from nerve's last answer: no body made of the project held", () => {
-    drawnOnce(() => useFeatureToggle("acme", web.id))("module_view");
-    expect(store.toggleProject.mock.calls).toEqual([[web.id, "module_view"]]);
-    expect(store.updateProject).not.toHaveBeenCalled();
+describe("the features list", () => {
+  beforeEach(() => tab.show(<ProjectFeaturesList workspaceSlug="acme" projectId={tab.web.id} />));
+
+  it("has a switch for each feature, named by it, which flips it alone", async () => {
+    expect(switches().map((each) => [each.getAttribute("aria-label"), each.getAttribute("aria-checked")])).toEqual([
+      ["cycles", "true"],
+      ["modules", "false"],
+      ["views", "true"],
+      ["intake", "false"],
+    ]);
+    for (const name of ["cycles", "modules", "views", "intake"]) {
+      // oxlint-disable-next-line no-await-in-loop -- one after the other
+      await flip(name);
+      // oxlint-disable-next-line no-await-in-loop -- one after the other
+      await tab.answer(made({}));
+    }
+    expect(bodies()).toEqual([
+      { cycle_view: false },
+      { module_view: true },
+      { issue_views_view: false },
+      { intake_view: true },
+    ]);
+  });
+
+  it("turns a feature from nerve's last answer, not from what the switch shows: flipped twice, it ends as it was", async () => {
+    await flip("modules");
+    await flip("modules");
+    expect(bodies()).toEqual([{ module_view: true }]);
+    await tab.answer(made({ module_view: true }));
+    expect(bodies()).toEqual([{ module_view: true }, { module_view: false }]);
   });
 
   it("says a turn is done, and nerve's reason for refusing one", async () => {
-    drawnOnce(() => useFeatureToggle("acme", web.id))("module_view");
-    store.toggleProject.mockImplementationOnce(() => Promise.reject(refusal(403, "forbidden")));
-    drawnOnce(() => useFeatureToggle("acme", web.id))("cycle_view");
-    await pageSettled();
+    await flip("modules");
+    await tab.answer(made({ module_view: true }));
+    await flip("cycles");
+    await tab.answer(problem(403, "forbidden"));
     expect(toasts).toEqual([
       { type: "success", title: "toast.success", message: "project_dialogs.feature_updated" },
       { type: "error", title: "toast.error", message: "errors.forbidden" },
     ]);
   });
 
-  it.each(lateSettlings)("says nothing when a turn $settles after another tab moved this one", async ({ settle }) => {
-    const turn = heldChange<undefined>();
-    store.toggleProject.mockReturnValueOnce(turn.sent);
-    drawnOnce(() => useFeatureToggle("acme", web.id))("module_view");
-    switchAccount();
-    settle(turn);
-    await pageSettled();
+  it.each([
+    { settles: "is made", response: () => made({ module_view: true }) },
+    { settles: "is refused", response: () => problem(403, "forbidden") },
+  ])("says nothing when a turn $settles after another tab moved this one", async ({ response }) => {
+    await flip("modules");
+    await act(async () => switchAccount());
+    await tab.answer(response());
     expect(toasts).toEqual([]);
   });
+});
 
-  it("is what each switch of the features list flips, its own feature, which names it", () => {
-    renderToStaticMarkup(<ProjectFeaturesList workspaceSlug="acme" projectId={web.id} />);
-    expect(shown.switches.map((toggle) => toggle["aria-label"])).toEqual(["cycles", "modules", "views", "intake"]);
-    for (const toggle of shown.switches) void toggle.onCheckedChange(true);
-    expect(store.toggleProject.mock.calls).toEqual([
-      [web.id, "cycle_view"],
-      [web.id, "module_view"],
-      [web.id, "issue_views_view"],
-      [web.id, "intake_view"],
-    ]);
-    expect(store.updateProject).not.toHaveBeenCalled();
-  });
-
-  it("is what the switch of a feature's own page flips, the feature's name its name", () => {
-    renderToStaticMarkup(
-      <ProjectSettingsFeatureControlItem
-        title="Intake"
-        featureProperty="intake_view"
-        projectId={web.id}
-        value={false}
-        workspaceSlug="acme"
-      />
-    );
-    expect(shown.switches.map((toggle) => toggle["aria-label"])).toEqual(["Intake"]);
-    for (const toggle of shown.switches) void toggle.onCheckedChange(true);
-    expect(store.toggleProject.mock.calls).toEqual([[web.id, "intake_view"]]);
-    expect(store.updateProject).not.toHaveBeenCalled();
-  });
+it("a feature's own page flips it by its switch, named by the page's title", async () => {
+  await tab.show(
+    <ProjectSettingsFeatureControlItem
+      title="Intake"
+      featureProperty="intake_view"
+      projectId={tab.web.id}
+      value={false}
+      workspaceSlug="acme"
+    />
+  );
+  await flip("Intake");
+  expect(bodies()).toEqual([{ intake_view: true }]);
 });

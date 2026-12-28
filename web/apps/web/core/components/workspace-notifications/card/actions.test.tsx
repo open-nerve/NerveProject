@@ -181,13 +181,16 @@ describe("NotificationActions", () => {
     await listed([one]);
     await click(action("WEB-1 One", "mark_read"));
     const marked = await patched(one);
-    expect(actionsOf("WEB-1 One").map((button) => button.disabled)).toEqual([true, true, true]);
-    await click(action("WEB-1 One", "mark_read"));
-    await click(action("WEB-1 One", "archive"));
+    for (const each of actionsOf("WEB-1 One")) {
+      // oxlint-disable-next-line no-await-in-loop -- one after the other
+      await strike(each, "Enter");
+      expect(document.activeElement, "it opens no menu, and keeps the focus").toBe(each);
+    }
     await answer(marked, { ...one, read_at: "2026-11-20T12:00:00Z" });
     await settle();
     expect(patches(one)).toHaveLength(1);
-    expect(actionsOf("WEB-1 One").map((button) => button.disabled)).toEqual([false, false, false]);
+    await click(action("WEB-1 One", "archive"));
+    expect((await patched(one, 1)).body).toEqual({ archived: true });
   });
 
   it.each([

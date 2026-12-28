@@ -2,7 +2,8 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { ReactNode } from "react";
 import { MemoryRouter, Route, Routes } from "react-router";
-import { expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
+import { rest } from "@/lib/fake-dom";
 import { saidIn } from "@/lib/fake-languages";
 import { issueOf } from "@/store/issue/fake-issues";
 import { labelOf, projectOf } from "@/store/project/fake-projects";
@@ -19,12 +20,11 @@ import { SpreadsheetSubIssueColumn } from "./spreadsheet/columns/sub-issue-colum
 // the texts are the app's own
 vi.unmock("@nerve/i18n");
 
-// What the lists of work items say beside their rows' own words, in the texts of both languages. A tooltip shows its
-// label beside what it is the tooltip of (fake-controls.ts); the stores and the dropdowns that need them are stand-ins.
+// What the lists of work items say beside their rows' own words, in the texts of both languages; the stores and
+// the dropdowns that need them are stand-ins.
 
 const web = projectOf("WEB", "w-acme");
 const labels = ["Bug", "Docs", "Ops"].map((name, n) => labelOf(web, name, n));
-vi.mock("@makeplane/propel/components/tooltip", () => import("@/lib/fake-controls"));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => ({ getProjectIdentifierById: () => undefined }) }));
 vi.mock("@/hooks/store/use-project-state", () => ({ useProjectState: () => ({ getStateById: () => undefined }) }));
 vi.mock("@/hooks/store/user", () => ({
@@ -47,14 +47,19 @@ vi.mock("@/components/dropdowns/member/dropdown", () => ({
   MemberDropdown: ({ placeholder }: { placeholder: string }) => placeholder,
 }));
 
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+
 const issue = { ...issueOf("x"), sub_issues_count: 2, start_date: null, target_date: null };
 const cell = { issue, onChange: () => {}, onClose: () => {}, disabled: false };
 const nothing = () => {};
-/** The words of an element's names for a screen reader, after its text. */
-const text = (host: HTMLElement) =>
-  [host.textContent, ...[...host.querySelectorAll("[aria-label]")].map((el) => el.getAttribute("aria-label"))].join(
-    " "
-  );
+/** An element's text, its names for a screen reader, and what the pointer resting on it is told. */
+async function text(host: HTMLElement) {
+  const named = [...host.querySelectorAll("[aria-label]")].map((el) => el.getAttribute("aria-label"));
+  await rest(host.firstElementChild);
+  return [host.textContent, ...named, document.querySelector('[role="tooltip"]')?.textContent].join(" ");
+}
 
 it.each<{ of: string; node: ReactNode; en: string; zh: string }>([
   {

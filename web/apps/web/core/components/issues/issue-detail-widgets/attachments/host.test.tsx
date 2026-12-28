@@ -244,10 +244,10 @@ for (const kind of ["detail", "peek"] as const) {
     await openFiles();
     const shownOnceMore = async () => {
       await toggleFiles();
-      expect([document.querySelector('input[type="file"]'), document.activeElement]).toEqual([null, document.body]);
+      expect([document.querySelector('input[type="file"]'), document.activeElement]).toEqual([null, widget()]);
       await openFiles();
       await settle();
-      expect(document.activeElement).toBe(document.body);
+      expect(document.activeElement).toBe(widget());
     };
     await complete();
     await waitForPickerDOM(() => document.activeElement === document.querySelector('input[type="file"]'), "picker");

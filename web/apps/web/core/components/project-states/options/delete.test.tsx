@@ -1,88 +1,71 @@
-/**
- * Copyright (c) 2026-present OpenNerve
- * SPDX-License-Identifier: AGPL-3.0-only
- */
-
-import { renderToStaticMarkup } from "react-dom/server";
+// @vitest-environment jsdom
+/** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { pageSettled } from "@/lib/auth/fake-tab";
-import { emptyShown, shown } from "@/lib/fake-controls";
-import { refusal } from "@/lib/fake-refusal";
+import type { State } from "@nerve/api-client";
+import { noContent, problem } from "@/lib/auth/fake-nerve";
+import { dialog, get, names, press, rest } from "@/lib/fake-dom";
 import { toasts } from "@/lib/fake-toast";
-import { projectOf, stateOf } from "@/store/project/fake-projects";
+import { pageTab, type PageTab } from "@/store/fake-page-tab";
+import { loadStates } from "@/store/fake-project-lists";
+import { stateOf } from "@/store/project/fake-projects";
 import { StateDelete } from "./delete";
 
-// Which states the state settings offer to delete, and what confirming it sends (M3 design 2 P6, 3.17, 7.6): the
-// button renders on the server, with stand-ins for its dialog, which keeps the props it was given, and its tooltip
-// (fake-controls.ts); the test presses the dialog's button, as a person would. A default and a group's only state
-// cannot be deleted, as nerve refuses (409), and their button is disabled, its tooltip (its label rendered beside it)
-// saying why; nerve's refusal all the same (another tab changed them meanwhile) is said in a toast. Its session is
-// fake-tab.ts's; its texts are the keys of the page's language (fake-i18n.ts).
+// Which states the state settings offer to delete, and what confirming it sends (M3 design 2 P6, 3.17, 7.6). A default
+// and a group's only state cannot be deleted, as nerve refuses (409): their button is out of use, its tooltip saying
+// why; nerve's refusal all the same (another tab changed them meanwhile) is said in a toast. The controls and the
+// stores are real, over a fake nerve.
 
-const store = vi.hoisted(() => ({ deleteState: vi.fn() }));
-vi.mock("@/hooks/store/use-project-state", () => ({ useProjectState: () => store }));
-vi.mock("@makeplane/propel/components/tooltip", () => import("@/lib/fake-controls"));
-vi.mock("@nerve/ui", () => import("@/lib/fake-controls"));
-
-const web = projectOf("WEB", "w-acme");
-const review = stateOf(web, "Review", "started", 70000);
-
-/** Renders the deletion of state among totalStates of its group: whether its button is disabled, its dialog, its text. */
-function deletionOf(state = review, totalStates = 2) {
-  emptyShown();
-  const markup = renderToStaticMarkup(<StateDelete state={state} totalStates={totalStates} />);
-  const [alert] = shown.alerts;
-  if (!alert) throw new Error("no dialog");
-  return { disabled: /<button[^>]* aria-disabled="true"/.test(markup), alert, markup };
-}
-
-beforeEach(() => {
-  store.deleteState.mockReset();
-  store.deleteState.mockResolvedValue(undefined);
+const REMOVE = "common.delete_item";
+const WORDS = "project_settings.states.delete";
+let tab: PageTab;
+beforeEach(async () => {
+  vi.useFakeTimers();
+  tab = await pageTab();
 });
+
+/** Shows the deletion of the state Review of web, as fields say, one of so many of its group. */
+async function shown(fields: Partial<State> = {}, totalStates = 2) {
+  const review = stateOf(tab.web, "Review", "started", 70000, fields);
+  await loadStates(tab.nerve, tab.app.state, [review], tab.web);
+  tab.nerve.calls.length = 0;
+  await tab.show(<StateDelete state={review} totalStates={totalStates} />);
+  return review;
+}
 
 describe("StateDelete", () => {
   it.each([
-    {
-      state: "the default",
-      deleted: { ...review, default: true },
-      totalStates: 2,
-      why: "project_settings.states.delete.default",
-    },
-    {
-      state: "its group's only state",
-      deleted: review,
-      totalStates: 1,
-      why: "project_settings.states.delete.only_one",
-    },
-  ])("offers no deletion of $state, says why, and sends none", async ({ deleted, totalStates, why }) => {
-    const { disabled, alert, markup } = deletionOf(deleted, totalStates);
-    await alert.handleSubmit();
-    expect([disabled, markup.includes(why), store.deleteState.mock.calls]).toEqual([true, true, []]);
+    { state: "the default", fields: { default: true }, totalStates: 2, why: `${WORDS}.default` },
+    { state: "its group's only state", fields: {}, totalStates: 1, why: `${WORDS}.only_one` },
+  ])("offers no deletion of $state, and says why", async ({ fields, totalStates, why }) => {
+    await shown(fields, totalStates);
+    const button = get("button", REMOVE);
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    await rest(button);
+    expect(document.querySelector('[role="tooltip"]')?.textContent).toBe(why);
+    await press(button);
+    expect([dialog(), tab.sent()]).toEqual([null, []]);
   });
 
-  it("asks in the page's language, its buttons too", () => {
-    const { alert } = deletionOf();
-    const { title, content, primaryButtonText, secondaryButtonText } = alert;
-    expect([title, renderToStaticMarkup(content), primaryButtonText, secondaryButtonText]).toEqual([
-      "project_settings.states.delete.title",
-      "project_settings.states.delete.body",
-      { default: "delete", loading: "deleting" },
-      "cancel",
-    ]);
+  it("asks before it deletes one its group has another of; confirmed, it deletes it, busy until nerve has", async () => {
+    const review = await shown();
+    await press(REMOVE);
+    expect(dialog()?.textContent).toContain(`${WORDS}.title`);
+    expect(dialog()?.textContent).toContain(`${WORDS}.body`);
+    expect([names("button", dialog()), tab.sent()]).toEqual([["cancel", "delete"], []]);
+    await press("delete", dialog());
+    expect(names("button", dialog())).toEqual(["cancel", "deleting"]);
+    await press("deleting", dialog());
+    await tab.answer(noContent());
+    expect(tab.sent()).toEqual([["DELETE", `/api/v0/states/${review.id}`, undefined]]);
+    expect([dialog(), toasts]).toEqual([null, []]);
   });
 
-  it("deletes a state its group has another of, once its dialog is confirmed, the dialog closed until then", async () => {
-    const { disabled, alert } = deletionOf();
-    expect([disabled, alert.isOpen, store.deleteState.mock.calls]).toEqual([false, false, []]);
-    await alert.handleSubmit();
-    expect([store.deleteState.mock.calls, toasts]).toEqual([[[review.id]], []]);
-  });
-
-  it("says nerve's reason when it refuses the deletion", async () => {
-    store.deleteState.mockRejectedValueOnce(refusal(409, "project.state_default"));
-    await deletionOf().alert.handleSubmit();
-    await pageSettled();
+  it("says nerve's reason when it refuses the deletion, and stays", async () => {
+    await shown();
+    await press(REMOVE);
+    await press("delete", dialog());
+    await tab.answer(problem(409, "project.state_default"));
     expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.project_state_default" }]);
+    expect(names("button", dialog())).toEqual(["cancel", "delete"]);
   });
 });
