@@ -5,7 +5,14 @@ import type { Locator, Page } from "@playwright/test";
 
 import { moveWithinApp } from "../../fixtures/addresses";
 import { failedLoads } from "../../fixtures/browser";
-import { addProjectMembers, createProject, readProjectPreferences, type Api } from "../../fixtures/api";
+import {
+  addProjectMembers,
+  createProject,
+  projectMembershipOf,
+  projectMemberWrites,
+  readProjectPreferences,
+  type Api,
+} from "../../fixtures/api";
 import { createIssueReaction } from "../../fixtures/comments";
 import {
   expectListOrder,
@@ -29,6 +36,7 @@ import {
 } from "../../fixtures/read-again";
 import { busyOnce, holdAnswer, readsSettled, recordApi } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
+import { pageMain } from "../../fixtures/view-pages";
 
 /** Has the member's page list the project by state in layout, in the order its work items were made. */
 async function listByState(api: Api, seed: MemberProject, layout: "list" | "kanban") {
@@ -266,4 +274,39 @@ test("C12 (read again): a list come back to from another project's is there at o
     [states.Todo, true],
   ]);
   await expectListPageQuiet(page, watch);
+});
+
+// Taken out of the project by its owner meanwhile, the member asks for the list's next page: nerve refuses the list,
+// which says so in the rows' place, with no retry. Another project's list is read and shown all the same.
+test("C12 (read again): a list that nerve refuses once the member is taken out of its project says so, and another project's is still its own", async ({
+  api,
+  page,
+  browserName,
+}, info) => {
+  const seed = await memberProject(api, info);
+  const { owner, member, slug, project, states } = seed;
+  const other = await createProject(api, owner.token, slug, { name: "Other", identifier: "OTHER" });
+  await addProjectMembers(api, owner.token, other.id, [{ member_id: member.id, role: 15 }]);
+  const its = await createIssue(api, owner.token, other.id, { name: "Of the other project" });
+  const rows = await inTurn(51, (n) =>
+    createIssue(api, owner.token, project.id, { name: `Row ${n}`, state_id: states.Todo })
+  );
+  await listByState(api, seed, "list");
+  const { watch } = await openIssueList(page, seed);
+  const todo = listGroup(page, "Todo");
+  await expectListOrder(
+    todo,
+    rows.slice(0, 50).map(({ id }) => id)
+  );
+  const membership = await projectMembershipOf(api, owner.token, project.id, member.id);
+  expect(await projectMemberWrites(api, project.id).remove(owner.token, membership)).toEqual({ status: 204 });
+  await todo.getByRole("button", { name: "Load more" }).press("Enter");
+  const refused = pageMain(page).getByRole("alert");
+  await expect(refused).toHaveText("The project does not exist, or you cannot see it.");
+  await expect(refused.getByRole("button")).toHaveCount(0);
+  await moveWithinApp(page, `/${slug}/projects/${other.id}/issues`, issueRow(page, its.id));
+  await expectListPageQuiet(page, watch, {
+    failures: [`404 GET /api/v0/projects/${project.id}/issues`],
+    errors: failedLoads(browserName, 404),
+  });
 });
