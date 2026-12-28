@@ -4,11 +4,17 @@ package app
 
 import (
 	"context"
+	"time"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
+
+// Clock is the business clock.
+type Clock interface {
+	Now() time.Time
+}
 
 // ProjectFacts are a project's facts as the planning module reads them (M6 P1
 // spec 2.1): its workspace, whether it is archived, its time zone, which a

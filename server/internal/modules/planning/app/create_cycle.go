@@ -9,11 +9,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-// Clock is the business clock.
-type Clock interface {
-	Now() time.Time
-}
-
 // CycleStore is the cycles' store as the writes use it, in the transaction
 // ctx carries: the cycle the lock reads, the project's other cycles' dates
 // and the lowest of their sort orders, all undeleted, archived ones too, and

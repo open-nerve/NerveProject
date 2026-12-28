@@ -19,9 +19,7 @@ import (
 // StateGroups give their groups. A cycle or a module that is another
 // project's has none. issue.Provide's PlanningStats, converted (bootstrap).
 type IssueStats interface {
-	// CycleItems reads the cycle's work items, in id order, each with its
-	// undeleted assignees and labels, each once, in id order.
-	CycleItems(ctx context.Context, projectID, cycleID uuid.UUID, viewer *uuid.UUID) ([]domain.WorkItem, error)
+	CycleItemsReader
 	// ModuleItems is CycleItems of a module's work items.
 	ModuleItems(ctx context.Context, projectID, moduleID uuid.UUID, viewer *uuid.UUID) ([]domain.WorkItem, error)
 	// CycleCounts counts, in one read for the page of cycles, each one's
@@ -35,4 +33,12 @@ type IssueStats interface {
 	// undeleted assignees of each one's work items, each once, by cycle
 	// and assignee in id order.
 	CycleAssignees(ctx context.Context, projectID uuid.UUID, cycleIDs []uuid.UUID, viewer *uuid.UUID) ([]domain.CycleAssignee, error)
+}
+
+// CycleItemsReader is the one of IssueStats that a freeze reads, the job's
+// and a transfer's.
+type CycleItemsReader interface {
+	// CycleItems reads the cycle's work items, in id order, each with its
+	// undeleted assignees and labels, each once, in id order.
+	CycleItems(ctx context.Context, projectID, cycleID uuid.UUID, viewer *uuid.UUID) ([]domain.WorkItem, error)
 }

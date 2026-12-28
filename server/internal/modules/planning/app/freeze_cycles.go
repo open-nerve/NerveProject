@@ -41,7 +41,7 @@ type FreezeCyclesDeps struct {
 	Projects ProjectLocker
 	Groups   StateGroupReader
 	Cycles   FreezeStore
-	Stats    IssueStats
+	Items    CycleItemsReader
 	Tx       shared.TxManager
 	Clock    Clock
 }
@@ -111,7 +111,7 @@ func (u *FreezeCycles) freezeProject(ctx context.Context, id uuid.UUID) (int, er
 	at := freezing{project: id, timezone: p.Timezone, groups: groups, now: now, today: today}
 	n := 0
 	for _, c := range cycles {
-		wrote, err := at.freeze(ctx, u.d.Stats, u.d.Cycles, c)
+		wrote, err := at.freeze(ctx, u.d.Items, u.d.Cycles, c)
 		if err != nil {
 			return 0, err
 		}

@@ -100,26 +100,6 @@ func (w *freezeWorld) CycleItems(ctx context.Context, _, cycle uuid.UUID, viewer
 	return w.items[cycle], nil
 }
 
-func (w *freezeWorld) ModuleItems(ctx context.Context, _, _ uuid.UUID, _ *uuid.UUID) ([]domain.WorkItem, error) {
-	w.log(ctx, "ModuleItems")
-	return nil, nil
-}
-
-func (w *freezeWorld) CycleCounts(ctx context.Context, _ uuid.UUID, _ []uuid.UUID, _ *uuid.UUID) ([]domain.StateCount, error) {
-	w.log(ctx, "CycleCounts")
-	return nil, nil
-}
-
-func (w *freezeWorld) ModuleCounts(ctx context.Context, _ uuid.UUID, _ []uuid.UUID, _ *uuid.UUID) ([]domain.StateCount, error) {
-	w.log(ctx, "ModuleCounts")
-	return nil, nil
-}
-
-func (w *freezeWorld) CycleAssignees(ctx context.Context, _ uuid.UUID, _ []uuid.UUID, _ *uuid.UUID) ([]domain.CycleAssignee, error) {
-	w.log(ctx, "CycleAssignees")
-	return nil, nil
-}
-
 // FreezeCycle writes f when the cycle has no freeze, committed or in the open transaction, and then fails if it is
 // failOn's.
 func (w *freezeWorld) FreezeCycle(ctx context.Context, id uuid.UUID, f domain.Frozen) (bool, error) {
@@ -137,7 +117,7 @@ func (w *freezeWorld) FreezeCycle(ctx context.Context, id uuid.UUID, f domain.Fr
 }
 
 func (w *freezeWorld) execute(ctx context.Context) (int, error) {
-	return NewFreezeCycles(FreezeCyclesDeps{Projects: w, Groups: w, Cycles: w, Stats: w, Tx: w, Clock: w}).Execute(ctx)
+	return NewFreezeCycles(FreezeCyclesDeps{Projects: w, Groups: w, Cycles: w, Items: w, Tx: w, Clock: w}).Execute(ctx)
 }
 
 var (
