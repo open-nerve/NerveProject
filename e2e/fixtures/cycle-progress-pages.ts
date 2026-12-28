@@ -10,14 +10,13 @@ import { bearer, login, type AuthTokens } from "./auth";
 
 /** Marks the accounts of tokens onboarded, as registerOnboarded does: the web app opens its pages to them. */
 export async function onboard(api: Api, ...tokens: string[]): Promise<void> {
-  await tokens.reduce(async (previous, token) => {
-    await previous;
+  for (const token of tokens) {
     const { response } = await api.PATCH("/api/v0/me/profile", {
       body: { is_onboarded: true },
       headers: bearer(token),
     });
     expect(response.status, "onboarded").toBe(200);
-  }, Promise.resolve());
+  }
 }
 
 /** Signs the account of email in anew, onboarded, and gives the sign-in's tokens, which a browser takes. */

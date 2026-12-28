@@ -3,15 +3,17 @@
 // bound to with expectBoundToComment (M8 P6 spec §2.6, whole-branch review I5), each [local] and [s3] (F4).
 import { addProjectMembers, inviteAndAccept } from "../../fixtures/api";
 import { assetRows, expectBoundToComment } from "../../fixtures/assert/storage";
+import { storedRows } from "../../fixtures/assert/stored";
 import { bearer } from "../../fixtures/auth";
 import { chooseAttachment as choose, contentFilesPage, textFile as text } from "../../fixtures/content-files-page";
-import { toast } from "../../fixtures/cycle-pages";
 import { modalDialog } from "../../fixtures/dialogs";
 import { pageFileStory } from "../../fixtures/file-story";
 import { expandBelowDescription } from "../../fixtures/issue-detail-page";
-import { bodiesSentTo } from "../../fixtures/settings-pages";
+import { commentOf, descriptionOf, newCommentEditor } from "../../fixtures/locators/issue-detail";
+import { bodiesSentTo } from "../../fixtures/requests";
 import { readFile } from "../../fixtures/storage";
 import { expect } from "../../fixtures/test";
+import { toast } from "../../fixtures/toasts";
 
 pageFileStory(
   "F4, F9 (page): two comments keep private preparations apart, a refused send keeps text and files for an explicit resend, and an unknown answer is checked, never resent",
@@ -34,7 +36,7 @@ pageFileStory(
     const sent = await bodiesSentTo(page, "POST", path);
 
     await page.goto(`${baseURL}/${workspace.slug}/browse/FILE-${issue.sequence_id}`);
-    const editor = page.locator(`[id^="editor-container-add_comment_${issue.id}_"] [contenteditable="true"]`);
+    const editor = newCommentEditor(page, issue.id);
     const submit = page.getByRole("button", { name: "Comment", exact: true });
     const composer = page.getByRole("region", { name: "Files for this comment", exact: true });
     await expect(editor).toBeVisible();
@@ -140,30 +142,25 @@ pageFileStory(
     await allow.click();
     await expect(submit).toBeDisabled();
     expect(sent).toHaveLength(4);
-    const [commentC] = await db.query<{ id: string }>(
-      "SELECT id FROM issue_comments WHERE issue_id=$1 AND comment_html LIKE '%answer is lost%'",
-      [issue.id]
-    );
+    const comments = await storedRows(db, "issue_comments", { issue_id: issue.id }, "id", "comment_html");
+    const commentC = comments.find(({ comment_html }) => comment_html.includes("answer is lost"));
     await expectBoundToComment(db, thirdID, commentC!.id);
 
     // Each created comment shows only its own file, read and downloaded through its own list. The comments' sections
     // are below the description, whose editor mounts late and moves them (M6-M8-13).
-    const description = page.locator(`[id="editor-container-${issue.id}"] .ProseMirror`);
+    const description = descriptionOf(page, issue.id);
     for (const [comment, file] of [
       [commentA, first],
       [commentB, second],
     ] as const) {
-      const row = page.locator(`[id="comment-${comment.id}"]`);
-      // eslint-disable-next-line no-await-in-loop -- Each comment's section is opened and read in turn.
+      const row = commentOf(page, comment.id);
+      // Each comment's section is opened and read in turn.
       await expandBelowDescription(description, row.getByRole("button", { name: "Attachments", exact: true }));
-      // eslint-disable-next-line no-await-in-loop
       await expect(row.getByRole("button", { name: /^Download / })).toHaveCount(1);
-      // eslint-disable-next-line no-await-in-loop
       await files.downloaded(row.getByRole("button", { name: `Download ${file.name}`, exact: true }), file);
     }
     // An existing comment's own section binds a file on completion, with no comment write, and keeps the focus.
-    const section = page
-      .locator(`[id="comment-${commentA.id}"]`)
+    const section = commentOf(page, commentA.id)
       .getByRole("button", { name: "Attachments", exact: true })
       .locator("xpath=..");
     const later = text("added-later.txt", "bytes added to an existing comment");
@@ -174,11 +171,16 @@ pageFileStory(
     await expectBoundToComment(db, laterID, commentA.id);
     expect(files.calls("PATCH", `/api/v0/issue-comments/${commentA.id}`)).toHaveLength(0);
     // Its author deletes it after one explicit confirmation: exactly one DELETE, and only the comment's list is read.
+    const listedAgain = page.waitForResponse(
+      (response) =>
+        response.request().method() === "GET" &&
+        new URL(response.url()).pathname === `/api/v0/issue-comments/${commentA.id}/attachments`
+    );
     await section.getByRole("button", { name: `Delete file ${later.name}`, exact: true }).click();
     await modalDialog(page).getByRole("button", { name: "Delete file", exact: true }).click();
     await expect(section.getByRole("button", { name: `Download ${later.name}`, exact: true })).toHaveCount(0);
     await expect(toast(page, "File deleted.")).toBeVisible();
-    await page.waitForTimeout(1000);
+    await listedAgain;
     expect(files.calls("DELETE", `/api/v0/assets/${laterID}`)).toHaveLength(1);
     expect(await assetRows(db, [laterID])).toMatchObject([{ is_deleted: true }]);
     expect(files.calls("PATCH", `/api/v0/issue-comments/${commentA.id}`)).toHaveLength(0);

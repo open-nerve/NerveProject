@@ -239,12 +239,11 @@ export async function spellIn(field: Locator, spelling: string): Promise<(text: 
   const expectShown = (shown: string) =>
     isTextField ? expect(field).toHaveValue(shown) : expect(field).toHaveText(shown);
   const devtools = await field.page().context().newCDPSession(field.page());
-  await Array.from(spelling, (_letter, at) => spelling.slice(0, at + 1)).reduce(async (previous, letters) => {
-    await previous;
+  for (const letters of Array.from(spelling, (_letter, at) => spelling.slice(0, at + 1))) {
     const caret = { selectionStart: letters.length, selectionEnd: letters.length };
     await devtools.send("Input.imeSetComposition", { text: letters, ...caret });
     await expectShown(`${before}${letters}`);
-  }, Promise.resolve());
+  }
   return async (text) => {
     await devtools.send("Input.insertText", { text });
     await expectShown(`${before}${text}`);

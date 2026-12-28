@@ -1,16 +1,20 @@
 import type { Page } from "@playwright/test";
 
+import { addressIs, expectArrival, moveWithinApp } from "../../fixtures/addresses";
 import { createWorkspace, inviteAndAccept, slugFor } from "../../fixtures/api";
+import { storedRows, storedCount } from "../../fixtures/assert/stored";
 import { deliveryLogsOf } from "../../fixtures/assert/webhook";
 import { accountId, emailFor } from "../../fixtures/auth";
-import { expectQuietConsole, requestsElsewhere, watchPage, type PageWatch } from "../../fixtures/browser";
-import { dismissToasts, failedLoads, tabKey, toast } from "../../fixtures/cycle-pages";
+import { expectQuietConsole, failedLoads, type PageWatch, requestsElsewhere, watchPage } from "../../fixtures/browser";
 import { closedByEscape, modalDialog, shownWithin } from "../../fixtures/dialogs";
 import { tabTo } from "../../fixtures/intake-focus";
-import { answerTo, holdAnswer, moveWithinApp, registerOnboarded, sentTo } from "../../fixtures/settings-pages";
+import { tabKey } from "../../fixtures/keys";
+import { deleteButton } from "../../fixtures/locators/controls";
+import { anotherBrowser, registerOnboarded } from "../../fixtures/people";
+import { answerTo, holdAnswer, sentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
+import { dismissToasts, toast } from "../../fixtures/toasts";
 import { createWebhook } from "../../fixtures/webhook";
-import { anotherBrowser } from "../../fixtures/workspace-pages";
 
 // K12, a workspace's webhook pages (M8 design 2 K12, 3.6, 3.7; M8 P4 spec §2.9), continued from k12-webhook-pages:
 // the test delivery and the delivery log, the owner's alone; the deletion, and a webhook's page keyed by its id; the
@@ -48,7 +52,10 @@ async function actionsOn(page: Page): Promise<number> {
   return counts.reduce((sum, count) => sum + count, 0);
 }
 
-test("K7, K12 (page): the owner's test delivery is said queued and reaches the receiver; its delivery log, reached by the keyboard, lists it, a test delivery answered 200, opened to its five headers and its body as text; another admin reads that the log is the owner's and none of her rows, and his test delivery is said queued, its record the owner's", async ({
+// The owner's test delivery is said queued and reaches the receiver; its delivery log, reached by the keyboard, lists
+// it, a test delivery answered 200, opened to its five headers and its body as text; another admin reads that the log
+// is the owner's and none of her rows, and his test delivery is said queued, its record the owner's.
+test("K7, K12 (page): the owner sends a test delivery and delivers it again from the log", async ({
   api,
   baseURL,
   browser,
@@ -68,8 +75,7 @@ test("K7, K12 (page): the owner's test delivery is said queued and reaches the r
   const hook = await createWebhook(api, alice.access_token, slug, { url: webhookReceiver.url(`/${slug}`) });
   const path = `/api/v0/webhooks/${hook.id}`;
   const detail = `/${slug}/settings/webhooks/${hook.id}`;
-  const logged = () =>
-    db.query<{ count: number }>("SELECT count(*)::int AS count FROM webhook_logs WHERE webhook_id = $1", [hook.id]);
+  const logged = () => storedCount(db, "webhook_logs", { webhook_id: hook.id });
 
   // alice, its owner: the test delivery, said queued, reaches the receiver, and its log holds its request.
   const page = await signedInPage(alice);
@@ -80,7 +86,7 @@ test("K7, K12 (page): the owner's test delivery is said queued and reaches the r
   await expect.soft(toast(page, "A test delivery is queued."), "queued, said").toBeVisible();
   const [received] = await webhookReceiver.received(1);
   expect.soft(received?.headers["x-nerve-event"], "the receiver's request").toBe("webhook.ping");
-  await expect.poll(logged, { message: "nerve logged the request", timeout: 10_000 }).toEqual([{ count: 1 }]);
+  await expect.poll(logged, { message: "nerve logged the request", timeout: 10_000 }).toBe(1);
   expect
     .soft(await deliveryLogsOf(db, hook.id), "its row: alice's, 200")
     .toEqual([{ owner_id: aliceId, response_status: 200 }]);
@@ -89,7 +95,7 @@ test("K7, K12 (page): the owner's test delivery is said queued and reaches the r
   await ping.focus();
   await tabTo(page, tabKey(browserName), page.getByRole("link", { name: "See its delivery log", exact: true }), 2);
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(new RegExp(`${detail}/deliveries$`));
+  await expectArrival(page, new RegExp(`${detail}/deliveries$`));
   const row = page.getByRole("button", { name: /Test delivery/ });
   await expect.soft(row, "the test delivery, answered 200").toContainText(/Attempt 1\s*200/);
   await row.press("Enter");
@@ -114,15 +120,18 @@ test("K7, K12 (page): the owner's test delivery is said queued and reaches the r
   const queuedNotOwner = "A test delivery is queued. Its record is only for the webhook's owner.";
   await expect.soft(toast(his.page, queuedNotOwner), "to bob: queued, its record the owner's").toBeVisible();
   expect.soft((await webhookReceiver.received(2)).length, "the receiver's second test delivery").toBe(2);
-  const [owner] = await db.query("SELECT owner_id = $2 AS hers FROM webhooks WHERE id = $1", [hook.id, hook.owner_id]);
-  expect.soft(owner, "a test delivery takes nothing over").toEqual({ hers: true });
+  const [owner] = await storedRows(db, "webhooks", { id: hook.id }, "owner_id");
+  expect.soft(owner, "a test delivery takes nothing over").toEqual({ owner_id: hook.owner_id });
 
   await expectEnded(page, watch);
   await expectEnded(his.page, hisWatch);
   await his.close();
 });
 
-test("K12 (page): Back from A's page, its deletion's dialog open, to B's shows B's page and no dialog; on A again, the dialog is named, Escape gives the focus back to Delete, and the deletion says so and replaces A's page with the list, Back going to B's; nerve stamps the deletion, and A's address then says it cannot find it", async ({
+// Back from A's page, its deletion's dialog open, to B's shows B's page and no dialog; on A again, the dialog is
+// named, Escape gives the focus back to Delete, and the deletion says so and replaces A's page with the list, Back
+// going to B's; nerve stamps the deletion, and A's address then says it cannot find it.
+test("K12 (page): Back between two webhooks' pages ends the dialog of the page left", async ({
   api,
   browserName,
   db,
@@ -145,14 +154,13 @@ test("K12 (page): Back from A's page, its deletion's dialog open, to B's shows B
   // From the list to B's page, then A's (a link the app does not have); A's deletion opened; Back to B's.
   await page.goto(`/${slug}/settings/webhooks`);
   await page.getByRole("link", { name: b.url, exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`${pathB}$`));
+  await expectArrival(page, new RegExp(`${pathB}$`));
   await expect(del).toBeVisible();
-  await moveWithinApp(page, pathA);
-  await expect(showing(a.url)).toBeVisible();
+  await moveWithinApp(page, pathA, showing(a.url));
   await del.click();
   await expect(dialog).toHaveAccessibleName("Delete this webhook?");
   await page.goBack();
-  await expect(page).toHaveURL(new RegExp(`${pathB}$`));
+  await expectArrival(page, new RegExp(`${pathB}$`));
   await expect.soft(showing(b.url), "Back: B's page").toBeVisible();
   await expect.soft(dialog, "Back: no dialog of A's on B's page").toHaveCount(0);
 
@@ -164,16 +172,14 @@ test("K12 (page): Back from A's page, its deletion's dialog open, to B's shows B
   expect.soft(await closedByEscape(page), "Escape closes it").toBe(true);
   await expect.soft(del, "the focus, back on Delete").toBeFocused();
   await del.press("Enter");
-  const deleted = await answerTo(page, "DELETE", `/api/v0/webhooks/${a.id}`, () =>
-    dialog.getByRole("button", { name: "Delete", exact: true }).click()
-  );
+  const deleted = await answerTo(page, "DELETE", `/api/v0/webhooks/${a.id}`, () => deleteButton(dialog).click());
   expect(deleted.status()).toBe(204);
-  await expect.soft(page, "the list, in A's place").toHaveURL(new RegExp(`/${slug}/settings/webhooks$`));
+  await expect.soft(page, "the list, in A's place").toHaveURL(addressIs(new RegExp(`/${slug}/settings/webhooks$`)));
   await expect.soft(toast(page, "The webhook is deleted."), "said").toBeVisible();
   await expect.soft(page.getByRole("link", { name: a.url, exact: true }), "A, off the list").toHaveCount(0);
   await page.goBack();
-  await expect.soft(page, "Back: B's page, not A's").toHaveURL(new RegExp(`${pathB}$`));
-  const [stamped] = await db.query("SELECT deleted_at IS NOT NULL AS deleted FROM webhooks WHERE id = $1", [a.id]);
+  await expect.soft(page, "Back: B's page, not A's").toHaveURL(addressIs(new RegExp(`${pathB}$`)));
+  const [stamped] = await storedRows(db, "webhooks", { id: a.id }, "deleted");
   expect.soft(stamped, "nerve's record of the deletion").toEqual({ deleted: true });
   // A's address: not found, nothing to do.
   await page.goto(pathA);
@@ -183,7 +189,10 @@ test("K12 (page): Back from A's page, its deletion's dialog open, to B's shows B
   await expectEnded(page, watch, [`404 GET /api/v0/webhooks/${a.id}`], failedLoads(browserName, 404));
 });
 
-test("K12 (page): an admin of two workspaces, at the other's address, finds neither a webhook of the first nor its log, nor anything to do to it; a member of the first is not let into the webhooks' pages, which ask nerve for nothing of them; the first's list, answered after a move to the other's, puts nothing of it in the other's", async ({
+// An admin of two workspaces, at the other's address, finds neither a webhook of the first nor its log, nor anything
+// to do to it; a member of the first is not let into the webhooks' pages, which ask nerve for nothing of them; the
+// first's list, answered after a move to the other's, puts nothing of it in the other's.
+test("K12 (page): an admin at another workspace's address finds no webhook of the first", async ({
   api,
   baseURL,
   browser,
@@ -228,10 +237,10 @@ test("K12 (page): an admin of two workspaces, at the other's address, finds neit
   await page.goto(`/${x}/settings`);
   const listOfX = `/api/v0/workspaces/${x}/webhooks`;
   const release = await holdAnswer(page, "GET", listOfX);
-  await moveWithinApp(page, `/${x}/settings/webhooks`);
-  await expect.poll(() => watch.apiRequests).toContain(`GET ${listOfX}`);
-  await moveWithinApp(page, `/${y}/settings/webhooks`);
-  await expect(page.getByRole("link", { name: ofY.url, exact: true })).toBeVisible();
+  await moveWithinApp(page, `/${x}/settings/webhooks`, () =>
+    expect.poll(() => watch.apiRequests).toContain(`GET ${listOfX}`)
+  );
+  await moveWithinApp(page, `/${y}/settings/webhooks`, page.getByRole("link", { name: ofY.url, exact: true }));
   const answered = page.waitForResponse((response) => new URL(response.url()).pathname === listOfX);
   await release();
   await answered;
@@ -242,7 +251,10 @@ test("K12 (page): an admin of two workspaces, at the other's address, finds neit
   await expectEnded(page, watch);
 });
 
-test("K12 (page): a webhook off for each of nerve's reasons says why on its page, since when it failed and how often, and that what was queued then ends; a secret it cannot use is said with the way to a new one, which turns it on again; turned on by its switch, nerve clears its failures", async ({
+// A webhook off for each of nerve's reasons says why on its page, since when it failed and how often, and that what
+// was queued then ends; a secret it cannot use is said with the way to a new one, which turns it on again; turned on
+// by its switch, nerve clears its failures.
+test("K12 (page): a webhook that nerve turned off says why on its page", async ({
   api,
   db,
   signedInPage,
@@ -257,14 +269,27 @@ test("K12 (page): a webhook off for each of nerve's reasons says why on its page
   const page = await signedInPage(tokens);
   const watch = await watchPage(page);
   // the fingerprint of the instance's key, which sealed the secret
-  const [sealedBy] = await db.query<{ k: Buffer }>("SELECT secret_key_id AS k FROM webhooks WHERE id = $1", [hook.id]);
+  const [sealedBy] = await storedRows(db, "webhooks", { id: hook.id }, "sealed_by");
   const state = () =>
-    db.query(
-      `SELECT is_active, disabled_reason, consecutive_failures, failing_since IS NULL AS no_failure, secret_key_id = $2
-         AS current_key FROM webhooks WHERE id = $1`,
-      [hook.id, sealedBy?.k]
+    storedRows(
+      db,
+      "webhooks",
+      { id: hook.id },
+      "is_active",
+      "disabled_reason",
+      "consecutive_failures",
+      "no_failure",
+      "sealed_by"
     );
-  const on = [{ is_active: true, disabled_reason: null, consecutive_failures: 0, no_failure: true, current_key: true }];
+  const on = [
+    {
+      is_active: true,
+      disabled_reason: null,
+      consecutive_failures: 0,
+      no_failure: true,
+      sealed_by: sealedBy!.sealed_by,
+    },
+  ];
 
   // Each state is set by SQL to check what the page shows of it alone (M8 P4 spec R8): the deliveries that write these
   // columns are K5's, K15's and the delivery chain's tests'. Each keeps the table's CHECKs: failures counted with the

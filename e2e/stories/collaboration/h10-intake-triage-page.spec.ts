@@ -1,11 +1,12 @@
 import type { Page } from "@playwright/test";
 
+import { expectArrival } from "../../fixtures/addresses";
 import { intakeRowOf, triageActivities } from "../../fixtures/assert/intake";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { seenBy, shownDay } from "../../fixtures/cycle-pages";
+import { shownDay } from "../../fixtures/cycle-pages";
+import { browserDay, zonedMoment } from "../../fixtures/days";
 import { submitIntakeIssue } from "../../fixtures/intake";
 import {
-  browserDay,
   expectHeaderOf,
   filterOption,
   identifierOf,
@@ -22,8 +23,8 @@ import {
   triagePath,
 } from "../../fixtures/intake-pages";
 import { createIssue } from "../../fixtures/issues";
-import { zonedMoment } from "../../fixtures/notification-pages";
-import { sentTo } from "../../fixtures/settings-pages";
+import { seenBy } from "../../fixtures/people";
+import { sentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 
 // H10's page version, its other triages (M7 design 2, 3.5; P5a spec 2.6, 2.8, 2.9, 2.12, R11, R13, R14, R15, R17,
@@ -66,7 +67,10 @@ async function expectNoTriage(page: Page, menu: string[]): Promise<void> {
   await page.keyboard.press("Escape");
 }
 
-test("H10 (page): in Los Angeles, alice snoozes the work item selected from the header's menu till tomorrow there, its first moment, the selection moving to the next row; shown again by the snoozed filter, she snoozes it anew till a later day, then ends its snooze, the selection moving each time", async ({
+// In Los Angeles, alice snoozes the work item selected from the header's menu till tomorrow there, its first moment,
+// the selection moving to the next row; shown again by the snoozed filter, she snoozes it anew till a later day, then
+// ends its snooze, the selection moving each time.
+test("H10 (page): alice snoozes the work item selected till a day of Los Angeles", async ({
   api,
   db,
   signedInPage,
@@ -78,7 +82,7 @@ test("H10 (page): in Los Angeles, alice snoozes the work item selected from the 
   const watch = await watchPage(page);
   await page.goto(intakePath(slug, web.id));
   await expect.poll(() => shownRows(page)).toEqual([crash, slow, dark].map(rowName));
-  await expect(page).toHaveURL(selecting(crash));
+  await expectArrival(page, selecting(crash));
 
   // Snoozed till tomorrow, the modal's day at first: its first moment in Los Angeles; Slow search focused, as the
   // triage ends, and selected.
@@ -95,7 +99,7 @@ test("H10 (page): in Los Angeles, alice snoozes the work item selected from the 
     200,
   ]);
   await expect(intakeRow(page, slow)).toBeFocused();
-  await expect(page).toHaveURL(selecting(slow));
+  await expectArrival(page, selecting(slow));
   await expect(snoozing).toHaveCount(0);
   await expect.poll(() => shownRows(page)).toEqual([slow, dark].map(rowName));
 
@@ -124,7 +128,7 @@ test("H10 (page): in Los Angeles, alice snoozes the work item selected from the 
     200,
   ]);
   await expect(intakeRow(page, slow)).toBeFocused();
-  await expect(page).toHaveURL(selecting(slow));
+  await expectArrival(page, selecting(slow));
   await expect(snoozing).toHaveCount(0);
   expect(await intakeRowOf(db, crash.id)).toEqual({
     ...live,
@@ -139,7 +143,7 @@ test("H10 (page): in Los Angeles, alice snoozes the work item selected from the 
   const ended = await sentTo(page, "POST", triagePath(crash), () => fromMenu(page, "Un snooze"));
   expect([ended.body, ended.answer.status()]).toEqual([{ status: "pending" }, 200]);
   await expect(intakeRow(page, slow)).toBeFocused();
-  await expect(page).toHaveURL(selecting(slow));
+  await expectArrival(page, selecting(slow));
   expect(await intakeRowOf(db, crash.id)).toEqual({ ...live, status: "pending", written_by: alice.id });
   expect(await triageActivities(db, crash.id)).toEqual([
     { verb: "snoozed", old_value: "pending", new_value: "snoozed", actor: alice.id },
@@ -151,7 +155,11 @@ test("H10 (page): in Los Angeles, alice snoozes the work item selected from the 
   await expectQuietConsole(page, watch);
 });
 
-test("H10 (page): alice marks the work item selected a duplicate of Fix the login through the picker, which lists neither it nor the intake's others, the selection and the focus staying on it, now a duplicate of WEB-1; she declines another, the selection moving on; bob, a member, is offered on his own work item its deletion alone, on another nothing, and gus, a guest, nothing on his own", async ({
+// Alice marks the work item selected a duplicate of Fix the login through the picker, which lists neither it nor the
+// intake's others, the selection and the focus staying on it, now a duplicate of WEB-1; she declines another, the
+// selection moving on; bob, a member, is offered on his own work item its deletion alone, on another nothing, and gus,
+// a guest, nothing on his own.
+test("H10 (page): alice marks the work item selected a duplicate through the picker", async ({
   api,
   baseURL,
   browser,
@@ -167,7 +175,7 @@ test("H10 (page): alice marks the work item selected a duplicate of Fix the logi
   const watch = await watchPage(page);
   await page.goto(intakePath(slug, web.id));
   await expect.poll(() => shownRows(page)).toEqual([again, spam, dark, idea].map(rowName));
-  await expect(page).toHaveURL(selecting(again));
+  await expectArrival(page, selecting(again));
 
   // The picker lists Fix the login alone; chosen: a duplicate of it, still selected, its detail focused, the header
   // saying so and naming it.
@@ -182,7 +190,7 @@ test("H10 (page): alice marks the work item selected a duplicate of Fix the logi
   await expect(
     intakeDetail(page).getByRole("link", { name: `${identifierOf(fix)} · Fix the login`, exact: true })
   ).toBeVisible();
-  await expect(page).toHaveURL(selecting(again));
+  await expectArrival(page, selecting(again));
   await expect(intakeDetail(page)).toBeFocused();
   await expect(picker).toHaveCount(0);
   await expect.poll(() => shownRows(page)).toEqual([spam, dark, idea].map(rowName));
@@ -197,7 +205,7 @@ test("H10 (page): alice marks the work item selected a duplicate of Fix the logi
   );
   expect([declined.body, declined.answer.status()]).toEqual([{ status: "declined" }, 200]);
   await expect(intakeRow(page, dark)).toBeFocused();
-  await expect(page).toHaveURL(selecting(dark));
+  await expectArrival(page, selecting(dark));
   await expect.poll(() => shownRows(page)).toEqual([dark, idea].map(rowName));
   expect(await Promise.all([again, spam].map((issue) => intakeRowOf(db, issue.id)))).toEqual([
     { ...live, status: "duplicate", duplicate_to_id: fix.id, written_by: alice.id },
@@ -213,7 +221,7 @@ test("H10 (page): alice marks the work item selected a duplicate of Fix the logi
   // bob, a member: on Dark mode, his, its deletion alone beside its copy and opening; on Gus's idea, nothing.
   await seenBy(browser, baseURL ?? "", api, bob.email, intakePath(slug, web.id), async (other) => {
     await expect.poll(() => shownRows(other)).toEqual([dark, idea].map(rowName));
-    await expect(other).toHaveURL(selecting(dark));
+    await expectArrival(other, selecting(dark));
     await expectHeaderOf(other, dark);
     await expectNoTriage(other, ["Delete"]);
     await intakeRow(other, idea).click();

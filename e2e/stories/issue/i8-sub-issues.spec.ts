@@ -1,4 +1,4 @@
-import { c12Evidence } from "../../fixtures/c12-evidence";
+import { expectArrival } from "../../fixtures/addresses";
 import {
   addProjectMembers,
   amidAnotherWorkspace,
@@ -19,7 +19,7 @@ import {
   madeBy,
   parentRow,
 } from "../../fixtures/assert/issue";
-import { newAccount } from "../../fixtures/auth";
+import { storedRows } from "../../fixtures/assert/stored";
 import {
   createIssue,
   issueArchived,
@@ -28,6 +28,12 @@ import {
   subIssuesAdded,
   updateIssue,
 } from "../../fixtures/issues";
+import { saveButton } from "../../fixtures/locators/controls";
+import { descriptionEditor, issueTitle } from "../../fixtures/locators/issue-detail";
+import { dialogDescription, newIssueDialog, titleField } from "../../fixtures/locators/issue-dialog";
+import { issueRow } from "../../fixtures/locators/issue-list";
+import { newAccount } from "../../fixtures/people";
+import { answerTo, sentHeld } from "../../fixtures/requests";
 import { stateIds } from "../../fixtures/states";
 import { expect, test } from "../../fixtures/test";
 import {
@@ -36,8 +42,7 @@ import {
   openIssueList,
   saveListPreferences,
 } from "../../fixtures/issue-list-page";
-import { openIssueDetail } from "../../fixtures/issue-detail-page";
-import { answerTo, sentHeld } from "../../fixtures/settings-pages";
+import { expandBelowDescription, openIssueDetail } from "../../fixtures/issue-detail-page";
 
 for (const layout of ["list", "spreadsheet"] as const) {
   test(`I8 (page): ${layout} child count opens the exact native parent detail by click and keyboard without a fragment`, async ({
@@ -67,8 +72,7 @@ for (const layout of ["list", "spreadsheet"] as const) {
       exact: true,
     });
     const address = `/${seed.slug}/browse/WEB-${parent.sequence_id}`;
-    await (["click", "keyboard"] as const).reduce(async (previous, method) => {
-      await previous;
+    for (const method of ["click", "keyboard"] as const) {
       await expect(count).toBeVisible();
       await expect(count).toHaveAttribute("href", address);
       if (method === "click") await count.click();
@@ -77,14 +81,14 @@ for (const layout of ["list", "spreadsheet"] as const) {
         await expect(count).toBeFocused();
         await page.keyboard.press("Enter");
       }
-      await expect(page).toHaveURL(address);
-      await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toHaveValue(parent.name);
-      await expect(page.locator(`[data-issue-id="${first.id}"]`)).toContainText(first.name);
-      await expect(page.locator(`[data-issue-id="${second.id}"]`)).toContainText(second.name);
+      await expectArrival(page, address);
+      await expect(issueTitle(page)).toHaveValue(parent.name);
+      await expect(issueRow(page, first.id)).toContainText(first.name);
+      await expect(issueRow(page, second.id)).toContainText(second.name);
       await expect(page.getByRole("dialog")).toHaveCount(0);
       await page.goBack();
-      await expect(page).toHaveURL(seed.path);
-    }, Promise.resolve());
+      await expectArrival(page, seed.path);
+    }
     await expectListPageQuiet(page, watch);
   });
 }
@@ -130,17 +134,20 @@ test("I8 (page): native searches add two existing children and create one; progr
   try {
     expect(held.body).toEqual({ sub_issue_ids: [first.id, done.id] });
     await expect
-      .poll(() => db.query("SELECT id FROM issues WHERE parent_id=$1 ORDER BY id", [top.id]))
+      .poll(() => storedRows(db, "issues", { parent_id: top.id }, "id"))
       .toEqual([first, done].toSorted(byId).map(({ id }) => ({ id })));
     await expect(existing).toHaveCount(1);
-    await c12Evidence(page, "B12", "sub-items-add-pending");
-    await expect(page.locator(`[data-issue-id="${first.id}"]`)).toHaveCount(0);
+    await expect(issueRow(page, first.id)).toHaveCount(0);
   } finally {
     expect((await held.release()).status()).toBe(200);
   }
   await expect(existing).toHaveCount(0);
-  await expect(page.locator(`[data-issue-id="${first.id}"]`)).toBeVisible();
-  await expect(page.locator(`[data-issue-id="${done.id}"]`)).toBeVisible();
+  await expect(issueRow(page, first.id)).toBeVisible();
+  await expect(issueRow(page, done.id)).toBeVisible();
+  // Their section, which counts them, opened for them; a row that has some of its own has a button of the same words.
+  const section = page.getByRole("button", { name: /^Sub-work items .*Done$/ });
+  await expect(section).toHaveAttribute("aria-expanded", "true");
+  await expandBelowDescription(descriptionEditor(page, top.id), section);
   await expect(page.getByText("1/2 Done", { exact: true })).toBeVisible();
   const topRef = itemRef("WEB", top);
   await expectIssueUpdated(db, first.id, {
@@ -153,26 +160,27 @@ test("I8 (page): native searches add two existing children and create one; progr
 
   await add.click();
   await page.getByRole("menuitem", { name: "Create new", exact: true }).click();
-  const form = page.getByRole("dialog", { name: "Create new work item", exact: true });
-  await form.getByRole("textbox", { name: "Title", exact: true }).fill("Draft notice");
+  const form = newIssueDialog(page);
+  await titleField(form).fill("Draft notice");
   // The description's editor mounts late and moves Save down, and a save before it is refused: wait (M8 P4 spec 2.10).
-  await expect(
-    form.locator('[id="editor-container-issue-modal-editor"] .tiptap[contenteditable="true"]')
-  ).toBeVisible();
+  await expect(dialogDescription(form)).toBeVisible();
   const created = await answerTo(page, "POST", `/api/v0/projects/${seed.project.id}/issues`, () =>
-    form.getByRole("button", { name: "Save", exact: true }).click()
+    saveButton(form).click()
   );
   expect(created.status()).toBe(201);
   const createdRow = (
-    await db.query<{ id: string; sequence_id: string; sort_order: number }>(
-      "SELECT id, sequence_id, sort_order FROM issues WHERE project_id=$1 AND name=$2",
-      [seed.project.id, "Draft notice"]
+    await storedRows(
+      db,
+      "issues",
+      { project_id: seed.project.id, name: "Draft notice" },
+      "id",
+      "sequence_id",
+      "sort_order"
     )
   )[0]!;
   await expect(form).toHaveCount(0);
-  await expect(page.locator(`[data-issue-id="${createdRow.id}"]`)).toBeVisible();
+  await expect(issueRow(page, createdRow.id)).toBeVisible();
   await expect(page.getByText("1/3 Done", { exact: true })).toBeVisible();
-  await c12Evidence(page, "B12", "three-confirmed-sub-items");
   await expectIssueCreated(db, createdRow.id, {
     ...madeBy(seed.member.email, "Draft notice"),
     sequence_id: Number(createdRow.sequence_id),
@@ -183,7 +191,7 @@ test("I8 (page): native searches add two existing children and create one; progr
   });
 
   // Follow the child's own native address; the picker must exclude it and every level below it.
-  const childHref = await page.locator(`[data-issue-id="${first.id}"]`).getAttribute("href");
+  const childHref = await issueRow(page, first.id).getAttribute("href");
   expect(childHref).toBe(`/${seed.slug}/browse/WEB-${first.sequence_id}`);
   await page.goto(childHref!);
   const changeParent = page.getByRole("button", { name: "Add parent work item", exact: true });
@@ -195,7 +203,6 @@ test("I8 (page): native searches add two existing children and create one; progr
   });
   const picker = page.getByRole("dialog", { name: "Add parent work item", exact: true });
   await expect(picker.getByRole("option").filter({ hasText: alternate.name })).toBeVisible();
-  await c12Evidence(page, "B12", "parent-search-excludes-descendants");
   await Promise.all(
     [first.name, top.name, "Nested child", "Nested grandchild"].map((excluded) =>
       expect(picker.getByRole("option").filter({ hasText: excluded })).toHaveCount(0)
@@ -207,7 +214,7 @@ test("I8 (page): native searches add two existing children and create one; progr
   try {
     expect(moved.body).toEqual({ parent_id: alternate.id });
     await expect
-      .poll(() => db.query("SELECT parent_id FROM issues WHERE id=$1", [first.id]))
+      .poll(() => storedRows(db, "issues", { id: first.id }, "parent_id"))
       .toEqual([{ parent_id: alternate.id }]);
     await expect(picker).toHaveCount(1);
     await page.keyboard.press("Escape");
@@ -255,10 +262,13 @@ test("I8 (page): native searches add two existing children and create one; progr
 // item's activity, the count of the work items directly under one, a work item above refused under one below it, an
 // archived work item taking none). The page version is P14's.
 
-test("I8 (API): a member puts two work items under one, named out of their ids' order: they answer in id order, each moved with a row of its activity, hers; put under it again, nothing is written; one she creates under it has no row of its parent; another member moves one under another work item by changing it, and puts one under that other, each row's old value the work item it was under; she takes one from under any; each work item counts those directly under it; a work item is refused under one below it, either way (422), and an archived one takes none (409) nor becomes a parent (422), writing nothing", async ({
-  api,
-  db,
-}, testInfo) => {
+// A member puts two work items under one, named out of their ids' order: they answer in id order, each moved with a
+// row of its activity, hers; put under it again, nothing is written; one she creates under it has no row of its
+// parent; another member moves one under another work item by changing it, and puts one under that other, each row's
+// old value the work item it was under; she takes one from under any; each work item counts those directly under it; a
+// work item is refused under one below it, either way (422), and an archived one takes none (409) nor becomes a parent
+// (422), writing nothing.
+test("I8 (API): a member puts work items under one, orders them and takes them out", async ({ api, db }, testInfo) => {
   const admin = await newAccount(api, testInfo, "admin");
   const slug = slugFor(testInfo);
   await createWorkspace(api, admin.token, { name: "Acme", slug });
@@ -288,91 +298,141 @@ test("I8 (API): a member puts two work items under one, named out of their ids' 
   const counted = async (issueId: string, count: number) =>
     expect(await issueRead(api, ann.token, issueId)).toMatchObject({ status: 200, issue: { sub_issues_count: count } });
 
-  // ann puts Tag the build and Write the notes under Plan the release, named out of their ids' order: they answer in
-  // id order, under it; each has one row more, hers, from under none to under Plan the release.
-  expect(await subIssuesAdded(api, ann.token, plan.id, [tag.id, notes.id].toSorted().toReversed())).toMatchObject({
-    status: 200,
-    issues: [notes, tag].toSorted(byId).map(({ id }) => ({ id, parent_id: plan.id })),
+  const notesUnder =
+    await test.step("ann puts Tag the build and Write the notes under Plan the release, named out of their ids' order", async () => {
+      // They answer in id order, under it; each has one row more, hers, from under none to under Plan the release.
+      expect(await subIssuesAdded(api, ann.token, plan.id, [tag.id, notes.id].toSorted().toReversed())).toMatchObject({
+        status: 200,
+        issues: [notes, tag].toSorted(byId).map(({ id }) => ({ id, parent_id: plan.id })),
+      });
+      const notesUnder = {
+        ...madeBy(ann.email, "Write the notes"),
+        parent: "Plan the release",
+        by: ann.email,
+        activity: [...createdFor(), parentRow(null, planRef)],
+        wrote: 1,
+      };
+      await expectIssueUpdated(db, notes.id, notesUnder);
+      await expectIssueUpdated(db, tag.id, { ...notesUnder, name: "Tag the build" });
+      await counted(plan.id, 2);
+      return notesUnder;
+    });
+  await test.step("Put under it again, Write the notes does not move: none answered, nothing written", async () => {
+    expect(await subIssuesAdded(api, ann.token, plan.id, [notes.id])).toEqual({ status: 200, issues: [] });
+    await expectIssueUpdated(db, notes.id, notesUnder);
   });
-  const notesUnder = {
-    ...madeBy(ann.email, "Write the notes"),
-    parent: "Plan the release",
-    by: ann.email,
-    activity: [...createdFor(), parentRow(null, planRef)],
-    wrote: 1,
-  };
-  await expectIssueUpdated(db, notes.id, notesUnder);
-  await expectIssueUpdated(db, tag.id, { ...notesUnder, name: "Tag the build" });
-  await counted(plan.id, 2);
-  // Put under it again, Write the notes does not move: none answered, nothing written.
-  expect(await subIssuesAdded(api, ann.token, plan.id, [notes.id])).toEqual({ status: 200, issues: [] });
-  await expectIssueUpdated(db, notes.id, notesUnder);
 
-  // ann creates Draft the notice under Plan the release: under it, its activity only its creation's row.
-  const draft = await createIssue(api, ann.token, web.id, { name: "Draft the notice", parent_id: plan.id });
-  await expectIssueCreated(db, draft.id, {
-    ...madeBy(ann.email, "Draft the notice"),
-    sequence_id: 5,
-    sort_order: draft.sort_order,
-    parent: "Plan the release",
-    by: ann.email,
-    activity: createdFor(),
-  });
-  await counted(plan.id, 3);
+  const draft =
+    await test.step("ann creates Draft the notice under Plan the release: under it, its activity only its creation's row", async () => {
+      const draft = await createIssue(api, ann.token, web.id, { name: "Draft the notice", parent_id: plan.id });
+      await expectIssueCreated(db, draft.id, {
+        ...madeBy(ann.email, "Draft the notice"),
+        sequence_id: 5,
+        sort_order: draft.sort_order,
+        parent: "Plan the release",
+        by: ann.email,
+        activity: createdFor(),
+      });
+      await counted(plan.id, 3);
+      return draft;
+    });
 
-  // bob moves Write the notes under Ship it by changing it, and puts Tag the build under Ship it: each a row of his,
-  // from under Plan the release to under Ship it. Tag the build's is the row of a work item put under another, which
-  // Plane wrote with the work item moved as the one it was under.
-  expect(await updateIssue(api, bob.token, notes.id, { parent_id: ship.id })).toMatchObject({ parent_id: ship.id });
-  const notesMoved = {
-    ...notesUnder,
-    parent: "Ship it",
-    by: bob.email,
-    activity: [...notesUnder.activity, parentRow(planRef, shipRef)],
-  };
-  await expectIssueUpdated(db, notes.id, notesMoved);
-  expect(await subIssuesAdded(api, bob.token, ship.id, [tag.id])).toMatchObject({
-    status: 200,
-    issues: [{ id: tag.id, parent_id: ship.id }],
-  });
-  await expectIssueUpdated(db, tag.id, { ...notesMoved, name: "Tag the build" });
-  // ann takes Draft the notice from under any: its row's new value is "".
-  await updateIssue(api, ann.token, draft.id, { parent_id: null });
-  const draftAlone = {
-    ...madeBy(ann.email, "Draft the notice"),
-    parent: null,
-    by: ann.email,
-    activity: [...createdFor(), parentRow(planRef, null)],
-    wrote: 1,
-  };
-  await expectIssueUpdated(db, draft.id, draftAlone);
-  await counted(plan.id, 0);
+  const draftAlone =
+    await test.step("bob moves Write the notes under Ship it by changing it, and puts Tag the build under Ship it", async () => {
+      // Each a row of his, from under Plan the release to under Ship it. Tag the build's is the row of a work item
+      // put under another, which Plane wrote with the work item moved as the one it was under.
+      expect(await updateIssue(api, bob.token, notes.id, { parent_id: ship.id })).toMatchObject({ parent_id: ship.id });
+      const notesMoved = {
+        ...notesUnder,
+        parent: "Ship it",
+        by: bob.email,
+        activity: [...notesUnder.activity, parentRow(planRef, shipRef)],
+      };
+      await expectIssueUpdated(db, notes.id, notesMoved);
+      expect(await subIssuesAdded(api, bob.token, ship.id, [tag.id])).toMatchObject({
+        status: 200,
+        issues: [{ id: tag.id, parent_id: ship.id }],
+      });
+      await expectIssueUpdated(db, tag.id, { ...notesMoved, name: "Tag the build" });
+      // ann takes Draft the notice from under any: its row's new value is "".
+      await updateIssue(api, ann.token, draft.id, { parent_id: null });
+      const draftAlone = {
+        ...madeBy(ann.email, "Draft the notice"),
+        parent: null,
+        by: ann.email,
+        activity: [...createdFor(), parentRow(planRef, null)],
+        wrote: 1,
+      };
+      await expectIssueUpdated(db, draft.id, draftAlone);
+      await counted(plan.id, 0);
+      return draftAlone;
+    });
 
-  // Check the mirrors, ann's, under Write the notes: Ship it counts the two directly under it, not the one under one of
-  // them. It is above Check the mirrors: neither put under it nor made its parent by changing it (422), unchanged.
-  const mirrors = await createIssue(api, ann.token, web.id, { name: "Check the mirrors", parent_id: notes.id });
-  await counted(ship.id, 2);
-  expect(await subIssuesAdded(api, ann.token, mirrors.id, [ship.id])).toEqual({
-    status: 422,
-    code: "validation_failed",
-    errors: [{ field: "sub_issue_ids[0]", code: "not_allowed" }],
+  await test.step("Check the mirrors, ann's, under Write the notes", async () => {
+    // Ship it counts the two directly under it, not the one under one of them. It is above Check the mirrors:
+    // neither put under it nor made its parent by changing it (422), unchanged.
+    const mirrors = await createIssue(api, ann.token, web.id, { name: "Check the mirrors", parent_id: notes.id });
+    await counted(ship.id, 2);
+    expect(await subIssuesAdded(api, ann.token, mirrors.id, [ship.id])).toEqual({
+      status: 422,
+      code: "validation_failed",
+      errors: [{ field: "sub_issue_ids[0]", code: "not_allowed" }],
+    });
+    expect(await issueUpdated(api, ann.token, ship.id, { parent_id: mirrors.id })).toEqual({
+      status: 422,
+      code: "validation_failed",
+      errors: [{ field: "parent_id", code: "not_allowed" }],
+    });
+    await expectIssueArchival(db, ship.id, { archived: false, by: ann.email, activity: createdFor() });
   });
-  expect(await issueUpdated(api, ann.token, ship.id, { parent_id: mirrors.id })).toEqual({
-    status: 422,
-    code: "validation_failed",
-    errors: [{ field: "parent_id", code: "not_allowed" }],
-  });
-  await expectIssueArchival(db, ship.id, { archived: false, by: ann.email, activity: createdFor() });
 
-  // ann archives Ship it: it takes Draft the notice under it no more (409 issue.archived), nor does changing Draft the
-  // notice make it its parent (422); neither writes anything.
-  expect((await issueArchived(api, ann.token, ship.id)).status).toBe(200);
-  expect(await subIssuesAdded(api, ann.token, ship.id, [draft.id])).toEqual({ status: 409, code: "issue.archived" });
-  expect(await issueUpdated(api, ann.token, draft.id, { parent_id: ship.id })).toEqual({
-    status: 422,
-    code: "validation_failed",
-    errors: [{ field: "parent_id", code: "not_allowed" }],
+  await test.step("ann archives Ship it", async () => {
+    // It takes Draft the notice under it no more (409 issue.archived), nor does changing Draft the notice make it
+    // its parent (422); neither writes anything.
+    expect((await issueArchived(api, ann.token, ship.id)).status).toBe(200);
+    expect(await subIssuesAdded(api, ann.token, ship.id, [draft.id])).toEqual({ status: 409, code: "issue.archived" });
+    expect(await issueUpdated(api, ann.token, draft.id, { parent_id: ship.id })).toEqual({
+      status: 422,
+      code: "validation_failed",
+      errors: [{ field: "parent_id", code: "not_allowed" }],
+    });
+    await expectIssueArchival(db, ship.id, { archived: true, by: ann.email, activity: [...createdFor(), archivedRow] });
+    await expectIssueUpdated(db, draft.id, draftAlone);
   });
-  await expectIssueArchival(db, ship.id, { archived: true, by: ann.email, activity: [...createdFor(), archivedRow] });
-  await expectIssueUpdated(db, draft.id, draftAlone);
+});
+
+test("C12 (review): a cold sibling menu stays open while the siblings are read and an archived detail offers no parent removal", async ({
+  api,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const parent = await createIssue(api, seed.member.token, seed.project.id, { name: "Parent facts" });
+  const child = await createIssue(api, seed.member.token, seed.project.id, {
+    name: "Archived child",
+    parent_id: parent.id,
+    state_id: seed.states.Done,
+  });
+  const sibling = await createIssue(api, seed.member.token, seed.project.id, {
+    name: "Sibling target",
+    parent_id: parent.id,
+  });
+  expect((await issueArchived(api, seed.member.token, child.id)).status).toBe(200);
+  const watch = await openIssueDetail(page, seed, child, child.name);
+  const trigger = page.getByRole("button", { name: "Sibling work items", exact: true });
+  const held = await sentHeld(page, "GET", `/api/v0/issues/${parent.id}/sub-issues`, () => trigger.click());
+  await expect(trigger).toBeVisible();
+  await expect(page.getByRole("menu")).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Remove parent work item", exact: true })).toHaveCount(0);
+  expect((await held.release()).status()).toBe(200);
+  const target = page.getByRole("menuitem", { name: `WEB-${sibling.sequence_id}`, exact: true });
+  await expect(target).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Remove parent work item", exact: true })).toHaveCount(0);
+  const opened = page.waitForEvent("popup");
+  await target.click();
+  const siblingPage = await opened;
+  await expectArrival(siblingPage, `/${seed.slug}/browse/WEB-${sibling.sequence_id}`);
+  await expect(issueTitle(siblingPage)).toHaveValue(sibling.name);
+  await siblingPage.close();
+  expect(await issueRead(api, seed.member.token, child.id)).toMatchObject({ issue: { parent_id: parent.id } });
+  await expectListPageQuiet(page, watch);
 });

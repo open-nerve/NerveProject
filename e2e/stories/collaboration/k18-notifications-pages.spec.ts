@@ -9,9 +9,11 @@ import {
   projectMembershipOf,
   projectMemberWrites,
 } from "../../fixtures/api";
+import { stateNameOf } from "../../fixtures/assert/issue";
+import { statesHeld } from "../../fixtures/assert/project";
+import { storedRows } from "../../fixtures/assert/stored";
 import { bearer } from "../../fixtures/auth";
 import { expectQuietConsole, requestsElsewhere, watchPage, type PageWatch } from "../../fixtures/browser";
-import { recordApi, seenBy, toast } from "../../fixtures/cycle-pages";
 import type { Database } from "../../fixtures/db";
 import {
   browsePath,
@@ -25,6 +27,7 @@ import {
 import { submitIntakeIssue } from "../../fixtures/intake";
 import { intakeEntry, intakeWorld } from "../../fixtures/intake-pages";
 import { createIssue } from "../../fixtures/issues";
+import { displayButton } from "../../fixtures/locators/list-controls";
 import { cardSaying, notificationWorld, notificationsPath } from "../../fixtures/notification-pages";
 import {
   allNotificationsMarked,
@@ -34,9 +37,11 @@ import {
   notificationsSent,
   type Notification,
 } from "../../fixtures/notifications";
+import { seenBy } from "../../fixtures/people";
 import { recordVisit } from "../../fixtures/recent-visits";
+import { readsSettled, recordApi } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
-import { settled } from "../../fixtures/workspace-view-pages";
+import { toast } from "../../fixtures/toasts";
 
 // K18, correctness and safety (M8 design 2 K18, §15 D; M8 P5 spec §2.14 item 2): notifications and states. The
 // archived view lists every archived notification, snoozed or not (§2.7, D2): snoozed applies to the ones not archived,
@@ -58,24 +63,13 @@ const tomorrow = () => new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
 
 /** Whether the notification of id is read, as its row holds it. */
 async function readNow(db: Database, id: string): Promise<boolean | undefined> {
-  const [row] = await db.query<{ read: boolean }>(
-    "SELECT read_at IS NOT NULL AS read FROM notifications WHERE id = $1",
-    [id]
-  );
+  const [row] = await storedRows(db, "notifications", { id }, "read");
   return row?.read;
 }
 
-/** The states of the project of projectId as nerve holds them, its triage state aside, in their order: id and name. */
-const statesHeld = (db: Database, projectId: string) =>
-  db.query<{ id: string; name: string }>(
-    `SELECT id::text, name FROM states WHERE project_id = $1 AND "group" <> 'triage' AND deleted_at IS NULL
-      ORDER BY sequence, id`,
-    [projectId]
-  );
-
 /** Opens the view menu of page's head and toggles its item, then closes it by Escape (H6's). */
 async function toggleView(page: Page, item: "Show archived" | "Show snoozed"): Promise<void> {
-  await page.getByRole("button", { name: "Display", exact: true }).click();
+  await displayButton(page).click();
   await page.getByRole("button", { name: item, exact: true }).click();
   await page.keyboard.press("Escape");
 }
@@ -92,7 +86,10 @@ async function expectEnded(page: Page, watch: PageWatch, failures: string[] = []
   await expectQuietConsole(page, watch, { errors });
 }
 
-test("K18 (API): bob's notification archived and snoozed is listed with archived=true, and with neither snoozed=false nor snoozed=true of the ones not archived; archived=true with snoozed=true is refused, 422 not_allowed on snoozed; Mark all read with archived=true marks it; Old, archived, lists its states to bob, its member, as nerve holds them", async ({
+// Bob's notification archived and snoozed is listed with archived=true, and with neither snoozed=false nor
+// snoozed=true of the ones not archived; archived=true with snoozed=true is refused, 422 not_allowed on snoozed; Mark
+// all read with archived=true marks it; Old, archived, lists its states to bob, its member, as nerve holds them.
+test("K18 (API): a notification both archived and snoozed is listed as archived, not as snoozed", async ({
   api,
   db,
 }, testInfo) => {
@@ -186,7 +183,10 @@ test("K18 (page): alice's sidebar says Web's intake has one pending; bob submits
   await expectEnded(page, watch);
 });
 
-test("K18 (page): Note, assigned to bob in Old, which alice then archives: bob's notification's peek says State: Backlog, read-only; his home's Recents draw Note's state, reading his archived projects once and Old's states once; walt, once Old's member, who visited Note, finds it no more on his home and reads none of Old's states", async ({
+// Note, assigned to bob in Old, which alice then archives: bob's notification's peek says State: Backlog, read-only;
+// his home's Recents draw Note's state, reading his archived projects once and Old's states once; walt, once Old's
+// member, who visited Note, finds it no more on his home and reads none of Old's states.
+test("K18 (page): the peek of a notification of an archived project's work item is read-only", async ({
   api,
   baseURL,
   browser,
@@ -208,10 +208,7 @@ test("K18 (page): Note, assigned to bob in Old, which alice then archives: bob's
   const walts = await projectMembershipOf(api, alice.token, old.id, walt.id);
   expect(await projectMemberWrites(api, old.id).remove(alice.token, walts)).toEqual({ status: 204 });
   await archiveProject(api, alice.token, old.id);
-  const [state] = await db.query<{ name: string }>(
-    "SELECT s.name FROM issues i JOIN states s ON s.id = i.state_id WHERE i.id = $1",
-    [note.id]
-  );
+  const [state] = await stateNameOf(db, note.id);
   const shown = `State: ${state?.name}`;
   const noteLink = browsePath(slug, old, note);
   const archivedRead = `GET /api/v0/workspaces/${slug}/projects?archived=true`;
@@ -224,7 +221,7 @@ test("K18 (page): Note, assigned to bob in Old, which alice then archives: bob's
   await page.goto(`/${slug}`);
   await expect.poll(() => recentLinks(page)).toContain(noteLink);
   await expect.soft.poll(() => rowImages(page, noteLink), { message: "Note's row: its state" }).toContain(shown);
-  await settled(page, recorded);
+  await readsSettled(recorded);
   const home = recorded().requests;
   expect
     .soft(

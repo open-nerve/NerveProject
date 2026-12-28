@@ -1,13 +1,15 @@
 import { inviteAndAccept } from "../../fixtures/api";
+import { storedRows } from "../../fixtures/assert/stored";
 import { emailFor, bearer } from "../../fixtures/auth";
 import { watchPage } from "../../fixtures/browser";
 import { modalDialog } from "../../fixtures/dialogs";
 import { pageFileStory } from "../../fixtures/file-story";
+import { workspaceMenuButton } from "../../fixtures/locators/workspace-menu";
+import { anotherBrowser, registerOnboarded } from "../../fixtures/people";
 import { expectDecoded, profileImagePage } from "../../fixtures/profile-images-page";
-import { answerTo, registerOnboarded } from "../../fixtures/settings-pages";
+import { answerTo } from "../../fixtures/requests";
 import { filePixel, storedFile } from "../../fixtures/storage";
 import { expect } from "../../fixtures/test";
-import { anotherBrowser } from "../../fixtures/workspace-pages";
 
 pageFileStory(
   "F6 (page): admin binds a workspace icon without losing draft fields; members and guests only display it",
@@ -50,7 +52,7 @@ pageFileStory(
     expect(image.bodies("PATCH", endpoint)).toEqual([{ logo_asset_id: id }]);
     await image.persisted(id);
     await expect(page.locator('input[name="name"]')).toHaveValue("Unsaved workspace");
-    expect(await db.query("SELECT logo_asset_id, name FROM workspaces WHERE id=$1", [workspace.id])).toEqual([
+    expect(await storedRows(db, "workspaces", { id: workspace.id }, "logo_asset_id", "name")).toEqual([
       { logo_asset_id: id, name: workspace.name },
     ]);
     const browser = page.context().browser();
@@ -63,14 +65,14 @@ pageFileStory(
       try {
         const watch = await watchPage(reader.page);
         await reader.page.goto(`/${workspace.slug}/projects`);
-        await expectDecoded(reader.page.getByRole("button", { name: "Open workspace switcher" }).locator("img"));
+        await expectDecoded(workspaceMenuButton(reader.page).locator("img"));
         await reader.page.goto(`/${workspace.slug}/settings`);
         if (role === 5)
           await expect(
             reader.page.getByRole("heading", { name: "Oops! You are not authorized to view this page" })
           ).toBeVisible();
         else await expect(reader.page.locator('input[name="name"]')).toBeDisabled();
-        await expectDecoded(reader.page.getByRole("button", { name: "Open workspace switcher" }).locator("img"));
+        await expectDecoded(workspaceMenuButton(reader.page).locator("img"));
         await expect(reader.page.getByRole("button", { name: /workspace icon/ })).toHaveCount(0);
         if (role === 5) {
           // The existing workspace layout reads a redacted member directory once per document.

@@ -1,5 +1,6 @@
 import { addProjectMembers, inviteAndAccept } from "../../fixtures/api";
-import { assetRows, expectCommentFileStamp } from "../../fixtures/assert/storage";
+import { assetRows, expectCommentFileStamp, stampedByDraft } from "../../fixtures/assert/storage";
+import { storedRows } from "../../fixtures/assert/stored";
 import { bearer } from "../../fixtures/auth";
 import { commentDeleted, createIssueComment } from "../../fixtures/comments";
 import { fileWorld } from "../../fixtures/file-world";
@@ -24,12 +25,7 @@ test("F14 (API): comment and draft deletion stamp their files without changing l
   expect(await commentDeleted(api, w.owner.token, comment.id)).toEqual({ status: 204 });
   expect(await draftDeleted(api, w.owner.token, w.draft.id)).toEqual({ status: 204 });
   await expectCommentFileStamp(db, commentAsset.id, w.other.id, w.owner.id);
-  expect(
-    await db.query(
-      "SELECT a.deleted_at=d.deleted_at AND a.updated_at=d.deleted_at AND a.updated_by_id=d.updated_by_id AS original_stamp FROM file_assets a JOIN draft_issues d ON d.id=a.draft_issue_id WHERE a.id=$1",
-      [draftAsset.id]
-    )
-  ).toEqual([{ original_stamp: true }]);
+  expect(await stampedByDraft(db, draftAsset.id)).toEqual([{ original_stamp: true }]);
   await Promise.all(
     (
       [
@@ -60,10 +56,7 @@ test("F14 (API): comment and draft deletion stamp their files without changing l
       .status
   ).toBe(204);
   expect(await snapshot()).toEqual(deleted);
-  expect(
-    await db.query(
-      "SELECT is_deleted, deleted_at IS NOT NULL AS tombstone, storage_metadata->'final' IS DISTINCT FROM 'null'::jsonb AS keeps_recovery FROM file_assets WHERE id=$1",
-      [neighbor.id]
-    )
-  ).toEqual([{ is_deleted: true, tombstone: true, keeps_recovery: true }]);
+  expect(await storedRows(db, "file_assets", { id: neighbor.id }, "is_deleted", "tombstone", "published")).toEqual([
+    { is_deleted: true, tombstone: true, published: true },
+  ]);
 });

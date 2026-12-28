@@ -37,7 +37,7 @@ export function choosePort(candidate: () => number, bindable: (port: number) => 
   const turn = picking.then(async () => {
     for (let attempt = 0; attempt < pickAttempts; attempt++) {
       const port = candidate();
-      // eslint-disable-next-line no-await-in-loop -- one candidate at a time: the first that binds is the one.
+      // one candidate at a time: the first that binds is the one.
       if (port < hostPortBand.first || port > hostPortBand.last || given.has(port) || !(await bindable(port))) continue;
       given.add(port);
       return port;
@@ -59,7 +59,7 @@ export function choosePort(candidate: () => number, bindable: (port: number) => 
  */
 export async function bindsNow(port: number): Promise<boolean> {
   for (const host of ["127.0.0.1", "0.0.0.0"]) {
-    // eslint-disable-next-line no-await-in-loop -- one address at a time: the second only when the first bound.
+    // one address at a time: the second only when the first bound.
     if (!(await listensOnce(port, host))) return false;
   }
   return true;
@@ -110,10 +110,9 @@ export function hostPortRefused(error: unknown): boolean {
  */
 export async function onHostPort<C>(start: (port: number) => Promise<C>): Promise<C> {
   for (let attempt = 1; ; attempt++) {
-    // eslint-disable-next-line no-await-in-loop -- each start waits for the one before it to be refused.
+    // each start waits for the one before it to be refused.
     const port = await pickHostPort();
     try {
-      // eslint-disable-next-line no-await-in-loop -- as above.
       return await start(port);
     } catch (error) {
       const reason = refusal(error);
@@ -124,7 +123,6 @@ export async function onHostPort<C>(start: (port: number) => Promise<C>): Promis
       console.warn(
         `host port ${port} refused on start ${attempt} of ${startAttempts}, starting on a new port: ${reason}`
       );
-      // eslint-disable-next-line no-await-in-loop -- as above.
       await moveReaperPort();
     }
   }

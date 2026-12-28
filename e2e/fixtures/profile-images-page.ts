@@ -6,11 +6,11 @@ import type { components } from "@nerve/api-client";
 import { expect, type Locator, type Request, type TestInfo } from "@playwright/test";
 
 import { bearer, login, signInContext } from "./auth";
-import { bodiesSentTo } from "./settings-pages";
 import { watchPage } from "./browser";
 import type { PageFileStoryWorld } from "./file-story";
 import { fileWorld } from "./file-world";
 import { cookieProbeHeader } from "./profile-image-wire";
+import { bodiesSentTo } from "./requests";
 import { completeFile, filePixel, readFile } from "./storage";
 
 type Prepared = components["schemas"]["PreparedAsset"];

@@ -15,7 +15,10 @@ import { expect, test } from "../../fixtures/test";
 // P3, a project's settings (M3 design 2, 3.4, 3.5, 3.19, 7.6). The page version is
 // p3-project-settings-page.spec.ts.
 
-test("P3 (API): the project's admin adds a member and a guest, whom the member lists with him, then changes every setting, the member its lead and default assignee; its member may not; a lead or default assignee who is its guest or no member, and archive_in 13, change nothing", async ({
+// The project's admin adds a member and a guest, whom the member lists with him, then changes every setting, the
+// member its lead and default assignee; its member may not; a lead or default assignee who is its guest or no member,
+// and archive_in 13, change nothing.
+test("P3 (API): the project's admin changes its settings, and its members and others may not", async ({
   api,
   db,
 }, testInfo) => {

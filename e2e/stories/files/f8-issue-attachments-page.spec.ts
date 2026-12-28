@@ -1,14 +1,16 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { changeProjectPreferences, readProjectPreferences } from "../../fixtures/api";
-import { chooseAttachment, contentFilesPage, textFile as text } from "../../fixtures/content-files-page";
-import { dismissToasts, recordToasts, toast } from "../../fixtures/cycle-pages";
+import { storedRows } from "../../fixtures/assert/stored";
+import { chooseAttachment, contentFilesPage, putEnded, textFile as text } from "../../fixtures/content-files-page";
 import { deferred } from "../../fixtures/deferred";
 import { modalDialog } from "../../fixtures/dialogs";
 import { pageFileStory } from "../../fixtures/file-story";
-import { descriptionEditorMounted } from "../../fixtures/issue-detail-page";
+import { descriptionMounted, expandBelowDescription } from "../../fixtures/issue-detail-page";
 import { createIssue, issueRead } from "../../fixtures/issues";
+import { descriptionEditor, issueTitle } from "../../fixtures/locators/issue-detail";
 import { storedFile, type Asset } from "../../fixtures/storage";
 import { expect } from "../../fixtures/test";
+import { dismissToasts, recordToasts, toast } from "../../fixtures/toasts";
 
 pageFileStory(
   "F8 (page): the detail widget uploads by chooser and drop, pages 51 attachments, downloads exact bytes, deletes with explicit confirmation and sorts by the server count",
@@ -22,12 +24,11 @@ pageFileStory(
       text(`seed-${String(index).padStart(2, "0")}.txt`, `seeded attachment ${index}`)
     );
     const seeded: Asset[] = [];
-    await seeds.reduce(async (prior, file) => {
-      await prior;
+    for (const file of seeds) {
       seeded.push(
         await storedFile(api, owner.token, "ISSUE_ATTACHMENT", scope, file.bytes, file.type, file.name, uploadStatus)
       );
-    }, Promise.resolve());
+    }
     const one = await createIssue(api, owner.token, project.id, { name: "One attachment" });
     const zero = await createIssue(api, owner.token, project.id, { name: "No attachments" });
     await storedFile(
@@ -42,13 +43,14 @@ pageFileStory(
     );
 
     await page.goto(`${baseURL}/${workspace.slug}/browse/FILE-${issue.sequence_id}`);
-    await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toHaveValue(issue.name);
-    await descriptionEditorMounted(page, issue);
+    await expect(issueTitle(page)).toHaveValue(issue.name);
+    await descriptionMounted(page, issue);
     const trigger = (count: number) => page.getByRole("button", { name: `Attachments ${count}`, exact: true });
     const openWidget = async (count: number) => {
       await trigger(count).focus();
       await page.keyboard.press("Enter");
       await expect(trigger(count)).toHaveAttribute("aria-expanded", "true");
+      await expandBelowDescription(descriptionEditor(page, issue.id), trigger(count));
     };
     await openWidget(49);
     // The comment composer has its own picker: every control below belongs to the widget's own panel, which stays
@@ -61,8 +63,6 @@ pageFileStory(
     // The native chooser: the selection moves focus to the one action, which the keyboard performs.
     const chosen = text("chosen.txt", "bytes chosen through the native file chooser");
     const picker = widget.getByLabel("Choose or replace file", { exact: true });
-    // The panel is still opening: a click would scroll the picker into the part shown so far, and miss it as that grows.
-    await expect(picker).toBeInViewport({ ratio: 1 });
     const chooser = page.waitForEvent("filechooser");
     await picker.click();
     await (await chooser).setFiles({ name: chosen.name, mimeType: chosen.type, buffer: chosen.bytes });
@@ -98,6 +98,7 @@ pageFileStory(
     const stopped = text("stopped.txt", "bytes whose upload the person stops");
     const putReached = deferred();
     const putReleased = deferred();
+    const ended = putEnded(page);
     let putHeld = false;
     await page.route(
       () => true,
@@ -117,13 +118,7 @@ pageFileStory(
       widget.getByText("Upload stopped. This does not delete any file already received.", { exact: true })
     ).toBeVisible();
     putReleased.resolve();
-    await page.waitForTimeout(1500);
-    const [stoppedRow] = await db.query<{ id: string; uploaded: boolean }>(
-      "SELECT id, is_uploaded AS uploaded FROM file_assets WHERE attributes->>'name'=$1",
-      [stopped.name]
-    );
-    expect(stoppedRow).toMatchObject({ uploaded: false });
-    expect(files.calls("POST", `/api/v0/assets/${stoppedRow!.id}/complete`)).toHaveLength(0);
+    await ended;
     await expect(trigger(51)).toBeVisible();
 
     // The person had every file listed: those they sent are listed too, the last of them on the server's second page.
@@ -135,9 +130,13 @@ pageFileStory(
     const listReads = () => files.calls("GET", `/api/v0/issues/${issue.id}/attachments`);
     const readBefore = listReads().length;
     await page.reload();
-    await descriptionEditorMounted(page, issue);
+    await descriptionMounted(page, issue);
     await openWidget(51);
     await expect(downloads).toHaveCount(50);
+    // The stopped one was not confirmed meanwhile, all these reads answered since its end.
+    const [stoppedRow] = await storedRows(db, "file_assets", { name: stopped.name }, "id", "uploaded");
+    expect(stoppedRow).toMatchObject({ uploaded: false });
+    expect(files.calls("POST", `/api/v0/assets/${stoppedRow!.id}/complete`)).toHaveLength(0);
     await more.click();
     await expect(downloads).toHaveCount(51);
     await expect(more).toHaveCount(0);
@@ -169,7 +168,7 @@ pageFileStory(
     await dismissToasts(page);
     await expect(widget.getByRole("button", { name: "Reload files", exact: true })).toBeFocused();
     expect(files.calls("DELETE", `/api/v0/assets/${removed.id}`)).toHaveLength(1);
-    expect(await db.query("SELECT is_deleted, deleted_by_id FROM file_assets WHERE id=$1", [removed.id])).toEqual([
+    expect(await storedRows(db, "file_assets", { id: removed.id }, "is_deleted", "deleted_by_id")).toEqual([
       { is_deleted: true, deleted_by_id: owner.id },
     ]);
 
@@ -234,13 +233,10 @@ pageFileStory(
       ["Most Least", "descending", [issue.id, one.id, zero.id]],
       ["Least Most", "ascending", [zero.id, one.id, issue.id]],
     ] as const) {
-      // eslint-disable-next-line no-await-in-loop -- Each direction is chosen from the actual header in turn.
+      // Each direction is chosen from the actual header in turn.
       await heading.getByRole("button").click();
-      // eslint-disable-next-line no-await-in-loop
       await page.getByRole("menuitem", { name: label, exact: true }).click();
-      // eslint-disable-next-line no-await-in-loop
       await expect(heading).toHaveAttribute("aria-sort", direction);
-      // eslint-disable-next-line no-await-in-loop
       await expect.poll(order).toEqual(ids);
     }
     await expect(table.getByText("49 attachments", { exact: true })).toBeVisible();

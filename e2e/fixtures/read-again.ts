@@ -5,22 +5,20 @@ import type { ElementHandle, Locator, Page, TestInfo } from "@playwright/test";
 
 import { addProjectMembers, changeProject, inviteAndAccept, type Api } from "./api";
 import { accountId, emailFor } from "./auth";
-import type { recordApi } from "./cycle-pages";
 import { issueListProject } from "./issue-list-page";
 import type { Issue } from "./issues";
-import { registerOnboarded } from "./settings-pages";
+import { registerOnboarded } from "./people";
+import { readsSettled, type recordApi } from "./requests";
 import { expect } from "./test";
-import { settled } from "./workspace-view-pages";
 
 export type Recorded = ReturnType<typeof recordApi>;
 
 /** Makes count things one after another, so that they stand in the order of their numbers, from 1. */
 export async function inTurn<T>(count: number, make: (n: number) => Promise<T>): Promise<T[]> {
   const made: T[] = [];
-  await Array.from({ length: count }, (_, index) => index + 1).reduce(async (previous, n) => {
-    await previous;
+  for (const n of Array.from({ length: count }, (_, index) => index + 1)) {
     made.push(await make(n));
-  }, Promise.resolve());
+  }
   return made;
 }
 
@@ -54,7 +52,7 @@ export async function readAgain(page: Page, recorded: Recorded, reads: readonly 
     ),
     act(),
   ]);
-  await settled(page, recorded);
+  await readsSettled(recorded);
 }
 
 /** The nearest element around inner that scrolls up and down. */

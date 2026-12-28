@@ -1,4 +1,4 @@
-import { c12Evidence } from "../../fixtures/c12-evidence";
+import { moveWithinApp } from "../../fixtures/addresses";
 import {
   addProjectMembers,
   createProject,
@@ -8,7 +8,8 @@ import {
   projectMemberWrites,
   slugFor,
 } from "../../fixtures/api";
-import { accountId, emailFor, newAccount } from "../../fixtures/auth";
+import { accountId, emailFor, named } from "../../fixtures/auth";
+import { transitionsEnded } from "../../fixtures/browser";
 import {
   createIssue,
   descriptionPage,
@@ -18,13 +19,16 @@ import {
   updateIssue,
   type IssueUpdate,
 } from "../../fixtures/issues";
+import { retryButton } from "../../fixtures/locators/controls";
+import { descriptionEditor } from "../../fixtures/locators/issue-detail";
+import { addIssueButton } from "../../fixtures/locators/issue-list";
+import { newAccount, registerOnboarded } from "../../fixtures/people";
+import { answerTo, readsSettled, recordApi, sentHeld } from "../../fixtures/requests";
 import { stateIds } from "../../fixtures/states";
 import { instantKey } from "../../fixtures/instant";
 import { expect, test } from "../../fixtures/test";
-import { openIssueDetail } from "../../fixtures/issue-detail-page";
+import { descriptionMounted, openIssueDetail, pastAutosave } from "../../fixtures/issue-detail-page";
 import { expectListPageQuiet, issueListProject, openIssueList } from "../../fixtures/issue-list-page";
-import { recordApi } from "../../fixtures/cycle-pages";
-import { answerTo, moveWithinApp, registerOnboarded, sentHeld } from "../../fixtures/settings-pages";
 import { pageBehindHidden, focusInDialog } from "../../fixtures/dialogs";
 
 // I13 creates independent history by changing author, without manipulating time.
@@ -107,12 +111,11 @@ test("I13 (page): history loads a second page, copies actual Markdown after sett
     description_html: original,
   });
   // Different authors create real independent versions without waiting or changing database time.
-  await Array.from({ length: 2 }, (_, index) => index).reduce(async (previous, index) => {
-    await previous;
+  for (const index of Array.from({ length: 2 }, (_, index) => index)) {
     await updateIssue(api, index % 2 === 0 ? other.token : seed.member.token, issue.id, {
       description_html: `<p>Revision ${index + 1}</p>`,
     });
-  }, Promise.resolve());
+  }
   const versions = await descriptionPage(api, seed.member.token, issue.id, undefined, 100);
   expect(versions.data).toHaveLength(3);
   // Warm the actual detail/editor before interception: WebKit refetches module preloads
@@ -121,12 +124,15 @@ test("I13 (page): history loads a second page, copies actual Markdown after sett
   const reads = recordApi(page);
   const path = `/api/v0/issues/${issue.id}`;
   const detailPath = `/${seed.slug}/browse/WEB-${issue.sequence_id}`;
-  await moveWithinApp(page, detailPath);
-  const editor = page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`);
+  const editor = descriptionEditor(page, issue.id);
+  await moveWithinApp(page, detailPath, editor);
   await expect(editor).toHaveText("Revision 2");
-  await expect.poll(() => reads().pending).toBe(0);
-  await moveWithinApp(page, seed.path);
-  await expect(page.getByRole("link").filter({ has: page.getByText(issue.name, { exact: true }) })).toBeVisible();
+  await readsSettled(reads);
+  await moveWithinApp(
+    page,
+    seed.path,
+    page.getByRole("link").filter({ has: page.getByText(issue.name, { exact: true }) })
+  );
   const writes: IssueUpdate[] = [];
   page.on("request", (request) => {
     if (request.method() === "PATCH" && new URL(request.url()).pathname === path) writes.push(request.postDataJSON());
@@ -141,18 +147,18 @@ test("I13 (page): history loads a second page, copies actual Markdown after sett
     }
   );
   expect(
-    (await answerTo(page, "GET", `${path}/description-versions`, () => moveWithinApp(page, detailPath))).status()
+    (
+      await answerTo(page, "GET", `${path}/description-versions`, () => moveWithinApp(page, detailPath, editor))
+    ).status()
   ).toBe(200);
   await page.getByRole("button", { name: "Load more", exact: true }).click();
   await expect(page.getByRole("button", { name: "Load more", exact: true })).toHaveCount(0);
   const trigger = page.getByRole("button", { name: /^Last edited by/ });
   await trigger.press("Enter");
   await expect(page.getByRole("menuitem")).toHaveCount(3);
-  await c12Evidence(page, "B17", "history-second-page-menu");
   await page.getByRole("menuitem").last().press("Enter");
   const modal = page.getByRole("dialog", { name: "Description history", exact: true });
   await expect(modal.getByRole("heading", { name: "Original", exact: true })).toBeVisible();
-  await c12Evidence(page, "B17", "history-original-content");
   expect(await pageBehindHidden(page)).toBe(true);
   expect(
     await modal
@@ -200,17 +206,13 @@ test("I13 (page): history loads a second page, copies actual Markdown after sett
   const restore = modal.getByRole("button", { name: "Restore", exact: true });
   expect((await answerTo(page, "PATCH", path, () => restore.click())).status()).toBe(403);
   await expect(modal.getByRole("alert")).toBeVisible();
-  await c12Evidence(page, "B17", "history-request-refusal");
   await expect(modal.getByRole("heading", { name: "Original", exact: true })).toBeVisible();
-  await c12Evidence(page, "B17", "history-original-content");
   const held = await sentHeld(page, "PATCH", path, () => restore.dblclick());
   expect(held.body).toMatchObject({ description_html: original });
   await expect(restore).toBeDisabled();
-  await c12Evidence(page, "B17", "restore-pending");
   await page.keyboard.press("Escape");
   await expect(modal).toHaveCount(1);
   await expect(modal.getByRole("heading", { name: "Original", exact: true })).toBeVisible();
-  await c12Evidence(page, "B17", "history-original-content");
   expect(await focusInDialog(page)).toBe(true);
   expect((await held.release()).status()).toBe(200);
   await expect(modal).toHaveCount(0);
@@ -220,7 +222,7 @@ test("I13 (page): history loads a second page, copies actual Markdown after sett
     versions.data.map((row) => row.id)
   );
   // The two explicit restorations alone: the editor saves nothing of what they put in it.
-  await page.waitForTimeout(1_800);
+  await pastAutosave(page);
   expect(writes).toEqual([{ description_html: original }, { description_html: original }]);
   await expectListPageQuiet(page, watch, {
     failures: [`403 PATCH ${path}`],
@@ -246,7 +248,7 @@ test("I13 (page): archived history keeps list and detail refusal retries separat
   const version = (await descriptionPage(api, seed.member.token, issue.id)).data[0]!;
   const paths = [`/api/v0/issues/${issue.id}/description-versions`, `/api/v0/issue-description-versions/${version.id}`];
   const { watch } = await openIssueList(page, seed);
-  await expect(page.getByRole("button", { name: "Add work item", exact: true })).toBeVisible();
+  await expect(addIssueButton(page)).toBeVisible();
   const refused = new Set<string>();
   await page.route(
     (url) => paths.includes(url.pathname),
@@ -261,22 +263,24 @@ test("I13 (page): archived history keeps list and detail refusal retries separat
       });
     }
   );
-  await moveWithinApp(page, `/${seed.slug}/browse/WEB-${issue.sequence_id}`);
-  await expect(page.getByText(issue.name, { exact: true })).toBeVisible();
+  await moveWithinApp(
+    page,
+    `/${seed.slug}/browse/WEB-${issue.sequence_id}`,
+    page.getByText(issue.name, { exact: true })
+  );
+  await descriptionMounted(page, issue);
   await expect(page.getByRole("alert")).toBeVisible();
-  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await retryButton(page).click();
   const trigger = page.getByRole("button", { name: /^Last edited by/ });
   await expect(trigger).toBeEnabled();
   await trigger.press("Space");
   await page.getByRole("menuitem").press("Enter");
   const modal = page.getByRole("dialog", { name: "Description history", exact: true });
   await expect(modal.getByRole("alert")).toBeVisible();
-  await c12Evidence(page, "B17", "history-request-refusal");
   await expect(modal.getByRole("button", { name: "Copy markdown", exact: true })).toBeDisabled();
-  await modal.getByRole("button", { name: "Retry", exact: true }).click();
+  await retryButton(modal).click();
   await expect(modal.getByText("Archived text", { exact: true })).toBeVisible();
   await expect(modal.getByRole("button", { name: "Restore", exact: true })).toHaveCount(0);
-  await c12Evidence(page, "B17", "archived-history-read-only");
   await expect(modal.getByRole("button", { name: "Copy markdown", exact: true })).toBeEnabled();
   await page.keyboard.press("Escape");
   await expect(modal).toHaveCount(0);
@@ -316,6 +320,88 @@ test("I13 (page): a project guest reads his own visible item without any history
   await expect(page.getByText("Guest text", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Last edited by/ })).toHaveCount(0);
   expect(watch.apiRequests.filter((request) => request.includes("description-versions"))).toEqual([]);
-  await c12Evidence(page, "B17", "guest-no-history");
+  await expectListPageQuiet(page, watch);
+});
+
+test("C12 (review): history Markdown copies literal punctuation and nested tasks, then a real paste saves their meaning", async ({
+  api,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const other = await newAccount(api, info, "markdown-author");
+  await named(api, other.token, { first_name: "Ada", last_name: "Team", display_name: "*Ada* [team]" });
+  await inviteAndAccept(api, seed.member.token, seed.slug, other, 15);
+  await addProjectMembers(api, seed.member.token, seed.project.id, [{ member_id: other.id, role: 15 }]);
+  const original =
+    "<p>*literal* **bold** ~~strike~~ `code` [label](https://example.com) &lt;not html&gt;</p>" +
+    "<p><em>Italic <code>keep()</code></em> <u><strong>underlined bold</strong></u></p>" +
+    `<p><mention-component entity_name="user_mention" entity_identifier="${other.id}"></mention-component></p>` +
+    '<ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>Parent</p><p>Second paragraph</p>' +
+    '<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>Child</p></li></ul></li></ul>';
+  const issue = await createIssue(api, seed.member.token, seed.project.id, {
+    name: "Markdown meaning",
+    description_html: original,
+  });
+  await updateIssue(api, other.token, issue.id, { description_html: "<p>Current revision</p>" });
+  const path = `/api/v0/issues/${issue.id}`;
+  const watch = await openIssueDetail(page, seed, issue);
+  const calls = await page.evaluateHandle(() => {
+    const copied: string[] = [];
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async (text: string) => void copied.push(text) },
+    });
+    return copied;
+  });
+  await page.getByRole("button", { name: /^Last edited by/ }).click();
+  await page.getByRole("menuitem").last().click();
+  const history = page.getByRole("dialog", { name: "Description history", exact: true });
+  await expect(history.getByText("Second paragraph", { exact: true })).toBeVisible();
+  // As a dialog comes in, what is far from its middle moves by more than half of so small a button.
+  await transitionsEnded(history);
+  await history.getByRole("button", { name: "Copy markdown", exact: true }).click();
+  await expect.poll(() => calls.jsonValue()).toHaveLength(1);
+  const [markdown] = await calls.jsonValue();
+  expect(markdown).toContain("\\*literal\\*");
+  expect(markdown).toContain("[x]");
+  expect(markdown).toContain("[ ]");
+  await page.keyboard.press("Escape");
+  await expect(history).toHaveCount(0);
+  const editor = descriptionEditor(page, issue.id);
+  await editor.click();
+  await page.keyboard.press("ControlOrMeta+A");
+  // Substitute clipboard data on a synthetic paste event; the mounted parser and save path stay real.
+  expect(
+    (
+      await answerTo(page, "PATCH", path, () =>
+        editor.evaluate((element, text) => {
+          const clipboardData = new DataTransfer();
+          clipboardData.setData("text/plain", text);
+          const paste = new ClipboardEvent("paste", { bubbles: true, cancelable: true });
+          // Firefox discards ClipboardEvent constructor data; substitute the data boundary explicitly.
+          Object.defineProperty(paste, "clipboardData", { value: clipboardData });
+          element.dispatchEvent(paste);
+        }, markdown!)
+      )
+    ).status()
+  ).toBe(200);
+  const verify = async () => {
+    const literal = editor.locator(":scope > p").first();
+    await expect(literal).toHaveText("*literal* **bold** ~~strike~~ `code` [label](https://example.com) <not html>");
+    await expect(literal.locator("em,strong,s,code")).toHaveCount(0);
+    const mention = editor.getByRole("link", { name: "@*Ada* [team]", exact: true });
+    await expect(mention).toBeVisible();
+    await expect(mention.locator("em,strong")).toHaveCount(0);
+    await expect(editor.locator("code")).toHaveText("keep()");
+    await expect(editor.locator("strong")).toHaveText("underlined bold");
+    await expect(editor.getByRole("checkbox")).toHaveCount(2);
+    await expect(editor.getByRole("checkbox").first()).toBeChecked();
+    await expect(editor.getByRole("checkbox").last()).not.toBeChecked();
+    await expect(editor.getByRole("listitem").first().getByRole("listitem")).toHaveCount(1);
+    await expect(editor.getByText("Second paragraph", { exact: true })).toBeVisible();
+  };
+  await verify();
+  await page.reload();
+  await verify();
   await expectListPageQuiet(page, watch);
 });

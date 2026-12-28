@@ -11,9 +11,8 @@ import {
   turnCycles,
 } from "../../fixtures/cycle-pages";
 import { createCycle } from "../../fixtures/cycles";
-import { registerOnboarded } from "../../fixtures/settings-pages";
+import { anotherBrowser, registerOnboarded } from "../../fixtures/people";
 import { clockTest as test, expect } from "../../fixtures/test";
-import { anotherBrowser } from "../../fixtures/workspace-pages";
 
 // G2's page version (M6 P5a spec 2.5, 2.9, R5, R6): a project's cycles list in its parts by the status nerve gives
 // each cycle, read from its days on the project's calendar day (M6 design 3.2), never from the browser's. The API
@@ -48,7 +47,11 @@ function shanghaiNoonTwoDaysOn(now: Date): { at: Date; day: string } {
   return { at: new Date(`${day}T04:00:00Z`), day };
 }
 
-test("G2 (page): Web keeps Shanghai's time and the admin's browser another day's; of Web's cycles, those of Shanghai's yesterday and of last year are completed, today's current, tomorrow's and one ten days on upcoming, Icebox and Backlog drafts; his list shows today's in the card of the cycle in progress, the upcoming ones by their first days then the drafts by name, and the completed ones, closed until opened, in nerve's order, each with its days of Web's calendar", async ({
+// Web keeps Shanghai's time and the admin's browser another day's; of Web's cycles, those of Shanghai's yesterday and
+// of last year are completed, today's current, tomorrow's and one ten days on upcoming, Icebox and Backlog drafts; his
+// list shows today's in the card of the cycle in progress, the upcoming ones by their first days then the drafts by
+// name, and the completed ones, closed until opened, in nerve's order, each with its days of Web's calendar.
+test("G2 (page): a cycle's status follows Web's own time zone, not the browser's", async ({
   clockWorld: world,
   browser,
 }, testInfo) => {

@@ -5,16 +5,20 @@ import path from "node:path";
 
 import { expect, type Locator, type Page, type Request, type Response, type TestInfo } from "@playwright/test";
 
+import { expectArrival } from "./addresses";
 import { intakeFileOf } from "./assert/intake";
 import { bearer, signInContext, type AuthTokens } from "./auth";
 import { watchPage, type PageWatch } from "./browser";
 import { pasteInto, type ContentFile } from "./content-files-page";
 import { deferred } from "./deferred";
 import type { PageFileStoryWorld } from "./file-story";
-import { expectHeaderOf, intakePath, intakeWorld, selecting, writesSeen, type ApiWrite } from "./intake-pages";
+import { expectHeaderOf, intakePath, intakeWorld, selecting } from "./intake-pages";
 import type { Issue } from "./issues";
+import { editorImages } from "./locators/editor";
+import { descriptionOf } from "./locators/issue-detail";
+import { anotherBrowser } from "./people";
+import { type ApiWrite, writesSeen } from "./requests";
 import { readFile } from "./storage";
-import { anotherBrowser } from "./workspace-pages";
 
 // The files of a work item of a project's intake, as its people use them on its page (M7 P5b spec 2.2, 2.3, 2.8,
 // R12): intakeWorld on the nerve of a file story, [local]'s or [s3]'s (pageFileStory), each person's page, the
@@ -74,11 +78,9 @@ export async function intakeFilesWorld(world: PageFileStoryWorld, info: TestInfo
         .toBe(true);
       await expect
         .poll(() =>
-          page
-            .locator("img.image-component")
-            .evaluateAll((images) =>
-              images.every((image) => image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0)
-            )
+          editorImages(page).evaluateAll((images) =>
+            images.every((image) => image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0)
+          )
         )
         .toBe(true);
     };
@@ -91,9 +93,9 @@ export async function intakeFilesWorld(world: PageFileStoryWorld, info: TestInfo
    */
   const open = async (who: PersonPage, issue: Issue) => {
     await who.page.goto(`${world.baseURL}${intakePath(people.slug, people.web.id)}?inboxIssueId=${issue.id}`);
-    await expect(who.page).toHaveURL(selecting(issue));
+    await expectArrival(who.page, selecting(issue));
     await expectHeaderOf(who.page, issue);
-    await expect(descriptionOf(who.page, issue)).toBeVisible();
+    await expect(descriptionOf(who.page, issue.id)).toBeVisible();
     await who.settled();
   };
   /**
@@ -136,18 +138,13 @@ export async function intakeFilesWorld(world: PageFileStoryWorld, info: TestInfo
   return { ...people, browserName, signIn, open, expectStored };
 }
 
-/** The description of the work item issue as page shows it, on its intake's page or its own: its editor's document. */
-export function descriptionOf(page: Page, issue: Issue): Locator {
-  return page.locator(`[id="editor-container-${issue.id}"] .ProseMirror`);
-}
-
 /**
  * Pastes the image file at the end of the editable description of the work item issue on page, and resolves with the
  * id nerve gave the file and nerve's answer to the description's save, a PATCH of savePath, that binds it: once the
  * transfer is confirmed, the description is saved with the image.
  */
 export async function pasteImage(page: Page, issue: Issue, file: ContentFile, savePath: string) {
-  const editor = descriptionOf(page, issue);
+  const editor = descriptionOf(page, issue.id);
   await editor.focus();
   await page.keyboard.press("ControlOrMeta+End");
   const saved = page.waitForResponse(

@@ -1,9 +1,9 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+import { addressIs, expectArrival, moveWithinApp } from "../../fixtures/addresses";
 import { changeProject, createLabel } from "../../fixtures/api";
 import { intakeRowOf } from "../../fixtures/assert/intake";
-import { expectQuietConsole, watchPage } from "../../fixtures/browser";
+import { expectQuietConsole, failedLoads, watchPage } from "../../fixtures/browser";
 import { createIssueComment } from "../../fixtures/comments";
-import { failedLoads, recordApi, seenBy, tabKey } from "../../fixtures/cycle-pages";
 import { shownWithin } from "../../fixtures/dialogs";
 import { submitIntakeIssue, triageIntakeIssue } from "../../fixtures/intake";
 import { createIssue } from "../../fixtures/issues";
@@ -23,9 +23,14 @@ import {
   submitNamed,
   triagePath,
 } from "../../fixtures/intake-pages";
+import { tabKey } from "../../fixtures/keys";
+import { deleteButton, deleteItem } from "../../fixtures/locators/controls";
+import { closePeekButton } from "../../fixtures/locators/issue-peek";
+import { expectPopupBesideButton } from "../../fixtures/menus";
 import { detailPath, expectNothingSelected, notificationsPath } from "../../fixtures/notification-pages";
 import { notificationsSent } from "../../fixtures/notifications";
-import { answerTo, expectPopupBesideButton, moveWithinApp } from "../../fixtures/settings-pages";
+import { seenBy } from "../../fixtures/people";
+import { answerTo, readsSettled, recordApi } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 
 // H10's page version, a work item of a project's intake embedded in the notifications page (M7 design 2, 3.5; P5b spec
@@ -43,7 +48,12 @@ import { expect, test } from "../../fixtures/test";
 /** The text of a notification of a work item's assignment to Alice by Bob. */
 const BOB_ASSIGNED_ALICE = "Bob assigned Alice";
 
-test("H10 (page): alice, Web's admin, opens the notifications of three pending work items of its intake: each embeds its detail, the work item read twice; its header offers the triages and a Close, no previous or next, ↑ and ↓ stepping nowhere, its menu and its assignees beside their buttons, its label and assignee shown; declined by the keyboard, snoozed by the pointer and accepted on a narrow screen, through the modal and its default state, each stays selected, the list unchanged, the embed saying its new status, the focus on its primary action or its region", async ({
+// Alice, Web's admin, opens the notifications of three pending work items of its intake: each embeds its detail, the
+// work item read twice; its header offers the triages and a Close, no previous or next, ↑ and ↓ stepping nowhere, its
+// menu and its assignees beside their buttons, its label and assignee shown; declined by the keyboard, snoozed by the
+// pointer and accepted on a narrow screen, through the modal and its default state, each stays selected, the list
+// unchanged, the embed saying its new status, the focus on its primary action or its region.
+test("H10 (page): alice triages three pending work items from their notifications", async ({
   api,
   browserName,
   db,
@@ -82,7 +92,7 @@ test("H10 (page): alice, Web's admin, opens the notifications of three pending w
     "href",
     `/${slug}/projects/${web.id}/intake?currentTab=open&inboxIssueId=${crash.id}`
   );
-  await expect(page.getByRole("button", { name: "Close the peek view", exact: true })).toHaveCount(0);
+  await expect(closePeekButton(page)).toHaveCount(0);
   await expect(previewOf(page).getByRole("button", { name: /^(Previous|Next) work item$/ })).toHaveCount(0);
   await expect(detail.getByRole("button", { name: "Bug", exact: true })).toBeVisible();
   const assignees = detail.getByRole("button", { name: "Add assignees Alice", exact: true });
@@ -122,7 +132,7 @@ test("H10 (page): alice, Web's admin, opens the notifications of three pending w
   await expectHeaderOf(page, crash);
   await expect(shownStatus(page, "Declined")).toBeVisible();
   expect(await listedIds(page)).toEqual(ids);
-  await expect.poll(() => sent().pending).toBe(0);
+  await readsSettled(sent);
 
   // Slow search snoozed by the pointer, from the menu: still selected, its snooze's days to go, the focus on Accept.
   expect(await opened(page, cardButton(page, BOB_ASSIGNED_ALICE, slow), slow, { gets: 2, versions: true })).toBe(2);
@@ -139,7 +149,7 @@ test("H10 (page): alice, Web's admin, opens the notifications of three pending w
   await expectHeaderOf(page, slow);
   await expect(detail.getByText(/^\d+ days? to go$/).filter({ visible: true })).toBeVisible();
   expect(await listedIds(page)).toEqual(ids);
-  await expect.poll(() => sent().pending).toBe(0);
+  await readsSettled(sent);
 
   // On a narrow screen, Dark mode accepted from the narrow header's menu, no list toggle beside it, through the modal,
   // its state Web's default: still selected, Accepted, the list as it was, the focus on the embed's region.
@@ -160,9 +170,9 @@ test("H10 (page): alice, Web's admin, opens the notifications of three pending w
   await expectLanded(detail);
   await expect(moving).toHaveCount(0);
   await expect(shownStatus(page, "Accepted")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Close the peek view", exact: true })).toHaveCount(0);
+  await expect(closePeekButton(page)).toHaveCount(0);
   expect(await listedIds(page)).toEqual(ids);
-  await expect.poll(() => sent().pending).toBe(0);
+  await readsSettled(sent);
   expect(await Promise.all([crash, slow, dark].map(async (issue) => (await intakeRowOf(db, issue.id)).status))).toEqual(
     ["declined", "snoozed", "accepted"]
   );
@@ -171,7 +181,11 @@ test("H10 (page): alice, Web's admin, opens the notifications of three pending w
   await expectQuietConsole(page, watch);
 });
 
-test("H10 (page): bob, Web's member, opens the notifications of a pending, a declined and an accepted work item: the two embedded, read twice, their headers offering him copy and open alone; the accepted one peeked at, read once, its close leaving the focus on its card's main button; gus, its guest, opens the notification of his own, embedded, offered copy and open alone", async ({
+// Bob, Web's member, opens the notifications of a pending, a declined and an accepted work item: the two embedded,
+// read twice, their headers offering him copy and open alone; the accepted one peeked at, read once, its close leaving
+// the focus on its card's main button; gus, its guest, opens the notification of his own, embedded, offered copy and
+// open alone.
+test("H10 (page): bob, a member, sees a pending, a declined and an accepted work item from their notifications, no triage", async ({
   api,
   baseURL,
   browser,
@@ -203,7 +217,7 @@ test("H10 (page): bob, Web's member, opens the notifications of a pending, a dec
       `/${slug}/projects/${web.id}/intake?currentTab=${tab}&inboxIssueId=${issue.id}`
     );
     await expect(detail.getByRole("button", { name: /^(Accept|Decline|Options)$/ })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Close the peek view", exact: true })).toHaveCount(0);
+    await expect(closePeekButton(page)).toHaveCount(0);
   };
 
   // Crash on save, pending, and Buy now, declined: each embedded, read twice, nothing to triage.
@@ -217,7 +231,7 @@ test("H10 (page): bob, Web's member, opens the notifications of a pending, a dec
   // its close clears the selection, the focus on its card's main button (O7).
   const darkCard = cardButton(page, assigned, dark);
   expect(await opened(page, darkCard, dark, { gets: 1, versions: true })).toBe(1);
-  const close = page.getByRole("button", { name: "Close the peek view", exact: true });
+  const close = closePeekButton(page);
   await expect(close).toBeVisible();
   await expect(detail).toHaveCount(0);
   await close.click();
@@ -241,7 +255,10 @@ test("H10 (page): bob, Web's member, opens the notifications of a pending, a dec
   });
 });
 
-test("H10 (page): alice leaves embedded work items: Close, by the keyboard, clears the selection, the focus on the card's main button; a deletion, the same, as is that of a work item peeked at; Close once the tab no longer lists the card, the focus on the list; Open, on a pending one, goes to the intake page selecting it", async ({
+// Alice leaves embedded work items: Close, by the keyboard, clears the selection, the focus on the card's main button;
+// a deletion, the same, as is that of a work item peeked at; Close once the tab no longer lists the card, the focus on
+// the list; Open, on a pending one, goes to the intake page selecting it.
+test("H10 (page): alice leaves embedded work items by Close, by a deletion and by Open", async ({
   api,
   browserName,
   signedInPage,
@@ -275,15 +292,12 @@ test("H10 (page): alice leaves embedded work items: Close, by the keyboard, clea
   // in its turn, finds the work item gone (nerve's 404).
   expect(await opened(page, card(two), two, reads)).toBe(2);
   await optionsOf(page).click();
-  await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
+  await deleteItem(page).click();
   const gone = page.waitForResponse(
     (r) => r.request().method() === "GET" && new URL(r.url()).pathname === `/api/v0/issues/${two.id}`
   );
   const deleted = await answerTo(page, "DELETE", intakeEditPath(two), () =>
-    page
-      .getByRole("dialog", { name: "Delete work item", exact: true })
-      .getByRole("button", { name: "Delete", exact: true })
-      .click()
+    deleteButton(page.getByRole("dialog", { name: "Delete work item", exact: true })).click()
   );
   expect([deleted.status(), (await gone).status()]).toEqual([204, 404]);
   await expectNothingSelected(page);
@@ -294,12 +308,9 @@ test("H10 (page): alice leaves embedded work items: Close, by the keyboard, clea
   await card(five).click();
   const peekOptions = previewOf(page).getByRole("button", { name: "Options: Five", exact: true });
   await peekOptions.click();
-  await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
+  await deleteItem(page).click();
   const taken = await answerTo(page, "DELETE", `/api/v0/issues/${five.id}`, () =>
-    page
-      .getByRole("dialog", { name: "Delete Work item", exact: true })
-      .getByRole("button", { name: "Delete", exact: true })
-      .click()
+    deleteButton(page.getByRole("dialog", { name: "Delete Work item", exact: true })).click()
   );
   expect(taken.status()).toBe(204);
   await expect(peekOptions).toHaveCount(0);
@@ -321,8 +332,8 @@ test("H10 (page): alice leaves embedded work items: Close, by the keyboard, clea
   await page.getByRole("tab", { name: /^All/ }).click();
   expect(await opened(page, card(four), four, reads)).toBe(2);
   await intakeDetail(page).getByRole("link", { name: "Open work item", exact: true }).click();
-  await expect(page).toHaveURL(selecting(four));
-  await expect(page).toHaveURL(/[?&]currentTab=open(&|$)/);
+  await expectArrival(page, selecting(four));
+  await expectArrival(page, /[?&]currentTab=open(&|$)/);
   await expect(intakeRow(page, four)).toBeVisible();
   await expectHeaderOf(page, four);
 
@@ -334,7 +345,10 @@ test("H10 (page): alice leaves embedded work items: Close, by the keyboard, clea
   await expectQuietConsole(page, watch, { errors: failedLoads(browserName, 404) });
 });
 
-test("H10 (page): Web's intake turned off, alice, its admin, opens the notification of a pending work item of it: embedded, offered copy and Close alone, no triage, deletion or Open (nerve refuses each, issue.intake_disabled, and the intake page is its disabled page)", async ({
+// Web's intake turned off, alice, its admin, opens the notification of a pending work item of it: embedded, offered
+// copy and Close alone, no triage, deletion or Open (nerve refuses each, issue.intake_disabled, and the intake page is
+// its disabled page).
+test("H10 (page): with the intake turned off, its notification's work item offers no triage", async ({
   api,
   signedInPage,
 }, testInfo) => {
@@ -359,7 +373,10 @@ test("H10 (page): Web's intake turned off, alice, its admin, opens the notificat
   await expectQuietConsole(page, watch);
 });
 
-test("H20 (page): alice opens the browse page of a pending work item of Web's intake: once its read answers, the intake page takes its place, its open tab selecting it; moved to a declined one's, the closed tab selects it; Back returns to the pending one's intake page, never to a browse page", async ({
+// Alice opens the browse page of a pending work item of Web's intake: once its read answers, the intake page takes its
+// place, its open tab selecting it; moved to a declined one's, the closed tab selects it; Back returns to the pending
+// one's intake page, never to a browse page.
+test("H20 (page): the browse address of an intake's work item leads to the intake selecting it", async ({
   api,
   signedInPage,
 }, testInfo) => {
@@ -380,27 +397,26 @@ test("H20 (page): alice opens the browse page of a pending work item of Web's in
   const crashRead = lookedUp(crash);
   await page.goto(detailPath(slug, "WEB", crash.sequence_id));
   expect((await crashRead).status()).toBe(200);
-  await expect(page).toHaveURL(selecting(crash));
-  await expect(page).toHaveURL(/[?&]currentTab=open(&|$)/);
+  await expectArrival(page, selecting(crash));
+  await expectArrival(page, /[?&]currentTab=open(&|$)/);
   await expectTabs(page, "Open, 1 work item", "open");
   await expectHeaderOf(page, crash);
-  await expect.poll(() => sent().pending).toBe(0);
+  await readsSettled(sent);
 
   // Buy now, declined, its browse address reached within the app: the closed tab selecting it.
   const spamRead = lookedUp(spam);
-  await moveWithinApp(page, detailPath(slug, "WEB", spam.sequence_id));
+  await moveWithinApp(page, detailPath(slug, "WEB", spam.sequence_id), () => expectHeaderOf(page, spam));
   expect((await spamRead).status()).toBe(200);
-  await expect(page).toHaveURL(selecting(spam));
-  await expect(page).toHaveURL(/[?&]currentTab=closed(&|$)/);
+  await expectArrival(page, selecting(spam));
+  await expectArrival(page, /[?&]currentTab=closed(&|$)/);
   await expectTabs(page, "Open", "closed");
-  await expectHeaderOf(page, spam);
   await expect(shownStatus(page, "Declined")).toBeVisible();
-  await expect.poll(() => sent().pending).toBe(0);
+  await readsSettled(sent);
 
   // Back: the pending one's intake page, which replaced its browse page; no browse page is left to go back to.
   await page.goBack();
-  await expect(page).toHaveURL(selecting(crash));
-  await expect(page).not.toHaveURL(/\/browse\//);
+  await expectArrival(page, selecting(crash));
+  await expect(page).not.toHaveURL(addressIs(/\/browse\//));
   await expectHeaderOf(page, crash);
 
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);

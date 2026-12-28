@@ -1,3 +1,4 @@
+import { expectArrival } from "../../fixtures/addresses";
 import { createWorkspace, invitationTo, invite, slugFor, type Api, type WorkspaceInvitation } from "../../fixtures/api";
 import { expectInvitations, expectMembership, lastWorkspaceOf } from "../../fixtures/assert/workspace";
 import {
@@ -11,11 +12,11 @@ import {
 } from "../../fixtures/auth";
 import { submitSignIn } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { recordApi } from "../../fixtures/cycle-pages";
-import { answerTo, holdAnswer, registerOnboarded, sentTo } from "../../fixtures/settings-pages";
+import { retryButton } from "../../fixtures/locators/controls";
+import { newBrowser, registerOnboarded } from "../../fixtures/people";
+import { answerTo, holdAnswer, readsSettled, recordApi, sentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 import { invitationLinkOf } from "../../fixtures/workspace-pages";
-import { settled } from "../../fixtures/workspace-view-pages";
 
 // W5, accept or decline an invitation by its link (M3 design 2, 3.8; decision 1).
 
@@ -40,126 +41,135 @@ test("W5 (API): the link shows the workspace and the role without the address; t
 }, testInfo) => {
   const adminEmail = emailFor(testInfo, "admin");
   const admin = (await registeredPAT(api, adminEmail)).token;
-  // The admin has another workspace, with an invitation of its own: each link and each acceptance must name its
-  // own workspace, whichever row the database reads first.
   const other = slugFor(testInfo, "other");
-  await createWorkspace(api, admin, { name: "Other", slug: other });
-  const slug = slugFor(testInfo);
-  await createWorkspace(api, admin, { name: "Acme", slug });
-  const carolEmail = emailFor(testInfo, "carol");
-  const carol = (await registeredPAT(api, carolEmail)).token;
-  const daveEmail = emailFor(testInfo, "dave");
-  const dave = (await registeredPAT(api, daveEmail)).token;
-  const erinEmail = emailFor(testInfo, "erin");
-  const erin = (await register(api, erinEmail)).access_token;
-  const [toCarol, toDave] = await invite(api, admin, slug, [
-    { email: carolEmail, role: 5 },
-    { email: daveEmail, role: 15 },
-  ]);
-  const [toErin] = await invite(api, admin, other, [{ email: erinEmail, role: 15 }]);
-  if (!toCarol || !toDave || !toErin) {
-    throw new Error("the invitations were not created");
-  }
+  const { slug, carolEmail, carol, daveEmail, dave, erinEmail, erin, toCarol, toDave, toErin } =
+    await test.step("The admin has another workspace, with an invitation of its own", async () => {
+      // Each link and each acceptance must name its own workspace, whichever row the database reads first.
+      await createWorkspace(api, admin, { name: "Other", slug: other });
+      const slug = slugFor(testInfo);
+      await createWorkspace(api, admin, { name: "Acme", slug });
+      const carolEmail = emailFor(testInfo, "carol");
+      const carol = (await registeredPAT(api, carolEmail)).token;
+      const daveEmail = emailFor(testInfo, "dave");
+      const dave = (await registeredPAT(api, daveEmail)).token;
+      const erinEmail = emailFor(testInfo, "erin");
+      const erin = (await register(api, erinEmail)).access_token;
+      const [toCarol, toDave] = await invite(api, admin, slug, [
+        { email: carolEmail, role: 5 },
+        { email: daveEmail, role: 15 },
+      ]);
+      const [toErin] = await invite(api, admin, other, [{ email: erinEmail, role: 15 }]);
+      if (!toCarol || !toDave || !toErin) {
+        throw new Error("the invitations were not created");
+      }
+      return { slug, carolEmail, carol, daveEmail, dave, erinEmail, erin, toCarol, toDave, toErin };
+    });
 
-  // The public view: with the token, the workspace and the role, never the address; the same with a bearer
-  // token; without the token 400; with a changed token or of no invitation, the same 404.
   const view = (id: string, token?: string, headers: Record<string, string> = {}) =>
     api.GET("/api/v0/workspace-invitations/{invitation_id}", {
       params: { path: { invitation_id: id }, query: { token } as { token: string } },
       headers,
     });
-  const shown = await view(toCarol.id, toCarol.token);
-  expect(shown.response.status).toBe(200);
-  expect(shown.data).toEqual({
-    id: toCarol.id,
-    role: 5,
-    declined: false,
-    workspace_name: "Acme",
-    workspace_slug: slug,
-    workspace_logo_url: null,
-    workspace_logo_url_expires_at: null,
-  });
-  expect(JSON.stringify(shown.data)).not.toContain(carolEmail);
-  expect((await view(toErin.id, toErin.token)).data).toEqual({
-    id: toErin.id,
-    role: 15,
-    declined: false,
-    workspace_name: "Other",
-    workspace_slug: other,
-    workspace_logo_url: null,
-    workspace_logo_url_expires_at: null,
-  });
-  expect((await view(toCarol.id, toCarol.token, bearer(dave))).data).toEqual(shown.data);
-  expect((await view(toCarol.id)).response.status).toBe(400);
-  const changed = toCarol.token.slice(0, 10) + (toCarol.token[10] === "A" ? "B" : "A") + toCarol.token.slice(11);
-  const wrong = await view(toCarol.id, changed);
-  const missing = await view(crypto.randomUUID(), toCarol.token);
-  expect([wrong.response.status, wrong.error]).toEqual([404, missing.error]);
-  expect(wrong.error?.code).toBe("workspace.invitation_not_found");
+  const { changed, wrong } =
+    await test.step("The public view: with the token, the workspace and the role, never the address; the same with a bearer token", async () => {
+      // Without the token 400; with a changed token or of no invitation, the same 404.
+      const shown = await view(toCarol.id, toCarol.token);
+      expect(shown.response.status).toBe(200);
+      expect(shown.data).toEqual({
+        id: toCarol.id,
+        role: 5,
+        declined: false,
+        workspace_name: "Acme",
+        workspace_slug: slug,
+        workspace_logo_url: null,
+        workspace_logo_url_expires_at: null,
+      });
+      expect(JSON.stringify(shown.data)).not.toContain(carolEmail);
+      expect((await view(toErin.id, toErin.token)).data).toEqual({
+        id: toErin.id,
+        role: 15,
+        declined: false,
+        workspace_name: "Other",
+        workspace_slug: other,
+        workspace_logo_url: null,
+        workspace_logo_url_expires_at: null,
+      });
+      expect((await view(toCarol.id, toCarol.token, bearer(dave))).data).toEqual(shown.data);
+      expect((await view(toCarol.id)).response.status).toBe(400);
+      const changed = toCarol.token.slice(0, 10) + (toCarol.token[10] === "A" ? "B" : "A") + toCarol.token.slice(11);
+      const wrong = await view(toCarol.id, changed);
+      const missing = await view(crypto.randomUUID(), toCarol.token);
+      expect([wrong.response.status, wrong.error]).toEqual([404, missing.error]);
+      expect(wrong.error?.code).toBe("workspace.invitation_not_found");
+      return { changed, wrong };
+    });
 
-  // Another account's answer: 403 without the address, and nothing changes.
-  const refused = await Promise.all([answer(api, dave, "accept", toCarol), answer(api, dave, "decline", toCarol)]);
-  expect(refused.map((r) => [r.response.status, r.error?.code])).toEqual([
-    [403, "workspace.invitation_email_mismatch"],
-    [403, "workspace.invitation_email_mismatch"],
-  ]);
-  expect(JSON.stringify(refused.map((r) => r.error))).not.toContain(carolEmail);
-  // The invited address without the link's token: 400, nothing read. A wrong token: the 404 of an invitation
-  // that does not exist.
-  const noToken = await api.POST("/api/v0/workspace-invitations/{invitation_id}/accept", {
-    params: { path: { invitation_id: toCarol.id } },
-    body: {} as never,
-    headers: bearer(carol),
+  await test.step("Another account's answer: 403 without the address, and nothing changes", async () => {
+    const refused = await Promise.all([answer(api, dave, "accept", toCarol), answer(api, dave, "decline", toCarol)]);
+    expect(refused.map((r) => [r.response.status, r.error?.code])).toEqual([
+      [403, "workspace.invitation_email_mismatch"],
+      [403, "workspace.invitation_email_mismatch"],
+    ]);
+    expect(JSON.stringify(refused.map((r) => r.error))).not.toContain(carolEmail);
   });
-  expect(noToken.response.status).toBe(400);
-  const badToken = await answer(api, carol, "accept", toCarol, changed);
-  expect([badToken.response.status, badToken.error]).toEqual([404, wrong.error]);
-  await expectMembership(db, slug, carolEmail, null);
+  await test.step("The invited address without the link's token: 400, nothing read", async () => {
+    // A wrong token: the 404 of an invitation that does not exist.
+    const noToken = await api.POST("/api/v0/workspace-invitations/{invitation_id}/accept", {
+      params: { path: { invitation_id: toCarol.id } },
+      body: {} as never,
+      headers: bearer(carol),
+    });
+    expect(noToken.response.status).toBe(400);
+    const badToken = await answer(api, carol, "accept", toCarol, changed);
+    expect([badToken.response.status, badToken.error]).toEqual([404, wrong.error]);
+    await expectMembership(db, slug, carolEmail, null);
+  });
 
-  // carol accepts: a member with the invitation's role; the invitation is used up.
-  const accepted = await answer(api, carol, "accept", toCarol);
-  expect(accepted.response.status).toBe(200);
-  expect(accepted.data).toMatchObject({ slug, role: 5, total_members: 2 });
-  await expectMembership(db, slug, carolEmail, { role: 5, is_active: true });
-  // erin accepts hers: the answer is Other.
-  const erinAccepted = await answer(api, erin, "accept", toErin);
-  expect([erinAccepted.response.status, erinAccepted.data]).toEqual([
-    200,
-    expect.objectContaining({ slug: other, role: 15, total_members: 2 }),
-  ]);
-  await expectMembership(db, other, erinEmail, { role: 15, is_active: true });
-  // dave declines: no membership; the link shows it declined.
-  expect((await answer(api, dave, "decline", toDave)).response.status).toBe(204);
-  await expectMembership(db, slug, daveEmail, null);
-  expect((await view(toDave.id, toDave.token)).data?.declined).toBe(true);
-  await expectInvitations(
-    db,
-    slug,
-    adminEmail,
-    [
-      { email: carolEmail, role: 5, accepted: true, responded: true, deleted: true },
-      { email: daveEmail, role: 15, accepted: false, responded: true, deleted: false },
-    ],
-    [toCarol.token, toDave.token, toErin.token]
-  );
+  await test.step("carol accepts: a member with the invitation's role; the invitation is used up", async () => {
+    const accepted = await answer(api, carol, "accept", toCarol);
+    expect(accepted.response.status).toBe(200);
+    expect(accepted.data).toMatchObject({ slug, role: 5, total_members: 2 });
+    await expectMembership(db, slug, carolEmail, { role: 5, is_active: true });
+    // erin accepts hers: the answer is Other.
+    const erinAccepted = await answer(api, erin, "accept", toErin);
+    expect([erinAccepted.response.status, erinAccepted.data]).toEqual([
+      200,
+      expect.objectContaining({ slug: other, role: 15, total_members: 2 }),
+    ]);
+    await expectMembership(db, other, erinEmail, { role: 15, is_active: true });
+    // dave declines: no membership; the link shows it declined.
+    expect((await answer(api, dave, "decline", toDave)).response.status).toBe(204);
+    await expectMembership(db, slug, daveEmail, null);
+    expect((await view(toDave.id, toDave.token)).data?.declined).toBe(true);
+    await expectInvitations(
+      db,
+      slug,
+      adminEmail,
+      [
+        { email: carolEmail, role: 5, accepted: true, responded: true, deleted: true },
+        { email: daveEmail, role: 15, accepted: false, responded: true, deleted: false },
+      ],
+      [toCarol.token, toDave.token, toErin.token]
+    );
+  });
 
-  // Answered already: carol's is gone, 404; dave's is declined, 409 for either answer.
-  expect((await answer(api, carol, "accept", toCarol)).error?.code).toBe("workspace.invitation_not_found");
-  expect((await view(toCarol.id, toCarol.token)).response.status).toBe(404);
-  const again = await Promise.all([answer(api, dave, "accept", toDave), answer(api, dave, "decline", toDave)]);
-  expect(again.map((r) => [r.response.status, r.error?.code])).toEqual([
-    [409, "workspace.invitation_responded"],
-    [409, "workspace.invitation_responded"],
-  ]);
-  await expectMembership(db, slug, daveEmail, null);
+  await test.step("Answered already: carol's is gone, 404; dave's is declined, 409 for either answer", async () => {
+    expect((await answer(api, carol, "accept", toCarol)).error?.code).toBe("workspace.invitation_not_found");
+    expect((await view(toCarol.id, toCarol.token)).response.status).toBe(404);
+    const again = await Promise.all([answer(api, dave, "accept", toDave), answer(api, dave, "decline", toDave)]);
+    expect(again.map((r) => [r.response.status, r.error?.code])).toEqual([
+      [409, "workspace.invitation_responded"],
+      [409, "workspace.invitation_responded"],
+    ]);
+    await expectMembership(db, slug, daveEmail, null);
+  });
 });
 
-test("W5 (page): signed out, the link shows the workspace and the role and sends the invitee to sign in and back; she accepts, with a double click sending one acceptance, and lands in the workspace, written as the one she opened last; another invitation she ignores says she declined it; a link whose first read does not reach nerve offers to read it again; one deleted while its link is open is refused with the reason, and is no longer valid", async ({
-  api,
-  baseURL,
-  browser,
-  db,
-}, testInfo) => {
+// Signed out, the link shows the workspace and the role and sends the invitee to sign in and back; she accepts, with a
+// double click sending one acceptance, and lands in the workspace, written as the one she opened last; another
+// invitation she ignores says she declined it; a link whose first read does not reach nerve offers to read it again;
+// one deleted while its link is open is refused with the reason, and is no longer valid.
+test("W5 (page): the invitee signs in from the link and accepts", async ({ api, baseURL, browser, db }, testInfo) => {
   const adminEmail = emailFor(testInfo, "admin");
   const admin = await registerOnboarded(api, adminEmail);
   const slug = slugFor(testInfo);
@@ -177,8 +187,7 @@ test("W5 (page): signed out, the link shows the workspace and the role and sends
   await invite(api, admin.access_token, third, [{ email: carolEmail, role: 15 }]);
   const toThird = await invitationTo(api, admin.access_token, third, carolEmail);
 
-  const context = await browser.newContext({ baseURL });
-  const page = await context.newPage();
+  const { page, close } = await newBrowser(browser, baseURL ?? "");
   const watch = await watchPage(page);
   const recorded = recordApi(page);
   await page.goto(invitationLinkOf(toAcme));
@@ -187,20 +196,20 @@ test("W5 (page): signed out, the link shows the workspace and the role and sends
   await page.getByRole("link", { name: "Sign in to accept" }).click();
   // the heading: "Join", the workspace's logo (its initial while it has no image), its name; read again there
   await expect(page.getByText(/^Join\s+A\s+Acme$/)).toBeVisible();
-  await settled(page, recorded);
+  await readsSettled(recorded);
   expect(await submitSignIn(page, carolEmail, password)).toBe(200);
-  await expect(page).toHaveURL(invitationLinkOf(toAcme));
+  await expectArrival(page, invitationLinkOf(toAcme));
 
   // She accepts, with a double click, the link read again, which its acceptance ends: the page sends the link's token
   // once, and opens Acme, which it writes as the one she opened last.
   await expect(page.getByRole("button", { name: "Accept" })).toBeVisible();
-  await settled(page, recorded);
+  await readsSettled(recorded);
   const acceptAcme = `/api/v0/workspace-invitations/${toAcme.id}/accept`;
   const accepted = await sentTo(page, "POST", acceptAcme, () =>
     page.getByRole("button", { name: "Accept" }).dblclick()
   );
   expect([accepted.answer.status(), accepted.body]).toEqual([200, { token: toAcme.token }]);
-  await expect(page).toHaveURL(`/${slug}`);
+  await expectArrival(page, `/${slug}`);
   await expectMembership(db, slug, carolEmail, { role: 5, is_active: true });
   await expect.poll(() => lastWorkspaceOf(db, carolEmail)).toBe(acme.id);
   expect(watch.apiRequests.filter((request) => request === `POST ${acceptAcme}`)).toEqual([`POST ${acceptAcme}`]);
@@ -235,7 +244,7 @@ test("W5 (page): signed out, the link shows the workspace and the role and sends
   );
   await page.goto(invitationLinkOf(toThird));
   await expect(page.getByText("Cannot reach the server for now. Please try again.")).toBeVisible();
-  await page.getByRole("button", { name: "Retry" }).click();
+  await retryButton(page).click();
   await expect(page.getByRole("button", { name: "Accept" })).toBeVisible();
 
   // Third's, deleted while its link is open: nerve refuses the acceptance and says why; the page reads the link again.
@@ -263,10 +272,14 @@ test("W5 (page): signed out, the link shows the workspace and the role and sends
       "Failed to load resource: the server responded with a status of 404 (Not Found)",
     ],
   });
-  await context.close();
+  await close();
 });
 
-test("W5 (page): another address's invitation, once nerve refuses the answer, says it was sent to another address, offers no answer but signing out, and changes nothing; once another tab signs the invitee in, it offers her the answers, and once it signs her out while her acceptance is on its way, the ways to sign in; a link with a changed token, or none, is not valid", async ({
+// Another address's invitation, once nerve refuses the answer, says it was sent to another address, offers no answer
+// but signing out, and changes nothing; once another tab signs the invitee in, it offers her the answers, and once it
+// signs her out while her acceptance is on its way, the ways to sign in; a link with a changed token, or none, is not
+// valid.
+test("W5 (page): what the link shows another account, once used and once deleted", async ({
   api,
   context,
   db,

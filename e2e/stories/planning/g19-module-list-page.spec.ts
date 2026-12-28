@@ -1,13 +1,15 @@
 import type { Page, Response } from "@playwright/test";
 
+import { expectArrival, moveWithinApp } from "../../fixtures/addresses";
 import { addProjectMembers, createProject, projectMembershipOf, projectMemberWrites } from "../../fixtures/api";
 import { expectCountedInDatabase } from "../../fixtures/assert/progress";
 import { anotherTabSignsIn, shownNameOf } from "../../fixtures/auth";
 import { watchPage } from "../../fixtures/browser";
-import { recordApi, tabKey, tabStops, toast } from "../../fixtures/cycle-pages";
 import { modalDialog, shownWithin } from "../../fixtures/dialogs";
 import { createIssue, listIssues, updateIssue } from "../../fixtures/issues";
 import { expectListPageQuiet } from "../../fixtures/issue-list-page";
+import { tabKey, tabStops } from "../../fixtures/keys";
+import { addIssueButton } from "../../fixtures/locators/issue-list";
 import {
   listedOn,
   modulePath,
@@ -30,9 +32,9 @@ import {
 } from "../../fixtures/planning-list-pages";
 import { memberships } from "../../fixtures/planning-lists";
 import { moduleProgress } from "../../fixtures/planning-progress";
-import { answerTo, moveWithinApp, sentHeld } from "../../fixtures/settings-pages";
+import { answerTo, readsSettled, recordApi, sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
-import { settled } from "../../fixtures/workspace-view-pages";
+import { toast } from "../../fixtures/toasts";
 
 // G19, a module's page's work items (M6 P6b spec 2.3, 2.6–2.8, 2.10, R3, R14, R15; M4 handoff M6-02; v0 design 7.7),
 // as mem and Web's guests use them in a browser: a list read belongs to its session and its page, so nerve's late
@@ -64,7 +66,7 @@ async function openWebModules(page: Page, slug: string, webId: string, moduleIds
   await expect.poll(listedOn(page)).toEqual(moduleIds);
 }
 
-test("G19 (page): on the module Next's page the header's layouts, filters, display and new work item are reached by Tab, each by its name; the crumb opens Now, whose header offers its layouts, filters and display only once nerve has answered its preferences; Now's list read is held as the crumb opens Next again, as Back and Forward come back to Next, and as Ops's Launch opens: each page lists its own work items, and Now's late answer comes to none", async ({
+test("G19 (page): a module's page is worked by the keyboard, each control by its name", async ({
   api,
   browserName,
   signedInPage,
@@ -74,81 +76,96 @@ test("G19 (page): on the module Next's page the header's layouts, filters, displ
   await w.item("Plan", { module_ids: [now.id] });
   await w.item("Build", { module_ids: [now.id] });
   await w.item("Ship", { module_ids: [next.id] });
-  // Ops, Acme's other project, mem's too: its module Launch has Deploy
-  const ops = await createProject(api, w.token, w.slug, { name: "Ops", identifier: "OPS" });
-  await addProjectMembers(api, w.token, ops.id, [{ member_id: w.mem.id, role: 15 }]);
-  await turnModules(api, w.token, ops, true);
-  const launch = await createModule(api, w.token, ops.id, { name: "Launch" });
-  await createIssue(api, w.token, ops.id, { name: "Deploy", module_ids: [launch.id] });
+  const { ops, launch, page, quiet } =
+    await test.step("Ops, Acme's other project, mem's too: its module Launch has Deploy", async () => {
+      const ops = await createProject(api, w.token, w.slug, { name: "Ops", identifier: "OPS" });
+      await addProjectMembers(api, w.token, ops.id, [{ member_id: w.mem.id, role: 15 }]);
+      await turnModules(api, w.token, ops, true);
+      const launch = await createModule(api, w.token, ops.id, { name: "Launch" });
+      await createIssue(api, w.token, ops.id, { name: "Deploy", module_ids: [launch.id] });
+      const { page, watch } = await openListPage(signedInPage, w.mem, w.path(next.id));
+      const quiet = quietEachTime(page, watch);
+      await expect.poll(() => shownItems(page)).toEqual(["Ship"]);
+      return { ops, launch, page, quiet };
+    });
 
-  const { page, watch } = await openListPage(signedInPage, w.mem, w.path(next.id));
-  const quiet = quietEachTime(page, watch);
-  await expect.poll(() => shownItems(page)).toEqual(["Ship"]);
-
-  // From the header's crumb of Next, Tab reaches the layouts, the filters, the display and the new work item, in order.
-  await page.getByRole("button", { name: "Next", exact: true }).focus();
-  expect(await tabStops(page, page.locator("body"), tabKey(browserName), 7)).toEqual([
-    "List Layout",
-    "Board Layout",
-    "Calendar Layout",
-    "Table Layout",
-    "Add filter",
-    "Display",
-    "Add work item",
-  ]);
-
-  // The crumb opens Now, nerve's answer to its preferences held: its header offers its new work item, and neither its
-  // layouts, its filters nor its display, which come with nerve's answer; Now's list read is then sent, its answer held.
-  const controls = page.getByRole("button", {
-    name: /^(List Layout|Board Layout|Calendar Layout|Table Layout|Add filter|Display)$/,
+  await test.step("From the header's crumb of Next, Tab reaches the layouts, the filters", async () => {
+    // The display and the new work item, in order.
+    await page.getByRole("button", { name: "Next", exact: true }).focus();
+    expect(await tabStops(page, page.locator("body"), tabKey(browserName), 7)).toEqual([
+      "List Layout",
+      "Board Layout",
+      "Calendar Layout",
+      "Table Layout",
+      "Add filter",
+      "Display",
+      "Add work item",
+    ]);
   });
-  await expect(controls).toHaveCount(6);
-  const preferences = await sentHeld(page, "GET", `/api/v0/me/modules/${now.id}/preferences`, () =>
-    switchModule(page, "Next", "Now")
-  );
-  await expect(page).toHaveURL(w.path(now.id));
-  await expect(page.getByRole("button", { name: "Now", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Add work item", exact: true })).toBeVisible();
-  await expect(controls).toHaveCount(0);
-  const switched = await sentHeld(page, "GET", listed(w.web.id), async () => {
-    expect((await preferences.release()).status()).toBe(200);
-  });
-  await expect(controls).toHaveCount(6);
 
-  // The crumb opens Next again: Next's page lists Ship alone, and counts it; Now's answer comes to it late, and is not
-  // shown.
-  await switchModule(page, "Now", "Next");
-  await expect(page).toHaveURL(w.path(next.id));
-  await expect.poll(() => shownItems(page)).toEqual(["Ship"]);
-  await lateAnswerAway(page, switched, "Build");
-  await expect(headerCount(page, "Next")).toHaveText("1");
-
-  // Back to Now, counted 2 as nerve answered, its list read again, held; Forward to Next, Ship alone.
-  const back = await sentHeld(page, "GET", listed(w.web.id), async () => {
-    await page.goBack();
+  const switched = await test.step("The crumb opens Now, nerve's answer to its preferences held", async () => {
+    // Its header offers its new work item, and neither its layouts, its filters nor its display, which come with
+    // nerve's answer; Now's list read is then sent, its answer held.
+    const controls = page.getByRole("button", {
+      name: /^(List Layout|Board Layout|Calendar Layout|Table Layout|Add filter|Display)$/,
+    });
+    await expect(controls).toHaveCount(6);
+    const preferences = await sentHeld(page, "GET", `/api/v0/me/modules/${now.id}/preferences`, () =>
+      switchModule(page, "Next", "Now")
+    );
+    await expectArrival(page, w.path(now.id));
+    await expect(page.getByRole("button", { name: "Now", exact: true })).toBeVisible();
+    await expect(addIssueButton(page)).toBeVisible();
+    await expect(controls).toHaveCount(0);
+    const switched = await sentHeld(page, "GET", listed(w.web.id), async () => {
+      expect((await preferences.release()).status()).toBe(200);
+    });
+    await expect(controls).toHaveCount(6);
+    return switched;
   });
-  await expect(page).toHaveURL(w.path(now.id));
-  await expect(headerCount(page, "Now")).toHaveText("2");
-  await page.goForward();
-  await expect(page).toHaveURL(w.path(next.id));
-  await expect.poll(() => shownItems(page)).toEqual(["Ship"]);
-  await lateAnswerAway(page, back, "Build");
-  expect(await shownItems(page), "Next's work items, after Now's late answer").toEqual(["Ship"]);
-  await expect(headerCount(page, "Next")).toHaveText("1");
 
-  // Back to Now again, its read held; Ops's Launch, of another project: Deploy alone.
-  const away = await sentHeld(page, "GET", listed(w.web.id), async () => {
-    await page.goBack();
+  await test.step("The crumb opens Next again: Next's page lists Ship alone, and counts it", async () => {
+    // Now's answer comes to it late, and is not shown.
+    await switchModule(page, "Now", "Next");
+    await expectArrival(page, w.path(next.id));
+    await expect.poll(() => shownItems(page)).toEqual(["Ship"]);
+    await lateAnswerAway(page, switched, "Build");
+    await expect(headerCount(page, "Next")).toHaveText("1");
   });
-  await expect(page).toHaveURL(w.path(now.id));
-  await moveWithinApp(page, modulePath(w.slug, ops.id, launch.id));
-  await expect.poll(() => shownItems(page)).toEqual(["Deploy"]);
-  await lateAnswerAway(page, away, "Build");
-  await expect(headerCount(page, "Launch")).toHaveText("1");
-  await quiet();
+
+  await test.step("Back to Now, counted 2 as nerve answered, its list read again, held; Forward to Next, Ship alone", async () => {
+    const back = await sentHeld(page, "GET", listed(w.web.id), async () => {
+      await page.goBack();
+    });
+    await expectArrival(page, w.path(now.id));
+    await expect(headerCount(page, "Now")).toHaveText("2");
+    await page.goForward();
+    await expectArrival(page, w.path(next.id));
+    await expect.poll(() => shownItems(page)).toEqual(["Ship"]);
+    await lateAnswerAway(page, back, "Build");
+    expect(await shownItems(page), "Next's work items, after Now's late answer").toEqual(["Ship"]);
+    await expect(headerCount(page, "Next")).toHaveText("1");
+  });
+
+  await test.step("Back to Now again, its read held; Ops's Launch, of another project: Deploy alone", async () => {
+    const away = await sentHeld(page, "GET", listed(w.web.id), async () => {
+      await page.goBack();
+    });
+    await expectArrival(page, w.path(now.id));
+    await moveWithinApp(page, modulePath(w.slug, ops.id, launch.id), () =>
+      expect.poll(() => shownItems(page)).toEqual(["Deploy"])
+    );
+    await lateAnswerAway(page, away, "Build");
+    await expect(headerCount(page, "Launch")).toHaveText("1");
+    await quiet();
+  });
 });
 
-test("G19 (page): the module Now's page reads its list again and nerve's answer is held; the admin removes mem from Web, takes Build out of Now and makes Fresh in it; mem's search reads Web's projects and the page says he has no access; he joins Web again and Now's page lists Fresh and Plan, as nerve has them now; the late answer of before comes to nothing, and nothing fails", async ({
+// The module Now's page reads its list again and nerve's answer is held; the admin removes mem from Web, takes Build
+// out of Now and makes Fresh in it; mem's search reads Web's projects and the page says he has no access; he joins Web
+// again and Now's page lists Fresh and Plan, as nerve has them now; the late answer of before comes to nothing, and
+// nothing fails.
+test("G19 (page): a module's page reading its list again keeps what it shows, and a late answer goes nowhere", async ({
   api,
   signedInPage,
 }, testInfo) => {
@@ -169,11 +186,11 @@ test("G19 (page): the module Now's page reads its list again and nerve's answer 
   const late = await sentHeld(page, "GET", listed(w.web.id), async () => {
     await page.goBack();
   });
-  await expect(page).toHaveURL(w.path(now.id));
+  await expectArrival(page, w.path(now.id));
   await expect(headerCount(page, "Now")).toHaveText("2");
   const membership = await projectMembershipOf(api, w.token, w.web.id, w.mem.id);
   // Whatever else is read of Web is answered while mem is still in it: all but the one held.
-  await settled(page, recorded, 1);
+  await readsSettled(recorded, 1);
   expect(await projectMemberWrites(api, w.web.id).remove(w.token, membership), "mem removed from Web").toEqual({
     status: 204,
   });
@@ -200,7 +217,12 @@ test("G19 (page): the module Now's page reads its list again and nerve's answer 
   await expectListPageQuiet(page, watch);
 });
 
-test("G19 (page): the module Now's list read is held as another tab signs wanda in, Acme's admin whom Web shows her own work items alone: the page follows her and lists her own, counted 1 as nerve and the database count it, and mem's late answer comes to nothing; as Acme's admin she may make a work item and takes hers out of Now, its row of Now alone removed; gus, Web's guest, signed in next, sees his own alone, counted 1 as nerve and the database count it, with neither a new work item nor a removal", async ({
+// The module Now's list read is held as another tab signs wanda in, Acme's admin whom Web shows her own work items
+// alone: the page follows her and lists her own, counted 1 as nerve and the database count it, and mem's late answer
+// comes to nothing; as Acme's admin she may make a work item and takes hers out of Now, its row of Now alone removed;
+// gus, Web's guest, signed in next, sees his own alone, counted 1 as nerve and the database count it, with neither a
+// new work item nor a removal.
+test("G19 (page): a module's list read held as another account signs in is not shown to it", async ({
   api,
   context,
   db,
@@ -232,7 +254,7 @@ test("G19 (page): the module Now's list read is held as another tab signs wanda 
   const late = await sentHeld(page, "GET", listed(w.web.id), async () => {
     await page.goBack();
   });
-  await expect(page).toHaveURL(w.path(now.id));
+  await expectArrival(page, w.path(now.id));
   await (await anotherTabSignsIn(context, api, wanda.email)).close();
   await expect.poll(() => shownItems(page)).toEqual(["Wanda's own"]);
   await expect(headerCount(page, "Now")).toHaveText("1");
@@ -241,7 +263,7 @@ test("G19 (page): the module Now's list read is held as another tab signs wanda 
   expect(await shownItems(page)).toEqual(["Wanda's own"]);
   // Acme's admin, she may make a work item of Now and take hers out of it, as on Web's page (P6b spec 2.7, R15): nerve
   // takes both from the workspace's admin (issue.create, issue.update), whose project role is a guest's.
-  await expect(page.getByRole("button", { name: "Add work item", exact: true })).toBeVisible();
+  await expect(addIssueButton(page)).toBeVisible();
   await expect(quickAddButton(page)).toBeVisible();
   expect(await rowEntries(page, "Wanda's own")).toEqual([
     "Edit",
@@ -266,16 +288,16 @@ test("G19 (page): the module Now's list read is held as another tab signs wanda 
   await expect.poll(() => shownItems(page)).toEqual(["Gus's own"]);
   await expect(headerCount(page, "Now")).toHaveText("1");
   expect(await counted(gus), "Now's work items counted to gus, by its progress and its list").toEqual([1, 1]);
-  await expect(page.getByRole("button", { name: "Add work item", exact: true })).toHaveCount(0);
+  await expect(addIssueButton(page)).toHaveCount(0);
   await expect(quickAddButton(page)).toHaveCount(0);
   expect(await rowEntries(page, "Gus's own")).toEqual(["Open in new tab", "Copy link"]);
   await quiet();
 });
 
-test("G19 (page): on the module Now's page the sidebar's row of mem adds him to the page's filters, said pressed and kept as the page's own preferences, and takes him out again; on Web's modules list, which the page is left for, the preview of Now shows the same row, which chooses nothing", async ({
-  api,
-  signedInPage,
-}, testInfo) => {
+// On the module Now's page the sidebar's row of mem adds him to the page's filters, said pressed and kept as the
+// page's own preferences, and takes him out again; on Web's modules list, which the page is left for, the preview of
+// Now shows the same row, which chooses nothing.
+test("G19 (page): a module's sidebar's rows add to the page's filters", async ({ api, signedInPage }, testInfo) => {
   const w = await moduleListWorld(api, testInfo);
   const now = await w.module("Now");
   await w.item("Plan", { module_ids: [now.id], assignee_ids: [w.mem.id] });
@@ -316,7 +338,7 @@ test("G19 (page): on the module Now's page the sidebar's row of mem adds him to 
   await openWebModules(page, w.slug, w.web.id, [now.id]);
   await moduleRow(page, now.id, "Now").hover();
   await page.getByRole("button", { name: "More details", exact: true }).click();
-  await expect(page).toHaveURL(`${modulesPath(w.slug, w.web.id)}?peekModule=${now.id}`);
+  await expectArrival(page, `${modulesPath(w.slug, w.web.id)}?peekModule=${now.id}`);
   await expect(page.getByRole("tabpanel").locator("li").filter({ hasText: name })).toBeVisible();
   await expect(his).toHaveCount(0);
   await expectListPageQuiet(page, watch);

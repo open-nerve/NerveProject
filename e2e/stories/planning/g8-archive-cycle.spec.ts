@@ -7,9 +7,10 @@ import {
   slugFor,
 } from "../../fixtures/api";
 import { cycleMoments, expectCycles, type CycleRow } from "../../fixtures/assert/planning";
-import { login, newAccount } from "../../fixtures/auth";
-import { nerveDay } from "../../fixtures/cycle-pages";
+import { login } from "../../fixtures/auth";
 import { createCycle, cycleCalls, listCycles, readCycle } from "../../fixtures/cycles";
+import { nerveDay } from "../../fixtures/days";
+import { newAccount } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
 
 // G8, archiving a project's cycles and restoring them (M6 design 3.3, M6 P1 spec R3): a completed cycle alone, its
@@ -21,10 +22,11 @@ function changed(rows: CycleRow[], name: string, to: Partial<CycleRow>): CycleRo
   return rows.map((c) => (c.name === name ? { ...c, ...to } : c));
 }
 
-test("G8 (API): of Web's Q1 and Q2, ended, Now, current, and Later, a draft, Now and Later may not be archived nor may a guest archive Q1; the member archives Q1, then Q2, a second archive of Q1 writing nothing; they leave Web's list for its archived catalog, Q2 first, and Q1 is still read; the admin restores Q1, a second restore writing nothing, and it is listed again in its place", async ({
-  api,
-  db,
-}, testInfo) => {
+// Of Web's Q1 and Q2, ended, Now, current, and Later, a draft, Now and Later may not be archived nor may a guest
+// archive Q1; the member archives Q1, then Q2, a second archive of Q1 writing nothing; they leave Web's list for its
+// archived catalog, Q2 first, and Q1 is still read; the admin restores Q1, a second restore writing nothing, and it is
+// listed again in its place.
+test("G8 (API): only ended cycles are archived, by whom may, and restored", async ({ api, db }, testInfo) => {
   const admin = await newAccount(api, testInfo, "admin");
   const slug = slugFor(testInfo);
   await createWorkspace(api, admin.token, { name: "Acme", slug });

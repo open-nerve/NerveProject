@@ -1,21 +1,25 @@
+import { moveWithinApp } from "../../fixtures/addresses";
 import { readProjectPreferences } from "../../fixtures/api";
 import { anotherTabSignsIn } from "../../fixtures/auth";
 import { followAccessToken } from "../../fixtures/browser";
-import { toast, turnCycles } from "../../fixtures/cycle-pages";
+import { turnCycles } from "../../fixtures/cycle-pages";
 import { changeCyclePreferences, cyclePreferencesRead } from "../../fixtures/cycles";
 import { closedByEscape, modalDialog } from "../../fixtures/dialogs";
 import { displayPanel } from "../../fixtures/issue-filters-page";
-import { expectListOrder, listGroup, scrollToLastListRow } from "../../fixtures/issue-list-page";
+import { expectListOrder, scrollToLastListRow } from "../../fixtures/issue-list-page";
 import { listIssues, type Issue } from "../../fixtures/issues";
+import { saveButton } from "../../fixtures/locators/controls";
+import { issueTitle } from "../../fixtures/locators/issue-detail";
+import { dialogDescription, newIssueDialog, titleField } from "../../fixtures/locators/issue-dialog";
+import { addIssueButton, groupHeaders, issueBlock, listGroup } from "../../fixtures/locators/issue-list";
+import { groupByToggle } from "../../fixtures/locators/list-controls";
 import {
-  bodiesSent,
   chooseFromRow,
   cycleListWorld,
   deleteAttachment,
   dialogReads,
   headerCount,
   listQueries,
-  listRow,
   loadedAnew,
   openListPage,
   quickAddButton,
@@ -28,9 +32,10 @@ import {
   workItemLayoutButton,
 } from "../../fixtures/planning-list-pages";
 import { expectPages, ids, idsDown, memberships } from "../../fixtures/planning-lists";
-import { moveWithinApp } from "../../fixtures/settings-pages";
+import { bodiesSent } from "../../fixtures/requests";
 import { storedFile } from "../../fixtures/storage";
 import { expect, test } from "../../fixtures/test";
+import { toast } from "../../fixtures/toasts";
 
 // G15, a cycle's page's work items (M6 P5b spec 2.1, 2.6, 2.10; M4 handoffs M6-01, M6-02; M5 handoff M5-M6-02), as
 // mem uses them in his browser: the cycle's own work items in each layout under the page's own preferences, an
@@ -40,7 +45,11 @@ import { expect, test } from "../../fixtures/test";
 // ends without an unexpected failure (expectListPageQuiet). The world is made through the API, nerve's answers are
 // read back through it and the database.
 
-test("G15 (page): Now's page lists only Now's work items in the list, the board, the calendar and the table, each layout saved as the page's own; its grouping and a property, changed, stay when the page is loaded again and Web's own preferences do not change; Old's page, archived, lists its own read-only; with Web's cycles off Now's page, loaded again, reads neither its preferences nor its work items", async ({
+// Now's page lists only Now's work items in the list, the board, the calendar and the table, each layout saved as the
+// page's own; its grouping and a property, changed, stay when the page is loaded again and Web's own preferences do
+// not change; Old's page, archived, lists its own read-only; with Web's cycles off Now's page, loaded again, reads
+// neither its preferences nor its work items.
+test("G15 (page): a cycle's page lists its own work items in each layout, saved as the page's own", async ({
   api,
   baseURL,
   browser,
@@ -70,20 +79,17 @@ test("G15 (page): Now's page lists only Now's work items in the list, the board,
   // Each layout lists Now's two work items, each in that layout's own place for it (a list's group, a board's column of
   // its state, the calendar's day of its date, the table), and nerve keeps the layout as the page's own.
   const places = {
-    List: page.locator('[class~="group/list-header"]').locator("../.."),
+    List: groupHeaders(page).locator("../.."),
     Board: page.locator(`[id^="${build.state_id}__"]`),
     Calendar: page.locator(`button[aria-label="${due}"]`).locator("xpath=preceding-sibling::div[1]"),
     Table: page.getByRole("table"),
   };
-  await (
-    [
-      ["List", "list"],
-      ["Board", "kanban"],
-      ["Calendar", "calendar"],
-      ["Table", "spreadsheet"],
-    ] as const
-  ).reduce(async (before, [layout, key]) => {
-    await before;
+  for (const [layout, key] of [
+    ["List", "list"],
+    ["Board", "kanban"],
+    ["Calendar", "calendar"],
+    ["Table", "spreadsheet"],
+  ] as const) {
     await test.step(`the ${layout.toLowerCase()} layout`, async () => {
       if ((await workItemLayoutButton(page, layout).getAttribute("aria-pressed")) !== "true")
         await workItemLayoutButton(page, layout).click();
@@ -94,13 +100,13 @@ test("G15 (page): Now's page lists only Now's work items in the list, the board,
       await expect.poll(async () => (await saved()).layout).toBe(key);
       await quiet();
     });
-  }, Promise.resolve());
+  }
 
   // The list grouped by priority, without the work items' IDs: as the page's own preferences, which it shows when
   // loaded again, in another browser of mem's.
   await workItemLayoutButton(page, "List").click();
   const panel = await displayPanel(page);
-  const groupBy = panel.getByRole("button", { name: "Group by", exact: true });
+  const groupBy = groupByToggle(panel);
   if ((await groupBy.getAttribute("aria-expanded")) !== "true") await groupBy.click();
   await groupBy.locator("../..").getByRole("button", { name: "Priority", exact: true }).click();
   await panel.getByRole("button", { name: "ID", exact: true }).click();
@@ -121,17 +127,15 @@ test("G15 (page): Now's page lists only Now's work items in the list, the board,
   await quiet();
 
   // Old's page, archived: its own work item, which offers no change; no new work item.
-  await moveWithinApp(page, w.path(old.id));
-  await expect.poll(() => shownItems(page)).toEqual(["Shipped"]);
+  await moveWithinApp(page, w.path(old.id), () => expect.poll(() => shownItems(page)).toEqual(["Shipped"]));
   expect(await rowEntries(page, "Shipped")).toEqual(["Open in new tab", "Copy link"]);
-  await expect(page.getByRole("button", { name: "Add work item", exact: true })).toHaveCount(0);
+  await expect(addIssueButton(page)).toHaveCount(0);
   await quiet();
 
   // Web's cycles off: Now's page, loaded again, shows that, and reads neither its preferences nor its work items.
   await turnCycles(api, w.token, w.web, false);
-  await moveWithinApp(page, w.path(now.id));
   // the page has not read Web again: it shows Now's work items, read before Web's cycles were turned off
-  await expect.poll(() => shownItems(page)).toEqual(["Build", "Plan"]);
+  await moveWithinApp(page, w.path(now.id), () => expect.poll(() => shownItems(page)).toEqual(["Build", "Plan"]));
   await quiet();
   await loadedAnew(browser, baseURL ?? "", api, w.mem, w.path(now.id), async (again, seen) => {
     await expect(again.getByText("Cycles is not enabled for this project.", { exact: true })).toBeVisible();
@@ -144,7 +148,11 @@ test("G15 (page): Now's page lists only Now's work items in the list, the board,
   });
 });
 
-test("G15 (page): Now's 51 work items, two with real attachments (1 and 3), page by attachments both ways in the list, each once, as nerve pages them; the table shows each count and sorts by it, and after a sign-in anew shows the counts an added and a deleted attachment leave; a state changed across the list's groups and an archiving change the counts as nerve answers", async ({
+// Now's 51 work items, two with real attachments (1 and 3), page by attachments both ways in the list, each once, as
+// nerve pages them; the table shows each count and sorts by it, and after a sign-in anew shows the counts an added and
+// a deleted attachment leave; a state changed across the list's groups and an archiving change the counts as nerve
+// answers.
+test("G15 (page): a cycle's 51 work items page by attachments both ways in the list and the table", async ({
   api,
   context,
   signedInPage,
@@ -153,10 +161,9 @@ test("G15 (page): Now's 51 work items, two with real attachments (1 and 3), page
   const w = await cycleListWorld(api, testInfo);
   const [now, other] = [await w.cycle("Now"), await w.cycle("Other")];
   const todo = w.states.Todo ?? "";
-  const made = await Array.from({ length: 51 }, (_, n) => `W${String(n + 1).padStart(2, "0")}`).reduce(
-    async (before, name) => [...(await before), await w.item(name, { cycle_id: now.id, state_id: todo })],
-    Promise.resolve([] as Issue[])
-  );
+  const made: Issue[] = [];
+  for (let n = 1; n <= 51; n++)
+    made.push(await w.item(`W${String(n).padStart(2, "0")}`, { cycle_id: now.id, state_id: todo }));
   await w.item("Loose", { state_id: todo });
   await w.item("Elsewhere", { cycle_id: other.id, state_id: todo });
   const [one, three] = [made[6]!, made[22]!];
@@ -214,15 +221,15 @@ test("G15 (page): Now's 51 work items, two with real attachments (1 and 3), page
   // Each way: the first 50, then the rest from the group's cursor, each once; no more to load.
   const pages = async (want: string[]) => {
     await expectListOrder(group, want.slice(0, 50));
-    await expect(group.locator('[class~="group/list-header"]')).toHaveText("Todo51");
+    await expect(groupHeaders(group)).toHaveText("Todo51");
     await scrollToLastListRow(group);
     await group.getByRole("button", { name: "Load more" }).click();
     await expectListOrder(group, want);
     await expect(group.getByRole("button", { name: "Load more" })).toHaveCount(0);
   };
   // the rows of the two first, with their counts
-  await expect(listRow(page, three.id)).toContainText("Attachments3");
-  await expect(listRow(page, one.id)).toContainText("Attachments1");
+  await expect(issueBlock(page, three.id)).toContainText("Attachments3");
+  await expect(issueBlock(page, one.id)).toContainText("Attachments1");
   await pages(down);
   expect(Object.fromEntries(queries.find((query) => query.has("cursor"))!)).toMatchObject({
     cycle_id: now.id,
@@ -277,23 +284,23 @@ test("G15 (page): Now's 51 work items, two with real attachments (1 and 3), page
     .first()
     .evaluate((row) => row.id.split("_")[1]);
   const moved = made.find((issue) => issue.id === first)!;
-  await listRow(page, moved.id).getByRole("button", { name: "State: Todo", exact: true }).click();
+  await issueBlock(page, moved.id).getByRole("button", { name: "State: Todo", exact: true }).click();
   await page.getByRole("option", { name: "Done", exact: true }).click();
-  await expect(group.locator('[class~="group/list-header"]')).toHaveText("Todo50");
-  await expect(listGroup(page, "Done").locator('[class~="group/list-header"]')).toHaveText("Done1");
+  await expect(groupHeaders(group)).toHaveText("Todo50");
+  await expect(groupHeaders(listGroup(page, "Done"))).toHaveText("Done1");
   await expect(headerCount(page, "Now")).toHaveText("51");
   await scrollToLastListRow(listGroup(page, "Done"));
   await chooseFromRow(page, moved.name, "Archive");
   await modalDialog(page).getByRole("button", { name: "Archive", exact: true }).click();
-  await expect(listRow(page, moved.id)).toHaveCount(0);
+  await expect(issueBlock(page, moved.id)).toHaveCount(0);
   await expect(listGroup(page, "Done")).toHaveCount(0);
-  await expect(group.locator('[class~="group/list-header"]')).toHaveText("Todo50");
+  await expect(groupHeaders(group)).toHaveText("Todo50");
   await expect(headerCount(page, "Now")).toHaveText("50");
   expect((await listIssues(api, token, w.web.id, { cycle_id: [now.id], limit: 1 })).total).toBe(50);
   await quiet();
 });
 
-test("G15 (page): on Now's page the header's new work item and a quick one each send one request, with Now, and join it; Leave, removed from Now, leaves it; a row's edit dialog stays open with its work item while the page checks it, on Now's page and on Web's; Ended's page offers neither a new work item nor a removal", async ({
+test("G15 (page): work items made and moved on a cycle's page join and leave it", async ({
   api,
   browserName,
   db,
@@ -312,74 +319,83 @@ test("G15 (page): on Now's page the header's new work item and a quick one each 
   const bodies = await bodiesSent(page, browserName, "POST", created);
   await expect.poll(() => shownItems(page)).toEqual(["Keep", "Leave"]);
 
-  // The header's new work item: the dialog keeps to Web, and its one request names Now.
   const from = watch.apiRequests.length;
-  await page.getByRole("button", { name: "Add work item", exact: true }).click();
-  const form = page.getByRole("dialog", { name: "Create new work item", exact: true });
-  await expect(form.getByRole("button", { name: "Project: Web", exact: true })).toBeDisabled();
-  await form.getByRole("textbox", { name: "Title", exact: true }).fill("Made in the header");
-  // The description's editor mounts late and moves Save down, and a save before it is refused: wait (M8 P4 spec 2.10).
-  await expect(
-    form.locator('[id="editor-container-issue-modal-editor"] .tiptap[contenteditable="true"]')
-  ).toBeVisible();
-  await form.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(form).toHaveCount(0);
-  // A quick one at the list's end, by its name and Enter.
-  await quickAddButton(page).click();
-  await page.getByRole("textbox", { name: "Work item title", exact: true }).fill("Made quickly");
-  await page.keyboard.press("Enter");
-  await expect.poll(() => shownItems(page)).toEqual(["Keep", "Leave", "Made in the header", "Made quickly"]);
-  expect(bodies.map((body) => (body as { name: string; cycle_id?: string }).cycle_id)).toEqual([now.id, now.id]);
-  expect(
-    watch.apiRequests.slice(from).filter((request) => !request.startsWith("GET ")),
-    "the writes of the two"
-  ).toEqual([`POST ${created}`, `POST ${created}`]);
+  const form =
+    await test.step("The header's new work item: the dialog keeps to Web, and its one request names Now", async () => {
+      await addIssueButton(page).click();
+      const form = newIssueDialog(page);
+      await expect(form.getByRole("button", { name: "Project: Web", exact: true })).toBeDisabled();
+      await titleField(form).fill("Made in the header");
+      return form;
+    });
+  await test.step("The description's editor mounts late and moves Save down, and a save before it is refused", async () => {
+    // Wait (M8 P4 spec 2.10).
+    await expect(dialogDescription(form)).toBeVisible();
+    await saveButton(form).click();
+    await expect(form).toHaveCount(0);
+  });
+  await test.step("A quick one at the list's end, by its name and Enter", async () => {
+    await quickAddButton(page).click();
+    await issueTitle(page).fill("Made quickly");
+    await page.keyboard.press("Enter");
+    await expect.poll(() => shownItems(page)).toEqual(["Keep", "Leave", "Made in the header", "Made quickly"]);
+    expect(bodies.map((body) => (body as { name: string; cycle_id?: string }).cycle_id)).toEqual([now.id, now.id]);
+    expect(
+      watch.apiRequests.slice(from).filter((request) => !request.startsWith("GET ")),
+      "the writes of the two"
+    ).toEqual([`POST ${created}`, `POST ${created}`]);
+  });
 
-  // Leave removed from Now: one change to no cycle; its row leaves and the page says so.
-  const changes = await bodiesSent(page, browserName, "PATCH", `/api/v0/issues/${leave.id}`);
-  await chooseFromRow(page, "Leave", "Remove from cycle");
-  await expect(toast(page, "Work item removed from the cycle successfully.")).toBeVisible();
-  await expect.poll(() => shownItems(page)).toEqual(["Keep", "Made in the header", "Made quickly"]);
-  expect(changes).toEqual([{ cycle_id: null }]);
-  expect(
-    (await memberships(db, w.web.id)).filter((row) => row.target === "Now"),
-    "Now's rows: the two new ones joined, Leave's removed"
-  ).toEqual([
-    { kind: "cycle", target: "Now", archived: false, item: "Keep", removed: false },
-    { kind: "cycle", target: "Now", archived: false, item: "Leave", removed: true },
-    { kind: "cycle", target: "Now", archived: false, item: "Made in the header", removed: false },
-    { kind: "cycle", target: "Now", archived: false, item: "Made quickly", removed: false },
-  ]);
-  await quiet();
+  await test.step("Leave removed from Now: one change to no cycle; its row leaves and the page says so", async () => {
+    const changes = await bodiesSent(page, browserName, "PATCH", `/api/v0/issues/${leave.id}`);
+    await chooseFromRow(page, "Leave", "Remove from cycle");
+    await expect(toast(page, "Work item removed from the cycle successfully.")).toBeVisible();
+    await expect.poll(() => shownItems(page)).toEqual(["Keep", "Made in the header", "Made quickly"]);
+    expect(changes).toEqual([{ cycle_id: null }]);
+    expect(
+      (await memberships(db, w.web.id)).filter((row) => row.target === "Now"),
+      "Now's rows: the two new ones joined, Leave's removed"
+    ).toEqual([
+      { kind: "cycle", target: "Now", archived: false, item: "Keep", removed: false },
+      { kind: "cycle", target: "Now", archived: false, item: "Leave", removed: true },
+      { kind: "cycle", target: "Now", archived: false, item: "Made in the header", removed: false },
+      { kind: "cycle", target: "Now", archived: false, item: "Made quickly", removed: false },
+    ]);
+    await quiet();
+  });
 
-  // Keep's edit dialog, on Now's page and then on Web's: the dialog reads Keep alone, the list as it was behind it.
   const editStays = async () => {
     await dialogReads(page, keep.id, w.web.id, () => chooseFromRow(page, "Keep", "Edit"));
-    await expect(modalDialog(page).getByRole("textbox", { name: "Title", exact: true })).toHaveValue("Keep");
+    await expect(titleField(modalDialog(page))).toHaveValue("Keep");
     expect(await closedByEscape(page)).toBe(true);
   };
-  await editStays();
-  // Until Web's page is drawn, its route's module in and its render done, Now's page stays, and Keep's row there
-  // answers: Web's page is there once it has read its own list (no cycle in the query), drawn from that answer.
-  const webList = page.waitForResponse((response) => {
-    const url = new URL(response.url());
-    return (
-      response.request().method() === "GET" &&
-      url.pathname === `/api/v0/projects/${w.web.id}/issues` &&
-      !url.searchParams.has("cycle_id")
-    );
+  await test.step("Keep's edit dialog, on Now's page and then on Web's", async () => {
+    // The dialog reads Keep alone, the list as it was behind it.
+    await editStays();
   });
-  await moveWithinApp(page, w.projectPath);
-  await webList;
-  await expect(rowOptions(page, "Keep")).toBeVisible();
-  await editStays();
-  await quiet();
+  await test.step("Until Web's page is drawn, its route's module in and its render done, Now's page stays", async () => {
+    // And Keep's row there answers: Web's page is there once it has read its own list (no cycle in the query),
+    // drawn from that answer.
+    const webList = page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return (
+        response.request().method() === "GET" &&
+        url.pathname === `/api/v0/projects/${w.web.id}/issues` &&
+        !url.searchParams.has("cycle_id")
+      );
+    });
+    await moveWithinApp(page, w.projectPath, () => webList);
+    await expect(rowOptions(page, "Keep")).toBeVisible();
+    await editStays();
+    await quiet();
+  });
 
-  // Ended's page: its work item offers only to be opened or linked; no new work item, in the header or the list.
-  await moveWithinApp(page, w.path(ended.id));
-  await expect.poll(() => shownItems(page)).toEqual(["Finished"]);
-  expect(await rowEntries(page, "Finished")).toEqual(["Open in new tab", "Copy link"]);
-  await expect(page.getByRole("button", { name: "Add work item", exact: true })).toHaveCount(0);
-  await expect(quickAddButton(page)).toHaveCount(0);
-  await quiet();
+  await test.step("Ended's page: its work item offers only to be opened or linked", async () => {
+    // No new work item, in the header or the list.
+    await moveWithinApp(page, w.path(ended.id), () => expect.poll(() => shownItems(page)).toEqual(["Finished"]));
+    expect(await rowEntries(page, "Finished")).toEqual(["Open in new tab", "Copy link"]);
+    await expect(addIssueButton(page)).toHaveCount(0);
+    await expect(quickAddButton(page)).toHaveCount(0);
+    await quiet();
+  });
 });

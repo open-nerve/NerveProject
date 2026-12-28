@@ -1,9 +1,9 @@
 import type { Page } from "@playwright/test";
 
+import { expectArrival } from "../../fixtures/addresses";
 import { archiveProject } from "../../fixtures/api";
 import { contentOf, intakeRowOf } from "../../fixtures/assert/intake";
-import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { failedLoads, recordApi, toast } from "../../fixtures/cycle-pages";
+import { expectQuietConsole, failedLoads, watchPage } from "../../fixtures/browser";
 import { intakeIssueUpdated, submitIntakeIssue, triageIntakeIssue } from "../../fixtures/intake";
 import {
   commentField,
@@ -21,13 +21,15 @@ import {
   selecting,
   shownRows,
   shownStatus,
-  writesSeen,
-  wrote,
-  type ApiWrite,
 } from "../../fixtures/intake-pages";
 import { createIssue, type Issue } from "../../fixtures/issues";
+import { deleteButton, deleteItem } from "../../fixtures/locators/controls";
+import { issueTitle } from "../../fixtures/locators/issue-detail";
+import { issueRow } from "../../fixtures/locators/issue-list";
+import { mainSidebar } from "../../fixtures/locators/workspace-menu";
+import { type ApiWrite, readsSettled, recordApi, writesSeen, wrote } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
-import { settled } from "../../fixtures/workspace-view-pages";
+import { toast } from "../../fixtures/toasts";
 
 // H11's page version, the text of a work item of a project's intake and who may change it (M7 design 2, 3.6; P5a
 // spec 2.4, 2.7, 2.9, 2.12, R3, R15, R16, R17, R20, R27): its admin changes its name, its description and its
@@ -46,7 +48,7 @@ import { settled } from "../../fixtures/workspace-view-pages";
 async function expectReadOnly(page: Page, issue: Issue, name = issue.name): Promise<void> {
   const detail = intakeDetail(page);
   await expect(detail.getByText(name, { exact: true })).toBeVisible();
-  await expect(detail.getByRole("textbox", { name: "Work item title", exact: true })).toHaveCount(0);
+  await expect(issueTitle(detail)).toHaveCount(0);
   await expect(intakeDescription(page, issue)).toHaveAttribute("contenteditable", "false");
   await expect(detail.getByRole("button", { name: /^Priority: / })).toBeDisabled();
   await expect(detail.getByRole("button", { name: "Add assignees", exact: true })).toBeDisabled();
@@ -62,7 +64,10 @@ async function thumbsUp(page: Page, writes: readonly ApiWrite[], issue: Issue) {
   );
 }
 
-test("H11 (page): alice, Web's admin, changes the name, the description and the priority of the work item bob submitted to its intake, each by the intake's change, and restores bob's version of its description; she comments on it and reacts to it as to any work item, and is offered its deletion; the list of Web's work items she left does not list it", async ({
+// Alice, Web's admin, changes the name, the description and the priority of the work item bob submitted to its intake,
+// each by the intake's change, and restores bob's version of its description; she comments on it and reacts to it as
+// to any work item, and is offered its deletion; the list of Web's work items she left does not list it.
+test("H11 (page): alice, Web's admin, changes an intake's work item on its detail", async ({
   api,
   browserName,
   db,
@@ -84,16 +89,16 @@ test("H11 (page): alice, Web's admin, changes the name, the description and the 
   const writes = await writesSeen(page, browserName);
   const reads = recordApi(page);
   await page.goto(`/${slug}/projects/${web.id}/issues`);
-  await expect(page.locator(`[data-issue-id="${fix.id}"]`)).toBeVisible();
+  await expect(issueRow(page, fix.id)).toBeVisible();
   await intakeEntry(page, slug, web.id, 1).click();
-  await expect(page).toHaveURL(selecting(crash));
+  await expectArrival(page, selecting(crash));
   const description = intakeDescription(page, crash);
   await expect(description).toHaveText("It crashes often");
 
   // Its name, its description and its priority: each a change of the intake's, carrying itself alone.
   const detail = intakeDetail(page);
   const edit = intakeEditPath(crash);
-  const title = detail.getByRole("textbox", { name: "Work item title", exact: true });
+  const title = issueTitle(detail);
   expect(await wrote(page, writes, "PATCH", edit, () => title.fill("Crash in Firefox"))).toEqual([
     { name: "Crash in Firefox" },
     200,
@@ -153,12 +158,9 @@ test("H11 (page): alice, Web's admin, changes the name, the description and the 
   expect(await intakeRowOf(db, crash.id)).toMatchObject({ status: "pending" });
 
   // Back on Web's work items by the sidebar, the detail's reads answered: the list held lists Fix the login alone.
-  await expect.poll(() => reads().pending).toBe(0);
-  await page
-    .getByRole("complementary", { name: "Main sidebar", exact: true })
-    .getByRole("link", { name: "Work items", exact: true })
-    .click();
-  await expect(page.locator(`[data-issue-id="${fix.id}"]`)).toBeVisible();
+  await readsSettled(reads);
+  await mainSidebar(page).getByRole("link", { name: "Work items", exact: true }).click();
+  await expect(issueRow(page, fix.id)).toBeVisible();
   await expect
     .poll(() => page.locator("[data-issue-id]").evaluateAll((rows) => rows.map((row) => row.dataset.issueId)))
     .toEqual([fix.id]);
@@ -171,7 +173,11 @@ test("H11 (page): alice, Web's admin, changes the name, the description and the 
   await expectQuietConsole(page, watch);
 });
 
-test("H11 (page): bob, a member of Web, changes the name and the priority of the work item he submitted to its intake, by the intake's change, its deletion alone in its menu; Gus's idea, not his, he reads alone, its description's versions too, which he may not restore, and comments on; he deletes his own: it leaves the intake, the list focused and its first row selected", async ({
+// Bob, a member of Web, changes the name and the priority of the work item he submitted to its intake, by the intake's
+// change, its deletion alone in its menu; Gus's idea, not his, he reads alone, its description's versions too, which
+// he may not restore, and comments on; he deletes his own: it leaves the intake, the list focused and its first row
+// selected.
+test("H11 (page): bob, a member, changes the work item he submitted to the intake, by the intake's change", async ({
   api,
   browserName,
   db,
@@ -197,13 +203,13 @@ test("H11 (page): bob, a member of Web, changes the name and the priority of the
   const open = page.getByRole("tab", { name: "Open", exact: true });
   await open.click();
   await expect.poll(() => shownRows(page)).toEqual([dark, idea].map(rowName));
-  await expect(page).toHaveURL(selecting(dark));
+  await expectArrival(page, selecting(dark));
   await expect(intakeDescription(page, dark)).toHaveText("Too bright");
 
   // His own: its name and its priority his to change, through the intake; its deletion alone in its menu.
   const detail = intakeDetail(page);
   const edit = intakeEditPath(dark);
-  const title = detail.getByRole("textbox", { name: "Work item title", exact: true });
+  const title = issueTitle(detail);
   expect(await wrote(page, writes, "PATCH", edit, () => title.fill("Dark mode, please"))).toEqual([
     { name: "Dark mode, please" },
     200,
@@ -240,15 +246,15 @@ test("H11 (page): bob, a member of Web, changes the name and the priority of the
   // list focused, Gus's idea selected in its place.
   await intakeRow(page, { ...dark, name: "Dark mode, please" }).click();
   await expectHeaderOf(page, dark);
-  await settled(page, recorded);
+  await readsSettled(recorded);
   await detail.getByRole("button", { name: "Options", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
+  await deleteItem(page).click();
   const deleting = page.getByRole("dialog", { name: "Delete work item", exact: true });
   await expect(deleting).toContainText("The work item itself is deleted, not only its place in the intake.");
-  const confirm = deleting.getByRole("button", { name: "Delete", exact: true });
+  const confirm = deleteButton(deleting);
   expect(await wrote(page, writes, "DELETE", edit, () => confirm.click())).toEqual([null, 204]);
   await expect(page.getByRole("region", { name: "Intake work items", exact: true })).toBeFocused();
-  await expect(page).toHaveURL(selecting(idea));
+  await expectArrival(page, selecting(idea));
   await expect(deleting).toHaveCount(0);
   await expect(toast(page, "Work item deleted successfully")).toBeVisible();
   await expect.poll(() => shownRows(page)).toEqual([rowName(idea)]);
@@ -274,7 +280,10 @@ test("H11 (page): bob, a member of Web, changes the name and the priority of the
   await expectQuietConsole(page, watch, { errors: failedLoads(browserName, 404) });
 });
 
-test("H11 (page): gus, a guest of Web, changes the name and the description of the work item he submitted to its intake, each change carrying itself alone, by the intake's change; its properties he reads alone, its description's versions he is neither offered nor reads, nor is he offered its deletion; he reacts to it", async ({
+// Gus, a guest of Web, changes the name and the description of the work item he submitted to its intake, each change
+// carrying itself alone, by the intake's change; its properties he reads alone, its description's versions he is
+// neither offered nor reads, nor is he offered its deletion; he reacts to it.
+test("H11 (page): gus, a guest, changes the name and the description of the work item he submitted", async ({
   api,
   browserName,
   db,
@@ -296,14 +305,14 @@ test("H11 (page): gus, a guest of Web, changes the name and the description of t
   const open = page.getByRole("tab", { name: "Open", exact: true });
   await open.click();
   await expect.poll(() => shownRows(page)).toEqual([rowName(idea)]);
-  await expect(page).toHaveURL(selecting(idea));
+  await expectArrival(page, selecting(idea));
   const description = intakeDescription(page, idea);
   await expect(description).toHaveText("Make it blue");
 
   // Its name, then its description: each change of the intake's carries itself alone.
   const detail = intakeDetail(page);
   const edit = intakeEditPath(idea);
-  const title = detail.getByRole("textbox", { name: "Work item title", exact: true });
+  const title = issueTitle(detail);
   expect(await wrote(page, writes, "PATCH", edit, () => title.fill("Gus's blue idea"))).toEqual([
     { name: "Gus's blue idea" },
     200,
@@ -339,7 +348,10 @@ test("H11 (page): gus, a guest of Web, changes the name and the description of t
   await expectQuietConsole(page, watch);
 });
 
-test("H11 (page): on Web's closed tab, alice, its admin, reads a declined work item alone, offered neither its change, nor a triage, nor its deletion, and reacts to it; a duplicate, read alone too, names the work item it duplicates and links to it; Web archived, its intake shows the archived page and reads no list", async ({
+// On Web's closed tab, alice, its admin, reads a declined work item alone, offered neither its change, nor a triage,
+// nor its deletion, and reacts to it; a duplicate, read alone too, names the work item it duplicates and links to it;
+// Web archived, its intake shows the archived page and reads no list.
+test("H11 (page): on Web's closed tab, alice only reads and reacts to a declined work item and a duplicate", async ({
   api,
   browserName,
   db,
@@ -362,7 +374,7 @@ test("H11 (page): on Web's closed tab, alice, its admin, reads a declined work i
   const reads = recordApi(page);
   await page.goto(`${intakePath(slug, web.id)}?currentTab=closed`);
   await expect.poll(() => shownRows(page)).toEqual([spam, again].map(rowName));
-  await expect(page).toHaveURL(selecting(spam));
+  await expectArrival(page, selecting(spam));
   await expectHeaderOf(page, spam);
   await expect(shownStatus(page, "Declined")).toBeVisible();
   await expectReadOnly(page, spam);
@@ -390,13 +402,13 @@ test("H11 (page): on Web's closed tab, alice, its admin, reads a declined work i
   await expectQuietConsole(page, watch);
 
   // Web archived, its intake opened anew once the page's reads are answered: the archived page, and no list read.
-  await expect.poll(() => reads().pending).toBe(0);
+  await readsSettled(reads);
   await archiveProject(api, alice.token, web.id);
   const opened = recordApi(page);
   await page.goto(intakePath(slug, web.id));
   await expect(page.getByText("This project is archived", { exact: true })).toBeVisible();
   await expect(intakeDetail(page)).toHaveCount(0);
-  await expect.poll(() => opened().pending).toBe(0);
+  await readsSettled(opened);
   expect(intakeListReads(opened().requests)).toEqual([]);
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
 });

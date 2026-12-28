@@ -322,6 +322,16 @@ E2E_SHARD ?=
 e2e: build build-s3-fixture ## 构建 bin/nerve 并运行端到端测试（需要 Node、Go、Docker 和 Playwright 的浏览器，见 README）
 	cd e2e && NERVE_VERSION="$$VERSION" NERVE_COMMIT="$$COMMIT" pnpm exec playwright test $(if $(E2E_SHARD),--shard=$(E2E_SHARD))
 
+# 平常不跑，持续集成也不跑。该跑的时候：改了会展开、弹出或晚到的界面；或持续集成偶尔红一次，样子是“点了没反应”。
+# Playwright 按下就抬起，按着时控件被挪走只偶尔碰上；这里每次点击按住 250 毫秒，碰上的就红。红了先看按着时什么在动：故事漏了等，就补上
+# 等待；产品不该动，就修产品。本来就不该按久的一次点击在故事里写 click({ delay: 0 })，并写明理由，就不按住它（e2e/fixtures/held-clicks.ts）。
+# STORIES 原样交给 Playwright：文件、目录，也可以带 --workers=3 一类的选项；不给时跑全部故事。
+STORIES ?=
+
+.PHONY: e2e-held
+e2e-held: build build-s3-fixture ## 每次点击都按住 250 毫秒跑故事，找按着时会被挪走的控件（平常不跑）：make e2e-held STORIES="stories/issue stories/files"
+	cd e2e && E2E_HOLD_CLICKS=250 NERVE_VERSION="$$VERSION" NERVE_COMMIT="$$COMMIT" pnpm exec playwright test --project=chromium --no-deps $(STORIES)
+
 .PHONY: plane-schema
 plane-schema: ## 重新生成 Plane 表结构快照（需要 Docker，见 tools/plane-schema/README.md）
 	tools/plane-schema/extract.sh

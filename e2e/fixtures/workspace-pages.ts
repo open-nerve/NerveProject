@@ -1,53 +1,20 @@
-import { expect, type Browser, type Locator, type Page, type Response } from "@playwright/test";
+import { expect, type Locator, type Page, type Response } from "@playwright/test";
 
 import type { WorkspaceInvitation } from "./api";
-import { password, signInContext, type AuthTokens } from "./auth";
-import { submitSignIn } from "./auth-pages";
-import { watchPage, type PageWatch } from "./browser";
 import { modalDialog, pageBehindHidden, sentWithin } from "./dialogs";
-import { answerTo, expectListBesideButton, sentTo } from "./settings-pages";
+import { deleteButton } from "./locators/controls";
+import { workspaceMenuButton } from "./locators/workspace-menu";
+import { expectListBesideButton } from "./menus";
+import { answerTo, sentTo } from "./requests";
 
 // The workspace's pages (M3 design 7.5), as a person uses them.
-
-/**
- * A page of a browser of its own, signed in with tokens at the nerve of baseURL: another person's, beside the test's
- * page, on the clock of timezoneId when given (the machine's otherwise). Its context closes when the test's function
- * returned by it is called.
- */
-export async function anotherBrowser(
-  browser: Browser,
-  baseURL: string,
-  tokens: AuthTokens,
-  timezoneId?: string
-): Promise<{ page: Page; close: () => Promise<void> }> {
-  const context = await browser.newContext({ baseURL, timezoneId });
-  await signInContext(context, baseURL, tokens);
-  return { page: await context.newPage(), close: () => context.close() };
-}
-
-/**
- * Signs the account of email in through the sign-in form, in a browser of its own at the nerve of baseURL, watched
- * from its first page: resolves once nerve has let it in. Its context closes when the function returned is called.
- */
-export async function signInAnew(
-  browser: Browser,
-  baseURL: string,
-  email: string
-): Promise<{ page: Page; watch: PageWatch; close: () => Promise<void> }> {
-  const context = await browser.newContext({ baseURL });
-  const page = await context.newPage();
-  const watch = await watchPage(page);
-  await page.goto("/");
-  expect(await submitSignIn(page, email, password), `the sign-in of ${email}`).toBe(200);
-  return { page, watch, close: () => context.close() };
-}
 
 /**
  * Opens the workspace of id through the workspace menu of page, which shows a workspace: resolves with what the page
  * sent as the workspace opened last, and nerve's answer.
  */
 export async function switchWorkspace(page: Page, id: string): Promise<{ body: unknown; answer: Response }> {
-  await page.getByRole("button", { name: "Open workspace switcher" }).click();
+  await workspaceMenuButton(page).click();
   return sentTo(page, "PATCH", "/api/v0/me/profile", () => page.locator(`a[id="${id}"]`).click());
 }
 
@@ -57,7 +24,7 @@ export async function switchWorkspace(page: Page, id: string): Promise<{ body: u
  * confirmation is clicked, not waiting for nerve's answer.
  */
 export async function confirmDeletion(page: Page, name: string): Promise<void> {
-  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await deleteButton(page).click();
   await expect(modalDialog(page)).toHaveAccessibleName("Are you sure you want to delete this workspace?");
   await page.locator("#workspaceName").fill(name);
   await page.locator("#confirmDelete").fill("delete my workspace");
@@ -188,8 +155,7 @@ export async function sendInvitations(
   await expect(modalDialog(page)).toHaveAccessibleName("Invite people to collaborate");
   const form = page.getByRole("dialog");
   // the rows one after another: the form adds a row once the one before it is typed
-  await rows.reduce(async (before, { email, role }, index) => {
-    await before;
+  for (const [index, { email, role }] of rows.entries()) {
     if (index > 0) await form.getByRole("button", { name: "Add more" }).click();
     await form.locator(`[id="invitations.${index}.email"]`).fill(email);
     // a row holds Member as it is added; its role's select is its first button (its removal's comes after it)
@@ -201,7 +167,7 @@ export async function sendInvitations(
       expect(await pageBehindHidden(page), "the page behind hidden while the role list is open").toBe(true);
       await page.getByRole("option", { name: role, exact: true }).click();
     }
-  }, Promise.resolve());
+  }
   return sentTo(page, "POST", path, () => form.getByRole("button", { name: "Send invitations" }).click());
 }
 

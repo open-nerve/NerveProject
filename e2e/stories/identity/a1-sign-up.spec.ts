@@ -1,3 +1,4 @@
+import { expectArrival } from "../../fixtures/addresses";
 import { expectRegistered } from "../../fixtures/assert/identity";
 import { submitSignUp } from "../../fixtures/auth-pages";
 import { emailFor, password, recordOf, register } from "../../fixtures/auth";
@@ -17,7 +18,7 @@ test("A1 (page): a visitor signs up and lands on the profile step of onboarding"
   await page.goto("/sign-up");
   expect(await submitSignUp(page, email, password)).toBe(201);
 
-  await expect(page).toHaveURL("/onboarding");
+  await expectArrival(page, "/onboarding");
   await expect(page.getByText("Create your profile.")).toBeVisible();
   // The session is the token manager's record, and nothing else: no cookie (M2 design 7.1).
   expect(await page.context().cookies()).toEqual([]);

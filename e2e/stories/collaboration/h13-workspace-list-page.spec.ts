@@ -1,31 +1,34 @@
+import { expectArrival, moveWithinApp } from "../../fixtures/addresses";
 import { createProject, createWorkspace, slugFor } from "../../fixtures/api";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { recordApi, toast } from "../../fixtures/cycle-pages";
 import { focusInDialog, modalDialog } from "../../fixtures/dialogs";
+import { noteFocus } from "../../fixtures/intake-create";
 import { addCondition, displayPanel } from "../../fixtures/issue-filters-page";
 import { createIssue, issueRead } from "../../fixtures/issues";
+import { retryButton } from "../../fixtures/locators/controls";
+import { addIssueButton } from "../../fixtures/locators/issue-list";
+import { removeFilterButtons } from "../../fixtures/locators/list-controls";
+import { offered } from "../../fixtures/menus";
 import { APP, FAVORITES, WORKSPACE, valued } from "../../fixtures/mounts";
-import { person } from "../../fixtures/notification-pages";
+import { namedPerson } from "../../fixtures/people";
 import { shownItems } from "../../fixtures/planning-list-pages";
-import { answerTo, moveWithinApp, sentHeld } from "../../fixtures/settings-pages";
+import { answerTo, readsSettled, recordApi, sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
+import { toast } from "../../fixtures/toasts";
 import { pageMain, rowButton } from "../../fixtures/view-pages";
 import {
-  TABLE_PROPERTIES,
   catalogRead,
   columnHeader,
   defaultQuery,
-  noteFocus,
-  offered,
   orderBy,
   rowLabels,
-  settled,
   switcher,
+  TABLE_PROPERTIES,
+  withoutRowProjects,
   workspaceListReads,
   workspaceViewPath,
-  workspaceViewWorld,
   workspaceViewsPath,
-  withoutRowProjects,
+  workspaceViewWorld,
 } from "../../fixtures/workspace-view-pages";
 
 // H13's page version, the workspace's list of work items across its projects (M7 design 2, 3.7; M7/P6b spec 2.2–2.5,
@@ -36,7 +39,13 @@ import {
 // The total that leaves out the projects the caller is no member of and the archived ones is the API story's
 // (h13-workspace-list.spec.ts); a page checks its rows. A saved view's page is h13-workspace-view-page.spec.ts's.
 
-test("H13 (page): bob's All work items, opened anew, reads the app's start, the workspace's, the label catalog once and the workspace's list once, flat, the newest first, a hundred a page, and lists Web's and Ops' work items, not Lab's, of which he is no member, nor archived Shelf's, each row's labels named; its label filter offers the catalog's Bug and Infra; his label and project conditions read the list under them, send nothing and are gone once he has left and entered again; Assigned, Created and Subscribed, each entered once from the views list, read the list under their own term; a condition that leaves nothing offers Clear all filters", async ({
+// Bob's All work items, opened anew, reads the app's start, the workspace's, the label catalog once and the
+// workspace's list once, flat, the newest first, a hundred a page, and lists Web's and Ops' work items, not Lab's, of
+// which he is no member, nor archived Shelf's, each row's labels named; its label filter offers the catalog's Bug and
+// Infra; his label and project conditions read the list under them, send nothing and are gone once he has left and
+// entered again; Assigned, Created and Subscribed, each entered once from the views list, read the list under their
+// own term; a condition that leaves nothing offers Clear all filters.
+test("H13 (page): bob's All work items, opened anew, reads the app's start and then the workspace's work items once", async ({
   api,
   signedInPage,
 }, testInfo) => {
@@ -49,7 +58,7 @@ test("H13 (page): bob's All work items, opened anew, reads the app's start, the 
   const opened = recordApi(page);
   await page.goto(workspaceViewPath(w.slug, "all-issues"));
   await expect.poll(() => shownItems(page)).toEqual(["Crash", "Deploy", "Note", "Typo"]);
-  await settled(page, opened);
+  await readsSettled(opened);
   const [listRead, ...more] = workspaceListReads(opened().requests, w.slug);
   expect(more).toEqual([]);
   expect(Object.fromEntries(listRead ?? [])).toEqual(defaultQuery());
@@ -85,16 +94,16 @@ test("H13 (page): bob's All work items, opened anew, reads the app's start, the 
     label_id: w.bug.id,
   });
   await expect.poll(() => shownItems(page)).toEqual(["Crash"]);
-  await settled(page, opened);
+  await readsSettled(opened);
 
   // Left for the views list and entered again: the conditions gone, the list read under none.
   await pageMain(page).getByRole("link", { name: "Views", exact: true }).click();
-  await expect(page).toHaveURL(workspaceViewsPath(w.slug));
+  await expectArrival(page, workspaceViewsPath(w.slug));
   const again = recordApi(page);
   await answerTo(page, "GET", issues, () => page.getByRole("link", { name: "All work items", exact: true }).click());
   await expect.poll(() => shownItems(page)).toEqual(["Crash", "Deploy", "Note", "Typo"]);
-  await expect(pageMain(page).getByRole("button", { name: "Remove filter", exact: true })).toHaveCount(0);
-  await settled(page, again);
+  await expect(removeFilterButtons(pageMain(page))).toHaveCount(0);
+  await readsSettled(again);
   expect(workspaceListReads(again().requests, w.slug).map((query) => Object.fromEntries(query))).toEqual([
     defaultQuery(),
   ]);
@@ -105,18 +114,17 @@ test("H13 (page): bob's All work items, opened anew, reads the app's start, the 
     ["Created", { created_by_id: "me" }, ["Typo"]],
     ["Subscribed", { subscriber_id: "me" }, ["Crash", "Deploy", "Typo"]],
   ] as const;
-  await views.reduce(async (before, [name, own, rows]) => {
-    await before;
+  for (const [name, own, rows] of views) {
     await pageMain(page).getByRole("link", { name: "Views", exact: true }).click();
-    await expect(page).toHaveURL(workspaceViewsPath(w.slug));
+    await expectArrival(page, workspaceViewsPath(w.slug));
     const entered = recordApi(page);
     await page.getByRole("link", { name, exact: true }).click();
     await expect.poll(() => shownItems(page)).toEqual(rows);
-    await settled(page, entered);
+    await readsSettled(entered);
     expect(workspaceListReads(entered().requests, w.slug).map((query) => Object.fromEntries(query))).toEqual([
       defaultQuery(own),
     ]);
-  }, Promise.resolve());
+  }
 
   // On Subscribed, High: nothing, and Clear all filters, which gives the three back.
   await addCondition(page, "Priority");
@@ -133,7 +141,11 @@ test("H13 (page): bob's All work items, opened anew, reads the app's start, the 
   await expectQuietConsole(page, watch);
 });
 
-test("H13 (page): bob's display of All work items is the browser's: Display offers no Cycle or Modules; Labels hidden, and the order by priority by its column's header, which reads the list again, send nothing and stay once he has left and entered again; Assigned, by the switcher, has its own display, and All work items, straight back by it, lists under his; his own workspace Beta, of no project, lists in the default display and offers its first project", async ({
+// Bob's display of All work items is the browser's: Display offers no Cycle or Modules; Labels hidden, and the order
+// by priority by its column's header, which reads the list again, send nothing and stay once he has left and entered
+// again; Assigned, by the switcher, has its own display, and All work items, straight back by it, lists under his; his
+// own workspace Beta, of no project, lists in the default display and offers its first project.
+test("H13 (page): the display of All work items is the browser's, and offers no Cycle or Modules", async ({
   api,
   signedInPage,
 }, testInfo) => {
@@ -161,18 +173,18 @@ test("H13 (page): bob's display of All work items is the browser's: Display offe
   const ordered = await answerTo(page, "GET", issues, () => orderBy(page, "Priority", "Urgent None"));
   expect(Object.fromEntries(new URL(ordered.url()).searchParams)).toEqual(byPriority);
   await expect(columnHeader(page, "Priority")).toHaveAttribute("aria-sort", "descending");
-  await settled(page, recorded);
+  await readsSettled(recorded);
 
   // Left for the views list and entered again: Labels hidden, the list read by priority.
   await pageMain(page).getByRole("link", { name: "Views", exact: true }).click();
-  await expect(page).toHaveURL(workspaceViewsPath(w.slug));
+  await expectArrival(page, workspaceViewsPath(w.slug));
   const entered = await answerTo(page, "GET", issues, () =>
     page.getByRole("link", { name: "All work items", exact: true }).click()
   );
   expect(Object.fromEntries(new URL(entered.url()).searchParams)).toEqual(byPriority);
   await expect.poll(() => shownItems(page)).toEqual(["Crash", "Deploy", "Note", "Typo"]);
   await expect(columnHeader(page, "Labels")).toHaveCount(0);
-  await settled(page, recorded);
+  await readsSettled(recorded);
 
   // Assigned, by the switcher: its own display; straight back to All work items by it, once Assigned's reads are
   // answered: the list, under bob's display.
@@ -181,21 +193,20 @@ test("H13 (page): bob's display of All work items is the browser's: Display offe
   expect(Object.fromEntries(new URL(assigned.url()).searchParams)).toEqual(defaultQuery({ assignee_id: "me" }));
   await expect.poll(() => shownItems(page)).toEqual(["Crash"]);
   await expect(columnHeader(page, "Labels")).toBeVisible();
-  await settled(page, recorded);
+  await readsSettled(recorded);
   await switcher(page, "Assigned").click();
   const back = await answerTo(page, "GET", issues, () => page.getByRole("option", { name: "All work items" }).click());
   expect(Object.fromEntries(new URL(back.url()).searchParams)).toEqual(byPriority);
   await expect.poll(() => shownItems(page)).toEqual(["Crash", "Deploy", "Note", "Typo"]);
   await expect(columnHeader(page, "Labels")).toHaveCount(0);
   await expect(columnHeader(page, "Priority")).toHaveAttribute("aria-sort", "descending");
-  await settled(page, recorded);
+  await readsSettled(recorded);
 
   // Beta, bob's, of no project: its list read in the default display, Labels shown; its first project offered.
   const betaRead = await answerTo(page, "GET", `/api/v0/workspaces/${beta}/issues`, () =>
-    moveWithinApp(page, workspaceViewPath(beta, "all-issues"))
+    moveWithinApp(page, workspaceViewPath(beta, "all-issues"), page.getByText("No project", { exact: true }))
   );
   expect(Object.fromEntries(new URL(betaRead.url()).searchParams)).toEqual(defaultQuery());
-  await expect(page.getByText("No project", { exact: true })).toBeVisible();
   const betaPanel = await displayPanel(page);
   await expect(betaPanel.getByRole("button", { name: "Labels", exact: true })).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("Escape");
@@ -205,7 +216,7 @@ test("H13 (page): bob's display of All work items is the browser's: Display offe
   await noteFocus(page, testInfo, "Create project's dialog");
   await page.keyboard.press("Escape");
   await expect(modalDialog(page)).toHaveCount(0);
-  await settled(page, recorded);
+  await readsSettled(recorded);
 
   expect(watch.apiRequests.filter((request) => !request.startsWith("GET "))).toEqual(["POST /api/v0/auth/refresh"]);
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
@@ -237,7 +248,7 @@ test("H13 (page): on bob's Assigned, Crash, his in Web, given to Alice instead s
   expect((await off.release()).status()).toBe(200);
   await expect.poll(() => shownItems(page)).toEqual([]);
   await expect(page.getByText("No Views yet", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Add work item", exact: true })).toBeVisible();
+  await expect(addIssueButton(page)).toBeVisible();
   expect(await issueRead(api, w.alice.token, w.crash.id)).toMatchObject({
     status: 200,
     issue: { assignee_ids: [w.alice.id] },
@@ -247,7 +258,11 @@ test("H13 (page): on bob's Assigned, Crash, his in Web, given to Alice instead s
   await expectQuietConsole(page, watch);
 });
 
-test("H13 (page): gus, Acme's guest, reads All work items, the catalog once, and lists Note, his own in Web, whose guests see their own alone, and Deploy, Ops', whose guests see every one, each row read-only; he is offered neither Add view nor Save view, and his switcher reads no views; Created's list read failing (Chromium), the page says so and its Retry reads it again", async ({
+// Gus, Acme's guest, reads All work items, the catalog once, and lists Note, his own in Web, whose guests see their
+// own alone, and Deploy, Ops', whose guests see every one, each row read-only; he is offered neither Add view nor Save
+// view, and his switcher reads no views; Created's list read failing (Chromium), the page says so and its Retry reads
+// it again.
+test("H13 (page): gus, a guest, reads All work items as far as he may see them", async ({
   api,
   browserName,
   signedInPage,
@@ -260,7 +275,7 @@ test("H13 (page): gus, Acme's guest, reads All work items, the catalog once, and
   const recorded = recordApi(page);
   await page.goto(workspaceViewPath(w.slug, "all-issues"));
   await expect.poll(() => shownItems(page)).toEqual(["Deploy", "Note"]);
-  await settled(page, recorded);
+  await readsSettled(recorded);
   expect(recorded().requests.filter((request) => request === catalogRead(w.slug))).toHaveLength(1);
   expect(workspaceListReads(recorded().requests, w.slug).map((query) => Object.fromEntries(query))).toEqual([
     defaultQuery(),
@@ -281,7 +296,7 @@ test("H13 (page): gus, Acme's guest, reads All work items, the catalog once, and
   await switcher(page, "All work items").click();
   expect(await offered(page)).toEqual(["All work items", "Assigned", "Created", "Subscribed"]);
   await page.keyboard.press("Escape");
-  await settled(page, opened);
+  await readsSettled(opened);
   expect(opened().requests).toEqual([]);
 
   // Created, its list read refused once by a route (Chromium alone, the page's code loaded): said, and Retry.
@@ -300,9 +315,9 @@ test("H13 (page): gus, Acme's guest, reads All work items, the catalog once, and
     await switcher(page, "All work items").click();
     await answerTo(page, "GET", issues, () => page.getByRole("option", { name: "Created" }).click());
     await expect(toast(page, "Something went wrong. Please try again.")).toBeVisible();
-    await answerTo(page, "GET", issues, () => page.getByRole("button", { name: "Retry", exact: true }).click());
+    await answerTo(page, "GET", issues, () => retryButton(page).click());
     await expect.poll(() => shownItems(page)).toEqual(["Note"]);
-    await expect(page.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
+    await expect(retryButton(page)).toHaveCount(0);
     failures.push(`500 GET ${issues}`);
     errors.push("Failed to load resource: the server responded with a status of 500 (Internal Server Error)");
   }
@@ -311,11 +326,13 @@ test("H13 (page): gus, Acme's guest, reads All work items, the catalog once, and
   await expectQuietConsole(page, watch, { errors });
 });
 
-test("H13 (page): bob's All work items lists a hundred of his hundred and one work items across Web and Ops, and the last once the table is scrolled to its Load more, read by nerve's cursor under the same query", async ({
+// Bob's All work items lists a hundred of his hundred and one work items across Web and Ops, and the last once the
+// table is scrolled to its Load more, read by nerve's cursor under the same query.
+test("H13 (page): bob's All work items pages past a hundred work items across projects", async ({
   api,
   signedInPage,
 }, testInfo) => {
-  const bob = await person(api, testInfo, "bob", "Bob");
+  const bob = await namedPerson(api, testInfo, "bob");
   const slug = slugFor(testInfo);
   await createWorkspace(api, bob.token, { name: "Acme", slug });
   const [web, ops] = await Promise.all([
@@ -325,14 +342,10 @@ test("H13 (page): bob's All work items lists a hundred of his hundred and one wo
   if (!web || !ops) throw new Error("missing projects");
   // One after the other in each project: fifty at once queue at its write gate, which lets none wait past two seconds.
   await Promise.all(
-    [web, ops].map((project, first) =>
-      Array.from({ length: 101 }, (_, index) => index)
-        .filter((index) => index % 2 === first)
-        .reduce(async (before, index) => {
-          await before;
-          await createIssue(api, bob.token, project.id, { name: `Item ${String(index).padStart(3, "0")}` });
-        }, Promise.resolve())
-    )
+    [web, ops].map(async (project, first) => {
+      for (let index = first; index < 101; index += 2)
+        await createIssue(api, bob.token, project.id, { name: `Item ${String(index).padStart(3, "0")}` });
+    })
   );
   const issues = `/api/v0/workspaces/${slug}/issues`;
 
@@ -346,7 +359,7 @@ test("H13 (page): bob's All work items lists a hundred of his hundred and one wo
   // (isIssueNew), cells and all. From the goto's end to the hundredth row: 0.8 s on a developer's laptop, 3.2, 4.9 and
   // 6.8 s under its 4×, 6× and 8× CPU throttling (M7/P8 h13ci); a slow CI runner went past the default 5 s.
   await expect(rows).toHaveCount(100, { timeout: 15_000 });
-  await settled(page, recorded);
+  await readsSettled(recorded);
   // Scrolled to the table's Load more, which a click would also take (WebKit loads the rest on the scroll alone, and
   // the button goes before a click lands): the rest, read once.
   const more = page.getByRole("button", { name: "Load more", exact: true });
@@ -354,7 +367,7 @@ test("H13 (page): bob's All work items lists a hundred of his hundred and one wo
   const next = await answerTo(page, "GET", issues, () => more.scrollIntoViewIfNeeded());
   await expect(rows).toHaveCount(101);
   await expect(more).toHaveCount(0);
-  await settled(page, recorded);
+  await readsSettled(recorded);
   const reads = workspaceListReads(recorded().requests, slug).map((query) => Object.fromEntries(query));
   const cursor = new URL(next.url()).searchParams.get("cursor");
   expect(cursor).toBeTruthy();

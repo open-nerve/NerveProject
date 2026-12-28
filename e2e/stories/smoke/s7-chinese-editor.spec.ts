@@ -8,6 +8,8 @@ import { chineseAdmin, expectChinese, wordsOf } from "../../fixtures/chinese";
 import { dropFiles, pngFile } from "../../fixtures/content-files-page";
 import { modalDialog, spellIn } from "../../fixtures/dialogs";
 import { createIssue, updateIssue } from "../../fixtures/issues";
+import { editable, editorImages } from "../../fixtures/locators/editor";
+import { descriptionBox } from "../../fixtures/locators/issue-detail";
 import { openCommands, selectCommand } from "../../fixtures/power-k";
 import { filePixel, storedFile } from "../../fixtures/storage";
 import { expect, test } from "../../fixtures/test";
@@ -26,8 +28,8 @@ async function described(
   const project = await createProject(api, admin.access_token, slug, { name: "Web", identifier: "WEB" });
   const issue = await createIssue(api, admin.access_token, project.id, { name: "Editor", description_html: html });
   const page = await signedInPage(admin);
-  const container = page.locator(`[id="editor-container-${issue.id}"]`);
-  const editor = container.locator('[contenteditable="true"]');
+  const container = descriptionBox(page, issue.id);
+  const editor = editable(container);
   const open = async () => {
     await page.goto(`/${slug}/browse/WEB-${issue.sequence_id}`);
     await expect(editor).toBeVisible();
@@ -137,118 +139,124 @@ test("S7 (page): one whose language is Chinese reads in it the menu of a selecti
   const watch = await watchPage(page);
   await open();
 
-  // The menu of a selection: what the block is, its link, its colours, its marks and its alignment.
-  await selectBlock(editor, "一段文字");
   const bubble = page.locator("[data-tippy-root]");
-  await expect(bubble).toBeVisible();
-  expect(await wordsOf(bubble)).toEqual([
-    "正文",
-    "链接",
-    "颜色",
-    "加粗",
-    "斜体",
-    "下划线",
-    "删除线",
-    "左对齐",
-    "居中对齐",
-    "右对齐",
-  ]);
-  const floating = page.locator("[data-floating-ui-portal]");
-  await bubble.getByRole("button", { name: "正文", exact: true }).click();
-  await expect(floating.getByRole("button")).toHaveText([
-    "正文",
-    ...HEADINGS,
-    "无序列表",
-    "有序列表",
-    "待办列表",
-    "引用",
-    "代码",
-  ]);
-  await expectChinese(floating);
-  await bubble.getByRole("button", { name: "正文", exact: true }).click({ force: true });
-  await expect(floating.getByRole("button")).toHaveCount(0);
-  await bubble.getByRole("button", { name: "颜色", exact: true }).click();
-  expect(await wordsOf(floating)).toEqual([
-    "文字颜色",
-    ...COLORS.map((color) => `文字颜色：${color}`),
-    "清除文字颜色",
-    "背景颜色",
-    ...COLORS.map((color) => `背景颜色：${color}`),
-    "清除背景颜色",
-  ]);
-  await bubble.getByRole("button", { name: "颜色", exact: true }).click({ force: true });
-  await expect(floating.getByRole("button")).toHaveCount(0);
-  await bubble.getByRole("button", { name: "链接", exact: true }).click();
-  const address = floating.getByRole("textbox", { name: "链接地址", exact: true });
-  await expect(address).toHaveAttribute("placeholder", "输入或粘贴链接");
-  await address.fill("ftp://x");
-  await floating.getByRole("button", { name: "添加链接", exact: true }).click();
-  await expect(floating.getByText("请输入有效的链接地址", { exact: true })).toBeVisible();
-  await expectChinese(floating);
-  // The bubble goes with its selection.
-  await page.keyboard.press("Escape");
-  await editor.getByText("提醒", { exact: true }).click();
-  await expect(bubble).toHaveCount(0);
+  await test.step("The menu of a selection: what the block is, its link, its colours, its marks and its alignment", async () => {
+    await selectBlock(editor, "一段文字");
+    await expect(bubble).toBeVisible();
+    expect(await wordsOf(bubble)).toEqual([
+      "正文",
+      "链接",
+      "颜色",
+      "加粗",
+      "斜体",
+      "下划线",
+      "删除线",
+      "左对齐",
+      "居中对齐",
+      "右对齐",
+    ]);
+    const floating = page.locator("[data-floating-ui-portal]");
+    await bubble.getByRole("button", { name: "正文", exact: true }).click();
+    await expect(floating.getByRole("button")).toHaveText([
+      "正文",
+      ...HEADINGS,
+      "无序列表",
+      "有序列表",
+      "待办列表",
+      "引用",
+      "代码",
+    ]);
+    await expectChinese(floating);
+    await bubble.getByRole("button", { name: "正文", exact: true }).click({ force: true });
+    await expect(floating.getByRole("button")).toHaveCount(0);
+    await bubble.getByRole("button", { name: "颜色", exact: true }).click();
+    expect(await wordsOf(floating)).toEqual([
+      "文字颜色",
+      ...COLORS.map((color) => `文字颜色：${color}`),
+      "清除文字颜色",
+      "背景颜色",
+      ...COLORS.map((color) => `背景颜色：${color}`),
+      "清除背景颜色",
+    ]);
+    await bubble.getByRole("button", { name: "颜色", exact: true }).click({ force: true });
+    await expect(floating.getByRole("button")).toHaveCount(0);
+    await bubble.getByRole("button", { name: "链接", exact: true }).click();
+    const address = floating.getByRole("textbox", { name: "链接地址", exact: true });
+    await expect(address).toHaveAttribute("placeholder", "输入或粘贴链接");
+    await address.fill("ftp://x");
+    await floating.getByRole("button", { name: "添加链接", exact: true }).click();
+    await expect(floating.getByText("请输入有效的链接地址", { exact: true })).toBeVisible();
+    await expectChinese(floating);
+  });
+  await test.step("The bubble goes with its selection", async () => {
+    await page.keyboard.press("Escape");
+    await editor.getByText("提醒", { exact: true }).click();
+    await expect(bubble).toHaveCount(0);
+  });
 
-  // A link under the pointer: its address, then its form.
-  await editor.getByRole("link", { name: "链接在这", exact: true }).hover();
-  const preview = container.getByText("https://example.com/", { exact: true });
-  await expect(preview).toBeVisible();
-  await preview.locator("..").getByRole("button").nth(1).click();
-  const form = container.locator("fieldset");
-  await expect(form.getByPlaceholder("输入或粘贴链接地址", { exact: true })).toHaveValue("https://example.com/");
-  await expect(form.getByPlaceholder("输入要显示的文字", { exact: true })).toHaveValue("链接在这");
-  await form.getByPlaceholder("输入或粘贴链接地址", { exact: true }).fill("ftp://x");
-  await page.keyboard.press("Enter");
-  await expect(form.getByText("请输入有效的链接地址", { exact: true })).toBeVisible();
-  expect(await wordsOf(form)).toEqual([
-    "链接地址",
-    "输入或粘贴链接地址",
-    "请输入有效的链接地址",
-    "显示文字",
-    "输入要显示的文字",
-    "移除链接",
-  ]);
-  await page.mouse.move(0, 0);
-  await editor.getByText("提醒", { exact: true }).click();
-  await expect(form).toHaveCount(0);
+  await test.step("A link under the pointer: its address, then its form", async () => {
+    await editor.getByRole("link", { name: "链接在这", exact: true }).hover();
+    const preview = container.getByText("https://example.com/", { exact: true });
+    await expect(preview).toBeVisible();
+    await preview.locator("..").getByRole("button").nth(1).click();
+    const form = container.locator("fieldset");
+    await expect(form.getByPlaceholder("输入或粘贴链接地址", { exact: true })).toHaveValue("https://example.com/");
+    await expect(form.getByPlaceholder("输入要显示的文字", { exact: true })).toHaveValue("链接在这");
+    await form.getByPlaceholder("输入或粘贴链接地址", { exact: true }).fill("ftp://x");
+    await page.keyboard.press("Enter");
+    await expect(form.getByText("请输入有效的链接地址", { exact: true })).toBeVisible();
+    expect(await wordsOf(form)).toEqual([
+      "链接地址",
+      "输入或粘贴链接地址",
+      "请输入有效的链接地址",
+      "显示文字",
+      "输入要显示的文字",
+      "移除链接",
+    ]);
+    await page.mouse.move(0, 0);
+    await editor.getByText("提醒", { exact: true }).click();
+    await expect(form).toHaveCount(0);
+  });
 
-  // A block's menu, from its handle.
-  await editor.getByText("一段文字", { exact: true }).hover();
-  await container.getByRole("button", { name: "内容块操作", exact: true }).click();
-  const block = page.getByRole("group", { name: "内容块操作", exact: true });
-  await expect(block.getByRole("button")).toHaveText(["删除", "复制一份"]);
-  await page.keyboard.press("Escape");
-  await expect(block).toHaveCount(0);
+  await test.step("A block's menu, from its handle", async () => {
+    await editor.getByText("一段文字", { exact: true }).hover();
+    await container.getByRole("button", { name: "内容块操作", exact: true }).click();
+    const block = page.getByRole("group", { name: "内容块操作", exact: true });
+    await expect(block.getByRole("button")).toHaveText(["删除", "复制一份"]);
+    await page.keyboard.press("Escape");
+    await expect(block).toHaveCount(0);
+  });
 
-  // A code block, a task and a callout with the pickers of its colour and its icon.
-  await editor.getByText("代码块", { exact: true }).hover();
-  await editor.getByRole("button", { name: "复制代码", exact: true }).hover();
-  await expect(page.getByRole("tooltip")).toHaveText("复制代码");
-  await expect(editor.getByRole("checkbox", { name: "待办：买菜", exact: true })).toBeVisible();
-  const callout = editor.locator(".editor-callout-component");
-  await callout.hover();
-  await callout.getByRole("button", { name: "颜色", exact: true }).click();
-  await expect(callout.locator("section").getByRole("button")).toHaveCount(COLORS.length + 1);
-  await callout.getByRole("button", { name: "颜色", exact: true }).click();
-  await callout.getByRole("button", { name: "标注图标", exact: true }).click();
-  await expect(page.getByRole("tab")).toHaveText(["表情", "图标"]);
-  await expect(page.getByText("笑脸与情绪", { exact: true }).first()).toBeVisible();
-  const tone = page.getByRole("button", { name: /^更换肤色/ });
-  await expect(tone).toHaveAccessibleName("更换肤色（浅肤色）");
-  await tone.click();
-  await expect(tone).toHaveAccessibleName("更换肤色（中浅肤色）");
-  // An emoji is named in Chinese, and found by that name and by its English one.
-  const search = page.getByRole("searchbox", { name: "搜索", exact: true });
-  const rocket = page.getByRole("gridcell", { name: "火箭", exact: true });
-  await search.fill("火箭");
-  await expect(rocket).toHaveText("🚀");
-  await search.fill("rocket");
-  await expect(rocket).toHaveText("🚀");
-  await search.fill("");
-  await page.getByRole("tab", { name: "图标", exact: true }).click();
-  await expect(page.getByText("颜色会自动微调，保证看得清。", { exact: true })).toBeVisible();
-  expect([watch.apiFailures, watch.pageErrors]).toEqual([[], []]);
+  await test.step("A code block, a task and a callout with the pickers of its colour and its icon", async () => {
+    await editor.getByText("代码块", { exact: true }).hover();
+    await editor.getByRole("button", { name: "复制代码", exact: true }).hover();
+    await expect(page.getByRole("tooltip")).toHaveText("复制代码");
+    await expect(editor.getByRole("checkbox", { name: "待办：买菜", exact: true })).toBeVisible();
+    const callout = editor.locator(".editor-callout-component");
+    await callout.hover();
+    await callout.getByRole("button", { name: "颜色", exact: true }).click();
+    await expect(callout.locator("section").getByRole("button")).toHaveCount(COLORS.length + 1);
+    await callout.getByRole("button", { name: "颜色", exact: true }).click();
+    await callout.getByRole("button", { name: "标注图标", exact: true }).click();
+    await expect(page.getByRole("tab")).toHaveText(["表情", "图标"]);
+    await expect(page.getByText("笑脸与情绪", { exact: true }).first()).toBeVisible();
+    const tone = page.getByRole("button", { name: /^更换肤色/ });
+    await expect(tone).toHaveAccessibleName("更换肤色（浅肤色）");
+    await tone.click();
+    await expect(tone).toHaveAccessibleName("更换肤色（中浅肤色）");
+  });
+  await test.step("An emoji is named in Chinese, and found by that name and by its English one", async () => {
+    const search = page.getByRole("searchbox", { name: "搜索", exact: true });
+    const rocket = page.getByRole("gridcell", { name: "火箭", exact: true });
+    await search.fill("火箭");
+    await expect(rocket).toHaveText("🚀");
+    await search.fill("rocket");
+    await expect(rocket).toHaveText("🚀");
+    await search.fill("");
+    await page.getByRole("tab", { name: "图标", exact: true }).click();
+    await expect(page.getByText("颜色会自动微调，保证看得清。", { exact: true })).toBeVisible();
+    expect([watch.apiFailures, watch.pageErrors]).toEqual([[], []]);
+  });
 });
 
 test("S7 (page): one whose language is Chinese reads in it what is suggested of the members and the emojis, and that nothing is", async ({
@@ -293,7 +301,7 @@ test("S7 (page): one whose language is Chinese reads in it an image's tools, its
   await updateIssue(api, admin.access_token, issue.id, { description_html: imageHTML(image.id) });
   const watch = await watchPage(page);
   await open();
-  await editor.locator("img.image-component").hover();
+  await editorImages(editor).hover();
   await expect(editor.getByRole("button", { name: "下载图片", exact: true })).toBeVisible();
   await editor.getByRole("button", { name: "图片对齐", exact: true }).click();
   await expect(editor.getByRole("button", { name: /对齐$/ })).toHaveCount(4);

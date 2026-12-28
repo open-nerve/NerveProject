@@ -1,15 +1,10 @@
-import {
-  databaseNow,
-  expectCountedInDatabase,
-  freezeRanSince,
-  frozenSnapshot,
-  snapshotOf,
-} from "../../fixtures/assert/progress";
+import { expectCountedInDatabase, freezeRanSince, frozenSnapshot, snapshotOf } from "../../fixtures/assert/progress";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { cyclePath, cycleRow, cyclesPath, openCyclesList, sectionToggle } from "../../fixtures/cycle-pages";
 import { pageSignIn, rowsOf, sidebarDetail, transferEntry } from "../../fixtures/cycle-progress-pages";
 import { createCycle } from "../../fixtures/cycles";
 import { createIssue, updateIssue } from "../../fixtures/issues";
+import { databaseNow } from "../../fixtures/jobs";
 import {
   burndown,
   byAssignee,
@@ -27,7 +22,12 @@ import { expect, test } from "../../fixtures/test";
 // changed. The API version is g6-cycle-freeze.spec.ts; both assert the same counts and the same frozen column. Web
 // keeps the time of a zone where it is about noon as the story starts (noonZone).
 
-test("G6 (page): Sprint, of four work items, one of each group but the backlog, ends and the periodic freeze writes its progress, 1 of the 3 not cancelled done; mem's list shows its row at 33% with a transfer of the two unfinished, its sidebar 1/3 and each group's share; mem completes Fix the login and takes Plan out, nerve's live progress then 2 of 2 and its frozen column unchanged after another run of the freeze: reloaded, the sidebar and the list's row stay on the frozen numbers, while the row's transfer goes with the live unfinished ones", async ({
+// Sprint, of four work items, one of each group but the backlog, ends and the periodic freeze writes its progress, 1
+// of the 3 not cancelled done; mem's list shows its row at 33% with a transfer of the two unfinished, its sidebar 1/3
+// and each group's share; mem completes Fix the login and takes Plan out, nerve's live progress then 2 of 2 and its
+// frozen column unchanged after another run of the freeze: reloaded, the sidebar and the list's row stay on the frozen
+// numbers, while the row's transfer goes with the live unfinished ones.
+test("G6 (page): an ended cycle's frozen progress stays as its work items change", async ({
   api,
   db,
   signedInPage,

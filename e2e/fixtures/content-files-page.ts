@@ -9,11 +9,13 @@ import { expect, type Locator, type Page, type Request, type TestInfo } from "@p
 import { addProjectMembers, inviteAndAccept } from "./api";
 import { bearer, login, signInContext } from "./auth";
 import { watchPage } from "./browser";
+import { deferred } from "./deferred";
 import type { PageFileStoryWorld } from "./file-story";
 import { fileWorld } from "./file-world";
 import { expandBelowDescription } from "./issue-detail-page";
 import type { Issue } from "./issues";
-import { bodiesSentTo } from "./settings-pages";
+import { descriptionOf } from "./locators/issue-detail";
+import { bodiesSentTo } from "./requests";
 import { filePixel, readFile } from "./storage";
 
 export type Prepared = components["schemas"]["PreparedAsset"];
@@ -70,6 +72,20 @@ export async function dropFiles(target: Locator, files: readonly ContentFile[]):
     element.dispatchEvent(drop);
     return drop.defaultPrevented;
   }, carried(files));
+}
+
+/**
+ * Resolves once a transfer's raw upload that page sends from now on has ended: answered, or dropped by the page. What the
+ * page does about its end, it does before it is answered a read sent later.
+ */
+export function putEnded(page: Page): Promise<void> {
+  const ended = deferred();
+  const end = (request: Request) => {
+    if (request.method() === "PUT") ended.resolve();
+  };
+  page.on("requestfinished", end);
+  page.on("requestfailed", end);
+  return ended.promise;
 }
 
 /** A paste of exactly these clipboard entries and files; Firefox discards ClipboardEvent constructor data. */
@@ -238,7 +254,7 @@ export async function contentFilesPage(world: PageFileStoryWorld, info: TestInfo
     const trigger = page.getByRole("button", { name: /^Attachments \d+$/ });
     const widget = trigger.locator("xpath=../following-sibling::*[1]");
     await page.goto(`${baseURL}/${files.workspace.slug}/browse/${files.project.identifier}-${issue.sequence_id}`);
-    await expandBelowDescription(page.locator(`[id="editor-container-${issue.id}"] .ProseMirror`), trigger);
+    await expandBelowDescription(descriptionOf(page, issue.id), trigger);
     await attachmentsRead(widget);
     const preparation = () =>
       page.waitForResponse(

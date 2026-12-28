@@ -272,7 +272,7 @@ test("K15 (drill): the database, the files and the key backed up, restored to a 
       const listed = (await issueAttachmentIds(api, pat, issue.id)).toSorted();
       expect(listed, "the work item's attachments: step 1's, X not among them").toEqual(attached.toSorted());
       for (const [id, bytes] of files) {
-        // eslint-disable-next-line no-await-in-loop -- one file at a time, so that a failure names it
+        // one file at a time, so that a failure names it
         expect(await readFile(api, pat, id), `the bytes of ${id}`).toEqual(bytes);
       }
       expect(await assetsWithoutObject(b.db, b.files), "files whose row has no object on B").toEqual([]);

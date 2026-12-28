@@ -1,15 +1,8 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { expect, type Locator, type Page, type TestInfo } from "@playwright/test";
 
-import {
-  addProjectMembers,
-  changeProject,
-  createProject,
-  createWorkspace,
-  inviteAndAccept,
-  slugFor,
-  type Api,
-} from "./api";
+import { acmeWorld } from "./acme-world";
+import type { Api } from "./api";
 import type { PageWatch } from "./browser";
 import { createCycle } from "./cycles";
 import type { Database } from "./db";
@@ -21,17 +14,17 @@ import {
   type Favorite,
   type FavoriteCreate,
 } from "./favorites";
+import { mainSidebar } from "./locators/workspace-menu";
 import { createModule } from "./modules";
 import { FAVORITES, valued } from "./mounts";
-import { person } from "./notification-pages";
+import { namedPerson } from "./people";
 import { dragOnto } from "./project-pages";
-import { sentHeld } from "./settings-pages";
+import { sentHeld } from "./requests";
 import { createProjectView, createWorkspaceView } from "./views";
 
 // The sidebar's favorites and the stars of their targets (M7/P7 spec 2.3–2.5, 2.13), as a person uses them: the
 // world of their stories, the favorites section of the main sidebar with its rows, folders, menus and drops, a target's
-// star, and the favorites' addresses and rows. What other pages' stories share (toast, recordApi, sentHeld, person,
-// dragOnto…) is imported from there; the calls are favorites.ts's.
+// star, and the favorites' addresses and rows. The calls are favorites.ts's.
 
 /**
  * The world of the favorites pages' stories: alice's workspace Acme, of which bob and nia are members and gus a guest,
@@ -40,37 +33,22 @@ import { createProjectView, createWorkspaceView } from "./views";
  * Triage; and alice's view of Acme's own, Roadmap.
  */
 export async function favoritesWorld(api: Api, testInfo: TestInfo) {
-  const [alice, bob, nia, gus] = await Promise.all([
-    person(api, testInfo, "alice", "Alice"),
-    person(api, testInfo, "bob", "Bob"),
-    person(api, testInfo, "nia", "Nia"),
-    person(api, testInfo, "gus", "Gus"),
-  ]);
-  const slug = slugFor(testInfo);
-  const acme = await createWorkspace(api, alice.token, { name: "Acme", slug });
-  // one after another: each invitation is the workspace admin's write
-  await inviteAndAccept(api, alice.token, slug, { email: bob.email, token: bob.token }, 15);
-  await inviteAndAccept(api, alice.token, slug, { email: nia.email, token: nia.token }, 15);
-  await inviteAndAccept(api, alice.token, slug, { email: gus.email, token: gus.token }, 5);
-  const web = await createProject(api, alice.token, slug, { name: "Web", identifier: "WEB" });
-  await addProjectMembers(api, alice.token, web.id, [
-    { member_id: bob.id, role: 15 },
-    { member_id: nia.id, role: 5 },
-    { member_id: gus.id, role: 5 },
-  ]);
-  const turned = await changeProject(api, alice.token, web.id, {
-    cycle_view: true,
-    module_view: true,
-    issue_views_view: true,
-  });
-  expect(turned.status, "Web's cycles, modules and views turned on").toBe(200);
+  const world = await acmeWorld(
+    api,
+    testInfo,
+    namedPerson,
+    "alice",
+    { bob: [15, 15], nia: [15, 5], gus: [5, 5] },
+    { settings: { cycle_view: true, module_view: true, issue_views_view: true } }
+  );
+  const { alice, slug, web } = world;
   const [sprint, core, triage, roadmap] = await Promise.all([
     createCycle(api, alice.token, web.id, { name: "Sprint" }),
     createModule(api, alice.token, web.id, { name: "Core" }),
     createProjectView(api, alice.token, web.id, { name: "Triage" }),
     createWorkspaceView(api, alice.token, slug, { name: "Roadmap" }),
   ]);
-  return { alice, bob, nia, gus, slug, acme, web, sprint, core, triage, roadmap };
+  return { ...world, sprint, core, triage, roadmap };
 }
 
 /**
@@ -103,11 +81,6 @@ export function favoritePath(id: string): string {
 export function favoritesReads(watch: PageWatch, slug: string): number {
   const read = new Set(FAVORITES.map((request) => valued(request, { [slug]: "{slug}" })));
   return watch.apiRequests.filter((request) => read.has(request)).length;
-}
-
-/** The app's main sidebar on page. */
-export function mainSidebar(page: Page): Locator {
-  return page.getByRole("complementary", { name: "Main sidebar", exact: true });
 }
 
 /** The favorites section of the main sidebar: its header, and what it lists while it is open. */

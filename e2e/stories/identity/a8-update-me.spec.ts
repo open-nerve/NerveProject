@@ -1,13 +1,10 @@
 import { accountOf, expectAccountChanged } from "../../fixtures/assert/identity";
 import { bearer, emailFor, registeredPAT } from "../../fixtures/auth";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import {
-  answerTo,
-  expectListBesideButton,
-  fieldBlock,
-  holdAnswer,
-  registerOnboarded,
-} from "../../fixtures/settings-pages";
+import { expectListBesideButton } from "../../fixtures/menus";
+import { registerOnboarded } from "../../fixtures/people";
+import { answerTo, holdAnswer } from "../../fixtures/requests";
+import { fieldBlock } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 
 // A8, changing the names and the time zone (M2 design 2).

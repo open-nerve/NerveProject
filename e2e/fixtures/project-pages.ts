@@ -1,6 +1,7 @@
 import type { Locator, Page, Response } from "@playwright/test";
 
-import { answerTo, transitionsEnded } from "./settings-pages";
+import { transitionsEnded } from "./browser";
+import { answerTo } from "./requests";
 import { memberRow } from "./workspace-pages";
 
 // A project's pages (M3 design 7.6), as a person uses them.
@@ -47,30 +48,6 @@ export function pageContent(page: Page): Locator {
 /** The row of the label of name on page's label settings: its grip, its name, its menu; the innermost row with it. */
 export function labelRow(page: Page, name: string): Locator {
   return page.locator("div.group", { has: page.getByRole("heading", { name, exact: true, level: 6 }) }).last();
-}
-
-/**
- * Presses Tab on page until the focus is back where it was, at most presses times, and gives the stops in order: each
- * the focused element's label, a field's id or a button's text, marked "outside: " when within does not hold it.
- */
-export async function tabCycle(page: Page, within: Locator, presses = 40): Promise<string[]> {
-  const box = await within.elementHandle();
-  const start = await page.evaluateHandle(() => document.activeElement);
-  // each press waits for the one before it: a stop after another
-  const from = async (stops: string[]): Promise<string[]> => {
-    await page.keyboard.press("Tab");
-    const { stop, back } = await page.evaluate(
-      ({ inside, first }) => {
-        const focused = document.activeElement;
-        const field = focused?.matches("input, textarea") ? focused.id : focused?.textContent?.trim();
-        const name = focused?.getAttribute("aria-label") || field || focused?.tagName || "";
-        return { stop: inside?.contains(focused) ? name : `outside: ${name}`, back: focused === first };
-      },
-      { inside: box, first: start }
-    );
-    return back || stops.length === presses - 1 ? [...stops, stop] : from([...stops, stop]);
-  };
-  return from([]);
 }
 
 /**

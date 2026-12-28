@@ -1,4 +1,4 @@
-import { c12Evidence } from "../../fixtures/c12-evidence";
+import { moveWithinApp } from "../../fixtures/addresses";
 import {
   addProjectMembers,
   changeProject,
@@ -12,8 +12,11 @@ import {
   readProjectPreferences,
 } from "../../fixtures/api";
 import { expectIssuePage } from "../../fixtures/assert/issue";
-import { newAccount, accountId, emailFor, shownNameOf } from "../../fixtures/auth";
+import { storedRows } from "../../fixtures/assert/stored";
+import { accountId, emailFor, shownNameOf } from "../../fixtures/auth";
 import { commentPage, createIssueComment } from "../../fixtures/comments";
+import { deferred } from "../../fixtures/deferred";
+import { modalDialog } from "../../fixtures/dialogs";
 import { createIssue, issueCreated, issueRead, listIssues } from "../../fixtures/issues";
 import {
   issueListProject,
@@ -21,7 +24,12 @@ import {
   saveListPreferences,
   expectListPageQuiet,
 } from "../../fixtures/issue-list-page";
-import { answerTo, registerOnboarded } from "../../fixtures/settings-pages";
+import { deleteItem } from "../../fixtures/locators/controls";
+import { commentOf, issueTitle, newCommentEditor } from "../../fixtures/locators/issue-detail";
+import { addIssueButton, issueBlock, issueRow } from "../../fixtures/locators/issue-list";
+import { mainSidebar } from "../../fixtures/locators/workspace-menu";
+import { newAccount, registerOnboarded } from "../../fixtures/people";
+import { answerTo, holdAnswer, readsSettled, recordApi } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 
 test("I20 (API): a member creates his issue before becoming a guest; own-only hides another detail and list row, creation is forbidden but his own comment is accepted", async ({
@@ -56,10 +64,7 @@ test("I20 (API): a member creates his issue before becoming a guest; own-only hi
   expect(comment).toMatchObject({ actor_id: guest.id, issue_id: own.id, comment_html: "<p>My guest comment</p>" });
   expect((await commentPage(api, guest.token, own.id)).data).toEqual([comment]);
   expect(
-    await db.query(
-      "SELECT actor_id::text, issue_id::text, comment_html FROM issue_comments WHERE id=$1 AND deleted_at IS NULL",
-      [comment.id]
-    )
+    await storedRows(db, "issue_comments", { id: comment.id, deleted: false }, "actor_id", "issue_id", "comment_html")
   ).toEqual([{ actor_id: guest.id, issue_id: own.id, comment_html: "<p>My guest comment</p>" }]);
   expect((await changeProject(api, admin.token, project.id, { guest_view_all_features: true })).status).toBe(200);
   expectIssuePage(await listIssues(api, guest.token, project.id), [other.id, own.id]);
@@ -113,50 +118,43 @@ for (const workspaceAdmin of [false, true]) {
     );
     const { watch } = await openIssueList(page, guestSeed);
     expect(await (await listRead).json()).toMatchObject({ data: [{ id: own.id }], total: 1 });
-    await expect(page.locator(`[data-issue-id="${own.id}"]`)).toBeVisible();
-    await expect(page.locator(`[data-issue-id="${other.id}"]`)).toHaveCount(0);
-    if (!workspaceAdmin) await expect(page.getByRole("button", { name: "Add work item", exact: true })).toHaveCount(0);
+    await expect(issueRow(page, own.id)).toBeVisible();
+    await expect(issueRow(page, other.id)).toHaveCount(0);
+    if (!workspaceAdmin) await expect(addIssueButton(page)).toHaveCount(0);
     await page.goto(`/${seed.slug}/browse/WEB-${own.sequence_id}`);
     await expect(page.getByText("Own description", { exact: true })).toBeVisible();
-    if (workspaceAdmin)
-      await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toHaveValue(own.name);
+    if (workspaceAdmin) await expect(issueTitle(page)).toHaveValue(own.name);
     else {
       await expect(page.getByText(own.name, { exact: true })).toBeVisible();
-      await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toHaveCount(0);
+      await expect(issueTitle(page)).toHaveCount(0);
       await page.getByRole("button", { name: `Options: ${own.name}`, exact: true }).click();
-      await expect(page.getByRole("menuitem", { name: "Delete", exact: true })).toHaveCount(0);
+      await expect(deleteItem(page)).toHaveCount(0);
       await page.keyboard.press("Escape");
     }
-    const commentEditor = page.locator(`[id^="editor-container-add_comment_${own.id}_"] [contenteditable="true"]`);
+    const commentEditor = newCommentEditor(page, own.id);
     await expect(commentEditor).toBeVisible();
-    await c12Evidence(page, "B10", `own-only-${workspaceAdmin ? "workspace-admin" : "guest"}`);
     await commentEditor.fill("Guest contribution");
     const createdComment = await answerTo(page, "POST", `/api/v0/issues/${own.id}/comments`, () =>
       commentEditor.press("Enter")
     );
     expect(createdComment.status()).toBe(201);
     const comment = await createdComment.json();
-    await expect(
-      page.locator(`[id="comment-${comment.id}"]`).getByText("Guest contribution", { exact: true })
-    ).toBeVisible();
-    await page
-      .locator(`[id="comment-${comment.id}"]`)
+    await expect(commentOf(page, comment.id).getByText("Guest contribution", { exact: true })).toBeVisible();
+    await commentOf(page, comment.id)
       .getByRole("button", { name: `Options for ${shownNameOf(email)}’s comment`, exact: true })
       .click();
     await expect(page.getByRole("menuitem", { name: "Edit", exact: true })).toBeVisible();
-    await expect(page.getByRole("menuitem", { name: "Delete", exact: true })).toBeVisible();
+    await expect(deleteItem(page)).toBeVisible();
     await page.keyboard.press("Escape");
-    await page
-      .locator(`[id="comment-${adminComment.id}"]`)
+    await commentOf(page, adminComment.id)
       .getByRole("button", { name: `Options for ${shownNameOf(seed.member.email)}’s comment`, exact: true })
       .click();
     await expect(page.getByRole("menuitem", { name: "Edit", exact: true })).toHaveCount(0);
-    await expect(page.getByRole("menuitem", { name: "Delete", exact: true })).toHaveCount(workspaceAdmin ? 1 : 0);
+    await expect(deleteItem(page)).toHaveCount(workspaceAdmin ? 1 : 0);
     await page.keyboard.press("Escape");
     const rejected: { body: unknown; contentType: string | undefined; alert: string | null }[] = [];
     const failures: string[] = [];
-    await [other.sequence_id, 999999].reduce(async (previous, sequence) => {
-      await previous;
+    for (const sequence of [other.sequence_id, 999999]) {
       const path = `/api/v0/workspaces/${seed.slug}/issues/WEB-${sequence}`;
       const response = await answerTo(page, "GET", path, () =>
         page.goto(`/${seed.slug}/browse/WEB-${sequence}`).then(() => undefined)
@@ -164,7 +162,6 @@ for (const workspaceAdmin of [false, true]) {
       expect(response.status()).toBe(404);
       const alert = page.getByRole("alert");
       await expect(alert).toContainText("The work item does not exist, or you cannot see it.");
-      await c12Evidence(page, "B10", `not-found-${sequence}-${workspaceAdmin ? "workspace-admin" : "guest"}`);
       await expect(page.getByText(other.name, { exact: true })).toHaveCount(0);
       rejected.push({
         body: await response.json(),
@@ -172,19 +169,18 @@ for (const workspaceAdmin of [false, true]) {
         alert: await alert.textContent(),
       });
       failures.push(`404 GET ${path}`);
-    }, Promise.resolve());
+    }
     expect(rejected[0]).toEqual(rejected[1]);
     expect(
       (await changeProject(api, seed.member.token, seed.project.id, { guest_view_all_features: true })).status
     ).toBe(200);
     await page.goto(`/${seed.slug}/browse/WEB-${other.sequence_id}`);
-    if (workspaceAdmin)
-      await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toHaveValue(other.name);
+    if (workspaceAdmin) await expect(issueTitle(page)).toHaveValue(other.name);
     else {
       await expect(page.getByText(other.name, { exact: true })).toBeVisible();
-      await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toHaveCount(0);
+      await expect(issueTitle(page)).toHaveCount(0);
     }
-    expect(await db.query("SELECT name, updated_by_id::text FROM issues WHERE id=$1", [own.id])).toEqual([
+    expect(await storedRows(db, "issues", { id: own.id }, "name", "updated_by_id")).toEqual([
       { name: own.name, updated_by_id: guest.id },
     ]);
     expect(
@@ -201,3 +197,115 @@ for (const workspaceAdmin of [false, true]) {
     });
   });
 }
+
+test("C12 (review): a full catalog revokes a private hot project's visibility before an old issue read returns", async ({
+  api,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  expect((await changeProject(api, seed.member.token, seed.project.id, { network: 0 })).status).toBe(200);
+  const email = emailFor(info, "private-reader");
+  const tokens = await registerOnboarded(api, email);
+  const member = { email, token: tokens.access_token, id: await accountId(api, tokens.access_token) };
+  await inviteAndAccept(api, seed.member.token, seed.slug, member, 15);
+  await addProjectMembers(api, seed.member.token, seed.project.id, [{ member_id: member.id, role: 15 }]);
+  const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "Private hot facts" });
+  await page.clock.install();
+  const recorded = recordApi(page);
+  const { watch } = await openIssueList(page, { ...seed, member });
+  const trigger = issueRow(page, issue.id);
+  await expect(trigger).toBeVisible();
+  const request = deferred();
+  const release = await holdAnswer(page, "GET", `/api/v0/issues/${issue.id}`, 1, request.resolve);
+  await trigger.click();
+  await request.promise;
+  // Whatever else is read of the project is answered while the reader is still in it: all but the one held.
+  await readsSettled(recorded, 1);
+  expect(
+    await projectMemberWrites(api, seed.project.id).remove(
+      seed.member.token,
+      await projectMembershipOf(api, seed.member.token, seed.project.id, member.id)
+    )
+  ).toEqual({ status: 204 });
+  await moveWithinApp(page, `/${seed.slug}/projects`, page.getByRole("button", { name: "Add Project", exact: true }));
+  // Expire only the browser's SWR deduplication window; business data and server time stay real.
+  await page.clock.fastForward(3_000);
+  const catalogPath = `/api/v0/workspaces/${seed.slug}/projects`;
+  const catalogAnswer = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return (
+      response.request().method() === "GET" &&
+      url.pathname === catalogPath &&
+      url.searchParams.get("archived") === "false"
+    );
+  });
+  await page.keyboard.press("ControlOrMeta+k");
+  await expect(modalDialog(page).getByRole("combobox")).toBeFocused();
+  const catalog = await catalogAnswer;
+  expect(catalog.status()).toBe(200);
+  expect((await catalog.json()).data).toEqual([]);
+  await expect(mainSidebar(page).locator(`a[href="${seed.path}"]`)).toHaveCount(0);
+  expect((await answerTo(page, "GET", `/api/v0/issues/${issue.id}`, release)).status()).toBe(200);
+  expect(
+    (
+      await answerTo(page, "GET", `/api/v0/workspaces/${seed.slug}/issue-search`, () =>
+        modalDialog(page).getByRole("combobox").fill(issue.name)
+      )
+    ).status()
+  ).toBe(200);
+  await expect(page.getByRole("option").filter({ hasText: issue.name })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(mainSidebar(page).locator(`a[href="${seed.path}"]`)).toHaveCount(0);
+  await expectListPageQuiet(page, watch);
+});
+
+test("C12 (review): a guest clears personal empty-result filters but cannot create in a swimlane header", async ({
+  api,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const email = emailFor(info, "filter-guest");
+  const tokens = await registerOnboarded(api, email);
+  const guest = { email, token: tokens.access_token, id: await accountId(api, tokens.access_token) };
+  await inviteAndAccept(api, seed.member.token, seed.slug, guest, 15);
+  await addProjectMembers(api, seed.member.token, seed.project.id, [{ member_id: guest.id, role: 15 }]);
+  const own = await createIssue(api, guest.token, seed.project.id, {
+    name: "Guest visible row",
+    priority: "none",
+    state_id: seed.states.Todo,
+  });
+  expect(
+    (await changeProject(api, seed.member.token, seed.project.id, { guest_view_all_features: false })).status
+  ).toBe(200);
+  expect(
+    await projectMemberWrites(api, seed.project.id).change(
+      seed.member.token,
+      await projectMembershipOf(api, seed.member.token, seed.project.id, guest.id),
+      5
+    )
+  ).toEqual({ status: 200 });
+  await changeRole(api, seed.member.token, seed.slug, guest.id, 5);
+  const guestSeed = { ...seed, member: guest };
+  const prefs = await readProjectPreferences(api, guest.token, seed.project.id);
+  await saveListPreferences(api, guestSeed, {
+    filters: { priority: ["urgent"] },
+    display_filters: {
+      ...prefs.display_filters,
+      layout: "kanban",
+      group_by: "state_id",
+      sub_group_by: "priority",
+      show_empty_groups: true,
+    },
+  });
+  const { watch } = await openIssueList(page, guestSeed);
+  const clear = page.getByRole("button", { name: "Clear all filters", exact: true });
+  await expect(clear).toBeEnabled();
+  expect(
+    (await answerTo(page, "PATCH", `/api/v0/me/projects/${seed.project.id}/preferences`, () => clear.click())).status()
+  ).toBe(200);
+  await expect(issueBlock(page, own.id)).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Create work item:/ })).toHaveCount(0);
+  await expect(addIssueButton(page)).toHaveCount(0);
+  expect((await readProjectPreferences(api, guest.token, seed.project.id)).filters).toEqual({});
+  await expectListPageQuiet(page, watch);
+});

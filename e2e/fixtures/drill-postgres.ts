@@ -239,7 +239,7 @@ export async function postgresLikeCompose(tag: string): Promise<DrillPostgres> {
       removed = true;
       const left = words(await docker(["ps", "-aq", "--filter", `name=^${name}$`]));
       for (const volume of words(mounts)) {
-        // eslint-disable-next-line no-await-in-loop -- one volume at a time: the container has one.
+        // one volume at a time: the container has one.
         left.push(...words(await docker(["volume", "ls", "-q", "--filter", `name=${volume}`])));
       }
       if (left.length) throw new Error(`docker rm -f -v ${name} left ${left.join(", ")}`);

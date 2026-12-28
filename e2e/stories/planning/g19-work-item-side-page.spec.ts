@@ -1,21 +1,18 @@
 import type { Locator, Page } from "@playwright/test";
 
+import { expectArrival, moveWithinApp } from "../../fixtures/addresses";
 import { watchPage } from "../../fixtures/browser";
-import { dayFromToday, recordApi } from "../../fixtures/cycle-pages";
+import { dayFromToday } from "../../fixtures/days";
 import { modalDialog } from "../../fixtures/dialogs";
 import { displayPanel } from "../../fixtures/issue-filters-page";
 import { expectListPageQuiet } from "../../fixtures/issue-list-page";
+import { cancelButton } from "../../fixtures/locators/controls";
+import { displayButton, groupByToggle } from "../../fixtures/locators/list-controls";
 import { modulePath, turnModules } from "../../fixtures/module-pages";
 import { createModule } from "../../fixtures/modules";
-import {
-  bodiesSent,
-  cycleListWorld,
-  moduleListWorld,
-  openListPage,
-  shownItems,
-} from "../../fixtures/planning-list-pages";
+import { cycleListWorld, moduleListWorld, openListPage, shownItems } from "../../fixtures/planning-list-pages";
 import { openCommands, selectCommand } from "../../fixtures/power-k";
-import { answerTo, moveWithinApp } from "../../fixtures/settings-pages";
+import { answerTo, bodiesSent, recordApi } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 
 // G19's page version of the work item's side (M6 P7c spec 2.4, 2.5, 2.7, 2.8, 2.12; R5, R6, R8, R9, R11, R13, R14; M3
@@ -35,12 +32,16 @@ import { expect, test } from "../../fixtures/test";
  */
 async function groupings(page: Page): Promise<Locator> {
   const panel = await displayPanel(page);
-  const groupBy = panel.getByRole("button", { name: "Group by", exact: true });
+  const groupBy = groupByToggle(panel);
   if ((await groupBy.getAttribute("aria-expanded")) !== "true") await groupBy.click();
   return groupBy.locator("../..").locator("button[aria-pressed]");
 }
 
-test("G19 (page): on Web's list the palette's search for spr names one cycle, Sprint, after Web's identifier, and goes to its page; on Fix the login's page Change cycle offers No cycle and Sprint, not Ended, and Sprint picked is one change of its cycle alone; Change modules stays open, Alpha picked sends the modules Alpha and, once the page shows it, picked again sends none", async ({
+// On Web's list the palette's search for spr names one cycle, Sprint, after Web's identifier, and goes to its page; on
+// Fix the login's page Change cycle offers No cycle and Sprint, not Ended, and Sprint picked is one change of its
+// cycle alone; Change modules stays open, Alpha picked sends the modules Alpha and, once the page shows it, picked
+// again sends none.
+test("G19 (page): the palette finds a cycle, and changes a work item's cycle and modules", async ({
   api,
   browserName,
   signedInPage,
@@ -65,15 +66,14 @@ test("G19 (page): on Web's list the palette's search for spr names one cycle, Sp
   await page.getByRole("combobox").fill("spr");
   await expect(page.getByRole("group", { name: "Cycles", exact: true }).getByRole("option")).toHaveText(["WEB Sprint"]);
   await selectCommand(page, /^WEB ?Sprint$/);
-  await expect(page).toHaveURL(w.path(sprint.id));
+  await expectArrival(page, w.path(sprint.id));
   await expect(page.getByText("No work items to show in this cycle", { exact: true })).toBeVisible();
 
   // Fix the login's page, once its sidebar shows it in no cycle: Change cycle offers No cycle and the cycle it may
   // join, Sprint, never Ended; Sprint picked is one change of its cycle alone, shown once nerve has it. Bodies are read
   // from now on, the page loaded (bodiesSent).
-  await moveWithinApp(page, `/${w.slug}/browse/WEB-${fix.sequence_id}`);
+  await moveWithinApp(page, `/${w.slug}/browse/WEB-${fix.sequence_id}`, page.getByText("Created by", { exact: true }));
   const cycle = (name: string) => page.getByRole("button", { name: `Cycle: ${name}`, exact: true });
-  await expect(page.getByText("Created by", { exact: true })).toBeVisible();
   await expect(cycle("No cycle")).toBeVisible();
   const path = `/api/v0/issues/${fix.id}`;
   const changes = await bodiesSent(page, browserName, "PATCH", path);
@@ -100,7 +100,7 @@ test("G19 (page): on Web's list the palette's search for spr names one cycle, Sp
   await expectListPageQuiet(page, watch);
 });
 
-test("G19 (page): Sprint's page opened wide and narrowed to 390 px gives its row's Layout and Display: Board picked is one change of Sprint's own preferences, none of Web's; the display offers no grouping by cycle; the sidebar's toggle shows and opens the sidebar again; Alpha's page's display offers no grouping by module", async ({
+test("G19 (page): a cycle's page narrowed to 390 px gives its Layout and Display in its row", async ({
   api,
   signedInPage,
 }, testInfo) => {
@@ -108,63 +108,73 @@ test("G19 (page): Sprint's page opened wide and narrowed to 390 px gives its row
   await turnModules(api, w.token, w.web, true);
   const sprint = await w.cycle("Sprint", { start_date: dayFromToday(-7), end_date: dayFromToday(7) });
   const alpha = await createModule(api, w.token, w.web.id, { name: "Alpha" });
-  // Plan is in Sprint alone and Review in Alpha alone: each page is known by its own work item.
-  await w.item("Plan", { cycle_id: sprint.id });
-  await w.item("Review", { module_ids: [alpha.id] });
+  await test.step("Plan is in Sprint alone and Review in Alpha alone: each page is known by its own work item", async () => {
+    await w.item("Plan", { cycle_id: sprint.id });
+    await w.item("Review", { module_ids: [alpha.id] });
+  });
 
-  // Sprint's page, opened wide (openListPage closes its sidebar) and narrowed once it lists Plan: the narrow row's
-  // layouts and display. The API requests are recorded from now on (recordApi, every engine).
-  const { page, watch } = await openListPage(signedInPage, w.mem, w.path(sprint.id));
-  await expect.poll(() => shownItems(page)).toEqual(["Plan"]);
-  const requests = recordApi(page);
-  await page.setViewportSize({ width: 390, height: 844 });
-  const layout = page.getByRole("button", { name: "Layout", exact: true });
-  await expect(layout).toBeVisible();
-  await expect(page.getByRole("button", { name: "Display", exact: true })).toBeVisible();
+  const { page, watch, requests, layout } =
+    await test.step("Sprint's page, opened wide (openListPage closes its sidebar) and narrowed once it lists Plan", async () => {
+      // The narrow row's layouts and display. The API requests are recorded from now on (recordApi, every engine).
+      const { page, watch } = await openListPage(signedInPage, w.mem, w.path(sprint.id));
+      await expect.poll(() => shownItems(page)).toEqual(["Plan"]);
+      const requests = recordApi(page);
+      await page.setViewportSize({ width: 390, height: 844 });
+      const layout = page.getByRole("button", { name: "Layout", exact: true });
+      await expect(layout).toBeVisible();
+      await expect(displayButton(page)).toBeVisible();
+      return { page, watch, requests, layout };
+    });
 
-  // Board picked: one change, of Sprint's own preferences, none of Web's.
-  await layout.click();
-  const board = await answerTo(page, "PATCH", `/api/v0/me/cycles/${sprint.id}/preferences`, () =>
-    page.getByRole("menuitem", { name: "Board", exact: true }).click()
-  );
-  expect(board.status()).toBe(200);
-  expect(requests().requests.filter((request) => request.startsWith("PATCH "))).toEqual([
-    `PATCH /api/v0/me/cycles/${sprint.id}/preferences`,
-  ]);
+  await test.step("Board picked: one change, of Sprint's own preferences, none of Web's", async () => {
+    await layout.click();
+    const board = await answerTo(page, "PATCH", `/api/v0/me/cycles/${sprint.id}/preferences`, () =>
+      page.getByRole("menuitem", { name: "Board", exact: true }).click()
+    );
+    expect(board.status()).toBe(200);
+    expect(requests().requests.filter((request) => request.startsWith("PATCH "))).toEqual([
+      `PATCH /api/v0/me/cycles/${sprint.id}/preferences`,
+    ]);
+  });
 
-  // The display groups Sprint's board by its page's own options: by module, never by cycle.
-  await expect(await groupings(page)).toHaveText([
-    "States",
-    "Priority",
-    "Modules",
-    "Labels",
-    "Assignees",
-    "Created by",
-  ]);
-  await page.keyboard.press("Escape");
+  await test.step("The display groups Sprint's board by its page's own options: by module, never by cycle", async () => {
+    await expect(await groupings(page)).toHaveText([
+      "States",
+      "Priority",
+      "Modules",
+      "Labels",
+      "Assignees",
+      "Created by",
+    ]);
+    await page.keyboard.press("Escape");
+  });
 
-  // The sidebar's toggle shows at this width, and opens the sidebar again: its head names Sprint.
-  const toggle = page.getByRole("button", { name: "Toggle details", exact: true });
-  await expect(toggle).toBeVisible();
-  await expect(toggle).toHaveAttribute("aria-pressed", "false");
-  await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("heading", { name: "Sprint", level: 4 })).toBeVisible();
+  await test.step("The sidebar's toggle shows at this width, and opens the sidebar again: its head names Sprint", async () => {
+    const toggle = page.getByRole("button", { name: "Toggle details", exact: true });
+    await expect(toggle).toBeVisible();
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("heading", { name: "Sprint", level: 4 })).toBeVisible();
+  });
 
-  // Alpha's page, as narrow, once it lists Review (Sprint's never does): its display groups by cycle, never by module.
-  await moveWithinApp(page, modulePath(w.slug, w.web.id, alpha.id));
-  await expect.poll(() => shownItems(page)).toEqual(["Review"]);
-  await expect(await groupings(page)).toHaveText([
-    "States",
-    "Priority",
-    "Cycle",
-    "Labels",
-    "Assignees",
-    "Created by",
-    "None",
-  ]);
-  await page.keyboard.press("Escape");
-  await expectListPageQuiet(page, watch);
+  await test.step("Alpha's page, as narrow, once it lists Review (Sprint's never does)", async () => {
+    // Its display groups by cycle, never by module.
+    await moveWithinApp(page, modulePath(w.slug, w.web.id, alpha.id), () =>
+      expect.poll(() => shownItems(page)).toEqual(["Review"])
+    );
+    await expect(await groupings(page)).toHaveText([
+      "States",
+      "Priority",
+      "Cycle",
+      "Labels",
+      "Assignees",
+      "Created by",
+      "None",
+    ]);
+    await page.keyboard.press("Escape");
+    await expectListPageQuiet(page, watch);
+  });
 });
 
 test("G19 (page): Alpha's empty page's Add existing work item opens its dialog with its search focused: ArrowDown, the search never clicked, reaches Draft, which Enter chooses", async ({
@@ -190,7 +200,7 @@ test("G19 (page): Alpha's empty page's Add existing work item opens its dialog w
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await expect(dialog.getByRole("button", { name: "Remove Draft", exact: true })).toBeVisible();
-  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await cancelButton(dialog).click();
   await expect(dialog).toHaveCount(0);
   await expectListPageQuiet(page, watch);
 });

@@ -1,16 +1,14 @@
 import type { Page, TestInfo } from "@playwright/test";
 
 import { changeProject } from "../../fixtures/api";
-import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import { dismissToasts, failedLoads, recordApi, tabKey, tabStops, toast } from "../../fixtures/cycle-pages";
+import { storedRows } from "../../fixtures/assert/stored";
+import { expectQuietConsole, failedLoads, watchPage } from "../../fixtures/browser";
 import { closedByBackdropClick, closedByEscape, sentWithin } from "../../fixtures/dialogs";
 import { holdEditorImplementation } from "../../fixtures/editor-chunks";
 import {
   EMPTY_INTAKE,
-  addWorkItem,
   createMore,
   createModal,
-  descriptionEditor,
   discardConfirmation,
   focusInModal,
   modalButton,
@@ -21,8 +19,14 @@ import {
 } from "../../fixtures/intake-create";
 import { focusedName } from "../../fixtures/intake-focus";
 import { intakePath, intakeWorld } from "../../fixtures/intake-pages";
-import { answerTo, expectPopupBesideButton, holdAnswer } from "../../fixtures/settings-pages";
+import { tabKey, tabStops } from "../../fixtures/keys";
+import { cancelButton } from "../../fixtures/locators/controls";
+import { editable } from "../../fixtures/locators/editor";
+import { addIssueButton } from "../../fixtures/locators/issue-list";
+import { expectPopupBesideButton } from "../../fixtures/menus";
+import { answerTo, holdAnswer, readsSettled, recordApi } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
+import { dismissToasts, toast } from "../../fixtures/toasts";
 
 // H8's page version, closing the create modal of a project's intake (M7 design 2, 3.5; P5b spec 2.1, 2.8, R4, R7,
 // R21, R28): one rule for Escape, the backdrop and Discard. A form with nothing typed closes, its description's editor
@@ -38,7 +42,7 @@ import { expect, test } from "../../fixtures/test";
 async function expectEditorHeld(page: Page, held: readonly string[]): Promise<void> {
   // held never empties once asked: the hold's evidence is this together with no [contenteditable="true"] below
   await expect.poll(() => held.length, { message: "the editor's chunk asked for, and held" }).toBeGreaterThan(0);
-  await expect(descriptionEditor(page)).toHaveCount(0);
+  await expect(editable(createModal(page))).toHaveCount(0);
 }
 
 /**
@@ -67,7 +71,7 @@ async function expectEachAsks(page: Page, testInfo: TestInfo, check: () => Promi
   await check();
   await page.keyboard.press("Escape");
   await asked();
-  await confirmation.getByRole("button", { name: "Cancel", exact: true }).click();
+  await cancelButton(confirmation).click();
   await left("the confirmation's Cancel, Escape having opened it");
   await check();
   await page.mouse.click(1, 1);
@@ -77,7 +81,7 @@ async function expectEachAsks(page: Page, testInfo: TestInfo, check: () => Promi
   await check();
   await discard.click();
   await asked();
-  await confirmation.getByRole("button", { name: "Cancel", exact: true }).click();
+  await cancelButton(confirmation).click();
   await left("the confirmation's Cancel, Discard having opened it");
   await expect(discard).toBeFocused();
   await check();
@@ -85,7 +89,7 @@ async function expectEachAsks(page: Page, testInfo: TestInfo, check: () => Promi
   await confirmation.getByRole("button", { name: "Discard", exact: true }).click();
   await expect(createModal(page)).toHaveCount(0);
   await expect(confirmation).toHaveCount(0);
-  await expect(addWorkItem(page)).toBeFocused();
+  await expect(addIssueButton(page)).toBeFocused();
   await openCreateModal(page);
   await expect(name).toHaveValue("");
 }
@@ -94,7 +98,12 @@ async function expectEachAsks(page: Page, testInfo: TestInfo, check: () => Promi
 // chunks it preloaded for it unused and fetch them again, and it warns of each about 3 s later: a story that holds the
 // chunk and lasts longer than that cannot keep a quiet console there. This one runs in Chromium and Firefox; the close
 // rule with the editor built is the next one's, in WebKit too.
-test("H8 (page): with the description editor's chunk held from before the page loads, alice's empty form closes by Escape and by Discard; typed in, Escape, the backdrop and Discard each ask first, the confirmation's Cancel and Escape keeping the form with the focus in it, Discard's on Discard, its Discard closing both, the focus back on Add work item and the form empty again; a submission is refused with the editor not ready, sending nothing; the chunk let through, the empty form closes by the backdrop", async ({
+// With the description editor's chunk held from before the page loads, alice's empty form closes by Escape and by
+// Discard; typed in, Escape, the backdrop and Discard each ask first, the confirmation's Cancel and Escape keeping the
+// form with the focus in it, Discard's on Discard, its Discard closing both, the focus back on Add work item and the
+// form empty again; a submission is refused with the editor not ready, sending nothing; the chunk let through, the
+// empty form closes by the backdrop.
+test("H8 (page): with the editor's chunk held, the new intake form closes when empty and asks first when not", async ({
   api,
   browserName,
   db,
@@ -118,12 +127,12 @@ test("H8 (page): with the description editor's chunk held from before the page l
     await openCreateModal(page);
     await expectEditorHeld(page, held);
     expect(await closedByEscape(page)).toBe(true);
-    await expect(addWorkItem(page)).toBeFocused();
+    await expect(addIssueButton(page)).toBeFocused();
     await openCreateModal(page);
     await expectEditorHeld(page, held);
     await modalButton(page, "Discard").click();
     await expect(createModal(page)).toHaveCount(0);
-    await expect(addWorkItem(page)).toBeFocused();
+    await expect(addIssueButton(page)).toBeFocused();
 
     // Typed in, each asks first (expectEachAsks), the editor still not built.
     await expectEachAsks(page, testInfo, () => expectEditorHeld(page, held));
@@ -141,10 +150,10 @@ test("H8 (page): with the description editor's chunk held from before the page l
     // closes by the backdrop.
     await name.fill("");
     release();
-    await expect(descriptionEditor(page)).toHaveCount(1);
+    await expect(editable(createModal(page))).toHaveCount(1);
     expect(await closedByBackdropClick(page)).toBe(true);
-    await expect(addWorkItem(page)).toBeFocused();
-    expect(await db.query("SELECT id FROM issues WHERE project_id = $1", [web.id])).toEqual([]);
+    await expect(addIssueButton(page)).toBeFocused();
+    expect(await storedRows(db, "issues", { project_id: web.id }, "id")).toEqual([]);
 
     expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
     await expectQuietConsole(page, watch);
@@ -153,7 +162,13 @@ test("H8 (page): with the description editor's chunk held from before the page l
   }
 });
 
-test("H8 (page): with the description's editor built, typed in, Escape, the backdrop and Discard each ask first, as with it held; a submission out holds the modal: Escape and the backdrop close nothing and Discard and Create more are disabled, the focus staying in the modal, and after nerve's refusal too; Escape in the assignees' list and in the due date's calendar closes them alone; the assignees open by the keyboard beside their button, the search focused, Escape back on the button; Tab goes from the name through the description and the properties to Create work item and back to the name, and Shift+Tab leaves the description for Continue writing", async ({
+// With the description's editor built, typed in, Escape, the backdrop and Discard each ask first, as with it held; a
+// submission out holds the modal: Escape and the backdrop close nothing and Discard and Create more are disabled, the
+// focus staying in the modal, and after nerve's refusal too; Escape in the assignees' list and in the due date's
+// calendar closes them alone; the assignees open by the keyboard beside their button, the search focused, Escape back
+// on the button; Tab goes from the name through the description and the properties to Create work item and back to the
+// name, and Shift+Tab leaves the description for Continue writing.
+test("H8 (page): with the editor built and typed in, Escape, the backdrop and Discard each ask first", async ({
   api,
   browserName,
   signedInPage,
@@ -166,7 +181,7 @@ test("H8 (page): with the description's editor built, typed in, Escape, the back
   await expect(page.getByText(EMPTY_INTAKE, { exact: true })).toBeVisible();
   const dialog = createModal(page);
   const name = nameField(page);
-  const description = descriptionEditor(page);
+  const description = editable(createModal(page));
 
   // Typed in, each asks first (expectEachAsks), the editor built.
   await expectEachAsks(page, testInfo, () => expect(description).toHaveCount(1));
@@ -174,7 +189,7 @@ test("H8 (page): with the description's editor built, typed in, Escape, the back
   await name.fill("Crash on save");
 
   // Web's intake turned off, the page's reads answered first, and the submission's answer held as it comes back.
-  await expect.poll(() => reads().pending).toBe(0);
+  await readsSettled(reads);
   expect((await changeProject(api, alice.token, web.id, { intake_view: false })).status).toBe(200);
   const path = submitPath(web.id);
   const answer = await holdAnswer(page, "POST", path);

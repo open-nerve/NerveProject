@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 
+import { moveWithinApp } from "../../fixtures/addresses";
 import {
   addProjectMembers,
   changeProject,
@@ -9,14 +10,18 @@ import {
   projectMembershipOf,
 } from "../../fixtures/api";
 import { subscriptionRows } from "../../fixtures/assert/notification";
-import { expectQuietConsole, watchPage, type PageWatch } from "../../fixtures/browser";
-import { dismissToasts, failedLoads, seenBy, toast } from "../../fixtures/cycle-pages";
+import { expectQuietConsole, failedLoads, type PageWatch, watchPage } from "../../fixtures/browser";
 import { createIssue, issueArchived } from "../../fixtures/issues";
-import { detailPath, notificationWorld, person } from "../../fixtures/notification-pages";
+import { issueTitle } from "../../fixtures/locators/issue-detail";
+import { issueRow } from "../../fixtures/locators/issue-list";
+import { closePeekButton, peekView } from "../../fixtures/locators/issue-peek";
+import { detailPath, notificationWorld } from "../../fixtures/notification-pages";
+import { namedPerson, seenBy } from "../../fixtures/people";
 import { openCommands, selectCommand } from "../../fixtures/power-k";
-import { holdAnswer, moveWithinApp, sentHeld } from "../../fixtures/settings-pages";
+import { holdAnswer, sentHeld } from "../../fixtures/requests";
 import { stateIds } from "../../fixtures/states";
 import { expect, test } from "../../fixtures/test";
+import { dismissToasts, toast } from "../../fixtures/toasts";
 
 // H1's page version (M7 design 2, 3.1, 3.10; P4 spec 2.3, 2.6, 2.11, R13, R14): subscribing to a work item and
 // unsubscribing from it in a person's browser, by the button of the detail's header and of the peek's, and by the
@@ -75,7 +80,11 @@ async function toggleHeld(
 const subscribed = "Work item subscribed successfully";
 const unsubscribed = "Work item unsubscribed successfully";
 
-test("H1 (page): bob subscribes to alice's Fix the login by its detail's header and unsubscribes, the button busy while nerve has not answered, then the work item read again before it turns; Shift+S subscribes him and the palette's command unsubscribes him, each a row of his; removed from Web with the page open, his subscription is refused as not found, said, the detail not found, and no row made", async ({
+// Bob subscribes to alice's Fix the login by its detail's header and unsubscribes, the button busy while nerve has not
+// answered, then the work item read again before it turns; Shift+S subscribes him and the palette's command
+// unsubscribes him, each a row of his; removed from Web with the page open, his subscription is refused as not found,
+// said, the detail not found, and no row made.
+test("H1 (page): bob subscribes to a work item and unsubscribes on its page, by its button, Shift+S and the palette", async ({
   api,
   browserName,
   db,
@@ -90,7 +99,7 @@ test("H1 (page): bob subscribes to alice's Fix the login by its detail's header 
   const page = await signedInPage(bob.tokens);
   const watch = await watchPage(page);
   await page.goto(detailPath(slug, "WEB", fix.sequence_id));
-  await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toBeVisible();
+  await expect(issueTitle(page)).toBeVisible();
   const button = subscriptionButton(page);
   await expect(button).toHaveText("Subscribe");
   expect(await subscriptionRows(db, fix.id, bob.id)).toEqual([]);
@@ -133,7 +142,10 @@ test("H1 (page): bob subscribes to alice's Fix the login by its detail's header 
   await expectQuietConsole(page, watch, { errors: failedLoads(browserName, 404, 404) });
 });
 
-test("H1 (page): bob subscribes to Fix the login by the peek's header on Web's list and unsubscribes; Web's guest gus, who sees every work item, subscribes to alice's; olga, a guest of Ops who sees only her own, unsubscribes from hers, made while she was its member; Old, archived, offers no subscription", async ({
+// Bob subscribes to Fix the login by the peek's header on Web's list and unsubscribes; Web's guest gus, who sees every
+// work item, subscribes to alice's; olga, a guest of Ops who sees only her own, unsubscribes from hers, made while she
+// was its member; Old, archived, offers no subscription.
+test("H1 (page): the peek's header subscribes and unsubscribes, a guest too; an archived project's offers nothing", async ({
   api,
   baseURL,
   browser,
@@ -141,7 +153,7 @@ test("H1 (page): bob subscribes to Fix the login by the peek's header on Web's l
   signedInPage,
 }, testInfo) => {
   const { alice, bob, slug, web } = await notificationWorld(api, testInfo);
-  const [gus, olga] = await Promise.all([person(api, testInfo, "gus", "Gus"), person(api, testInfo, "olga", "Olga")]);
+  const [gus, olga] = await Promise.all([namedPerson(api, testInfo, "gus"), namedPerson(api, testInfo, "olga")]);
   await inviteAndAccept(api, alice.token, slug, { email: gus.email, token: gus.token }, 5);
   await inviteAndAccept(api, alice.token, slug, { email: olga.email, token: olga.token }, 15);
   await addProjectMembers(api, alice.token, web.id, [{ member_id: gus.id, role: 5 }]);
@@ -163,9 +175,9 @@ test("H1 (page): bob subscribes to Fix the login by the peek's header on Web's l
   const page = await signedInPage(bob.tokens);
   const watch = await watchPage(page);
   await page.goto(`/${slug}/projects/${web.id}/issues`);
-  await page.locator(`[data-issue-id="${fix.id}"]`).click();
-  const peek = page.locator("#full-screen-portal");
-  await expect(peek.getByRole("button", { name: "Close the peek view", exact: true })).toBeVisible();
+  await issueRow(page, fix.id).click();
+  const peek = peekView(page);
+  await expect(closePeekButton(peek)).toBeVisible();
   const read = `/api/v0/issues/${fix.id}`;
   await toggleHeld(
     page,
@@ -191,8 +203,7 @@ test("H1 (page): bob subscribes to Fix the login by the peek's header on Web's l
   );
   expect(await subscriptionRows(db, fix.id, bob.id)).toEqual([{ live: false, hers: true, stamped: true }]);
   // Old, archived: its detail offers no subscription.
-  await moveWithinApp(page, detailPath(slug, "WEB", old.sequence_id));
-  await expect(page.getByText("Old", { exact: true })).toBeVisible();
+  await moveWithinApp(page, detailPath(slug, "WEB", old.sequence_id), page.getByText("Old", { exact: true }));
   await expect(page.getByRole("button", { name: "Copy link", exact: true })).toBeVisible();
   await expect(subscriptionButton(page)).toHaveCount(0);
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
