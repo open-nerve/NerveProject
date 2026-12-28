@@ -19,16 +19,14 @@
 //    "assert" of "<module>:<name>", a "class" the name of one of the five and an "until" a phase (strings both), a
 //    reason with a class or an "until".
 // The closed lists, OUTSIDE (review M1) and BEFORE_P6 (spec §2.4), are the tool's: a registry cannot widen them.
-// Rules 4–7 are one function (judge), first checked against its own samples (JUDGED in tools/parity-samples.mjs) as
-// the reading is against SAMPLES (M8 P6 whole-branch review M4).
 // usage: node tools/parity.mjs   (from anywhere)
 import fs from "node:fs";
 import path from "node:path";
-import { misreadSamples, parseIds, readDesigns, readSpecs } from "./parity-read.mjs";
-import { JUDGED } from "./parity-samples.mjs";
+import { parseIds, readDesigns, readSpecs } from "./parity-read.mjs";
 import { PHASE_RE, comparePhase, parsePhase } from "./phase.mjs";
+import { ROOT, failing } from "./repo.mjs";
 
-const ROOT = path.resolve(import.meta.dirname, "..");
+const fail = failing("parity");
 const REGISTRY = "tools/parity.json";
 const KEYS = {
   pairs: ["id", "assert"],
@@ -48,41 +46,9 @@ const OUTSIDE = new Set(parseIds("S1–S8, C2–C4, C6–C10, C12"));
 const KINDS = ["API", "page"];
 const listed = (kinds) => kinds.join(" and ") || "no";
 
-function fail(message) {
-  console.error(`parity: ${message}`);
-  process.exit(1);
-}
-
-const misread = misreadSamples();
-if (misread.length > 0) fail(`reads its samples wrongly:\n${misread.join("\n")}`);
-const misjudged = misjudgedSamples();
-if (misjudged.length > 0) fail(`judges its samples wrongly:\n${misjudged.join("\n")}`);
-
-let registered;
-let treePhase;
-try {
-  registered = JSON.parse(fs.readFileSync(path.join(ROOT, REGISTRY), "utf8"));
-  ({ phase: treePhase } = JSON.parse(fs.readFileSync(path.join(ROOT, "tools/keywords.json"), "utf8")));
-} catch (error) {
-  fail(`cannot read ${REGISTRY} or tools/keywords.json: ${error.message}`);
-}
-if (!PHASE_RE.test(treePhase ?? "")) fail(`tools/keywords.json needs a "phase" such as "M8/P6"`);
-const shape = Object.keys(registered ?? {})
-  .toSorted()
-  .join();
-const ARRAYS = [...SECTIONS, "before"];
-if (shape !== ARRAYS.toSorted().join() || !ARRAYS.every((key) => Array.isArray(registered[key]))) {
-  fail(`${REGISTRY} needs exactly the arrays ${ARRAYS.join(", ")}`);
-}
-for (const section of SECTIONS) {
-  const entry = registered[section].find((e) => typeof e?.id !== "string" || !/^[A-Z]\d+$/.test(e.id));
-  if (entry !== undefined) fail(`${REGISTRY}: an entry of ${section} without a story number: ${JSON.stringify(entry)}`);
-}
-
 // Rules 4–7: the problems of a registry, given the designs' numbers (readDesigns' ids), the story titles and the
-// imports (readSpecs' titles and uses) and the phase; and the numbers that have both versions. A pure function, so
-// that its samples (JUDGED) pin it (M8 P6 whole-branch review M4).
-function judge(registry, designs, specs, phase) {
+// imports (readSpecs' titles and uses) and the phase; and the numbers that have both versions.
+export function judge(registry, designs, specs, phase) {
   const problems = [];
 
   // rule 7
@@ -255,42 +221,58 @@ function judge(registry, designs, specs, phase) {
   return { problems, both, before };
 }
 
-// Rules 4–7 on JUDGED: each change to its world whose problems differ from the ones it must give, and the clean world.
-function misjudgedSamples() {
-  const wrong = [];
-  for (const [name, change, want] of [["the clean world", () => {}, []], ...JUDGED.cases]) {
-    const world = structuredClone(JUDGED.world);
-    change(world);
-    const designs = { ids: new Map(world.designs.map((id, n) => [id, `sample:${n + 1}`])) };
-    const titles = world.titles.map(([file, id, kind]) => ({ file, ids: [id], kind }));
-    const uses = new Map(Object.entries(world.uses).map(([file, names]) => [file, new Set(names)]));
-    const got = judge(world.registry, designs, { titles, uses }, world.phase).problems.toSorted();
-    if (JSON.stringify(got) !== JSON.stringify(want.toSorted())) {
-      wrong.push(`${name}: ${JSON.stringify(got)}, want ${JSON.stringify(want.toSorted())}`);
-    }
+/** The registry, whose shape is as the rules read it, and the phase. */
+function load() {
+  let registered;
+  let treePhase;
+  try {
+    registered = JSON.parse(fs.readFileSync(path.join(ROOT, REGISTRY), "utf8"));
+    ({ phase: treePhase } = JSON.parse(fs.readFileSync(path.join(ROOT, "tools/keywords.json"), "utf8")));
+  } catch (error) {
+    fail(`cannot read ${REGISTRY} or tools/keywords.json: ${error.message}`);
   }
-  return wrong;
+  if (!PHASE_RE.test(treePhase ?? "")) fail(`tools/keywords.json needs a "phase" such as "M8/P6"`);
+  const shape = Object.keys(registered ?? {})
+    .toSorted()
+    .join();
+  const ARRAYS = [...SECTIONS, "before"];
+  if (shape !== ARRAYS.toSorted().join() || !ARRAYS.every((key) => Array.isArray(registered[key]))) {
+    fail(`${REGISTRY} needs exactly the arrays ${ARRAYS.join(", ")}`);
+  }
+  for (const section of SECTIONS) {
+    const entry = registered[section].find((e) => typeof e?.id !== "string" || !/^[A-Z]\d+$/.test(e.id));
+    if (entry !== undefined)
+      fail(`${REGISTRY}: an entry of ${section} without a story number: ${JSON.stringify(entry)}`);
+  }
+  return { registered, treePhase };
 }
 
-const designs = readDesigns(ROOT);
-const specs = readSpecs(ROOT);
-const { problems, both, before } = judge(registered, designs, specs, treePhase);
-problems.unshift(...designs.problems, ...specs.problems);
-if (problems.length > 0) {
-  console.error(problems.join("\n"));
-  fail(
-    `${problems.length} problem${problems.length === 1 ? "" : "s"} (M8 P6 spec §2.5; the reasons are in ${REGISTRY}).`
+function main() {
+  const { registered, treePhase } = load();
+  const designs = readDesigns(ROOT);
+  const specs = readSpecs(ROOT);
+  const { problems, both, before } = judge(registered, designs, specs, treePhase);
+  problems.unshift(...designs.problems, ...specs.problems);
+  if (problems.length > 0) {
+    console.error(problems.join("\n"));
+    fail(
+      `${problems.length} problem${problems.length === 1 ? "" : "s"} (M8 P6 spec §2.5; the reasons are in ${REGISTRY}).`
+    );
+  }
+  const perDesign = [...designs.perDesign].map(([m, n]) => `${m} ${n}`).join("、");
+  const perClass = Object.entries(CLASSES).map(
+    ([kind, name]) => `${name} ${registered.reasons.filter((e) => e.class === kind).length}`
   );
+  const due = new Map();
+  for (const { id, until } of registered.reasons) if (until) due.set(until, [...(due.get(until) ?? []), id]);
+  const dues = [...due].map(([until, ids]) => `${until} ${ids.length}（${ids.join(" ")}）`).join("；") || "没有";
+  console.log(
+    `parity: 分母 ${designs.ids.size}（${perDesign}），表外 ${registered.outside.length}（登记来处、不计）。`
+  );
+  console.log(
+    `parity: 两版 ${both.size}；本段的对 ${registered.pairs.length} 个，两版的文件都导入并用到点名的断言；P6 之前已成对的 ${before.size} 个不核（M8 设计 §12 的 P6）。`
+  );
+  console.log(`parity: 理由 ${registered.reasons.length}：${perClass.join("、")}；带 until 的：${dues}。`);
 }
-const perDesign = [...designs.perDesign].map(([m, n]) => `${m} ${n}`).join("、");
-const perClass = Object.entries(CLASSES).map(
-  ([kind, name]) => `${name} ${registered.reasons.filter((e) => e.class === kind).length}`
-);
-const due = new Map();
-for (const { id, until } of registered.reasons) if (until) due.set(until, [...(due.get(until) ?? []), id]);
-const dues = [...due].map(([until, ids]) => `${until} ${ids.length}（${ids.join(" ")}）`).join("；") || "没有";
-console.log(`parity: 分母 ${designs.ids.size}（${perDesign}），表外 ${registered.outside.length}（登记来处、不计）。`);
-console.log(
-  `parity: 两版 ${both.size}；本段的对 ${registered.pairs.length} 个，两版的文件都导入并用到点名的断言；P6 之前已成对的 ${before.size} 个不核（M8 设计 §12 的 P6）。`
-);
-console.log(`parity: 理由 ${registered.reasons.length}：${perClass.join("、")}；带 until 的：${dues}。`);
+
+if (import.meta.main) main();

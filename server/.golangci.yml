@@ -10,7 +10,8 @@ linters:
   default: standard
   # 下面各条都拿写错的样子试过，会报。试过而没开的：sqlclosecheck 认不出没关的 pgx rows，rowserrcheck 不认
   # pgx.ForEachRow（生产代码的查询都由 sqlc 生成，关闭与 rows.Err 都写好了）；wastedassign 比 ineffassign 只多报零值；
-  # copyloopvar、usestdlibvars、unparam 只管写法；exhaustive、gosec 命中的还多，要逐处看过再开
+  # copyloopvar、usestdlibvars、unparam 只管写法；exhaustive 在生产代码里报 12 处（有 default 的算齐全、reflect 与 html 的
+  # 枚举不算），逐处看过，都是“别的几种什么也不用做”，补齐或加注释只多出行数
   enable:
     - depguard
     # 禁止 init()，对应总体设计 6.3 第 4 条
@@ -31,11 +32,16 @@ linters:
     - forcetypeassert
     # 两个 time.Duration 相乘：30s 写成 30s×1s
     - durationcheck
+    # 不安全的写法：拼出来的 SQL、不核证书的 TLS、弱的散列与加密、没有期限的 http 服务、解包时写出目录之外
+    - gosec
     # 往 make([]T, n) 得到的切片后面 append：前面留下 n 个零值
     - makezero
     # 在循环或闭包里把 context 一层套一层：越跑越慢，占的内存不还
     - fatcontext
   settings:
+    gosec:
+      excludes:
+        - G115 # 整数换窄：生产代码里报 46 处，是每页的条数、角色与次数，都在领域里核过范围
     reassign:
       patterns: [".*"]
     depguard:
@@ -68,7 +74,7 @@ linters:
       # 测试里：响应由测试服务器随测试一起关；httptest 的请求不带 context；断言与错误的比较写错了，测试自己就红；
       # 把回调收到的 context 存下来，是为了比它是不是同一个
       - path: _test\.go$|internal/platform/httpserver/apitest/
-        linters: [bodyclose, noctx, errorlint, forcetypeassert, fatcontext]
+        linters: [bodyclose, noctx, errorlint, forcetypeassert, fatcontext, gosec]
 
 formatters:
   enable:

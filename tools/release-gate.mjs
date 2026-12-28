@@ -6,10 +6,9 @@
 // reviewers (no rules, or only others such as a wait timer), its required reviewers are empty (or none of them is a
 // User or a Team with its account), no answer in time, a network error, another HTTP status, an answer it cannot read.
 // A workflow that names a missing Environment makes GitHub create it without protection rules, so a mistaken tag leaves
-// an empty Environment release behind: the gate still fails (re-119 o2). Node's built-in modules only (spec R5); the
-// samples are judged first.
-// usage: node tools/release-gate.mjs                (release.yml's gate job: GITHUB_TOKEN and GITHUB_REPOSITORY)
-//        node tools/release-gate.mjs --self-check   (the samples only, no request; make lint-web)
+// an empty Environment release behind: the gate still fails (re-119 o2). Node's built-in modules only (spec R5).
+// usage: node tools/release-gate.mjs   (release.yml's gate job: GITHUB_TOKEN and GITHUB_REPOSITORY)
+import { failing } from "./repo.mjs";
 
 const ENVIRONMENT = "release";
 const API = "https://api.github.com";
@@ -21,7 +20,7 @@ const refuse = (kind, message) => ({ kind, message });
 
 // status: the answer's HTTP status, or "timeout" (no whole answer within TIMEOUT_MS) or "network" (no answer); body:
 // the answer's text, or the error's message. Returns its kind ("pass" or why the gate fails) and a message.
-function judge(status, body) {
+export function judge(status, body) {
   if (status === "timeout") return refuse("timeout", `no answer within ${TIMEOUT_MS / 1000} s`);
   if (status === "network") return refuse("network", `network error: ${body}`);
   if (status === 404) return refuse("missing", `Environment ${ENVIRONMENT} does not exist (404)`);
@@ -56,50 +55,6 @@ function judge(status, body) {
   return { kind: "pass", message: `Environment ${ENVIRONMENT} has required reviewers (${names})` };
 }
 
-const env = (rules) => JSON.stringify({ name: ENVIRONMENT, protection_rules: rules });
-const user = { type: "User", reviewer: { login: "owner" } };
-const team = { type: "Team", reviewer: { slug: "maintainers" } };
-const SAMPLES = [
-  ["404: no Environment release", 404, '{"message":"Not Found"}', "missing"],
-  ["200 with no protection rules", 200, env([]), "no-reviewers"],
-  ["200 without protection_rules", 200, JSON.stringify({ name: ENVIRONMENT }), "no-reviewers"],
-  ["only a wait timer", 200, env([{ type: "wait_timer", wait_timer: 30 }]), "no-reviewers"],
-  ["required reviewers: []", 200, env([{ type: "required_reviewers", reviewers: [] }]), "empty"],
-  ["required reviewers without a list", 200, env([{ type: "required_reviewers" }]), "empty"],
-  // a reviewer GitHub cannot name is none (whole-branch review M4)
-  ["required reviewers: [null]", 200, env([{ type: "required_reviewers", reviewers: [null] }]), "empty"],
-  ["required reviewers: [{}]", 200, env([{ type: "required_reviewers", reviewers: [{}] }]), "empty"],
-  [
-    "a user whose account is gone",
-    200,
-    env([{ type: "required_reviewers", reviewers: [{ type: "User", reviewer: null }] }]),
-    "empty",
-  ],
-  ["one user", 200, env([{ type: "required_reviewers", reviewers: [user] }]), "pass"],
-  ["one team", 200, env([{ type: "required_reviewers", reviewers: [team] }]), "pass"],
-  [
-    "a wait timer and one user",
-    200,
-    env([
-      { type: "wait_timer", wait_timer: 5 },
-      { type: "required_reviewers", reviewers: [user] },
-    ]),
-    "pass",
-  ],
-  ["an answer that is not JSON", 200, "<html>", "unreadable"],
-  ["an answer that is JSON null", 200, "null", "unreadable"],
-  ["protection_rules not a list", 200, JSON.stringify({ protection_rules: "required_reviewers" }), "unreadable"],
-  ["500", 500, '{"message":"Server Error"}', "http"],
-  ["401", 401, '{"message":"Bad credentials"}', "http"],
-  ["no answer in time", "timeout", "The operation was aborted due to timeout", "timeout"],
-  ["a network error", "network", "getaddrinfo ENOTFOUND api.github.com", "network"],
-];
-
-function stop(message, code) {
-  console.error(`release-gate: ${message}`);
-  process.exit(code);
-}
-
 // One GET with the job's token; the timeout covers the headers and the body.
 async function ask(url, token) {
   try {
@@ -119,22 +74,16 @@ async function ask(url, token) {
   }
 }
 
-const wrong = SAMPLES.map(([name, status, body, want]) => [name, judge(status, body).kind, want])
-  .filter(([, got, want]) => got !== want)
-  .map(([name, got, want]) => `${name}: ${got}, want ${want}`);
-if (wrong.length > 0) stop(`judges its samples wrongly:\n${wrong.join("\n")}`, 1);
-const args = process.argv.slice(2);
-if (args.length === 1 && args[0] === "--self-check") {
-  console.log(`release-gate: ${SAMPLES.length} samples judged as expected`);
-  process.exit(0);
+async function main() {
+  const fail = failing("release-gate");
+  const token = process.env.GITHUB_TOKEN;
+  const repository = process.env.GITHUB_REPOSITORY ?? "";
+  if (!token) fail("GITHUB_TOKEN is not set (release.yml's gate job passes the job's token)");
+  if (!REPOSITORY.test(repository)) fail(`GITHUB_REPOSITORY is not <owner>/<repo>: "${repository}"`);
+  const [status, body] = await ask(`${API}/repos/${repository}/environments/${ENVIRONMENT}`, token);
+  const { kind, message } = judge(status, body);
+  if (kind !== "pass") fail(`${message}; ${FIX}`);
+  console.log(`release-gate: ${message}: pass`);
 }
-if (args.length > 0) stop("usage: node tools/release-gate.mjs [--self-check]", 2);
 
-const token = process.env.GITHUB_TOKEN;
-const repository = process.env.GITHUB_REPOSITORY ?? "";
-if (!token) stop("GITHUB_TOKEN is not set (release.yml's gate job passes the job's token)", 1);
-if (!REPOSITORY.test(repository)) stop(`GITHUB_REPOSITORY is not <owner>/<repo>: "${repository}"`, 1);
-const [status, body] = await ask(`${API}/repos/${repository}/environments/${ENVIRONMENT}`, token);
-const { kind, message } = judge(status, body);
-if (kind !== "pass") stop(`${message}; ${FIX}`, 1);
-console.log(`release-gate: ${message}: pass`);
+if (import.meta.main) await main();

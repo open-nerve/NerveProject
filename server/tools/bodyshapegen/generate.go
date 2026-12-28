@@ -58,7 +58,7 @@ type generator struct {
 // configuration.
 func load(specPath, configPath string) (*openapi3.T, codegen.Configuration, error) {
 	var cfg codegen.Configuration
-	data, err := os.ReadFile(configPath)
+	data, err := os.ReadFile(configPath) //nolint:gosec // the path is an argument of who runs the generator
 	if err != nil {
 		return nil, cfg, err
 	}

@@ -1,12 +1,14 @@
-// The parity check's samples, checked before anything else and kept apart from the tool (M8 P6 whole-branch review
-// M12): SAMPLES for its reading (tools/parity-read.mjs, M8 P6 spec §2.5 rule 1), JUDGED for rules 4–7
-// (tools/parity.mjs, review M4).
-// SAMPLES: a small design and a spec file with what reading them must give; each way of reading has a sample that
-// fails once the tool reads it otherwise (the wrapper, the ", " list, the ternary, the comment, the title's head, the
-// type import; a test that does not run, a ternary of two kinds, the files read: whole-branch review I2, M2; a
-// condition that starts with a literal, a lone string and a body-level test.fail(): limited re-review R1).
+// The samples of tools/parity.mjs. Its reading (tools/parity-read.mjs, M8 P6 spec §2.5 rules 1–3): a small design and a
+// spec file, with what reading them must give; each way of reading has a sample that fails once the tool reads it
+// otherwise. Its rules 4–7: a small world that judges clean, and changes to it, each with every problem it must give.
+import assert from "node:assert/strict";
+import test from "node:test";
+import { SPEC_FILE, designIds, designProblems, specOf, unknownSkips } from "./parity-read.mjs";
+import { judge } from "./parity.mjs";
+import { testSamples } from "./samples.mjs";
+
 const FILE = "e2e/stories/sample/x1-sample.spec.ts";
-export const SAMPLES = {
+const SAMPLES = {
   design: [
     "## 1. 范围",
     "| X90 | a table before §2 |",
@@ -107,13 +109,39 @@ export const SAMPLES = {
   },
 };
 
-// Rules 4–7 (M8 P6 whole-branch review M4): a small world that judges clean — its designs' numbers, its story titles
-// ([file, number, kind]), the assertions each file imports and uses, a registry and a phase — and changes to it, each
-// with every problem it must give, so that each check of rules 4–7 fails a case once it is gone (M8 P6 limited
-// re-review R3). The closed lists are the tool's own.
+const { want } = SAMPLES;
+test("the numbers of a design, and what is wrong with it", () => {
+  const design = designIds(SAMPLES.design.join("\n"), SAMPLES.named);
+  const bare = designIds(SAMPLES.bare.join("\n"), SAMPLES.named);
+  const problems = [
+    ["M2", design],
+    ["M1", bare],
+    ["M9", bare],
+  ].flatMap(([m, read]) => designProblems(m, m, read));
+  assert.deepEqual([...design.ids.map(([id]) => id), ...problems], want.design);
+});
+const spec = specOf(SAMPLES.spec.join("\n"), SAMPLES.file);
+test("the titles of a spec file", () =>
+  assert.deepEqual(
+    spec.titles.map(({ ids, kind }) => `${ids.join(",")} ${kind}`),
+    want.titles
+  ));
+test("what is wrong in a spec file", () => {
+  const problems = [...spec.problems, ...unknownSkips(spec.skips, SAMPLES.skips)];
+  assert.deepEqual(problems.map((problem) => problem.replace(/^\S+ /, "")).toSorted(), want.problems);
+});
+test("the assertions a spec file uses", () => assert.deepEqual([...spec.uses].toSorted(), want.uses));
+test("which files are spec files", () =>
+  assert.deepEqual(
+    SAMPLES.files.filter((name) => SPEC_FILE.test(name)),
+    want.files
+  ));
+
+// Rules 4–7: a world is its designs' numbers, its story titles ([file, number, kind]), the assertions each file imports
+// and uses, a registry and a phase. The closed lists are the tool's own.
 const reason = (world, id) => world.registry.reasons.find((entry) => entry.id === id);
 const CLOSED_BY = "(owner 2026-12-12)";
-export const JUDGED = {
+const JUDGED = {
   world: {
     designs: ["A1", "F1", "A14", "G20", "H21", "K17", "K19", "H19", "K13"],
     titles: [
@@ -312,3 +340,14 @@ export const JUDGED = {
     ["a version outside e2e/stories", (w) => w.titles.push(["e2e/acceptance/a14-page.spec.ts", "A14", "page"]), []],
   ],
 };
+
+testSamples({
+  world: JUDGED.world,
+  judge: (world) => {
+    const designs = { ids: new Map(world.designs.map((id, n) => [id, `sample:${n + 1}`])) };
+    const titles = world.titles.map(([file, id, kind]) => ({ file, ids: [id], kind }));
+    const uses = new Map(Object.entries(world.uses).map(([file, names]) => [file, new Set(names)]));
+    return judge(world.registry, designs, { titles, uses }, world.phase).problems;
+  },
+  samples: JUDGED.cases,
+});

@@ -1,5 +1,5 @@
-// The parity check's reading (M8 P6 spec §2.5, rules 1–3; tools/parity.mjs is the entry and holds rules 4–7). Like
-// tools/i18n-keys.mjs, the reading is first checked against its own SAMPLES (rule 1; in tools/parity-samples.mjs).
+// The parity check's reading (M8 P6 spec §2.5, rules 1–3; tools/parity.mjs is the entry and holds rules 4–7). Rule 1,
+// that it reads its samples as it should, is tools/parity.test.mjs's.
 // - The denominator (rule 2): in each docs/v0/M<n>-*/M<n>-design.md, the one section "## 2. 用户故事…", the first cell
 //   of each table row that is a story number ([A-Z]\d+); any other line of §2's tables but a header or a separator
 //   fails, and so does a design that gives no number but M0's and M1's (NO_STORIES). No number is in two designs, and a
@@ -20,7 +20,6 @@
 import fs from "node:fs";
 import path from "node:path";
 import { lex, lineOf } from "./parity-lex.mjs";
-import { SAMPLES } from "./parity-samples.mjs";
 
 const READ = new Set([
   "test",
@@ -36,7 +35,7 @@ const MODIFIERS = new Set(["only", "skip", "fixme", "fail"]);
 const SPEC_DIRS = ["e2e/stories", "e2e/acceptance", "e2e/drills"];
 // the files Playwright's default testMatch takes: e2e/playwright.config.ts sets testDir "stories" and no testMatch, the
 // acceptance config keeps it (M8 P6 whole-branch review M2); the others, the drills' two too, narrow it to .spec.ts
-const SPEC_FILE = /\.(?:spec|test)\.[cm]?[jt]sx?$/;
+export const SPEC_FILE = /\.(?:spec|test)\.[cm]?[jt]sx?$/;
 // The .skip(, .fixme( and .fail( calls that are no titled test and may stay, each found exactly once, with its reason
 // (M8 P6 whole-branch review I2); any other fails, so that a version that may not run is never counted as one.
 const SKIPS = [
@@ -121,7 +120,7 @@ function parseTitle(text) {
 
 // One spec file: its story titles ({ file, ids, kind }), the problems of rule 3 ("<file>:<line>: <sentence> <text>"),
 // the "<module>:<name>" of the assertion functions it imports as values and uses, and its untitled skips.
-function specOf(src, file) {
+export function specOf(src, file) {
   const tokens = lex(src);
   const titles = [];
   const problems = [];
@@ -184,7 +183,7 @@ function specOf(src, file) {
 }
 
 // Rule 3's untitled skips (specOf's) against the ones the tool knows: each unknown one, each known one not found once.
-function unknownSkips(skips, known) {
+export function unknownSkips(skips, known) {
   const problems = skips
     .filter((skip) => !known.some(sameCall(skip)))
     .map(
@@ -240,7 +239,7 @@ function assertUses(tokens, file) {
 
 // A design's table numbers ([id, line]), its §2 sections, its other second-level headings that name 用户故事 and the
 // lines of §2's tables that are no row, header or separator ([line, text]).
-function designIds(text, notStories) {
+export function designIds(text, notStories) {
   const ids = [];
   const strays = [];
   const unread = [];
@@ -260,7 +259,7 @@ function designIds(text, notStories) {
 }
 
 // Rule 2's problems of one design (designIds'), m its milestone ("M8").
-function designProblems(file, m, design) {
+export function designProblems(file, m, design) {
   const problems = [];
   if (design.sections > 1) problems.push(`${file}: ${design.sections} sections "## 2. 用户故事", at most one`);
   for (const stray of design.strays) {
@@ -278,30 +277,6 @@ function designProblems(file, m, design) {
     );
   }
   return problems;
-}
-
-// Rule 1: what reading SAMPLES gives where it differs from SAMPLES.want, one line per kind of reading.
-export function misreadSamples() {
-  const design = designIds(SAMPLES.design.join("\n"), SAMPLES.named);
-  const bare = designIds(SAMPLES.bare.join("\n"), SAMPLES.named);
-  const spec = specOf(SAMPLES.spec.join("\n"), SAMPLES.file);
-  const got = {
-    design: [
-      ...design.ids.map(([id]) => id),
-      ...designProblems("M2", "M2", design),
-      ...designProblems("M1", "M1", bare),
-      ...designProblems("M9", "M9", bare),
-    ],
-    titles: spec.titles.map(({ ids, kind }) => `${ids.join(",")} ${kind}`),
-    problems: [...spec.problems, ...unknownSkips(spec.skips, SAMPLES.skips)]
-      .map((problem) => problem.replace(/^\S+ /, ""))
-      .toSorted(),
-    uses: [...spec.uses].toSorted(),
-    files: SAMPLES.files.filter((name) => SPEC_FILE.test(name)),
-  };
-  return Object.keys(got)
-    .filter((kind) => JSON.stringify(got[kind]) !== JSON.stringify(SAMPLES.want[kind]))
-    .map((kind) => `${kind}: ${JSON.stringify(got[kind])}, want ${JSON.stringify(SAMPLES.want[kind])}`);
 }
 
 // Rule 2: { ids: Map<id, "<design>:<line>">, perDesign: Map<"M<n>", count>, problems }.
