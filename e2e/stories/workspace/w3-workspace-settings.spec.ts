@@ -11,13 +11,23 @@ import {
   type Workspace,
 } from "../../fixtures/api";
 import { asynchronousDeletionTable, projectTables, workspaceTables } from "../../fixtures/assert/catalog";
-import { expectLabels, expectProjectCreated, type LabelRow } from "../../fixtures/assert/project";
-import { expectProjectDeleted } from "../../fixtures/assert/project-deletion";
 import {
+  displaySettingsOf,
+  draftsEndedWith,
+  expectLabels,
+  expectProjectCreated,
+  type LabelRow,
+} from "../../fixtures/assert/project";
+import { expectProjectDeleted } from "../../fixtures/assert/project-deletion";
+import { storedRows, storedCount } from "../../fixtures/assert/stored";
+import {
+  draftDeletedWith,
   expectInvitations,
   expectMembership,
   expectPreferences,
   expectWorkspaceDeleted,
+  labelsDeletedWith,
+  workspaceDetails,
 } from "../../fixtures/assert/workspace";
 import { accountId, bearer, emailFor, register, registeredPAT } from "../../fixtures/auth";
 import { favorViewInFolder } from "../../fixtures/favorites";
@@ -147,14 +157,8 @@ test("W3, H18 (API): the admin changes the workspace and deletes it with its mem
       role: 20,
       total_members: 3,
     });
-    expect(
-      await db.query(
-        `SELECT w.name, w.organization_size, w.timezone, w.updated_by_id = u.id AS updated_by_the_co_admin
-         FROM workspaces w JOIN users u ON u.email = $2 WHERE w.slug = $1`,
-        [slug, coAdminEmail]
-      )
-    ).toEqual([
-      { name: "Acme Corp", organization_size: "11-50", timezone: "Europe/Berlin", updated_by_the_co_admin: true },
+    expect(await workspaceDetails(db, slug, coAdminEmail)).toEqual([
+      { name: "Acme Corp", organization_size: "11-50", timezone: "Europe/Berlin", written_by_them: true },
     ]);
     await readOther();
   });
@@ -199,14 +203,9 @@ test("W3, H18 (API): the admin changes the workspace and deletes it with its mem
       headers: bearer(member),
     });
     expect(moved.response.status).toBe(200);
-    expect(
-      await db.query(
-        `SELECT s.sort_order, b.email AS by
-         FROM project_user_properties s JOIN users u ON u.id = s.user_id JOIN users b ON b.id = s.updated_by_id
-        WHERE s.project_id = $1 AND u.email = $2 AND s.deleted_at IS NULL`,
-        [old.id, memberEmail]
-      )
-    ).toEqual([{ sort_order: 75535, by: memberEmail }]);
+    expect(await displaySettingsOf(db, old.id, memberEmail)).toEqual([
+      { preferences: expect.anything(), sort_order: 75535, by: memberEmail },
+    ]);
     await expectLabels(db, old.id, [
       { name: "Bug", color: "", parent: null, sort_order: 65535, deleted: false, by: memberEmail },
     ]);
@@ -247,16 +246,8 @@ test("W3, H18 (API): the admin changes the workspace and deletes it with its mem
         )
         .toEqual([{ n: 1 }]);
       const oldDraftAudit = () =>
-        db.query(
-          `SELECT id, updated_at::text AS updated_at, deleted_at::text AS deleted_at, updated_by_id
-         FROM draft_issues WHERE project_id = $1 ORDER BY id`,
-          [old.id]
-        );
-      const oldDraftsBeforeWorkspaceDeletion = await db.query(
-        `SELECT d.id, p.deleted_at::text AS updated_at, p.deleted_at::text AS deleted_at, p.updated_by_id
-       FROM draft_issues d JOIN projects p ON p.id=d.project_id WHERE p.id=$1 ORDER BY d.id`,
-        [old.id]
-      );
+        storedRows(db, "draft_issues", { project_id: old.id }, "id", "updated_at", "deleted_at", "updated_by_id");
+      const oldDraftsBeforeWorkspaceDeletion = await draftsEndedWith(db, old.id);
       expect(oldDraftsBeforeWorkspaceDeletion).toEqual([
         {
           id: expect.any(String),
@@ -280,23 +271,14 @@ test("W3, H18 (API): the admin changes the workspace and deletes it with its mem
         [404, "workspace.not_found"],
         [404, "workspace.not_found"],
       ]);
-      expect(
-        await db.query("SELECT deleted_at IS NULL AS pending FROM draft_issues WHERE project_id=$1", [old.id])
-      ).toEqual([{ pending: true }]);
+      expect(await storedRows(db, "draft_issues", { project_id: old.id }, "deleted")).toEqual([{ deleted: false }]);
       await oldBarrier.query("ROLLBACK");
       // The rows a story can delete before their workspace keep that moment: an invitation, when it is accepted (M3
       // design 3.8); Old and each row under it, with Old.
       await expectLabels(db, acmeWeb.id, webLabels(true));
       // Each of Web's labels carries Acme's deletion, its moment and its author: expectWorkspaceDeleted's counts cannot
       // tell a label stamped earlier, as Old's Bug, deleted before, gives the labels an earlier row.
-      expect(
-        await db.query(
-          `SELECT l.name, l.deleted_at = w.deleted_at AS at_acmes_moment, l.updated_by_id = w.updated_by_id AS by_acmes_deleter
-         FROM labels l JOIN workspaces w ON w.id = l.workspace_id WHERE l.project_id = $1 ORDER BY l.sort_order`,
-          [acmeWeb.id]
-        ),
-        "when and by whom Web's labels were deleted"
-      ).toEqual([
+      expect(await labelsDeletedWith(db, acmeWeb.id), "when and by whom Web's labels were deleted").toEqual([
         { name: "Bug", at_acmes_moment: true, by_acmes_deleter: true },
         { name: "UI", at_acmes_moment: true, by_acmes_deleter: true },
       ]);
@@ -325,15 +307,9 @@ test("W3, H18 (API): the admin changes the workspace and deletes it with its mem
       await expect
         .poll(oldDraftAudit, { message: "the old project's drafts keep their exact earlier audit", timeout: 15_000 })
         .toEqual(oldDraftsBeforeWorkspaceDeletion);
-      expect(
-        await db.query(
-          `SELECT d.project_id IS NULL AS projectless,
-              d.deleted_at = w.deleted_at AND d.updated_at = w.deleted_at AS same_moment,
-              d.updated_by_id = w.updated_by_id AND d.updated_by_id = $2::uuid AS same_actor
-         FROM draft_issues d JOIN workspaces w ON w.id = d.workspace_id WHERE d.id = $1`,
-          [projectless.id, adminId]
-        )
-      ).toEqual([{ projectless: true, same_moment: true, same_actor: true }]);
+      expect(await draftDeletedWith(db, projectless.id, adminId)).toEqual([
+        { projectless: true, same_moment: true, same_actor: true },
+      ]);
       await expectMembership(db, other, memberEmail, { role: 20, is_active: true });
       await expectProjectCreated(db, other, web, adminEmail, memberEmail, [
         { email: adminEmail, sort_order: 65535 },
@@ -368,9 +344,7 @@ test("W3 (API): deleting a workspace with zero projects consumes its projectless
     status: 200,
     page: { data: [draft], next_cursor: null, total: 1 },
   });
-  expect(await db.query(`SELECT count(*)::int AS count FROM projects WHERE workspace_id = $1`, [workspace.id])).toEqual(
-    [{ count: 0 }]
-  );
+  expect(await storedCount(db, "projects", { workspace_id: workspace.id })).toBe(0);
   const tables = await workspaceTables(db);
   expect(tables).toContain("draft_issues");
   const before = new Map(

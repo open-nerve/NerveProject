@@ -3,10 +3,11 @@ import type { Page } from "@playwright/test";
 
 import { addressIs, moveWithinApp } from "../../fixtures/addresses";
 import { answer, createWorkspace, slugFor } from "../../fixtures/api";
+import { accountsOf } from "../../fixtures/assert/identity";
+import { invitationsTo } from "../../fixtures/assert/workspace";
 import { bearer, emailFor, password } from "../../fixtures/auth";
 import { signInPath, submitSignIn } from "../../fixtures/auth-pages";
 import { expectQuietConsole, requestsElsewhere, watchPage, type PageWatch } from "../../fixtures/browser";
-import type { Database } from "../../fixtures/db";
 import { modalDialog, sentWithin } from "../../fixtures/dialogs";
 import { workspaceMenuButton } from "../../fixtures/locators/workspace-menu";
 import { registerOnboarded } from "../../fixtures/people";
@@ -25,18 +26,6 @@ import { invitationFormRow } from "../../fixtures/workspace-pages";
 
 /** The local part of an address of this run (emailFor's): the users of a worker's database are its tests'. */
 const localOf = (email: string) => email.slice(0, email.indexOf("@"));
-
-/** The accounts nerve keeps whose address is email, in any case (none of its users is deleted here). */
-const accountsOf = (db: Database, email: string) =>
-  db.query<{ email: string }>("SELECT email FROM users WHERE lower(email) = lower($1)", [email]);
-
-/** The invitations to the workspace of slug that nerve keeps, undeleted, each by its address. */
-const invitationsTo = (db: Database, slug: string) =>
-  db.query<{ email: string }>(
-    `SELECT i.email FROM workspace_member_invites i JOIN workspaces w ON w.id = i.workspace_id
-      WHERE w.slug = $1 AND i.deleted_at IS NULL ORDER BY i.email`,
-    [slug]
-  );
 
 /**
  * The status of nerve's answer to the request of method to path that act makes page send, or "none" when page sends

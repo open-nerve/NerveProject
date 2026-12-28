@@ -1,5 +1,6 @@
 import { moveWithinApp } from "../../fixtures/addresses";
 import { changeRole, createProject, createWorkspace, inviteAndAccept, slugFor } from "../../fixtures/api";
+import { storedRows } from "../../fixtures/assert/stored";
 import { anotherTabSignsIn, bearer } from "../../fixtures/auth";
 import { deferred } from "../../fixtures/deferred";
 import { modalDialog } from "../../fixtures/dialogs";
@@ -37,12 +38,9 @@ for (const boundary of ["prepare", "put", "complete"] as const) {
       await image.persisted(id, redPixel);
       expect(image.calls("POST", "/api/v0/assets")).toHaveLength(2);
       expect(image.bodies("PATCH", "/api/v0/me")).toEqual([{ avatar_asset_id: id }]);
-      const assets = await db.query<{ id: string; bound: boolean }>(
-        "SELECT id, bound_at IS NOT NULL AS bound FROM file_assets WHERE user_id=$1 ORDER BY created_at",
-        [image.owner.id]
-      );
+      const assets = await storedRows(db, "file_assets", { user_id: image.owner.id }, "created_at", "id", "bound");
       expect(assets).toHaveLength(2);
-      expect(assets.filter((asset) => asset.bound)).toEqual([{ id, bound: true }]);
+      expect(assets.filter((asset) => asset.bound)).toMatchObject([{ id, bound: true }]);
       const first = assets[0];
       if (!first) throw new Error("Missing cancelled preparation");
       expect(image.calls("POST", `/api/v0/assets/${first.id}/complete`)).toHaveLength(boundary === "complete" ? 1 : 0);
@@ -102,9 +100,9 @@ test("F16 (page): Back and Forward across workspace and project retire a pending
     }
   }
   expect(image.calls("PATCH", `/api/v0/projects/${image.project.id}`)).toHaveLength(0);
-  expect(await db.query("SELECT bound_at FROM file_assets WHERE project_id=$1", [image.project.id])).toEqual([
-    { bound_at: null },
-    { bound_at: null },
+  expect(await storedRows(db, "file_assets", { project_id: image.project.id }, "bound")).toEqual([
+    { bound: false },
+    { bound: false },
   ]);
   expect(image.watch.apiRequests.filter((request) => request.endsWith("/complete"))).toEqual([]);
   expect(image.watch.oldApiRequests).toEqual([]);
@@ -139,12 +137,11 @@ test("F16 (page): an account switch during confirmation cannot bind the former a
     await expect(page.getByRole("button", { name: "Upload and save", exact: true })).toBeDisabled();
     await expect(page.getByAltText("Selected image preview")).toHaveCount(0);
     expect(image.calls("PATCH", "/api/v0/me")).toHaveLength(0);
-    expect(
-      await db.query("SELECT avatar_asset_id FROM users WHERE id=ANY($1::uuid[])", [[image.owner.id, image.other.id]])
-    ).toEqual([{ avatar_asset_id: null }, { avatar_asset_id: null }]);
-    expect(await db.query("SELECT bound_at FROM file_assets WHERE user_id=$1", [image.owner.id])).toEqual([
-      { bound_at: null },
+    expect(await storedRows(db, "users", { id: [image.owner.id, image.other.id] }, "avatar_asset_id")).toEqual([
+      { avatar_asset_id: null },
+      { avatar_asset_id: null },
     ]);
+    expect(await storedRows(db, "file_assets", { user_id: image.owner.id }, "bound")).toEqual([{ bound: false }]);
     expect(image.watch.pageErrors).toEqual([]);
   } finally {
     await held.release();

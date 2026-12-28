@@ -13,9 +13,12 @@ import {
   expectIssueUpdated,
   linkCreatedRow,
   linkDeletedRow,
+  linkDeletedWithWrite,
+  linkDeletion,
   linkUpdatedRow,
   madeBy,
 } from "../../fixtures/assert/issue";
+import { storedRows, wholeRows } from "../../fixtures/assert/stored";
 import { createIssue } from "../../fixtures/issues";
 import { startLinkPage, type LinkPage } from "../../fixtures/link-page";
 import {
@@ -70,9 +73,7 @@ test("I10 (page): URL refusals are described before focus", async ({ api, db, pa
     try {
       expect(held.body).toEqual({ url: source.url.slice("http://".length), title: null });
       await expect
-        .poll(() =>
-          db.query("SELECT url, metadata FROM issue_links WHERE issue_id=$1 AND deleted_at IS NULL", [issue.id])
-        )
+        .poll(() => storedRows(db, "issue_links", { issue_id: issue.id, deleted: false }, "url", "metadata"))
         .toEqual([{ url: source.url, metadata: {} }]);
       await page.keyboard.press("Escape");
       await expect(form).toHaveCount(1);
@@ -155,12 +156,7 @@ test("I10 (page): URL refusals are described before focus", async ({ api, db, pa
     await expect(moved).toHaveCount(0);
     expect(await listIssueLinks(api, seed.member.token, issue.id)).toEqual([]);
     expect(await linkCrawlJobs(db, link.id)).toEqual([firstJob, nextJob]);
-    expect(
-      await db.query(
-        "SELECT deleted_at = updated_at AS at_write, updated_by_id = $2 AS by_writer FROM issue_links WHERE id=$1",
-        [link.id, seed.member.id]
-      )
-    ).toEqual([{ at_write: true, by_writer: true }]);
+    expect(await linkDeletion(db, link.id, seed.member.id)).toEqual([{ at_write: true, by_writer: true }]);
     await expectIssueUpdated(db, issue.id, {
       ...madeBy(seed.member.email, issue.name),
       by: seed.member.email,
@@ -217,12 +213,7 @@ test("I10 (API): a member adds, retitles, readdresses and deletes a link, its ti
       metadata: {},
       created_by_id: writer.id,
     });
-    const stored = () =>
-      db.query(
-        `SELECT l.*, created_at::text AS creation_stamp, updated_at::text AS update_stamp,
-                deleted_at::text AS deletion_stamp FROM issue_links l WHERE id = $1`,
-        [link.id]
-      );
+    const stored = () => wholeRows(db, "issue_links", { id: link.id });
     const pending = await stored();
     expect(pending).toEqual([
       expect.objectContaining({ id: link.id, issue_id: issue.id, url: page.url, title: null, metadata: {} }),
@@ -274,14 +265,7 @@ test("I10 (API): a member adds, retitles, readdresses and deletes a link, its ti
 
     expect(await issueLinkDeleted(api, writer.token, link.id)).toEqual({ status: 204 });
     expect(await listIssueLinks(api, writer.token, issue.id)).toEqual([]);
-    expect(
-      await db.query(
-        `SELECT l.deleted_at = l.updated_at AND l.updated_at = i.updated_at AS at_write,
-                l.updated_by_id = i.updated_by_id AND l.updated_by_id = $2 AS by_writer
-           FROM issue_links l JOIN issues i ON i.id = l.issue_id WHERE l.id = $1`,
-        [link.id, writer.id]
-      )
-    ).toEqual([{ at_write: true, by_writer: true }]);
+    expect(await linkDeletedWithWrite(db, link.id, writer.id)).toEqual([{ at_write: true, by_writer: true }]);
     await expectIssueUpdated(db, issue.id, {
       ...madeBy(writer.email, issue.name),
       by: writer.email,

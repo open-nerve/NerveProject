@@ -1,6 +1,8 @@
 import type { Locator, Page } from "@playwright/test";
 
 import { expectArrival, moveWithinApp } from "../../fixtures/addresses";
+import { tableSize } from "../../fixtures/assert/issue";
+import { storedRows } from "../../fixtures/assert/stored";
 import { bearer } from "../../fixtures/auth";
 import { focusOutline } from "../../fixtures/browser";
 import { composingKey, modalDialog, pageBehindHidden } from "../../fixtures/dialogs";
@@ -65,7 +67,7 @@ test("C12 (cleanup): continue writing is in the native Tab order, keeps a visibl
     ).status()
   ).toBe(200);
   await expect(editor.locator(":scope > p").last()).toHaveText("After table");
-  expect(await db.query("SELECT description_stripped FROM issues WHERE id=$1", [issue.id])).toEqual([
+  expect(await storedRows(db, "issues", { id: issue.id }, "description_stripped")).toEqual([
     { description_stripped: "Last cell After table" },
   ]);
   expect(watch.apiRequests.filter((request) => request === `PATCH ${path}`)).toHaveLength(1);
@@ -205,12 +207,7 @@ for (const kind of ["row", "column"] as const) {
     await expect(editor.locator("tr")).toHaveCount(kind === "row" ? 3 : 2);
     await expect(editor.locator("td")).toHaveCount(6);
     await expect(editor.locator("tr").first().locator("td").first()).toHaveText("First");
-    expect(
-      await db.query(
-        "SELECT regexp_count(description_html, '<tr') AS rows, regexp_count(description_html, '<td') AS cells FROM issues WHERE id=$1",
-        [issue.id]
-      )
-    ).toEqual([{ rows: kind === "row" ? 3 : 2, cells: 6 }]);
+    expect(await tableSize(db, issue.id)).toEqual([{ rows: kind === "row" ? 3 : 2, cells: 6 }]);
     expect(watch.apiRequests.filter((request) => request === `PATCH ${path}`)).toHaveLength(1);
     const detailPath = new URL(page.url()).pathname;
     await moveWithinApp(page, seed.path, issueRow(page, issue.id));
@@ -348,7 +345,7 @@ test("C12 (review): keyboard and pointer block actions target their own block, r
     ).status()
   ).toBe(200);
   await expect(editor.locator(":scope > p")).toHaveText(["First block", "First block", "Second block", "Second block"]);
-  expect(await db.query("SELECT description_stripped FROM issues WHERE id=$1", [issue.id])).toEqual([
+  expect(await storedRows(db, "issues", { id: issue.id }, "description_stripped")).toEqual([
     { description_stripped: "First block First block Second block Second block" },
   ]);
   expect(watch.apiRequests.filter((request) => request === `PATCH ${path}`)).toHaveLength(2);

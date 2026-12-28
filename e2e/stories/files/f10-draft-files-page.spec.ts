@@ -2,6 +2,7 @@
 import type { Locator, Page, Request } from "@playwright/test";
 
 import { assetRows, imageHTML } from "../../fixtures/assert/storage";
+import { storedRows, storedCount } from "../../fixtures/assert/stored";
 import {
   attachmentsRead,
   chooseAttachment,
@@ -119,16 +120,10 @@ pageFileStory(
       content_type: "text/plain",
     });
     const pendingRows = async () =>
-      (
-        await db.query<{ id: string }>(
-          "SELECT id FROM file_assets WHERE draft_issue_id=$1 AND NOT is_deleted ORDER BY id",
-          [draft.id]
-        )
-      ).map(({ id }) => id);
+      (await storedRows(db, "file_assets", { draft_issue_id: draft.id, is_deleted: false }, "id")).map(({ id }) => id);
     const everyID = await pendingRows();
     expect(everyID).toHaveLength(3);
-    const issues = () =>
-      db.query<{ n: number }>("SELECT count(*)::int AS n FROM issues WHERE project_id=$1", [project.id]);
+    const issues = () => storedCount(db, "issues", { project_id: project.id });
     const issuesBefore = await issues();
     modal = await openDraft(page, baseURL, workspace.slug, draft.id, 1, "Move to project");
     const before = await assetRows(db, everyID);
@@ -145,7 +140,7 @@ pageFileStory(
     ).toBeVisible();
     await expect(titleField(modal)).toHaveValue(draft.payload.name!);
     expect(await assetRows(db, everyID)).toEqual(before);
-    expect(await issues()).toEqual(issuesBefore);
+    expect(await issues()).toBe(issuesBefore);
     expect(await draftRead(api, owner.token, draft.id)).toMatchObject({ status: 200 });
 
     // The review lists the unfinished file; cancelling keeps it, an explicit discard deletes exactly it.
@@ -198,7 +193,7 @@ pageFileStory(
     const loser = results.find((r) => r !== winner);
     expect(winner?.request().method()).toBe("POST");
     expect(loser?.status()).toBe(404);
-    expect(await issues()).toEqual([{ n: issuesBefore[0]!.n + 1 }]);
+    expect(await issues()).toBe(issuesBefore + 1);
     const published = await winner!.json();
     for (const row of await assetRows(db, ids))
       expect(row).toMatchObject({ draft_issue_id: null, issue_id: published.id, project_id: project.id });
@@ -247,9 +242,12 @@ test("F10 (page): a lost prepare answer leaves a file only the review finds", as
       await chooseAttachment(page, filesOf(modal), lost);
       await expect(filesOf(modal).getByRole("alert")).toBeVisible();
       await expect(filesOf(modal).getByRole("button", { name: "Retry upload", exact: true })).toBeVisible();
-      const [lostRow] = await db.query<{ id: string; uploaded: boolean }>(
-        "SELECT id, is_uploaded AS uploaded FROM file_assets WHERE draft_issue_id=$1 AND attributes->>'name'=$2",
-        [draft.id, lost.name]
+      const [lostRow] = await storedRows(
+        db,
+        "file_assets",
+        { draft_issue_id: draft.id, name: lost.name },
+        "id",
+        "uploaded"
       );
       expect(lostRow).toMatchObject({ uploaded: false });
       expect(files.calls("POST", "/api/v0/assets").map((r) => r.postDataJSON())).toEqual([
@@ -292,12 +290,7 @@ test("F10 (page): a lost prepare answer leaves a file only the review finds", as
     await expect
       .poll(
         async () =>
-          (
-            await db.query("SELECT 1 FROM file_assets WHERE draft_issue_id=$1 AND attributes->>'name'=$2", [
-              draft.id,
-              elsewhere.name,
-            ])
-          ).length
+          (await storedRows(db, "file_assets", { draft_issue_id: draft.id, name: elsewhere.name }, "id")).length
       )
       .toBe(1);
     return otherModal;
@@ -330,10 +323,7 @@ test("F10 (page): a lost prepare answer leaves a file only the review finds", as
       await expect(
         filesOf(otherModal).getByRole("button", { name: `Download ${elsewhere.name}`, exact: true })
       ).toBeVisible();
-      const [row] = await db.query<{ id: string }>(
-        "SELECT id FROM file_assets WHERE draft_issue_id=$1 AND attributes->>'name'=$2",
-        [draft.id, elsewhere.name]
-      );
+      const [row] = await storedRows(db, "file_assets", { draft_issue_id: draft.id, name: elsewhere.name }, "id");
       return row!.id;
     })();
     await files.persisted(elsewhereID, elsewhere);
@@ -457,10 +447,8 @@ pageFileStory(
       draft: { payload: sourcePayload },
     });
     const targetImage = imageOf(target.payload.description_html);
-    const [lostCopy] = await db.query<{ id: string }>(
-      "SELECT id FROM file_assets WHERE draft_issue_id=$1 AND id<>$2 AND NOT is_deleted",
-      [target.id, targetImage]
-    );
+    const copies = await storedRows(db, "file_assets", { draft_issue_id: target.id, is_deleted: false }, "id");
+    const lostCopy = copies.find(({ id }) => id !== targetImage);
     expect(lostCopy).toBeDefined();
 
     // The new draft lists the copy whose answer was lost; discarding it leaves the draft's own image.

@@ -1,3 +1,4 @@
+import { storedRows } from "../../fixtures/assert/stored";
 import { descriptionEditorMounted, openIssueDetail } from "../../fixtures/issue-detail-page";
 import { expectListPageQuiet, issueListProject } from "../../fixtures/issue-list-page";
 import { type Issue, createIssue } from "../../fixtures/issues";
@@ -114,9 +115,7 @@ test.describe("New York date boundaries", () => {
           expect(await response.finished()).toBeNull();
         })
       );
-      expect(await db.query("SELECT target_date::text FROM issues WHERE id=$1", [issue.id])).toEqual([
-        { target_date: date },
-      ]);
+      expect(await storedRows(db, "issues", { id: issue.id }, "target_date")).toEqual([{ target_date: date }]);
       await page.reload();
       await expect(title).toHaveValue("Early date retained");
       await expect(control).toContainText(date.startsWith("0001") ? "0001" : "0099");
@@ -128,7 +127,7 @@ test.describe("New York date boundaries", () => {
           )
         ).status()
       ).toBe(200);
-      expect(await db.query("SELECT target_date FROM issues WHERE id=$1", [issue.id])).toEqual([{ target_date: null }]);
+      expect(await storedRows(db, "issues", { id: issue.id }, "target_date")).toEqual([{ target_date: null }]);
       await expectListPageQuiet(page, watch);
     });
   }

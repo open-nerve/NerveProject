@@ -1,5 +1,7 @@
 import { expectArrival } from "../../fixtures/addresses";
 import { changeProject, createProject, createWorkspace, slugFor } from "../../fixtures/api";
+import { archivalStamps } from "../../fixtures/assert/issue";
+import { storedRows } from "../../fixtures/assert/stored";
 import { login, shownNameOf } from "../../fixtures/auth";
 import { blockArchiveProject } from "../../fixtures/auto-archive";
 import { activityPage, createIssue, issueRead, listIssues, updateIssue } from "../../fixtures/issues";
@@ -28,10 +30,7 @@ test("I16 (API): a fresh auto-archive attempt archives only old terminal issues 
     })
   );
   // Use the database's actual UUID order, the same order as ArchiveProjects.
-  const ordered = await db.query<{ id: string }>(
-    "SELECT id::text FROM projects WHERE id = ANY($1::uuid[]) ORDER BY id",
-    [projects.map((p) => p.id)]
-  );
+  const ordered = await storedRows(db, "projects", { id: projects.map((p) => p.id) }, "id");
   const early = ordered[0]!.id;
   const late = ordered[1]!.id;
   const states = await listStates(before, token, early);
@@ -164,14 +163,7 @@ test("I16 (API): a fresh auto-archive attempt archives only old terminal issues 
       expect(activities).toEqual([
         expect.objectContaining({ actor_id: null, new_value: "archive", old_value: null, verb: "updated" }),
       ]);
-      expect(
-        await db.query(
-          `SELECT i.updated_by_id, a.actor_id, a.created_by_id, a.updated_by_id AS activity_updated_by,
-              i.archived_at = i.updated_at AND a.created_at = i.archived_at AND a.updated_at = i.archived_at AS same_stamp
-       FROM issues i JOIN issue_activities a ON a.issue_id=i.id WHERE i.id=$1 AND a.field='archived_at'`,
-          [target.id]
-        )
-      ).toEqual([
+      expect(await archivalStamps(db, target.id)).toEqual([
         { updated_by_id: null, actor_id: null, created_by_id: null, activity_updated_by: null, same_stamp: true },
       ]);
     })
@@ -182,9 +174,9 @@ test("I16 (API): a fresh auto-archive attempt archives only old terminal issues 
         status: 200,
         issue: { archived_at: null, updated_by_id: admin.id },
       });
-      expect(
-        await db.query("SELECT id FROM issue_activities WHERE issue_id=$1 AND field='archived_at'", [control.id])
-      ).toEqual([]);
+      expect(await storedRows(db, "issue_activities", { issue_id: control.id, field: "archived_at" }, "id")).toEqual(
+        []
+      );
     })
   );
 });
@@ -272,13 +264,11 @@ test("I16 (page): fresh clock process archives terminal issues and shows the sys
     const restored = page.getByText("restored the work item.");
     await expect(restored.getByRole("link", { name: shownNameOf(seed.member.email), exact: true })).toBeVisible();
     await expect(restored.getByText("Nerve", { exact: true })).toHaveCount(0);
-    const rows = await world.db.query<{ actor_id: string | null; new_value: string }>(
-      "SELECT actor_id::text, new_value FROM issue_activities WHERE issue_id=$1 AND field='archived_at' ORDER BY created_at, id",
-      [old.id]
-    );
+    const archivals = { issue_id: old.id, field: "archived_at" };
+    const rows = await storedRows(world.db, "issue_activities", archivals, "created_at", "actor_id", "new_value");
     expect(rows).toEqual([
-      { actor_id: null, new_value: "archive" },
-      { actor_id: seed.member.id, new_value: "restore" },
+      { created_at: expect.any(String), actor_id: null, new_value: "archive" },
+      { created_at: expect.any(String), actor_id: seed.member.id, new_value: "restore" },
     ]);
     await info.attach("page-auto-archive", {
       body: JSON.stringify(

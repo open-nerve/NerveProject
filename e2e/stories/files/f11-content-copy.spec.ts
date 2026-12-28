@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { addProjectMembers, createProject, inviteAndAccept } from "../../fixtures/api";
 import { assetRows, imageHTML } from "../../fixtures/assert/storage";
+import { wholeRows } from "../../fixtures/assert/stored";
 import { bearer } from "../../fixtures/auth";
 import { fileStory } from "../../fixtures/file-story";
 import { fileWorld } from "../../fixtures/file-world";
@@ -86,7 +87,7 @@ fileStory(
           : { purpose: "ISSUE_ATTACHMENT", scope: { kind: "issue", id: w.issue.id } },
       });
     await jobsAtRest(db);
-    const before = await db.query("SELECT to_jsonb(a) AS row FROM file_assets a ORDER BY id");
+    const before = await wholeRows(db, "file_assets");
     const targetDenied = await request(source.id, true);
     expect(targetDenied.response.status).toBe(403);
     const absent = await request(randomUUID(), true);
@@ -98,7 +99,7 @@ fileStory(
       expect(hidden.response.status).toBe(404);
       expect(hidden.error).toEqual(absent.error);
     }
-    expect(await db.query("SELECT to_jsonb(a) AS row FROM file_assets a ORDER BY id")).toEqual(before);
+    expect(await wholeRows(db, "file_assets")).toEqual(before);
     const copy = await duplicateFile(api, w.other.token, source.id, {
       purpose: "ISSUE_ATTACHMENT",
       scope: { kind: "issue", id: w.issue.id },

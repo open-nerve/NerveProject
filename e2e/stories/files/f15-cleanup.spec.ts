@@ -2,6 +2,7 @@ import { generateKeyPairSync } from "node:crypto";
 import { mkdir, readFile as readPhysicalFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
+import { storedRows } from "../../fixtures/assert/stored";
 import { bearer, login } from "../../fixtures/auth";
 import { fileWorld } from "../../fixtures/file-world";
 import { completedPeriodicJobs, databaseNow } from "../../fixtures/jobs";
@@ -60,10 +61,7 @@ test("F15 (API): +61 business days cannot expire a runtime upload; process resta
     "image/png",
     "seven-day-preparation.png"
   );
-  const originalKeys = await db.query<{ id: string; key: string }>(
-    "SELECT id, storage_metadata->'final'->>'key' AS key FROM file_assets WHERE id=ANY($1::uuid[]) ORDER BY id",
-    [[old.id, unbound.id]]
-  );
+  const originalKeys = await storedRows(db, "file_assets", { id: [old.id, unbound.id] }, "id", "key");
   expect(
     (
       await api.DELETE("/api/v0/assets/{asset_id}", {
@@ -90,7 +88,7 @@ test("F15 (API): +61 business days cannot expire a runtime upload; process resta
   const resumedUpload = { ...pending.upload, url: rebase(pending.upload.url) };
   const uploaded = await sendFile(resumedUpload, Buffer.from("old"));
   expect(uploaded.status, await uploaded.text()).toBe(204);
-  expect(await db.query("SELECT id FROM file_assets WHERE id=$1", [old.id])).toEqual([{ id: old.id }]);
+  expect(await storedRows(db, "file_assets", { id: old.id }, "id")).toEqual([{ id: old.id }]);
   for (const row of originalKeys) {
     expect((await readPhysicalFile(path.join(root, "objects", row.key, "data"))).length).toBeGreaterThan(0);
   }
@@ -118,18 +116,13 @@ test("F15 (API): +61 business days cannot expire a runtime upload; process resta
       timeout: 15_000,
     })
     .toBeGreaterThan(0);
-  await expect
-    .poll(() => db.query("SELECT id FROM file_assets WHERE id=$1", [old.id]), { timeout: 15_000 })
-    .toEqual([]);
+  await expect.poll(() => storedRows(db, "file_assets", { id: old.id }, "id"), { timeout: 15_000 }).toEqual([]);
   const gone = await fetch(rebase(oldRead.url), { credentials: "omit" });
   expect(gone.status).toBe(404);
   await gone.arrayBuffer();
   expect(
-    await db.query(
-      "SELECT is_deleted, deleted_by_id, storage_metadata->'staging' AS staging, storage_metadata->'final' IS DISTINCT FROM 'null'::jsonb AS final FROM file_assets WHERE id=$1",
-      [unbound.id]
-    )
-  ).toEqual([{ is_deleted: true, deleted_by_id: null, staging: null, final: true }]);
+    await storedRows(db, "file_assets", { id: unbound.id }, "is_deleted", "deleted_by_id", "staging", "published")
+  ).toEqual([{ is_deleted: true, deleted_by_id: null, staging: null, published: true }]);
   const kept = originalKeys.find(({ id }) => id === unbound.id);
   if (!kept) throw new Error("missing unbound final proof");
   expect(await readPhysicalFile(path.join(root, "objects", kept.key, "data"))).toEqual(filePixel);

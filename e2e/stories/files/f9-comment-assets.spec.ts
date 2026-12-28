@@ -3,7 +3,8 @@
 import { randomUUID } from "node:crypto";
 
 import { addProjectMembers, inviteAndAccept } from "../../fixtures/api";
-import { assetRows, expectBoundToComment, imageHTML } from "../../fixtures/assert/storage";
+import { assetRows, expectBoundToComment, filesBoundAt, imageHTML } from "../../fixtures/assert/storage";
+import { wholeRows } from "../../fixtures/assert/stored";
 import { bearer } from "../../fixtures/auth";
 import { commentUpdated, createIssueComment } from "../../fixtures/comments";
 import { fileStory } from "../../fixtures/file-story";
@@ -63,10 +64,7 @@ fileStory(
       expect(hidden.response.status).toBe(404);
       expect(hidden.error).toEqual(missing.error);
     }
-    const beforeComments = await db.query(
-      "SELECT to_jsonb(c) AS row FROM issue_comments c WHERE issue_id=$1 ORDER BY id",
-      [w.issue.id]
-    );
+    const beforeComments = await wholeRows(db, "issue_comments", { issue_id: w.issue.id });
     const refused = await api.POST("/api/v0/issues/{issue_id}/comments", {
       params: { path: { issue_id: w.issue.id } },
       headers: bearer(w.owner.token),
@@ -78,9 +76,7 @@ fileStory(
     // Binding as the page version reads it (F4): the refused send bound none, the sent set is the comment's, the spare
     // none's.
     await expectBoundToComment(db, attachment.id, null);
-    expect(
-      await db.query("SELECT to_jsonb(c) AS row FROM issue_comments c WHERE issue_id=$1 ORDER BY id", [w.issue.id])
-    ).toEqual(beforeComments);
+    expect(await wholeRows(db, "issue_comments", { issue_id: w.issue.id })).toEqual(beforeComments);
     const comment = await createIssueComment(api, w.owner.token, w.issue.id, imageHTML(image.id), [attachment.id]);
     await expectBoundToComment(db, image.id, comment.id);
     await expectBoundToComment(db, attachment.id, comment.id);
@@ -98,12 +94,7 @@ fileStory(
       expect(row.bound_at).not.toBeNull();
       expect(row.bound_at).toBe(row.updated_at);
     }
-    expect(
-      await db.query(
-        "SELECT count(*)::int AS n FROM file_assets WHERE id=ANY($1::uuid[]) AND bound_at=$2 AND updated_at=$2",
-        [[image.id, attachment.id], comment.created_at]
-      )
-    ).toEqual([{ n: 2 }]);
+    expect(await filesBoundAt(db, [image.id, attachment.id], comment.created_at)).toBe(2);
     expect(await assetRows(db, [spare.id])).toEqual(origins.filter(({ id }) => id === spare.id));
     expect((await content(spare.id)).response.status).toBe(404);
     expect(await readFile(api, w.other.token, image.id)).toEqual(filePixel);

@@ -1,6 +1,8 @@
 import type { components } from "@nerve/api-client";
 
 import type { Api } from "../../fixtures/api";
+import { secretsLogged } from "../../fixtures/assert/audit";
+import { storedCount } from "../../fixtures/assert/stored";
 import { bearer, emailFor, login, password, register } from "../../fixtures/auth";
 import { expect, test } from "../../fixtures/test";
 
@@ -119,20 +121,12 @@ test("K10 (API): a session's and a personal access token's writes are in the acc
     "the refresh token": session.refresh_token,
     "the password": password,
   };
-  const held = await db.query<{ name: string }>(
-    `SELECT s.name FROM unnest($1::text[], $2::text[]) AS s(name, value)
-     WHERE EXISTS (SELECT 1 FROM api_activity_logs a WHERE strpos(row_to_json(a)::text, s.value) > 0)`,
-    [Object.keys(secrets), Object.values(secrets)]
-  );
+  const held = await secretsLogged(db, Object.keys(secrets), Object.values(secrets));
   expect(
     held.map((s) => s.name),
     "the secrets some row of api_activity_logs holds"
   ).toEqual([]);
-  const [unlogged] = await db.query<{ count: number }>(
-    "SELECT count(*)::int AS count FROM api_activity_logs WHERE request_id = ANY($1)",
-    [[id("register"), id("login")]]
-  );
-  expect(unlogged?.count).toBe(0);
+  expect(await storedCount(db, "api_activity_logs", { request_id: [id("register"), id("login")] })).toBe(0);
 
   // Another account, which has written nothing, reads an empty log.
   const other = await register(api, emailFor(testInfo, "other"));

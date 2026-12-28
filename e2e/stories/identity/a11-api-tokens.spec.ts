@@ -5,6 +5,7 @@ import type { Download } from "@playwright/test";
 
 import { expectArrival } from "../../fixtures/addresses";
 import { expectTokenStored } from "../../fixtures/assert/identity";
+import { storedRows } from "../../fixtures/assert/stored";
 import { anotherTabSignsIn, bearer, createPAT, emailFor, login, registeredPAT } from "../../fixtures/auth";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import {
@@ -154,9 +155,7 @@ test("A11 (page): a token created on the page shows once, with the focus on it, 
     const revoked = await revocation.release();
     expect(revoked.status()).toBe(204);
     await expect(page.getByText("No Personal token yet")).toBeVisible();
-    const [row] = await db.query<{ deleted_at: Date | null }>("SELECT deleted_at FROM api_tokens WHERE id = $1", [
-      created.id,
-    ]);
+    const [row] = await storedRows(db, "api_tokens", { id: created.id }, "deleted_at");
     expect(row?.deleted_at).not.toBeNull();
     expect((await api.GET("/api/v0/me", { headers: bearer(created.token) })).response.status).toBe(401);
   });
@@ -397,9 +396,7 @@ test("A11 (API): a token creates, lists page by page and revokes another; a revo
 
   // The token authenticates, and its use is recorded.
   expect((await api.GET("/api/v0/me", { headers: bearer(created.token) })).response.status).toBe(200);
-  const [used] = await db.query<{ last_used_at: Date | null }>("SELECT last_used_at FROM api_tokens WHERE id = $1", [
-    created.id,
-  ]);
+  const [used] = await storedRows(db, "api_tokens", { id: created.id }, "last_used_at");
   expect(used?.last_used_at).not.toBeNull();
 
   // Revoked, it stops at once and leaves the list.
@@ -408,9 +405,7 @@ test("A11 (API): a token creates, lists page by page and revokes another; a revo
     headers: bearer(admin.token),
   });
   expect(revoked.response.status).toBe(204);
-  const [row] = await db.query<{ deleted_at: Date | null }>("SELECT deleted_at FROM api_tokens WHERE id = $1", [
-    created.id,
-  ]);
+  const [row] = await storedRows(db, "api_tokens", { id: created.id }, "deleted_at");
   expect(row?.deleted_at).not.toBeNull();
   expect((await api.GET("/api/v0/me", { headers: bearer(created.token) })).response.status).toBe(401);
   expect((await list()).map((t) => t.id)).toEqual([admin.id]);

@@ -12,6 +12,7 @@ import {
   readProjectPreferences,
 } from "../../fixtures/api";
 import { expectIssuePage } from "../../fixtures/assert/issue";
+import { storedRows } from "../../fixtures/assert/stored";
 import { accountId, emailFor, shownNameOf } from "../../fixtures/auth";
 import { commentPage, createIssueComment } from "../../fixtures/comments";
 import { deferred } from "../../fixtures/deferred";
@@ -63,10 +64,7 @@ test("I20 (API): a member creates his issue before becoming a guest; own-only hi
   expect(comment).toMatchObject({ actor_id: guest.id, issue_id: own.id, comment_html: "<p>My guest comment</p>" });
   expect((await commentPage(api, guest.token, own.id)).data).toEqual([comment]);
   expect(
-    await db.query(
-      "SELECT actor_id::text, issue_id::text, comment_html FROM issue_comments WHERE id=$1 AND deleted_at IS NULL",
-      [comment.id]
-    )
+    await storedRows(db, "issue_comments", { id: comment.id, deleted: false }, "actor_id", "issue_id", "comment_html")
   ).toEqual([{ actor_id: guest.id, issue_id: own.id, comment_html: "<p>My guest comment</p>" }]);
   expect((await changeProject(api, admin.token, project.id, { guest_view_all_features: true })).status).toBe(200);
   expectIssuePage(await listIssues(api, guest.token, project.id), [other.id, own.id]);
@@ -182,7 +180,7 @@ for (const workspaceAdmin of [false, true]) {
       await expect(page.getByText(other.name, { exact: true })).toBeVisible();
       await expect(issueTitle(page)).toHaveCount(0);
     }
-    expect(await db.query("SELECT name, updated_by_id::text FROM issues WHERE id=$1", [own.id])).toEqual([
+    expect(await storedRows(db, "issues", { id: own.id }, "name", "updated_by_id")).toEqual([
       { name: own.name, updated_by_id: guest.id },
     ]);
     expect(

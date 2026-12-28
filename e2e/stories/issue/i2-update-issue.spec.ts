@@ -19,7 +19,10 @@ import {
   expectIssueArchival,
   expectIssueCreated,
   expectIssueUpdated,
+  issueEmptied,
+  issueFields,
 } from "../../fixtures/assert/issue";
+import { storedRows } from "../../fixtures/assert/stored";
 import { shownNameOf } from "../../fixtures/auth";
 import { createIssue, issueArchived, issueUpdated, updateIssue, type IssueUpdate } from "../../fixtures/issues";
 import { issueTitle } from "../../fixtures/locators/issue-detail";
@@ -80,7 +83,7 @@ test("I2 (page): the detail announces title refusals before focus, saves each pr
     invalid: "true",
     description: "The format is not valid",
   });
-  expect(await db.query("SELECT name FROM issues WHERE id=$1", [issue.id])).toEqual([{ name: "Original detail" }]);
+  expect(await storedRows(db, "issues", { id: issue.id }, "name")).toEqual([{ name: "Original detail" }]);
 
   const patches: IssueUpdate[] = [];
   const change = async (body: IssueUpdate, act: () => Promise<void>) => {
@@ -122,14 +125,7 @@ test("I2 (page): the detail announces title refusals before focus, saves each pr
       calendar.getByRole("button", { name: new RegExp(`November ${day}(?:th|st|nd|rd), ${year}`) }).click()
     );
   }
-  expect(
-    await db.query(
-      `SELECT i.name, s.name AS state, i.priority, to_char(i.start_date, 'YYYY-MM-DD') AS start_date,
-              to_char(i.target_date, 'YYYY-MM-DD') AS target_date, i.completed_at IS NOT NULL AS completed
-         FROM issues i JOIN states s ON s.id=i.state_id WHERE i.id=$1`,
-      [issue.id]
-    )
-  ).toEqual([
+  expect(await issueFields(db, issue.id)).toEqual([
     {
       name: "Edited detail",
       state: "Done",
@@ -139,18 +135,12 @@ test("I2 (page): the detail announces title refusals before focus, saves each pr
       completed: true,
     },
   ]);
-  expect(
-    await db.query(
-      "SELECT assignee_id::text AS id FROM issue_assignees WHERE issue_id=$1 AND deleted_at IS NULL ORDER BY assignee_id",
-      [issue.id]
-    )
-  ).toEqual([seed.member.id, colleague.id].toSorted().map((id) => ({ id })));
-  expect(
-    await db.query(
-      "SELECT label_id::text AS id FROM issue_labels WHERE issue_id=$1 AND deleted_at IS NULL ORDER BY label_id",
-      [issue.id]
-    )
-  ).toEqual([bug.id, ui.id].toSorted().map((id) => ({ id })));
+  expect(await storedRows(db, "issue_assignees", { issue_id: issue.id, deleted: false }, "id")).toEqual(
+    [seed.member.id, colleague.id].toSorted().map((id) => ({ id }))
+  );
+  expect(await storedRows(db, "issue_labels", { issue_id: issue.id, deleted: false }, "id")).toEqual(
+    [bug.id, ui.id].toSorted().map((id) => ({ id }))
+  );
 
   await members.click();
   await change({ remove_assignee_ids: [seed.member.id] }, () => page.getByRole("option", { name: /You$/ }).click());
@@ -172,15 +162,7 @@ test("I2 (page): the detail announces title refusals before focus, saves each pr
   await change({ target_date: null }, () =>
     page.getByRole("button", { name: "Clear date: Add due date", exact: true }).click()
   );
-  expect(
-    await db.query(
-      `SELECT start_date, target_date,
-       (SELECT count(*)::int FROM issue_assignees WHERE issue_id=i.id AND deleted_at IS NULL) AS assignees,
-       (SELECT count(*)::int FROM issue_labels WHERE issue_id=i.id AND deleted_at IS NULL) AS labels
-     FROM issues i WHERE id=$1`,
-      [issue.id]
-    )
-  ).toEqual([{ start_date: null, target_date: null, assignees: 0, labels: 0 }]);
+  expect(await issueEmptied(db, issue.id)).toEqual([{ start_date: null, target_date: null, assignees: 0, labels: 0 }]);
   expect(bodies).toEqual([{ name: "Invalid\u0000title" }, ...patches]);
   expect(
     await page
@@ -228,7 +210,7 @@ test("I2 (page): in a window 390 px wide the detail has its properties once, abo
     page.getByRole("option", { name: "High", exact: true }).click()
   );
   expect(saved.status()).toBe(200);
-  expect(await db.query("SELECT priority FROM issues WHERE id=$1", [issue.id])).toEqual([{ priority: "high" }]);
+  expect(await storedRows(db, "issues", { id: issue.id }, "priority")).toEqual([{ priority: "high" }]);
 
   await page.setViewportSize({ width: 1280, height: 720 });
   await expect(properties).toHaveCount(1);
@@ -294,11 +276,9 @@ test("I2 (page): assignees who have left the project can be taken off, not put b
     expect(bodies.filter((body) => JSON.stringify(body) !== JSON.stringify({ remove_assignee_ids: [leo.id] }))).toEqual(
       []
     );
-    expect(
-      await db.query("SELECT assignee_id::text AS id FROM issue_assignees WHERE issue_id=$1 AND deleted_at IS NULL", [
-        issue.id,
-      ])
-    ).toEqual([{ id: gil.id }]);
+    expect(await storedRows(db, "issue_assignees", { issue_id: issue.id, deleted: false }, "id")).toEqual([
+      { id: gil.id },
+    ]);
   };
   const watch = await openIssueDetail(page, seed, picked);
   await takesOffLeoAlone(picked, async () => {

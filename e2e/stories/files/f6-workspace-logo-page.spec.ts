@@ -1,4 +1,5 @@
 import { inviteAndAccept } from "../../fixtures/api";
+import { storedRows } from "../../fixtures/assert/stored";
 import { emailFor, bearer } from "../../fixtures/auth";
 import { watchPage } from "../../fixtures/browser";
 import { modalDialog } from "../../fixtures/dialogs";
@@ -51,7 +52,7 @@ pageFileStory(
     expect(image.bodies("PATCH", endpoint)).toEqual([{ logo_asset_id: id }]);
     await image.persisted(id);
     await expect(page.locator('input[name="name"]')).toHaveValue("Unsaved workspace");
-    expect(await db.query("SELECT logo_asset_id, name FROM workspaces WHERE id=$1", [workspace.id])).toEqual([
+    expect(await storedRows(db, "workspaces", { id: workspace.id }, "logo_asset_id", "name")).toEqual([
       { logo_asset_id: id, name: workspace.name },
     ]);
     const browser = page.context().browser();

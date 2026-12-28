@@ -1,3 +1,4 @@
+import { storedRows } from "../../fixtures/assert/stored";
 import { transitionsEnded } from "../../fixtures/browser";
 import { composingKey, modalDialog, pageBehindHidden } from "../../fixtures/dialogs";
 import { openIssueDetail } from "../../fixtures/issue-detail-page";
@@ -79,11 +80,7 @@ test("C12 (review): a slash default-background command keeps the next text's col
   await expect(after).toHaveAttribute("data-text-color", "gray");
   await expect(after).not.toHaveAttribute("data-background-color");
   await expect
-    .poll(
-      async () =>
-        (await db.query<{ description_html: string }>("SELECT description_html FROM issues WHERE id=$1", [issue.id]))[0]
-          ?.description_html
-    )
+    .poll(async () => (await storedRows(db, "issues", { id: issue.id }, "description_html"))[0]?.description_html)
     .toContain('data-text-color="gray">After</span>');
   await page.reload();
   await expect(after).toHaveAttribute("data-text-color", "gray");
@@ -128,7 +125,7 @@ test("C12 (review): creation keeps its drag-disabled editor isolated from the mo
   await confirmation.getByRole("button", { name: "Discard", exact: true }).click();
   await expect(modalDialog(page)).toHaveCount(0);
   expect(await pageBehindHidden(page)).toBe(false);
-  expect(await db.query("SELECT description_stripped FROM issues WHERE id=$1", [issue.id])).toEqual([
+  expect(await storedRows(db, "issues", { id: issue.id }, "description_stripped")).toEqual([
     { description_stripped: "Background stays unchanged" },
   ]);
   await expectListPageQuiet(page, watch);
@@ -179,9 +176,7 @@ test("C12 (review): named bubble formatting preserves text color while clearing 
   await expect(editor.locator("[data-text-color='pink']")).toBeVisible();
   await expect(editor.locator("[data-background-color='green']")).toHaveCount(0);
   await expect(editor.locator("strong")).toHaveText("Selected words");
-  const saved = await db.query<{ description_html: string }>("SELECT description_html FROM issues WHERE id=$1", [
-    issue.id,
-  ]);
+  const saved = await storedRows(db, "issues", { id: issue.id }, "description_html");
   expect(saved[0]?.description_html).toContain('data-text-color="pink"');
   expect(saved[0]?.description_html).not.toContain('data-background-color="green"');
   await page.keyboard.press("Escape");

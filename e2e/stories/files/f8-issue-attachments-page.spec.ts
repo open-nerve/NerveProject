@@ -1,5 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { changeProjectPreferences, readProjectPreferences } from "../../fixtures/api";
+import { storedRows } from "../../fixtures/assert/stored";
 import { chooseAttachment, contentFilesPage, putEnded, textFile as text } from "../../fixtures/content-files-page";
 import { deferred } from "../../fixtures/deferred";
 import { modalDialog } from "../../fixtures/dialogs";
@@ -134,10 +135,7 @@ pageFileStory(
     await openWidget(51);
     await expect(downloads).toHaveCount(50);
     // The stopped one was not confirmed meanwhile, all these reads answered since its end.
-    const [stoppedRow] = await db.query<{ id: string; uploaded: boolean }>(
-      "SELECT id, is_uploaded AS uploaded FROM file_assets WHERE attributes->>'name'=$1",
-      [stopped.name]
-    );
+    const [stoppedRow] = await storedRows(db, "file_assets", { name: stopped.name }, "id", "uploaded");
     expect(stoppedRow).toMatchObject({ uploaded: false });
     expect(files.calls("POST", `/api/v0/assets/${stoppedRow!.id}/complete`)).toHaveLength(0);
     await more.click();
@@ -171,7 +169,7 @@ pageFileStory(
     await dismissToasts(page);
     await expect(widget.getByRole("button", { name: "Reload files", exact: true })).toBeFocused();
     expect(files.calls("DELETE", `/api/v0/assets/${removed.id}`)).toHaveLength(1);
-    expect(await db.query("SELECT is_deleted, deleted_by_id FROM file_assets WHERE id=$1", [removed.id])).toEqual([
+    expect(await storedRows(db, "file_assets", { id: removed.id }, "is_deleted", "deleted_by_id")).toEqual([
       { is_deleted: true, deleted_by_id: owner.id },
     ]);
 

@@ -11,11 +11,17 @@ import {
   slugFor,
   type Api,
 } from "../../fixtures/api";
-import { expectLabels, expectMember, expectProjectCreated, type LabelRow } from "../../fixtures/assert/project";
+import {
+  archiving,
+  expectLabels,
+  expectMember,
+  expectProjectCreated,
+  type LabelRow,
+  labelsDeletedBefore,
+} from "../../fixtures/assert/project";
 import { expectProjectDeleted } from "../../fixtures/assert/project-deletion";
 import { accountId, bearer, emailFor, registeredPAT } from "../../fixtures/auth";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import type { Database } from "../../fixtures/db";
 import {
   closedByComposingEscape,
   closedByEscape,
@@ -77,17 +83,6 @@ async function onProject(api: Api, token: string, id: string, memberId: string):
     api.PATCH("/api/v0/me/projects/{project_id}/preferences", { ...init, body: { sort_order: 1 } }),
   ]);
   return answers.map(({ error, response }) => ({ status: response.status, code: error?.code }));
-}
-
-/** Whether the project is archived as stored, and who changed it last. */
-async function archiving(db: Database, id: string): Promise<unknown> {
-  const [row] = await db.query(
-    `SELECT p.archived_at IS NOT NULL AS archived, p.archived_at IS NOT DISTINCT FROM p.updated_at OR p.archived_at IS NULL AS at_its_change,
-            u.email AS by
-       FROM projects p JOIN users u ON u.id = p.updated_by_id WHERE p.id = $1`,
-    [id]
-  );
-  return row;
 }
 
 test("P4 (API): the admin archives, restores and deletes a project", async ({ api, db }, testInfo) => {
@@ -192,14 +187,7 @@ test("P4 (API): the admin archives, restores and deletes a project", async ({ ap
       label("UI", "Bug", 75535, true),
       label("Feature", null, 85535, true),
     ]);
-    expect(
-      await db.query(
-        `SELECT l.name, l.deleted_at < p.deleted_at AS before_web
-         FROM labels l JOIN projects p ON p.id = l.project_id WHERE p.id = $1 ORDER BY l.sort_order`,
-        [web.id]
-      ),
-      "when Web's labels were deleted"
-    ).toEqual([
+    expect(await labelsDeletedBefore(db, web.id), "when Web's labels were deleted").toEqual([
       { name: "Bug", before_web: false },
       { name: "UI", before_web: false },
       { name: "Feature", before_web: true },

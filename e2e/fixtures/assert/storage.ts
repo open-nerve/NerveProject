@@ -196,3 +196,61 @@ export async function expectExpiredPreparations(db: Database, before: StoredRow[
     })
   );
 }
+
+/** Whether the deleted file of a deleted draft has the draft's deletion as its own: its moment and who did it. */
+export function stampedByDraft(db: Database, assetId: string) {
+  return db.query(
+    "SELECT a.deleted_at=d.deleted_at AND a.updated_at=d.deleted_at AND a.updated_by_id=d.updated_by_id AS original_stamp FROM file_assets a JOIN draft_issues d ON d.id=a.draft_issue_id WHERE a.id=$1",
+    [assetId]
+  );
+}
+
+/** Whether the account shows the two images given, each its own, made by it, of the bytes given, bound as it was last written. */
+export function accountImages(db: Database, userId: string, avatarId: string, coverId: string, sha256: string) {
+  return db.query<{ valid: boolean }>(
+    `SELECT u.avatar_asset_id=$2 AND u.cover_image_asset_id=$3
+        AND a.bound_at=c.bound_at AND a.bound_at=u.updated_at AND a.updated_at=u.updated_at AND c.updated_at=u.updated_at
+        AND a.created_by_id=u.id AND c.created_by_id=u.id AND a.user_id=u.id AND c.user_id=u.id
+        AND a.scope_kind='user' AND c.scope_kind='user'
+        AND a.storage_metadata->'final'->>'sha256'=$4 AND c.storage_metadata->'final'->>'sha256'=$4 AS valid
+        FROM users u JOIN file_assets a ON a.id=u.avatar_asset_id JOIN file_assets c ON c.id=u.cover_image_asset_id WHERE u.id=$1`,
+    [userId, avatarId, coverId, sha256]
+  );
+}
+
+/** Whether the workspace shows the logo given, its own, made by the account by, of the bytes given, bound as it was last written. */
+export function workspaceLogo(db: Database, workspaceId: string, logoId: string, by: string, sha256: string) {
+  return db.query<{ valid: boolean }>(
+    `SELECT w.logo_asset_id=$2 AND a.workspace_id=w.id AND a.scope_kind='workspace'
+      AND a.bound_at=w.updated_at AND a.updated_at=w.updated_at AND a.created_by_id=$3
+      AND a.storage_metadata->'final'->>'sha256'=$4 AS valid
+      FROM workspaces w JOIN file_assets a ON a.id=w.logo_asset_id WHERE w.id=$1`,
+    [workspaceId, logoId, by, sha256]
+  );
+}
+
+/**
+ * Whether the project was created with the cover given, of the bytes given: bound, with its first member, his settings and
+ * its six states, at the moment of its creation.
+ */
+export function newProjectCover(db: Database, projectId: string, coverId: string, sha256: string) {
+  return db.query<{ valid: boolean }>(
+    `SELECT p.cover_image_asset_id=$2 AND a.project_id=p.id AND a.workspace_id=p.workspace_id AND a.scope_kind='project'
+      AND a.bound_at=p.created_at AND a.updated_at=p.created_at AND a.storage_metadata->'final'->>'sha256'=$3
+      AND (SELECT count(*) FROM project_members m WHERE m.project_id=p.id AND m.created_at=p.created_at)=1
+      AND (SELECT count(*) FROM project_user_properties m WHERE m.project_id=p.id AND m.created_at=p.created_at)=1
+      AND (SELECT count(*) FROM states s WHERE s.project_id=p.id AND s.created_at=p.created_at)=6 AS valid
+      FROM projects p JOIN file_assets a ON a.id=p.cover_image_asset_id WHERE p.id=$1`,
+    [projectId, coverId, sha256]
+  );
+}
+
+/** How many of the files of ids were bound, and last written, at moment. */
+export async function filesBoundAt(db: Database, ids: string[], moment: string): Promise<number> {
+  const [row] = await db.query<{ count: number }>(
+    `SELECT count(*)::int AS count FROM file_assets
+      WHERE id = ANY($1::uuid[]) AND bound_at = $2 AND updated_at = $2`,
+    [ids, moment]
+  );
+  return row!.count;
+}

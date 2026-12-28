@@ -8,7 +8,13 @@ import {
   slugFor,
 } from "../../fixtures/api";
 import { accountOf, expectDeactivated, tokensOf } from "../../fixtures/assert/identity";
-import { expectMembership } from "../../fixtures/assert/workspace";
+import { storedRows, wholeRows } from "../../fixtures/assert/stored";
+import {
+  expectMembership,
+  invitationEndedWith,
+  invitationsBefore,
+  membershipsEnded,
+} from "../../fixtures/assert/workspace";
 import { accountId, bearer, emailFor, registeredPAT } from "../../fixtures/auth";
 import { jobsAtRest } from "../../fixtures/jobs";
 import { expect, test } from "../../fixtures/test";
@@ -74,12 +80,12 @@ test("W9 (API): a deactivation waits for another admin, then ends every membersh
     });
   // The tables a deactivation writes, whole.
   const tables = async () => ({
-    users: await db.query("SELECT * FROM users ORDER BY id"),
-    profiles: await db.query("SELECT * FROM profiles ORDER BY id"),
-    sessions: await db.query("SELECT * FROM auth_sessions ORDER BY id"),
-    workspaces: await db.query("SELECT * FROM workspace_members ORDER BY id"),
-    projects: await db.query("SELECT * FROM project_members ORDER BY id"),
-    invitations: await db.query("SELECT * FROM workspace_member_invites ORDER BY id"),
+    users: await wholeRows(db, "users"),
+    profiles: await wholeRows(db, "profiles"),
+    sessions: await wholeRows(db, "auth_sessions"),
+    workspaces: await wholeRows(db, "workspace_members"),
+    projects: await wholeRows(db, "project_members"),
+    invitations: await wholeRows(db, "workspace_member_invites"),
   });
   const deactivate = async () => {
     const answer = await api.POST("/api/v0/me/deactivate", { headers: bearer(b) });
@@ -123,29 +129,13 @@ test("W9 (API): a deactivation waits for another admin, then ends every membersh
       return { account, tokensBefore };
     });
   // Each of his rows: where, whether it stands, who wrote it last; and how many moments they were written at.
-  const ended = async () =>
-    db.query(
-      `WITH r AS (
-         SELECT w.slug AS place, m.is_active AS active, b.email AS by, m.updated_at AS written
-           FROM workspace_members m JOIN workspaces w ON w.id = m.workspace_id JOIN users b ON b.id = m.updated_by_id
-          WHERE m.member_id = $1
-         UNION ALL SELECT p.identifier, m.is_active, b.email, m.updated_at
-           FROM project_members m JOIN projects p ON p.id = m.project_id JOIN users b ON b.id = m.updated_by_id WHERE m.member_id = $1
-         UNION ALL SELECT 'invitation to ' || w.slug, i.deleted_at IS NULL, b.email, i.deleted_at
-           FROM workspace_member_invites i JOIN workspaces w ON w.id = i.workspace_id JOIN users b ON b.id = i.updated_by_id
-          WHERE i.email = $2 AND NOT coalesce(i.deleted_at = i.responded_at, false))
-       SELECT place, active, by, (SELECT count(DISTINCT written) FROM r) AS moments FROM r ORDER BY place COLLATE "C"`,
-      [account.id, bEmail]
-    );
+  const ended = async () => membershipsEnded(db, account.id, bEmail);
   await test.step("A, an admin of acme (B made him one), of beta (he made it) and of Lab (he joined it as its admin)", async () => {
     // Gives B each role he has there, as it is: A wrote those three rows last, so that "by him" below can fail on
     // them. C wrote delta's invitation last, which shows the invitations' writer; B gamma's, which he declined.
     // His invitation of C to epsilon only B can have written, alone there: that the fifth statement deletes it by
     // him is held by the Go composed test (TestADeactivationDeletesTheInvitationsOfAWorkspaceItEmpties).
-    const [inLab] = await db.query<{ id: string }>(
-      "SELECT id FROM project_members WHERE project_id = $1 AND member_id = $2",
-      [lab.id, account.id]
-    );
+    const [inLab] = await storedRows(db, "project_members", { project_id: lab.id, member_id: account.id }, "id");
     const rewritten = [
       await api.PATCH("/api/v0/workspace-members/{workspace_member_id}", {
         params: { path: { workspace_member_id: await membershipOf(api, a, acme, account.id) } },
@@ -181,29 +171,32 @@ test("W9 (API): a deactivation waits for another admin, then ends every membersh
       ].toSorted((x, y) => (x.place < y.place ? -1 : 1))
     );
   });
-  const others = async () => ({
-    users: await db.query("SELECT * FROM users WHERE id <> $1 ORDER BY id", [account.id]),
-    profiles: await db.query("SELECT * FROM profiles WHERE user_id <> $1 ORDER BY id", [account.id]),
-    sessions: await db.query("SELECT * FROM auth_sessions WHERE user_id <> $1 ORDER BY id", [account.id]),
-    workspaces: await db.query("SELECT * FROM workspace_members WHERE member_id <> $1 ORDER BY id", [account.id]),
-    projects: await db.query("SELECT * FROM project_members WHERE member_id <> $1 ORDER BY id", [account.id]),
-    invitations: await db.query(
-      "SELECT * FROM workspace_member_invites WHERE (email <> $1 OR deleted_at = responded_at) AND id <> $2 ORDER BY id",
-      [bEmail, toEpsilon.id]
-    ),
-  });
+  const others = async () => {
+    const [users, profiles, sessions, workspaces, projects, invitations] = await Promise.all([
+      wholeRows(db, "users"),
+      wholeRows(db, "profiles"),
+      wholeRows(db, "auth_sessions"),
+      wholeRows(db, "workspace_members"),
+      wholeRows(db, "project_members"),
+      wholeRows(db, "workspace_member_invites"),
+    ]);
+    return {
+      users: users.filter((row) => row.id !== account.id),
+      profiles: profiles.filter((row) => row.user_id !== account.id),
+      sessions: sessions.filter((row) => row.user_id !== account.id),
+      workspaces: workspaces.filter((row) => row.member_id !== account.id),
+      projects: projects.filter((row) => row.member_id !== account.id),
+      invitations: invitations.filter(
+        (row) =>
+          (row.email !== bEmail || (row.deleted_at !== null && row.deleted_at === row.responded_at)) &&
+          row.id !== toEpsilon.id
+      ),
+    };
+  };
   const othersBefore =
     await test.step("Every row of anyone else, D's two pending invitations among them, and B's invitation to beta", async () => {
       // Which he accepted: a deleted row, which no deactivation writes again.
-      expect(
-        await db.query(
-          `SELECT i.email, w.slug, i.deleted_at IS NOT NULL AS deleted
-         FROM workspace_member_invites i JOIN workspaces w ON w.id = i.workspace_id
-        WHERE (i.email = $1 AND i.deleted_at = i.responded_at) OR i.email = $2 ORDER BY i.id`,
-          [bEmail, dEmail]
-        ),
-        "his accepted invitation and D's two, before"
-      ).toEqual([
+      expect(await invitationsBefore(db, bEmail, dEmail), "his accepted invitation and D's two, before").toEqual([
         { email: bEmail, slug: beta, deleted: true },
         { email: dEmail, slug: beta, deleted: false },
         { email: dEmail, slug: gamma, deleted: false },
@@ -225,13 +218,7 @@ test("W9 (API): a deactivation waits for another admin, then ends every membersh
       );
       expect(await others(), "every row of anyone else").toEqual(othersBefore);
       expect(
-        await db.query(
-          `SELECT i.deleted_at = m.updated_at AS with_his_membership, b.email AS by
-         FROM workspace_member_invites i JOIN users b ON b.id = i.updated_by_id,
-              workspace_members m JOIN workspaces w ON w.id = m.workspace_id
-        WHERE i.id = $1 AND w.slug = $2 AND m.member_id = $3`,
-          [toEpsilon.id, epsilon, account.id]
-        ),
+        await invitationEndedWith(db, toEpsilon.id, epsilon, account.id),
         "his invitation of C to epsilon"
       ).toEqual([{ with_his_membership: true, by: bEmail }]);
       const toEmpty = await api.POST("/api/v0/workspace-invitations/{invitation_id}/accept", {
@@ -259,10 +246,7 @@ test("W9 (API): a deactivation waits for another admin, then ends every membersh
     await expectMembership(db, acme, bEmail, { role: 20, is_active: true });
     await expectMembership(db, beta, bEmail, { role: 15, is_active: false });
     expect(
-      await db.query("SELECT role, is_active FROM project_members WHERE project_id = $1 AND member_id = $2", [
-        lab.id,
-        account.id,
-      ]),
+      await storedRows(db, "project_members", { project_id: lab.id, member_id: account.id }, "role", "is_active"),
       "his membership of Lab after the reactivation"
     ).toEqual([{ role: 20, is_active: false }]);
     const sees = async (slug: string) =>

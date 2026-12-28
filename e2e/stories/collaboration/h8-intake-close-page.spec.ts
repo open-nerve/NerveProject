@@ -1,6 +1,7 @@
 import type { Page, TestInfo } from "@playwright/test";
 
 import { changeProject } from "../../fixtures/api";
+import { storedRows } from "../../fixtures/assert/stored";
 import { expectQuietConsole, failedLoads, watchPage } from "../../fixtures/browser";
 import { closedByBackdropClick, closedByEscape, sentWithin } from "../../fixtures/dialogs";
 import { holdEditorImplementation } from "../../fixtures/editor-chunks";
@@ -152,7 +153,7 @@ test("H8 (page): with the editor's chunk held, the new intake form closes when e
     await expect(editable(createModal(page))).toHaveCount(1);
     expect(await closedByBackdropClick(page)).toBe(true);
     await expect(addIssueButton(page)).toBeFocused();
-    expect(await db.query("SELECT id FROM issues WHERE project_id = $1", [web.id])).toEqual([]);
+    expect(await storedRows(db, "issues", { project_id: web.id }, "id")).toEqual([]);
 
     expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
     await expectQuietConsole(page, watch);

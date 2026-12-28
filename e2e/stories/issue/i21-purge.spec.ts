@@ -10,6 +10,7 @@ import {
   slugFor,
   type Api,
 } from "../../fixtures/api";
+import { storedRows } from "../../fixtures/assert/stored";
 import { accountId, bearer, createPAT, emailFor, login } from "../../fixtures/auth";
 import { keysBelow, projectTables, workspaceTables } from "../../fixtures/assert/catalog";
 import { expectIssueDeleted } from "../../fixtures/assert/issue";
@@ -108,12 +109,12 @@ async function parentIDs(db: Database, table: "projects" | "workspaces", id: str
 async function finishLinks(db: Database, ids: Map<string, Set<string>>) {
   await Promise.all([
     ...[...(ids.get("issue_links") ?? [])].map(async (id) => {
-      const [link] = await db.query<{ url: string }>("SELECT url FROM issue_links WHERE id=$1", [id]);
+      const [link] = await storedRows(db, "issue_links", { id }, "url");
       if (!link) throw new Error(`missing furnished link ${id}`);
       await completedLinkCrawl(db, id, link.url);
     }),
     ...[...(ids.get("module_links") ?? [])].map(async (id) => {
-      const [link] = await db.query<{ url: string }>("SELECT url FROM module_links WHERE id=$1", [id]);
+      const [link] = await storedRows(db, "module_links", { id }, "url");
       if (!link) throw new Error(`missing furnished module link ${id}`);
       await expectModuleLinkCrawled(db, id, [link.url]);
     }),
@@ -404,7 +405,7 @@ test("I21 (API): a fresh purge after +61d physically removes old FK chains and P
     world.current.nerve.storageRoot,
     world.current.startedAt
   );
-  expect(await db.query("SELECT id FROM users WHERE id=ANY($1::uuid[]) ORDER BY id", [[admin.id, member.id]])).toEqual(
+  expect(await storedRows(db, "users", { id: [admin.id, member.id] }, "id")).toEqual(
     [admin.id, member.id].toSorted().map((id) => ({ id }))
   );
   expect((await issueRead(api, admin.token, live.root.id)).status).toBe(200);

@@ -12,7 +12,7 @@ import {
   type LabelCreate,
   type LabelUpdate,
 } from "../../fixtures/api";
-import { expectLabels, type LabelRow } from "../../fixtures/assert/project";
+import { expectLabels, labelDeletionMoments, type LabelRow } from "../../fixtures/assert/project";
 import { bearer } from "../../fixtures/auth";
 import { newAccount } from "../../fixtures/people";
 import { expect, test } from "../../fixtures/test";
@@ -192,13 +192,9 @@ test("P7 (API): the admins create, group, order and delete the project's labels"
       by: ann.email,
     });
     await expectLabels(db, web.id, labels);
-    expect(
-      await db.query(
-        `SELECT count(DISTINCT deleted_at)::int AS moments FROM labels WHERE project_id = $1 AND deleted_at IS NOT NULL`,
-        [web.id]
-      ),
-      "the moments of Bug's and Widgets's deletion"
-    ).toEqual([{ moments: 1 }]);
+    expect(await labelDeletionMoments(db, web.id), "the moments of Bug's and Widgets's deletion").toEqual([
+      { moments: 1 },
+    ]);
   });
 
   await test.step("Not found, changing nothing: ann's deletion of Bug again and her renaming of Widgets", async () => {

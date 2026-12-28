@@ -9,6 +9,7 @@ import {
   projectMembershipOf,
   slugFor,
 } from "../../fixtures/api";
+import { storedRows } from "../../fixtures/assert/stored";
 import { accountId, emailFor, password } from "../../fixtures/auth";
 import { signInPath, submitSignIn } from "../../fixtures/auth-pages";
 import { watchPage } from "../../fixtures/browser";
@@ -71,10 +72,7 @@ test("I22 (page): a real creation is committed before another tab signs out and 
     expect(held.body).toMatchObject({ name: oldName });
     await expect
       .poll(() =>
-        db.query("SELECT created_by_id::text, updated_by_id::text FROM issues WHERE project_id=$1 AND name=$2", [
-          seed.project.id,
-          oldName,
-        ])
+        storedRows(db, "issues", { project_id: seed.project.id, name: oldName }, "created_by_id", "updated_by_id")
       )
       .toEqual([{ created_by_id: seed.member.id, updated_by_id: seed.member.id }]);
     await expect(form.getByRole("button", { name: "Saving", exact: true })).toBeDisabled();
@@ -110,9 +108,7 @@ test("I22 (page): a real creation is committed before another tab signs out and 
     await expect(page.getByText("Work item created successfully", { exact: true })).toHaveCount(0);
     await expect(page.getByText(oldName, { exact: true })).toHaveCount(0);
     expect(watch.apiRequests.filter((request) => request === `POST ${path}`)).toHaveLength(1);
-    expect(await db.query("SELECT name FROM issues WHERE project_id=$1 ORDER BY sequence_id", [ops.id])).toEqual([
-      { name: nextItem.name },
-    ]);
+    expect(await storedRows(db, "issues", { project_id: ops.id }, "name")).toEqual([{ name: nextItem.name }]);
     await expectListPageQuiet(page, watch);
     await expectListPageQuiet(second, secondWatch);
   } finally {

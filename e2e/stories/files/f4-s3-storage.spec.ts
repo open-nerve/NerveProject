@@ -4,6 +4,7 @@ import { once } from "node:events";
 
 import { expect, type Page } from "@playwright/test";
 
+import { storedRows } from "../../fixtures/assert/stored";
 import { bearer } from "../../fixtures/auth";
 import { fileWorld } from "../../fixtures/file-world";
 import { s3Test as test } from "../../fixtures/s3-world";
@@ -88,10 +89,7 @@ test("F4 (browser): private S3 transfer binds browser File length/type, returns 
   expect((await browserRead(page, (await fileContent(world.api, w.owner.token, copied.id)).url)).bytes).toEqual([
     ...bytes,
   ]);
-  const objects = await world.db.query<{ key: string; hash: string }>(
-    "SELECT storage_metadata->'final'->>'key' AS key, storage_metadata->'final'->>'sha256' AS hash FROM file_assets WHERE id=ANY($1::uuid[])",
-    [[asset.id, copied.id]]
-  );
+  const objects = await storedRows(world.db, "file_assets", { id: [asset.id, copied.id] }, "key", "hash");
   expect(new Set(objects.map((o) => o.key)).size).toBe(2);
   for (const object of objects) {
     expect(object.hash).toBe(hash);

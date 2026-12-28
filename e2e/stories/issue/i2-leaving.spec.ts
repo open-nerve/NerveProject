@@ -5,6 +5,7 @@
 import type { Page, Request } from "@playwright/test";
 import { expectArrival } from "../../fixtures/addresses";
 import { createLabel, readProjectPreferences } from "../../fixtures/api";
+import { storedRows } from "../../fixtures/assert/stored";
 import { signInPath } from "../../fixtures/auth-pages";
 import { failedLoads } from "../../fixtures/browser";
 import { attachmentsRead, chooseAttachment, textFile } from "../../fixtures/content-files-page";
@@ -124,12 +125,9 @@ for (const { where, leave, signOut } of PLACES)
     expect((await first.release()).status()).toBe(200);
     await expectArrival(page, signInPath(pathname));
     expect(sent).toEqual([`PATCH ${path}`, `PATCH ${path}`, "POST /api/v0/auth/logout"]);
-    expect(
-      await db.query(
-        "SELECT label_id::text AS id FROM issue_labels WHERE issue_id=$1 AND deleted_at IS NULL ORDER BY label_id",
-        [issue.id]
-      )
-    ).toEqual([bug.id, ui.id].toSorted().map((id) => ({ id })));
+    expect(await storedRows(db, "issue_labels", { issue_id: issue.id, deleted: false }, "id")).toEqual(
+      [bug.id, ui.id].toSorted().map((id) => ({ id }))
+    );
     // What is read again of the work item after its last change goes out beside the sign-out, which does not wait for it:
     // nerve may have ended the session by the time it comes.
     await expect.poll(() => reads.size, "the reads out answered").toBe(0);
@@ -233,7 +231,7 @@ test("C12 (leaving): a label picked on a work item, which nerve refuses as the u
   const [which, why] = refusedAsArchived(issue);
   await expect(toast(page, which!)).toBeVisible();
   await expect(toast(page, why!)).toBeVisible();
-  expect(await db.query("SELECT 1 FROM issue_labels WHERE issue_id=$1 AND deleted_at IS NULL", [issue.id])).toEqual([]);
+  expect(await storedRows(db, "issue_labels", { issue_id: issue.id, deleted: false }, "id")).toEqual([]);
   await expectListPageQuiet(page, watch, {
     failures: [`409 PATCH ${path}`],
     errors: failedLoads(browserName, 409),
@@ -292,6 +290,6 @@ test("C12 (leaving): a description typed as the tab is closed, which the user co
   expect(question.type()).toBe("beforeunload");
   await Promise.all([page.waitForEvent("close"), question.accept()]);
   await expect
-    .poll(() => db.query("SELECT description_html AS html FROM issues WHERE id=$1", [issue.id]))
-    .toEqual([{ html: expect.stringContaining("Typed last") }]);
+    .poll(() => storedRows(db, "issues", { id: issue.id }, "description_html"))
+    .toEqual([{ description_html: expect.stringContaining("Typed last") }]);
 });

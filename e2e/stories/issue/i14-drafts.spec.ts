@@ -12,8 +12,9 @@ import {
   projectMemberWrites,
   slugFor,
 } from "../../fixtures/api";
-import { createdFor, expectIssueCreated } from "../../fixtures/assert/issue";
+import { createdFor, draftEndedAs, expectIssueCreated } from "../../fixtures/assert/issue";
 import { expectInitialDescription } from "../../fixtures/assert/issue-collaboration";
+import { storedRows, storedCount } from "../../fixtures/assert/stored";
 import { accountId, bearer, emailFor, password } from "../../fixtures/auth";
 import { signInPath, submitSignIn } from "../../fixtures/auth-pages";
 import { watchPage } from "../../fixtures/browser";
@@ -120,18 +121,8 @@ test("I14 (API): a member saves, changes, publishes and deletes drafts of his ow
   expect(await draftRead(api, member.token, draft.id)).toEqual(missing);
   expect(await draftPublished(api, member.token, draft.id)).toEqual(missing);
   // PostgreSQL compares microseconds directly; JavaScript Date would truncate them.
-  expect(
-    await db.query(
-      `SELECT d.deleted_at = i.created_at AND d.updated_at = i.created_at AS same_moment,
-              d.updated_by_id = i.created_by_id AND i.updated_by_id = i.created_by_id
-                AND i.created_by_id = $3::uuid AS same_actor
-         FROM draft_issues d JOIN issues i ON i.id = $2 WHERE d.id = $1`,
-      [draft.id, issue.id, member.id]
-    )
-  ).toEqual([{ same_moment: true, same_actor: true }]);
-  expect(await db.query(`SELECT count(*)::int AS count FROM issues WHERE project_id = $1`, [project.id])).toEqual([
-    { count: 2 },
-  ]);
+  expect(await draftEndedAs(db, draft.id, issue.id, member.id)).toEqual([{ same_moment: true, same_actor: true }]);
+  expect(await storedCount(db, "issues", { project_id: project.id })).toBe(2);
 });
 
 test("I14 (API): a deleted saved state is revalidated (422), another member or admin sees no personal draft (404), a project guest cannot publish (403), and discarding creates no issue", async ({
@@ -171,9 +162,7 @@ test("I14 (API): a deleted saved state is revalidated (422), another member or a
   expect(await draftDeleted(api, member.token, draft.id)).toEqual({ status: 204 });
   expect(await draftRead(api, member.token, draft.id)).toEqual({ status: 404, code: "issue.draft_not_found" });
   expect(await draftsListed(api, member.token, slug)).toMatchObject({ status: 200, page: { data: [], total: 0 } });
-  expect(await db.query(`SELECT count(*)::int AS count FROM issues WHERE project_id = $1`, [project.id])).toEqual([
-    { count: 0 },
-  ]);
+  expect(await storedCount(db, "issues", { project_id: project.id })).toBe(0);
 });
 
 test("I14 (API): archived and left private projects keep drafts in the personal list while publish applies current permissions before archive validation", async ({
@@ -297,11 +286,7 @@ test("I14 (page): personal unassigned drafts paginate with server totals, preser
   expect(watch.apiRequests.filter((request) => request === `PATCH /api/v0/drafts/${draft.id}`)).toHaveLength(1);
   expect(watch.apiRequests.filter((request) => request === `DELETE /api/v0/drafts/${draft.id}`)).toHaveLength(1);
   expect(watch.apiRequests.some((request) => /issue.*preferences|display-properties/.test(request))).toBe(false);
-  expect(
-    await db.query("SELECT payload, project_id, deleted_at IS NOT NULL AS deleted FROM draft_issues WHERE id=$1", [
-      draft.id,
-    ])
-  ).toEqual([
+  expect(await storedRows(db, "draft_issues", { id: draft.id }, "payload", "project_id", "deleted")).toEqual([
     {
       payload: {
         ...payload,
@@ -397,12 +382,10 @@ test("I14 (page): publish saves latest form first, retains it on refusal, and co
   await expect(page.getByText("0", { exact: true })).toBeVisible();
   expect(watch.apiRequests.filter((request) => request === `POST ${publishPath}`)).toHaveLength(2);
   expect(watch.apiRequests.filter((request) => request === `PATCH ${path}`)).toHaveLength(2);
-  expect(await db.query("SELECT name, project_id FROM issues WHERE id=$1", [published.id])).toEqual([
+  expect(await storedRows(db, "issues", { id: published.id }, "name", "project_id")).toEqual([
     { name: "Latest published", project_id: seed.project.id },
   ]);
-  expect(await db.query("SELECT count(*)::int AS count FROM issues WHERE project_id=$1", [seed.project.id])).toEqual([
-    { count: 1 },
-  ]);
+  expect(await storedCount(db, "issues", { project_id: seed.project.id })).toBe(1);
   await expectListPageQuiet(page, watch, {
     failures: [`409 POST ${publishPath}`, `500 GET ${listPath}`],
     errors:
@@ -459,9 +442,7 @@ test("I14 (page): making a copy preserves unresolved draft fields through the ac
   await expect(issueRow(page, copy.id)).toContainText("Copied draft");
   expect(watch.apiRequests.filter((request) => request === `POST /api/v0/workspaces/${slug}/drafts`)).toHaveLength(1);
   expect(
-    await db.query("SELECT id, payload, project_id FROM draft_issues WHERE workspace_id=$1 ORDER BY id", [
-      original.workspace_id,
-    ])
+    await storedRows(db, "draft_issues", { workspace_id: original.workspace_id }, "id", "payload", "project_id")
   ).toEqual(
     [
       { id: original.id, payload, project_id: null },
@@ -549,17 +530,19 @@ test("C9: creation saves an empty-title real editor draft, retains field refusal
   await expect(trigger).toBeFocused();
   expect(watch.apiRequests.filter((request) => request === `POST ${path}`)).toHaveLength(3);
   expect(
-    await db.query(
-      "SELECT payload->>'name' AS name, payload->>'description_html' AS html FROM draft_issues WHERE workspace_id=$1 ORDER BY created_at",
-      [seed.project.workspace_id]
+    await storedRows(
+      db,
+      "draft_issues",
+      { workspace_id: seed.project.workspace_id },
+      "created_at",
+      "name",
+      "description_html"
     )
-  ).toEqual([
-    { name: "", html: expect.stringContaining("Keep unfinished content") },
-    { name: "Retain on inner Escape", html: expect.stringContaining("Save from close") },
+  ).toMatchObject([
+    { name: "", description_html: expect.stringContaining("Keep unfinished content") },
+    { name: "Retain on inner Escape", description_html: expect.stringContaining("Save from close") },
   ]);
-  expect(await db.query("SELECT count(*)::int AS count FROM issues WHERE project_id=$1", [seed.project.id])).toEqual([
-    { count: 0 },
-  ]);
+  expect(await storedCount(db, "issues", { project_id: seed.project.id })).toBe(0);
   await expectListPageQuiet(page, watch, {
     failures: [`422 POST ${path}`],
     errors:
@@ -593,11 +576,7 @@ test("C9: Back retires a pending draft save and its prompt before the confirmed 
   );
   let released = false;
   try {
-    await expect
-      .poll(() =>
-        db.query("SELECT count(*)::int AS count FROM draft_issues WHERE workspace_id=$1", [seed.project.workspace_id])
-      )
-      .toEqual([{ count: 1 }]);
+    await expect.poll(() => storedCount(db, "draft_issues", { workspace_id: seed.project.workspace_id })).toBe(1);
     await page.goBack();
     await expectArrival(page, `/${beta}/drafts`);
     await expect(modalDialog(page)).toHaveCount(0);
@@ -654,9 +633,7 @@ test("C9: a draft editor stays retired across member to guest to member permissi
   await expect(editable(reopened)).toBeVisible();
   await reopened.getByRole("button", { name: "Discard", exact: true }).click();
   await expect(modalDialog(page)).toHaveCount(0);
-  expect(
-    await db.query("SELECT count(*)::int AS count FROM draft_issues WHERE workspace_id=$1", [seed.project.workspace_id])
-  ).toEqual([{ count: 0 }]);
+  expect(await storedCount(db, "draft_issues", { workspace_id: seed.project.workspace_id })).toBe(0);
   await expectListPageQuiet(page, watch);
 });
 
@@ -682,8 +659,8 @@ test("C9: a copied draft that was only opened and clicked into holds no unsaved 
   await expect(modalDialog(page)).toHaveCount(0);
   await expect(page.getByRole("dialog", { name: "Save this draft?", exact: true })).toHaveCount(0);
   expect(watch.apiRequests.filter((request) => /^(POST|PATCH|DELETE) .*drafts/.test(request))).toEqual([]);
-  expect(await db.query("SELECT payload FROM draft_issues WHERE workspace_id=$1", [seed.project.workspace_id])).toEqual(
-    [{ payload }]
-  );
+  expect(await storedRows(db, "draft_issues", { workspace_id: seed.project.workspace_id }, "payload")).toEqual([
+    { payload },
+  ]);
   await expectListPageQuiet(page, watch);
 });

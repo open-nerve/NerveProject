@@ -7,6 +7,7 @@ import {
   moduleLeft,
   wrote,
 } from "../../fixtures/assert/issue-planning";
+import { storedRows } from "../../fixtures/assert/stored";
 import { transitionsEnded, watchPage } from "../../fixtures/browser";
 import { modalDialog } from "../../fixtures/dialogs";
 import { ascendingIds } from "../../fixtures/issue-planning";
@@ -110,10 +111,7 @@ test("G11 (page): mem changes a work item's modules on Web's list, Gamma, archiv
     await expect(modules(shelved, beta)).toBeFocused();
     const left = await lastWrite(db, item.id);
     // the moment of the first change: that of Beta's row, Alpha's removal being the second's
-    const [first] = await db.query<{ at: string }>(
-      "SELECT created_at::text AS at FROM module_issues WHERE issue_id = $1 AND module_id = $2",
-      [item.id, beta.id]
-    );
+    const [first] = await storedRows(db, "module_issues", { issue_id: item.id, module_id: beta.id }, "at");
     if (!first) throw new Error("no row of Beta for Write the guide");
     const joined = first.at;
     return { left, joined };

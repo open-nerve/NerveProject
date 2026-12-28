@@ -1,5 +1,7 @@
 import { expectArrival } from "../../fixtures/addresses";
 import { createLabel } from "../../fixtures/api";
+import { themeOf } from "../../fixtures/assert/identity";
+import { storedRows } from "../../fixtures/assert/stored";
 import { anotherTabSignsIn, bearer, emailFor } from "../../fixtures/auth";
 import { transitionsEnded, watchPage } from "../../fixtures/browser";
 import { openIssueDetail } from "../../fixtures/issue-detail-page";
@@ -48,10 +50,7 @@ test("C7: empty-query commands use the current issue, Chinese state selection re
   expect((await held.release()).status()).toBe(200);
   await expect(page.getByRole("combobox")).toHaveCount(0);
   await expect
-    .poll(
-      async () =>
-        (await db.query<{ state_id: string }>("SELECT state_id FROM issues WHERE id=$1", [issue.id]))[0]?.state_id
-    )
+    .poll(async () => (await storedRows(db, "issues", { id: issue.id }, "state_id"))[0]?.state_id)
     .toBe(state.id);
   await title.focus();
   await openCommands(page);
@@ -103,12 +102,7 @@ test("C7: top navigation keeps a multi-select command open for confirmed label c
   }
   await expect
     .poll(async () =>
-      (
-        await db.query<{ id: string }>(
-          "SELECT label_id::text AS id FROM issue_labels WHERE issue_id=$1 AND deleted_at IS NULL ORDER BY label_id",
-          [issue.id]
-        )
-      ).map((row) => row.id)
+      (await storedRows(db, "issue_labels", { issue_id: issue.id, deleted: false }, "id")).map((row) => row.id)
     )
     .toEqual([alpha.id]);
   await input.fill("Beta");
@@ -121,12 +115,7 @@ test("C7: top navigation keeps a multi-select command open for confirmed label c
   }
   await expect
     .poll(async () =>
-      (
-        await db.query<{ id: string }>(
-          "SELECT label_id::text AS id FROM issue_labels WHERE issue_id=$1 AND deleted_at IS NULL ORDER BY label_id",
-          [issue.id]
-        )
-      ).map((row) => row.id)
+      (await storedRows(db, "issue_labels", { issue_id: issue.id, deleted: false }, "id")).map((row) => row.id)
     )
     .toEqual([alpha.id, beta.id].toSorted());
   await expect(page.getByRole("option", { name: "Beta label", exact: true })).toBeVisible();
@@ -220,9 +209,7 @@ test("C7: keyboard theme selection waits for confirmation, reports native refusa
   await expect(page.locator("html")).not.toHaveAttribute("data-command-document", "original");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expect(page.getByRole("button", { name: "Dark", exact: true })).toBeVisible();
-  expect(
-    await db.query("SELECT p.theme FROM profiles p JOIN users u ON u.id=p.user_id WHERE u.email=$1", [email])
-  ).toEqual([{ theme: "dark" }]);
+  expect(await themeOf(db, email)).toEqual([{ theme: "dark" }]);
   await expectListPageQuiet(page, watch, {
     failures: [`503 PATCH ${path}`],
     errors:

@@ -12,6 +12,7 @@ import {
   slugFor,
 } from "../../fixtures/api";
 import { expectIssuePage } from "../../fixtures/assert/issue";
+import { storedRows } from "../../fixtures/assert/stored";
 import { accountId, emailFor } from "../../fixtures/auth";
 import { watchPage } from "../../fixtures/browser";
 import { addCondition, displayPanel } from "../../fixtures/issue-filters-page";
@@ -148,10 +149,14 @@ test("I5 (API): two members retain different complete list settings; me follows 
     [b, savedB],
   ] as const) {
     expect(
-      await db.query(
-        `SELECT filters, display_filters, display_properties, updated_by_id::text AS actor
-         FROM project_user_properties WHERE project_id=$1 AND user_id=$2 AND deleted_at IS NULL`,
-        [project.id, who.id]
+      await storedRows(
+        db,
+        "project_user_properties",
+        { project_id: project.id, user_id: who.id, deleted: false },
+        "filters",
+        "display_filters",
+        "display_properties",
+        "actor"
       )
     ).toEqual([
       {
@@ -323,9 +328,14 @@ test("I5 (page): the toolbar saves started, me, none and two intersecting date r
   expect(queries.at(-1)?.getAll("assignee_id")).toEqual(["me"]);
   expect(queries.at(-1)?.getAll("label_id")).toEqual(["none"]);
   expect(
-    await db.query(
-      "SELECT filters, display_filters, display_properties, updated_by_id::text AS actor FROM project_user_properties WHERE project_id=$1 AND user_id=$2 AND deleted_at IS NULL",
-      [project.id, a.id]
+    await storedRows(
+      db,
+      "project_user_properties",
+      { project_id: project.id, user_id: a.id, deleted: false },
+      "filters",
+      "display_filters",
+      "display_properties",
+      "actor"
     )
   ).toEqual([
     { filters, display_filters: initial.display_filters, display_properties: initial.display_properties, actor: a.id },
@@ -461,9 +471,13 @@ test("I5 (page): all twelve display properties and layout, grouping, ordering an
     },
   });
   expect(
-    await db.query(
-      "SELECT filters, display_filters, display_properties FROM project_user_properties WHERE project_id=$1 AND user_id=$2 AND deleted_at IS NULL",
-      [project.id, member.id]
+    await storedRows(
+      db,
+      "project_user_properties",
+      { project_id: project.id, user_id: member.id, deleted: false },
+      "filters",
+      "display_filters",
+      "display_properties"
     )
   ).toEqual([{ filters: saved.filters, display_filters: saved.display_filters, display_properties: expected }]);
   await expect.poll(() => queries.at(-1)?.get("sub_issue")).toBe("false");
@@ -542,9 +556,11 @@ test("I5 (page): a refused preference keeps confirmed UI and database; a confirm
   await expect(page.getByText("Your role does not allow this.", { exact: true })).toHaveCount(1);
   expect(await readProjectPreferences(api, member.token, project.id)).toEqual(initial);
   expect(
-    await db.query(
-      "SELECT display_properties FROM project_user_properties WHERE project_id=$1 AND user_id=$2 AND deleted_at IS NULL",
-      [project.id, member.id]
+    await storedRows(
+      db,
+      "project_user_properties",
+      { project_id: project.id, user_id: member.id, deleted: false },
+      "display_properties"
     )
   ).toEqual([{ display_properties: initial.display_properties }]);
   const sub = panel.getByRole("button", { name: "Show sub-work items", exact: true });

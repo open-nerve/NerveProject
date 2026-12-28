@@ -9,6 +9,9 @@ import {
   projectMembershipOf,
   projectMemberWrites,
 } from "../../fixtures/api";
+import { stateNameOf } from "../../fixtures/assert/issue";
+import { statesHeld } from "../../fixtures/assert/project";
+import { storedRows } from "../../fixtures/assert/stored";
 import { bearer } from "../../fixtures/auth";
 import { expectQuietConsole, requestsElsewhere, watchPage, type PageWatch } from "../../fixtures/browser";
 import type { Database } from "../../fixtures/db";
@@ -60,20 +63,9 @@ const tomorrow = () => new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
 
 /** Whether the notification of id is read, as its row holds it. */
 async function readNow(db: Database, id: string): Promise<boolean | undefined> {
-  const [row] = await db.query<{ read: boolean }>(
-    "SELECT read_at IS NOT NULL AS read FROM notifications WHERE id = $1",
-    [id]
-  );
+  const [row] = await storedRows(db, "notifications", { id }, "read");
   return row?.read;
 }
-
-/** The states of the project of projectId as nerve holds them, its triage state aside, in their order: id and name. */
-const statesHeld = (db: Database, projectId: string) =>
-  db.query<{ id: string; name: string }>(
-    `SELECT id::text, name FROM states WHERE project_id = $1 AND "group" <> 'triage' AND deleted_at IS NULL
-      ORDER BY sequence, id`,
-    [projectId]
-  );
 
 /** Opens the view menu of page's head and toggles its item, then closes it by Escape (H6's). */
 async function toggleView(page: Page, item: "Show archived" | "Show snoozed"): Promise<void> {
@@ -216,10 +208,7 @@ test("K18 (page): the peek of a notification of an archived project's work item 
   const walts = await projectMembershipOf(api, alice.token, old.id, walt.id);
   expect(await projectMemberWrites(api, old.id).remove(alice.token, walts)).toEqual({ status: 204 });
   await archiveProject(api, alice.token, old.id);
-  const [state] = await db.query<{ name: string }>(
-    "SELECT s.name FROM issues i JOIN states s ON s.id = i.state_id WHERE i.id = $1",
-    [note.id]
-  );
+  const [state] = await stateNameOf(db, note.id);
   const shown = `State: ${state?.name}`;
   const noteLink = browsePath(slug, old, note);
   const archivedRead = `GET /api/v0/workspaces/${slug}/projects?archived=true`;

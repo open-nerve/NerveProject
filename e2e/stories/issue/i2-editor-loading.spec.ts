@@ -1,5 +1,6 @@
 import { expectArrival } from "../../fixtures/addresses";
 import type { Locator } from "@playwright/test";
+import { storedRows } from "../../fixtures/assert/stored";
 import { cancelButton, saveButton } from "../../fixtures/locators/controls";
 import { editable } from "../../fixtures/locators/editor";
 import { descriptionBox, descriptionEditor } from "../../fixtures/locators/issue-detail";
@@ -99,7 +100,7 @@ for (const dirty of [false, true]) {
         await expect(form).toHaveCount(0);
         await expect(trigger).toBeFocused();
         expect(watch.apiRequests.filter((request) => /^POST .*\/(issues|drafts)$/.test(request))).toEqual([]);
-        expect(await db.query("SELECT id FROM issues WHERE project_id=$1", [seed.project.id])).toEqual([]);
+        expect(await storedRows(db, "issues", { project_id: seed.project.id }, "id")).toEqual([]);
         release();
         await expectQuietConsole(page, watch);
         expect(watch.apiFailures).toEqual([]);
@@ -151,7 +152,7 @@ for (const entry of ["number", "id"] as const) {
     ).toBe(200);
     await expect(editor).toHaveText("Ready after loading");
     expect(watch.apiRequests.filter((request) => request === `PATCH /api/v0/issues/${issue.id}`)).toHaveLength(1);
-    expect(await db.query("SELECT description_stripped FROM issues WHERE id=$1", [issue.id])).toEqual([
+    expect(await storedRows(db, "issues", { id: issue.id }, "description_stripped")).toEqual([
       { description_stripped: "Ready after loading" },
     ]);
     expect(watch.apiFailures).toEqual([]);
@@ -207,8 +208,7 @@ test("C10 (page): a native callout saves and reopens without external images or 
   await expect(editor.getByText("💡", { exact: true })).toBeVisible();
   await page.keyboard.insertText("Native callout content");
   const savedHTML = async () =>
-    (await db.query<{ description_html: string }>("SELECT description_html FROM issues WHERE id=$1", [issue.id]))[0]
-      ?.description_html;
+    (await storedRows(db, "issues", { id: issue.id }, "description_html"))[0]?.description_html;
   await expect.poll(savedHTML).toContain("Native callout content");
   expect(await savedHTML()).toContain('data-emoji-unicode="128161"');
   expect(await savedHTML()).not.toMatch(/data-emoji-url|<img/);
@@ -327,9 +327,11 @@ for (const owner of ["detail", "creation"] as const) {
       .poll(
         async () =>
           (
-            await db.query<{ description_stripped: string }>(
-              "SELECT description_stripped FROM issues WHERE project_id=$1 AND name=$2",
-              [seed.project.id, owner === "detail" ? "Image boundary" : "Created without images"]
+            await storedRows(
+              db,
+              "issues",
+              { project_id: seed.project.id, name: owner === "detail" ? "Image boundary" : "Created without images" },
+              "description_stripped"
             )
           )[0]?.description_stripped
       )

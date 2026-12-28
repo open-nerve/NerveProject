@@ -1,4 +1,5 @@
 import { expectArrival } from "../../fixtures/addresses";
+import { storedRows, wholeRows } from "../../fixtures/assert/stored";
 import { transitionsEnded } from "../../fixtures/browser";
 import { cancelButton, deleteButton, deleteItem } from "../../fixtures/locators/controls";
 import { issueTitle } from "../../fixtures/locators/issue-detail";
@@ -20,7 +21,7 @@ import {
   slugFor,
 } from "../../fixtures/api";
 import { collaborationRows } from "../../fixtures/assert/issue-collaboration";
-import { expectIssueDeleted } from "../../fixtures/assert/issue";
+import { expectIssueDeleted, linksDeletedWith } from "../../fixtures/assert/issue";
 import { createCommentReaction, createIssueComment, createIssueReaction } from "../../fixtures/comments";
 import {
   createIssue,
@@ -46,13 +47,10 @@ import { toast } from "../../fixtures/toasts";
 
 /** Include complete asset rows in the old-branch, live-neighbour and author comparisons. */
 async function deletionRows(db: import("../../fixtures/db").Database, ids: string[]) {
-  const assets = await db.query<{ row: Record<string, unknown> }>(
-    "SELECT to_jsonb(a) AS row FROM file_assets a WHERE issue_id=ANY($1::uuid[]) ORDER BY id",
-    [ids]
-  );
+  const assets = await wholeRows(db, "file_assets", { issue_id: ids });
   expect(assets).toHaveLength(ids.length * 2);
-  for (const { row } of assets) expect(row).toMatchObject({ bound_at: expect.any(String), is_uploaded: true });
-  return [...(await collaborationRows(db, ids)), { table: "file_assets", rows: assets.map(({ row }) => row) }];
+  for (const row of assets) expect(row).toMatchObject({ bound_at: expect.any(String), is_uploaded: true });
+  return [...(await collaborationRows(db, ids)), { table: "file_assets", rows: assets }];
 }
 
 // The confirmation names the whole subtree including archived descendants; one held deletion stays open until
@@ -136,9 +134,7 @@ test("I17 (page): the confirmation names the whole subtree including archived de
   const path = `/api/v0/issues/${root.id}`;
   const held = await sentHeld(page, "DELETE", path, () => deleteButton(dialog).dblclick());
   try {
-    await expect
-      .poll(() => db.query("SELECT deleted_at IS NOT NULL AS deleted FROM issues WHERE id=$1", [root.id]))
-      .toEqual([{ deleted: true }]);
+    await expect.poll(() => storedRows(db, "issues", { id: root.id }, "deleted")).toEqual([{ deleted: true }]);
     await expectIssueDeleted(db, root.id, seed.member.email);
     await expect(dialog.getByRole("heading", { name: "Delete Work item" })).toBeVisible();
     await expect(cancelButton(dialog)).toBeDisabled();
@@ -378,10 +374,10 @@ test("I17 (API): who may delete a work item, and what goes with it", async ({ ap
     expect(await issueDeleted(api, ann.token, plan.id)).toEqual({ status: 204 });
     await expectIssueDeleted(db, plan.id, ann.email);
     expect(
-      await db.query(
-        `SELECT l.id, l.created_by_id, l.updated_by_id, l.deleted_at = i.deleted_at AS with_root
-         FROM issue_links l JOIN issues i ON i.id = $1 WHERE l.id = ANY($2::uuid[]) ORDER BY l.id`,
-        [plan.id, liveLinks.map((link) => link.id)]
+      await linksDeletedWith(
+        db,
+        plan.id,
+        liveLinks.map((link) => link.id)
       )
     ).toEqual(
       liveLinks

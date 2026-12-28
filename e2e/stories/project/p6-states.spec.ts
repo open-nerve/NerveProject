@@ -9,6 +9,7 @@ import {
   type Api,
 } from "../../fixtures/api";
 import { expectStates, statesOfANewProject, type StateRow } from "../../fixtures/assert/project";
+import { storedRows } from "../../fixtures/assert/stored";
 import { bearer } from "../../fixtures/auth";
 import { newAccount } from "../../fixtures/people";
 import { createState, listStates, type StateCreate, type StateUpdate } from "../../fixtures/states";
@@ -174,10 +175,7 @@ test("P6 (API): the admins create, change, order and delete the project's states
 
   await test.step("Not found, changing nothing", async () => {
     // Ann's deletion of In Progress again, and her renaming of Web's triage state, which no state operation sees.
-    const [triageState] = await db.query<{ id: string }>(
-      `SELECT id FROM states WHERE project_id = $1 AND "group" = 'triage' AND deleted_at IS NULL`,
-      [web.id]
-    );
+    const [triageState] = await storedRows(db, "states", { project_id: web.id, group: "triage", deleted: false }, "id");
     if (!triageState) {
       throw new Error("Web was made without its triage state");
     }

@@ -2,6 +2,7 @@ import type { Page, TestInfo } from "@playwright/test";
 
 import { expectArrival } from "../../fixtures/addresses";
 import type { Api } from "../../fixtures/api";
+import { storedRows } from "../../fixtures/assert/stored";
 import { accountId, anotherTabSignsIn, bearer, createPAT, emailFor } from "../../fixtures/auth";
 import { expectQuietConsole, requestsElsewhere, watchPage, type PageWatch } from "../../fixtures/browser";
 import type { Database } from "../../fixtures/db";
@@ -41,15 +42,11 @@ async function written(api: Api, token: string, id: string): Promise<string> {
 
 /** The request ids of the account's logged calls, newest first, as nerve lists them, once they are count. */
 async function logged(db: Database, actor: string, count: number): Promise<string[]> {
-  const read = () =>
-    db.query<{ request_id: string }>(
-      "SELECT request_id FROM api_activity_logs WHERE actor_id = $1 ORDER BY created_at DESC, id DESC",
-      [actor]
-    );
+  const read = () => storedRows(db, "api_activity_logs", { actor_id: actor }, "created_at", "request_id");
   await expect
     .poll(async () => (await read()).length, { message: `the writer logged ${count} calls`, timeout: 15_000 })
     .toBe(count);
-  return (await read()).map((row) => row.request_id);
+  return (await read()).map((row) => row.request_id).toReversed();
 }
 
 /** The request ids the log on page lists, in its order. */

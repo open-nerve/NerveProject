@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { addressIs, expectArrival, moveWithinApp } from "../../fixtures/addresses";
 import { createWorkspace, inviteAndAccept, slugFor } from "../../fixtures/api";
+import { storedRows, storedCount } from "../../fixtures/assert/stored";
 import { deliveryLogsOf } from "../../fixtures/assert/webhook";
 import { accountId, emailFor } from "../../fixtures/auth";
 import { expectQuietConsole, failedLoads, type PageWatch, requestsElsewhere, watchPage } from "../../fixtures/browser";
@@ -74,8 +75,7 @@ test("K7, K12 (page): the owner sends a test delivery and delivers it again from
   const hook = await createWebhook(api, alice.access_token, slug, { url: webhookReceiver.url(`/${slug}`) });
   const path = `/api/v0/webhooks/${hook.id}`;
   const detail = `/${slug}/settings/webhooks/${hook.id}`;
-  const logged = () =>
-    db.query<{ count: number }>("SELECT count(*)::int AS count FROM webhook_logs WHERE webhook_id = $1", [hook.id]);
+  const logged = () => storedCount(db, "webhook_logs", { webhook_id: hook.id });
 
   // alice, its owner: the test delivery, said queued, reaches the receiver, and its log holds its request.
   const page = await signedInPage(alice);
@@ -86,7 +86,7 @@ test("K7, K12 (page): the owner sends a test delivery and delivers it again from
   await expect.soft(toast(page, "A test delivery is queued."), "queued, said").toBeVisible();
   const [received] = await webhookReceiver.received(1);
   expect.soft(received?.headers["x-nerve-event"], "the receiver's request").toBe("webhook.ping");
-  await expect.poll(logged, { message: "nerve logged the request", timeout: 10_000 }).toEqual([{ count: 1 }]);
+  await expect.poll(logged, { message: "nerve logged the request", timeout: 10_000 }).toBe(1);
   expect
     .soft(await deliveryLogsOf(db, hook.id), "its row: alice's, 200")
     .toEqual([{ owner_id: aliceId, response_status: 200 }]);
@@ -120,8 +120,8 @@ test("K7, K12 (page): the owner sends a test delivery and delivers it again from
   const queuedNotOwner = "A test delivery is queued. Its record is only for the webhook's owner.";
   await expect.soft(toast(his.page, queuedNotOwner), "to bob: queued, its record the owner's").toBeVisible();
   expect.soft((await webhookReceiver.received(2)).length, "the receiver's second test delivery").toBe(2);
-  const [owner] = await db.query("SELECT owner_id = $2 AS hers FROM webhooks WHERE id = $1", [hook.id, hook.owner_id]);
-  expect.soft(owner, "a test delivery takes nothing over").toEqual({ hers: true });
+  const [owner] = await storedRows(db, "webhooks", { id: hook.id }, "owner_id");
+  expect.soft(owner, "a test delivery takes nothing over").toEqual({ owner_id: hook.owner_id });
 
   await expectEnded(page, watch);
   await expectEnded(his.page, hisWatch);
@@ -179,7 +179,7 @@ test("K12 (page): Back between two webhooks' pages ends the dialog of the page l
   await expect.soft(page.getByRole("link", { name: a.url, exact: true }), "A, off the list").toHaveCount(0);
   await page.goBack();
   await expect.soft(page, "Back: B's page, not A's").toHaveURL(addressIs(new RegExp(`${pathB}$`)));
-  const [stamped] = await db.query("SELECT deleted_at IS NOT NULL AS deleted FROM webhooks WHERE id = $1", [a.id]);
+  const [stamped] = await storedRows(db, "webhooks", { id: a.id }, "deleted");
   expect.soft(stamped, "nerve's record of the deletion").toEqual({ deleted: true });
   // A's address: not found, nothing to do.
   await page.goto(pathA);
@@ -269,14 +269,27 @@ test("K12 (page): a webhook that nerve turned off says why on its page", async (
   const page = await signedInPage(tokens);
   const watch = await watchPage(page);
   // the fingerprint of the instance's key, which sealed the secret
-  const [sealedBy] = await db.query<{ k: Buffer }>("SELECT secret_key_id AS k FROM webhooks WHERE id = $1", [hook.id]);
+  const [sealedBy] = await storedRows(db, "webhooks", { id: hook.id }, "sealed_by");
   const state = () =>
-    db.query(
-      `SELECT is_active, disabled_reason, consecutive_failures, failing_since IS NULL AS no_failure, secret_key_id = $2
-         AS current_key FROM webhooks WHERE id = $1`,
-      [hook.id, sealedBy?.k]
+    storedRows(
+      db,
+      "webhooks",
+      { id: hook.id },
+      "is_active",
+      "disabled_reason",
+      "consecutive_failures",
+      "no_failure",
+      "sealed_by"
     );
-  const on = [{ is_active: true, disabled_reason: null, consecutive_failures: 0, no_failure: true, current_key: true }];
+  const on = [
+    {
+      is_active: true,
+      disabled_reason: null,
+      consecutive_failures: 0,
+      no_failure: true,
+      sealed_by: sealedBy!.sealed_by,
+    },
+  ];
 
   // Each state is set by SQL to check what the page shows of it alone (M8 P4 spec R8): the deliveries that write these
   // columns are K5's, K15's and the delivery chain's tests'. Each keeps the table's CHECKs: failures counted with the

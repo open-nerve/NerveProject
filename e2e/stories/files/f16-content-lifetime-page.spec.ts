@@ -13,6 +13,7 @@ import {
   slugFor,
 } from "../../fixtures/api";
 import { assetRows } from "../../fixtures/assert/storage";
+import { storedRows } from "../../fixtures/assert/stored";
 import { createIssueComment } from "../../fixtures/comments";
 import { bearer, password } from "../../fixtures/auth";
 import { submitSignIn } from "../../fixtures/auth-pages";
@@ -322,9 +323,7 @@ for (const kind of ["detail", "peek"] as const)
       await expect(c.composer).toBeEmpty();
       await expect(host.getByText("Unsent comment", { exact: true })).toBeVisible();
       expect(files.calls("POST", `/api/v0/issues/${issue.id}/comments`)).toHaveLength(1);
-      const [edited] = await db.query<{ comment_html: string }>("SELECT comment_html FROM issue_comments WHERE id=$1", [
-        comment.id,
-      ]);
+      const [edited] = await storedRows(db, "issue_comments", { id: comment.id }, "comment_html");
       expect(edited?.comment_html).toContain("Edited comment whose answer is lost");
       await files.finish(
         (failure) =>
@@ -540,10 +539,7 @@ test("F16 (page): Back and Forward keep a left transfer's late end out of the wo
   await openFiles(away);
   await expect(away.widget.getByText("Choose a file.", { exact: true })).toBeVisible();
   // Nor was it confirmed, all these reads answered since its end.
-  const [row] = await db.query<{ id: string; uploaded: boolean }>(
-    "SELECT id, is_uploaded AS uploaded FROM file_assets WHERE attributes->>'name'=$1",
-    [file.name]
-  );
+  const [row] = await storedRows(db, "file_assets", { name: file.name }, "id", "uploaded");
   expect(row).toMatchObject({ uploaded: false });
   expect(files.calls("POST", `/api/v0/assets/${row!.id}/complete`)).toHaveLength(0);
   expect(await told()).not.toContain("File uploaded.");
@@ -617,10 +613,7 @@ test("F16 (page): a transfer left behind in one workspace ends there; in another
   await hereFiles;
   await expect(page.getByRole("button", { name: "Attachments 0", exact: true })).toBeVisible();
   // The left transfer was confirmed nowhere, all these reads answered since its end.
-  const [row] = await db.query<{ id: string; uploaded: boolean }>(
-    "SELECT id, is_uploaded AS uploaded FROM file_assets WHERE attributes->>'name'=$1",
-    [file.name]
-  );
+  const [row] = await storedRows(db, "file_assets", { name: file.name }, "id", "uploaded");
   expect(row).toMatchObject({ uploaded: false });
   expect(files.calls("POST", `/api/v0/assets/${row!.id}/complete`)).toHaveLength(0);
   expect(await told()).not.toContain("File uploaded.");

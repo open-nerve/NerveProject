@@ -2,6 +2,7 @@ import { expect } from "@playwright/test";
 
 import { createApi, createProject, createWorkspace } from "../../fixtures/api";
 import { expectInstalled } from "../../fixtures/assert/deployment";
+import { storedRows } from "../../fixtures/assert/stored";
 import { login } from "../../fixtures/auth";
 import { composeTest as test } from "../../fixtures/compose";
 import { createIssue, issueRead } from "../../fixtures/issues";
@@ -51,10 +52,7 @@ test("compose backup and restore (release): following README, the example compos
   const issue = await createIssue(api, token, project.id, { name: "Backup checklist" });
   const scope = { kind: "issue", id: issue.id } as const;
   const attachment = await storedFile(api, token, "ISSUE_ATTACHMENT", scope, notes, "text/plain", "notes.txt");
-  const [object] = await installed.db.query<{ key: string }>(
-    "SELECT storage_metadata->'final'->>'key' AS key FROM file_assets WHERE id = $1",
-    [attachment.id]
-  );
+  const [object] = await storedRows(installed.db, "file_assets", { id: attachment.id }, "key");
   const before = await readBack(installed.baseURL, installed.email, issue.id);
   expect(before, "the work item and its attachment on the installation").toEqual({
     status: 200,

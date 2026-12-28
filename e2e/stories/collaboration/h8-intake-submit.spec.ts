@@ -6,9 +6,9 @@ import {
   inviteAndAccept,
   slugFor,
 } from "../../fixtures/api";
+import { intakeRows } from "../../fixtures/assert/intake";
 import { expectIssueList, expectIssuePage } from "../../fixtures/assert/issue";
 import { login, named } from "../../fixtures/auth";
-import type { Database } from "../../fixtures/db";
 import { intakeIssueSubmitted, submitIntakeIssue } from "../../fixtures/intake";
 import { createIssue, issueRead, listIssues, listMemberIssues, searchIssues, type Issue } from "../../fixtures/issues";
 import { notificationsSent, type Notification } from "../../fixtures/notifications";
@@ -23,35 +23,6 @@ import { expect, test } from "../../fixtures/test";
 // refuses a submission (issue.intake_disabled), and the work items submitted read as they were. The other roles, the
 // bodies refused, an archived project, the locks and the interleavings are the bootstrap tests' and the permission
 // matrix's.
-
-/**
- * The intake rows of the project of projectId, the deleted ones too, in the order they were made: its work item's name
- * and state, by name and group; whether it is live; its status, snooze and duplicate; who made it, by id, and whether
- * he wrote it last; and whether it is of its work item's workspace and project, made and last written at its work
- * item's creation.
- */
-async function intakeRows(db: Database, projectId: string) {
-  return db.query<{
-    name: string;
-    state: string;
-    state_group: string;
-    live: boolean;
-    status: string;
-    snoozed_till: string | null;
-    duplicate_to_id: string | null;
-    submitter: string;
-    stamped: boolean;
-  }>(
-    `SELECT i.name, s.name AS state, s."group" AS state_group, ii.deleted_at IS NULL AS live, ii.status,
-            ii.snoozed_till, ii.duplicate_to_id::text AS duplicate_to_id, ii.created_by_id::text AS submitter,
-            ii.updated_by_id = ii.created_by_id
-              AND ii.workspace_id = i.workspace_id AND ii.project_id = i.project_id
-              AND ii.created_at = i.created_at AND ii.updated_at = i.created_at AS stamped
-       FROM intake_issues ii JOIN issues i ON i.id = ii.issue_id JOIN states s ON s.id = i.state_id
-      WHERE ii.project_id = $1 ORDER BY ii.created_at, ii.id`,
-    [projectId]
-  );
-}
 
 /** The key of a notification among one receiver's in this story: its work item and the field it changed. */
 function subject(note: { issue_id: string; data: { change: { field: string } } }): string {

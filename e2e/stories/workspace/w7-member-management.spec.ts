@@ -10,10 +10,15 @@ import {
   membershipOf,
   slugFor,
 } from "../../fixtures/api";
-import { expectMembership, expectMembershipEnded, expectWrittenLastBy } from "../../fixtures/assert/workspace";
+import { storedRows, wholeRows } from "../../fixtures/assert/stored";
+import {
+  expectMembership,
+  expectMembershipEnded,
+  expectWrittenLastBy,
+  projectRoles,
+} from "../../fixtures/assert/workspace";
 import { accountId, bearer, emailFor, registeredPAT, shownNameOf } from "../../fixtures/auth";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import type { Database } from "../../fixtures/db";
 import {
   announced,
   closedByEscape,
@@ -31,19 +36,6 @@ import { expect, test } from "../../fixtures/test";
 import { askToEndMembership, endMembership, memberRow, pickRole } from "../../fixtures/workspace-pages";
 
 // W7, the members' management (M3 design 2).
-
-/**
- * The memberships of the account of email of the projects of the workspace of slug, ended ones too: each one's role,
- * whether it is active, and who wrote it last.
- */
-const projectRoles = (db: Database, slug: string, email: string) =>
-  db.query(
-    `SELECT p.identifier, m.role, m.is_active, b.email AS by
-       FROM project_members m JOIN projects p ON p.id = m.project_id JOIN workspaces w ON w.id = p.workspace_id
-       JOIN users u ON u.id = m.member_id JOIN users b ON b.id = m.updated_by_id
-      WHERE w.slug = $1 AND u.email = $2 AND m.deleted_at IS NULL ORDER BY p.identifier COLLATE "C"`,
-    [slug, email]
-  );
 
 // The admin makes a member a guest in every project, removes another, ending her project memberships and no other
 // invitation, and invites her back as a guest; nobody changes or removes his own membership, and the only admin cannot
@@ -178,16 +170,14 @@ test("W7 (API): the admin changes and removes the workspace's members", async ({
   expect([refused.response.status, refused.error?.code]).toEqual([409, "project.sole_admin"]);
   await expectMembership(db, slug, carol.email, { role: 15, is_active: true });
   expect(await join(docs.id, admin), "the admin joins Docs").toBe(200);
-  const invitations = () =>
-    db.query("SELECT to_jsonb(i) AS row FROM workspace_member_invites i WHERE i.id = ANY ($1) ORDER BY i.id", [
-      [revoked.id, elsewhere.id, eves.id],
-    ]);
+  const invitations = () => wholeRows(db, "workspace_member_invites", { id: [revoked.id, elsewhere.id, eves.id] });
   const untouched = await invitations();
   expect(
-    await db.query(
-      `SELECT email FROM workspace_member_invites
-        WHERE id = ANY ($1) AND responded_at IS NULL AND deleted_at IS NULL ORDER BY email`,
-      [[elsewhere.id, eves.id]]
+    await storedRows(
+      db,
+      "workspace_member_invites",
+      { id: [elsewhere.id, eves.id], responded: false, deleted: false },
+      "email"
     ),
     "the invitations to carol in Other and to eve in acme, pending before the removal"
   ).toEqual([{ email: carol.email }, { email: emailFor(testInfo, "eve") }]);

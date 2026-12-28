@@ -19,6 +19,7 @@ import {
   madeBy,
   parentRow,
 } from "../../fixtures/assert/issue";
+import { storedRows } from "../../fixtures/assert/stored";
 import {
   createIssue,
   issueArchived,
@@ -133,7 +134,7 @@ test("I8 (page): native searches add two existing children and create one; progr
   try {
     expect(held.body).toEqual({ sub_issue_ids: [first.id, done.id] });
     await expect
-      .poll(() => db.query("SELECT id FROM issues WHERE parent_id=$1 ORDER BY id", [top.id]))
+      .poll(() => storedRows(db, "issues", { parent_id: top.id }, "id"))
       .toEqual([first, done].toSorted(byId).map(({ id }) => ({ id })));
     await expect(existing).toHaveCount(1);
     await expect(issueRow(page, first.id)).toHaveCount(0);
@@ -164,9 +165,13 @@ test("I8 (page): native searches add two existing children and create one; progr
   );
   expect(created.status()).toBe(201);
   const createdRow = (
-    await db.query<{ id: string; sequence_id: string; sort_order: number }>(
-      "SELECT id, sequence_id, sort_order FROM issues WHERE project_id=$1 AND name=$2",
-      [seed.project.id, "Draft notice"]
+    await storedRows(
+      db,
+      "issues",
+      { project_id: seed.project.id, name: "Draft notice" },
+      "id",
+      "sequence_id",
+      "sort_order"
     )
   )[0]!;
   await expect(form).toHaveCount(0);
@@ -205,7 +210,7 @@ test("I8 (page): native searches add two existing children and create one; progr
   try {
     expect(moved.body).toEqual({ parent_id: alternate.id });
     await expect
-      .poll(() => db.query("SELECT parent_id FROM issues WHERE id=$1", [first.id]))
+      .poll(() => storedRows(db, "issues", { id: first.id }, "parent_id"))
       .toEqual([{ parent_id: alternate.id }]);
     await expect(picker).toHaveCount(1);
     await page.keyboard.press("Escape");

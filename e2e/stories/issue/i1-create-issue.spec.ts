@@ -12,6 +12,7 @@ import {
 } from "../../fixtures/api";
 import { byId, createdFor, expectIssueCreated } from "../../fixtures/assert/issue";
 import { expectInitialDescription } from "../../fixtures/assert/issue-collaboration";
+import { storedRows } from "../../fixtures/assert/stored";
 import { shownNameOf } from "../../fixtures/auth";
 import { modalDialog, pageBehindHidden } from "../../fixtures/dialogs";
 import { createIssue, issueCreated } from "../../fixtures/issues";
@@ -67,7 +68,7 @@ test("I1 (page): c opens a named form; field refusals retain it, native controls
   expect((await answerTo(page, "POST", path, () => save.click())).status()).toBe(422);
   await expect(title).toBeFocused();
   expect((await focuses()).at(-1)).toEqual({ id: "name", invalid: "true", description: "The format is not valid" });
-  expect(await db.query("SELECT id FROM issues WHERE project_id=$1", [seed.project.id])).toEqual([]);
+  expect(await storedRows(db, "issues", { project_id: seed.project.id }, "id")).toEqual([]);
 
   await title.fill("  Created through the form  ");
   const more = form.getByRole("switch", { name: "Create more", exact: true });
@@ -128,7 +129,7 @@ test("I1 (page): c opens a named form; field refusals retain it, native controls
   await expect(form.getByRole("button", { name: "Discard", exact: true })).toBeDisabled();
   await expect(title).toBeVisible();
   await expect
-    .poll(() => db.query("SELECT name FROM issues WHERE project_id=$1", [seed.project.id]))
+    .poll(() => storedRows(db, "issues", { project_id: seed.project.id }, "name"))
     .toEqual([{ name: "Created through the form" }]);
   const response = await answerTo(page, "POST", path, release);
   expect(response.status()).toBe(201);
@@ -170,12 +171,10 @@ test("I1 (page): c opens a named form; field refusals retain it, native controls
   const html = (submissions[0] as { description_html: string }).description_html;
   expect(html).toContain(`entity_identifier="${colleague.id}"`);
   await expectInitialDescription(db, issue.id, html, [colleague.id]);
-  expect(await db.query("SELECT description_stripped FROM issues WHERE id=$1", [issue.id])).toEqual([
+  expect(await storedRows(db, "issues", { id: issue.id }, "description_stripped")).toEqual([
     { description_stripped: "Notes" },
   ]);
-  expect(
-    await db.query("SELECT last_issue_sequence::int AS sequence FROM projects WHERE id=$1", [seed.project.id])
-  ).toEqual([{ sequence: 1 }]);
+  expect(await storedRows(db, "projects", { id: seed.project.id }, "sequence")).toEqual([{ sequence: 1 }]);
   await expectListPageQuiet(page, watch, {
     failures: [`422 POST ${path}`],
     errors:
@@ -465,7 +464,7 @@ test("C4: creation owns dismissal, nested draft confirmation owns its Escape and
   expect(
     watch.apiRequests.filter((request) => request.startsWith("POST /api/v0/projects/") || request.includes("/drafts"))
   ).toEqual([]);
-  expect(await db.query("SELECT id FROM issues WHERE project_id=$1", [seed.project.id])).toEqual([]);
+  expect(await storedRows(db, "issues", { project_id: seed.project.id }, "id")).toEqual([]);
   await expectListPageQuiet(page, watch);
 });
 

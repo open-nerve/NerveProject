@@ -15,9 +15,10 @@ import {
   type ProjectPreferences,
   type ProjectPreferencesUpdate,
 } from "../../fixtures/api";
+import { displaySettingsOf } from "../../fixtures/assert/project";
+import { storedRows } from "../../fixtures/assert/stored";
 import { accountId, bearer, emailFor, registeredPAT } from "../../fixtures/auth";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
-import type { Database } from "../../fixtures/db";
 import { closedWithin, modalDialog, shownWithin } from "../../fixtures/dialogs";
 import { mainSidebar } from "../../fixtures/locators/workspace-menu";
 import { expectActive } from "../../fixtures/menus";
@@ -38,16 +39,6 @@ async function read(api: Api, token: string, id: string): Promise<unknown> {
   });
   expect(response.status, `read the settings in ${id}: ${JSON.stringify(error)}`).toBe(200);
   return data;
-}
-
-/** The account of email's display settings in the project as stored, and who wrote them last. */
-async function stored(db: Database, id: string, email: string): Promise<unknown[]> {
-  return db.query(
-    `SELECT s.preferences, s.sort_order, b.email AS by
-       FROM project_user_properties s JOIN users u ON u.id = s.user_id JOIN users b ON b.id = s.updated_by_id
-      WHERE s.project_id = $1 AND u.email = $2 AND s.deleted_at IS NULL`,
-    [id, email]
-  );
 }
 
 /** The tab of name in the project's header on page: a link outside the sidebar, which has links of the same names. */
@@ -154,7 +145,7 @@ test("P8 (API): the admin sets the tab a project opens on, its tab bar and its p
       });
       expect(data?.data.map((p) => p.name)).toEqual(["Web", "Wiki", "Docs", "Ops"]);
       const row = [{ preferences: { navigation: first.navigation }, sort_order: 25535, by: adminEmail }];
-      expect(await stored(db, web.id, adminEmail)).toEqual(row);
+      expect(await displaySettingsOf(db, web.id, adminEmail)).toEqual(row);
       return row;
     });
 
@@ -180,7 +171,7 @@ test("P8 (API): the admin sets the tab a project opens on, its tab bar and its p
         errors: [{ field, code: "invalid_format" }],
       }))
     );
-    expect(await stored(db, web.id, adminEmail)).toEqual(row);
+    expect(await displaySettingsOf(db, web.id, adminEmail)).toEqual(row);
   });
 
   await test.step("Saved issue-list settings round-trip through the API and the three real JSONB columns", async () => {
@@ -201,10 +192,13 @@ test("P8 (API): the admin sets the tab a project opens on, its tab bar and its p
     expect(await changeProjectPreferences(api, admin, web.id, saved)).toEqual({ status: 200, preferences: saved });
     expect(await read(api, admin, web.id)).toEqual(saved);
     expect(
-      await db.query(
-        `SELECT filters, display_filters, display_properties FROM project_user_properties
-     WHERE project_id = $1 AND user_id = $2 AND deleted_at IS NULL`,
-        [web.id, await accountId(api, admin)]
+      await storedRows(
+        db,
+        "project_user_properties",
+        { project_id: web.id, user_id: await accountId(api, admin), deleted: false },
+        "filters",
+        "display_filters",
+        "display_properties"
       )
     ).toEqual([{ filters: saved.filters, display_filters: display, display_properties: properties }]);
     expect(await changeProjectPreferences(api, admin, web.id, { filters: {} })).toEqual({
@@ -215,7 +209,7 @@ test("P8 (API): the admin sets the tab a project opens on, its tab bar and its p
 
   await test.step("The member's settings in Web are his own, as the admin's addition made them", async () => {
     expect(await read(api, member, web.id)).toEqual(memberSettings);
-    expect(await stored(db, web.id, memberEmail)).toEqual([
+    expect(await displaySettingsOf(db, web.id, memberEmail)).toEqual([
       { preferences: { navigation: memberSettings.navigation }, sort_order: 65535, by: adminEmail },
     ]);
   });
@@ -305,14 +299,14 @@ test("P8 (page): the admin sets the tab a project opens on, its tab bar and its 
     // the header's tabs show (the first Modules: the header measures the tabs it shows by hidden copies of them)
     await expect(tab("Modules").first()).toBeVisible();
     await expect(tab("Views")).toHaveCount(0);
-    expect(await stored(db, web.id, adminEmail)).toEqual([
+    expect(await displaySettingsOf(db, web.id, adminEmail)).toEqual([
       {
         preferences: { navigation: { default_tab: "modules", hide_in_more_menu: ["views"] } },
         sort_order: 55535,
         by: adminEmail,
       },
     ]);
-    expect(await stored(db, ops.id, adminEmail)).toEqual([
+    expect(await displaySettingsOf(db, ops.id, adminEmail)).toEqual([
       {
         preferences: { navigation: { default_tab: "work_items", hide_in_more_menu: [] } },
         sort_order: 35535,
@@ -366,7 +360,7 @@ test("P8 (page): the admin sets the tab a project opens on, its tab bar and its 
       const gusMoved = await dragInSidebar(theGuest.page, web.id, docs.id);
       expect([gusMoved.answer.status(), gusMoved.body]).toEqual([200, { sort_order: 45535 }]);
       await expect(sidebarOrder(theGuest.page)).toHaveText([/Web/, /Docs/]);
-      expect(await stored(db, web.id, gusEmail)).toEqual([
+      expect(await displaySettingsOf(db, web.id, gusEmail)).toEqual([
         {
           preferences: { navigation: { default_tab: "views", hide_in_more_menu: [] } },
           sort_order: 45535,

@@ -13,6 +13,7 @@ import {
   slugFor,
 } from "../../fixtures/api";
 import { expectIssuePage } from "../../fixtures/assert/issue";
+import { storedRows } from "../../fixtures/assert/stored";
 import { accountId, emailFor, named, password } from "../../fixtures/auth";
 import { signInPath, submitSignIn } from "../../fixtures/auth-pages";
 import type { Page, TestInfo } from "@playwright/test";
@@ -88,12 +89,9 @@ test("I19 (API): A reads B's three distinct relations across only A's live proje
     [cOnly, [c.id]],
   ] as const) {
     expect(
-      (
-        await db.query<{ subscriber_id: string }>(
-          "SELECT subscriber_id::text FROM issue_subscribers WHERE issue_id=$1 AND deleted_at IS NULL ORDER BY subscriber_id",
-          [item.id]
-        )
-      ).map((row) => row.subscriber_id)
+      (await storedRows(db, "issue_subscribers", { issue_id: item.id, deleted: false }, "subscriber_id")).map(
+        (row) => row.subscriber_id
+      )
     ).toEqual([...subscribers].toSorted());
   }
   const expected = {

@@ -472,3 +472,153 @@ export async function expectIssueDeleted(db: Database, issueId: string, email: s
     `the rows under the work item ${issueId}`
   ).toEqual(names.map((key) => ({ key, deletedWithIt: true, other: 0 })));
 }
+
+/** The name of the state that the work item of issueId is in. */
+export function stateNameOf(db: Database, issueId: string) {
+  return db.query<{ name: string }>("SELECT s.name FROM issues i JOIN states s ON s.id = i.state_id WHERE i.id = $1", [
+    issueId,
+  ]);
+}
+
+/** Whether the link was last written by its deletion, and whether the account by did that. */
+export function linkDeletion(db: Database, linkId: string, by: string) {
+  return db.query(
+    "SELECT deleted_at = updated_at AS at_write, updated_by_id = $2 AS by_writer FROM issue_links WHERE id=$1",
+    [linkId, by]
+  );
+}
+
+/** Whether the link's deletion wrote its work item too, at the same moment, and whether the account by did both. */
+export function linkDeletedWithWrite(db: Database, linkId: string, by: string) {
+  return db.query(
+    `SELECT l.deleted_at = l.updated_at AND l.updated_at = i.updated_at AS at_write,
+                l.updated_by_id = i.updated_by_id AND l.updated_by_id = $2 AS by_writer
+           FROM issue_links l JOIN issues i ON i.id = l.issue_id WHERE l.id = $1`,
+    [linkId, by]
+  );
+}
+
+/** Whether the account by deleted the comment, and the reactions of reactorId to it with it. */
+export function commentDeletion(db: Database, commentId: string, by: string, reactorId: string) {
+  return db.query(
+    `SELECT c.deleted_at IS NOT NULL AND c.updated_by_id = $2 AS deleted,
+    bool_and(r.deleted_at = c.deleted_at AND r.updated_by_id = c.updated_by_id) FILTER (WHERE r.actor_id = $3) AS reactions_deleted
+    FROM issue_comments c JOIN comment_reactions r ON r.comment_id = c.id WHERE c.id = $1 GROUP BY c.id`,
+    [commentId, by, reactorId]
+  );
+}
+
+/** Whether the draft ended at the moment its work item was created, and whether the account by did both. */
+export function draftEndedAs(db: Database, draftId: string, issueId: string, by: string) {
+  return db.query(
+    `SELECT d.deleted_at = i.created_at AND d.updated_at = i.created_at AS same_moment,
+              d.updated_by_id = i.created_by_id AND i.updated_by_id = i.created_by_id
+                AND i.created_by_id = $3::uuid AS same_actor
+         FROM draft_issues d JOIN issues i ON i.id = $2 WHERE d.id = $1`,
+    [draftId, issueId, by]
+  );
+}
+
+/** Who archived the work item, by it and by the row of its activity, and whether both have one moment. */
+export function archivalStamps(db: Database, issueId: string) {
+  return db.query(
+    `SELECT i.updated_by_id, a.actor_id, a.created_by_id, a.updated_by_id AS activity_updated_by,
+              i.archived_at = i.updated_at AND a.created_at = i.archived_at AND a.updated_at = i.archived_at AS same_stamp
+       FROM issues i JOIN issue_activities a ON a.issue_id=i.id WHERE i.id=$1 AND a.field='archived_at'`,
+    [issueId]
+  );
+}
+
+/** The links given: who made and who last wrote each, and whether each was deleted at the moment of the work item of rootId. */
+export function linksDeletedWith(db: Database, rootId: string, linkIds: string[]) {
+  return db.query(
+    `SELECT l.id, l.created_by_id, l.updated_by_id, l.deleted_at = i.deleted_at AS with_root
+         FROM issue_links l JOIN issues i ON i.id = $1 WHERE l.id = ANY($2::uuid[]) ORDER BY l.id`,
+    [rootId, linkIds]
+  );
+}
+
+/** The work item's description and its versions: how many, and whether one is the description as last saved. */
+export function descriptionHistory(db: Database, issueId: string) {
+  return db.query(
+    `SELECT i.description_html, i.description_stripped, i.updated_at > i.created_at AS changed,
+       (SELECT count(*)::int FROM issue_description_versions v WHERE v.issue_id=i.id AND v.deleted_at IS NULL) AS versions,
+       EXISTS (SELECT 1 FROM issue_description_versions v WHERE v.issue_id=i.id AND v.deleted_at IS NULL
+         AND v.description_html=i.description_html AND v.last_saved_at=i.updated_at) AS version_matches
+     FROM issues i WHERE i.id=$1`,
+    [issueId]
+  );
+}
+
+/** The rows and the cells of the tables in the work item's description. */
+export function tableSize(db: Database, issueId: string) {
+  return db.query(
+    "SELECT regexp_count(description_html, '<tr') AS rows, regexp_count(description_html, '<td') AS cells FROM issues WHERE id=$1",
+    [issueId]
+  );
+}
+
+/** The work item's fields, its state by name and its dates as days, and whether it is completed. */
+export function issueFields(db: Database, issueId: string) {
+  return db.query(
+    `SELECT i.name, s.name AS state, i.priority, to_char(i.start_date, 'YYYY-MM-DD') AS start_date,
+              to_char(i.target_date, 'YYYY-MM-DD') AS target_date, i.completed_at IS NOT NULL AS completed
+         FROM issues i JOIN states s ON s.id=i.state_id WHERE i.id=$1`,
+    [issueId]
+  );
+}
+
+/** The work item's dates, and how many assignees and labels it has. */
+export function issueEmptied(db: Database, issueId: string) {
+  return db.query(
+    `SELECT start_date, target_date,
+       (SELECT count(*)::int FROM issue_assignees WHERE issue_id=i.id AND deleted_at IS NULL) AS assignees,
+       (SELECT count(*)::int FROM issue_labels WHERE issue_id=i.id AND deleted_at IS NULL) AS labels
+     FROM issues i WHERE id=$1`,
+    [issueId]
+  );
+}
+
+/**
+ * A work item of a workspace as its list judges it for one account (workItemsFor): whether its project is in his
+ * scope, one he is an active member of, neither archived nor deleted; whether he sees only his own there, its guest
+ * not shown every work item; whether it may be listed at all, neither archived nor deleted nor in its intake's triage;
+ * whether he made it, is assigned to it and subscribes to it.
+ */
+export interface Judged {
+  id: string;
+  name: string;
+  scope: boolean;
+  own_only: boolean;
+  listed: boolean;
+  his: boolean;
+  assigned: boolean;
+  subscribed: boolean;
+}
+
+/**
+ * Every work item of the workspace of slug, the archived and the deleted ones too, judged for the account of
+ * accountId, in the list's order (-created_at, ties by id).
+ */
+export async function workItemsFor(db: Database, slug: string, accountId: string): Promise<Judged[]> {
+  return db.query<Judged>(
+    `SELECT i.id::text AS id, i.name,
+            pm.id IS NOT NULL AND p.archived_at IS NULL AND p.deleted_at IS NULL AS scope,
+            coalesce(pm.role = 5 AND NOT p.guest_view_all_features, false) AS own_only,
+            i.archived_at IS NULL AND i.deleted_at IS NULL AND s."group" <> 'triage' AS listed,
+            i.created_by_id IS NOT DISTINCT FROM $2::uuid AS his,
+            EXISTS (SELECT 1 FROM issue_assignees a
+                     WHERE a.issue_id = i.id AND a.assignee_id = $2 AND a.deleted_at IS NULL) AS assigned,
+            EXISTS (SELECT 1 FROM issue_subscribers f
+                     WHERE f.issue_id = i.id AND f.subscriber_id = $2 AND f.deleted_at IS NULL) AS subscribed
+       FROM issues i
+       JOIN workspaces w ON w.id = i.workspace_id
+       JOIN projects p ON p.id = i.project_id
+       JOIN states s ON s.id = i.state_id
+       LEFT JOIN project_members pm
+         ON pm.project_id = p.id AND pm.member_id = $2 AND pm.is_active AND pm.deleted_at IS NULL
+      WHERE w.slug = $1
+      ORDER BY i.created_at DESC, i.id DESC`,
+    [slug, accountId]
+  );
+}

@@ -1,6 +1,7 @@
 import { expectArrival } from "../../fixtures/addresses";
 import { changeRole, createWorkspace, slugFor } from "../../fixtures/api";
-import { expectWorkspaceDeleted } from "../../fixtures/assert/workspace";
+import { storedRows } from "../../fixtures/assert/stored";
+import { expectWorkspaceDeleted, workspaceDetails } from "../../fixtures/assert/workspace";
 import { accountId, anotherTabSignsIn, emailFor } from "../../fixtures/auth";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { closedByEscape } from "../../fixtures/dialogs";
@@ -60,13 +61,9 @@ test("W3, H18 (page): the admin changes the workspace's settings and deletes it"
       { name: "Acme, Inc.", organization_size: "11-50", timezone: "Asia/Shanghai" },
     ]);
     await expect(page.getByText("Workspace updated successfully")).toBeVisible();
-    expect(
-      await db.query(
-        `SELECT w.name, w.organization_size, w.timezone, w.updated_by_id = u.id AS by_the_admin
-         FROM workspaces w JOIN users u ON u.email = $2 WHERE w.slug = $1`,
-        [slug, adminEmail]
-      )
-    ).toEqual([{ name: "Acme, Inc.", organization_size: "11-50", timezone: "Asia/Shanghai", by_the_admin: true }]);
+    expect(await workspaceDetails(db, slug, adminEmail)).toEqual([
+      { name: "Acme, Inc.", organization_size: "11-50", timezone: "Asia/Shanghai", written_by_them: true },
+    ]);
     await page.reload();
     await expect(page.locator("#name")).toHaveValue("Acme, Inc.");
     await expect(page.getByRole("button", { name: "11-50" })).toBeVisible();
@@ -150,9 +147,7 @@ test("W3 (page): a deletion nerve made before another tab signed another account
   // While it is out the dialog cannot be dismissed: Cancel is disabled, and Escape leaves it open.
   await expect(cancelButton(tabA.getByRole("dialog"))).toBeDisabled();
   expect(await closedByEscape(tabA)).toBe(false);
-  const deletedAt = async () =>
-    (await db.query<{ deleted_at: Date | null }>(`SELECT deleted_at FROM workspaces WHERE slug = $1`, [slug]))[0]
-      ?.deleted_at ?? null;
+  const deletedAt = async () => (await storedRows(db, "workspaces", { slug }, "deleted_at"))[0]?.deleted_at ?? null;
   await expect.poll(deletedAt).toBeInstanceOf(Date);
 
   // Tab B keeps a sign-in of Y as the token manager does; tab A follows, and Doomed is not one of Y's.

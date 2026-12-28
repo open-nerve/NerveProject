@@ -2,6 +2,7 @@
 import type { Page } from "@playwright/test";
 
 import { addressIs } from "../../fixtures/addresses";
+import { storedRows } from "../../fixtures/assert/stored";
 import { expectQuietConsole, requestsElsewhere, watchPage, type PageWatch } from "../../fixtures/browser";
 import { modalDialog, shownWithin } from "../../fixtures/dialogs";
 import {
@@ -145,7 +146,7 @@ test("K18 (page): a link pending, its module held, does not land after another m
   await expect(dialog).toHaveAccessibleName("Delete this webhook?");
   const deleted = await answerTo(page, "DELETE", `/api/v0/webhooks/${hook.id}`, () => deleteButton(dialog).click());
   expect(deleted.status()).toBe(204);
-  const [stamped] = await db.query("SELECT deleted_at IS NOT NULL AS deleted FROM webhooks WHERE id = $1", [hook.id]);
+  const [stamped] = await storedRows(db, "webhooks", { id: hook.id }, "deleted");
   expect.soft(stamped, "nerve's record of the deletion").toEqual({ deleted: true });
   expect
     .soft(await shownWithin(toast(page, "The webhook is deleted.")), "the webhook part: said meanwhile")

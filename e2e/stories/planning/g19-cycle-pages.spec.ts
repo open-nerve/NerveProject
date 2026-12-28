@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { expectArrival, moveToWorkspace, moveWithinApp } from "../../fixtures/addresses";
 import { addProjectMembers, createProject, createWorkspace, slugFor } from "../../fixtures/api";
 import { expectCycles, type CycleRow } from "../../fixtures/assert/planning";
+import { storedRows } from "../../fixtures/assert/stored";
 import { anotherTabSignsIn } from "../../fixtures/auth";
 import { expectQuietConsole, refuseClipboardWrites, watchPage } from "../../fixtures/browser";
 import {
@@ -77,8 +78,7 @@ test("G19 (page): a new cycle's late answer, another account signed in, says not
   try {
     expect(held.body).toEqual({ name: "Held" });
     // nerve has made Held, its answer held from the page
-    const made = () =>
-      db.query<{ id: string; name: string }>("SELECT id::text, name FROM cycles WHERE project_id = $1", [web.id]);
+    const made = () => storedRows(db, "cycles", { project_id: web.id }, "id", "name");
     await expect.poll(made).toHaveLength(1);
     const [heldRow] = await made();
 
@@ -180,11 +180,7 @@ test("G19 (page): a new cycle's late answer, after Back, another project or anot
     await moveWithinApp(page, webList, itemMenu(page, "Roadmap"));
     expect(await shownWithin(modalDialog(page)), "a dialog open on Web's list").toBe(false);
     const ids = Object.fromEntries(
-      (
-        await db.query<{ id: string; name: string }>("SELECT id::text, name FROM cycles WHERE project_id = $1", [
-          web.id,
-        ])
-      ).map(({ id, name }) => [name, id])
+      (await storedRows(db, "cycles", { project_id: web.id }, "id", "name")).map(({ id, name }) => [name, id])
     );
     await expect
       .poll(() => linkedCycles(cycleSection(page, "Upcoming cycle")))

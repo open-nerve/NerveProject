@@ -14,6 +14,7 @@ import {
   expectIssueUpdated,
   madeBy,
 } from "../../fixtures/assert/issue";
+import { storedRows } from "../../fixtures/assert/stored";
 import { accountId, emailFor } from "../../fixtures/auth";
 import { createIssue, issueRead, listIssues, updateIssue } from "../../fixtures/issues";
 import { issueBlock } from "../../fixtures/locators/issue-list";
@@ -234,9 +235,7 @@ for (const sign of [1, -1]) {
     expect(held.body).toEqual({ state_id: done, sort_order: sign * 1.3e308 });
     expect((await held.release()).status()).toBe(200);
     await expectListOrder(column, [left.id, moving.id, right.id]);
-    expect(await db.query("SELECT sort_order FROM issues WHERE id=$1", [moving.id])).toEqual([
-      { sort_order: sign * 1.3e308 },
-    ]);
+    expect(await storedRows(db, "issues", { id: moving.id }, "sort_order")).toEqual([{ sort_order: sign * 1.3e308 }]);
     await expectListPageQuiet(page, watch);
   });
 }

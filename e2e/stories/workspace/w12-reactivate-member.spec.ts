@@ -7,7 +7,14 @@ import {
   membershipOf,
   slugFor,
 } from "../../fixtures/api";
-import { expectMembership, expectMembershipEnded, expectWrittenLastBy } from "../../fixtures/assert/workspace";
+import { membershipRow } from "../../fixtures/assert/project";
+import { storedRows, wholeRows } from "../../fixtures/assert/stored";
+import {
+  expectMembership,
+  expectMembershipEnded,
+  expectWrittenLastBy,
+  workspaceMembershipRow,
+} from "../../fixtures/assert/workspace";
 import { accountId, bearer, emailFor, register, registeredPAT } from "../../fixtures/auth";
 import { jobsAtRest } from "../../fixtures/jobs";
 import { expect, test } from "../../fixtures/test";
@@ -75,20 +82,9 @@ test("W12: nerve workspaces reactivate-member restores a removed admin's members
     });
   // The membership of the account of email of the project of projectId: the row's id, its role, whether it is
   // active, and who wrote it last.
-  const projectRow = async (projectId: string, email: string) =>
-    (
-      await db.query<{ id: string }>(
-        `SELECT m.id, m.role, m.is_active, w.email AS by FROM project_members m
-           JOIN users u ON u.id = m.member_id JOIN users w ON w.id = m.updated_by_id WHERE m.project_id = $1 AND u.email = $2`,
-        [projectId, email]
-      )
-    )[0];
+  const projectRow = async (projectId: string, email: string) => (await membershipRow(db, projectId, email))[0];
   const bs = async () => {
-    const [workspace] = await db.query(
-      `SELECT m.id, m.role, m.is_active, w.email AS by FROM workspace_members m JOIN workspaces s ON s.id = m.workspace_id
-         JOIN users u ON u.id = m.member_id JOIN users w ON w.id = m.updated_by_id WHERE s.slug = $1 AND u.email = $2`,
-      [slug, bEmail]
-    );
+    const [workspace] = await workspaceMembershipRow(db, slug, bEmail);
     return { workspace, project: await projectRow(ops.id, bEmail) };
   };
   const { opsMembership, carolsOps } =
@@ -99,9 +95,9 @@ test("W12: nerve workspaces reactivate-member restores a removed admin's members
     });
   // The tables a reactivation could write: it writes the first alone.
   const memberships = async () => ({
-    workspace: await db.query("SELECT * FROM workspace_members ORDER BY id"),
-    projects: await db.query("SELECT * FROM project_members ORDER BY id"),
-    invitations: await db.query("SELECT * FROM workspace_member_invites ORDER BY id"),
+    workspace: await wholeRows(db, "workspace_members"),
+    projects: await wholeRows(db, "project_members"),
+    invitations: await wholeRows(db, "workspace_member_invites"),
   });
 
   await test.step("A removes B: his memberships of acme end, their rows kept, and nothing of his elsewhere changes", async () => {
@@ -123,7 +119,7 @@ test("W12: nerve workspaces reactivate-member restores a removed admin's members
       by: bEmail,
     });
     expect(
-      await db.query("SELECT responded_at, deleted_at FROM workspace_member_invites WHERE id = $1", [spares.id]),
+      await storedRows(db, "workspace_member_invites", { id: spares.id }, "responded_at", "deleted_at"),
       "the invitation to B in Spare"
     ).toEqual([{ responded_at: null, deleted_at: null }]);
   });
@@ -210,11 +206,7 @@ test("W12: nerve workspaces reactivate-member restores a removed admin's members
   });
   await test.step("The database compares the moments: a Date holds milliseconds, a timestamptz microseconds", async () => {
     expect(
-      await db.query(
-        `SELECT responded_at IS NOT NULL AS responded, deleted_at = responded_at AS deleted_when_answered
-         FROM workspace_member_invites WHERE id = $1`,
-        [oldInvitation.id]
-      ),
+      await storedRows(db, "workspace_member_invites", { id: oldInvitation.id }, "responded", "deleted_when_answered"),
       "the old invitation"
     ).toEqual([{ responded: true, deleted_when_answered: true }]);
   });
@@ -232,15 +224,14 @@ test("W12: nerve workspaces reactivate-member restores a removed admin's members
       headers: bearer(carol),
     });
     expect(declining.response.status).toBe(204);
-    const declinedRow = () =>
-      db.query("SELECT to_jsonb(i) AS row FROM workspace_member_invites i WHERE i.id = $1", [declined.id]);
+    const declinedRow = () => wholeRows(db, "workspace_member_invites", { id: declined.id });
     const kept = await declinedRow();
     return { declinedRow, kept };
   });
   await test.step("It is declined and undeleted", async () => {
     // Were it pending or deleted, a reactivation that deleted declined invitations would leave it as it was.
     expect(kept, "the declined invitation to carol, before her reactivation").toMatchObject([
-      { row: { deleted_at: null, responded_at: expect.any(String) } },
+      { deleted_at: null, responded_at: expect.any(String) },
     ]);
     expect(await nerveWorkspaces(db, reactivate(slug, carolEmail))).toBe(
       `reactivated ${carolEmail} in ${slug} as member; project memberships still ended: 1, each restored when the member joins or is added to its project\n`

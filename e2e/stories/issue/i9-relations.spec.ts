@@ -1,3 +1,4 @@
+import { storedRows } from "../../fixtures/assert/stored";
 import { transitionsEnded } from "../../fixtures/browser";
 import {
   addProjectMembers,
@@ -75,11 +76,7 @@ test("I9 (page): relations are made from the picker and shown from both ends", a
   try {
     expect(held.body).toEqual({ relation_type: "blocking", issue_ids: [target.id] });
     await expect
-      .poll(() =>
-        db.query("SELECT relation_type FROM issue_relations WHERE related_issue_id=$1 AND deleted_at IS NULL", [
-          source.id,
-        ])
-      )
+      .poll(() => storedRows(db, "issue_relations", { related_issue_id: source.id, deleted: false }, "relation_type"))
       .toEqual([{ relation_type: "blocked_by" }]);
     await expect(modal).toHaveCount(1);
     await expect(issueRow(page, target.id)).toHaveCount(0);

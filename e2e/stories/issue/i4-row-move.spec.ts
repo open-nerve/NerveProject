@@ -1,3 +1,4 @@
+import { storedRows } from "../../fixtures/assert/stored";
 import { chooseByKeyboard } from "../../fixtures/menus";
 import { createIssue } from "../../fixtures/issues";
 import {
@@ -38,11 +39,7 @@ for (const layout of ["list", "kanban"] as const) {
     });
     /** The order nerve keeps of the names. */
     const kept = async () =>
-      (
-        await db.query<{ name: string }>("SELECT name FROM issues WHERE project_id=$1 ORDER BY sort_order, id", [
-          seed.project.id,
-        ])
-      ).map(({ name }) => name);
+      (await storedRows(db, "issues", { project_id: seed.project.id }, "sort_order", "name")).map(({ name }) => name);
     let order = await kept();
 
     const { watch } = await openIssueList(page, seed);

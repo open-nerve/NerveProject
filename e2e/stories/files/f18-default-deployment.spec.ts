@@ -4,6 +4,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { addressIs } from "../../fixtures/addresses";
 import { createProject, createWorkspace } from "../../fixtures/api";
 import { expectStoredFiles } from "../../fixtures/assert/storage";
+import { storedRows } from "../../fixtures/assert/stored";
 import { bearer, login, password } from "../../fixtures/auth";
 import { submitSignIn } from "../../fixtures/auth-pages";
 import { watchPage } from "../../fixtures/browser";
@@ -203,29 +204,18 @@ test("F18 (page): a default production deployment keeps every kind of file throu
 
   const { files, stored, before } = await test.step("What the server holds for each", async () => {
     // The bound row, the object under the exclusive root, an authorized read.
-    const [user] = await db.query<{ avatar: string }>("SELECT avatar_asset_id AS avatar FROM users WHERE email=$1", [
-      email,
-    ]);
-    const [space] = await db.query<{ logo: string }>("SELECT logo_asset_id AS logo FROM workspaces WHERE id=$1", [
-      workspace.id,
-    ]);
-    const [projected] = await db.query<{ cover: string }>(
-      "SELECT cover_image_asset_id AS cover FROM projects WHERE id=$1",
-      [project.id]
-    );
-    const [described_] = await db.query<{ html: string }>("SELECT description_html AS html FROM issues WHERE id=$1", [
-      issue.id,
-    ]);
+    const [user] = await storedRows(db, "users", { email }, "avatar_asset_id");
+    const [space] = await storedRows(db, "workspaces", { id: workspace.id }, "logo_asset_id");
+    const [projected] = await storedRows(db, "projects", { id: project.id }, "cover_image_asset_id");
+    const [described_] = await storedRows(db, "issues", { id: issue.id }, "description_html");
     const files = new Map<string, ContentFile>([
-      [user!.avatar, avatar],
-      [space!.logo, logo],
-      [projected!.cover, cover],
-      [imageIDs(described_!.html)[0]!, picture],
+      [user!.avatar_asset_id!, avatar],
+      [space!.logo_asset_id!, logo],
+      [projected!.cover_image_asset_id!, cover],
+      [imageIDs(described_!.description_html)[0]!, picture],
     ]);
-    for (const row of await db.query<{ id: string; name: string }>(
-      "SELECT id, attributes->>'name' AS name FROM file_assets WHERE issue_id=$1 AND entity_type IN ('ISSUE_ATTACHMENT','COMMENT_ATTACHMENT')",
-      [issue.id]
-    ))
+    const attached = { issue_id: issue.id, entity_type: ["ISSUE_ATTACHMENT", "COMMENT_ATTACHMENT"] };
+    for (const row of await storedRows(db, "file_assets", attached, "id", "name"))
       files.set(row.id, row.name === report.name ? report : note);
     expect(files.size).toBe(6);
     const root = deployment.variables.NERVE_FILES__LOCAL__ROOT!;

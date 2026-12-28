@@ -1,5 +1,7 @@
 import { moveWithinApp } from "../../fixtures/addresses";
 import { addProjectMembers, createProject, createWorkspace, inviteAndAccept, slugFor } from "../../fixtures/api";
+import { commentDeletion } from "../../fixtures/assert/issue";
+import { storedRows } from "../../fixtures/assert/stored";
 import { bearer, accountId, emailFor, shownNameOf } from "../../fixtures/auth";
 import { transitionsEnded } from "../../fixtures/browser";
 import {
@@ -45,7 +47,7 @@ test("I11 (API): comment authors edit and delete; admins delete others but canno
   const issue = await createIssue(api, ann.token, project.id, { name: "Discuss the release" });
   const comment = await createIssueComment(api, ann.token, issue.id, "<p>Ready</p>");
   expect(comment).toMatchObject({ actor_id: ann.id, edited_at: null, reactions: [] });
-  const initially = await db.query(`SELECT id FROM issue_activities WHERE issue_id = $1`, [issue.id]);
+  const initially = await storedRows(db, "issue_activities", { issue_id: issue.id }, "id");
 
   await Promise.all([ann, bob].map((who) => createCommentReaction(api, who.token, comment.id)));
   const withReactions = (await commentPage(api, ann.token, issue.id)).data[0];
@@ -76,13 +78,13 @@ test("I11 (API): comment authors edit and delete; admins delete others but canno
     });
     return { status: response.status, code: error?.code };
   };
-  const stamps = await db.query(`SELECT updated_at, updated_by_id FROM issues WHERE id = $1`, [issue.id]);
+  const stamps = await storedRows(db, "issues", { id: issue.id }, "updated_at", "updated_by_id");
   expect(await removeCommentReaction(ann.token)).toEqual({ status: 204, code: undefined });
   expect(await removeCommentReaction(ann.token)).toEqual({ status: 404, code: "issue.reaction_not_found" });
   expect((await commentPage(api, ann.token, issue.id)).data[0]?.reactions).toEqual(
     withReactions?.reactions.filter((row) => row.actor_id === bob.id)
   );
-  expect(await db.query(`SELECT updated_at, updated_by_id FROM issues WHERE id = $1`, [issue.id])).toEqual(stamps);
+  expect(await storedRows(db, "issues", { id: issue.id }, "updated_at", "updated_by_id")).toEqual(stamps);
 
   await Promise.all([ann, bob].map((who) => createIssueReaction(api, who.token, issue.id)));
   const reactions = async () => {
@@ -113,13 +115,8 @@ test("I11 (API): comment authors edit and delete; admins delete others but canno
   const own = await createIssueComment(api, bob.token, issue.id, "<p>Own comment</p>");
   expect(await commentDeleted(api, bob.token, own.id)).toEqual({ status: 204 });
   expect(await commentDeleted(api, bob.token, own.id)).toEqual({ status: 404, code: "issue.comment_not_found" });
-  expect(await db.query(`SELECT id FROM issue_activities WHERE issue_id = $1`, [issue.id])).toEqual(initially);
-  const [deleted] = await db.query(
-    `SELECT c.deleted_at IS NOT NULL AND c.updated_by_id = $2 AS deleted,
-    bool_and(r.deleted_at = c.deleted_at AND r.updated_by_id = c.updated_by_id) FILTER (WHERE r.actor_id = $3) AS reactions_deleted
-    FROM issue_comments c JOIN comment_reactions r ON r.comment_id = c.id WHERE c.id = $1 GROUP BY c.id`,
-    [comment.id, admin.id, bob.id]
-  );
+  expect(await storedRows(db, "issue_activities", { issue_id: issue.id }, "id")).toEqual(initially);
+  const [deleted] = await commentDeletion(db, comment.id, admin.id, bob.id);
   expect(deleted).toEqual({ deleted: true, reactions_deleted: true });
 });
 

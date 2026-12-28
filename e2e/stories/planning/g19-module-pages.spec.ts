@@ -3,6 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 import { expectArrival, moveToWorkspace, moveWithinApp } from "../../fixtures/addresses";
 import { addProjectMembers, createProject, createWorkspace, slugFor } from "../../fixtures/api";
 import { expectModules } from "../../fixtures/assert/planning";
+import { storedRows } from "../../fixtures/assert/stored";
 import { anotherTabSignsIn } from "../../fixtures/auth";
 import { expectOutlinesWhole, expectQuietConsole, refuseClipboardWrites, watchPage } from "../../fixtures/browser";
 import { chooseFromMenu, entriesOf, itemMenu, rowMenusKept } from "../../fixtures/cycle-pages";
@@ -44,10 +45,7 @@ async function newModuleDialog(page: Page, name: string) {
 
 /** The ids of the modules of the project of projectId, by their names, as the database has them. */
 async function moduleIds(db: Database, projectId: string): Promise<Record<string, string>> {
-  const rows = await db.query<{ id: string; name: string }>(
-    "SELECT id::text, name FROM modules WHERE project_id = $1",
-    [projectId]
-  );
+  const rows = await storedRows(db, "modules", { project_id: projectId }, "id", "name");
   return Object.fromEntries(rows.map(({ id, name }) => [name, id]));
 }
 

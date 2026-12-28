@@ -2,6 +2,7 @@
 import type { Page } from "@playwright/test";
 
 import { readProjectPreferences } from "../../fixtures/api";
+import { storedRows } from "../../fixtures/assert/stored";
 import { login } from "../../fixtures/auth";
 import { expectQuietConsole, requestsElsewhere, watchPage, type PageWatch } from "../../fixtures/browser";
 import type { Database } from "../../fixtures/db";
@@ -28,10 +29,12 @@ import { expect, test } from "../../fixtures/test";
 
 /** The grouping and sub-grouping of the list of seed's project that nerve keeps for its member. */
 async function groupingKept(db: Database, seed: ListProject) {
-  const [row] = await db.query<{ group_by: string | null; sub_group_by: string | null }>(
-    `SELECT display_filters->>'group_by' AS group_by, display_filters->>'sub_group_by' AS sub_group_by
-       FROM project_user_properties WHERE project_id = $1 AND user_id = $2`,
-    [seed.project.id, seed.member.id]
+  const [row] = await storedRows(
+    db,
+    "project_user_properties",
+    { project_id: seed.project.id, user_id: seed.member.id },
+    "group_by",
+    "sub_group_by"
   );
   return row;
 }

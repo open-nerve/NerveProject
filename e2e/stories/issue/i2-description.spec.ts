@@ -9,7 +9,9 @@ import {
   slugFor,
   type Api,
 } from "../../fixtures/api";
+import { descriptionHistory } from "../../fixtures/assert/issue";
 import { expectDescriptionActivity } from "../../fixtures/assert/issue-collaboration";
+import { storedRows } from "../../fixtures/assert/stored";
 import {
   activityPage,
   createIssue,
@@ -38,16 +40,25 @@ import { filePixel, storedFile } from "../../fixtures/storage";
 /** The description, its versions and its activity, read without losing the database's sub-millisecond precision. */
 async function descriptionAuditRows(db: Database, id: string) {
   return Promise.all([
-    db.query("SELECT description_html, description_stripped, updated_at::text, updated_by_id FROM issues WHERE id=$1", [
-      id,
-    ]),
-    db.query(
-      "SELECT id, description_html, last_saved_at::text, updated_at::text FROM issue_description_versions WHERE issue_id=$1 AND deleted_at IS NULL ORDER BY id",
-      [id]
+    storedRows(db, "issues", { id }, "description_html", "description_stripped", "updated_at", "updated_by_id"),
+    storedRows(
+      db,
+      "issue_description_versions",
+      { issue_id: id, deleted: false },
+      "id",
+      "description_html",
+      "last_saved_at",
+      "updated_at"
     ),
-    db.query(
-      "SELECT id, field, old_value, new_value, created_at::text FROM issue_activities WHERE issue_id=$1 AND deleted_at IS NULL ORDER BY id",
-      [id]
+    storedRows(
+      db,
+      "issue_activities",
+      { issue_id: id, deleted: false },
+      "id",
+      "field",
+      "old_value",
+      "new_value",
+      "created_at"
     ),
   ]);
 }
@@ -155,16 +166,7 @@ test("I2 (page): real description editing and undo-redo keep the visible value, 
   expect(Object.keys(last)).toEqual(["description_html"]);
   expect(last.description_html).toContain(">Second final</p>");
   await expectDescriptionActivity(db, issue.id);
-  expect(
-    await db.query(
-      `SELECT i.description_html, i.description_stripped, i.updated_at > i.created_at AS changed,
-       (SELECT count(*)::int FROM issue_description_versions v WHERE v.issue_id=i.id AND v.deleted_at IS NULL) AS versions,
-       EXISTS (SELECT 1 FROM issue_description_versions v WHERE v.issue_id=i.id AND v.deleted_at IS NULL
-         AND v.description_html=i.description_html AND v.last_saved_at=i.updated_at) AS version_matches
-     FROM issues i WHERE i.id=$1`,
-      [issue.id]
-    )
-  ).toEqual([
+  expect(await descriptionHistory(db, issue.id)).toEqual([
     {
       description_html: last.description_html,
       description_stripped: "Second final",
@@ -371,11 +373,7 @@ test("I2 (page): the first character composed in an empty description or comment
   const editorOf = ({ id }: Issue) => descriptionEditor(page, id);
   const expectStored = ({ id }: Issue, html: RegExp) =>
     expect
-      .poll(
-        async () =>
-          (await db.query<{ description_html: string }>("SELECT description_html FROM issues WHERE id=$1", [id]))[0]
-            ?.description_html
-      )
+      .poll(async () => (await storedRows(db, "issues", { id }, "description_html"))[0]?.description_html)
       .toMatch(html);
 
   const { watch } = await openIssueList(page, seed);

@@ -3,6 +3,7 @@
 // bound to with expectBoundToComment (M8 P6 spec §2.6, whole-branch review I5), each [local] and [s3] (F4).
 import { addProjectMembers, inviteAndAccept } from "../../fixtures/api";
 import { assetRows, expectBoundToComment } from "../../fixtures/assert/storage";
+import { storedRows } from "../../fixtures/assert/stored";
 import { bearer } from "../../fixtures/auth";
 import { chooseAttachment as choose, contentFilesPage, textFile as text } from "../../fixtures/content-files-page";
 import { modalDialog } from "../../fixtures/dialogs";
@@ -141,10 +142,8 @@ pageFileStory(
     await allow.click();
     await expect(submit).toBeDisabled();
     expect(sent).toHaveLength(4);
-    const [commentC] = await db.query<{ id: string }>(
-      "SELECT id FROM issue_comments WHERE issue_id=$1 AND comment_html LIKE '%answer is lost%'",
-      [issue.id]
-    );
+    const comments = await storedRows(db, "issue_comments", { issue_id: issue.id }, "id", "comment_html");
+    const commentC = comments.find(({ comment_html }) => comment_html.includes("answer is lost"));
     await expectBoundToComment(db, thirdID, commentC!.id);
 
     // Each created comment shows only its own file, read and downloaded through its own list. The comments' sections

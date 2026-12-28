@@ -10,9 +10,8 @@ import {
   projectMemberWrites,
   slugFor,
 } from "../../fixtures/api";
-import { expectIssuePage } from "../../fixtures/assert/issue";
+import { expectIssuePage, type Judged, workItemsFor } from "../../fixtures/assert/issue";
 import { login } from "../../fixtures/auth";
-import type { Database } from "../../fixtures/db";
 import { submitIntakeIssue } from "../../fixtures/intake";
 import { validationFailed } from "../../fixtures/issue-planning";
 import {
@@ -39,50 +38,6 @@ import { expect, test } from "../../fixtures/test";
 // list's total. The list is flat and has no cycles: a grouping or a cycle filter is refused. A personal access token
 // and a browser session answer alike. Each filter, a cursor made at a row he does not see, the refusals' order and the
 // read snapshot are the bootstrap tests' (TestWorkspaceIssueList) and the permission matrix's; the page is P6b's.
-
-/**
- * A work item of a workspace as its list judges it for one account (workItemsFor): whether its project is in his
- * scope, one he is an active member of, neither archived nor deleted; whether he sees only his own there, its guest
- * not shown every work item; whether it may be listed at all, neither archived nor deleted nor in its intake's triage;
- * whether he made it, is assigned to it and subscribes to it.
- */
-interface Judged {
-  id: string;
-  name: string;
-  scope: boolean;
-  own_only: boolean;
-  listed: boolean;
-  his: boolean;
-  assigned: boolean;
-  subscribed: boolean;
-}
-
-/**
- * Every work item of the workspace of slug, the archived and the deleted ones too, judged for the account of
- * accountId, in the list's order (-created_at, ties by id).
- */
-async function workItemsFor(db: Database, slug: string, accountId: string): Promise<Judged[]> {
-  return db.query<Judged>(
-    `SELECT i.id::text AS id, i.name,
-            pm.id IS NOT NULL AND p.archived_at IS NULL AND p.deleted_at IS NULL AS scope,
-            coalesce(pm.role = 5 AND NOT p.guest_view_all_features, false) AS own_only,
-            i.archived_at IS NULL AND i.deleted_at IS NULL AND s."group" <> 'triage' AS listed,
-            i.created_by_id IS NOT DISTINCT FROM $2::uuid AS his,
-            EXISTS (SELECT 1 FROM issue_assignees a
-                     WHERE a.issue_id = i.id AND a.assignee_id = $2 AND a.deleted_at IS NULL) AS assigned,
-            EXISTS (SELECT 1 FROM issue_subscribers f
-                     WHERE f.issue_id = i.id AND f.subscriber_id = $2 AND f.deleted_at IS NULL) AS subscribed
-       FROM issues i
-       JOIN workspaces w ON w.id = i.workspace_id
-       JOIN projects p ON p.id = i.project_id
-       JOIN states s ON s.id = i.state_id
-       LEFT JOIN project_members pm
-         ON pm.project_id = p.id AND pm.member_id = $2 AND pm.is_active AND pm.deleted_at IS NULL
-      WHERE w.slug = $1
-      ORDER BY i.created_at DESC, i.id DESC`,
-    [slug, accountId]
-  );
-}
 
 /** Whether the workspace's list shows the work item judged to its account (M7 P3a spec 2.2). */
 function shown(item: Judged): boolean {
