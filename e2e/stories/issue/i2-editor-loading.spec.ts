@@ -91,7 +91,9 @@ for (const dirty of [false, true]) {
           const confirm = page.getByRole("dialog", { name: "Save this draft?", exact: true });
           await expect(confirm.getByRole("heading", { name: "Save this draft?", exact: true })).toBeVisible();
           await confirm.getByRole("button", { name: "Save to Drafts", exact: true }).click();
-          await expect(page.getByText("Editor is not ready to discard changes", { exact: true })).toBeVisible();
+          await expect(
+            page.getByText("The description is still loading. Please save again in a moment.", { exact: true })
+          ).toBeVisible();
           await cancelButton(confirm).click();
           await expect(title).toHaveValue("Retained before the editor loads");
           await form.getByRole("button", { name: "Discard", exact: true }).click();

@@ -1,5 +1,6 @@
 {
   "content_files": {
+    "editor_loading": "The description is still loading. Please save again in a moment.",
     "choose": "Choose or replace file",
     "drop": "Drop one file here",
     "upload": "Upload file",
@@ -123,7 +124,8 @@
     },
     "image": {
       "unavailable": "Image unavailable",
-      "unfinished": "An image is unfinished. Finish it or remove its placeholder before saving. Any unfinished draft files must also be reviewed before publishing."
+      "unfinished": "An image is unfinished. Finish it or remove its placeholder before saving. Any unfinished draft files must also be reviewed before publishing.",
+      "unfinished_on_close": "An image is unfinished. Finish it or remove its placeholder before closing."
     }
   },
   "image_upload": {
@@ -311,7 +313,6 @@
   "update": "Update",
   "updating": "Updating",
   "create_new_issue": "Create new work item",
-  "editor_is_not_ready_to_discard_changes": "Editor is not ready to discard changes",
   "create_more": "Create more",
   "add_to_project": "Add to project",
   "discard": "Discard",

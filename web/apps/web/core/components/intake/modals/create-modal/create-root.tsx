@@ -18,6 +18,7 @@ import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import { AlertModalCore, ModalTitle } from "@nerve/ui";
 import { isEmptyHtmlString } from "@nerve/utils";
 // hooks
+import { useEditorReady } from "@/hooks/editor/use-editor-ready";
 import { useIntake } from "@/hooks/store/use-intake";
 import { useWorkspace } from "@/hooks/store/use-workspace";
 // lib
@@ -91,6 +92,7 @@ export const IntakeIssueCreateRoot = observer(function IntakeIssueCreateRoot(pro
   // hooks
   const { submit } = useIntake();
   const showRefusal = useFormRefusal(["name"]);
+  const editorReady = useEditorReady();
   const { getWorkspaceBySlug } = useWorkspace();
   const workspaceId = getWorkspaceBySlug(workspaceSlug)?.id;
   const { t } = useTranslation();
@@ -118,16 +120,9 @@ export const IntakeIssueCreateRoot = observer(function IntakeIssueCreateRoot(pro
     onSubmittingChange(submitting);
   };
 
-  const sayEditorNotReady = () =>
-    setToast({ type: TOAST_TYPE.ERROR, title: t("toast.error"), message: t("editor_is_not_ready_to_discard_changes") });
-
   const requestClose = () => {
     if (formSubmitting) return;
-    const editor = descriptionEditorRef.current;
-    if (editor && !editor.isEditorReadyToDiscard()) {
-      sayEditorNotReady();
-      return;
-    }
+    if (!editorReady(descriptionEditorRef.current, "close")) return;
     if (isChanged(formData)) setDiscarding(true);
     else handleModalClose();
   };
@@ -147,10 +142,7 @@ export const IntakeIssueCreateRoot = observer(function IntakeIssueCreateRoot(pro
       refuseName(length === 0 ? t("title_is_required") : undefined);
       return;
     }
-    if (!descriptionEditorRef.current?.isEditorReadyToDiscard()) {
-      sayEditorNotReady();
-      return;
-    }
+    if (!editorReady(descriptionEditorRef.current, "save")) return;
 
     // nerve takes a day due, or no key for none (IntakeIssueCreate, C10)
     const { target_date, ...rest } = formData;

@@ -209,7 +209,10 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
     // A loaded description becomes the field's baseline, preserving all other dirty fields, unless the user edited it.
     if (!getFieldState("description_html").isDirty) resetField("description_html", { defaultValue: html });
   };
-  const editDescription = (html: string) => setValue("description_html", html, { shouldDirty: true });
+  const editDescription = (html: string) => {
+    setValue("description_html", html, { shouldDirty: true });
+    if (getFieldState("description_html").error) clearErrors("description_html");
+  };
 
   const parentId = watch("parent_id") ?? null;
   const parent = useParentIssue(workspaceSlug, projectId, parentId);

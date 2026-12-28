@@ -43,6 +43,9 @@ export type TWorkItemLabelSelectBaseProps = {
   onCreateLabel?: IssueLabelCreation;
   tabIndex?: number;
   value: string[];
+  /** As one of a form's fields: whether its value is refused, and the id of the message under it that says why. */
+  invalid?: boolean;
+  describedBy?: string;
   /** Existing detail and row pickers show every label; the form groups labels under their parent. */
   grouped?: boolean;
 };
@@ -80,6 +83,8 @@ export const WorkItemLabelSelectBase = observer(function WorkItemLabelSelectBase
     onCreateLabel,
     tabIndex,
     value,
+    invalid,
+    describedBy,
     grouped = true,
   } = props;
   const { t } = useTranslation();
@@ -203,6 +208,8 @@ export const WorkItemLabelSelectBase = observer(function WorkItemLabelSelectBase
             disabled={disabled}
             tabIndex={tabIndex}
             aria-label={issueName ? `${t("common.labels")}: ${issueName}` : t("common.labels")}
+            aria-invalid={invalid || undefined}
+            aria-describedby={describedBy}
             className={cn(
               "flex h-full items-center gap-2 text-11 focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-accent-strong",
               buttonContainerClassName

@@ -1,5 +1,6 @@
 {
   "content_files": {
+    "editor_loading": "描述还没载完，请稍后再保存。",
     "choose": "选择或更换文件",
     "drop": "将一个文件拖到这里",
     "upload": "上传文件",
@@ -123,7 +124,8 @@
     },
     "image": {
       "unavailable": "图片暂不可用",
-      "unfinished": "图片尚未完成，请完成或移除占位节点后再保存。草稿发布前还需检查未完成的准备文件。"
+      "unfinished": "图片尚未完成，请完成或移除占位节点后再保存。草稿发布前还需检查未完成的准备文件。",
+      "unfinished_on_close": "图片尚未完成，请完成或移除占位节点后再关闭。"
     }
   },
   "image_upload": {
@@ -311,7 +313,6 @@
   "update": "更新",
   "updating": "更新中",
   "create_new_issue": "创建新工作项",
-  "editor_is_not_ready_to_discard_changes": "编辑器尚未准备好放弃更改",
   "create_more": "创建更多",
   "add_to_project": "添加到项目",
   "discard": "放弃",

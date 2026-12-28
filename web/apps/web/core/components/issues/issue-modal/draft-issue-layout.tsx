@@ -12,9 +12,8 @@ import { observer } from "mobx-react";
 
 import { isEmptyHtmlString } from "@nerve/utils";
 import { EModalPosition, EModalWidth, ModalCore } from "@nerve/ui";
-import { useTranslation } from "@nerve/i18n";
-import { setToast, TOAST_TYPE } from "@nerve/propel/toast";
 // hooks
+import { useEditorReady } from "@/hooks/editor/use-editor-ready";
 
 // local imports
 import { ConfirmIssueDiscard } from "../confirm-issue-discard";
@@ -30,7 +29,7 @@ interface DraftIssueProps extends Omit<IssueFormProps, "handleRef"> {
 
 export const DraftIssueLayout = observer(function DraftIssueLayout(props: DraftIssueProps) {
   const { use, onClose, descriptionLoadState = "ready", isOpen, canSaveDraft, isBusy, editorRef, formKey } = props;
-  const { t } = useTranslation();
+  const editorReady = useEditorReady();
   // states
   const [issueDiscardModal, setIssueDiscardModal] = useState(false);
   // refs
@@ -53,10 +52,7 @@ export const DraftIssueLayout = observer(function DraftIssueLayout(props: DraftI
 
   const requestClose = () => {
     if (isBusy()) return;
-    if (descriptionLoadState === "ready" && editorRef.current && !editorRef.current.isEditorReadyToDiscard()) {
-      setToast({ type: TOAST_TYPE.ERROR, title: t("error"), message: t("editor_is_not_ready_to_discard_changes") });
-      return;
-    }
+    if (descriptionLoadState === "ready" && !editorReady(editorRef.current, "close")) return;
     // What nerve has is not asked about: only a new one would be lost, unless it is kept as a draft.
     const unsaved = use.isStored || !canSaveDraft ? undefined : form.current?.unsaved();
     if (unsaved && !isEmpty(sanitizeChanges(unsaved))) setIssueDiscardModal(true);
@@ -69,10 +65,7 @@ export const DraftIssueLayout = observer(function DraftIssueLayout(props: DraftI
   const handleCreateDraftIssue = async () => {
     const unsaved = form.current?.unsaved();
     if (!unsaved || isBusy() || descriptionLoadState !== "ready") return;
-    if (!editorRef.current?.isEditorReadyToDiscard()) {
-      setToast({ type: TOAST_TYPE.ERROR, title: t("error"), message: t("editor_is_not_ready_to_discard_changes") });
-      return;
-    }
+    if (!editorReady(editorRef.current, "save")) return;
     try {
       await props.onSubmit(unsaved, true, { closeAfterSave: true });
     } catch {

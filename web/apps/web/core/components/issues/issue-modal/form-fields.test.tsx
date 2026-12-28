@@ -2,7 +2,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
 import { expect, it, vi } from "vitest";
-import { host, type } from "@/lib/fake-dom";
+import { host, press, type } from "@/lib/fake-dom";
 import { json } from "@/lib/auth/fake-nerve";
 import { ApiError } from "@/lib/api-error";
 import { until } from "@/lib/auth/fake-time";
@@ -168,5 +168,20 @@ it.each([
     const named = (name: string) => buttons.find((one) => one.textContent?.trim() === name)!;
     expect(named(says).type).toBe("submit");
     for (const name of ["discard", says, other]) expect(named(name).disabled).toBe(true);
+  }
+);
+
+/** The ref of an editor that is still being loaded: nothing gets into it. */
+const notLoaded = () => Object.defineProperty({ current: null }, "current", { get: () => null, set: () => {} });
+it.each(["submit", "add_to_project"])(
+  "%s while the description's editor is still being loaded says so",
+  async (how) => {
+    const { use } = issueModalUse({ kind: "draft-edit", draft: draftOf("d"), offersPublish: true }, translate);
+    const [onSubmit, onPublish] = [vi.fn(async () => true), vi.fn(async () => {})];
+    await mountForm({ use, data: { name: "Waiting" }, editorRef: notLoaded(), onSubmit, onPublish });
+    if (how === "submit") await submit();
+    else await press(how);
+    expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "content_files.editor_loading" }]);
+    expect([onSubmit.mock.calls, onPublish.mock.calls]).toEqual([[], []]);
   }
 );

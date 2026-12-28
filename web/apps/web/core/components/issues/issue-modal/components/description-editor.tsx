@@ -5,10 +5,10 @@
  */
 
 import type { IssueFormValues } from "../types";
-import React, { useEffect } from "react";
+import React, { useEffect, useId, useMemo } from "react";
 import { observer } from "mobx-react";
 import type { Control } from "react-hook-form";
-import { Controller } from "react-hook-form";
+import { Controller, useFormState } from "react-hook-form";
 // nerve imports
 import type { EditorImages, EditorRefApi } from "@nerve/editor";
 import { useTranslation } from "@nerve/i18n";
@@ -36,6 +36,12 @@ export const IssueDescriptionEditor = observer(function IssueDescriptionEditor(p
   const { control, isDraft, descriptionHtmlData, editorRef, images, workspaceSlug, projectId, onLoad, onEdit } = props;
   // i18n
   const { t } = useTranslation();
+  const messageId = useId();
+  const message = useFormState({ control, name: "description_html" }).errors.description_html?.message;
+  const editorProps = useMemo(
+    () => ({ attributes: { "aria-invalid": String(!!message), "aria-describedby": message ? messageId : "" } }),
+    [message, messageId]
+  );
   // store hooks
   const { getWorkspaceBySlug } = useWorkspace();
   const workspaceId = getWorkspaceBySlug(workspaceSlug)?.id ?? "";
@@ -82,9 +88,15 @@ export const IssueDescriptionEditor = observer(function IssueDescriptionEditor(p
               ref={editorRef}
               placeholder={(isFocused, isEmpty) => t(getDescriptionPlaceholderI18n(isFocused, isEmpty))}
               containerClassName="pt-3 min-h-[120px]"
+              editorProps={editorProps}
             />
           )}
         />
+      )}
+      {message && (
+        <p id={messageId} className="px-3 pb-2 text-13 text-danger-primary">
+          {message}
+        </p>
       )}
     </div>
   );

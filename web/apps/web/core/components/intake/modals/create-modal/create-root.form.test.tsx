@@ -40,9 +40,8 @@ it.each(["not loaded yet", "with an image on its way"] as const)(
     await type(nameField(), "Waiting");
     await submit();
     expect(submissions()).toEqual([]);
-    expect(toasts).toEqual([
-      { type: "error", title: "toast.error", message: "editor_is_not_ready_to_discard_changes" },
-    ]);
+    const message = createModal.editorLoaded ? "content_files.image.unfinished" : "content_files.editor_loading";
+    expect(toasts).toEqual([{ type: "error", title: "toast.error", message }]);
     expect(dialogs()).toHaveLength(1);
   }
 );

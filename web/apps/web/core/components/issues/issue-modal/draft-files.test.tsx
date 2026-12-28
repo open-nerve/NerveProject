@@ -165,7 +165,7 @@ it.each(["attachment", "image"] as const)(
     expect(tab.calls("PATCH", /\/drafts\//)).toEqual([]);
     expect(tab.calls("POST", /\/publish$/)).toEqual([]);
     expect(toasts.map((toast) => toast.message)).toContain(
-      kind === "attachment" ? "content_files.draft.transfer_busy" : "editor_is_not_ready_to_discard_changes"
+      kind === "attachment" ? "content_files.draft.transfer_busy" : "content_files.image.unfinished"
     );
     expect(tab.files()).not.toBeNull();
     if (kind === "attachment") await click("content_files.cancel_upload", tab.files()!);

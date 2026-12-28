@@ -20,12 +20,10 @@ import type { RefObject } from "react";
 import type { UseFormReturn } from "react-hook-form";
 // editor
 import type { EditorRefApi } from "@nerve/editor";
-// i18n
-import { useTranslation } from "@nerve/i18n";
-import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import type { IssueSetChanges } from "@nerve/types";
 // hooks
 import { getChangedIssuefields } from "@nerve/utils";
+import { useEditorReady } from "@/hooks/editor/use-editor-ready";
 import { useFormRefusal } from "@/hooks/use-form-refusal";
 import { DraftConflict } from "@/lib/draft-input";
 import { PROJECT_FIELDS } from "@/lib/project-fields";
@@ -43,10 +41,8 @@ const setChanges = (before: SetValues, now: SetValues): IssueSetChanges => {
   return changes;
 };
 
-/** The fields the form shows nerve's refusal under: the cycle's and the modules' too (P7a spec 2.6, R17). */
-const FIELDS = ["name", "project_id", "start_date", "target_date", "cycle_id", "module_ids"] as const;
 /** An ended cycle only the cycle can be (P7a spec 2.6, R17). */
-const TAKEN: Readonly<Record<string, (typeof FIELDS)[number]>> = { "planning.cycle_completed": "cycle_id" };
+const TAKEN: Readonly<Record<string, IssueFormField>> = { "planning.cycle_completed": "cycle_id" };
 
 type FormSubmissionInput = {
   methods: UseFormReturn<IssueFormValues>;
@@ -74,14 +70,14 @@ export function useFormSubmission({
   onPublish,
   pending,
 }: FormSubmissionInput) {
-  const { t } = useTranslation();
+  const editorReady = useEditorReady();
   const {
     formState: { dirtyFields },
     reset,
     getValues,
     setError,
   } = methods;
-  const refuse = useFormRefusal(FIELDS, TAKEN);
+  const refuse = useFormRefusal(ISSUE_FORM_FIELDS, TAKEN);
   // The sets the form started with, the work item's own as the modal opened it: a work item's edit sends the changes
   // from them to those the form holds, never from what a read gave the form's data since (P7a spec 2.6, R3).
   const [startSets] = useState(() => pick(getValues(), Object.values(SETS)));
@@ -138,15 +134,7 @@ export function useFormSubmission({
 
   const handleFormSubmit = async (formData: Partial<IssueFormValues>, is_draft_issue = isDraft) => {
     if (descriptionLoadState !== "ready") return;
-    // Check if the editor is ready to discard
-    if (!editorRef.current?.isEditorReadyToDiscard()) {
-      setToast({
-        type: TOAST_TYPE.ERROR,
-        title: t("error"),
-        message: t("editor_is_not_ready_to_discard_changes"),
-      });
-      return;
-    }
+    if (!editorReady(editorRef.current, "save")) return;
 
     const options = {
       sets: isStored && !isDraft ? setChanges(startSets, formData) : undefined,
@@ -168,10 +156,7 @@ export function useFormSubmission({
 
   const handleMoveToProjects = async () => {
     if (!offersPublish || !onPublish || pending || descriptionLoadState !== "ready") return;
-    if (!editorRef.current?.isEditorReadyToDiscard()) {
-      setToast({ type: TOAST_TYPE.ERROR, title: t("error"), message: t("editor_is_not_ready_to_discard_changes") });
-      return;
-    }
+    if (!editorReady(editorRef.current, "save")) return;
     try {
       // nerve's refusal to publish names the cycle or a module under its field as a save's would (P7a spec 2.8, R17)
       await onPublish(sending(getValues()), { onRefused: underFields });

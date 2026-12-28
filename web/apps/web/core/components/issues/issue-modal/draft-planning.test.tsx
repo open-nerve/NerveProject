@@ -39,6 +39,7 @@ import { fieldRefused, refusedAs } from "./fake-dialog";
 import { draftFilesTab } from "./fake-draft-files";
 import type { IssuesModalProps } from "./modal";
 import type { IssueModalMode } from "./mode";
+import type { IssueFormField } from "./types";
 
 type Tab = Awaited<ReturnType<typeof draftFilesTab>>;
 const m = vi.hoisted(() => ({ projects: [] as string[], tab: undefined as unknown }));
@@ -644,6 +645,34 @@ it.each([
     expect(form()).not.toBeNull();
     expect(tab.app.issue.workspaceDraftIssues.getIssueById(draft.id, "ws")).toBeDefined();
     expect(tab.issues).toEqual([]);
+  }
+);
+
+/** What each field's control is called; a new field of the form has its refusal shown too, and is said here. */
+const CALLED: Record<Exclude<IssueFormField, "project_id">, string> = {
+  name: "title",
+  description_html: "description",
+  state_id: "state",
+  priority: "common.priority",
+  assignee_ids: "assignees",
+  label_ids: "common.labels",
+  start_date: "start_date",
+  target_date: "due_date",
+  parent_id: "common.parent",
+  cycle_id: "common.cycle",
+  module_ids: "common.modules",
+};
+// None of the lists by which its people and labels are named has been read: what is wrong is said all the same.
+it.each(Object.entries(CALLED))(
+  "says under it that nerve refuses the draft's %s to publish it, and gives it the focus",
+  async (field, called) => {
+    const draft = await stored(ofProjectA());
+    await opened(draft, true);
+    await refusedPublish(draft, () => fieldRefused(field.endsWith("_ids") ? `${field}[0]` : field));
+    const control = document.activeElement as HTMLElement;
+    expect(refusedAs(control as HTMLButtonElement)).toEqual({ invalid: "true", message: "errors.field.not_allowed" });
+    expect(control.getAttribute("aria-label") ?? control.textContent).toContain(called);
+    expect(toasts).toEqual([]);
   }
 );
 
