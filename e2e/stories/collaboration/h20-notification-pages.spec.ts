@@ -13,6 +13,9 @@ import {
   pageBehindHidden,
 } from "../../fixtures/dialogs";
 import { createIssue, updateIssue } from "../../fixtures/issues";
+import { cancelButton } from "../../fixtures/locators/controls";
+import { closePeekButton } from "../../fixtures/locators/issue-peek";
+import { displayButton } from "../../fixtures/locators/list-controls";
 import { chooseByKeyboard } from "../../fixtures/menus";
 import {
   cardItems,
@@ -159,7 +162,7 @@ test("H20 (page): bob's notifications page by the keyboard: tabs that say their 
 
   // The view menu: Space opens it; the archived pressed by Space, then the snoozed by Enter, which lets the archived
   // go; Escape closes it, back on its button; the snoozed let go by the pointer.
-  const display = page.getByRole("button", { name: "Display", exact: true });
+  const display = displayButton(page);
   const [unreadView, archivedView, snoozedView] = [
     button("Show unread"),
     button("Show archived"),
@@ -215,7 +218,7 @@ test("H20 (page): bob's notifications page by the keyboard: tabs that say their 
   await expect(snooze).toBeFocused();
   // Again, closed by Cancel: back on the snooze button.
   await chooseByKeyboard(page, snooze, "Custom");
-  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await cancelButton(dialog).click();
   await expect(dialog).toHaveCount(0);
   await expect(snooze).toBeFocused();
 
@@ -248,7 +251,7 @@ test("H20 (page): bob's notifications page by the keyboard: tabs that say their 
   try {
     expect(await closedByEscape(page)).toBe(false);
     expect(await closedByBackdropClick(page)).toBe(false);
-    expect(await enabledWithin(dialog.getByRole("button", { name: "Cancel", exact: true }))).toBe(false);
+    expect(await enabledWithin(cancelButton(dialog))).toBe(false);
     expect(await focusInDialog(page)).toBe(true);
     expect((await held.release()).status()).toBe(200);
     released = true;
@@ -328,7 +331,7 @@ test("H20 (page): bob's notifications page by the keyboard: tabs that say their 
   const first = cards.first();
   await mainOf(first).focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("button", { name: "Close the peek view", exact: true })).toBeVisible();
+  await expect(closePeekButton(page)).toBeVisible();
 
   const refused = `503 PATCH ${commentPath}`;
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[refused, refused], [], []]);

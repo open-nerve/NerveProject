@@ -9,6 +9,7 @@ import { toast } from "../../fixtures/cycle-pages";
 import { modalDialog } from "../../fixtures/dialogs";
 import { pageFileStory } from "../../fixtures/file-story";
 import { expandBelowDescription } from "../../fixtures/issue-detail-page";
+import { commentOf, descriptionOf, newCommentEditor } from "../../fixtures/locators/issue-detail";
 import { bodiesSentTo } from "../../fixtures/settings-pages";
 import { readFile } from "../../fixtures/storage";
 import { expect } from "../../fixtures/test";
@@ -34,7 +35,7 @@ pageFileStory(
     const sent = await bodiesSentTo(page, "POST", path);
 
     await page.goto(`${baseURL}/${workspace.slug}/browse/FILE-${issue.sequence_id}`);
-    const editor = page.locator(`[id^="editor-container-add_comment_${issue.id}_"] [contenteditable="true"]`);
+    const editor = newCommentEditor(page, issue.id);
     const submit = page.getByRole("button", { name: "Comment", exact: true });
     const composer = page.getByRole("region", { name: "Files for this comment", exact: true });
     await expect(editor).toBeVisible();
@@ -148,12 +149,12 @@ pageFileStory(
 
     // Each created comment shows only its own file, read and downloaded through its own list. The comments' sections
     // are below the description, whose editor mounts late and moves them (M6-M8-13).
-    const description = page.locator(`[id="editor-container-${issue.id}"] .ProseMirror`);
+    const description = descriptionOf(page, issue.id);
     for (const [comment, file] of [
       [commentA, first],
       [commentB, second],
     ] as const) {
-      const row = page.locator(`[id="comment-${comment.id}"]`);
+      const row = commentOf(page, comment.id);
       // eslint-disable-next-line no-await-in-loop -- Each comment's section is opened and read in turn.
       await expandBelowDescription(description, row.getByRole("button", { name: "Attachments", exact: true }));
       // eslint-disable-next-line no-await-in-loop
@@ -162,8 +163,7 @@ pageFileStory(
       await files.downloaded(row.getByRole("button", { name: `Download ${file.name}`, exact: true }), file);
     }
     // An existing comment's own section binds a file on completion, with no comment write, and keeps the focus.
-    const section = page
-      .locator(`[id="comment-${commentA.id}"]`)
+    const section = commentOf(page, commentA.id)
       .getByRole("button", { name: "Attachments", exact: true })
       .locator("xpath=..");
     const later = text("added-later.txt", "bytes added to an existing comment");

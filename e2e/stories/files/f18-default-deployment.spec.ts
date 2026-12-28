@@ -19,6 +19,15 @@ import { deploymentTest as test, loggedConfiguration } from "../../fixtures/depl
 import { modalDialog } from "../../fixtures/dialogs";
 import { expandBelowDescription } from "../../fixtures/issue-detail-page";
 import { createIssue } from "../../fixtures/issues";
+import { editorImages } from "../../fixtures/locators/editor";
+import {
+  commentOf,
+  descriptionEditor,
+  descriptionOf,
+  issueTitle,
+  newCommentEditor,
+} from "../../fixtures/locators/issue-detail";
+import { workspaceMenuButton } from "../../fixtures/locators/workspace-menu";
 import { expectDecoded, redPixel } from "../../fixtures/profile-images-page";
 import { answerTo, bodiesSentTo } from "../../fixtures/settings-pages";
 import { filePixel, readFile } from "../../fixtures/storage";
@@ -98,7 +107,7 @@ test("F18 (page): a default production deployment keeps every kind of file throu
   );
   expect(iconSaved.status()).toBe(200);
   await expect(modalDialog(page)).toHaveCount(0);
-  const switcherIcon = () => page.getByRole("button", { name: "Open workspace switcher" }).locator("img");
+  const switcherIcon = () => workspaceMenuButton(page).locator("img");
   await expectDecoded(switcherIcon());
 
   // Project cover: a preset first, then an upload.
@@ -129,12 +138,12 @@ test("F18 (page): a default production deployment keeps every kind of file throu
   const issuePage = `${baseURL}/${workspace.slug}/browse/DEPL-${issue.sequence_id}`;
   const report = textFile("report.txt", "bytes of a file attached on a default deployment");
   await visit(issuePage);
-  await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toHaveValue(issue.name);
+  await expect(issueTitle(page)).toHaveValue(issue.name);
   const attachments = (count: number) => page.getByRole("button", { name: `Attachments ${count}`, exact: true });
   const widget = page.getByRole("button", { name: /^Attachments \d+$/ }).locator("xpath=../following-sibling::*[1]");
   // The attachments and the comments' files are below the description, whose editor mounts late and moves them
   // (M6-M8-13): each is expanded once it shows, and confirmed expanded.
-  const description = page.locator(`[id="editor-container-${issue.id}"] .ProseMirror`);
+  const description = descriptionOf(page, issue.id);
   await expandBelowDescription(description, attachments(0));
   await chooseAttachment(page, widget, report);
   await expect(toast(page, "File uploaded.")).toBeVisible();
@@ -145,19 +154,19 @@ test("F18 (page): a default production deployment keeps every kind of file throu
 
   // A pasted image in the description.
   const picture = pngFile("pasted.png", redPixel);
-  const editor = page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`);
+  const editor = descriptionEditor(page, issue.id);
   await editor.click();
   await page.keyboard.press("ControlOrMeta+End");
   const saves = (await bodiesSentTo(page, "PATCH", `/api/v0/issues/${issue.id}`)) as { description_html?: string }[];
   expect(await pasteInto(editor, {}, [picture])).toBe(true);
-  await expectDecoded(editor.locator("img.image-component"));
+  await expectDecoded(editorImages(editor));
   await expect
     .poll(() => saves.map((body) => imageIDs(body.description_html ?? "").length), { timeout: 20_000 })
     .toContain(1);
 
   // A comment with a file.
   const note = textFile("comment-note.txt", "bytes of a comment's file on a default deployment");
-  const commentEditor = page.locator(`[id^="editor-container-add_comment_${issue.id}_"] [contenteditable="true"]`);
+  const commentEditor = newCommentEditor(page, issue.id);
   const composer = page.getByRole("region", { name: "Files for this comment", exact: true });
   await commentEditor.click();
   await page.keyboard.insertText("A comment with a file");
@@ -169,7 +178,7 @@ test("F18 (page): a default production deployment keeps every kind of file throu
   await page.getByRole("button", { name: "Comment", exact: true }).click();
   expect((await commented).status()).toBe(201);
   const comment = (await (await commented).json()) as { id: string };
-  const commentFiles = page.locator(`[id="comment-${comment.id}"]`);
+  const commentFiles = commentOf(page, comment.id);
   await expandBelowDescription(description, commentFiles.getByRole("button", { name: "Attachments", exact: true }));
   await download(commentFiles, note);
 
@@ -221,7 +230,7 @@ test("F18 (page): a default production deployment keeps every kind of file throu
   await visit(`${baseURL}/${workspace.slug}/settings/projects/${project.id}`);
   await expectDecoded(page.locator(`img[src*="/static/local/"]`).first());
   await visit(issuePage);
-  await expectDecoded(editor.locator("img.image-component"));
+  await expectDecoded(editorImages(editor));
   await expandBelowDescription(description, attachments(1));
   await download(widget, report);
   await expandBelowDescription(description, commentFiles.getByRole("button", { name: "Attachments", exact: true }));

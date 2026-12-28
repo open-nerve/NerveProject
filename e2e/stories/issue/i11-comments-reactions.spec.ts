@@ -12,6 +12,9 @@ import {
 import { toast } from "../../fixtures/cycle-pages";
 import { closedByEscape } from "../../fixtures/dialogs";
 import { createIssue, issueArchived } from "../../fixtures/issues";
+import { cancelButton, deleteButton, deleteItem, saveButton } from "../../fixtures/locators/controls";
+import { editable } from "../../fixtures/locators/editor";
+import { commentOf, newCommentEditor } from "../../fixtures/locators/issue-detail";
 import { expect, test } from "../../fixtures/test";
 import { descriptionEditorMounted, openIssueDetail } from "../../fixtures/issue-detail-page";
 import { expectListPageQuiet, issueListProject } from "../../fixtures/issue-list-page";
@@ -125,7 +128,7 @@ test("I11 (page): real comment input ignores IME and empty submission, retains a
   const seed = await issueListProject(api, info);
   const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "Comment input" });
   const watch = await openIssueDetail(page, seed, issue);
-  const editor = page.locator(`[id^="editor-container-add_comment_${issue.id}_"] [contenteditable="true"]`);
+  const editor = newCommentEditor(page, issue.id);
   const submit = page.getByRole("button", { name: "Comment", exact: true });
   await expect(editor).toBeVisible();
   await expect(editor).toHaveClass(/prose-brand/);
@@ -179,7 +182,7 @@ test("I11 (page): real comment input ignores IME and empty submission, retains a
   const created = await held.release();
   expect(created.status()).toBe(201);
   const comment = await created.json();
-  const row = page.locator(`[id="comment-${comment.id}"]`);
+  const row = commentOf(page, comment.id);
   await expect(row.getByText("Confirmed comment", { exact: true })).toBeVisible();
   await expect(editor).toBeEmpty();
   const options = row.getByRole("button", {
@@ -190,7 +193,7 @@ test("I11 (page): real comment input ignores IME and empty submission, retains a
   await options.focus();
   await page.keyboard.press("Enter");
   await page.getByRole("menuitem", { name: "Edit", exact: true }).press("Enter");
-  const editing = row.locator('[contenteditable="true"]');
+  const editing = editable(row);
   await expect(editing).toBeFocused();
   await editing.press("ControlOrMeta+A");
   await page.keyboard.insertText("Edited comment");
@@ -201,11 +204,11 @@ test("I11 (page): real comment input ignores IME and empty submission, retains a
   const editPath = `/api/v0/issue-comments/${comment.id}`;
   expect(watch.apiRequests.filter((request) => request === `PATCH ${editPath}`)).toEqual([]);
   const editHeld = await sentHeld(page, "PATCH", editPath, () => editing.press("Enter"));
-  await expect(row.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await expect(saveButton(row)).toBeDisabled();
   expect(editHeld.body).toEqual({ comment_html: expect.stringMatching(/^<p\b[^>]*>Edited comment<\/p>$/) });
   expect((await editHeld.release()).status()).toBe(200);
   await expect(row.getByText("Edited comment", { exact: true })).toBeVisible();
-  await expect(row.locator('[contenteditable="true"]')).toHaveCount(0);
+  await expect(editable(row)).toHaveCount(0);
   expect(watch.apiRequests.filter((request) => request === `PATCH ${editPath}`)).toHaveLength(1);
   await expectListPageQuiet(page, watch, {
     failures: [`422 POST ${path}`],
@@ -229,18 +232,18 @@ test("I11 (page): a named comment menu lets a project administrator delete anoth
   const issue = await createIssue(api, author.token, seed.project.id, { name: "Admin moderates comments" });
   const comment = await createIssueComment(api, author.token, issue.id, "<p>Author content</p>");
   const watch = await openIssueDetail(page, seed, issue);
-  const row = page.locator(`[id="comment-${comment.id}"]`);
+  const row = commentOf(page, comment.id);
   const options = row.getByRole("button", { name: `Options for ${shownNameOf(email)}’s comment`, exact: true });
   await options.focus();
   await page.keyboard.press("Space");
   await expect(page.getByRole("menuitem", { name: "Edit", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("menuitem", { name: "Delete", exact: true })).toBeVisible();
+  await expect(deleteItem(page)).toBeVisible();
   await c12Evidence(page, "B16", "administrator-other-author-menu");
   await page.keyboard.press("Escape");
   await expect(options).toBeFocused();
   await options.press("Enter");
   const path = `/api/v0/issue-comments/${comment.id}`;
-  await page.getByRole("menuitem", { name: "Delete", exact: true }).press("Enter");
+  await deleteItem(page).press("Enter");
   const dialog = page.getByRole("dialog", { name: "Delete comment", exact: true });
   await expect(dialog).toHaveCount(1);
   await page.keyboard.press("Escape");
@@ -248,12 +251,10 @@ test("I11 (page): a named comment menu lets a project administrator delete anoth
   await expect(options).toBeFocused();
   expect(watch.apiRequests.filter((request) => request === `DELETE ${path}`)).toEqual([]);
   await options.press("Enter");
-  await page.getByRole("menuitem", { name: "Delete", exact: true }).press("Enter");
-  const held = await sentHeld(page, "DELETE", path, () =>
-    dialog.getByRole("button", { name: "Delete", exact: true }).dblclick()
-  );
+  await deleteItem(page).press("Enter");
+  const held = await sentHeld(page, "DELETE", path, () => deleteButton(dialog).dblclick());
   await expect(row.getByText("Author content", { exact: true })).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Cancel", exact: true })).toBeDisabled();
+  await expect(cancelButton(dialog)).toBeDisabled();
   expect(await closedByEscape(page)).toBe(false);
   await c12Evidence(page, "B16", "comment-delete-pending");
   expect((await held.release()).status()).toBe(204);
@@ -286,7 +287,7 @@ test("I11 (page): both reactions remove only the current actor after confirmatio
     ])
   );
   const watch = await openIssueDetail(page, seed, issue);
-  const row = page.locator(`[id="comment-${comment.id}"]`);
+  const row = commentOf(page, comment.id);
   const commentReaction = row.getByRole("button", { name: "👍\uFE0F 2", exact: true });
   const issueGroup = page.getByRole("button", { name: "Add reaction", exact: true }).locator("..");
   const issueReaction = issueGroup.getByRole("button", { name: "👍\uFE0F 2", exact: true });

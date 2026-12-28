@@ -13,6 +13,8 @@ import { dayFromToday, dismissToasts, recordApi, toast } from "../../fixtures/cy
 import { cycleCalls } from "../../fixtures/cycles";
 import { addCondition, displayPanel } from "../../fixtures/issue-filters-page";
 import { expectListPageQuiet } from "../../fixtures/issue-list-page";
+import { issueBlock } from "../../fixtures/locators/issue-list";
+import { groupByToggle, removeFilterButtons } from "../../fixtures/locators/list-controls";
 import { turnModules } from "../../fixtures/module-pages";
 import { createModule, moduleCalls } from "../../fixtures/modules";
 import {
@@ -116,7 +118,7 @@ test("G15 (page): Web's list grouped by module shows W1 in Alpha and in Gamma, a
   await expect.poll(() => rowsWithin(group("Gamma, Archived"))).toEqual(["W1", "W2"]);
 
   // Grouped by cycle: nerve's order of Web's cycles, Old archived after them, None last; Web's archive read once.
-  const groupBy = (await displayPanel(page)).getByRole("button", { name: "Group by", exact: true });
+  const groupBy = groupByToggle(await displayPanel(page));
   if ((await groupBy.getAttribute("aria-expanded")) !== "true") await groupBy.click();
   const byCycle = await answerTo(page, "PATCH", preferences, () =>
     groupBy.locator("../..").getByRole("button", { name: "Cycle", exact: true }).click()
@@ -140,9 +142,7 @@ test("G15 (page): Web's list grouped by module shows W1 in Alpha and in Gamma, a
   await page.keyboard.press("Escape");
   await expect.poll(() => queries.some((query) => query.get("cycle_id") === "none")).toBe(true);
   await expect.poll(() => shownItems(page)).toEqual(["W3"]);
-  const all = await answerTo(page, "PATCH", preferences, () =>
-    chip.getByRole("button", { name: "Remove filter", exact: true }).click()
-  );
+  const all = await answerTo(page, "PATCH", preferences, () => removeFilterButtons(chip).click());
   expect(all.status()).toBe(200);
   await expect.poll(() => shownItems(page)).toEqual(["W1", "W2", "W3", "W4"]);
 
@@ -151,7 +151,7 @@ test("G15 (page): Web's list grouped by module shows W1 in Alpha and in Gamma, a
   const board = await answerTo(page, "PATCH", preferences, () => workItemLayoutButton(page, "Board").click());
   expect(board.status()).toBe(200);
   const column = (key: string) => page.locator(`[id^="${key}__"]`);
-  const card = (id: string) => page.locator(`[id^="issue_${id}_"]`);
+  const card = (id: string) => issueBlock(page, id);
   const count = (name: string) => page.getByRole("button", { name, exact: true }).locator("..");
   await expect(column(sprint.id).filter({ has: card(w1.id) })).toHaveCount(1);
   await expect(column("none").filter({ has: card(w3.id) })).toHaveCount(1);

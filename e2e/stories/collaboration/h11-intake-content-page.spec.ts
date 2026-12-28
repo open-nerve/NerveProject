@@ -27,6 +27,10 @@ import {
   type ApiWrite,
 } from "../../fixtures/intake-pages";
 import { createIssue, type Issue } from "../../fixtures/issues";
+import { deleteButton, deleteItem } from "../../fixtures/locators/controls";
+import { issueTitle } from "../../fixtures/locators/issue-detail";
+import { issueRow } from "../../fixtures/locators/issue-list";
+import { mainSidebar } from "../../fixtures/locators/workspace-menu";
 import { expect, test } from "../../fixtures/test";
 import { readsSettled } from "../../fixtures/workspace-view-pages";
 
@@ -47,7 +51,7 @@ import { readsSettled } from "../../fixtures/workspace-view-pages";
 async function expectReadOnly(page: Page, issue: Issue, name = issue.name): Promise<void> {
   const detail = intakeDetail(page);
   await expect(detail.getByText(name, { exact: true })).toBeVisible();
-  await expect(detail.getByRole("textbox", { name: "Work item title", exact: true })).toHaveCount(0);
+  await expect(issueTitle(detail)).toHaveCount(0);
   await expect(intakeDescription(page, issue)).toHaveAttribute("contenteditable", "false");
   await expect(detail.getByRole("button", { name: /^Priority: / })).toBeDisabled();
   await expect(detail.getByRole("button", { name: "Add assignees", exact: true })).toBeDisabled();
@@ -85,7 +89,7 @@ test("H11 (page): alice, Web's admin, changes the name, the description and the 
   const writes = await writesSeen(page, browserName);
   const reads = recordApi(page);
   await page.goto(`/${slug}/projects/${web.id}/issues`);
-  await expect(page.locator(`[data-issue-id="${fix.id}"]`)).toBeVisible();
+  await expect(issueRow(page, fix.id)).toBeVisible();
   await intakeEntry(page, slug, web.id, 1).click();
   await expectArrival(page, selecting(crash));
   const description = intakeDescription(page, crash);
@@ -94,7 +98,7 @@ test("H11 (page): alice, Web's admin, changes the name, the description and the 
   // Its name, its description and its priority: each a change of the intake's, carrying itself alone.
   const detail = intakeDetail(page);
   const edit = intakeEditPath(crash);
-  const title = detail.getByRole("textbox", { name: "Work item title", exact: true });
+  const title = issueTitle(detail);
   expect(await wrote(page, writes, "PATCH", edit, () => title.fill("Crash in Firefox"))).toEqual([
     { name: "Crash in Firefox" },
     200,
@@ -155,11 +159,8 @@ test("H11 (page): alice, Web's admin, changes the name, the description and the 
 
   // Back on Web's work items by the sidebar, the detail's reads answered: the list held lists Fix the login alone.
   await readsSettled(reads);
-  await page
-    .getByRole("complementary", { name: "Main sidebar", exact: true })
-    .getByRole("link", { name: "Work items", exact: true })
-    .click();
-  await expect(page.locator(`[data-issue-id="${fix.id}"]`)).toBeVisible();
+  await mainSidebar(page).getByRole("link", { name: "Work items", exact: true }).click();
+  await expect(issueRow(page, fix.id)).toBeVisible();
   await expect
     .poll(() => page.locator("[data-issue-id]").evaluateAll((rows) => rows.map((row) => row.dataset.issueId)))
     .toEqual([fix.id]);
@@ -204,7 +205,7 @@ test("H11 (page): bob, a member of Web, changes the name and the priority of the
   // His own: its name and its priority his to change, through the intake; its deletion alone in its menu.
   const detail = intakeDetail(page);
   const edit = intakeEditPath(dark);
-  const title = detail.getByRole("textbox", { name: "Work item title", exact: true });
+  const title = issueTitle(detail);
   expect(await wrote(page, writes, "PATCH", edit, () => title.fill("Dark mode, please"))).toEqual([
     { name: "Dark mode, please" },
     200,
@@ -243,10 +244,10 @@ test("H11 (page): bob, a member of Web, changes the name and the priority of the
   await expectHeaderOf(page, dark);
   await readsSettled(recorded);
   await detail.getByRole("button", { name: "Options", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
+  await deleteItem(page).click();
   const deleting = page.getByRole("dialog", { name: "Delete work item", exact: true });
   await expect(deleting).toContainText("The work item itself is deleted, not only its place in the intake.");
-  const confirm = deleting.getByRole("button", { name: "Delete", exact: true });
+  const confirm = deleteButton(deleting);
   expect(await wrote(page, writes, "DELETE", edit, () => confirm.click())).toEqual([null, 204]);
   await expect(page.getByRole("region", { name: "Intake work items", exact: true })).toBeFocused();
   await expectArrival(page, selecting(idea));
@@ -304,7 +305,7 @@ test("H11 (page): gus, a guest of Web, changes the name and the description of t
   // Its name, then its description: each change of the intake's carries itself alone.
   const detail = intakeDetail(page);
   const edit = intakeEditPath(idea);
-  const title = detail.getByRole("textbox", { name: "Work item title", exact: true });
+  const title = issueTitle(detail);
   expect(await wrote(page, writes, "PATCH", edit, () => title.fill("Gus's blue idea"))).toEqual([
     { name: "Gus's blue idea" },
     200,

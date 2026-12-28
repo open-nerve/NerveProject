@@ -22,6 +22,8 @@ import {
   modalDialog,
   pageBehindHidden,
 } from "../../fixtures/dialogs";
+import { cancelButton } from "../../fixtures/locators/controls";
+import { workspaceMenuButton } from "../../fixtures/locators/workspace-menu";
 import { chooseByKeyboard } from "../../fixtures/menus";
 import { answerTo, holdAnswer, registerOnboarded } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
@@ -280,7 +282,7 @@ test("W7 (page): the admin makes a member a guest, in the workspace and in each 
   await expect(theMember.page.getByRole("menuitem", { name: "Leave", exact: true })).toBeVisible();
   await theMember.page.keyboard.press("Escape");
   await expect(theMember.page.getByRole("menu")).toHaveCount(0);
-  await theMember.page.getByRole("button", { name: "Open workspace switcher" }).click();
+  await workspaceMenuButton(theMember.page).click();
   await expect(theMember.page.getByRole("menuitem", { name: "Leave workspace" })).toBeVisible();
   expect([memberWatch.apiFailures, memberWatch.oldApiRequests, memberWatch.pageErrors]).toEqual([[], [], []]);
   await expectQuietConsole(theMember.page, memberWatch);
@@ -308,7 +310,7 @@ test("W7 (page): the admin makes a member a guest, in the workspace and in each 
   // gives the focus back to the menu; opened again, Escape closes it.
   await chooseByKeyboard(page, bobsMenu, "Remove");
   await expect(modalDialog(page)).toHaveAccessibleName(`Remove ${shownNameOf(bob.email)}?`);
-  const cancel = modalDialog(page).getByRole("button", { name: "Cancel" });
+  const cancel = cancelButton(modalDialog(page));
   await expect(cancel).toBeVisible();
   await cancel.press("Enter");
   await expect(bobsMenu).toBeFocused();
@@ -347,7 +349,7 @@ test("W7 (page): the admin makes a member a guest, in the workspace and in each 
   // The page mounts the dialog only while it is open: the page behind it is hidden all the same.
   const release = await holdAnswer(page, removal.method, removal.path);
   const removed = endMembership(page, carol.email, "Remove", removal);
-  await expect(page.getByRole("dialog").getByRole("button", { name: "Cancel" })).toBeDisabled();
+  await expect(cancelButton(page.getByRole("dialog"))).toBeDisabled();
   expect(await pageBehindHidden(page)).toBe(true);
   expect(await closedByEscape(page)).toBe(false);
   await release();
@@ -378,7 +380,7 @@ test("W7 (page): the admin makes a member a guest, in the workspace and in each 
   await expect(reason).toBeVisible();
   expect(await announced(reason)).toBe(true);
   expect(await closedWithin(page)).toBe(false);
-  await modalDialog(page).getByRole("button", { name: "Cancel" }).click();
+  await cancelButton(modalDialog(page)).click();
   await expect(modalDialog(page)).toHaveCount(0);
   await expectArrival(page, members);
   await expectMembership(db, slug, adminEmail, { role: 20, is_active: true });

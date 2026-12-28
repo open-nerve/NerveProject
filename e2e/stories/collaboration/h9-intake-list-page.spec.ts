@@ -23,6 +23,8 @@ import {
   shownRows,
   submitInOrder,
 } from "../../fixtures/intake-pages";
+import { addIssueButton } from "../../fixtures/locators/issue-list";
+import { mainSidebar } from "../../fixtures/locators/workspace-menu";
 import {
   APP,
   FAVORITES,
@@ -129,10 +131,10 @@ test("H9 (page): Web's empty intake, opened anew by alice, its admin, reads the 
   await seenBy(browser, baseURL ?? "", api, bob.email, intakePath(slug, web.id), async (other, seen) => {
     await expect(other.getByText(EMPTY.open, { exact: true })).toBeVisible();
     await expect(intakeEntry(other, slug, web.id)).toBeVisible();
-    await expect(other.getByRole("button", { name: "Add work item", exact: true })).toBeVisible();
+    await expect(addIssueButton(other)).toBeVisible();
     await moveWithinApp(other, intakePath(slug, ops.id), other.getByText(DISABLED, { exact: true }));
     await expect(other.getByRole("button", { name: "Manage features", exact: true })).toBeDisabled();
-    const sidebar = other.getByRole("complementary", { name: "Main sidebar", exact: true });
+    const sidebar = mainSidebar(other);
     await expect(
       sidebar
         .getByRole("link", { name: "Work items", exact: true })
@@ -145,7 +147,7 @@ test("H9 (page): Web's empty intake, opened anew by alice, its admin, reads the 
   await seenBy(browser, baseURL ?? "", api, gus.email, intakePath(slug, web.id), async (other) => {
     await expect(other.getByText(EMPTY.open, { exact: true })).toBeVisible();
     await expect(intakeEntry(other, slug, web.id)).toBeVisible();
-    await expect(other.getByRole("button", { name: "Add work item", exact: true })).toBeVisible();
+    await expect(addIssueButton(other)).toBeVisible();
   });
 
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);

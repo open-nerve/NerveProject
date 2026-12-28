@@ -8,6 +8,7 @@ import { expectQuietConsole, requestsElsewhere, watchPage, type PageWatch } from
 import type { Database } from "../../fixtures/db";
 import { recordApi } from "../../fixtures/cycle-pages";
 import { modalDialog, sentWithin } from "../../fixtures/dialogs";
+import { workspaceMenuButton } from "../../fixtures/locators/workspace-menu";
 import { moveWithinApp, registerOnboarded } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 import { invitationFormRow } from "../../fixtures/workspace-pages";
@@ -183,7 +184,7 @@ test("K18 (page): A signs out at Beta and B, no member of it, signs in on that p
   // A, at Beta, signs out by the workspace switcher's menu: the sign-in page, Beta its next_path (M2 design 3.18). The
   // page's reads are answered first, here and for B below: nerve refuses one whose session has ended meanwhile.
   await page.goto(`/${beta}`);
-  await page.getByRole("button", { name: "Open workspace switcher", exact: true }).click();
+  await workspaceMenuButton(page).click();
   await readsSettled(requests);
   await page.getByRole("menuitem", { name: "Sign out", exact: true }).click();
   await expect.soft(page, "A signed out at Beta: next_path Beta").toHaveURL(addressIs(signInPath(`/${beta}`)));

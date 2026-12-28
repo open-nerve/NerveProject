@@ -29,6 +29,7 @@ import {
   modalDialog,
   shownWithin,
 } from "../../fixtures/dialogs";
+import { cancelButton } from "../../fixtures/locators/controls";
 import { APP, FAVORITES, PROJECT, PROJECT_CYCLES, PROJECT_MEMBER, WORKSPACE, valued } from "../../fixtures/mounts";
 import { answerTo, moveWithinApp, sentHeld, sentTo } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
@@ -130,7 +131,7 @@ test("G8 (page): Web's archive of cycles, empty, says so at once and asks nerve'
   const q1Archive = `/api/v0/cycles/${q1.id}/archive`;
   const archiving = await sentHeld(page, "POST", q1Archive, () => confirm.click());
   expect(await closedByEscape(page)).toBe(false);
-  expect(await enabledWithin(dialog.getByRole("button", { name: "Cancel", exact: true }))).toBe(false);
+  expect(await enabledWithin(cancelButton(dialog))).toBe(false);
   expect((await archiving.release()).status()).toBe(200);
   expect(await closedWithin(page)).toBe(true);
   await expect(toast(page, "Your archives can be found in project archives.")).toBeVisible();
@@ -152,7 +153,7 @@ test("G8 (page): Web's archive of cycles, empty, says so at once and asks nerve'
   expect(await closedWithin(page)).toBe(false);
   expect(await shownWithin(toast(page, "Your archives can be found in project archives."))).toBe(false);
   await expectCycles(db, web.id, rows);
-  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await cancelButton(dialog).click();
   expect(await closedWithin(page)).toBe(true);
   await turnCycles(api, token, web, true);
   await chooseFromMenu(page, "Q2", "Archive");

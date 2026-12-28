@@ -25,6 +25,8 @@ import {
   type Issue,
 } from "../../fixtures/issues";
 import { createIssueLink, issueLinkDeleted, updateIssueLink } from "../../fixtures/links";
+import { retryButton } from "../../fixtures/locators/controls";
+import { closePeekButton } from "../../fixtures/locators/issue-peek";
 import { turnModules } from "../../fixtures/module-pages";
 import { createModule } from "../../fixtures/modules";
 import { APP, WORKSPACE, valued } from "../../fixtures/mounts";
@@ -280,7 +282,7 @@ test("H2–H4 (page): bob's notifications page lists a card for each of Alice's 
   await expect(shownStatus(page, "Pending")).toBeVisible();
   await expect(preview.getByRole("button", { name: "Copy work item link", exact: true })).toBeVisible();
   await expect(preview.getByRole("link", { name: "Open work item", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Close the peek view", exact: true })).toHaveCount(0);
+  await expect(closePeekButton(page)).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^(Accept|Decline)$/ })).toHaveCount(0);
   await expect
     .poll(() => notificationStates(db, [crashNote?.id ?? ""]))
@@ -302,7 +304,7 @@ test("H2–H4 (page): bob's notifications page lists a card for each of Alice's 
   await cardSaying(page, "Alice set the priority to High").getByRole("button").first().click();
   expect((await refused).status()).toBe(404);
   const failure = page.getByRole("alert").filter({ hasText: "The work item does not exist, or you cannot see it." });
-  await expect(failure.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
+  await expect(retryButton(failure)).toBeVisible();
   await release();
   await expect(toast(page, "The notification does not exist, or you cannot see it.")).toHaveCount(1);
   await expect(cardSaying(page, "Alice set the priority to High")).toHaveCount(0);

@@ -22,6 +22,7 @@ import {
   modalDialog,
   pageBehindHidden,
 } from "../../fixtures/dialogs";
+import { cancelButton, deleteButton } from "../../fixtures/locators/controls";
 import { chooseByKeyboard } from "../../fixtures/menus";
 import { dragOnto, labelRow, tabCycle } from "../../fixtures/project-pages";
 import { registerOnboarded, sentHeld, sentTo } from "../../fixtures/settings-pages";
@@ -133,7 +134,7 @@ test("P7 (page): the admin creates Bug, its form gone through by Tab and held un
   const creation = await sentHeld(page, "POST", listed, () => add.click());
   expect(creation.body).toEqual({ name: "Bug", color: expect.stringMatching(/^#/) });
   expect(await enabledWithin(labelForm(page).getByRole("button", { name: "Adding" }))).toBe(false);
-  expect(await enabledWithin(labelForm(page).getByRole("button", { name: "Cancel" }))).toBe(false);
+  expect(await enabledWithin(cancelButton(labelForm(page)))).toBe(false);
   expect((await creation.release()).status()).toBe(201);
   await expect(page.locator("h6")).toHaveText(["UI", "Docs", "Bug"]);
   await expect(labelForm(page)).toHaveCount(0);
@@ -155,7 +156,7 @@ test("P7 (page): the admin creates Bug, its form gone through by Tab and held un
   await expect(page.locator("#labelName")).toHaveValue("bug");
   await expect(page.locator("#labelName")).toBeFocused();
   await expect(page.locator("#labelName")).toHaveAccessibleDescription(message);
-  await labelForm(page).getByRole("button", { name: "Cancel" }).click();
+  await cancelButton(labelForm(page)).click();
   const named = await labelsOf(api, admin.access_token, web.id);
   const [bug, feature] = [named("Bug"), named("Feature")];
 
@@ -211,7 +212,7 @@ test("P7 (page): the admin creates Bug, its form gone through by Tab and held un
   await docsRow.locator("h6").click();
   await page.mouse.move(0, 0);
   await expect(docsControls).toHaveCSS("opacity", "0");
-  await labelRow(page, "Feature").getByRole("button", { name: "Delete" }).focus();
+  await labelRow(page, "Feature").getByRole("button", { name: "Delete Feature", exact: true }).focus();
   await page.keyboard.press("Tab");
   await expect(docsOptions).toBeFocused();
   await expect(docsOptions).not.toHaveCSS("outline-style", "none");
@@ -234,7 +235,7 @@ test("P7 (page): the admin creates Bug, its form gone through by Tab and held un
   await page.keyboard.press("Shift+Tab");
   await chooseByKeyboard(page, docsOptions, "Edit label");
   await expect(labelForm(page).locator("#labelName")).toHaveValue("Docs");
-  await labelForm(page).getByRole("button", { name: "Cancel" }).click();
+  await cancelButton(labelForm(page)).click();
 
   // Its member sees the labels, Defect's group among them, and no control that changes them, no grip, no label to drag;
   // a workspace admin who is its member has them all: a grip, a menu and a drag each, a delete button each but the
@@ -269,18 +270,16 @@ test("P7 (page): the admin creates Bug, its form gone through by Tab and held un
   await docsDelete.click();
   // the dialog is named by its title (ModalTitle)
   await expect(modalDialog(page)).toHaveAccessibleName("Delete label");
-  const refused = await sentTo(page, "DELETE", `/api/v0/labels/${docs.id}`, () =>
-    dialog.getByRole("button", { name: "Delete" }).click()
-  );
+  const refused = await sentTo(page, "DELETE", `/api/v0/labels/${docs.id}`, () => deleteButton(dialog).click());
   expect(refused.answer.status()).toBe(404);
   const refusal = page.getByText("The label does not exist, or you cannot see its project.");
   await expect(refusal).toBeVisible();
   expect(await announced(refusal)).toBe(true);
   expect(await closedWithin(page)).toBe(false);
-  await dialog.getByRole("button", { name: "Cancel" }).focus();
+  await cancelButton(dialog).focus();
   expect(await tabCycle(page, modalDialog(page), 4)).toEqual(["Delete", "Cancel"]);
   expect(await pageBehindHidden(page)).toBe(true);
-  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await cancelButton(dialog).click();
   expect(await closedWithin(page)).toBe(true);
   expect(await pageBehindHidden(page)).toBe(false);
   await expect(docsDelete).toBeFocused();
@@ -301,11 +300,9 @@ test("P7 (page): the admin creates Bug, its form gone through by Tab and held un
   await labelRow(page, "Defect").getByRole("button", { name: "Options" }).click();
   await page.getByRole("menuitem", { name: "Delete label" }).click();
   await expect(dialog).toContainText("delete Defect? 1 label under it will also be deleted.");
-  const deletion = await sentHeld(page, "DELETE", `/api/v0/labels/${bug.id}`, () =>
-    dialog.getByRole("button", { name: "Delete" }).click()
-  );
+  const deletion = await sentHeld(page, "DELETE", `/api/v0/labels/${bug.id}`, () => deleteButton(dialog).click());
   expect(await closedByEscape(page)).toBe(false);
-  expect(await enabledWithin(dialog.getByRole("button", { name: "Cancel" }))).toBe(false);
+  expect(await enabledWithin(cancelButton(dialog))).toBe(false);
   expect((await deletion.release()).status()).toBe(204);
   expect(await closedWithin(page)).toBe(true);
   await expect(page.locator("h6")).toHaveText(["UI"]);

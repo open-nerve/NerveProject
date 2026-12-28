@@ -12,6 +12,10 @@ import {
 } from "../../fixtures/content-files-page";
 import { modalDialog } from "../../fixtures/dialogs";
 import { pageFileStory } from "../../fixtures/file-story";
+import { cancelButton, saveButton } from "../../fixtures/locators/controls";
+import { editorImages } from "../../fixtures/locators/editor";
+import { titleField } from "../../fixtures/locators/issue-dialog";
+import { issueRow } from "../../fixtures/locators/issue-list";
 import { test } from "../../fixtures/profile-image-wire";
 import { deferred } from "../../fixtures/deferred";
 import { createDraft, draftRead, draftUpdated, updateIssue } from "../../fixtures/issues";
@@ -22,14 +26,14 @@ import { expect } from "../../fixtures/test";
 /** The real drafts page row menu opens the draft's own modal. */
 async function openDraft(page: Page, baseURL: string, slug: string, draftID: string, images: number, action = "Edit") {
   await page.goto(`${baseURL}/${slug}/drafts`);
-  const row = page.locator(`[data-issue-id="${draftID}"]`);
+  const row = issueRow(page, draftID);
   await row.locator('button[aria-haspopup="menu"]:visible').last().press("Enter");
   await page.getByRole("menuitem", { name: action, exact: true }).press("Enter");
   const modal = modalDialog(page);
-  await expect(modal.getByRole("textbox", { name: "Title", exact: true })).toBeVisible();
+  await expect(titleField(modal)).toBeVisible();
   // The form refuses to leave while its description, images included, is still loading.
   await expect(modal.locator(".ProseMirror")).toBeVisible();
-  const shown = modal.locator("img.image-component");
+  const shown = editorImages(modal);
   await expect(shown).toHaveCount(images);
   for (const index of Array.from({ length: images }, (_, i) => i))
     // eslint-disable-next-line no-await-in-loop -- Each image decodes before the form can be submitted.
@@ -73,7 +77,7 @@ pageFileStory(
     await files.persisted(noteID, note);
     await dropFiles(editorOf(modal), [picture]);
     const pictureID = await files.transfer(1, "DRAFT_ISSUE_DESCRIPTION", scope, picture);
-    await expectDecoded(modal.locator("img.image-component"));
+    await expectDecoded(editorImages(modal));
     await files.persisted(pictureID, picture, false);
     const saved = page.waitForResponse(
       (r) => r.request().method() === "PATCH" && new URL(r.url()).pathname === `/api/v0/drafts/${draft.id}`
@@ -138,7 +142,7 @@ pageFileStory(
     await expect(
       modal.getByRole("alert").filter({ hasText: "Some files of this draft are unfinished." })
     ).toBeVisible();
-    await expect(modal.getByRole("textbox", { name: "Title", exact: true })).toHaveValue(draft.payload.name!);
+    await expect(titleField(modal)).toHaveValue(draft.payload.name!);
     expect(await assetRows(db, everyID)).toEqual(before);
     expect(await issues()).toEqual(issuesBefore);
     expect(await draftRead(api, owner.token, draft.id)).toMatchObject({ status: 200 });
@@ -148,7 +152,7 @@ pageFileStory(
     const discard = filesOf(modal).getByRole("button", { name: "Discard file later.txt", exact: true });
     await discard.click();
     const confirm = page.getByRole("dialog").filter({ hasText: "Discard draft file" });
-    await confirm.getByRole("button", { name: "Cancel", exact: true }).click();
+    await cancelButton(confirm).click();
     await expect(confirm).toHaveCount(0);
     expect(files.calls("DELETE", /^\/api\/v0\/assets\//)).toHaveLength(0);
     await discard.click();
@@ -296,7 +300,7 @@ test("F10 (page): a lost prepare answer leaves a file only the review finds; ano
   await discardOf(elsewhere.name).click();
   const confirm = page.getByRole("dialog").filter({ hasText: "Discard draft file" });
   await expect(confirm).toContainText("This file may be uploading in another tab");
-  await confirm.getByRole("button", { name: "Cancel", exact: true }).click();
+  await cancelButton(confirm).click();
   await expect(confirm).toHaveCount(0);
   await discardOf(lost.name).click();
   await confirm.getByRole("button", { name: "Discard file", exact: true }).click();
@@ -356,7 +360,7 @@ pageFileStory(
     await updateIssue(api, owner.token, issue.id, { description_html: `<p>Copied body</p>${imageHTML(source.id)}` });
     const sourceBefore = await assetRows(db, [source.id]);
     await page.goto(`${baseURL}/${workspace.slug}/browse/FILE-${issue.sequence_id}`);
-    await expectDecoded(page.locator("img.image-component").first());
+    await expectDecoded(editorImages(page).first());
     await page.getByRole("button", { name: `Options: ${issue.name}`, exact: true }).click();
     await page.getByRole("menuitem", { name: "Make a copy", exact: true }).click();
     let modal = modalDialog(page);
@@ -366,7 +370,7 @@ pageFileStory(
       (r) => r.request().method() === "POST" && /^\/api\/v0\/drafts\/[^/]+\/publish$/.test(new URL(r.url()).pathname),
       { timeout: 20_000 }
     );
-    await modal.getByRole("button", { name: "Save", exact: true }).click();
+    await saveButton(modal).click();
     expect((await publication).status()).toBe(201);
     const copied = await (await publication).json();
     const copiedImage = imageOf(copied.description_html);
@@ -456,7 +460,7 @@ pageFileStory(
       .click();
     await expect(discard).toHaveCount(0);
     expect(files.calls("DELETE", `/api/v0/assets/${lostCopy!.id}`)).toHaveLength(1);
-    await expectDecoded(modal.locator("img.image-component"));
+    await expectDecoded(editorImages(modal));
     expect(await assetRows(db, [draftImage.id])).toMatchObject([{ draft_issue_id: draft.id, is_deleted: false }]);
     await files.finish((failure) => failure === `503 POST ${duplicatePath}`);
   }

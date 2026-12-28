@@ -5,7 +5,10 @@ import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { recordApi } from "../../fixtures/cycle-pages";
 import { modalDialog } from "../../fixtures/dialogs";
 import { createIssue } from "../../fixtures/issues";
-import { bodiesSent, listRow, shownItems, tableOrder, weekdayThisMonth } from "../../fixtures/planning-list-pages";
+import { saveButton } from "../../fixtures/locators/controls";
+import { dialogDescription, newIssueDialog, titleField } from "../../fixtures/locators/issue-dialog";
+import { addIssueButton, issueBlock, issueRow } from "../../fixtures/locators/issue-list";
+import { bodiesSent, shownItems, tableOrder, weekdayThisMonth } from "../../fixtures/planning-list-pages";
 import { answerTo, moveWithinApp } from "../../fixtures/settings-pages";
 import { stateIds } from "../../fixtures/states";
 import { expect, test } from "../../fixtures/test";
@@ -110,9 +113,7 @@ test("H12 (page): alice's views of Web in the list, the board, the calendar and 
     await expect(page.getByRole("button", { name: "Todo", exact: true })).toBeVisible();
   });
   await layout("As calendar", async () => {
-    await expect(
-      page.locator(`button[aria-label="${day}"]`).locator("..").locator(`[data-issue-id="${due.id}"]`)
-    ).toBeVisible();
+    await expect(issueRow(page.locator(`button[aria-label="${day}"]`).locator(".."), due.id)).toBeVisible();
   });
   await layout("As table", async () => {
     await expect.poll(() => tableOrder(page)).toEqual([plain.id, due.id]);
@@ -121,12 +122,12 @@ test("H12 (page): alice's views of Web in the list, the board, the calendar and 
   // The list's page: Plain's priority made urgent there, one change, shown on its row.
   await page.getByRole("link", { name: "As list", exact: true }).click();
   await expect.poll(() => shownItems(page)).toEqual(["Due", "Plain"]);
-  await listRow(page, plain.id).getByRole("button", { name: "Priority: Low", exact: true }).click();
+  await issueBlock(page, plain.id).getByRole("button", { name: "Priority: Low", exact: true }).click();
   const changed = await answerTo(page, "PATCH", `/api/v0/issues/${plain.id}`, () =>
     page.getByRole("option", { name: "Urgent", exact: true }).click()
   );
   expect(changed.status()).toBe(200);
-  await expect(listRow(page, plain.id).getByRole("button", { name: "Priority: Urgent", exact: true })).toBeVisible();
+  await expect(issueBlock(page, plain.id).getByRole("button", { name: "Priority: Urgent", exact: true })).toBeVisible();
 
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
   await expectQuietConsole(page, watch);
@@ -184,14 +185,12 @@ test("H12 (page): alice's board of Web by state lists thirty of Backlog's 31 and
   );
   const created = await bodiesSent(page, browserName, "POST", `/api/v0/projects/${w.web.id}/issues`);
   await page.getByRole("button", { name: "Create work item: Todo", exact: true }).click();
-  const form = page.getByRole("dialog", { name: "Create new work item", exact: true });
+  const form = newIssueDialog(page);
   await expect(form.getByRole("button", { name: "State: Todo", exact: true })).toBeVisible();
-  await form.getByRole("textbox", { name: "Title", exact: true }).fill("Made in Todo");
+  await titleField(form).fill("Made in Todo");
   // The description's editor mounts late and moves Save down, and a save before it is refused: wait (M8 P4 spec 2.10).
-  await expect(
-    form.locator('[id="editor-container-issue-modal-editor"] .tiptap[contenteditable="true"]')
-  ).toBeVisible();
-  await form.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialogDescription(form)).toBeVisible();
+  await saveButton(form).click();
   await expect(form).toHaveCount(0);
   await expect.poll(() => shownItems(page)).toEqual(["Made in Todo", "Plain"]);
   expect(created).toMatchObject([{ name: "Made in Todo", state_id: states.Todo }]);
@@ -200,7 +199,7 @@ test("H12 (page): alice's board of Web by state lists thirty of Backlog's 31 and
   await readsSettled(recorded);
   const cell = page.locator(`button[aria-label="${day}"]`).locator("..");
   await moveWithinApp(page, `${viewsPath(w.slug, w.web.id)}/${calendar.id}`, cell);
-  await cell.getByRole("button", { name: "Add work item", exact: true }).click();
+  await addIssueButton(cell).click();
   const searched = await answerTo(page, "GET", `/api/v0/workspaces/${w.slug}/issue-search`, () =>
     page.getByRole("menuitem", { name: "Add existing work item", exact: true }).click()
   );
@@ -217,7 +216,7 @@ test("H12 (page): alice's board of Web by state lists thirty of Backlog's 31 and
   );
   await expect(dialog).toHaveCount(0);
   expect(toPlain).toEqual([{ target_date: day }]);
-  await expect(cell.locator(`[data-issue-id="${plain.id}"]`)).toBeVisible();
+  await expect(issueRow(cell, plain.id)).toBeVisible();
 
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
   await expectQuietConsole(page, watch);

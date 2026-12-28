@@ -9,11 +9,12 @@ import { recordApi } from "../../fixtures/cycle-pages";
 import {
   expectListOrder,
   expectListPageQuiet,
-  listGroup,
   openIssueList,
   saveListPreferences,
 } from "../../fixtures/issue-list-page";
 import { createIssue, updateIssue, type Issue } from "../../fixtures/issues";
+import { issueBlock, issueRow, listGroup } from "../../fixtures/locators/issue-list";
+import { closePeekButton, peekView } from "../../fixtures/locators/issue-peek";
 import {
   atRest,
   follow,
@@ -56,7 +57,7 @@ async function readOn(page: Page, group: Locator, ids: readonly string[]) {
 
 /** In the peek, opened from trigger and then closed, the member adds an emoji to the owner's. */
 async function reactInPeek(page: Page, recorded: Recorded, issue: Issue, trigger: Locator) {
-  const peek = page.locator("#full-screen-portal");
+  const peek = peekView(page);
   await trigger.getByText(issue.name, { exact: true }).click();
   await expect(peek.getByRole("button", { name: "👍\uFE0F 1", exact: true })).toBeVisible();
   await readsSettled(recorded);
@@ -64,7 +65,7 @@ async function reactInPeek(page: Page, recorded: Recorded, issue: Issue, trigger
     await peek.getByRole("button", { name: "👍\uFE0F 1", exact: true }).press("Enter");
     await expect(peek.getByRole("button", { name: "👍\uFE0F 2", exact: true })).toBeVisible();
   });
-  await peek.getByRole("button", { name: "Close the peek view", exact: true }).press("Enter");
+  await closePeekButton(peek).press("Enter");
   await expect(trigger).toBeFocused();
 }
 
@@ -89,7 +90,7 @@ test("C12 (read again): a list read on to its second page and scrolled to its mi
   const todo = listGroup(page, "Todo");
   await expectListOrder(todo, ids.slice(0, 50));
   await readOn(page, todo, ids);
-  const row = todo.locator(`[id^="issue_${middle.id}_"]`);
+  const row = issueBlock(todo, middle.id);
   await row.evaluate((element) => element.scrollIntoView({ block: "center" }));
   await row.getByRole("button", { name: "Sub-work items", exact: true }).click();
   const shown = ids.toSpliced(ids.indexOf(middle.id) + 1, 0, ...parts.map(({ id }) => id));
@@ -101,7 +102,7 @@ test("C12 (read again): a list read on to its second page and scrolled to its mi
   expect(before.top, "how far the list is scrolled down").toBeGreaterThan(0);
   const changed = await follow(page.locator("main main"), { list, row: (await row.elementHandle())! });
   const read = queries.length;
-  await reactInPeek(page, recorded, middle, page.locator(`[data-issue-id="${middle.id}"]`));
+  await reactInPeek(page, recorded, middle, issueRow(page, middle.id));
   expect(await atRest(list)).toEqual(before);
   await expectListOrder(todo, shown);
   expect(await changed()).toEqual([]);
@@ -127,7 +128,7 @@ test("C12 (read again): a board scrolled to its last column, which is read on to
   const cancelled = page.locator(`[id^="${states.Cancelled}__"]`);
   await expectListOrder(cancelled, ids.slice(0, 30));
   await readOn(page, cancelled, ids);
-  const card = cancelled.locator(`[id^="issue_${middle.id}_"]`);
+  const card = issueBlock(cancelled, middle.id);
   await card.evaluate((element) => element.scrollIntoView({ block: "center", inline: "center" }));
   await readsSettled(recorded);
 
@@ -174,7 +175,7 @@ test("C12 (read again): a list read on to its second page and scrolled to its mi
   const moved = rows[27]!;
   const others = ids.filter((id) => id !== moved.id);
   await updateIssue(api, seed.owner.token, moved.id, { state_id: seed.states.Done });
-  const above = todo.locator(`[id^="issue_${ids[26]}_"]`);
+  const above = issueBlock(todo, ids[26]!);
   await above.evaluate((element) => element.scrollIntoView({ block: "center" }));
   await readsSettled(recorded);
 
@@ -184,7 +185,7 @@ test("C12 (read again): a list read on to its second page and scrolled to its mi
   const changed = await follow(page.locator("main main"), { list, row: (await above.elementHandle())! });
   const read = queries.length;
   const release = await holdAnswer(page, "GET", reads, 2);
-  await page.locator(`[data-issue-id="${moved.id}"]`).click();
+  await issueRow(page, moved.id).click();
   await expect
     .poll(() =>
       queries
@@ -215,7 +216,7 @@ test("C12 (read again): a list come back to from another project's is there at o
   await addProjectMembers(api, owner.token, other.id, [{ member_id: member.id, role: 15 }]);
   const between = await createIssue(api, owner.token, other.id, { name: "Of the other project" });
   const { ids, recorded, watch, queries, todo, reads } = await longList(api, page, seed);
-  await moveWithinApp(page, `/${slug}/projects/${other.id}/issues`, page.locator(`[data-issue-id="${between.id}"]`));
+  await moveWithinApp(page, `/${slug}/projects/${other.id}/issues`, issueRow(page, between.id));
   await readsSettled(recorded);
   await updateIssue(api, owner.token, ids[0]!, { name: "Row 1, renamed" });
   await updateIssue(api, owner.token, ids[54]!, { state_id: states.Done });
@@ -223,7 +224,7 @@ test("C12 (read again): a list come back to from another project's is there at o
   const read = queries.length;
   const release = await holdAnswer(page, "GET", reads);
   const reading = page.getByRole("progressbar", { name: "Loading", exact: true });
-  const first = page.locator(`[data-issue-id="${ids[0]}"]`);
+  const first = issueRow(page, ids[0]!);
   await moveWithinApp(page, seed.path, first);
   await expect(reading).toHaveCount(1);
   await expectListOrder(todo, ids);

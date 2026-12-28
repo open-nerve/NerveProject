@@ -3,8 +3,10 @@ import { anotherTabSignsIn } from "../../fixtures/auth";
 import { followAccessToken } from "../../fixtures/browser";
 import { modalDialog } from "../../fixtures/dialogs";
 import { displayPanel } from "../../fixtures/issue-filters-page";
-import { expectListOrder, listGroup, scrollToLastListRow } from "../../fixtures/issue-list-page";
+import { expectListOrder, scrollToLastListRow } from "../../fixtures/issue-list-page";
 import { listIssues, type Issue } from "../../fixtures/issues";
+import { addIssueButton, groupHeaders, issueBlock, listGroup } from "../../fixtures/locators/issue-list";
+import { groupByToggle } from "../../fixtures/locators/list-controls";
 import { turnModules } from "../../fixtures/module-pages";
 import { changeModulePreferences, modulePreferencesRead } from "../../fixtures/modules";
 import {
@@ -12,7 +14,6 @@ import {
   deleteAttachment,
   headerCount,
   listQueries,
-  listRow,
   loadedAnew,
   moduleListWorld,
   openListPage,
@@ -68,7 +69,7 @@ test("G15 (page): the module Now's page lists only Now's work items in the list,
   // Each layout lists Now's three work items, each in that layout's own place for it (a list's group, a board's column
   // of its state, the calendar's day of its date, the table), and nerve keeps the layout as the page's own.
   const places = {
-    List: page.locator('[class~="group/list-header"]').locator("../.."),
+    List: groupHeaders(page).locator("../.."),
     Board: page.locator(`[id^="${build.state_id}__"]`),
     Calendar: page.locator(`button[aria-label="${due}"]`).locator("xpath=preceding-sibling::div[1]"),
     Table: page.getByRole("table"),
@@ -99,7 +100,7 @@ test("G15 (page): the module Now's page lists only Now's work items in the list,
   // loaded again, in another browser of mem's.
   await workItemLayoutButton(page, "List").click();
   const panel = await displayPanel(page);
-  const groupBy = panel.getByRole("button", { name: "Group by", exact: true });
+  const groupBy = groupByToggle(panel);
   if ((await groupBy.getAttribute("aria-expanded")) !== "true") await groupBy.click();
   await groupBy.locator("../..").getByRole("button", { name: "Priority", exact: true }).click();
   await panel.getByRole("button", { name: "ID", exact: true }).click();
@@ -128,7 +129,7 @@ test("G15 (page): the module Now's page lists only Now's work items in the list,
   // Old's page, archived: its own work item, which offers no change; no new work item.
   await moveWithinApp(page, w.path(old.id), () => expect.poll(() => shownItems(page)).toEqual(["Shipped"]));
   expect(await rowEntries(page, "Shipped")).toEqual(["Open in new tab", "Copy link"]);
-  await expect(page.getByRole("button", { name: "Add work item", exact: true })).toHaveCount(0);
+  await expect(addIssueButton(page)).toHaveCount(0);
   await expect(quickAddButton(page)).toHaveCount(0);
   await quiet();
 
@@ -220,15 +221,15 @@ test("G15 (page): the module Now's 51 work items, two with real attachments (1 a
   // Each way: the first 50, then the rest from the group's cursor, each once; no more to load.
   const pages = async (want: string[]) => {
     await expectListOrder(group, want.slice(0, 50));
-    await expect(group.locator('[class~="group/list-header"]')).toHaveText("Todo51");
+    await expect(groupHeaders(group)).toHaveText("Todo51");
     await scrollToLastListRow(group);
     await group.getByRole("button", { name: "Load more" }).click();
     await expectListOrder(group, want);
     await expect(group.getByRole("button", { name: "Load more" })).toHaveCount(0);
   };
   // the rows of the two first, with their counts
-  await expect(listRow(page, three.id)).toContainText("Attachments3");
-  await expect(listRow(page, one.id)).toContainText("Attachments1");
+  await expect(issueBlock(page, three.id)).toContainText("Attachments3");
+  await expect(issueBlock(page, one.id)).toContainText("Attachments1");
   await pages(down);
   expect(Object.fromEntries(queries.find((query) => query.has("cursor"))!)).toMatchObject({
     module_id: now.id,
@@ -283,17 +284,17 @@ test("G15 (page): the module Now's 51 work items, two with real attachments (1 a
     .first()
     .evaluate((row) => row.id.split("_")[1]);
   const moved = made.find((issue) => issue.id === first)!;
-  await listRow(page, moved.id).getByRole("button", { name: "State: Todo", exact: true }).click();
+  await issueBlock(page, moved.id).getByRole("button", { name: "State: Todo", exact: true }).click();
   await page.getByRole("option", { name: "Done", exact: true }).click();
-  await expect(group.locator('[class~="group/list-header"]')).toHaveText("Todo50");
-  await expect(listGroup(page, "Done").locator('[class~="group/list-header"]')).toHaveText("Done1");
+  await expect(groupHeaders(group)).toHaveText("Todo50");
+  await expect(groupHeaders(listGroup(page, "Done"))).toHaveText("Done1");
   await expect(headerCount(page, "Now")).toHaveText("51");
   await scrollToLastListRow(listGroup(page, "Done"));
   await chooseFromRow(page, moved.name, "Archive");
   await modalDialog(page).getByRole("button", { name: "Archive", exact: true }).click();
-  await expect(listRow(page, moved.id)).toHaveCount(0);
+  await expect(issueBlock(page, moved.id)).toHaveCount(0);
   await expect(listGroup(page, "Done")).toHaveCount(0);
-  await expect(group.locator('[class~="group/list-header"]')).toHaveText("Todo50");
+  await expect(groupHeaders(group)).toHaveText("Todo50");
   await expect(headerCount(page, "Now")).toHaveText("50");
   expect((await listIssues(api, token, w.web.id, { module_id: [now.id], limit: 1 })).total).toBe(50);
   await quiet();

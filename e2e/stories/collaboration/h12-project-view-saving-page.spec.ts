@@ -9,6 +9,7 @@ import { cyclePath, dismissToasts, recordApi, toast } from "../../fixtures/cycle
 import { createCycle, cyclePreferencesRead } from "../../fixtures/cycles";
 import { addCondition } from "../../fixtures/issue-filters-page";
 import { createIssue } from "../../fixtures/issues";
+import { titleField } from "../../fixtures/locators/issue-dialog";
 import { modulePath } from "../../fixtures/module-pages";
 import { createModule, modulePreferencesRead } from "../../fixtures/modules";
 import { bodiesSent, shownItems } from "../../fixtures/planning-list-pages";
@@ -46,7 +47,7 @@ async function saveAs(page: Page, browserName: string, projectId: string, name: 
   await rowButton(page, "Save view").click();
   const dialog = modalDialog(page);
   await expect(dialog).toHaveAccessibleName("Create View");
-  const field = dialog.getByRole("textbox", { name: "Title", exact: true });
+  const field = titleField(dialog);
   await expect(field).toHaveValue("");
   await field.fill(name);
   const views = `/api/v0/projects/${projectId}/views`;

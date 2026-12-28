@@ -20,6 +20,7 @@ import {
   pageBehindHidden,
   sentWithin,
 } from "../../fixtures/dialogs";
+import { cancelButton, deleteButton } from "../../fixtures/locators/controls";
 import { dragOnto, tabCycle } from "../../fixtures/project-pages";
 import { registerOnboarded, sentHeld, sentTo } from "../../fixtures/settings-pages";
 import { createState, stateIds } from "../../fixtures/states";
@@ -32,6 +33,11 @@ import { anotherBrowser } from "../../fixtures/workspace-pages";
 /** The row of the state of name on page's state settings. */
 function stateRow(page: Page, name: string): Locator {
   return page.locator("div.group", { has: page.getByRole("heading", { name, exact: true, level: 6 }) });
+}
+
+/** The button that deletes the state of name, in its row on page, named by it. */
+function deleteOf(page: Page, name: string): Locator {
+  return stateRow(page, name).getByRole("button", { name: `Delete ${name}`, exact: true });
 }
 
 /** The heading of the group named name on page's state settings, which opens and closes its list. */
@@ -124,7 +130,7 @@ test("P6 (page): the admin creates Review in the started group, its form gone th
   );
   expect(creation.body).toEqual({ name: "Review", description: "", color: "#F59E0B", group: "started" });
   expect(await enabledWithin(stateForm(page).getByRole("button", { name: "Creating" }))).toBe(false);
-  expect(await enabledWithin(stateForm(page).getByRole("button", { name: "Cancel" }))).toBe(false);
+  expect(await enabledWithin(cancelButton(stateForm(page)))).toBe(false);
   expect((await creation.release()).status()).toBe(201);
   const reviewId = (await stateIds(api, admin.access_token, web.id)).Review;
   if (!reviewId) throw new Error("nerve made no Review");
@@ -157,7 +163,7 @@ test("P6 (page): the admin creates Review in the started group, its form gone th
   await expect(page.locator("#name")).toBeFocused();
   await expect(page.locator("#name")).toHaveAttribute("aria-invalid", "true");
   await expect(page.locator("#name")).toHaveAccessibleDescription("A state of this project already has this name.");
-  await stateForm(page).getByRole("button", { name: "Cancel" }).click();
+  await cancelButton(stateForm(page)).click();
 
   // Review recoloured, its row's Edit reached by Tab, its row's controls shown while the focus is in it as while the
   // pointer is over it (unseen while neither is), each named by Review, Edit and Delete each marked as Tab reaches it:
@@ -231,11 +237,9 @@ test("P6 (page): the admin creates Review in the started group, its form gone th
   await expect(review.getByRole("button", { name: "Default", exact: true })).toBeDisabled();
   await expect(stateRow(page, "Backlog").getByRole("button", { name: "Mark as default" })).toBeEnabled();
   await Promise.all(
-    ["Review", "Backlog", "Todo"].map((name) =>
-      expect(stateRow(page, name).getByRole("button", { name: "Delete" }), name).toBeDisabled()
-    )
+    ["Review", "Backlog", "Todo"].map((name) => expect(deleteOf(page, name), name).toBeDisabled())
   );
-  await stateRow(page, "Todo").getByRole("button", { name: "Delete" }).hover();
+  await deleteOf(page, "Todo").hover();
   await expect(page.getByRole("tooltip")).toHaveText("Cannot have an empty group.");
   rows = changed(changed(rows, "Backlog", { default: false }), "Review", { default: true });
   await expectStates(db, web.id, rows);
@@ -252,23 +256,23 @@ test("P6 (page): the admin creates Review in the started group, its form gone th
   const inProgress = stateRow(page, "In Progress");
   const deleted = `/api/v0/states/${inProgressId}`;
   const dialog = page.getByRole("dialog");
-  await inProgress.getByRole("button", { name: "Delete" }).click();
+  await deleteOf(page, "In Progress").click();
   // the dialog is named by its title (ModalTitle)
   await expect(modalDialog(page)).toHaveAccessibleName("Delete state");
   await expect(modalDialog(page).getByText(/^Are you sure you want to delete state In Progress\?/)).toBeVisible();
-  const refused = await sentTo(page, "DELETE", deleted, () => dialog.getByRole("button", { name: "Delete" }).click());
+  const refused = await sentTo(page, "DELETE", deleted, () => deleteButton(dialog).click());
   expect(refused.answer.status()).toBe(409);
   const refusal = page.getByText("The default state cannot be deleted. Make another state the default first.");
   await expect(refusal).toBeVisible();
   expect(await announced(refusal)).toBe(true);
   expect(await closedWithin(page)).toBe(false);
-  await dialog.getByRole("button", { name: "Cancel" }).focus();
+  await cancelButton(dialog).focus();
   expect(await tabCycle(page, modalDialog(page), 4)).toEqual(["Delete", "Cancel"]);
   expect(await pageBehindHidden(page)).toBe(true);
-  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await cancelButton(dialog).click();
   expect(await closedWithin(page)).toBe(true);
   expect(await pageBehindHidden(page)).toBe(false);
-  await expect(inProgress.getByRole("button", { name: "Delete" })).toBeFocused();
+  await expect(deleteOf(page, "In Progress")).toBeFocused();
 
   // Reloaded, the page shows In Progress the default, as nerve holds it; Review made the default again. In Progress
   // deleted, its dialog held while nerve answers: Escape does not dismiss it, Cancel is disabled; it closes once nerve
@@ -276,12 +280,10 @@ test("P6 (page): the admin creates Review in the started group, its form gone th
   await page.reload();
   await expect(inProgress.getByRole("button", { name: "Default", exact: true })).toBeDisabled();
   expect((await sentTo(page, "POST", marked, markReview)).answer.status()).toBe(204);
-  await inProgress.getByRole("button", { name: "Delete" }).click();
-  const deletion = await sentHeld(page, "DELETE", deleted, () =>
-    dialog.getByRole("button", { name: "Delete" }).click()
-  );
+  await deleteOf(page, "In Progress").click();
+  const deletion = await sentHeld(page, "DELETE", deleted, () => deleteButton(dialog).click());
   expect(await closedByEscape(page)).toBe(false);
-  expect(await enabledWithin(dialog.getByRole("button", { name: "Cancel" }))).toBe(false);
+  expect(await enabledWithin(cancelButton(dialog))).toBe(false);
   expect((await deletion.release()).status()).toBe(204);
   expect(await closedWithin(page)).toBe(true);
   await expect(inProgress).toHaveCount(0);

@@ -11,6 +11,7 @@ import { expectPreferences } from "../../fixtures/assert/workspace";
 import { bearer, emailFor, register, registeredPAT } from "../../fixtures/auth";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { closedWithin, modalDialog, pageBehindHidden } from "../../fixtures/dialogs";
+import { mainSidebar } from "../../fixtures/locators/workspace-menu";
 import { answerTo, bodiesSentTo, holdAnswer, registerOnboarded, sentTo } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 
@@ -106,7 +107,7 @@ test("W8 (page): in his workspace's sidebar the caller makes the project navigat
   await expect(page.getByRole("button", { name: "Take a Product Tour" })).toHaveCount(0);
 
   // nerve's defaults: up to 10 projects, as an accordion, so the sidebar shows the 4.
-  const sidebar = page.getByRole("complementary", { name: "Main sidebar" });
+  const sidebar = mainSidebar(page);
   const projects = sidebar.locator('[id^="sidebar-"][id$="-JOINED"]');
   await expect(projects).toHaveCount(4);
   const dialog = page.getByRole("dialog");

@@ -4,6 +4,8 @@ import { expect, type Locator, type Page, type TestInfo } from "@playwright/test
 import type { ApiWrite } from "./intake-pages";
 import { focusedName } from "./intake-focus";
 import type { Issue } from "./issues";
+import { titleField } from "./locators/issue-dialog";
+import { addIssueButton } from "./locators/issue-list";
 import { answerTo } from "./settings-pages";
 
 // The create modal of a project's intake (M7 P5b spec 2.1, 2.8), as a person uses it from the intake page's header:
@@ -21,12 +23,7 @@ export function createModal(page: Page): Locator {
 
 /** The modal's name field, named Title. */
 export function nameField(page: Page): Locator {
-  return createModal(page).getByRole("textbox", { name: "Title", exact: true });
-}
-
-/** The modal's description: its editor, once built (the editor's chunk loaded). */
-export function descriptionEditor(page: Page): Locator {
-  return createModal(page).locator('[contenteditable="true"]');
+  return titleField(createModal(page));
 }
 
 /** The button of the modal named name ("Discard", "Create work item", "Add assignees", …). */
@@ -47,14 +44,9 @@ export function discardConfirmation(page: Page): Locator {
   return page.getByRole("dialog").filter({ hasText: "What you entered is not saved." });
 }
 
-/** The intake page header's button that opens the modal. */
-export function addWorkItem(page: Page): Locator {
-  return page.getByRole("button", { name: "Add work item", exact: true });
-}
-
 /** Opens the modal by the pointer from the intake page's header, and waits for its name field. */
 export async function openCreateModal(page: Page): Promise<void> {
-  await addWorkItem(page).click();
+  await addIssueButton(page).click();
   await expect(createModal(page)).toHaveCount(1);
   await expect(nameField(page)).toBeVisible();
 }

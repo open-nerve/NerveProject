@@ -12,6 +12,9 @@ import { modalDialog } from "../../fixtures/dialogs";
 import { ascendingIds } from "../../fixtures/issue-planning";
 import { updateIssue } from "../../fixtures/issues";
 import { expectListPageQuiet } from "../../fixtures/issue-list-page";
+import { editable } from "../../fixtures/locators/editor";
+import { issueRow } from "../../fixtures/locators/issue-list";
+import { closePeekButton, peekView } from "../../fixtures/locators/issue-peek";
 import { chooseFromRow, moduleListWorld } from "../../fixtures/planning-list-pages";
 import {
   answerTo,
@@ -69,8 +72,8 @@ test("G11 (page): Write the guide's preview on Web's list shows its modules Alph
   // after its first render (the description's editor, its last edit, the work item's creator), so that nothing moves
   // the button from under its list, the list, beside the button with its search focused, offers the modules it may
   // join in nerve's order, Alpha picked, and Gamma, archived, after them, picked.
-  await page.locator(`[data-issue-id="${item.id}"]`).click();
-  const peek = page.locator("#full-screen-portal");
+  await issueRow(page, item.id).click();
+  const peek = peekView(page);
   await expect(peek.locator(`#editor-container-${item.id} [contenteditable="true"]`)).toBeVisible();
   await expect(peek.getByRole("button", { name: /^Last edited by/ })).toBeVisible();
   await expect(peek.getByText("Created by", { exact: true })).toBeVisible();
@@ -131,14 +134,14 @@ test("G11 (page): Write the guide's preview on Web's list shows its modules Alph
   // sends that alone.
   await updateIssue(api, w.token, item.id, { module_ids: [gamma.id, beta.id, delta.id] });
   const added = await lastWrite(db, item.id);
-  await peek.getByRole("button", { name: "Close the peek view", exact: true }).click();
+  await closePeekButton(peek).click();
   const read = await answerTo(page, "GET", path, () => chooseFromRow(page, "Write the guide", "Edit"));
   expect(((await read.json()) as { module_ids: string[] }).module_ids, "the dialog's read").toEqual(
     ascendingIds(gamma, beta, delta)
   );
   const form = modalDialog(page);
   // the dialog's list opens beside its button once the dialog has come in, its description's editor above the fields
-  await expect(form.locator('[contenteditable="true"]')).toBeVisible();
+  await expect(editable(form)).toBeVisible();
   await transitionsEnded(form);
   await form.getByRole("button", { name: modulesNamed(shelved, beta) }).click();
   await expectListBesideButton(page, form.getByRole("button", { name: modulesNamed(shelved, beta) }));

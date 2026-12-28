@@ -5,6 +5,7 @@ import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { recordApi, seenBy } from "../../fixtures/cycle-pages";
 import { closedByEscape, modalDialog, sentWithin } from "../../fixtures/dialogs";
 import { createIssue } from "../../fixtures/issues";
+import { titleField } from "../../fixtures/locators/issue-dialog";
 import { shownItems } from "../../fixtures/planning-list-pages";
 import { openCommands, selectCommand } from "../../fixtures/power-k";
 import { answerTo, holdAnswer, moveWithinApp } from "../../fixtures/settings-pages";
@@ -120,7 +121,7 @@ test("H20 (page): alice's palette on Ops' work items reads Ops' views once, its 
   const dialog = page.getByRole("dialog", { name: "Create View", exact: true });
   await expect(dialog).toHaveCount(1);
   await expect(modalDialog(page)).toHaveCount(1);
-  const name = dialog.getByRole("textbox", { name: "Title", exact: true });
+  const name = titleField(dialog);
   await expect(name).toHaveValue("");
   await expect(name).toBeFocused();
   expect(await closedByEscape(page)).toBe(true);

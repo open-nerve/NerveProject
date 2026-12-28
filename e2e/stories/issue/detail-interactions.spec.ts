@@ -5,6 +5,9 @@ import { createIssue, createIssueRelations } from "../../fixtures/issues";
 import { createIssueLink } from "../../fixtures/links";
 import { descriptionEditorMounted, openIssueDetail } from "../../fixtures/issue-detail-page";
 import { refuseClipboardWrites } from "../../fixtures/browser";
+import { newIssueDialog, titleField } from "../../fixtures/locators/issue-dialog";
+import { addIssueButton, issueRow } from "../../fixtures/locators/issue-list";
+import { closePeekButton } from "../../fixtures/locators/issue-peek";
 import { expect, test } from "../../fixtures/test";
 import { expectListPageQuiet, issueListProject, openIssueList } from "../../fixtures/issue-list-page";
 import { modalDialog, pageBehindHidden } from "../../fixtures/dialogs";
@@ -34,8 +37,8 @@ for (const control of ["identifier", "detail", "link", "relation", "sub-item", "
     const watch =
       control === "peek" ? (await openIssueList(page, seed)).watch : await openIssueDetail(page, seed, source);
     if (control === "peek") {
-      await page.locator(`[data-issue-id="${source.id}"]`).click();
-      await expect(page.getByRole("button", { name: "Close the peek view", exact: true })).toBeVisible();
+      await issueRow(page, source.id).click();
+      await expect(closePeekButton(page)).toBeVisible();
     }
     if (control === "relation") {
       const relations = page.getByRole("button", { name: "Relations 1", exact: true });
@@ -94,8 +97,7 @@ for (const control of ["identifier", "detail", "link", "relation", "sub-item", "
     await c12Evidence(page, "B10", `copy-${control}-refused`);
     await expect(page.getByText(/^(Link copied|Work item (link|ID) copied to clipboard)$/)).toHaveCount(0);
     await expectArrival(page, before);
-    if (control !== "peek")
-      await expect(page.getByRole("button", { name: "Close the peek view", exact: true })).toHaveCount(0);
+    if (control !== "peek") await expect(closePeekButton(page)).toHaveCount(0);
     // the visit's record aside: its moment is not these steps', and H17 (page) counts it (M7/P7 spec 2.13)
     expect(
       watch.apiRequests
@@ -115,12 +117,12 @@ test("C4: creation owns dismissal, nested draft confirmation owns its Escape and
   const seed = await issueListProject(api, info);
   await createLabel(api, seed.member.token, seed.project.id, { name: "Visible label" });
   const { watch } = await openIssueList(page, seed);
-  const create = page.getByRole("button", { name: "Add work item", exact: true });
+  const create = addIssueButton(page);
   await create.focus();
   await page.keyboard.press("Enter");
-  const outer = page.getByRole("dialog", { name: "Create new work item", exact: true });
+  const outer = newIssueDialog(page);
   await expect(outer).toHaveCount(1);
-  await expect(outer.getByRole("textbox", { name: "Title", exact: true })).toBeVisible();
+  await expect(titleField(outer)).toBeVisible();
   await transitionsEnded(outer);
   expect(await pageBehindHidden(page)).toBe(true);
 
@@ -151,7 +153,7 @@ test("C4: creation owns dismissal, nested draft confirmation owns its Escape and
   expect(await pageBehindHidden(page)).toBe(false);
 
   await create.click();
-  const title = outer.getByRole("textbox", { name: "Title", exact: true });
+  const title = titleField(outer);
   await title.fill("Keep this input");
   const discard = outer.getByRole("button", { name: "Discard", exact: true });
   await discard.focus();
@@ -207,10 +209,10 @@ for (const dirty of [false, true]) {
     const seed = await issueListProject(api, info);
     await createIssue(api, seed.member.token, seed.project.id, { name: "Candidate parent" });
     const { watch } = await openIssueList(page, seed);
-    const create = page.getByRole("button", { name: "Add work item", exact: true });
+    const create = addIssueButton(page);
     await create.click();
-    const outer = page.getByRole("dialog", { name: "Create new work item", exact: true });
-    const title = outer.getByRole("textbox", { name: "Title", exact: true });
+    const outer = newIssueDialog(page);
+    const title = titleField(outer);
     await expect(title).toBeVisible();
     if (dirty) await title.fill("Unsaved child");
     const parent = outer.getByRole("button", { name: "Add parent", exact: true });

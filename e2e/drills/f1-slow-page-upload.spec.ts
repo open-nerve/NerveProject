@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import { chooseAttachment, contentFilesPage, type ContentFile } from "../fixtures/content-files-page";
 import { toast } from "../fixtures/cycle-pages";
 import { pageFileStory } from "../fixtures/file-story";
+import { issueTitle } from "../fixtures/locators/issue-detail";
 import { expect } from "../fixtures/test";
 
 // Chromium alone lets a test hold the page's own upload to a slow line (DevTools network conditions). The transfer
@@ -21,7 +22,7 @@ pageFileStory(
     expect(slow.bytes.length).toBeGreaterThan(1 << 20);
 
     await page.goto(`${baseURL}/${workspace.slug}/browse/FILE-${issue.sequence_id}`);
-    await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toHaveValue(issue.name);
+    await expect(issueTitle(page)).toHaveValue(issue.name);
     const trigger = page.getByRole("button", { name: "Attachments 0", exact: true });
     await trigger.click();
     await expect(trigger).toHaveAttribute("aria-expanded", "true");

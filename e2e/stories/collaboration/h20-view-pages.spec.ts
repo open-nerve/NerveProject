@@ -9,6 +9,9 @@ import { closedByEscape, focusInDialog, hiddenWithin, modalDialog, shownWithin }
 import { expectLanded, focusedName, tabTo } from "../../fixtures/intake-focus";
 import { addCondition } from "../../fixtures/issue-filters-page";
 import { createIssue } from "../../fixtures/issues";
+import { deleteButton } from "../../fixtures/locators/controls";
+import { titleField } from "../../fixtures/locators/issue-dialog";
+import { addFilterButton, removeFilterButtons } from "../../fixtures/locators/list-controls";
 import { chooseByKeyboard } from "../../fixtures/menus";
 import { rowOptions, shownItems } from "../../fixtures/planning-list-pages";
 import { answerTo, holdAnswer, moveWithinApp, sentHeld, sentTo } from "../../fixtures/settings-pages";
@@ -148,7 +151,7 @@ test("H20 (page): Web's views read, answered after a move to Ops' views, lists n
   await expect.poll(() => shownItems(page)).toEqual(["Crash", "Typo"]);
   await readsSettled(again);
   expect(again().requests.filter((request) => request === viewRead(hot.id))).toHaveLength(1);
-  await expect(pageMain(page).getByRole("button", { name: "Remove filter", exact: true })).toHaveCount(0);
+  await expect(removeFilterButtons(pageMain(page))).toHaveCount(0);
 
   // Low, the draft's; Update view, its answer held; Back to Cold. Let through: nothing said on Cold's page. alice then
   // makes Hot urgent elsewhere; Forward: Hot read anew, once, its words nerve's now: urgent, Crash alone.
@@ -178,7 +181,7 @@ test("H20 (page): Web's views read, answered after a move to Ops' views, lists n
   await expect.poll(() => shownItems(page)).toEqual(["Crash"]);
   await readsSettled(forward);
   expect(forward().requests.filter((request) => request === viewRead(hot.id))).toHaveLength(1);
-  await expect(pageMain(page).getByRole("button", { name: "Remove filter", exact: true })).toHaveCount(1);
+  await expect(removeFilterButtons(pageMain(page))).toHaveCount(1);
   await expect(rowButton(page, "Update view")).toHaveCount(0);
 
   // Back to Cold; Forward enters Hot, its read held; Back to Cold again, and Forward enters Hot again, whose own read
@@ -240,9 +243,7 @@ test("H20 (page): alice's deletion of Old from its page, answered after Back cam
   await itemMenu(page, "Old").focus();
   await chooseByKeyboard(page, itemMenu(page, "Old"), "Delete");
   const confirm = page.getByRole("dialog", { name: "Are you sure you want to delete this view?", exact: true });
-  const deleted = await sentHeld(page, "DELETE", `/api/v0/views/${old.id}`, () =>
-    confirm.getByRole("button", { name: "Delete", exact: true }).click()
-  );
+  const deleted = await sentHeld(page, "DELETE", `/api/v0/views/${old.id}`, () => deleteButton(confirm).click());
   await answerTo(page, "GET", issues, async () => {
     await page.goBack();
   });
@@ -274,7 +275,7 @@ test("H20 (page): alice's deletion of Old from its page, answered after Back cam
   expect(await shownWithin(anyToast(page))).toBe(false);
   expect(await shownItems(page)).toEqual(["Crash"]);
   await expect(rowButton(page, "Update view")).toHaveCount(0);
-  await expect(pageMain(page).getByRole("button", { name: "Remove filter", exact: true })).toHaveCount(1);
+  await expect(removeFilterButtons(pageMain(page))).toHaveCount(1);
 
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
   await expectQuietConsole(page, watch);
@@ -313,7 +314,7 @@ test("H20 (page): alice works Web's views by the keyboard: a row's menu opens an
   await page.keyboard.press("Enter");
   const dialog = modalDialog(page);
   await expect(dialog).toHaveAccessibleName("Create View");
-  await expect(dialog.getByRole("textbox", { name: "Title", exact: true })).toBeFocused();
+  await expect(titleField(dialog)).toBeFocused();
   const icon = dialog.getByRole("button", { name: "View icon", exact: true });
   await icon.focus();
   expect(await tabStops(page, dialog, key, 6)).toEqual(["Title", "Description", "Cancel", "Create View", "View icon"]);
@@ -361,7 +362,7 @@ test("H20 (page): alice works Web's views by the keyboard: a row's menu opens an
   expect(saved.answer.status()).toBe(200);
   await expect(toast(page, "View updated successfully.")).toBeVisible();
   await expect(button).toHaveCount(0);
-  await expectLanded(pageMain(page).getByRole("button", { name: "Add filter", exact: true }));
+  await expectLanded(addFilterButton(pageMain(page)));
   await noteFocus(page, testInfo, "Update view saved");
   expect(saved.body).toEqual({
     filters: { priority: ["urgent"] },

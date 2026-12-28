@@ -19,6 +19,7 @@ import {
   sentWithin,
 } from "../../fixtures/dialogs";
 import { tabTo } from "../../fixtures/intake-focus";
+import { cancelButton, saveButton } from "../../fixtures/locators/controls";
 import { answerTo, bodiesSentTo, registerOnboarded, sentTo } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 import { createWebhook } from "../../fixtures/webhook";
@@ -259,9 +260,7 @@ test("K6, K12 (page): a second admin's page names alice as the owner and says wh
   await expect.soft(note, "what his change does, with the URL now").toContainText(`Its URL now: ${hook.url}`);
   // He turns Projects on and saves: that field alone is sent; said once more; he owns it.
   await page.getByRole("switch", { name: "Projects", exact: true }).click();
-  const saved = await sentTo(page, "PATCH", path, () =>
-    page.getByRole("button", { name: "Save", exact: true }).click()
-  );
+  const saved = await sentTo(page, "PATCH", path, () => saveButton(page).click());
   expect
     .soft([saved.answer.status(), saved.body], "his change: the field he changed alone")
     .toEqual([200, { project: true }]);
@@ -304,7 +303,7 @@ test("K6, K12 (page): a second admin's page names alice as the owner and says wh
     .toBe(false);
   await expect.soft(question, "asked first").toHaveAccessibleName("Take this webhook over?");
   await expect.soft(question, "what taking it over does").toContainText(`Its URL now: ${hook.url}`);
-  const cancel = () => question.getByRole("button", { name: "Cancel", exact: true }).click();
+  const cancel = () => cancelButton(question).click();
   expect.soft(await sentWithin(her.page, "PATCH", path, cancel), "Cancel sends nothing").toBe(false);
   await expect(question).toHaveCount(0);
   await expect.soft(toggle, "still on").toBeChecked();

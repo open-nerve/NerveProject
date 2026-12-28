@@ -6,16 +6,11 @@ import { failedLoads } from "../../fixtures/cycle-pages";
 import { sentWithin } from "../../fixtures/dialogs";
 import { pageFileStory } from "../../fixtures/file-story";
 import { submitIntakeIssue, triageIntakeIssue } from "../../fixtures/intake";
-import {
-  assetOf,
-  confirmation,
-  descriptionOf,
-  intakeFilesWorld,
-  pasteImage,
-  type PersonPage,
-} from "../../fixtures/intake-files";
+import { assetOf, confirmation, intakeFilesWorld, pasteImage, type PersonPage } from "../../fixtures/intake-files";
 import { identifierOf, intakeEditPath } from "../../fixtures/intake-pages";
 import type { Issue } from "../../fixtures/issues";
+import { editorImages } from "../../fixtures/locators/editor";
+import { descriptionOf } from "../../fixtures/locators/issue-detail";
 import { expectDecoded, redPixel } from "../../fixtures/profile-images-page";
 import { holdAnswer } from "../../fixtures/settings-pages";
 import { expect } from "../../fixtures/test";
@@ -37,9 +32,9 @@ const imageIds = (html: string) => [...html.matchAll(/src="([0-9a-f-]{36})"/g)].
  * and a paste of an image taken by nothing and sending no upload.
  */
 async function expectReadsAlone(who: PersonPage, issue: Issue, images: number) {
-  const description = descriptionOf(who.page, issue);
+  const description = descriptionOf(who.page, issue.id);
   await expect(description).toHaveAttribute("contenteditable", "false");
-  await expect(description.locator("img.image-component")).toHaveCount(images);
+  await expect(editorImages(description)).toHaveCount(images);
   const paste = async () => {
     expect(await pasteInto(description, {}, [pngFile("not-mine.png")])).toBe(false);
   };
@@ -59,12 +54,12 @@ pageFileStory(
     // gus's own: his paste is prepared, sent and confirmed, then the description saved with it, by the intake's change.
     const own = await intake.signIn(gus);
     await intake.open(own, login);
-    const description = descriptionOf(own.page, login);
+    const description = descriptionOf(own.page, login.id);
     await expect(description).toHaveAttribute("contenteditable", "true");
     const shot = pngFile("login-error.png");
     const { id: shotId, save } = await pasteImage(own.page, login, shot, intakeEditPath(login));
     expect(save.status()).toBe(200);
-    await expectDecoded(description.locator("img.image-component"));
+    await expectDecoded(editorImages(description));
     expect(own.writes).toEqual([
       {
         write: "POST /api/v0/assets",
@@ -88,7 +83,7 @@ pageFileStory(
     // bob reads it, the image too, and uploads nothing.
     const reader = await intake.signIn(bob);
     await intake.open(reader, login);
-    await expectDecoded(descriptionOf(reader.page, login).locator("img.image-component"));
+    await expectDecoded(editorImages(descriptionOf(reader.page, login.id)));
     await expectReadsAlone(reader, login, 1);
     expect(reader.writes).toEqual([]);
     await reader.settled();
@@ -117,7 +112,7 @@ pageFileStory(
     await expect(placeholder.getByRole("alert")).toHaveText(
       "The intake work item has been accepted, declined or marked a duplicate. It can no longer be edited in the intake."
     );
-    await expect(description.locator("img.image-component")).toHaveCount(1);
+    await expect(editorImages(description)).toHaveCount(1);
     expect(await uploadsNamed(db, login.id, "second.png")).toEqual([false]);
     expect(await intakeRowOf(db, login.id)).toMatchObject({ status: "declined" });
     expect((await contentOf(db, login.id)).description_html).toBe(saved);
@@ -150,13 +145,13 @@ pageFileStory(
     // bob's: his paste bound by the work item's own change.
     const member = await intake.signIn(bob);
     await member.page.goto(page);
-    const description = descriptionOf(member.page, signup);
+    const description = descriptionOf(member.page, signup.id);
     await expect(description).toHaveAttribute("contenteditable", "true");
     await member.settled();
     const picture = pngFile("signup-form.png", redPixel);
     const { id: pictureId, save } = await pasteImage(member.page, signup, picture, `/api/v0/issues/${signup.id}`);
     expect(save.status()).toBe(200);
-    await expectDecoded(description.locator("img.image-component"));
+    await expectDecoded(editorImages(description));
     expect(member.writes.map(({ write }) => write)).toEqual([
       "POST /api/v0/assets",
       `POST /api/v0/assets/${pictureId}/complete`,
@@ -177,7 +172,7 @@ pageFileStory(
     // gus's: his own work item, which he reads alone now, bob's image too.
     const guest = await intake.signIn(gus);
     await guest.page.goto(page);
-    await expectDecoded(descriptionOf(guest.page, signup).locator("img.image-component"));
+    await expectDecoded(editorImages(descriptionOf(guest.page, signup.id)));
     await expectReadsAlone(guest, signup, 1);
     expect(guest.writes).toEqual([]);
     await guest.settled();

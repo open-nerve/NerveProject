@@ -10,6 +10,7 @@ import {
   modalDialog,
   pageBehindHidden,
 } from "../../fixtures/dialogs";
+import { deleteButton } from "../../fixtures/locators/controls";
 import { selectCommand } from "../../fixtures/power-k";
 import { chooseByKeyboard } from "../../fixtures/menus";
 import { tabCycle } from "../../fixtures/project-pages";
@@ -117,7 +118,7 @@ test("S6 (page): a dialog opened over another, the revoke dialog over the settin
   await revoke.click();
   const dialogs = modalDialog(page);
   await expect(dialogs).toHaveCount(2);
-  await expect(dialogs.last().getByRole("button", { name: "Delete" })).toBeVisible();
+  await expect(deleteButton(dialogs.last())).toBeVisible();
   await expect(dialogs.last()).toHaveAccessibleName("Delete access token");
   // The settings dialog beneath, as the page behind both: inert and hidden.
   expect(

@@ -11,6 +11,10 @@ import { watchPage } from "../../fixtures/browser";
 import { dayFromToday, recordApi } from "../../fixtures/cycle-pages";
 import { modalDialog, shownWithin } from "../../fixtures/dialogs";
 import { expectListPageQuiet } from "../../fixtures/issue-list-page";
+import { saveButton } from "../../fixtures/locators/controls";
+import { editable } from "../../fixtures/locators/editor";
+import { titleField } from "../../fixtures/locators/issue-dialog";
+import { addIssueButton } from "../../fixtures/locators/issue-list";
 import { bodiesSent, cycleListWorld, rowOptions, shownItems } from "../../fixtures/planning-list-pages";
 import { answerTo, expectListBesideButton, moveWithinApp, transitionsEnded } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
@@ -102,20 +106,18 @@ test("G4 (page): on Fix the login's page its cycle, opened by the keyboard besid
   await moveWithinApp(page, w.path(now.id), () => expect.poll(() => shownItems(page)).toEqual(["Plan"]));
   const created = `/api/v0/projects/${w.web.id}/issues`;
   const creations = await bodiesSent(page, browserName, "POST", created);
-  await page.getByRole("button", { name: "Add work item", exact: true }).click();
+  await addIssueButton(page).click();
   const form = modalDialog(page);
   // the dialog's list opens beside its button once the dialog has come in, its description's editor above the fields
-  await expect(form.locator('[contenteditable="true"]')).toBeVisible();
+  await expect(editable(form)).toBeVisible();
   await transitionsEnded(form);
   await form.getByRole("button", { name: "Cycle: Now", exact: true }).click();
   await expectListBesideButton(page, form.getByRole("button", { name: "Cycle: Now", exact: true }));
   await expect(options).toHaveText(["No cycle", "Next", "Now"]);
   await page.getByRole("option", { name: "Next", exact: true }).click();
   await expect(form.getByRole("button", { name: "Cycle: Next", exact: true })).toBeVisible();
-  await form.getByRole("textbox", { name: "Title", exact: true }).fill("Made on Now's page");
-  const answer = await answerTo(page, "POST", created, () =>
-    form.getByRole("button", { name: "Save", exact: true }).click()
-  );
+  await titleField(form).fill("Made on Now's page");
+  const answer = await answerTo(page, "POST", created, () => saveButton(form).click());
   expect(answer.status()).toBe(201);
   const made = (await answer.json()) as { id: string };
   await expect(form).toHaveCount(0);

@@ -24,6 +24,8 @@ import {
   submitNamed,
   triagePath,
 } from "../../fixtures/intake-pages";
+import { deleteButton, deleteItem } from "../../fixtures/locators/controls";
+import { closePeekButton } from "../../fixtures/locators/issue-peek";
 import { detailPath, expectNothingSelected, notificationsPath } from "../../fixtures/notification-pages";
 import { notificationsSent } from "../../fixtures/notifications";
 import { answerTo, expectPopupBesideButton, moveWithinApp } from "../../fixtures/settings-pages";
@@ -84,7 +86,7 @@ test("H10 (page): alice, Web's admin, opens the notifications of three pending w
     "href",
     `/${slug}/projects/${web.id}/intake?currentTab=open&inboxIssueId=${crash.id}`
   );
-  await expect(page.getByRole("button", { name: "Close the peek view", exact: true })).toHaveCount(0);
+  await expect(closePeekButton(page)).toHaveCount(0);
   await expect(previewOf(page).getByRole("button", { name: /^(Previous|Next) work item$/ })).toHaveCount(0);
   await expect(detail.getByRole("button", { name: "Bug", exact: true })).toBeVisible();
   const assignees = detail.getByRole("button", { name: "Add assignees Alice", exact: true });
@@ -162,7 +164,7 @@ test("H10 (page): alice, Web's admin, opens the notifications of three pending w
   await expectLanded(detail);
   await expect(moving).toHaveCount(0);
   await expect(shownStatus(page, "Accepted")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Close the peek view", exact: true })).toHaveCount(0);
+  await expect(closePeekButton(page)).toHaveCount(0);
   expect(await listedIds(page)).toEqual(ids);
   await readsSettled(sent);
   expect(await Promise.all([crash, slow, dark].map(async (issue) => (await intakeRowOf(db, issue.id)).status))).toEqual(
@@ -205,7 +207,7 @@ test("H10 (page): bob, Web's member, opens the notifications of a pending, a dec
       `/${slug}/projects/${web.id}/intake?currentTab=${tab}&inboxIssueId=${issue.id}`
     );
     await expect(detail.getByRole("button", { name: /^(Accept|Decline|Options)$/ })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Close the peek view", exact: true })).toHaveCount(0);
+    await expect(closePeekButton(page)).toHaveCount(0);
   };
 
   // Crash on save, pending, and Buy now, declined: each embedded, read twice, nothing to triage.
@@ -219,7 +221,7 @@ test("H10 (page): bob, Web's member, opens the notifications of a pending, a dec
   // its close clears the selection, the focus on its card's main button (O7).
   const darkCard = cardButton(page, assigned, dark);
   expect(await opened(page, darkCard, dark, { gets: 1, versions: true })).toBe(1);
-  const close = page.getByRole("button", { name: "Close the peek view", exact: true });
+  const close = closePeekButton(page);
   await expect(close).toBeVisible();
   await expect(detail).toHaveCount(0);
   await close.click();
@@ -277,15 +279,12 @@ test("H10 (page): alice leaves embedded work items: Close, by the keyboard, clea
   // in its turn, finds the work item gone (nerve's 404).
   expect(await opened(page, card(two), two, reads)).toBe(2);
   await optionsOf(page).click();
-  await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
+  await deleteItem(page).click();
   const gone = page.waitForResponse(
     (r) => r.request().method() === "GET" && new URL(r.url()).pathname === `/api/v0/issues/${two.id}`
   );
   const deleted = await answerTo(page, "DELETE", intakeEditPath(two), () =>
-    page
-      .getByRole("dialog", { name: "Delete work item", exact: true })
-      .getByRole("button", { name: "Delete", exact: true })
-      .click()
+    deleteButton(page.getByRole("dialog", { name: "Delete work item", exact: true })).click()
   );
   expect([deleted.status(), (await gone).status()]).toEqual([204, 404]);
   await expectNothingSelected(page);
@@ -296,12 +295,9 @@ test("H10 (page): alice leaves embedded work items: Close, by the keyboard, clea
   await card(five).click();
   const peekOptions = previewOf(page).getByRole("button", { name: "Options: Five", exact: true });
   await peekOptions.click();
-  await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
+  await deleteItem(page).click();
   const taken = await answerTo(page, "DELETE", `/api/v0/issues/${five.id}`, () =>
-    page
-      .getByRole("dialog", { name: "Delete Work item", exact: true })
-      .getByRole("button", { name: "Delete", exact: true })
-      .click()
+    deleteButton(page.getByRole("dialog", { name: "Delete Work item", exact: true })).click()
   );
   expect(taken.status()).toBe(204);
   await expect(peekOptions).toHaveCount(0);

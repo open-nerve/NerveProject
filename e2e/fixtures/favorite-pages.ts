@@ -21,6 +21,7 @@ import {
   type Favorite,
   type FavoriteCreate,
 } from "./favorites";
+import { mainSidebar } from "./locators/workspace-menu";
 import { createModule } from "./modules";
 import { FAVORITES, valued } from "./mounts";
 import { person } from "./notification-pages";
@@ -103,11 +104,6 @@ export function favoritePath(id: string): string {
 export function favoritesReads(watch: PageWatch, slug: string): number {
   const read = new Set(FAVORITES.map((request) => valued(request, { [slug]: "{slug}" })));
   return watch.apiRequests.filter((request) => read.has(request)).length;
-}
-
-/** The app's main sidebar on page. */
-export function mainSidebar(page: Page): Locator {
-  return page.getByRole("complementary", { name: "Main sidebar", exact: true });
 }
 
 /** The favorites section of the main sidebar: its header, and what it lists while it is open. */

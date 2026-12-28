@@ -12,6 +12,8 @@ import { expectQuietConsole, refuseClipboardWrites, watchPage } from "../../fixt
 import { dismissToasts, toast } from "../../fixtures/cycle-pages";
 import { shownWithin } from "../../fixtures/dialogs";
 import { createIssue, issueSubscribed, updateIssue } from "../../fixtures/issues";
+import { issueRow } from "../../fixtures/locators/issue-list";
+import { closePeekButton } from "../../fixtures/locators/issue-peek";
 import {
   cardItems,
   cardSaying,
@@ -78,12 +80,12 @@ test("H20 (page): bob's card read while he goes Back leaves no peek and nothing 
   const page = await signedInPage(bob.tokens);
   const watch = await watchPage(page);
   await page.goto(`/${slug}/projects/${web.id}/issues`);
-  await expect(page.locator(`[data-issue-id="${fix.id}"]`)).toBeVisible();
+  await expect(issueRow(page, fix.id)).toBeVisible();
   const cards = cardItems(page);
   await moveWithinApp(page, notificationsPath(slug), cards.first());
   const more = page.getByRole("button", { name: "Load more", exact: true });
   await expect(cards).toHaveCount(100);
-  const peekClose = page.getByRole("button", { name: "Close the peek view", exact: true });
+  const peekClose = closePeekButton(page);
   // L98's peek opened and closed first, its modules loaded before any route: WebKit fetches again what it preloaded once
   // a route is installed, and reports it unused (g11, i13)
   await cardSaying(page, "Alice added the label L98").getByRole("button").first().click();
@@ -95,7 +97,7 @@ test("H20 (page): bob's card read while he goes Back leaves no peek and nothing 
   );
   await expect(peekClose).toBeVisible();
   await page.goBack();
-  await expect(page.locator(`[data-issue-id="${fix.id}"]`)).toBeVisible();
+  await expect(issueRow(page, fix.id)).toBeVisible();
   expect((await opened.release()).status()).toBe(200);
   expect(await shownWithin(page.getByLabel("Notifications", { exact: true }).getByRole("dialog"))).toBe(false);
   await expect(peekClose).toHaveCount(0);

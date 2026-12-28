@@ -19,6 +19,10 @@ import { expectArrival, signInPath, submitSignIn } from "../../fixtures/auth-pag
 import { watchPage } from "../../fixtures/browser";
 import { focusInDialog, modalDialog, pageBehindHidden } from "../../fixtures/dialogs";
 import { expectListPageQuiet, issueListProject } from "../../fixtures/issue-list-page";
+import { deleteButton, deleteItem, retryButton } from "../../fixtures/locators/controls";
+import { editable } from "../../fixtures/locators/editor";
+import { titleField } from "../../fixtures/locators/issue-dialog";
+import { issueRow } from "../../fixtures/locators/issue-list";
 import { answerTo, registerOnboarded, sentHeld } from "../../fixtures/settings-pages";
 import {
   createDraft,
@@ -244,7 +248,7 @@ test("I14 (page): personal unassigned drafts paginate with server totals, preser
   await expect(page.locator("[data-issue-id]")).toHaveCount(51);
   await c12Evidence(page, "B18", "unassigned-drafts-51-rows");
   await expect(page.getByRole("button", { name: "Load more", exact: false })).toHaveCount(0);
-  const row = page.locator(`[data-issue-id="${draft.id}"]`);
+  const row = issueRow(page, draft.id);
   const trigger = row.locator('button[aria-haspopup="menu"]:visible').last();
   await expect(trigger).toHaveAccessibleName("Unassigned original options");
   await trigger.focus();
@@ -262,11 +266,11 @@ test("I14 (page): personal unassigned drafts paginate with server totals, preser
   // The modal reads the draft's attachments as it opens; closing it before nerve answers aborts that read (its signal).
   await answerTo(page, "GET", files, () => page.getByRole("menuitem", { name: "Edit", exact: true }).press("Enter"));
   const modal = modalDialog(page);
-  await expect(modal.getByRole("textbox", { name: "Title", exact: true })).toHaveValue(payload.name);
+  await expect(titleField(modal)).toHaveValue(payload.name);
   await c12Evidence(page, "B18", "unassigned-draft-edit");
   expect(await pageBehindHidden(page)).toBe(true);
-  await expect(modal.locator('[contenteditable="true"]')).toContainText("Keep unfinished content");
-  await modal.getByRole("textbox", { name: "Title", exact: true }).fill("Unassigned edited");
+  await expect(editable(modal)).toContainText("Keep unfinished content");
+  await titleField(modal).fill("Unassigned edited");
   const save = await sentHeld(page, "PATCH", `/api/v0/drafts/${draft.id}`, () =>
     modal.getByRole("button", { name: "Update", exact: true }).dblclick()
   );
@@ -284,17 +288,15 @@ test("I14 (page): personal unassigned drafts paginate with server totals, preser
   expect((await save.release()).status()).toBe(200);
   await expect(modal).toHaveCount(0);
   await answerTo(page, "GET", files, () => row.getByText("Unassigned edited", { exact: true }).dblclick());
-  await expect(modal.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("Unassigned edited");
-  await expect(modal.locator('[contenteditable="true"]')).toContainText("Keep unfinished content");
+  await expect(titleField(modal)).toHaveValue("Unassigned edited");
+  await expect(editable(modal)).toContainText("Keep unfinished content");
   await page.keyboard.press("Escape");
   await expect(modal).toHaveCount(0);
   await trigger.press("Enter");
-  await page.getByRole("menuitem", { name: "Delete", exact: true }).press("Enter");
+  await deleteItem(page).press("Enter");
   await expect(modal.getByRole("heading", { name: "Delete draft", exact: true })).toBeVisible();
   await c12Evidence(page, "B18", "draft-delete-confirmation");
-  const deletion = await sentHeld(page, "DELETE", `/api/v0/drafts/${draft.id}`, () =>
-    modal.getByRole("button", { name: "Delete", exact: true }).dblclick()
-  );
+  const deletion = await sentHeld(page, "DELETE", `/api/v0/drafts/${draft.id}`, () => deleteButton(modal).dblclick());
   await page.keyboard.press("Escape");
   await expect(modal).toHaveCount(1);
   expect((await deletion.release()).status()).toBe(204);
@@ -337,14 +339,14 @@ test("I14 (page): publish saves latest form first, retains it on refusal, and co
   const listPath = `/api/v0/workspaces/${seed.slug}/drafts`;
   const files = `${path}/attachments`;
   const watch = await openDrafts(page, seed.slug, seed.member.email);
-  const row = page.locator(`[data-issue-id="${draft.id}"]`);
+  const row = issueRow(page, draft.id);
   await row.locator('button[aria-haspopup="menu"]:visible').last().press("Enter");
   // Publishing retires the modal's files and aborts the attachments read they start on opening and after a refusal.
   const move = page.getByRole("menuitem", { name: "Move to project", exact: true });
   await answerTo(page, "GET", files, () => move.press("Enter"));
   const modal = modalDialog(page);
-  await expect(modal.locator('[contenteditable="true"]')).toContainText("Published content");
-  await modal.getByRole("textbox", { name: "Title", exact: true }).fill("Latest published");
+  await expect(editable(modal)).toContainText("Published content");
+  await titleField(modal).fill("Latest published");
   let refusePublish = true;
   await page.route(
     (url) => url.pathname === publishPath,
@@ -368,7 +370,7 @@ test("I14 (page): publish saves latest form first, retains it on refusal, and co
   expect((await refused).status()).toBe(409);
   await reread;
   await expect(publish).toBeEnabled();
-  await expect(modal.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("Latest published");
+  await expect(titleField(modal)).toHaveValue("Latest published");
   await c12Evidence(page, "B18", "publication-conflict-keeps-input");
   expect(await draftRead(api, seed.member.token, draft.id)).toMatchObject({
     status: 200,
@@ -398,13 +400,9 @@ test("I14 (page): publish saves latest form first, retains it on refusal, and co
   await expect(row).toHaveCount(0);
   await expect(page.getByRole("alert")).toBeVisible();
   await c12Evidence(page, "B18", "published-list-get-refusal");
-  expect(
-    (
-      await answerTo(page, "GET", listPath, () =>
-        page.getByRole("alert").getByRole("button", { name: "Retry", exact: true }).click()
-      )
-    ).status()
-  ).toBe(200);
+  expect((await answerTo(page, "GET", listPath, () => retryButton(page.getByRole("alert")).click())).status()).toBe(
+    200
+  );
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(page.getByText("0", { exact: true })).toBeVisible();
   expect(watch.apiRequests.filter((request) => request === `POST ${publishPath}`)).toHaveLength(2);
@@ -456,11 +454,11 @@ test("I14 (page): making a copy preserves unresolved draft fields through the ac
   const payload = unresolved("Original copy source", "<p>Preserve unfinished content</p>");
   const original = await createDraft(api, token, slug, { payload });
   const watch = await openDrafts(page, slug, email);
-  await page.locator(`[data-issue-id="${original.id}"] button[aria-haspopup="menu"]:visible`).last().click();
+  await issueRow(page, original.id).locator('button[aria-haspopup="menu"]:visible').last().click();
   await page.getByRole("menuitem", { name: "Make a copy", exact: true }).click();
   const modal = modalDialog(page);
-  await expect(modal.locator('[contenteditable="true"]')).toContainText("Preserve unfinished content");
-  await modal.getByRole("textbox", { name: "Title", exact: true }).fill("Copied draft");
+  await expect(editable(modal)).toContainText("Preserve unfinished content");
+  await titleField(modal).fill("Copied draft");
   await c12Evidence(page, "B18", "unassigned-copy-preserves-content");
   const saved = await sentHeld(page, "POST", `/api/v0/workspaces/${slug}/drafts`, () =>
     modal.getByRole("button", { name: "Save to Drafts", exact: true }).dblclick()
@@ -470,7 +468,7 @@ test("I14 (page): making a copy preserves unresolved draft fields through the ac
   expect(response.status()).toBe(201);
   const copy = await response.json();
   await expect(modal).toHaveCount(0);
-  await expect(page.locator(`[data-issue-id="${copy.id}"]`)).toContainText("Copied draft");
+  await expect(issueRow(page, copy.id)).toContainText("Copied draft");
   expect(watch.apiRequests.filter((request) => request === `POST /api/v0/workspaces/${slug}/drafts`)).toHaveLength(1);
   expect(
     await db.query("SELECT id, payload, project_id FROM draft_issues WHERE workspace_id=$1 ORDER BY id", [

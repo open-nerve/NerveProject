@@ -12,6 +12,8 @@ import {
   toast,
 } from "../../fixtures/cycle-pages";
 import { modalDialog, sentWithin, shownWithin } from "../../fixtures/dialogs";
+import { deleteButton, deleteItem } from "../../fixtures/locators/controls";
+import { titleField } from "../../fixtures/locators/issue-dialog";
 import { APP, FAVORITES, WORKSPACE, valued } from "../../fixtures/mounts";
 import { shownItems } from "../../fixtures/planning-list-pages";
 import { answerTo, sentTo } from "../../fixtures/settings-pages";
@@ -152,7 +154,7 @@ test("H14 (page): bob's Add view opens Create View, its name empty and focused; 
   await pageMain(page).getByRole("button", { name: "Add view", exact: true }).click();
   const dialog = modalDialog(page);
   await expect(dialog).toHaveAccessibleName("Create View");
-  const name = dialog.getByRole("textbox", { name: "Title", exact: true });
+  const name = titleField(dialog);
   await expect(name).toHaveValue("");
   await expect(name).toBeFocused();
   // A blank name, then one of 256 characters: refused under it, its focus, nothing sent.
@@ -232,12 +234,10 @@ test("H14 (page): alice's deletion of Old from its own page's menu goes to Acme'
   await readsSettled(recorded);
   await itemMenu(page, "Old").click();
   expect(await entriesOf(page.getByRole("menu"))).toEqual(OWN);
-  await page.getByRole("menu").getByRole("menuitem", { name: "Delete", exact: true }).click();
+  await deleteItem(page.getByRole("menu")).click();
   const confirm = page.getByRole("dialog", { name: "Are you sure you want to delete this view?", exact: true });
   const notFound = await recordShown(page, "View does not exist");
-  const gone = await answerTo(page, "DELETE", `/api/v0/views/${old.id}`, () =>
-    confirm.getByRole("button", { name: "Delete", exact: true }).click()
-  );
+  const gone = await answerTo(page, "DELETE", `/api/v0/views/${old.id}`, () => deleteButton(confirm).click());
   expect(gone.status()).toBe(204);
   await expect(toast(page, "View deleted successfully.")).toBeVisible();
   await expectArrival(page, workspaceViewsPath(w.slug));
@@ -251,7 +251,7 @@ test("H14 (page): alice's deletion of Old from its own page's menu goes to Acme'
   await chooseFromMenu(page, "Triage", "Edit");
   const dialog = modalDialog(page);
   await expect(dialog).toHaveAccessibleName("Update View");
-  const name = dialog.getByRole("textbox", { name: "Title", exact: true });
+  const name = titleField(dialog);
   await expect(name).toHaveValue("Triage");
   await name.fill("Triage board");
   const edited = await sentTo(page, "PATCH", `/api/v0/views/${triage.id}`, () =>
@@ -264,10 +264,8 @@ test("H14 (page): alice's deletion of Old from its own page's menu goes to Acme'
 
   // bob's Bugs, by its row's right-click menu: the dialog closes, says so, and the row goes, Bugs deleted by her.
   await page.getByRole("link", { name: "Bugs", exact: true }).click({ button: "right" });
-  await page.getByRole("menu").getByRole("menuitem", { name: "Delete", exact: true }).click();
-  const deleted = await answerTo(page, "DELETE", `/api/v0/views/${bugs.id}`, () =>
-    confirm.getByRole("button", { name: "Delete", exact: true }).click()
-  );
+  await deleteItem(page.getByRole("menu")).click();
+  const deleted = await answerTo(page, "DELETE", `/api/v0/views/${bugs.id}`, () => deleteButton(confirm).click());
   expect(deleted.status()).toBe(204);
   await expect(confirm).toHaveCount(0);
   await expect(toast(page, "View deleted successfully.")).toBeVisible();

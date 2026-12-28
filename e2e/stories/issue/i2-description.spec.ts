@@ -21,6 +21,11 @@ import {
   type IssueUpdate,
 } from "../../fixtures/issues";
 import { instantKey } from "../../fixtures/instant";
+import { retryButton, saveButton } from "../../fixtures/locators/controls";
+import { editable, editorImages } from "../../fixtures/locators/editor";
+import { descriptionEditor, issueTitle, newCommentEditor } from "../../fixtures/locators/issue-detail";
+import { newIssueDialog, titleField } from "../../fixtures/locators/issue-dialog";
+import { addIssueButton } from "../../fixtures/locators/issue-list";
 import { expect, test } from "../../fixtures/test";
 import type { Database } from "../../fixtures/db";
 import { openIssueDetail } from "../../fixtures/issue-detail-page";
@@ -84,7 +89,7 @@ test("I2 (page): real description editing and undo-redo keep the visible value, 
     if (request.method() === "PATCH" && new URL(request.url()).pathname === path) bodies.push(request.postDataJSON());
   });
   const watch = await openIssueDetail(page, seed, issue);
-  const editor = page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`);
+  const editor = descriptionEditor(page, issue.id);
   await expect(editor).toHaveText("First");
   expect(
     (
@@ -143,12 +148,8 @@ test("I2 (page): real description editing and undo-redo keep the visible value, 
   await expect(page.getByRole("alert")).toContainText("The server is busy. Please try again later.");
   await c12Evidence(page, "B14", "refused-description-keeps-input");
   expect(await descriptionAuditRows(db, issue.id)).toEqual(beforeUndo);
-  expect(
-    (
-      await answerTo(page, "PATCH", path, () => page.getByRole("button", { name: "Retry", exact: true }).click())
-    ).status()
-  ).toBe(200);
-  await expect(page.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
+  expect((await answerTo(page, "PATCH", path, () => retryButton(page).click())).status()).toBe(200);
+  await expect(retryButton(page)).toHaveCount(0);
   await c12Evidence(page, "B14", "description-retry-confirmed");
   expect(bodies).toHaveLength(3);
   const last = bodies[2] as IssueUpdate;
@@ -209,11 +210,11 @@ async function readThenEdited(
   const before = await descriptionAuditRows(db, issue.id);
   const watch = await openIssueDetail(page, seed, issue);
   const saves = () => watch.apiRequests.filter((request) => request === `PATCH ${path}`);
-  const editor = page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`);
+  const editor = descriptionEditor(page, issue.id);
   await shown(editor);
   await editor.locator("p").first().click();
   await expect(editor).toBeFocused();
-  await page.getByRole("textbox", { name: "Work item title", exact: true }).click();
+  await issueTitle(page).click();
   await expect(editor).not.toBeFocused();
   await page.waitForTimeout(3_500);
   expect(saves()).toEqual([]);
@@ -265,7 +266,7 @@ test("I2 (page): opening a description that another member wrote through the API
   });
   const shown = async (editor: Locator) => {
     await expect.poll(() => editor.locator("pre code").allTextContents()).toEqual([setup, main]);
-    await expectDecoded(editor.locator("img.image-component"));
+    await expectDecoded(editorImages(editor));
   };
   const stored = await readThenEdited({ db, page }, seed, issue, shown, ["After", " all"]);
   expect(asWritten(stored)).toBe(asWritten(issue.description_html).replace("<p>After</p>", "<p>After all</p>"));
@@ -358,7 +359,7 @@ test("I2 (page): the very first character typed into an empty description, a new
     await page.keyboard.insertText("文");
     await expect(field).toHaveText(`${after}中文`);
   };
-  const editorOf = ({ id }: Issue) => page.locator(`[id="editor-container-${id}"] [contenteditable="true"]`);
+  const editorOf = ({ id }: Issue) => descriptionEditor(page, id);
   const expectStored = ({ id }: Issue, html: RegExp) =>
     expect
       .poll(
@@ -369,12 +370,12 @@ test("I2 (page): the very first character typed into an empty description, a new
       .toMatch(html);
 
   const { watch } = await openIssueList(page, seed);
-  await page.getByRole("button", { name: "Add work item", exact: true }).click();
-  const form = page.getByRole("dialog", { name: "Create new work item", exact: true });
-  await form.getByRole("textbox", { name: "Title", exact: true }).fill("Described at once");
-  await type(form.locator('[contenteditable="true"]'));
+  await addIssueButton(page).click();
+  const form = newIssueDialog(page);
+  await titleField(form).fill("Described at once");
+  await type(editable(form));
   const created = await answerTo(page, "POST", `/api/v0/projects/${seed.project.id}/issues`, () =>
-    form.getByRole("button", { name: "Save", exact: true }).click()
+    saveButton(form).click()
   );
   expect(created.status()).toBe(201);
   expect((await created.json()).description_html).toMatch(only);
@@ -384,7 +385,7 @@ test("I2 (page): the very first character typed into an empty description, a new
   await type(editorOf(issue));
   await expectStored(issue, only);
 
-  await type(page.locator(`[id^="editor-container-add_comment_${issue.id}_"] [contenteditable="true"]`));
+  await type(newCommentEditor(page, issue.id));
   const commented = await answerTo(page, "POST", `/api/v0/issues/${issue.id}/comments`, () =>
     page.getByRole("button", { name: "Comment", exact: true }).click()
   );
@@ -413,8 +414,8 @@ test("I2 (page): while the user of an input method looks for the characters, the
   const watch = await openIssueDetail(page, seed, issue);
   const path = `/api/v0/issues/${issue.id}`;
   const bodies = await bodiesSentTo(page, "PATCH", path);
-  const title = page.getByRole("textbox", { name: "Work item title", exact: true });
-  const description = page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`);
+  const title = issueTitle(page);
+  const description = descriptionEditor(page, issue.id);
   const compose = async (field: Locator) => {
     await field.click();
     await page.keyboard.press("End");
@@ -455,7 +456,7 @@ test("I2 (page): a word of a description that is still being spelled ten seconds
   });
   const watch = await openIssueDetail(page, seed, issue);
   const path = `/api/v0/issues/${issue.id}`;
-  const description = page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`);
+  const description = descriptionEditor(page, issue.id);
   /** The versions, each with what it says, and the activity's entries of the description. */
   const recorded = async () => {
     const [, versions, activity] = await descriptionAuditRows(db, issue.id);

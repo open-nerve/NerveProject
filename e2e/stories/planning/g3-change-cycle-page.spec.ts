@@ -39,6 +39,8 @@ import {
   modalDialog,
   shownWithin,
 } from "../../fixtures/dialogs";
+import { cancelButton, deleteButton } from "../../fixtures/locators/controls";
+import { titleField } from "../../fixtures/locators/issue-dialog";
 import {
   APP,
   FAVORITES,
@@ -140,7 +142,7 @@ test("G3 (page): a right-click on Beta's row opens its menu, inert while closed,
   await expect(rowMenu).toHaveCount(0);
   const dialog = modalDialog(page);
   await expect(dialog).toHaveAccessibleName("Update cycle");
-  const name = dialog.getByRole("textbox", { name: "Title", exact: true });
+  const name = titleField(dialog);
   await expect(name).toHaveValue("Beta");
   expect(await closedByEscape(page)).toBe(true);
 
@@ -159,7 +161,7 @@ test("G3 (page): a right-click on Beta's row opens its menu, inert while closed,
   const renamed = await sentHeld(page, "PATCH", alphaPath, () => update.click());
   expect(renamed.body).toEqual({ name: "Sprint A", start_date: a1, end_date: a20 });
   expect(await closedByEscape(page)).toBe(false);
-  expect(await enabledWithin(dialog.getByRole("button", { name: "Cancel", exact: true }))).toBe(false);
+  expect(await enabledWithin(cancelButton(dialog))).toBe(false);
   expect((await renamed.release()).status()).toBe(200);
   expect(await closedWithin(page)).toBe(true);
   await expect(toast(page, "Cycle updated successfully.")).toBeVisible();
@@ -229,7 +231,7 @@ test("G3 (page): a right-click on Beta's row opens its menu, inert while closed,
   await expect(dialog).toHaveAccessibleName("Delete cycle");
   await expect(dialog).toContainText("Sprint A");
   await turnCycles(api, token, web, false);
-  const confirm = dialog.getByRole("button", { name: "Delete", exact: true });
+  const confirm = deleteButton(dialog);
   const off = await sentTo(page, "DELETE", alphaPath, () => confirm.click());
   expect(off.answer.status()).toBe(409);
   const refusal = toast(page, "Cycles are turned off in this project. Turn them on to change them.");
@@ -237,13 +239,13 @@ test("G3 (page): a right-click on Beta's row opens its menu, inert while closed,
   expect(await announced(refusal)).toBe(true);
   expect(await closedWithin(page)).toBe(false);
   await expectCycles(db, web.id, rows);
-  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await cancelButton(dialog).click();
   expect(await closedWithin(page)).toBe(true);
   await turnCycles(api, token, web, true);
   await chooseFromMenu(page, "Sprint A", "Delete");
   const deletion = await sentHeld(page, "DELETE", alphaPath, () => confirm.click());
   expect(await closedByEscape(page)).toBe(false);
-  expect(await enabledWithin(dialog.getByRole("button", { name: "Cancel", exact: true }))).toBe(false);
+  expect(await enabledWithin(cancelButton(dialog))).toBe(false);
   expect((await deletion.release()).status()).toBe(204);
   expect(await closedWithin(page)).toBe(true);
   await expect(toast(page, "Cycle deleted successfully.")).toBeVisible();

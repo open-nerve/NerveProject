@@ -24,6 +24,8 @@ import {
   pageBehindHidden,
 } from "../../fixtures/dialogs";
 import { furnishIssueRows, furnishPlanningRows } from "../../fixtures/furnish";
+import { cancelButton, deleteButton } from "../../fixtures/locators/controls";
+import { mainSidebar } from "../../fixtures/locators/workspace-menu";
 import { answerTo, registerOnboarded, sentHeld } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 import { anotherBrowser } from "../../fixtures/workspace-pages";
@@ -253,15 +255,15 @@ test("P4 (page): the admin archives a project from its settings, the dialog held
   // An Escape that ends an input method's composition in the deletion's name field is the input method's: the dialog
   // stays open, and a plain Escape still closes it. While it is open the page behind it is inert and hidden; closed,
   // the page is back, and so is the focus, on the button that opened it. Each dialog is named by its title.
-  const deleteButton = page.getByRole("button", { name: "Delete", exact: true });
-  await deleteButton.click();
+  const opener = deleteButton(page);
+  await opener.click();
   await expect(modalDialog(page)).toHaveAccessibleName("Delete project");
   await page.locator("#projectName").fill("We");
   expect(await pageBehindHidden(page)).toBe(true);
   expect(await closedByComposingEscape(page.locator("#projectName"))).toBe(false);
   expect(await closedByEscape(page)).toBe(true);
   expect(await pageBehindHidden(page)).toBe(false);
-  await expect(deleteButton).toBeFocused();
+  await expect(opener).toBeFocused();
   // The admin archives Web: the dialog cannot be closed, nor Web archived twice, and the page stays, until nerve has
   // archived it.
   await page.getByRole("button", { name: "Archive", exact: true }).click();
@@ -269,14 +271,14 @@ test("P4 (page): the admin archives a project from its settings, the dialog held
   const archive = await sentHeld(page, "POST", `/api/v0/projects/${web.id}/archive`, () =>
     page.getByRole("dialog").getByRole("button", { name: "Archive" }).click()
   );
-  await expect(page.getByRole("dialog").getByRole("button", { name: "Cancel" })).toBeDisabled();
+  await expect(cancelButton(page.getByRole("dialog"))).toBeDisabled();
   expect(await enabledWithin(page.getByRole("dialog").getByRole("button", { name: "Archiving" }))).toBe(false);
   expect(await closedByEscape(page)).toBe(false);
   expect(new URL(page.url()).pathname).toBe(general);
   expect((await archive.release()).status()).toBe(200);
   await expectArrival(page, `/${slug}/projects`);
   await expect(page.getByText("Web has been archived successfully")).toBeVisible();
-  const sidebar = page.getByRole("complementary", { name: "Main sidebar" });
+  const sidebar = mainSidebar(page);
   await expect(sidebar.getByText("Ops", { exact: true })).toBeVisible();
   await expect(sidebar.getByText("Web", { exact: true })).toHaveCount(0);
   expect(await archiving(db, web.id)).toEqual({ archived: true, at_its_change: true, by: adminEmail });
@@ -298,7 +300,7 @@ test("P4 (page): the admin archives a project from its settings, the dialog held
   // Web's settings offer him archiving and deleting it, as they do its admins.
   await theOtherAdmin.page.goto(`/${slug}/settings/projects/${web.id}`);
   await expect(theOtherAdmin.page.getByRole("button", { name: "Archive", exact: true })).toBeVisible();
-  await expect(theOtherAdmin.page.getByRole("button", { name: "Delete", exact: true })).toBeVisible();
+  await expect(deleteButton(theOtherAdmin.page)).toBeVisible();
   expect([wesWatch.apiFailures, wesWatch.oldApiRequests, wesWatch.pageErrors]).toEqual([[], [], []]);
   // Two loads: the archived projects, and Web's settings.
   await expectQuietConsole(theOtherAdmin.page, wesWatch);
@@ -310,7 +312,7 @@ test("P4 (page): the admin archives a project from its settings, the dialog held
   await archiveProject(api, admin.access_token, web.id);
   const archives = `/${slug}/projects/archives`;
   await page.goto(archives);
-  await page.getByRole("main").getByRole("button", { name: "Delete" }).click();
+  await deleteButton(page.getByRole("main")).click();
   await page.locator("#projectName").fill("Web");
   await expect(page.getByRole("button", { name: "Delete project" })).toBeDisabled();
   // the hint names the words to type, as the dialog compares them
@@ -319,7 +321,7 @@ test("P4 (page): the admin archives a project from its settings, the dialog held
   const deleting = await sentHeld(page, "DELETE", `/api/v0/projects/${web.id}`, () =>
     page.getByRole("button", { name: "Delete project" }).click()
   );
-  await expect(page.getByRole("dialog").getByRole("button", { name: "Cancel" })).toBeDisabled();
+  await expect(cancelButton(page.getByRole("dialog"))).toBeDisabled();
   expect(await enabledWithin(page.getByRole("dialog").getByRole("button", { name: "Deleting" }))).toBe(false);
   expect(await closedByEscape(page)).toBe(false);
   expect((await deleting.release()).status()).toBe(204);

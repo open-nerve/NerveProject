@@ -15,6 +15,7 @@ import {
   modalDialog,
   pageBehindHidden,
 } from "../../fixtures/dialogs";
+import { cancelButton, deleteButton } from "../../fixtures/locators/controls";
 import {
   answerTo,
   expectPopupBesideButton,
@@ -118,7 +119,7 @@ test("A11 (page): a token created on the page shows once, with the focus on it, 
   await page.getByRole("button", { name: "Add access token" }).first().click();
   await expect(page.getByLabel("Title")).toHaveValue("");
   await expect(page.getByText(created.token)).toHaveCount(0);
-  await page.getByRole("button", { name: "Cancel" }).click();
+  await cancelButton(page).click();
   await expect(page.getByLabel("Title")).toHaveCount(0);
   await expect(page.getByText("Never used")).toBeVisible();
   await expectTokenGone(page, created.token, log);
@@ -138,10 +139,10 @@ test("A11 (page): a token created on the page shows once, with the focus on it, 
   await page.getByRole("button", { name: "Revoke token" }).click();
   await expect(modalDialog(page)).toHaveAccessibleName("Delete access token");
   const revocation = await sentHeld(page, "DELETE", `/api/v0/api-tokens/${created.id}`, () =>
-    page.getByRole("button", { name: "Delete" }).click()
+    deleteButton(page).click()
   );
   expect(await enabledWithin(page.getByRole("button", { name: "Deleting" }))).toBe(false);
-  await expect(page.getByRole("button", { name: "Cancel" })).toBeDisabled();
+  await expect(cancelButton(page)).toBeDisabled();
   expect(await closedByEscape(page)).toBe(false);
   expect(await closedByBackdropClick(page)).toBe(false);
   const revoked = await revocation.release();
@@ -202,7 +203,7 @@ test("A11 (page): what a modal's opening left unfinished stays there: a token an
       page.getByRole("button", { name: "Generate token" }).click(),
     ]);
     expect(await enabledWithin(page.getByRole("button", { name: "Generating" }))).toBe(false);
-    await expect(page.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    await expect(cancelButton(page)).toBeDisabled();
     expect(await closedByEscape(page)).toBe(false);
     expect(await closedByBackdropClick(page)).toBe(false);
     await page.goBack();

@@ -22,6 +22,7 @@ import { sidebarDetail } from "../../fixtures/cycle-progress-pages";
 import { createCycle } from "../../fixtures/cycles";
 import { closedByEscape, closedWithin, modalDialog, shownWithin } from "../../fixtures/dialogs";
 import { createIssue } from "../../fixtures/issues";
+import { titleField } from "../../fixtures/locators/issue-dialog";
 import { moveToWorkspace, moveWithinApp, sentHeld } from "../../fixtures/settings-pages";
 import { stateIds } from "../../fixtures/states";
 import { expect, test } from "../../fixtures/test";
@@ -51,7 +52,7 @@ async function newCycleDialog(page: Page, name: string) {
   await page.getByRole("button", { name: "Add cycle", exact: true }).click();
   const dialog = modalDialog(page);
   await expect(dialog).toHaveAccessibleName("Create cycle");
-  await dialog.getByRole("textbox", { name: "Title", exact: true }).fill(name);
+  await titleField(dialog).fill(name);
   return dialog;
 }
 
@@ -86,7 +87,7 @@ test("G19 (page): mem's new cycle Held is made by nerve while its answer waits, 
 
     // nia's own new cycle dialog: mem's answer arrives, and leaves it open with what she typed, says nothing, and
     // moves nowhere.
-    const name = (await newCycleDialog(page, "Nia's own")).getByRole("textbox", { name: "Title", exact: true });
+    const name = titleField(await newCycleDialog(page, "Nia's own"));
     expect((await held.release()).status()).toBe(201);
     released = true;
     expect(await shownWithin(toast(page, "Cycle created successfully."))).toBe(false);

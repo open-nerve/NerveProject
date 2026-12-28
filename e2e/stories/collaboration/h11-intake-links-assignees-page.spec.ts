@@ -19,6 +19,7 @@ import {
 } from "../../fixtures/intake-pages";
 import type { Issue } from "../../fixtures/issues";
 import { completedLinkCrawl, createIssueLink, listIssueLinks } from "../../fixtures/links";
+import { deleteItem } from "../../fixtures/locators/controls";
 import { expectPopupBesideButton, holdAnswer } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 import { readsSettled } from "../../fixtures/workspace-view-pages";
@@ -131,7 +132,7 @@ test("H11 (page): bob, a member of Web who did not submit it, adds a link to the
   // Alice's deleted by its options' Delete: gone once nerve has deleted it, which the detail says once it has read the
   // work item again.
   await detail.getByRole("button", { name: "Notes options", exact: true }).click();
-  const remove = page.getByRole("menuitem", { name: "Delete", exact: true });
+  const remove = deleteItem(page);
   expect(await wrote(page, writes, "DELETE", `/api/v0/issue-links/${notes.id}`, () => remove.click())).toEqual([
     null,
     204,

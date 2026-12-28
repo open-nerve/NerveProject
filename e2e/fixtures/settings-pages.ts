@@ -3,6 +3,7 @@ import { expect, type Locator, type Page, type Response, type Route } from "@pla
 import type { Api } from "./api";
 import { bearer, register, type AuthTokens } from "./auth";
 import { deferred } from "./deferred";
+import { workspaceMenuOf } from "./locators/workspace-menu";
 
 // The personal settings (M2 design 7.7), as a person uses them.
 
@@ -314,16 +315,6 @@ export async function moveWithinApp(
     window.dispatchEvent(new PopStateEvent("popstate"));
   }, path);
   await (typeof landed === "function" ? landed() : expect(landed, `landed on ${path}`).toBeVisible());
-}
-
-/**
- * The button of the workspace menu, once page shows a page of the workspace of name. The pages of two workspaces have
- * the same controls, keyed by their workspace: the button is one of them, and names the workspace whose they are.
- */
-export function workspaceMenuOf(page: Page, name: string): Locator {
-  return page
-    .getByRole("button", { name: "Open workspace switcher", exact: true })
-    .filter({ has: page.getByText(name, { exact: true }) });
 }
 
 /** Moves page to path, a page of the workspace of name, from one of another workspace (moveWithinApp). */

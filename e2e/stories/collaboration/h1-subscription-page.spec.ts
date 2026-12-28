@@ -12,6 +12,9 @@ import { subscriptionRows } from "../../fixtures/assert/notification";
 import { expectQuietConsole, watchPage, type PageWatch } from "../../fixtures/browser";
 import { dismissToasts, failedLoads, seenBy, toast } from "../../fixtures/cycle-pages";
 import { createIssue, issueArchived } from "../../fixtures/issues";
+import { issueTitle } from "../../fixtures/locators/issue-detail";
+import { issueRow } from "../../fixtures/locators/issue-list";
+import { closePeekButton, peekView } from "../../fixtures/locators/issue-peek";
 import { detailPath, notificationWorld, person } from "../../fixtures/notification-pages";
 import { openCommands, selectCommand } from "../../fixtures/power-k";
 import { holdAnswer, moveWithinApp, sentHeld } from "../../fixtures/settings-pages";
@@ -90,7 +93,7 @@ test("H1 (page): bob subscribes to alice's Fix the login by its detail's header 
   const page = await signedInPage(bob.tokens);
   const watch = await watchPage(page);
   await page.goto(detailPath(slug, "WEB", fix.sequence_id));
-  await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toBeVisible();
+  await expect(issueTitle(page)).toBeVisible();
   const button = subscriptionButton(page);
   await expect(button).toHaveText("Subscribe");
   expect(await subscriptionRows(db, fix.id, bob.id)).toEqual([]);
@@ -163,9 +166,9 @@ test("H1 (page): bob subscribes to Fix the login by the peek's header on Web's l
   const page = await signedInPage(bob.tokens);
   const watch = await watchPage(page);
   await page.goto(`/${slug}/projects/${web.id}/issues`);
-  await page.locator(`[data-issue-id="${fix.id}"]`).click();
-  const peek = page.locator("#full-screen-portal");
-  await expect(peek.getByRole("button", { name: "Close the peek view", exact: true })).toBeVisible();
+  await issueRow(page, fix.id).click();
+  const peek = peekView(page);
+  await expect(closePeekButton(peek)).toBeVisible();
   const read = `/api/v0/issues/${fix.id}`;
   await toggleHeld(
     page,

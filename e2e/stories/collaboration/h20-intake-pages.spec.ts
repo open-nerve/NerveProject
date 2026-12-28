@@ -43,6 +43,7 @@ import {
   triagePath,
 } from "../../fixtures/intake-pages";
 import { createIssue, type Issue } from "../../fixtures/issues";
+import { cancelButton, deleteButton } from "../../fixtures/locators/controls";
 import { zonedDay, zonedMoment } from "../../fixtures/notification-pages";
 import { sentHeld } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
@@ -70,7 +71,7 @@ const dialogNamed = (page: Page, name: string) => page.getByRole("dialog", { nam
 /** Presses the Cancel of the modal named name, by the pointer, and resolves with whether it closed (closedWithin). */
 async function closedByCancel(page: Page, name: string): Promise<boolean> {
   const closed = closedWithin(page);
-  await dialogNamed(page, name).getByRole("button", { name: "Cancel", exact: true }).click();
+  await cancelButton(dialogNamed(page, name)).click();
   return closed;
 }
 
@@ -109,10 +110,7 @@ async function sentLocked(
 async function expectLocked(page: Page, name: string, cancel: boolean) {
   expect(await closedByEscape(page)).toBe(false);
   expect(await closedByBackdropClick(page)).toBe(false);
-  if (cancel)
-    expect(await enabledWithin(dialogNamed(page, name).getByRole("button", { name: "Cancel", exact: true }))).toBe(
-      false
-    );
+  if (cancel) expect(await enabledWithin(cancelButton(dialogNamed(page, name)))).toBe(false);
   expect(await focusInDialog(page)).toBe(true);
 }
 
@@ -343,14 +341,14 @@ test("H20 (page): on a narrow screen, the list over the detail until a row's pre
   // D2 deleted: the selection cleared, then D1, the page's first row, selected, the focus on its detail.
   await narrowOn(page, d2);
   await fromMenu(page, "narrow", "Delete");
-  await dialogNamed(page, "Delete work item").getByRole("button", { name: "Delete", exact: true }).click();
+  await deleteButton(dialogNamed(page, "Delete work item")).click();
   await landsOn(page, "region Intake work item", intakeDetail(page));
   await expectArrival(page, selecting(d1));
 
   // D1, the last, deleted: nothing selected nor to be, the focus on the list's toggle, which says the list is hidden.
   await narrowOn(page, d1);
   await fromMenu(page, "narrow", "Delete");
-  await dialogNamed(page, "Delete work item").getByRole("button", { name: "Delete", exact: true }).click();
+  await deleteButton(dialogNamed(page, "Delete work item")).click();
   await landsOn(page, "button Intake list", listToggle(page));
   await expect(page).not.toHaveURL(addressIs(/inboxIssueId/));
   await expect(listToggle(page)).toHaveAttribute("aria-expanded", "false");

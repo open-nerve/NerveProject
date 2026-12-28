@@ -19,6 +19,8 @@ import {
   listIssueRelations,
   issueUpdated,
 } from "../../fixtures/issues";
+import { descriptionBox } from "../../fixtures/locators/issue-detail";
+import { issueRow } from "../../fixtures/locators/issue-list";
 import { expect, test } from "../../fixtures/test";
 import { issueListProject, expectListPageQuiet } from "../../fixtures/issue-list-page";
 import { openIssueDetail } from "../../fixtures/issue-detail-page";
@@ -50,7 +52,7 @@ test("I9 (page): native candidates create Blocking and cross-project Relates to;
   });
   const watch = await openIssueDetail(page, seed, source);
   // These relation actions start on the loaded detail; C10 separately exercises the pending editor layout.
-  await expect(page.locator(`[id="editor-container-${source.id}"] [contenteditable]`)).toBeVisible();
+  await expect(descriptionBox(page, source.id).locator("[contenteditable]")).toBeVisible();
   const searchPath = `/api/v0/workspaces/${seed.slug}/issue-search`;
   const modal = page.getByRole("dialog", { name: "Add existing work item", exact: true });
   const firstSearch = await answerTo(page, "GET", searchPath, async () => {
@@ -78,7 +80,7 @@ test("I9 (page): native candidates create Blocking and cross-project Relates to;
       .toEqual([{ relation_type: "blocked_by" }]);
     await expect(modal).toHaveCount(1);
     await c12Evidence(page, "B12", "relation-pending");
-    await expect(page.locator(`[data-issue-id="${target.id}"]`)).toHaveCount(0);
+    await expect(issueRow(page, target.id)).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Relations 1", exact: true })).toHaveCount(0);
   } finally {
     expect((await held.release()).status()).toBe(201);
@@ -86,7 +88,7 @@ test("I9 (page): native candidates create Blocking and cross-project Relates to;
   await expect(modal).toHaveCount(0);
   // The section it was added to opened for it.
   await expect(page.getByRole("button", { name: "Relations 1", exact: true })).toHaveAttribute("aria-expanded", "true");
-  await expect(page.locator(`[data-issue-id="${target.id}"]`)).toBeVisible();
+  await expect(issueRow(page, target.id)).toBeVisible();
   // the one beside the name of the section
   await page.getByRole("button", { name: "Add relation", exact: true }).last().click();
   await answerTo(page, "GET", searchPath, () =>
@@ -121,7 +123,7 @@ test("I9 (page): native candidates create Blocking and cross-project Relates to;
     ).status()
   ).toBe(201);
   await expect(modal).toHaveCount(0);
-  await expect(page.locator(`[data-issue-id="${cross.id}"]`)).toBeVisible();
+  await expect(issueRow(page, cross.id)).toBeVisible();
   await c12Evidence(page, "B12", "cross-project-relation-confirmed");
   await expectRelations(
     db,
@@ -157,22 +159,22 @@ test("I9 (page): native candidates create Blocking and cross-project Relates to;
   const answered = await Promise.all(directories);
   expect(await Promise.all(answered.map((answer) => answer.finished()))).toEqual([null, null, null]);
   await page.goto(`/${seed.slug}/browse/WEB-${target.sequence_id}`);
-  await expect(page.locator(`[id="editor-container-${target.id}"] [contenteditable]`)).toBeVisible();
+  await expect(descriptionBox(page, target.id).locator("[contenteditable]")).toBeVisible();
   await page.getByRole("button", { name: "Relations 1", exact: true }).click();
   await expect(page.getByRole("button", { name: "Blocked by", exact: true })).toBeVisible();
-  await expect(page.locator(`[data-issue-id="${source.id}"]`)).toBeVisible();
+  await expect(issueRow(page, source.id)).toBeVisible();
   await expectListPageQuiet(page, watch);
 
   const context = await browser.newContext({ baseURL: new URL(page.url()).origin });
   try {
     const otherPage = await context.newPage();
     const otherWatch = await openIssueDetail(otherPage, { ...seed, project: ops, member: peer }, cross);
-    await expect(otherPage.locator(`[id="editor-container-${cross.id}"] [contenteditable]`)).toBeVisible();
+    await expect(descriptionBox(otherPage, cross.id).locator("[contenteditable]")).toBeVisible();
     const relationsButton = otherPage.getByRole("button", { name: "Relations 1", exact: true });
     await relationsButton.click();
     // Finish revealing the row before Playwright scrolls and clicks its menu through the clip.
     await transitionsEnded(relationsButton.locator("../.."));
-    const row = otherPage.locator(`[data-issue-id="${source.id}"]`);
+    const row = issueRow(otherPage, source.id);
     await expect(row).toBeVisible();
     const relations = await listIssueRelations(api, peer.token, cross.id);
     const relation = relations.find((r) => r.issue.id === source.id);

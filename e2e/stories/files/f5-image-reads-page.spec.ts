@@ -6,6 +6,8 @@ import { signInPath, submitSignIn } from "../../fixtures/auth-pages";
 import { onboard } from "../../fixtures/cycle-progress-pages";
 import { fileWorld } from "../../fixtures/file-world";
 import { createIssue } from "../../fixtures/issues";
+import { issueTitle } from "../../fixtures/locators/issue-detail";
+import { issueRow } from "../../fixtures/locators/issue-list";
 import { expectDecoded } from "../../fixtures/profile-images-page";
 import { s3Test } from "../../fixtures/s3-world";
 import { answerTo, holdAnswer } from "../../fixtures/settings-pages";
@@ -63,7 +65,7 @@ async function avatarList(
   });
   const page = await signedInPage(await login(api, owner.email));
   await page.goto(`/${workspace.slug}/projects/${project.id}/issues`);
-  const row = page.locator(`[data-issue-id="${issue.id}"]`);
+  const row = issueRow(page, issue.id);
   await expect(row.locator(storedImage)).toHaveCount(2);
   // SWR joins a mount's read to one of the last two seconds: past them, a mount that reads is seen to.
   await page.waitForTimeout(2_500);
@@ -78,7 +80,7 @@ test("F5 (page): opening a work item with avatars reads the account no more, and
   const accountReads = await refuseReads(page, "/api/v0/me");
 
   await row.click();
-  const title = page.getByRole("textbox", { name: "Work item title", exact: true });
+  const title = issueTitle(page);
   await expect(title).toHaveValue("Work with avatars");
   await page.waitForTimeout(1_000);
 

@@ -2,6 +2,16 @@ import { expectArrival } from "../../fixtures/auth-pages";
 import { c12Evidence } from "../../fixtures/c12-evidence";
 import type { Locator, Page } from "@playwright/test";
 import { test } from "../../fixtures/filter-browser";
+import { cancelButton } from "../../fixtures/locators/controls";
+import { issueRow } from "../../fixtures/locators/issue-list";
+import { peekView } from "../../fixtures/locators/issue-peek";
+import {
+  addFilterButton,
+  displayButton,
+  groupByToggle,
+  removeFilterButtons,
+} from "../../fixtures/locators/list-controls";
+import { mainSidebar } from "../../fixtures/locators/workspace-menu";
 import { expect } from "../../fixtures/test";
 import { bearer } from "../../fixtures/auth";
 import { expectQuietConsole, requestsElsewhere, watchPage } from "../../fixtures/browser";
@@ -43,13 +53,13 @@ test("C2: actual add, multi-value and operator selectors support keyboard search
   const [seed, year] = await Promise.all([issueListProject(api, info), page.evaluate(() => new Date().getFullYear())]);
   await createIssue(api, seed.member.token, seed.project.id, { name: "High row", priority: "high" });
   const { watch } = await openIssueList(page, seed);
-  const add = page.getByRole("button", { name: "Add filter", exact: true });
+  const add = addFilterButton(page);
   await add.focus();
   await page.keyboard.press("Enter");
   await besideSearch(page, add);
   await searchAndClear(page, "Priority");
   await page.keyboard.press("Enter");
-  const chip = page.getByRole("button", { name: "Remove filter", exact: true }).last().locator("..");
+  const chip = removeFilterButtons(page).last().locator("..");
   const value = chip.getByRole("button", { name: "Select an option", exact: true });
   await expect(page.getByRole("option", { name: "High", exact: true })).toBeVisible();
   await besideSearch(page, value);
@@ -98,7 +108,7 @@ test("C2: display panels anchor and return focus on desktop and mobile; mobile l
   await [1280, 390].reduce(async (previous, width) => {
     await previous;
     await page.setViewportSize({ width, height: 844 });
-    const display = page.getByRole("button", { name: "Display", exact: true });
+    const display = displayButton(page);
     await display.focus();
     await page.keyboard.press("Space");
     const panel = await displayPanel(page);
@@ -118,7 +128,7 @@ test("C2: display panels anchor and return focus on desktop and mobile; mobile l
       expect(trigger.x + trigger.width / 2).toBeGreaterThanOrEqual(box.x);
       expect(trigger.x + trigger.width / 2).toBeLessThanOrEqual(box.x + box.width);
     }
-    const group = panel.getByRole("button", { name: "Group by", exact: true });
+    const group = groupByToggle(panel);
     await c12Evidence(page, "B07", `display-${width}`);
     if ((await group.getAttribute("aria-expanded")) !== "true") await group.click();
     await group.locator("../..").getByRole("button", { name: "Priority", exact: true }).click();
@@ -158,17 +168,14 @@ test("C9: an archive confirmation traps focus, cancels without a write and retur
   await dialog.getByRole("button", { name: "Archive", exact: true }).focus();
   await page.keyboard.press(browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab");
   await expect.poll(() => dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true);
-  await expect(dialog.getByRole("button", { name: "Cancel", exact: true })).toBeFocused();
-  await expect(dialog.getByRole("button", { name: "Cancel", exact: true })).toHaveCSS("outline-style", /auto|solid/);
+  await expect(cancelButton(dialog)).toBeFocused();
+  await expect(cancelButton(dialog)).toHaveCSS("outline-style", /auto|solid/);
   await c12Evidence(page, "B08", "archive-tab-trap");
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   expect(await pageBehindHidden(page)).toBe(false);
   await expect(options).toBeFocused();
-  await page
-    .getByRole("complementary", { name: "Main sidebar", exact: true })
-    .getByRole("link", { name: "Projects", exact: true })
-    .click();
+  await mainSidebar(page).getByRole("link", { name: "Projects", exact: true }).click();
   await page.getByRole("heading", { name: "Web", exact: true }).click();
   await options.click();
   await page.getByRole("menuitem", { name: "Archive", exact: true }).click();
@@ -189,10 +196,10 @@ test("C2: a parent's real custom display and filter buttons anchor their panels 
   const parent = await createIssue(api, seed.member.token, seed.project.id, { name: "Filter parent" });
   await createIssue(api, seed.member.token, seed.project.id, { name: "Filter child", parent_id: parent.id });
   const { watch } = await openIssueList(page, seed);
-  await page.locator(`[data-issue-id="${parent.id}"]`).click();
-  const peek = page.locator("#full-screen-portal");
+  await issueRow(page, parent.id).click();
+  const peek = peekView(page);
   await expect(peek.getByText("Filter child", { exact: true })).toBeVisible();
-  const toolbar = peek.getByRole("button", { name: "Display", exact: true }).locator("../..");
+  const toolbar = displayButton(peek).locator("../..");
   await [720, 500].reduce(async (sized, height) => {
     await sized;
     await page.setViewportSize({ width: 1280, height });

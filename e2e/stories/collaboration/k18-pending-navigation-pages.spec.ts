@@ -14,6 +14,8 @@ import {
   shownRows,
   submitNamed,
 } from "../../fixtures/intake-pages";
+import { deleteButton } from "../../fixtures/locators/controls";
+import { mainSidebar } from "../../fixtures/locators/workspace-menu";
 import { holdRouteModule } from "../../fixtures/route-modules";
 import { answerTo, holdAnswer } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
@@ -87,8 +89,7 @@ test("K18 (page): alice's link pending, its route's module held: the intake's li
   const releaseList = await holdAnswer(page, "GET", `/api/v0/projects/${web.id}/intake-issues`);
   const issuesModule = await holdRouteModule(page, ":workspaceSlug/projects/:projectId/issues");
   await page.goto(intake);
-  const workItems = page
-    .getByRole("complementary", { name: "Main sidebar", exact: true })
+  const workItems = mainSidebar(page)
     .getByRole("link", { name: "Work items", exact: true })
     .and(page.locator(`a[href="${issues}"]`));
   await expect(workItems).toBeVisible();
@@ -139,9 +140,7 @@ test("K18 (page): alice's link pending, its route's module held: the intake's li
   await del.click();
   const dialog = modalDialog(page);
   await expect(dialog).toHaveAccessibleName("Delete this webhook?");
-  const deleted = await answerTo(page, "DELETE", `/api/v0/webhooks/${hook.id}`, () =>
-    dialog.getByRole("button", { name: "Delete", exact: true }).click()
-  );
+  const deleted = await answerTo(page, "DELETE", `/api/v0/webhooks/${hook.id}`, () => deleteButton(dialog).click());
   expect(deleted.status()).toBe(204);
   const [stamped] = await db.query("SELECT deleted_at IS NOT NULL AS deleted FROM webhooks WHERE id = $1", [hook.id]);
   expect.soft(stamped, "nerve's record of the deletion").toEqual({ deleted: true });

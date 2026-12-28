@@ -13,6 +13,7 @@ import {
 } from "./api";
 import { bearer } from "./auth";
 import { demoteToGuest } from "./intake-pages";
+import { addFilterButton, displayButton, removeFilterButtons } from "./locators/list-controls";
 import { PROJECT_VIEWS, valued } from "./mounts";
 import { person } from "./notification-pages";
 import { createProjectView } from "./views";
@@ -170,13 +171,11 @@ export function rowButton(page: Page, name: string): Locator {
  */
 export async function expectDraftControls(page: Page, enabled: boolean, conditions: number): Promise<void> {
   const state = enabled ? "toBeEnabled" : "toBeDisabled";
-  await expect(pageMain(page).getByRole("button", { name: "Remove filter", exact: true })).toHaveCount(
-    enabled ? conditions : 0
-  );
-  await expect(pageMain(page).getByRole("button", { name: "Add filter", exact: true })).toHaveCount(enabled ? 1 : 0);
+  await expect(removeFilterButtons(pageMain(page))).toHaveCount(enabled ? conditions : 0);
+  await expect(addFilterButton(pageMain(page))).toHaveCount(enabled ? 1 : 0);
   await expect(rowButton(page, "Clear all"))[state]();
   await expect(rowButton(page, "Save view"))[state]();
   await expect(layoutButtons(page)).toHaveCount(4);
   await Promise.all((await layoutButtons(page).all()).map((button) => expect(button)[state]()));
-  await expect(pageMain(page).getByRole("button", { name: "Display", exact: true }))[state]();
+  await expect(displayButton(pageMain(page)))[state]();
 }

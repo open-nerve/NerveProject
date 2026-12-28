@@ -5,6 +5,8 @@ import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { failedLoads, menuEntries, recordApi, seenBy, toast } from "../../fixtures/cycle-pages";
 import { addCondition } from "../../fixtures/issue-filters-page";
 import { createIssue } from "../../fixtures/issues";
+import { retryButton } from "../../fixtures/locators/controls";
+import { displayButton, removeFilterButtons } from "../../fixtures/locators/list-controls";
 import { APP, FAVORITES, PROJECT, PROJECT_MEMBER, VISIT, WORKSPACE, valued } from "../../fixtures/mounts";
 import { shownItems } from "../../fixtures/planning-list-pages";
 import { answerTo, holdAnswer, moveWithinApp, sentHeld } from "../../fixtures/settings-pages";
@@ -74,7 +76,7 @@ test("H12 (page): alice's view Hot, opened anew, reads the app's start, the work
   );
 
   // Display, named so: closed, then open; Escape closes it, the focus back on it.
-  const display = pageMain(page).getByRole("button", { name: "Display", exact: true });
+  const display = displayButton(pageMain(page));
   await expect(display).toHaveAttribute("aria-expanded", "false");
   await display.click();
   await expect(display).toHaveAttribute("aria-expanded", "true");
@@ -96,7 +98,7 @@ test("H12 (page): alice's view Hot, opened anew, reads the app's start, the work
   // is the real time's, not the story's: use-view-page-read.test.tsx pins an entry within it (review m2).
   const change = async () => {
     await answerTo(page, "GET", `/api/v0/projects/${w.web.id}/issues`, () =>
-      pageMain(page).getByRole("button", { name: "Remove filter", exact: true }).click()
+      removeFilterButtons(pageMain(page)).click()
     );
     await expect.poll(() => shownItems(page)).toEqual(["Crash", "Typo"]);
     await expect(rowButton(page, "Update view")).toBeVisible();
@@ -111,7 +113,7 @@ test("H12 (page): alice's view Hot, opened anew, reads the app's start, the work
     await expect.poll(() => shownItems(page)).toEqual(["Crash"]);
     await readsSettled(again);
     expect(again().requests.filter((request) => request === viewRead(hot.id))).toHaveLength(1);
-    await expect(pageMain(page).getByRole("button", { name: "Remove filter", exact: true })).toHaveCount(1);
+    await expect(removeFilterButtons(pageMain(page))).toHaveCount(1);
     await expect(rowButton(page, "Update view")).toHaveCount(0);
   };
   await change();
@@ -125,7 +127,7 @@ test("H12 (page): alice's view Hot, opened anew, reads the app's start, the work
   // A narrow screen: the page's own row gives the layouts and the display.
   await page.setViewportSize({ width: 700, height: 720 });
   await expect(pageMain(page).getByRole("button", { name: "Layout", exact: true })).toBeVisible();
-  await expect(pageMain(page).getByRole("button", { name: "Display", exact: true })).toBeVisible();
+  await expect(displayButton(pageMain(page))).toBeVisible();
 
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
   await expectQuietConsole(page, watch);
@@ -150,7 +152,7 @@ test("H12 (page): the header of Web's view's page gives the crumbs to Web's view
   const crumb = viewsCrumb(page, w.slug, w.web.id);
   await page.goto(viewPath(w.slug, w.web.id, urgent.id));
   const switcher = pageMain(page).getByRole("button", { name: "Urgent", exact: true });
-  const display = pageMain(page).getByRole("button", { name: "Display", exact: true });
+  const display = displayButton(pageMain(page));
   await expect(display).toBeVisible();
   await answerTo(page, "GET", `/api/v0/projects/${w.web.id}/views`, () => crumb.click());
   await readsSettled(recorded);
@@ -203,7 +205,7 @@ test("H12 (page): the header of Web's view's page gives the crumbs to Web's view
     );
     await moveWithinApp(page, viewPath(w.slug, w.web.id, urgent.id), page.getByRole("alert"));
     await crumbsAlone();
-    await page.getByRole("button", { name: "Retry", exact: true }).click();
+    await retryButton(page).click();
     await expect(display).toBeVisible();
     failures.push(`500 GET /api/v0/views/${urgent.id}`);
     errors.push("Failed to load resource: the server responded with a status of 500 (Internal Server Error)");
@@ -286,7 +288,7 @@ test("H12 (page): alice's view Mine: her urgent condition is the draft's, offeri
   // bob, a member: his own condition offers him no Update view; the view's menu, no Edit.
   await seenBy(browser, baseURL ?? "", api, w.bob.email, viewPath(w.slug, w.web.id, mine.id), async (other) => {
     await expect.poll(() => shownItems(other)).toEqual(["Crash"]);
-    await other.getByRole("button", { name: "Remove filter", exact: true }).click();
+    await removeFilterButtons(other).click();
     await expect.poll(() => shownItems(other)).toEqual(["Crash", "Typo"]);
     await expect(rowButton(other, "Update view")).toHaveCount(0);
     expect(await menuEntries(other, "Mine")).toEqual(["Open in new tab", "Copy link"]);

@@ -313,11 +313,6 @@ export function listQueries(page: Page, projectId: string): URLSearchParams[] {
   return queries;
 }
 
-/** The row of the work item of id in a list layout. */
-export function listRow(page: Page, id: string): Locator {
-  return page.locator(`[id^="issue_${id}_"]`);
-}
-
 /** The ids of the rows of the table page shows, in their order: each row's cell of its work item names it. */
 export function tableOrder(page: Page): Promise<string[]> {
   return page

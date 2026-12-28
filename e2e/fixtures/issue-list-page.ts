@@ -51,12 +51,6 @@ export async function openIssueList(page: Page, seed: ListProject) {
   await expectArrival(page, seed.path);
   return { watch, queries };
 }
-export function listGroup(page: Page, title: string): Locator {
-  return page
-    .locator('[class~="group/list-header"]')
-    .filter({ has: page.getByText(title, { exact: true }) })
-    .locator("../..");
-}
 /** Outer row identities remain in the DOM when their property contents are outside the virtual viewport. */
 export async function expectListOrder(group: Locator, ids: readonly string[]) {
   // A navigation can finish before the application has mounted this group.

@@ -23,6 +23,7 @@ import {
 } from "../../fixtures/assert/issue";
 import { newAccount, shownNameOf } from "../../fixtures/auth";
 import { createIssue, issueArchived, issueUpdated, updateIssue, type IssueUpdate } from "../../fixtures/issues";
+import { issueTitle } from "../../fixtures/locators/issue-detail";
 import { stateIds } from "../../fixtures/states";
 import { expect, test } from "../../fixtures/test";
 import { inputTextIncludingControls, recordFocuses } from "../../fixtures/browser";
@@ -52,7 +53,7 @@ test("I2 (page): the detail announces title refusals before focus, saves each pr
   const path = `/api/v0/issues/${issue.id}`;
   const watch = await openIssueDetail(page, seed, issue);
   const bodies = await bodiesSentTo(page, "PATCH", path);
-  const title = page.getByRole("textbox", { name: "Work item title", exact: true });
+  const title = issueTitle(page);
   const titleId = await title.getAttribute("id");
   const state = page.getByRole("button", { name: "State: Backlog", exact: true });
   // Ordinary revalidation keeps focus where the person put it. Only a refused save refocuses its field.
@@ -219,7 +220,7 @@ test("I2 (page): in a window 390 px wide the detail has its properties once, wit
   const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "On a phone" });
   await page.setViewportSize({ width: 390, height: 844 });
   const watch = await openIssueDetail(page, seed, issue);
-  const title = page.getByRole("textbox", { name: "Work item title", exact: true });
+  const title = issueTitle(page);
   const properties = page.getByText("Properties", { exact: true });
   const activity = page.getByText("Activity", { exact: true });
   await expect(properties).toHaveCount(1);
@@ -309,7 +310,7 @@ test("I2 (page): of two assignees who have left the project, a double click take
   });
 
   await page.goto(`/${seed.slug}/browse/${seed.project.identifier}-${commanded.sequence_id}`);
-  await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toBeVisible();
+  await expect(issueTitle(page)).toBeVisible();
   await takesOffLeoAlone(commanded, async () => {
     await openCommands(page);
     await selectCommand(page, /^Assign to(?! me)/);

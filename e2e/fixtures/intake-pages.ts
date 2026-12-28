@@ -14,6 +14,9 @@ import {
 } from "./api";
 import { submitIntakeIssue } from "./intake";
 import type { Issue } from "./issues";
+import { descriptionOf, newCommentEditor } from "./locators/issue-detail";
+import { dialogDescription } from "./locators/issue-dialog";
+import { mainSidebar } from "./locators/workspace-menu";
 import { person } from "./notification-pages";
 import { answerTo, expectPopupBesideButton } from "./settings-pages";
 
@@ -170,8 +173,7 @@ export async function expectTabs(page: Page, open: string, chosen: "open" | "clo
  * some, its pending work items as nerve counted them (intake_issue.a11y.pending_count).
  */
 export function intakeEntry(page: Page, slug: string, projectId: string, pending = 0): Locator {
-  return page
-    .getByRole("complementary", { name: "Main sidebar", exact: true })
+  return mainSidebar(page)
     .getByRole("link", { name: pending === 0 ? "Intake" : `Intake, ${pending} pending`, exact: true })
     .and(page.locator(`a[href="${intakePath(slug, projectId)}"]`));
 }
@@ -273,7 +275,7 @@ export function intakeEditPath(issue: Issue): string {
 
 /** The description of the work item issue on the intake page's detail: the root of its editor, editable or not. */
 export function intakeDescription(page: Page, issue: Issue): Locator {
-  return intakeDetail(page).locator(`[id="editor-container-${issue.id}"] .ProseMirror`);
+  return descriptionOf(intakeDetail(page), issue.id);
 }
 
 /**
@@ -282,14 +284,12 @@ export function intakeDescription(page: Page, issue: Issue): Locator {
  * form-submission.ts), nothing sent, so a story waits for it before the modal's first submit (M8 P4 spec 2.10).
  */
 export async function descriptionReady(modal: Locator): Promise<void> {
-  await expect(
-    modal.locator('[id="editor-container-issue-modal-editor"] .tiptap[contenteditable="true"]')
-  ).toBeVisible();
+  await expect(dialogDescription(modal)).toBeVisible();
 }
 
 /** The field of a new comment on the work item issue, on the intake page's detail: its editor. */
 export function commentField(page: Page, issue: Issue): Locator {
-  return intakeDetail(page).locator(`[id^="editor-container-add_comment_${issue.id}_"] [contenteditable="true"]`);
+  return newCommentEditor(intakeDetail(page), issue.id);
 }
 
 /** A write of the API that a page sent: "<method> <path>", and its body, as JSON (null for none). */

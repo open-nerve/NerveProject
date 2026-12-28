@@ -1,5 +1,12 @@
 import { c12Evidence } from "../../fixtures/c12-evidence";
 import type { Locator } from "@playwright/test";
+import { cancelButton, saveButton } from "../../fixtures/locators/controls";
+import { editable } from "../../fixtures/locators/editor";
+import { descriptionBox, descriptionEditor } from "../../fixtures/locators/issue-detail";
+import { newIssueDialog, titleField } from "../../fixtures/locators/issue-dialog";
+import { addIssueButton, issueRow } from "../../fixtures/locators/issue-list";
+import { peekView } from "../../fixtures/locators/issue-peek";
+import { displayButton } from "../../fixtures/locators/list-controls";
 import { expect, test } from "../../fixtures/test";
 import { issueListProject, openIssueList } from "../../fixtures/issue-list-page";
 import { openIssueDetail } from "../../fixtures/issue-detail-page";
@@ -20,10 +27,10 @@ test("C10 (page): an open peek display panel follows its button when the editor 
     const parent = await createIssue(api, seed.member.token, seed.project.id, { name: "Loading parent" });
     await createIssue(api, seed.member.token, seed.project.id, { name: "Loading child", parent_id: parent.id });
     const { watch } = await openIssueList(page, seed);
-    await page.locator(`[data-issue-id="${parent.id}"]`).click();
-    const peek = page.locator("#full-screen-portal");
+    await issueRow(page, parent.id).click();
+    const peek = peekView(page);
     await expect(peek.getByText("Loading child", { exact: true })).toBeVisible();
-    const trigger = peek.getByRole("button", { name: "Display", exact: true });
+    const trigger = displayButton(peek);
     await trigger.focus();
     await page.keyboard.press("Enter");
     await expect(trigger).toHaveAttribute("aria-expanded", "true");
@@ -31,7 +38,7 @@ test("C10 (page): an open peek display panel follows its button when the editor 
     await transitionsEnded(panel);
     await expectPopupBesideButton(panel, trigger);
     await expect.poll(() => held.length).toBeGreaterThan(0);
-    const editor = peek.locator(`[id="editor-container-${parent.id}"] [contenteditable]`);
+    const editor = descriptionBox(peek, parent.id).locator("[contenteditable]");
     await expect(editor).toHaveCount(0);
     const before = (await trigger.boundingBox())!;
     await c12Evidence(page, "B06", "pending-editor-display-anchor");
@@ -66,13 +73,13 @@ for (const dirty of [false, true]) {
       try {
         const seed = await issueListProject(api, info);
         const { watch } = await openIssueList(page, seed);
-        const trigger = page.getByRole("button", { name: "Add work item", exact: true });
+        const trigger = addIssueButton(page);
         await trigger.click();
-        const form = page.getByRole("dialog", { name: "Create new work item", exact: true });
-        const title = form.getByRole("textbox", { name: "Title", exact: true });
+        const form = newIssueDialog(page);
+        const title = titleField(form);
         await expect(title).toBeVisible();
         await expect.poll(() => held.length).toBeGreaterThan(0);
-        await expect(form.locator('[contenteditable="true"]')).toHaveCount(0);
+        await expect(editable(form)).toHaveCount(0);
         if (dirty) {
           await title.fill("Retained before the editor loads");
         }
@@ -86,7 +93,7 @@ for (const dirty of [false, true]) {
           await confirm.getByRole("button", { name: "Save to Drafts", exact: true }).click();
           await expect(page.getByText("Editor is not ready to discard changes", { exact: true })).toBeVisible();
           await c12Evidence(page, "B11", `pending-editor-${action}-refused-save`);
-          await confirm.getByRole("button", { name: "Cancel", exact: true }).click();
+          await cancelButton(confirm).click();
           await expect(title).toHaveValue("Retained before the editor loads");
           await form.getByRole("button", { name: "Discard", exact: true }).click();
           await confirm.getByRole("button", { name: "Discard", exact: true }).click();
@@ -132,7 +139,7 @@ for (const entry of ["number", "id"] as const) {
     expect(loaded(), "signed-out routing must not evaluate the editor").toEqual([]);
     expect(await submitSignIn(page, seed.member.email, password)).toBe(200);
     await expectArrival(page, numbered);
-    const editor = page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`);
+    const editor = descriptionEditor(page, issue.id);
     await expect(editor).toHaveText("Ready");
     expect(loaded()).toEqual(chunks);
     expect(
@@ -196,7 +203,7 @@ test("C10 (page): a native callout saves and reopens without external images or 
   const watch = await watchPage(page);
   await page.goto(signInPath(`/${seed.slug}/browse/WEB-${issue.sequence_id}`));
   expect(await submitSignIn(page, seed.member.email, password)).toBe(200);
-  const editor = page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`);
+  const editor = descriptionEditor(page, issue.id);
   await expect(editor).toBeVisible();
   await editor.pressSequentially("/callout");
   await page.getByRole("button", { name: "Callout", exact: true }).click();
@@ -267,8 +274,8 @@ for (const owner of ["detail", "creation"] as const) {
     const watch =
       owner === "detail" ? await openIssueDetail(page, seed, issue) : (await openIssueList(page, seed)).watch;
     if (owner === "creation") {
-      await page.getByRole("button", { name: "Add work item", exact: true }).click();
-      await page.getByRole("textbox", { name: "Title", exact: true }).fill("Created without images");
+      await addIssueButton(page).click();
+      await titleField(page).fill("Created without images");
     }
     const editor = page.locator(
       owner === "detail"
@@ -316,10 +323,7 @@ for (const owner of ["detail", "creation"] as const) {
       expect(
         (
           await answerTo(page, "POST", `/api/v0/projects/${seed.project.id}/issues`, () =>
-            page
-              .getByRole("dialog", { name: "Create new work item", exact: true })
-              .getByRole("button", { name: "Save", exact: true })
-              .click()
+            saveButton(newIssueDialog(page)).click()
           )
         ).status()
       ).toBe(201);

@@ -7,6 +7,10 @@ import { createDraft, createIssue } from "../../fixtures/issues";
 import { openIssueDetail } from "../../fixtures/issue-detail-page";
 import { expectListPageQuiet, issueListProject, openIssueList } from "../../fixtures/issue-list-page";
 import { composingKey, modalDialog, pageBehindHidden } from "../../fixtures/dialogs";
+import { editable } from "../../fixtures/locators/editor";
+import { descriptionBox, descriptionEditor, issueTitle } from "../../fixtures/locators/issue-detail";
+import { issueRow } from "../../fixtures/locators/issue-list";
+import { closePeekButton, peekView } from "../../fixtures/locators/issue-peek";
 import { answerTo, moveWithinApp } from "../../fixtures/settings-pages";
 import { VISIT } from "../../fixtures/mounts";
 import { expect, test } from "../../fixtures/test";
@@ -34,8 +38,8 @@ test("C12 (cleanup): continue writing is in the native Tab order, keeps a visibl
   });
   const path = `/api/v0/issues/${issue.id}`;
   const watch = await openIssueDetail(page, seed, issue);
-  const container = page.locator(`[id="editor-container-${issue.id}"]`);
-  const editor = container.locator('[contenteditable="true"]');
+  const container = descriptionBox(page, issue.id);
+  const editor = editable(container);
   await expect(editor).toContainText("Last cell");
   const button = container.getByRole("button", { name: "Continue writing", exact: true });
   const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
@@ -82,7 +86,7 @@ for (const kind of ["row", "column"] as const) {
       description_html: description,
     });
     const { watch } = await openIssueList(page, seed);
-    const drafted = page.locator(`[data-issue-id="${draft.id}"]`);
+    const drafted = issueRow(page, draft.id);
     await moveWithinApp(page, `/${seed.slug}/drafts`, drafted);
     await drafted.locator('button[aria-haspopup="menu"]:visible').last().click();
     await page.getByRole("menuitem", { name: "Make a copy", exact: true }).click();
@@ -90,7 +94,7 @@ for (const kind of ["row", "column"] as const) {
     const name = kind === "row" ? "Table row options" : "Table column options";
     const panel = page.getByRole("dialog", { name, exact: true });
     const first = panel.getByRole("button", { name: kind === "row" ? "Header row" : "Header column", exact: true });
-    await form.locator('[contenteditable="true"]').getByText("Nested cell", { exact: true }).click();
+    await editable(form).getByText("Nested cell", { exact: true }).click();
     const formTrigger = form.getByRole("button", { name, exact: true }).first();
     const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
     // Return via the neighbouring control; crossing the editable table uses its own cell-navigation keys.
@@ -115,11 +119,11 @@ for (const kind of ["row", "column"] as const) {
     await expect(modalDialog(page)).toHaveCount(0);
     expect(await pageBehindHidden(page)).toBe(false);
     expect(watch.apiRequests.filter((request) => /^(POST|PATCH|DELETE) .*drafts/.test(request))).toEqual([]);
-    const row = page.locator(`[data-issue-id="${issue.id}"]`);
+    const row = issueRow(page, issue.id);
     await moveWithinApp(page, seed.path, row);
     await row.click();
-    const peek = page.locator("#full-screen-portal");
-    await peek.locator('[contenteditable="true"]').getByText("Nested cell", { exact: true }).click();
+    const peek = peekView(page);
+    await editable(peek).getByText("Nested cell", { exact: true }).click();
     const peekTrigger = peek.getByRole("button", { name, exact: true }).first();
     await peekTrigger.focus();
     await page.keyboard.press(away);
@@ -131,9 +135,9 @@ for (const kind of ["row", "column"] as const) {
     await expect(panel).toHaveCount(0);
     await expect(peekTrigger).toBeFocused();
     await c12Evidence(page, "B15", `peek-${kind}-returned-focus`);
-    await expect(peek.getByRole("button", { name: "Close the peek view", exact: true })).toBeVisible();
+    await expect(closePeekButton(peek)).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(peek.getByRole("button", { name: "Close the peek view", exact: true })).toHaveCount(0);
+    await expect(closePeekButton(peek)).toHaveCount(0);
     await expect(row).toBeFocused();
     await expect(panel).toHaveCount(0);
     await expectListPageQuiet(page, watch);
@@ -153,10 +157,10 @@ for (const kind of ["row", "column"] as const) {
     });
     const path = `/api/v0/issues/${issue.id}`;
     const watch = await openIssueDetail(page, seed, issue);
-    const editor = page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`);
+    const editor = descriptionEditor(page, issue.id);
     await expect(editor.getByText("First", { exact: true })).toBeVisible();
     // Enter keyboard modality from the title; the initial selection is already in the first table.
-    await page.getByRole("textbox", { name: "Work item title", exact: true }).focus();
+    await issueTitle(page).focus();
     await page.keyboard.press("Shift+Tab");
     const trigger = editor
       .getByRole("button", { name: kind === "row" ? "Table row options" : "Table column options", exact: true })
@@ -213,7 +217,7 @@ for (const kind of ["row", "column"] as const) {
     ).toEqual([{ rows: kind === "row" ? 3 : 2, cells: 6 }]);
     expect(watch.apiRequests.filter((request) => request === `PATCH ${path}`)).toHaveLength(1);
     const detailPath = new URL(page.url()).pathname;
-    await moveWithinApp(page, seed.path, page.locator(`[data-issue-id="${issue.id}"]`));
+    await moveWithinApp(page, seed.path, issueRow(page, issue.id));
     await moveWithinApp(page, detailPath, editor);
     // Handles belong to the currently selected table; select a cell in this newly mounted editor.
     await editor.getByText("Fourth", { exact: true }).click();
@@ -253,7 +257,7 @@ test("C12 (cleanup): Chinese editor names identify the native table menus and co
     ).response.status
   ).toBe(200);
   const { watch } = await openIssueList(page, seed);
-  const editor = page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`);
+  const editor = descriptionEditor(page, issue.id);
   await moveWithinApp(page, `/${seed.slug}/browse/WEB-${issue.sequence_id}`, editor);
   await expect(editor).toContainText("末尾单元格");
   const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
@@ -277,9 +281,7 @@ test("C12 (cleanup): Chinese editor names identify the native table menus and co
   };
   await checkMenu("row");
   await checkMenu("column");
-  const continueWriting = page
-    .locator(`[id="editor-container-${issue.id}"]`)
-    .getByRole("button", { name: "继续输入", exact: true });
+  const continueWriting = descriptionBox(page, issue.id).getByRole("button", { name: "继续输入", exact: true });
   await continueWriting.focus();
   await page.keyboard.press(`Shift+${tab}`);
   await page.keyboard.press(tab);

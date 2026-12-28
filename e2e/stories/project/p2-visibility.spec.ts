@@ -14,6 +14,7 @@ import { accountId, bearer, emailFor, registeredPAT } from "../../fixtures/auth"
 import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, refuseClipboardWrites, watchPage } from "../../fixtures/browser";
 import { closedByEscape, closedWithin, enabledWithin, modalDialog } from "../../fixtures/dialogs";
+import { cancelButton } from "../../fixtures/locators/controls";
 import { PROJECT_MEMBER, valued } from "../../fixtures/mounts";
 import { pageContent } from "../../fixtures/project-pages";
 import { answerTo, registerOnboarded, sentHeld } from "../../fixtures/settings-pages";
@@ -241,7 +242,7 @@ test("P2 (page): the projects page shows a member the public project to join and
   await expect(page.getByText("The project does not exist, or you cannot see it.")).toBeVisible();
   expect(await closedWithin(page)).toBe(false);
   await expect(joinGone).toBeEnabled();
-  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+  await cancelButton(page.getByRole("dialog")).click();
   await expect(page.locator('[role="dialog"][aria-modal="true"]')).toHaveCount(0);
 
   // Joining Web from its card: the dialog cannot be dismissed while nerve has not answered, its button busy, and
@@ -251,7 +252,7 @@ test("P2 (page): the projects page shows a member the public project to join and
     page.getByRole("button", { name: "Join Project" }).click()
   );
   expect(await enabledWithin(page.getByRole("dialog").getByRole("button", { name: "Joining" }))).toBe(false);
-  await expect(page.getByRole("dialog").getByRole("button", { name: "Cancel" })).toBeDisabled();
+  await expect(cancelButton(page.getByRole("dialog"))).toBeDisabled();
   expect(await closedByEscape(page)).toBe(false);
   expect((await release()).status()).toBe(200);
   // joined, the page opens the project's work items

@@ -3,8 +3,12 @@ import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { recordApi, toast } from "../../fixtures/cycle-pages";
 import { focusInDialog, modalDialog } from "../../fixtures/dialogs";
+import { noteFocus } from "../../fixtures/intake-create";
 import { addCondition, displayPanel } from "../../fixtures/issue-filters-page";
 import { createIssue, issueRead } from "../../fixtures/issues";
+import { retryButton } from "../../fixtures/locators/controls";
+import { addIssueButton } from "../../fixtures/locators/issue-list";
+import { removeFilterButtons } from "../../fixtures/locators/list-controls";
 import { APP, FAVORITES, WORKSPACE, valued } from "../../fixtures/mounts";
 import { person } from "../../fixtures/notification-pages";
 import { shownItems } from "../../fixtures/planning-list-pages";
@@ -15,7 +19,6 @@ import {
   catalogRead,
   columnHeader,
   defaultQuery,
-  noteFocus,
   offered,
   orderBy,
   readsSettled,
@@ -94,7 +97,7 @@ test("H13 (page): bob's All work items, opened anew, reads the app's start, the 
   const again = recordApi(page);
   await answerTo(page, "GET", issues, () => page.getByRole("link", { name: "All work items", exact: true }).click());
   await expect.poll(() => shownItems(page)).toEqual(["Crash", "Deploy", "Note", "Typo"]);
-  await expect(pageMain(page).getByRole("button", { name: "Remove filter", exact: true })).toHaveCount(0);
+  await expect(removeFilterButtons(pageMain(page))).toHaveCount(0);
   await readsSettled(again);
   expect(workspaceListReads(again().requests, w.slug).map((query) => Object.fromEntries(query))).toEqual([
     defaultQuery(),
@@ -237,7 +240,7 @@ test("H13 (page): on bob's Assigned, Crash, his in Web, given to Alice instead s
   expect((await off.release()).status()).toBe(200);
   await expect.poll(() => shownItems(page)).toEqual([]);
   await expect(page.getByText("No Views yet", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Add work item", exact: true })).toBeVisible();
+  await expect(addIssueButton(page)).toBeVisible();
   expect(await issueRead(api, w.alice.token, w.crash.id)).toMatchObject({
     status: 200,
     issue: { assignee_ids: [w.alice.id] },
@@ -300,9 +303,9 @@ test("H13 (page): gus, Acme's guest, reads All work items, the catalog once, and
     await switcher(page, "All work items").click();
     await answerTo(page, "GET", issues, () => page.getByRole("option", { name: "Created" }).click());
     await expect(toast(page, "Something went wrong. Please try again.")).toBeVisible();
-    await answerTo(page, "GET", issues, () => page.getByRole("button", { name: "Retry", exact: true }).click());
+    await answerTo(page, "GET", issues, () => retryButton(page).click());
     await expect.poll(() => shownItems(page)).toEqual(["Note"]);
-    await expect(page.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
+    await expect(retryButton(page)).toHaveCount(0);
     failures.push(`500 GET ${issues}`);
     errors.push("Failed to load resource: the server responded with a status of 500 (Internal Server Error)");
   }

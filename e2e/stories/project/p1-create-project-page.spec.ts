@@ -9,6 +9,8 @@ import {
   hiddenWithin,
   modalDialog,
 } from "../../fixtures/dialogs";
+import { cancelButton } from "../../fixtures/locators/controls";
+import { mainSidebar } from "../../fixtures/locators/workspace-menu";
 import { pageContent, tabCycle } from "../../fixtures/project-pages";
 import {
   expectListBesideButton,
@@ -111,7 +113,7 @@ test("P1 (page): a member creates a project from the projects page, its identifi
   await page.locator("#description").fill("The site");
   // The lead: the form's order puts it right before Cancel, which Shift+Tab leaves for it; the workspace's admin or a
   // member, not its guest.
-  await page.getByRole("button", { name: "Cancel" }).focus();
+  await cancelButton(page).focus();
   await page.keyboard.press("Shift+Tab");
   await expect(page.getByRole("button", { name: "Lead", exact: true }).last()).toBeFocused();
   await page.keyboard.press("Enter");
@@ -155,7 +157,7 @@ test("P1 (page): a member creates a project from the projects page, its identifi
   };
   expect(body).toEqual({ ...form, project_lead_id: adminId });
   // neither by Cancel, by the header's Close nor by Escape; nor sent again, its button busy
-  await expect(page.getByRole("button", { name: "Cancel" })).toBeDisabled();
+  await expect(cancelButton(page)).toBeDisabled();
   await expect(page.getByRole("button", { name: "Close", exact: true })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Creating" })).toBeDisabled();
   expect(await closedByEscape(page)).toBe(false);
@@ -169,7 +171,7 @@ test("P1 (page): a member creates a project from the projects page, its identifi
   await page.getByRole("button", { name: "Close", exact: true }).click();
   // its card, by its heading (the card's link to its settings is named by the project too)
   await expect(pageContent(page).getByRole("heading", { name: "Web App", exact: true })).toBeVisible();
-  await expect(page.getByRole("complementary", { name: "Main sidebar" }).getByText("Web App")).toBeVisible();
+  await expect(mainSidebar(page).getByText("Web App")).toBeVisible();
 
   // the project's row: the form's fields, in the workspace's time zone
   await expectProjectCreated(db, slug, { ...form, timezone: "Asia/Shanghai" }, memberEmail, adminEmail, [

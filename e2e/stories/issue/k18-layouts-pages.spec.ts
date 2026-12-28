@@ -11,11 +11,12 @@ import { displayPanel } from "../../fixtures/issue-filters-page";
 import {
   expectListOrder,
   issueListProject,
-  listGroup,
   saveListPreferences,
   type ListProject,
 } from "../../fixtures/issue-list-page";
 import { createIssue } from "../../fixtures/issues";
+import { listGroup } from "../../fixtures/locators/issue-list";
+import { displayButton, groupByToggle } from "../../fixtures/locators/list-controls";
 import { answerTo } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 import { readsSettled } from "../../fixtures/workspace-view-pages";
@@ -59,7 +60,7 @@ async function drawnWithout(
   });
   await page.goto(seed.path);
   expect.soft((await read).status(), `${of}: the work items read`).toBe(200);
-  await expect(page.getByRole("button", { name: "Display", exact: true })).toBeVisible();
+  await expect(displayButton(page)).toBeVisible();
   expect
     .soft(await shownWithin(page.getByText("Something went wrong", { exact: true })), `${of}: Something went wrong`)
     .toBe(false);
@@ -98,7 +99,7 @@ test("K18 (page): Web's list, its board and its board's sub-groups, each saved t
 
   // States chosen in the display panel: the groups back, Fix in Backlog; nerve keeps it.
   const panel = await displayPanel(page);
-  const groupBy = panel.getByRole("button", { name: "Group by", exact: true });
+  const groupBy = groupByToggle(panel);
   if ((await groupBy.getAttribute("aria-expanded")) !== "true") await groupBy.click();
   const chosen = await answerTo(page, "PATCH", `/api/v0/me/projects/${seed.project.id}/preferences`, () =>
     groupBy.locator("../..").getByRole("button", { name: "States", exact: true }).click()

@@ -14,7 +14,9 @@ import {
 import { dayFromToday, failedLoads, recordApi, toast } from "../../fixtures/cycle-pages";
 import { announced, modalDialog, pageBehindHidden } from "../../fixtures/dialogs";
 import { issueArchived, issueRead } from "../../fixtures/issues";
-import { expectListPageQuiet, listGroup } from "../../fixtures/issue-list-page";
+import { expectListPageQuiet } from "../../fixtures/issue-list-page";
+import { cancelButton } from "../../fixtures/locators/controls";
+import { addIssueButton, issueBlock, issueRow, listGroup } from "../../fixtures/locators/issue-list";
 import { changeModulePreferences, modulePreferencesRead } from "../../fixtures/modules";
 import {
   bodiesSent,
@@ -130,7 +132,7 @@ test("G4 (page): Sprint's empty page adds existing work items in its dialog, nam
   // Searched for Y, now Sprint's, the dialog says it is in this cycle, not that it found none.
   await answerTo(page, "GET", search, () => field.fill("Y"));
   await expect(dialog.getByText("Every work item found is already in this cycle.", { exact: true })).toBeVisible();
-  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await cancelButton(dialog).click();
   await expect(dialog).toHaveCount(0);
 
   // In the database X and Y are in Sprint, Y moved out of Next, a row of activity; Z is in no cycle.
@@ -155,7 +157,7 @@ test("G4 (page): Sprint's empty page adds existing work items in its dialog, nam
   expect(calendar.status()).toBe(200);
   const date = weekdayThisMonth();
   const day = page.locator(`button[aria-label="${date}"]`).locator("..");
-  await day.getByRole("button", { name: "Add work item", exact: true }).click();
+  await addIssueButton(day).click();
   const undated = await answerTo(page, "GET", search, () =>
     page.getByRole("menuitem", { name: "Add existing work item", exact: true }).click()
   );
@@ -174,7 +176,7 @@ test("G4 (page): Sprint's empty page adds existing work items in its dialog, nam
   expect(added.status()).toBe(200);
   await expect(dialog).toHaveCount(0);
   expect(toU).toEqual([{ target_date: date, cycle_id: sprint.id }]);
-  await expect(day.locator(`[data-issue-id="${u.id}"]`)).toBeVisible();
+  await expect(issueRow(day, u.id)).toBeVisible();
   const uJoined = (await lastWrite(db, u.id)).at;
   await expectCycleRows(db, u.id, [{ target: "Sprint", added: uJoined, removed: null, adder: mem, by: mem }]);
   expect(await issueRead(api, w.token, u.id)).toMatchObject({ status: 200, issue: { target_date: date } });
@@ -227,7 +229,7 @@ test("G11 (page): Alpha's page grouped by state adds existing work items from it
   await expect(dialog).toHaveCount(0);
   expect(toM).toEqual([{ add_module_ids: [alpha.id] }]);
   await expect.poll(() => shownItems(page)).toEqual(["M", "Plan"]);
-  await expect(listGroup(page, "Done").locator(`[id^="issue_${m.id}_"]`)).toHaveCount(1);
+  await expect(issueBlock(listGroup(page, "Done"), m.id)).toHaveCount(1);
 
   // In the database M is in Alpha too, by mem, Gamma kept; a row of activity.
   const at = (await lastWrite(db, m.id)).at;

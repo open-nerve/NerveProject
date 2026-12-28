@@ -3,6 +3,10 @@ import { toast } from "../../fixtures/cycle-pages";
 import { modalDialog } from "../../fixtures/dialogs";
 import { ascendingIds } from "../../fixtures/issue-planning";
 import { issueRead } from "../../fixtures/issues";
+import { saveButton } from "../../fixtures/locators/controls";
+import { issueTitle } from "../../fixtures/locators/issue-detail";
+import { dialogDescription, newIssueDialog, titleField } from "../../fixtures/locators/issue-dialog";
+import { addIssueButton } from "../../fixtures/locators/issue-list";
 import {
   bodiesSent,
   chooseFromRow,
@@ -46,19 +50,17 @@ test("G15 (page): on the module Now's page the header's new work item and a quic
 
   // The header's new work item: the dialog keeps to Web, and its one request names Now.
   const from = watch.apiRequests.length;
-  await page.getByRole("button", { name: "Add work item", exact: true }).click();
-  const form = page.getByRole("dialog", { name: "Create new work item", exact: true });
+  await addIssueButton(page).click();
+  const form = newIssueDialog(page);
   await expect(form.getByRole("button", { name: "Project: Web", exact: true })).toBeDisabled();
-  await form.getByRole("textbox", { name: "Title", exact: true }).fill("Made in the header");
+  await titleField(form).fill("Made in the header");
   // The description's editor mounts late and moves Save down, and a save before it is refused: wait (M8 P4 spec 2.10).
-  await expect(
-    form.locator('[id="editor-container-issue-modal-editor"] .tiptap[contenteditable="true"]')
-  ).toBeVisible();
-  await form.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialogDescription(form)).toBeVisible();
+  await saveButton(form).click();
   await expect(form).toHaveCount(0);
   // A quick one at the list's end, by its name and Enter.
   await quickAddButton(page).click();
-  await page.getByRole("textbox", { name: "Work item title", exact: true }).fill("Made quickly");
+  await issueTitle(page).fill("Made quickly");
   await page.keyboard.press("Enter");
   await expect.poll(() => shownItems(page)).toEqual(["Keep", "Leave", "Made in the header", "Made quickly"]);
   expect(bodies.map((body) => (body as { module_ids?: string[] }).module_ids)).toEqual([[now.id], [now.id]]);
@@ -99,13 +101,11 @@ test("G15 (page): on the module Now's page the header's new work item and a quic
   // modules: Keep stays in Now and Other.
   const edits = await bodiesSent(page, browserName, "PATCH", `/api/v0/issues/${keep.id}`);
   await dialogReads(page, keep.id, w.web.id, () => chooseFromRow(page, "Keep", "Edit"));
-  const title = modalDialog(page).getByRole("textbox", { name: "Title", exact: true });
+  const title = titleField(modalDialog(page));
   await expect(title).toHaveValue("Keep");
   await title.fill("Keep it");
   // The description's editor mounts after the dialog's read, and an update before it is refused: wait (M8 P4 2.10).
-  await expect(
-    modalDialog(page).locator('[id="editor-container-issue-modal-editor"] .tiptap[contenteditable="true"]')
-  ).toBeVisible();
+  await expect(dialogDescription(modalDialog(page))).toBeVisible();
   await modalDialog(page).getByRole("button", { name: "Update", exact: true }).click();
   await expect(modalDialog(page)).toHaveCount(0);
   await expect.poll(() => shownItems(page)).toEqual(["Keep it", "Made in the header", "Made quickly"]);
@@ -120,7 +120,7 @@ test("G15 (page): on the module Now's page the header's new work item and a quic
   // the list.
   await moveWithinApp(page, w.path(gone.id), () => expect.poll(() => shownItems(page)).toEqual(["Leave"]));
   expect(await rowEntries(page, "Leave")).toEqual(["Open in new tab", "Copy link"]);
-  await expect(page.getByRole("button", { name: "Add work item", exact: true })).toHaveCount(0);
+  await expect(addIssueButton(page)).toHaveCount(0);
   await expect(quickAddButton(page)).toHaveCount(0);
   await quiet();
 });

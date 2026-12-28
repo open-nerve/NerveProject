@@ -19,6 +19,7 @@ import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import type { Database } from "../../fixtures/db";
 import { closedWithin, modalDialog, shownWithin } from "../../fixtures/dialogs";
+import { mainSidebar } from "../../fixtures/locators/workspace-menu";
 import { expectActive } from "../../fixtures/menus";
 import { dragOnto } from "../../fixtures/project-pages";
 import { answerTo, holdAnswer, registerOnboarded, sentTo } from "../../fixtures/settings-pages";
@@ -104,12 +105,12 @@ function headerActions(page: Page): Locator {
 
 /** The projects of page's sidebar, in its order. */
 function sidebarOrder(page: Page): Locator {
-  return page.getByRole("complementary", { name: "Main sidebar" }).locator('[id^="sidebar-"][id$="-JOINED"]');
+  return mainSidebar(page).locator('[id^="sidebar-"][id$="-JOINED"]');
 }
 
 /** The project of id in page's sidebar. */
 function inSidebar(page: Page, id: string): Locator {
-  return page.getByRole("complementary", { name: "Main sidebar" }).locator(`[id="sidebar-${id}-JOINED"]`);
+  return mainSidebar(page).locator(`[id="sidebar-${id}-JOINED"]`);
 }
 
 /**

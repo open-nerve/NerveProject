@@ -12,12 +12,14 @@ import {
   favoritesReads,
   favoritesToggle,
   favoritesWorld,
-  mainSidebar,
   shownFavorites,
   storedFavorites,
   storedOf,
 } from "../../fixtures/favorite-pages";
 import type { Favorite, FavoriteCreate } from "../../fixtures/favorites";
+import { deleteButton } from "../../fixtures/locators/controls";
+import { titleField } from "../../fixtures/locators/issue-dialog";
+import { mainSidebar } from "../../fixtures/locators/workspace-menu";
 import { createModule } from "../../fixtures/modules";
 import { modulesPath } from "../../fixtures/module-pages";
 import { answerTo, holdAnswer, moveWithinApp, sentTo } from "../../fixtures/settings-pages";
@@ -64,7 +66,7 @@ async function confirmed(page: Page, title: string, button: string, request: str
 async function renamed(page: Page, name: string, title: string, to: string, path: string): Promise<void> {
   await chooseOnRow(page, name, "Edit");
   const dialog = page.getByRole("dialog", { name: title, exact: true });
-  await dialog.getByRole("textbox", { name: "Title", exact: true }).fill(to);
+  await titleField(dialog).fill(to);
   const sent = await sentTo(page, "PATCH", path, () =>
     dialog.getByRole("button", { name: title, exact: true }).click()
   );
@@ -323,7 +325,7 @@ test("H16 (page): alice archives Arc from its settings: back on the projects, he
   await cardSettings(page, doomed);
   await readsSettled(recorded);
   const deleteRead = await holdAnswer(page, "GET", favoritesPath(slug));
-  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await deleteButton(page).click();
   await page.locator("#projectName").fill("Doomed");
   await page.locator("#confirmDelete").fill("delete my project");
   await confirmed(page, "Delete project", "Delete project", `DELETE /api/v0/projects/${doomed.id}`, 204);

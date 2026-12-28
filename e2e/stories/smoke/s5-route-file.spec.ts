@@ -4,6 +4,7 @@ import { createProject, createWorkspace, slugFor, type Api } from "../../fixture
 import { emailFor, type AuthTokens } from "../../fixtures/auth";
 import { expectArrival } from "../../fixtures/auth-pages";
 import { tourTaken } from "../../fixtures/home-pages";
+import { retryButton } from "../../fixtures/locators/controls";
 import { failRouteModule } from "../../fixtures/route-modules";
 import { registerOnboarded } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
@@ -22,7 +23,6 @@ function documentsOf(page: Page): { count: number } {
 }
 
 const said = (page: Page) => page.getByRole("heading", { name: "This page could not be loaded" });
-const retry = (page: Page) => page.getByRole("button", { name: "Retry", exact: true });
 
 /** A person signed in, on her workspace's home, and her project Web. */
 async function atHome(api: Api, info: TestInfo, signedInPage: (tokens: AuthTokens) => Promise<Page>) {
@@ -55,14 +55,14 @@ test("S5: a page whose file nerve does not give is loaded again once by itself, 
   expect(documents.count, "loaded again by itself").toBe(1);
 
   // still not given: loaded again by the button, never by itself
-  await retry(page).click();
+  await retryButton(page).click();
   await expect.poll(() => documents.count).toBe(2);
   await expect(said(page)).toBeVisible();
   await page.waitForTimeout(2_000);
   expect(documents.count).toBe(2);
 
   await file.mend();
-  await retry(page).click();
+  await retryButton(page).click();
   await expect(projects(page)).toBeVisible();
   await expectArrival(page, `/${slug}/projects`);
   expect(documents.count).toBe(3);
@@ -78,13 +78,13 @@ test("S5: a page opened with the network gone says so in the app, never left for
   await toProjects(page);
   await expect(said(page)).toBeVisible();
   await expectArrival(page, `/${slug}/projects`);
-  await retry(page).click();
-  await expect(retry(page)).toBeEnabled();
+  await retryButton(page).click();
+  await expect(retryButton(page)).toBeEnabled();
   await expect(said(page)).toBeVisible();
   expect(documents.count).toBe(0);
 
   await page.context().setOffline(false);
-  await retry(page).click();
+  await retryButton(page).click();
   await expect(projects(page)).toBeVisible();
   expect(documents.count).toBe(1);
 });

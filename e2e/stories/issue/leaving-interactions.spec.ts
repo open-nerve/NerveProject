@@ -16,6 +16,9 @@ import {
   saveListPreferences,
 } from "../../fixtures/issue-list-page";
 import { createIssue, issueArchived } from "../../fixtures/issues";
+import { descriptionEditor } from "../../fixtures/locators/issue-detail";
+import { issueBlock } from "../../fixtures/locators/issue-list";
+import { mainSidebar, workspaceMenuButton } from "../../fixtures/locators/workspace-menu";
 import { openCommands, selectCommand } from "../../fixtures/power-k";
 import { answerTo, sentHeld } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
@@ -23,7 +26,7 @@ import { readsSettled } from "../../fixtures/workspace-view-pages";
 
 /** Signs out by the menu of the workspace the user is in. */
 async function signOutByMenu(page: Page) {
-  await page.getByRole("button", { name: "Open workspace switcher", exact: true }).click();
+  await workspaceMenuButton(page).click();
   await page.getByRole("menuitem", { name: "Sign out", exact: true }).click();
 }
 /**
@@ -155,14 +158,11 @@ test("C12 (leaving): a state picked in a row of the list, which nerve refuses on
   });
   const recorded = recordApi(page);
   const { watch } = await openIssueList(page, seed);
-  const row = page.locator(`[id^="issue_${issue.id}_"]`);
+  const row = issueBlock(page, issue.id);
   const state = row.getByRole("button", { name: "State: Done", exact: true });
   /** Goes to another page, which has read all it needs once nothing is out but what the story holds. */
   const leave = async (held = 0) => {
-    await page
-      .getByRole("complementary", { name: "Main sidebar", exact: true })
-      .getByRole("link", { name: "Your work", exact: true })
-      .click();
+    await mainSidebar(page).getByRole("link", { name: "Your work", exact: true }).click();
     await expectArrival(page, new RegExp(`/${seed.slug}/profile/${seed.member.id}`));
     await expect(row).toHaveCount(0);
     await readsSettled(recorded, held);
@@ -285,7 +285,7 @@ test("C12 (leaving): a description typed as the tab is closed, which the user co
   const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "Closed", description_html: "" });
   await openIssueDetail(page, seed, issue);
   await descriptionEditorMounted(page, issue);
-  await page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`).click();
+  await descriptionEditor(page, issue.id).click();
   await page.keyboard.type("Typed last");
   const [question] = await Promise.all([page.waitForEvent("dialog"), page.close({ runBeforeUnload: true })]);
   expect(question.type()).toBe("beforeunload");

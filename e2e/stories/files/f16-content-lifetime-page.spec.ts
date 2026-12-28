@@ -28,6 +28,17 @@ import { modalDialog } from "../../fixtures/dialogs";
 import { pageFileStory, type PageFileStoryWorld } from "../../fixtures/file-story";
 import { expandBelowDescription } from "../../fixtures/issue-detail-page";
 import { createIssue, issueArchived, issueRead, updateIssue } from "../../fixtures/issues";
+import { retryButton, saveButton } from "../../fixtures/locators/controls";
+import { editorImages } from "../../fixtures/locators/editor";
+import {
+  commentOf,
+  descriptionEditor,
+  descriptionOf,
+  issueTitle,
+  newCommentEditor,
+} from "../../fixtures/locators/issue-detail";
+import { issueRow } from "../../fixtures/locators/issue-list";
+import { closePeekButton, peekView } from "../../fixtures/locators/issue-peek";
 import { openCommands } from "../../fixtures/power-k";
 import { test } from "../../fixtures/profile-image-wire";
 import { expectDecoded } from "../../fixtures/profile-images-page";
@@ -54,9 +65,9 @@ async function openHost(page: Page, baseURL: string, slug: string, projectID: st
     return page.locator("body");
   }
   await page.goto(`${baseURL}/${slug}/projects/${projectID}/issues`);
-  await page.locator(`[data-issue-id="${issue.id}"]`).click();
-  const peek = page.locator("#full-screen-portal");
-  await expect(peek.getByRole("button", { name: "Close the peek view", exact: true })).toBeVisible();
+  await issueRow(page, issue.id).click();
+  const peek = peekView(page);
+  await expect(closePeekButton(peek)).toBeVisible();
   return peek;
 }
 
@@ -64,11 +75,11 @@ async function openHost(page: Page, baseURL: string, slug: string, projectID: st
 function controls(host: Locator, issueID: string, commentID = "") {
   const card = host.locator(`#comment-${commentID}`);
   return {
-    title: host.getByRole("textbox", { name: "Work item title", exact: true }),
+    title: issueTitle(host),
     /** The body as it shows, editable or not. */
-    document: host.locator(`[id="editor-container-${issueID}"] .ProseMirror`),
-    body: host.locator(`[id="editor-container-${issueID}"] [contenteditable="true"]`),
-    composer: host.locator(`[id^="editor-container-add_comment_${issueID}_"] [contenteditable="true"]`),
+    document: descriptionOf(host, issueID),
+    body: descriptionEditor(host, issueID),
+    composer: newCommentEditor(host, issueID),
     card,
     edit: card.getByRole("textbox", { name: "Comment", exact: true }),
     trigger: host.getByRole("button", { name: /^Attachments \d+$/ }),
@@ -204,7 +215,7 @@ for (const kind of ["detail", "peek"] as const)
       const host = await openHost(page, baseURL, workspace.slug, project.id, issue, kind);
       const c = controls(host, issue.id, comment.id);
       await expect(c.title).toHaveValue(issue.name);
-      await expectDecoded(c.body.locator("img.image-component"));
+      await expectDecoded(editorImages(c.body));
       const contentReads = () => files.calls("GET", `/api/v0/assets/${image.id}/content`).length;
 
       // The body edit is refused (a known 422): its text and image stay in the editor, unsaved.
@@ -216,7 +227,7 @@ for (const kind of ["detail", "peek"] as const)
       await c.edit.click();
       await c.edit.press("ControlOrMeta+A");
       await page.keyboard.insertText("Edited comment whose answer is lost");
-      await c.card.getByRole("button", { name: "Save", exact: true }).click();
+      await saveButton(c.card).click();
       await expect(c.card.getByText(/^The comment may have been saved\./)).toBeVisible();
       expect(commentEdits).toHaveLength(1);
       // A new comment the person has not sent.
@@ -237,7 +248,7 @@ for (const kind of ["detail", "peek"] as const)
       // retry is offered, and nothing of the input is sent.
       read.answer({ status: 503, code: "server_busy" });
       const retry = host.getByRole("alert").filter({ hasText: "The server is busy." });
-      await expect(retry.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
+      await expect(retryButton(retry)).toBeVisible();
       await expect(c.title).toHaveCount(0);
       await expect(c.body).toHaveCount(0);
       await expect(c.composer).toHaveCount(0);
@@ -246,12 +257,12 @@ for (const kind of ["detail", "peek"] as const)
       // Meanwhile another member changes the body the refused edit started from.
       await updateIssue(api, other.token, issue.id, { description_html: "<p>Body from the other member</p>" });
       const readsBefore = contentReads();
-      await retry.getByRole("button", { name: "Retry", exact: true }).click();
+      await retryButton(retry).click();
 
       // The fresh owner: every input is back; the changed body waits for the person's choice.
       await expect(c.body).toContainText("Stored body and a refused edit");
       await expect(c.body).not.toContainText("Body from the other member");
-      await expectDecoded(c.body.locator("img.image-component"));
+      await expectDecoded(editorImages(c.body));
       expect(contentReads()).toBeGreaterThan(readsBefore);
       await expect(c.status("This content changed while your input was preserved.")).toBeVisible();
       await expect(c.composer).toHaveText("Unsent comment");
@@ -297,7 +308,7 @@ for (const kind of ["detail", "peek"] as const)
         .toContain("Stored body and a refused edit");
       await c.card.getByRole("button", { name: "Read comments to check", exact: true }).click();
       await c.card.getByRole("button", { name: "I checked; allow another submission", exact: true }).click();
-      await c.card.getByRole("button", { name: "Save", exact: true }).click();
+      await saveButton(c.card).click();
       await expect(c.edit).toHaveCount(0);
       await expect(c.card).toContainText("Edited comment whose answer is lost");
       // The explicit resend is the very edit whose answer was lost.
@@ -358,7 +369,7 @@ for (const [status, kind] of [
 
     // The same work item, visible again: a new owner holding none of the old input. The detail's reader asks for it;
     // the peek's 404 has the page read again the list it came from, which still holds it, and it shows by itself.
-    if (kind === "detail") await host.getByRole("alert").getByRole("button", { name: "Retry", exact: true }).click();
+    if (kind === "detail") await retryButton(host.getByRole("alert")).click();
     await expect(c.title).toHaveValue(issue.name);
     await expectNoOldInput(c);
     await page.waitForTimeout(2500);
@@ -656,10 +667,10 @@ test("F16 (page): another work item's peek above the detail keeps input of its o
   // The sub-item's peek is a second host above the first: neither sees the other's input.
   const subs = page.getByRole("button", { name: /^Sub-work items/ });
   if ((await subs.getAttribute("aria-expanded")) !== "true") await subs.click();
-  const peekHost = page.locator("#full-screen-portal");
+  const peekHost = peekView(page);
   const peek = controls(peekHost, sub.id);
   const openPeek = async () => {
-    await page.locator(`[data-issue-id="${sub.id}"]`).click();
+    await issueRow(page, sub.id).click();
     await expect(peek.title).toHaveValue(sub.name);
   };
   await openPeek();
@@ -670,7 +681,7 @@ test("F16 (page): another work item's peek above the detail keeps input of its o
   // Closing the peek ends its host, once the person lets go of the comment in it; opening it again starts a new one.
   const question = page.getByRole("dialog", { name: "Discard unsaved changes?", exact: true });
   const letGo = () => question.getByRole("button", { name: "Discard", exact: true }).click();
-  await peekHost.getByRole("button", { name: "Close the peek view", exact: true }).click();
+  await closePeekButton(peekHost).click();
   await letGo();
   await expect(peek.title).toHaveCount(0);
   await openPeek();
@@ -710,9 +721,7 @@ test("F16 (page): a project role that changes and changes back retires the membe
   const bodies = await refuseBodies(page, issue.id);
   const host = await openHost(page, baseURL, workspace.slug, project.id, issue, "detail");
   const c = controls(host, issue.id);
-  const ownerSection = host
-    .locator(`[id="comment-${ownerComment.id}"]`)
-    .getByRole("button", { name: "Attachments", exact: true });
+  const ownerSection = commentOf(host, ownerComment.id).getByRole("button", { name: "Attachments", exact: true });
   const ownerFileReadOnly = async () => {
     await expandBelowDescription(c.document, ownerSection);
     const section = ownerSection.locator("xpath=..");
@@ -834,7 +843,7 @@ test("F16 (page): an image's content grant answered as about to expire is renewe
     }
   );
   await openHost(page, baseURL, workspace.slug, project.id, issue, "detail");
-  const shown = controls(page.locator("body"), issue.id).body.locator("img.image-component");
+  const shown = editorImages(controls(page.locator("body"), issue.id).body);
   await expectDecoded(shown);
   expect(files.calls("GET", contentPath)).toHaveLength(1);
   await expect.poll(() => files.calls("GET", contentPath).length, { timeout: 15_000 }).toBe(2);

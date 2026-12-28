@@ -11,6 +11,7 @@ import { expectInvitations } from "../../fixtures/assert/workspace";
 import { bearer, emailFor, register, registeredPAT } from "../../fixtures/auth";
 import { expectQuietConsole, recordFocuses, refuseClipboardWrites, watchPage } from "../../fixtures/browser";
 import { announced, closedByEscape, closedWithin, modalDialog } from "../../fixtures/dialogs";
+import { cancelButton } from "../../fixtures/locators/controls";
 import { holdAnswer, registerOnboarded, sentTo } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 import {
@@ -278,7 +279,7 @@ test("W4 (page): the admin invites a member and a guest, Enter on the guest's ro
   await expect(notFound).toBeVisible();
   expect(await announced(notFound)).toBe(true);
   expect(await closedWithin(page)).toBe(false);
-  await modalDialog(page).getByRole("button", { name: "Cancel" }).click();
+  await cancelButton(modalDialog(page)).click();
   await expect(modalDialog(page)).toHaveCount(0);
 
   // The member's address and erin's: refused, each under its row, and the form stays open. While nerve has them, the
@@ -337,7 +338,7 @@ test("W4 (page): the admin invites a member and a guest, Enter on the guest's ro
   // Escape before Headless UI's Dialog, which would blur it.
   expect(await closedByEscape(page)).toBe(false);
   await expect(address(1)).toBeFocused();
-  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+  await cancelButton(page.getByRole("dialog")).click();
   // erin's declined invitation deleted, her address is invited again.
   const erins = { method: "DELETE", path: `/api/v0/workspace-invitations/${toErin.id}` };
   expect((await removeInvitation(page, erinEmail, erins)).status()).toBe(204);
@@ -345,7 +346,7 @@ test("W4 (page): the admin invites a member and a guest, Enter on the guest's ro
   // Escape leaves it open.
   const release = await holdAnswer(page, "POST", invitations);
   const sending = sendInvitations(page, slug, [{ email: erinEmail, role: "Guest" }]);
-  await expect(page.getByRole("dialog").getByRole("button", { name: "Cancel" })).toBeDisabled();
+  await expect(cancelButton(page.getByRole("dialog"))).toBeDisabled();
   expect(await closedByEscape(page)).toBe(false);
   await release();
   const again = await sending;

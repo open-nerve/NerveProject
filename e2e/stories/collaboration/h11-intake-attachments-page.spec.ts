@@ -8,15 +8,9 @@ import { failedLoads, recordToasts, toast } from "../../fixtures/cycle-pages";
 import { modalDialog } from "../../fixtures/dialogs";
 import { pageFileStory } from "../../fixtures/file-story";
 import { submitIntakeIssue } from "../../fixtures/intake";
-import {
-  assetOf,
-  attachmentsOf,
-  confirmation,
-  descriptionOf,
-  holdUploads,
-  intakeFilesWorld,
-} from "../../fixtures/intake-files";
+import { assetOf, attachmentsOf, confirmation, holdUploads, intakeFilesWorld } from "../../fixtures/intake-files";
 import { expectHeaderOf, intakeDetail, intakeRow, selecting } from "../../fixtures/intake-pages";
+import { descriptionOf } from "../../fixtures/locators/issue-detail";
 import { answerTo, holdAnswer } from "../../fixtures/settings-pages";
 import { issueAttachmentIds, storedFile } from "../../fixtures/storage";
 import { expect } from "../../fixtures/test";
@@ -196,7 +190,7 @@ pageFileStory(
     await intakeRow(admin.page, login).click();
     await expectArrival(admin.page, selecting(login));
     await expectHeaderOf(admin.page, login);
-    await expect(descriptionOf(admin.page, login)).toBeVisible();
+    await expect(descriptionOf(admin.page, login.id)).toBeVisible();
     await expect.poll(listed).toEqual([trace.name]);
     await admin.settled();
     uploads[1]!.release();

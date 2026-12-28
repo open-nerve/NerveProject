@@ -5,6 +5,7 @@ import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { createIssueComment } from "../../fixtures/comments";
 import { recordApi, toast } from "../../fixtures/cycle-pages";
 import { createIssue, issueSubscribed, updateIssue } from "../../fixtures/issues";
+import { displayButton } from "../../fixtures/locators/list-controls";
 import { APP, WORKSPACE, valued } from "../../fixtures/mounts";
 import {
   cardItems,
@@ -182,7 +183,7 @@ test("H5 (page): bob's notifications page lists a hundred, then the rest by Load
   await asked(() => toggleIn(page, "Display", "Show archived"), 0, [
     listRead(slug, "tab=all&archived=true&snoozed=false&limit=100"),
   ]);
-  await page.getByRole("button", { name: "Display", exact: true }).click();
+  await displayButton(page).click();
   await expect(page.getByRole("button", { name: "Show archived", exact: true })).toHaveAttribute(
     "aria-pressed",
     "true"

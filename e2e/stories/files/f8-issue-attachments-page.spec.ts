@@ -7,6 +7,7 @@ import { modalDialog } from "../../fixtures/dialogs";
 import { pageFileStory } from "../../fixtures/file-story";
 import { descriptionEditorMounted } from "../../fixtures/issue-detail-page";
 import { createIssue, issueRead } from "../../fixtures/issues";
+import { issueTitle } from "../../fixtures/locators/issue-detail";
 import { storedFile, type Asset } from "../../fixtures/storage";
 import { expect } from "../../fixtures/test";
 
@@ -42,7 +43,7 @@ pageFileStory(
     );
 
     await page.goto(`${baseURL}/${workspace.slug}/browse/FILE-${issue.sequence_id}`);
-    await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toHaveValue(issue.name);
+    await expect(issueTitle(page)).toHaveValue(issue.name);
     await descriptionEditorMounted(page, issue);
     const trigger = (count: number) => page.getByRole("button", { name: `Attachments ${count}`, exact: true });
     const openWidget = async (count: number) => {

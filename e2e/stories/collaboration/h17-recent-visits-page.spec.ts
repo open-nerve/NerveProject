@@ -29,7 +29,11 @@ import {
   visitRoute,
 } from "../../fixtures/home-pages";
 import { expectHeaderOf, intakePath, intakeRow, selecting } from "../../fixtures/intake-pages";
-import { createIssue, issueDeleted, type Issue } from "../../fixtures/issues";
+import { createIssue, issueDeleted } from "../../fixtures/issues";
+import { retryButton } from "../../fixtures/locators/controls";
+import { issueTitle } from "../../fixtures/locators/issue-detail";
+import { issueRow } from "../../fixtures/locators/issue-list";
+import { closePeekButton, peekView } from "../../fixtures/locators/issue-peek";
 import { modulesPath } from "../../fixtures/module-pages";
 import { VISIT } from "../../fixtures/mounts";
 import { recordVisit } from "../../fixtures/recent-visits";
@@ -54,21 +58,6 @@ import { switchWorkspace } from "../../fixtures/workspace-pages";
 /** The menu's button of the row of name on page's own list, a cycle's, a module's or a view's. */
 function rowMenu(page: Page, name: string): Locator {
   return pageMain(page).getByRole("button", { name: `${name} options`, exact: true });
-}
-
-/** The row of the work item issue on the list of its project's work items. */
-function issueRow(page: Page, issue: Issue): Locator {
-  return page.locator(`[data-issue-id="${issue.id}"]`);
-}
-
-/** The title of the work item a page shows: its page's, or the peek's within scope. */
-function titleIn(scope: Page | Locator): Locator {
-  return scope.getByRole("textbox", { name: "Work item title", exact: true });
-}
-
-/** The shared peek's button that closes it, shown while it is open (M4's). */
-function closePeek(page: Page): Locator {
-  return page.getByRole("button", { name: "Close the peek view", exact: true });
 }
 
 /** How many visits watch saw the page record (VISIT). */
@@ -100,10 +89,10 @@ test("H17 (page): alice's page records Spec's page, loaded, and not Web; Web ent
 
   // Spec's page, loaded: its visit, not Web's (the work item's page is outside its project's layout).
   await page.goto(browsePath(slug, web, spec));
-  await expect(titleIn(page)).toHaveValue("Spec");
+  await expect(issueTitle(page)).toHaveValue("Spec");
   await expect.poll(sent).toBe(1);
   // Web entered: its visit, once, as she moves among its pages, selects Ask in its intake and peeks at Fix.
-  await moveWithinApp(page, issuesPath(slug, web.id), issueRow(page, fix));
+  await moveWithinApp(page, issuesPath(slug, web.id), issueRow(page, fix.id));
   await expect.poll(sent).toBe(2);
   await moveWithinApp(page, cyclesPath(slug, web.id), rowMenu(page, "Sprint"));
   await moveWithinApp(page, modulesPath(slug, web.id), rowMenu(page, "Core"));
@@ -112,11 +101,11 @@ test("H17 (page): alice's page records Spec's page, loaded, and not Web; Web ent
   await intakeRow(page, ask).click();
   await expectArrival(page, selecting(ask));
   await expectHeaderOf(page, ask);
-  await moveWithinApp(page, issuesPath(slug, web.id), issueRow(page, fix));
-  await issueRow(page, fix).getByText("Fix", { exact: true }).click();
-  await expect(titleIn(page.locator("#full-screen-portal"))).toHaveValue("Fix");
-  await closePeek(page).click();
-  await expect(closePeek(page)).toHaveCount(0);
+  await moveWithinApp(page, issuesPath(slug, web.id), issueRow(page, fix.id));
+  await issueRow(page, fix.id).getByText("Fix", { exact: true }).click();
+  await expect(issueTitle(peekView(page))).toHaveValue("Fix");
+  await closePeekButton(page).click();
+  await expect(closePeekButton(page)).toHaveCount(0);
   expect(sent()).toBe(2);
   // Ask's address: in the intake, it goes to the intake's page selecting Ask, Web entered again; Ask not recorded.
   await moveWithinApp(page, browsePath(slug, web, ask), () => expectHeaderOf(page, ask));
@@ -138,24 +127,24 @@ test("H17 (page): alice's page records Spec's page, loaded, and not Web; Web ent
 
   // Each body read as it leaves, every page's code loaded: Web and App entered, Back to Web, Forward to App, Fix's page.
   const bodies = await visitRoute(page);
-  await moveWithinApp(page, issuesPath(slug, web.id), issueRow(page, fix));
-  await moveWithinApp(page, issuesPath(slug, app.id), issueRow(page, ship));
+  await moveWithinApp(page, issuesPath(slug, web.id), issueRow(page, fix.id));
+  await moveWithinApp(page, issuesPath(slug, app.id), issueRow(page, ship.id));
   await page.goBack();
-  await expect(issueRow(page, fix)).toBeVisible();
+  await expect(issueRow(page, fix.id)).toBeVisible();
   await page.goForward();
-  await expect(issueRow(page, ship)).toBeVisible();
+  await expect(issueRow(page, ship.id)).toBeVisible();
   const fixed = await answerTo(page, "POST", visitPath, () =>
-    moveWithinApp(page, browsePath(slug, web, fix), () => expect(titleIn(page)).toHaveValue("Fix"))
+    moveWithinApp(page, browsePath(slug, web, fix), () => expect(issueTitle(page)).toHaveValue("Fix"))
   );
   expect(fixed.status()).toBe(204);
   // Spec's page again, its lookup's answer held: what SWR kept of her first visit is not this visit's lookup's answer.
   const release = await holdAnswer(page, "GET", `/api/v0/workspaces/${slug}/issues/WEB-${spec.sequence_id}`);
   const early = await sentWithin(page, "POST", visitPath, () =>
-    moveWithinApp(page, browsePath(slug, web, spec), () => expect(titleIn(page)).toHaveCount(0))
+    moveWithinApp(page, browsePath(slug, web, spec), () => expect(issueTitle(page)).toHaveCount(0))
   );
   expect(early, "Spec recorded before its lookup answered").toBe(false);
   expect((await answerTo(page, "POST", visitPath, release)).status()).toBe(204);
-  await expect(titleIn(page)).toHaveValue("Spec");
+  await expect(issueTitle(page)).toHaveValue("Spec");
   const [webVisit, appVisit] = [visitOf("project", web), visitOf("project", app)];
   const issueVisits = [visitOf("issue", fix), visitOf("issue", spec)];
   expect(bodies).toEqual([webVisit, appVisit, webVisit, appVisit, ...issueVisits]);
@@ -185,7 +174,7 @@ test("H17 (page): alice's record of App, aborted on its way, is no failure of he
   await page.goto(`/${slug}`);
   await expect(recents(page).getByText(emptyRecents.All, { exact: true })).toBeVisible();
   const entered = await answerTo(page, "POST", visitPath, () =>
-    moveWithinApp(page, issuesPath(slug, web.id), issueRow(page, fix))
+    moveWithinApp(page, issuesPath(slug, web.id), issueRow(page, fix.id))
   );
   expect(entered.status()).toBe(204);
   await moveWithinApp(page, `/${slug}`, () => expect.poll(() => recentLinks(page)).toEqual([issuesPath(slug, web.id)]));
@@ -195,7 +184,7 @@ test("H17 (page): alice's record of App, aborted on its way, is no failure of he
   const bodies = await visitRoute(page, ["abort", 403]);
   await failRecentsReads(page, slug, 2);
   const aborted = page.waitForEvent("requestfailed", (request) => new URL(request.url()).pathname === visitPath);
-  await moveWithinApp(page, issuesPath(slug, app.id), issueRow(page, ship));
+  await moveWithinApp(page, issuesPath(slug, app.id), issueRow(page, ship.id));
   const error = (await aborted).failure()?.errorText ?? "";
   testInfo.annotations.push({ type: `the aborted record's error in ${browserName}`, description: error });
   expect(await shownWithin(anyToast(page)), "a toast of the aborted record").toBe(false);
@@ -208,14 +197,14 @@ test("H17 (page): alice's record of App, aborted on its way, is no failure of he
   expect(await recentLinks(page)).toEqual([issuesPath(slug, web.id)]);
   expect((await chooseRecents(page, slug, "All", "Work items")).status()).toBe(500);
   await expect(recents(page).getByRole("alert")).toHaveText("Recents could not be loaded");
-  const retry = recents(page).getByRole("button", { name: "Retry", exact: true });
+  const retry = retryButton(recents(page));
   expect((await answerTo(page, "GET", recentsPath(slug), () => retry.click())).status()).toBe(200);
   await expect(recents(page).getByText(emptyRecents["Work items"], { exact: true })).toBeVisible();
   await expect(recents(page).getByRole("alert")).toHaveCount(0);
 
   // Web entered again: nerve refuses the record (403), a failure of the page's, which says nothing of it.
   const refused = await answerTo(page, "POST", visitPath, () =>
-    moveWithinApp(page, issuesPath(slug, web.id), issueRow(page, fix))
+    moveWithinApp(page, issuesPath(slug, web.id), issueRow(page, fix.id))
   );
   expect(refused.status()).toBe(403);
   expect(await shownWithin(anyToast(page)), "a toast of the refused record").toBe(false);
@@ -224,7 +213,7 @@ test("H17 (page): alice's record of App, aborted on its way, is no failure of he
     await (await anotherTabSignsIn(context, api, bob.email)).close();
   });
   expect(anew.status()).toBe(204);
-  await expect(issueRow(page, fix)).toBeVisible();
+  await expect(issueRow(page, fix.id)).toBeVisible();
   expect(bodies).toEqual([visitOf("project", app), visitOf("project", web), visitOf("project", web)]);
   expect(await storedVisits(db, alice.id, w.acme.id), "hers: App's aborted, Web's refused").toEqual([
     visitOf("project", web),
@@ -298,11 +287,11 @@ test("H17 (page): bob's home lists his recents under an h3, the greeting its one
 
   // Fix's row: Web his, not archived: the home's peek, Web's labels read for it; the home stays, no visit.
   await recentLink(page, fixLink).getByText("Fix", { exact: true }).click();
-  await expect(titleIn(page.locator("#full-screen-portal"))).toHaveValue("Fix");
+  await expect(issueTitle(peekView(page))).toHaveValue("Fix");
   await expectArrival(page, `/${slug}`);
   await expect.poll(() => recorded().requests).toContain(`GET /api/v0/projects/${web.id}/labels`);
-  await closePeek(page).click();
-  await expect(closePeek(page)).toHaveCount(0);
+  await closePeekButton(page).click();
+  await expect(closePeekButton(page)).toHaveCount(0);
   expect(visitsSent(watch)).toBe(0);
 
   // Old held since the home read his archived projects: Note's row follows its link, no peek.
@@ -312,7 +301,7 @@ test("H17 (page): bob's home lists his recents under an h3, the greeting its one
   );
   expect(noted.status()).toBe(204);
   await expectArrival(page, noteLink);
-  expect(await shownWithin(closePeek(page)), "a peek at Note").toBe(false);
+  expect(await shownWithin(closePeekButton(page)), "a peek at Note").toBe(false);
   // Back home, Note leads; App's row follows its link, App entered; back home, App leads: one row each.
   await page.goBack();
   await expect.poll(() => recentLinks(page)).toEqual([noteLink, webLink, fixLink, appLink]);
@@ -334,7 +323,7 @@ test("H17 (page): bob's home lists his recents under an h3, the greeting its one
   const fixName = recentLink(page, fixLink).getByText("Fix", { exact: true });
   expect(await clickPrevented(page, fixName, "modifier"), "Ctrl/⌘'s default kept from the browser").toBe(false);
   expect(await clickPrevented(page, fixName, "middle"), "the middle button's kept from the browser").toBe(false);
-  expect(await shownWithin(closePeek(page)), "a peek at Fix").toBe(false);
+  expect(await shownWithin(closePeekButton(page)), "a peek at Fix").toBe(false);
   await expectArrival(page, `/${slug}`);
   expect(visitsSent(watch)).toBe(2);
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);

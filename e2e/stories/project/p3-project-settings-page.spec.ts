@@ -12,6 +12,7 @@ import { accountId, emailFor, newAccount, shownNameOf } from "../../fixtures/aut
 import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, requestsElsewhere, watchPage } from "../../fixtures/browser";
 import { announced, closedByEscape, closedWithin, enabledWithin, modalDialog } from "../../fixtures/dialogs";
+import { cancelButton, deleteButton } from "../../fixtures/locators/controls";
 import {
   answerTo,
   bodiesSentTo,
@@ -123,7 +124,7 @@ test("P3 (page): the project's admin changes its name, identifier, description, 
     )
   );
   await expect(theMember.page.getByRole("button", { name: "Archive" })).toHaveCount(0);
-  await expect(theMember.page.getByRole("button", { name: "Delete" })).toHaveCount(0);
+  await expect(deleteButton(theMember.page)).toHaveCount(0);
   expect([memberWatch.apiFailures, memberWatch.oldApiRequests, memberWatch.pageErrors]).toEqual([[], [], []]);
   await expectQuietConsole(theMember.page, memberWatch);
   await theMember.close();
@@ -202,7 +203,7 @@ test("P3 (page): the project's admin turns its cycles, modules, views and intake
   );
   expect(body).toEqual({ archive_in: 6 });
   await expect(page.getByRole("button", { name: "Updating" })).toBeDisabled();
-  await expect(page.getByRole("button", { name: "Cancel" })).toBeDisabled();
+  await expect(cancelButton(page)).toBeDisabled();
   expect(await closedByEscape(page)).toBe(false);
   expect((await release()).status()).toBe(200);
   await expect(page.locator("#archive_in")).toHaveCount(0);
@@ -258,7 +259,7 @@ test("P3 (page): the project's admin turns its cycles, modules, views and intake
   expect(await announced(reason)).toBe(true);
   expect(await closedWithin(theOtherAdmin.page)).toBe(false);
   await expect(updateRange).toBeEnabled();
-  const cancelRange = modalDialog(theOtherAdmin.page).getByRole("button", { name: "Cancel" });
+  const cancelRange = cancelButton(modalDialog(theOtherAdmin.page));
   await expect(cancelRange).toBeEnabled();
   await cancelRange.click();
   expect(await closedWithin(theOtherAdmin.page)).toBe(true);

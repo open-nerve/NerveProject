@@ -33,6 +33,7 @@ import {
   submitNamed,
   triagePath,
 } from "../../fixtures/intake-pages";
+import { cancelButton, deleteButton } from "../../fixtures/locators/controls";
 import { chooseByKeyboard } from "../../fixtures/menus";
 import { expectPopupBesideButton, holdAnswer, sentHeld } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
@@ -247,7 +248,7 @@ test("H20 (page): alice accepts, declines and deletes from Web's intake page by 
     await tabTo(page, key, declining.getByRole("button", { name: "Decline", exact: true }));
     await page.keyboard.press(" ");
   });
-  await expectLocked(page, declining.getByRole("button", { name: "Cancel", exact: true }));
+  await expectLocked(page, cancelButton(declining));
   expect((await declined.release()).status()).toBe(200);
   await expect.poll(() => focusedName(page)).toBe(`link ${rowName(slow)}`);
   await expectLanded(intakeRow(page, slow));
@@ -262,9 +263,9 @@ test("H20 (page): alice accepts, declines and deletes from Web's intake page by 
   await chooseByKeyboard(page, options, "Delete");
   const deleting = page.getByRole("dialog", { name: "Delete work item", exact: true });
   const release = await holdAnswer(page, "DELETE", intakeEditPath(slow));
-  await tabTo(page, key, deleting.getByRole("button", { name: "Delete", exact: true }));
+  await tabTo(page, key, deleteButton(deleting));
   await page.keyboard.press("Enter");
-  await expectLocked(page, deleting.getByRole("button", { name: "Cancel", exact: true }));
+  await expectLocked(page, cancelButton(deleting));
   await release();
   await expect.poll(() => focusedName(page)).toBe("region Intake work items");
   await expectLanded(page.getByRole("region", { name: "Intake work items", exact: true }));

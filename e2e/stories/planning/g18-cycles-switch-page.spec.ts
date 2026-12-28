@@ -23,6 +23,9 @@ import {
 } from "../../fixtures/cycle-pages";
 import { closedWithin, modalDialog, shownWithin } from "../../fixtures/dialogs";
 import { expectListPageQuiet } from "../../fixtures/issue-list-page";
+import { cancelButton } from "../../fixtures/locators/controls";
+import { titleField } from "../../fixtures/locators/issue-dialog";
+import { addIssueButton } from "../../fixtures/locators/issue-list";
 import { cycleListWorld, loadedAnew, shownItems, workItemLayoutButton } from "../../fixtures/planning-list-pages";
 import { answerTo, sentTo } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
@@ -98,7 +101,7 @@ test("G18 (page): the admin turns Web's cycles off on its features page: on mem'
   await chooseFromMenu(stale.page, "Sprint", "Edit");
   const dialog = modalDialog(stale.page);
   await expect(dialog).toHaveAccessibleName("Update cycle");
-  const title = dialog.getByRole("textbox", { name: "Title", exact: true });
+  const title = titleField(dialog);
   await title.fill("Renamed");
   const rename = await answerTo(stale.page, "PATCH", `/api/v0/cycles/${sprint.id}`, () =>
     dialog.getByRole("button", { name: "Update cycle", exact: true }).click()
@@ -116,7 +119,7 @@ test("G18 (page): the admin turns Web's cycles off on its features page: on mem'
   expect.soft(await shownWithin(toast(stale.page, "Cycle updated successfully.")), "a success said too").toBe(false);
   await expect.soft(title, "the dialog, kept with mem's name").toHaveValue("Renamed");
   await expectCycles(db, web.id, cycles);
-  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await cancelButton(dialog).click();
   expect(await closedWithin(stale.page)).toBe(true);
   expect
     .soft([await itemMenu(stale.page, "Sprint").count(), await itemMenu(stale.page, "Renamed").count()], "the list")
@@ -169,7 +172,7 @@ test("G18 (page): the admin turns Web's cycles off on its features page: on mem'
     .soft(
       [
         await menuEntries(page, "Sprint"),
-        await page.getByRole("button", { name: "Add work item", exact: true }).count(),
+        await addIssueButton(page).count(),
         await workItemLayoutButton(page, "List").count(),
       ],
       "what Sprint's page offers to change, Web's cycles off"
@@ -184,9 +187,7 @@ test("G18 (page): the admin turns Web's cycles off on its features page: on mem'
     await expect.soft
       .poll(() => shownItems(again), { message: "Sprint's work items, Web's cycles on again" })
       .toEqual(["Fix the login"]);
-    await expect
-      .soft(again.getByRole("button", { name: "Add work item", exact: true }), "a new work item")
-      .toBeVisible();
+    await expect.soft(addIssueButton(again), "a new work item").toBeVisible();
     expect
       .soft(await menuEntries(again, "Sprint"), "Sprint's menu, on again")
       .toEqual(["Edit", "Open in new tab", "Copy link", "Archive (disabled)"]);

@@ -7,6 +7,7 @@ import { expectQuietConsole, requestsElsewhere, watchPage, type PageWatch } from
 import { tabKey } from "../../fixtures/cycle-pages";
 import type { Database } from "../../fixtures/db";
 import { tabTo } from "../../fixtures/intake-focus";
+import { retryButton } from "../../fixtures/locators/controls";
 import { registerOnboarded } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 
@@ -160,7 +161,7 @@ test("K10 (page): a read nerve fails is said with a retry, which lists the calls
   await page.goto("/settings/profile/api-calls");
   const alert = page.getByRole("alert");
   await expect.soft(alert, "the read's failure, said").toContainText("Something went wrong");
-  await alert.getByRole("button", { name: "Retry", exact: true }).click();
+  await retryButton(alert).click();
   await expect.soft.poll(() => listed(page), { message: "retried: her calls" }).toEqual(hers);
 
   // A token that wrote nothing: none, said; all of hers again.

@@ -19,6 +19,9 @@ import { changeCyclePreferences, createCycle, cyclePreferencesRead } from "../..
 import { modalDialog, shownWithin } from "../../fixtures/dialogs";
 import { createIssue, updateIssue, type Issue } from "../../fixtures/issues";
 import { expectListPageQuiet } from "../../fixtures/issue-list-page";
+import { issueTitle } from "../../fixtures/locators/issue-detail";
+import { addIssueButton } from "../../fixtures/locators/issue-list";
+import { closePeekButton, peekView } from "../../fixtures/locators/issue-peek";
 import {
   chooseFromRow,
   cycleListWorld,
@@ -206,7 +209,7 @@ test("G19 (page): Now's list read is held as another tab signs wanda in, Acme's 
   expect(await shownItems(page)).toEqual(["Wanda's own"]);
   // Acme's admin, she may make a work item of Now and take hers out of it, as on Web's page (spec 2.6): nerve takes
   // both from the workspace's admin (issue.create, issue.update), whose project role is a guest's.
-  await expect(page.getByRole("button", { name: "Add work item", exact: true })).toBeVisible();
+  await expect(addIssueButton(page)).toBeVisible();
   await expect(quickAddButton(page)).toBeVisible();
   expect(await rowEntries(page, "Wanda's own")).toEqual([
     "Edit",
@@ -224,7 +227,7 @@ test("G19 (page): Now's list read is held as another tab signs wanda in, Acme's 
   await (await anotherTabSignsIn(context, api, gus.email)).close();
   await expect.poll(() => shownItems(page)).toEqual(["Gus's own"]);
   await expect(headerCount(page, "Now")).toHaveText("1");
-  await expect(page.getByRole("button", { name: "Add work item", exact: true })).toHaveCount(0);
+  await expect(addIssueButton(page)).toHaveCount(0);
   await expect(quickAddButton(page)).toHaveCount(0);
   expect(await rowEntries(page, "Gus's own")).toEqual(["Open in new tab", "Copy link"]);
   await quiet();
@@ -281,10 +284,10 @@ test("G19 (page): the card of Now, in progress, lists its 31 urgent and high wor
   await rows.filter({ hasText: "Hot 31" }).click();
   await expectArrival(page, w.path(now.id));
   await expect(headerCount(page, "Now")).toHaveText("31");
-  const peek = page.locator("#full-screen-portal");
-  await expect(peek.getByRole("textbox", { name: "Work item title", exact: true })).toHaveValue("Hot 31");
+  const peek = peekView(page);
+  await expect(issueTitle(peek)).toHaveValue("Hot 31");
   expect(await filters()).toEqual({ priority: ["urgent", "high"] });
-  await peek.getByRole("button", { name: "Close the peek view", exact: true }).click();
+  await closePeekButton(peek).click();
 
   // The sidebar's row of mem adds him to the page's filters, said pressed, and takes him out again.
   const details = page.getByRole("button", { name: "Toggle details", exact: true });

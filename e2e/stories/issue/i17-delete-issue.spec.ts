@@ -1,4 +1,7 @@
 import { expectArrival } from "../../fixtures/auth-pages";
+import { cancelButton, deleteButton, deleteItem } from "../../fixtures/locators/controls";
+import { issueTitle } from "../../fixtures/locators/issue-detail";
+import { issueBlock } from "../../fixtures/locators/issue-list";
 import { furnishIssueFiles } from "../../fixtures/storage";
 import { furnishAcceptedIntake, furnishPlanningRows } from "../../fixtures/furnish";
 import { c12Evidence } from "../../fixtures/c12-evidence";
@@ -124,22 +127,20 @@ test("I17 (page): the confirmation names the whole subtree including archived de
   const watch = await openIssueDetail(page, seed, root);
   await readsSettled(recorded);
   await page.getByRole("button", { name: `Options: ${root.name}`, exact: true }).click();
-  await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
+  await deleteItem(page).click();
   const dialog = page.getByRole("dialog", { name: "Delete Work item", exact: true });
   await expect(dialog).toContainText(
     `Delete WEB-${root.sequence_id} and all its sub-work items, including archived descendants?`
   );
   const path = `/api/v0/issues/${root.id}`;
-  const held = await sentHeld(page, "DELETE", path, () =>
-    dialog.getByRole("button", { name: "Delete", exact: true }).dblclick()
-  );
+  const held = await sentHeld(page, "DELETE", path, () => deleteButton(dialog).dblclick());
   try {
     await expect
       .poll(() => db.query("SELECT deleted_at IS NOT NULL AS deleted FROM issues WHERE id=$1", [root.id]))
       .toEqual([{ deleted: true }]);
     await expectIssueDeleted(db, root.id, seed.member.email);
     await expect(dialog.getByRole("heading", { name: "Delete Work item" })).toBeVisible();
-    await expect(dialog.getByRole("button", { name: "Cancel", exact: true })).toBeDisabled();
+    await expect(cancelButton(dialog)).toBeDisabled();
     await c12Evidence(page, "B13", "subtree-delete-pending");
     await page.keyboard.press("Escape");
     await expect(dialog.getByRole("heading", { name: "Delete Work item" })).toBeVisible();
@@ -187,7 +188,7 @@ test("I17 (page): while a card is dragged on a board with swimlanes, its work it
     display_filters: { ...display_filters, layout: "kanban", group_by: "state_id", sub_group_by: "priority" },
   });
   const { watch } = await openIssueList(page, seed);
-  const card = page.locator(`[id^="issue_${dropped.id}_"]`);
+  const card = issueBlock(page, dropped.id);
   const place = page.getByText("Drop here to delete the work item.", { exact: true });
   /** How deep the place lies at each of its corners: 0 on top, -1 where a pointer does not find it at all. */
   const depths = () =>
@@ -198,7 +199,7 @@ test("I17 (page): while a card is dragged on a board with swimlanes, its work it
     });
   expect(await depths()).toEqual([-1, -1, -1, -1]);
   await card.click();
-  await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toHaveValue("Dropped");
+  await expect(issueTitle(page)).toHaveValue("Dropped");
   await dragOnto(page, card, card, place, { x: 100, y: 3 }, async () => {
     await transitionsEnded(place);
     await expect(place).toHaveCSS("opacity", "1");
@@ -212,12 +213,10 @@ test("I17 (page): while a card is dragged on a board with swimlanes, its work it
   });
   const dialog = page.getByRole("dialog", { name: "Delete Work item", exact: true });
   await expect(dialog).toContainText(`Delete WEB-${dropped.sequence_id}`);
-  const deleted = await answerTo(page, "DELETE", `/api/v0/issues/${dropped.id}`, () =>
-    dialog.getByRole("button", { name: "Delete", exact: true }).click()
-  );
+  const deleted = await answerTo(page, "DELETE", `/api/v0/issues/${dropped.id}`, () => deleteButton(dialog).click());
   expect(deleted.status()).toBe(204);
   await expect(card).toHaveCount(0);
-  await expect(page.locator(`[id^="issue_${kept.id}_"]`)).toBeVisible();
+  await expect(issueBlock(page, kept.id)).toBeVisible();
   await expectListPageQuiet(page, watch);
 });
 

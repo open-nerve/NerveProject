@@ -12,6 +12,7 @@ import {
 import { expectArrival, submitSignIn } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { recordApi } from "../../fixtures/cycle-pages";
+import { retryButton } from "../../fixtures/locators/controls";
 import { answerTo, holdAnswer, registerOnboarded, sentTo } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 import { invitationLinkOf } from "../../fixtures/workspace-pages";
@@ -235,7 +236,7 @@ test("W5 (page): signed out, the link shows the workspace and the role and sends
   );
   await page.goto(invitationLinkOf(toThird));
   await expect(page.getByText("Cannot reach the server for now. Please try again.")).toBeVisible();
-  await page.getByRole("button", { name: "Retry" }).click();
+  await retryButton(page).click();
   await expect(page.getByRole("button", { name: "Accept" })).toBeVisible();
 
   // Third's, deleted while its link is open: nerve refuses the acceptance and says why; the page reads the link again.

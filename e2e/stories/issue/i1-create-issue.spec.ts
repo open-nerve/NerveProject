@@ -15,6 +15,10 @@ import { byId, createdFor, expectIssueCreated } from "../../fixtures/assert/issu
 import { expectInitialDescription } from "../../fixtures/assert/issue-collaboration";
 import { newAccount, shownNameOf } from "../../fixtures/auth";
 import { createIssue, issueCreated } from "../../fixtures/issues";
+import { saveButton } from "../../fixtures/locators/controls";
+import { editable } from "../../fixtures/locators/editor";
+import { dialogDescription, newIssueDialog, titleField } from "../../fixtures/locators/issue-dialog";
+import { addIssueButton, issueRow } from "../../fixtures/locators/issue-list";
 import { stateIds } from "../../fixtures/states";
 import { expect, test } from "../../fixtures/test";
 import { inputTextIncludingControls, recordFocuses } from "../../fixtures/browser";
@@ -35,16 +39,14 @@ test("I1 (page): c opens a named form; field refusals retain it, native controls
   const bug = await createLabel(api, seed.member.token, seed.project.id, { name: "Bug" });
   const ui = await createLabel(api, seed.member.token, seed.project.id, { name: "UI" });
   const { watch } = await openIssueList(page, seed);
-  await expect(page.getByRole("button", { name: "Add work item", exact: true })).toBeVisible();
+  await expect(addIssueButton(page)).toBeVisible();
   await page.keyboard.press("c");
-  const form = page.getByRole("dialog", { name: "Create new work item", exact: true });
+  const form = newIssueDialog(page);
   await expect(form).toHaveCount(1);
   // The description's editor mounts late and moves Save down (M6-M8-13), and a save before it is refused: wait for it.
-  await expect(
-    form.locator('[id="editor-container-issue-modal-editor"] .tiptap[contenteditable="true"]')
-  ).toBeVisible();
-  const title = form.getByRole("textbox", { name: "Title", exact: true });
-  const save = form.getByRole("button", { name: "Save", exact: true });
+  await expect(dialogDescription(form)).toBeVisible();
+  const title = titleField(form);
+  const save = saveButton(form);
   const path = `/api/v0/projects/${seed.project.id}/issues`;
   const bodies = await bodiesSentTo(page, "POST", path);
   await (
@@ -77,7 +79,7 @@ test("I1 (page): c opens a named form; field refusals retain it, native controls
   await expect(more).toBeChecked();
   await more.click();
   await expect(more).not.toBeChecked();
-  const editor = form.locator('[contenteditable="true"]');
+  const editor = editable(form);
   await expect(editor).toBeVisible();
   await editor.fill("Notes ");
   await editor.press("End");
@@ -154,7 +156,7 @@ test("I1 (page): c opens a named form; field refusals retain it, native controls
     target_date: `${year}-11-20`,
   });
   await expect(form).toHaveCount(0);
-  const row = page.locator(`[data-issue-id="${issue.id}"]`);
+  const row = issueRow(page, issue.id);
   await expect(row).toContainText("WEB-1");
   await expect(row).toContainText("Created through the form");
   await expectIssueCreated(db, issue.id, {

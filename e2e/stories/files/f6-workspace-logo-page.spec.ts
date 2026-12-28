@@ -3,6 +3,7 @@ import { emailFor, bearer } from "../../fixtures/auth";
 import { watchPage } from "../../fixtures/browser";
 import { modalDialog } from "../../fixtures/dialogs";
 import { pageFileStory } from "../../fixtures/file-story";
+import { workspaceMenuButton } from "../../fixtures/locators/workspace-menu";
 import { expectDecoded, profileImagePage } from "../../fixtures/profile-images-page";
 import { answerTo, registerOnboarded } from "../../fixtures/settings-pages";
 import { filePixel, storedFile } from "../../fixtures/storage";
@@ -63,14 +64,14 @@ pageFileStory(
       try {
         const watch = await watchPage(reader.page);
         await reader.page.goto(`/${workspace.slug}/projects`);
-        await expectDecoded(reader.page.getByRole("button", { name: "Open workspace switcher" }).locator("img"));
+        await expectDecoded(workspaceMenuButton(reader.page).locator("img"));
         await reader.page.goto(`/${workspace.slug}/settings`);
         if (role === 5)
           await expect(
             reader.page.getByRole("heading", { name: "Oops! You are not authorized to view this page" })
           ).toBeVisible();
         else await expect(reader.page.locator('input[name="name"]')).toBeDisabled();
-        await expectDecoded(reader.page.getByRole("button", { name: "Open workspace switcher" }).locator("img"));
+        await expectDecoded(workspaceMenuButton(reader.page).locator("img"));
         await expect(reader.page.getByRole("button", { name: /workspace icon/ })).toHaveCount(0);
         if (role === 5) {
           // The existing workspace layout reads a redacted member directory once per document.

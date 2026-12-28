@@ -7,8 +7,12 @@ import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { itemMenu, menuEntries, recordApi, tabKey, tabStops, toast } from "../../fixtures/cycle-pages";
 import { deferred } from "../../fixtures/deferred";
 import { closedByEscape, focusInDialog, modalDialog, shownWithin } from "../../fixtures/dialogs";
+import { noteFocus } from "../../fixtures/intake-create";
 import { NARROW, expectLanded } from "../../fixtures/intake-focus";
 import { addCondition } from "../../fixtures/issue-filters-page";
+import { deleteButton } from "../../fixtures/locators/controls";
+import { titleField } from "../../fixtures/locators/issue-dialog";
+import { addFilterButton, displayButton, removeFilterButtons } from "../../fixtures/locators/list-controls";
 import { chooseByKeyboard } from "../../fixtures/menus";
 import { rowOptions, shownItems } from "../../fixtures/planning-list-pages";
 import { answerTo, holdAnswer, moveToWorkspace, sentHeld, sentTo } from "../../fixtures/settings-pages";
@@ -16,7 +20,6 @@ import { expect, test } from "../../fixtures/test";
 import { listedViews, pageMain, rowButton, viewRead } from "../../fixtures/view-pages";
 import { viewCalls, viewOf, viewRow } from "../../fixtures/views";
 import {
-  noteFocus,
   orderBy,
   readsSettled,
   switcher,
@@ -149,7 +152,7 @@ test("H20 (page): Acme's views read, answered after a move to Beta's views, list
   await expect.poll(() => shownItems(page)).toEqual(["Crash", "Typo"]);
   await readsSettled(again);
   expect(again().requests.filter((request) => request === viewRead(hot.id))).toHaveLength(1);
-  await expect(pageMain(page).getByRole("button", { name: "Remove filter", exact: true })).toHaveCount(0);
+  await expect(removeFilterButtons(pageMain(page))).toHaveCount(0);
 
   // Low, Hot's draft's, and Add view's dialog open, a name typed; Back to Cold: no dialog, Cold's own words and list.
   // Forward: Hot read anew, once, nerve's words, no dialog, nothing to update.
@@ -160,7 +163,7 @@ test("H20 (page): Acme's views read, answered after a move to Beta's views, list
   await expect(rowButton(page, "Update view")).toBeVisible();
   await pageMain(page).getByRole("button", { name: "Add view", exact: true }).click();
   await expect(modalDialog(page)).toHaveAccessibleName("Create View");
-  await modalDialog(page).getByRole("textbox", { name: "Title", exact: true }).fill("Unsaved");
+  await titleField(modalDialog(page)).fill("Unsaved");
   await readsSettled(recorded);
   await answerTo(page, "GET", issues, async () => {
     await page.goBack();
@@ -168,7 +171,7 @@ test("H20 (page): Acme's views read, answered after a move to Beta's views, list
   await expect(switcher(page, "Cold")).toBeVisible();
   await expect(modalDialog(page)).toHaveCount(0);
   await expect.poll(() => shownItems(page)).toEqual(["Typo"]);
-  await expect(pageMain(page).getByRole("button", { name: "Remove filter", exact: true })).toHaveCount(1);
+  await expect(removeFilterButtons(pageMain(page))).toHaveCount(1);
   await expect(rowButton(page, "Update view")).toHaveCount(0);
   await readsSettled(recorded);
   const forward = recordApi(page);
@@ -179,7 +182,7 @@ test("H20 (page): Acme's views read, answered after a move to Beta's views, list
   await readsSettled(forward);
   expect(forward().requests.filter((request) => request === viewRead(hot.id))).toHaveLength(1);
   await expect(modalDialog(page)).toHaveCount(0);
-  await expect(pageMain(page).getByRole("button", { name: "Remove filter", exact: true })).toHaveCount(0);
+  await expect(removeFilterButtons(pageMain(page))).toHaveCount(0);
   await expect(rowButton(page, "Update view")).toHaveCount(0);
 
   // All work items by the switcher, its list's read held; Assigned by the switcher, its list answered, none of alice's;
@@ -257,7 +260,7 @@ test("H20 (page): alice's Update view of Old, answered after Back came to Keep, 
   await expect.poll(() => shownItems(page)).toEqual(["Crash"]);
   await readsSettled(forward);
   expect(forward().requests.filter((request) => request === viewRead(old.id))).toHaveLength(1);
-  await expect(pageMain(page).getByRole("button", { name: "Remove filter", exact: true })).toHaveCount(1);
+  await expect(removeFilterButtons(pageMain(page))).toHaveCount(1);
   await expect(rowButton(page, "Update view")).toHaveCount(0);
 
   // Old's header's menu, by the keyboard, deletes it, nerve's answer held; Back to Keep. Let through: nothing said,
@@ -265,9 +268,7 @@ test("H20 (page): alice's Update view of Old, answered after Back came to Keep, 
   await itemMenu(page, "Old").focus();
   await chooseByKeyboard(page, itemMenu(page, "Old"), "Delete");
   const confirm = page.getByRole("dialog", { name: "Are you sure you want to delete this view?", exact: true });
-  const deleted = await sentHeld(page, "DELETE", `/api/v0/views/${old.id}`, () =>
-    confirm.getByRole("button", { name: "Delete", exact: true }).click()
-  );
+  const deleted = await sentHeld(page, "DELETE", `/api/v0/views/${old.id}`, () => deleteButton(confirm).click());
   await backToKeep();
   await readsSettled(recorded, 1);
   expect((await deleted.release()).status()).toBe(204);
@@ -291,7 +292,7 @@ test("H20 (page): alice's Update view of Old, answered after Back came to Keep, 
   expect(await shownWithin(anyToast(page))).toBe(false);
   expect(await shownItems(page)).toEqual(["Crash"]);
   await expect(rowButton(page, "Update view")).toHaveCount(0);
-  await expect(pageMain(page).getByRole("button", { name: "Remove filter", exact: true })).toHaveCount(1);
+  await expect(removeFilterButtons(pageMain(page))).toHaveCount(1);
 
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
   await expectQuietConsole(page, watch);
@@ -333,7 +334,7 @@ test("H20 (page): alice works Acme's views by the keyboard: Hot's row menu opens
   await page.keyboard.press("Enter");
   const dialog = modalDialog(page);
   await expect(dialog).toHaveAccessibleName("Create View");
-  await expect(dialog.getByRole("textbox", { name: "Title", exact: true })).toBeFocused();
+  await expect(titleField(dialog)).toBeFocused();
   await dialog.getByRole("button", { name: "View icon", exact: true }).focus();
   expect(await tabStops(page, dialog, key, 6)).toEqual(["Title", "Description", "Cancel", "Create View", "View icon"]);
   await page.keyboard.press("Enter");
@@ -351,7 +352,7 @@ test("H20 (page): alice works Acme's views by the keyboard: Hot's row menu opens
   await answerTo(page, "GET", issues, () => page.getByRole("link", { name: "Hot", exact: true }).click());
   await expect.poll(() => shownItems(page)).toEqual(["Crash"]);
   await readsSettled(recorded);
-  const display = pageMain(page).getByRole("button", { name: "Display", exact: true });
+  const display = displayButton(pageMain(page));
   await expect(display).toHaveAttribute("aria-expanded", "false");
   await display.click();
   await expect(display).toHaveAttribute("aria-expanded", "true");
@@ -390,7 +391,7 @@ test("H20 (page): alice works Acme's views by the keyboard: Hot's row menu opens
   expect(sent.answer.status()).toBe(200);
   await expect(toast(page, "View updated successfully.")).toBeVisible();
   await expect(button).toHaveCount(0);
-  await expectLanded(pageMain(page).getByRole("button", { name: "Add filter", exact: true }));
+  await expectLanded(addFilterButton(pageMain(page)));
   await noteFocus(page, testInfo, "Update view saved by Enter");
   expect(sent.body).toEqual(saved({ priority: ["low"] }, "-priority"));
   expect(await viewCalls(api).read(w.alice.token, cold.id)).toEqual({ status: 200, view: await sent.answer.json() });

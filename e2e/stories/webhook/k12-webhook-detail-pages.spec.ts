@@ -8,6 +8,7 @@ import { expectQuietConsole, requestsElsewhere, watchPage, type PageWatch } from
 import { dismissToasts, failedLoads, tabKey, toast } from "../../fixtures/cycle-pages";
 import { closedByEscape, modalDialog, shownWithin } from "../../fixtures/dialogs";
 import { tabTo } from "../../fixtures/intake-focus";
+import { deleteButton } from "../../fixtures/locators/controls";
 import { answerTo, holdAnswer, moveWithinApp, registerOnboarded, sentTo } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 import { createWebhook } from "../../fixtures/webhook";
@@ -164,9 +165,7 @@ test("K12 (page): Back from A's page, its deletion's dialog open, to B's shows B
   expect.soft(await closedByEscape(page), "Escape closes it").toBe(true);
   await expect.soft(del, "the focus, back on Delete").toBeFocused();
   await del.press("Enter");
-  const deleted = await answerTo(page, "DELETE", `/api/v0/webhooks/${a.id}`, () =>
-    dialog.getByRole("button", { name: "Delete", exact: true }).click()
-  );
+  const deleted = await answerTo(page, "DELETE", `/api/v0/webhooks/${a.id}`, () => deleteButton(dialog).click());
   expect(deleted.status()).toBe(204);
   await expect.soft(page, "the list, in A's place").toHaveURL(addressIs(new RegExp(`/${slug}/settings/webhooks$`)));
   await expect.soft(toast(page, "The webhook is deleted."), "said").toBeVisible();

@@ -5,6 +5,8 @@ import { password, signInContext, type AuthTokens } from "./auth";
 import { submitSignIn } from "./auth-pages";
 import { watchPage, type PageWatch } from "./browser";
 import { modalDialog, pageBehindHidden, sentWithin } from "./dialogs";
+import { deleteButton } from "./locators/controls";
+import { workspaceMenuButton } from "./locators/workspace-menu";
 import { answerTo, expectListBesideButton, sentTo } from "./settings-pages";
 
 // The workspace's pages (M3 design 7.5), as a person uses them.
@@ -47,7 +49,7 @@ export async function signInAnew(
  * sent as the workspace opened last, and nerve's answer.
  */
 export async function switchWorkspace(page: Page, id: string): Promise<{ body: unknown; answer: Response }> {
-  await page.getByRole("button", { name: "Open workspace switcher" }).click();
+  await workspaceMenuButton(page).click();
   return sentTo(page, "PATCH", "/api/v0/me/profile", () => page.locator(`a[id="${id}"]`).click());
 }
 
@@ -57,7 +59,7 @@ export async function switchWorkspace(page: Page, id: string): Promise<{ body: u
  * confirmation is clicked, not waiting for nerve's answer.
  */
 export async function confirmDeletion(page: Page, name: string): Promise<void> {
-  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await deleteButton(page).click();
   await expect(modalDialog(page)).toHaveAccessibleName("Are you sure you want to delete this workspace?");
   await page.locator("#workspaceName").fill(name);
   await page.locator("#confirmDelete").fill("delete my workspace");

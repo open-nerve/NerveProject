@@ -21,6 +21,8 @@ import {
   triagePath,
 } from "../../fixtures/intake-pages";
 import { createIssue } from "../../fixtures/issues";
+import { issueRow } from "../../fixtures/locators/issue-list";
+import { mainSidebar } from "../../fixtures/locators/workspace-menu";
 import { answerTo, bodiesSentTo, sentHeld } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 import { readsSettled } from "../../fixtures/workspace-view-pages";
@@ -50,7 +52,7 @@ test("H10 (page): alice, Web's admin, goes from its work items to its intake by 
   const page = await signedInPage(alice.tokens);
   const watch = await watchPage(page);
   await page.goto(`/${slug}/projects/${web.id}/issues`);
-  await expect(page.locator(`[data-issue-id="${fix.id}"]`)).toBeVisible();
+  await expect(issueRow(page, fix.id)).toBeVisible();
   await page.evaluate(() => Object.assign(window, { h10: "loaded once" }));
   await intakeEntry(page, slug, web.id, 3).click();
   await expect.poll(() => shownRows(page)).toEqual([crash, slow, dark].map(rowName));
@@ -104,17 +106,14 @@ test("H10 (page): alice, Web's admin, goes from its work items to its intake by 
 
   // Back on Web's work items, by the sidebar, the page never loaded again: the two accepted, Crash on save high, and
   // Fix the login, each once; Dark mode, pending, not (P5a spec 6).
-  await page
-    .getByRole("complementary", { name: "Main sidebar", exact: true })
+  await mainSidebar(page)
     .getByRole("link", { name: "Work items", exact: true })
     .and(page.locator(`a[href="/${slug}/projects/${web.id}/issues"]`))
     .click();
   await expect
     .poll(() => page.locator("[data-issue-id]").evaluateAll((rows) => rows.map((row) => row.dataset.issueId)))
     .toEqual([crash, slow, fix].map((issue) => issue.id));
-  await expect(
-    page.locator(`[data-issue-id="${crash.id}"]`).getByRole("button", { name: "Priority: High", exact: true })
-  ).toBeVisible();
+  await expect(issueRow(page, crash.id).getByRole("button", { name: "Priority: High", exact: true })).toBeVisible();
   expect(await page.evaluate(() => (window as Window & { h10?: string }).h10)).toBe("loaded once");
 
   // Each accepted by alice, one activity of hers saying so; bob, who submitted them, sent their state by her, and

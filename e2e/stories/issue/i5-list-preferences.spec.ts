@@ -24,6 +24,9 @@ import {
   saveListPreferences,
 } from "../../fixtures/issue-list-page";
 import { createIssue, listIssues, type IssueQuery } from "../../fixtures/issues";
+import { retryButton } from "../../fixtures/locators/controls";
+import { issueBlock } from "../../fixtures/locators/issue-list";
+import { addFilterButton, groupByToggle, removeFilterButtons } from "../../fixtures/locators/list-controls";
 import { answerTo, bodiesSentTo, registerOnboarded, sentTo } from "../../fixtures/settings-pages";
 import { stateIds } from "../../fixtures/states";
 import { expect, test } from "../../fixtures/test";
@@ -344,18 +347,16 @@ test("I5 (page): the toolbar saves started, me, none and two intersecting date r
     const bWatch = await watchPage(bPage);
     await bPage.goto(seed.path);
     await Promise.all(
-      [mine, yours, outside, backlog, labelled].map((item) =>
-        expect(bPage.locator(`[id^="issue_${item.id}_"]`)).toBeAttached()
-      )
+      [mine, yours, outside, backlog, labelled].map((item) => expect(issueBlock(bPage, item.id)).toBeAttached())
     );
-    await expect(bPage.getByRole("button", { name: "Remove filter", exact: true })).toHaveCount(0);
+    await expect(removeFilterButtons(bPage)).toHaveCount(0);
     await expectListPageQuiet(bPage, bWatch);
   } finally {
     await context.close();
   }
   await page.goto(`/${slug}/projects/${otherProject.id}/issues`);
-  await expect(page.getByRole("button", { name: "Add filter", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Remove filter", exact: true })).toHaveCount(0);
+  await expect(addFilterButton(page)).toBeVisible();
+  await expect(removeFilterButtons(page)).toHaveCount(0);
   await expectListPageQuiet(page, watch);
 });
 
@@ -414,7 +415,7 @@ test("I5 (page): all twelve display properties and layout, grouping, ordering an
   expect(board.answer.status()).toBe(200);
   await expect(page.getByRole("button", { name: "Board Layout", exact: true })).toHaveAttribute("aria-pressed", "true");
   panel = await displayPanel(page);
-  const group = panel.getByRole("button", { name: "Group by", exact: true }).locator("../..");
+  const group = groupByToggle(panel).locator("../..");
   expect(
     (
       await answerTo(page, "PATCH", path, () => group.getByRole("button", { name: "Priority", exact: true }).click())
@@ -509,7 +510,7 @@ test("I5 (page): a refused preference keeps confirmed UI and database; a confirm
   const path = `/api/v0/me/projects/${project.id}/preferences`;
   const list = `/api/v0/projects/${project.id}/issues`;
   const { watch } = await openIssueList(page, seed);
-  await expect(page.locator(`[id^="issue_${row.id}_"]`)).toBeAttached();
+  await expect(issueBlock(page, row.id)).toBeAttached();
   const bodies = await bodiesSentTo(page, "PATCH", path);
   let refuse = true,
     failRead = false;
@@ -567,13 +568,13 @@ test("I5 (page): a refused preference keeps confirmed UI and database; a confirm
   const saved = await readProjectPreferences(api, member.token, project.id);
   expect(saved.display_filters).toEqual({ ...initial.display_filters, sub_issue: !initial.display_filters.sub_issue });
   await page.keyboard.press("Escape");
-  const retry = page.getByRole("button", { name: "Retry", exact: true });
+  const retry = retryButton(page);
   await expect(retry).toBeVisible();
   const patchCount = watch.apiRequests.filter((request) => request === `PATCH ${path}`).length;
   expect(patchCount).toBe(2);
   expect((await answerTo(page, "GET", list, () => retry.click())).status()).toBe(200);
   await expect(retry).toHaveCount(0);
-  await expect(page.locator(`[id^="issue_${row.id}_"]`)).toBeAttached();
+  await expect(issueBlock(page, row.id)).toBeAttached();
   expect(watch.apiRequests.filter((request) => request === `PATCH ${path}`)).toHaveLength(patchCount);
   // The route that refuses the first PATCH does not reach bodiesSentTo's fallback handler.
   expect(bodies).toEqual([{ display_filters: saved.display_filters }]);

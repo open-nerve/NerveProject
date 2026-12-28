@@ -30,6 +30,8 @@ import {
   modalDialog,
   sentWithin,
 } from "../../fixtures/dialogs";
+import { cancelButton } from "../../fixtures/locators/controls";
+import { titleField } from "../../fixtures/locators/issue-dialog";
 import { registerOnboarded, sentHeld, sentTo } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 
@@ -78,7 +80,7 @@ test("G1 (page): Web's cycles are off, so its member's list says so and reads no
   await add.focus();
   await page.keyboard.press("Enter");
   await expect(dialog).toHaveAccessibleName("Create cycle");
-  const name = dialog.getByRole("textbox", { name: "Title", exact: true });
+  const name = titleField(dialog);
   await expect(name).toBeFocused();
   expect(await tabStops(page, dialog, tabKey(browserName))).toEqual([
     "Description",
@@ -112,7 +114,7 @@ test("G1 (page): Web's cycles are off, so its member's list says so and reads no
   const backlogSent = await sentHeld(page, "POST", listed, () => create.click());
   expect(backlogSent.body).toEqual({ name: "Backlog" });
   expect(await closedByEscape(page)).toBe(false);
-  expect(await enabledWithin(dialog.getByRole("button", { name: "Cancel", exact: true }))).toBe(false);
+  expect(await enabledWithin(cancelButton(dialog))).toBe(false);
   const backlogMade = await backlogSent.release();
   expect(backlogMade.status()).toBe(201);
   const backlog: string = (await backlogMade.json()).id;
@@ -250,7 +252,7 @@ test("G1 (page): an Enter that ends an input method's composition in the name of
   await page.getByRole("button", { name: "Set your first cycle", exact: true }).click();
   const dialog = modalDialog(page);
   await expect(dialog).toHaveAccessibleName("Create cycle");
-  const name = dialog.getByRole("textbox", { name: "Title", exact: true });
+  const name = titleField(dialog);
   await expect(name).toBeFocused();
 
   // Chromium composes 迭代 in the name through its own input method, an Enter ending the composition as an input method

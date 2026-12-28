@@ -1,5 +1,11 @@
 import { c12Evidence } from "../../fixtures/c12-evidence";
 import { createLabel, changeRole, createWorkspace, inviteAndAccept, slugFor } from "../../fixtures/api";
+import { cancelButton, deleteButton, saveButton } from "../../fixtures/locators/controls";
+import { editable } from "../../fixtures/locators/editor";
+import { commentOf, issueTitle } from "../../fixtures/locators/issue-detail";
+import { newIssueDialog, titleField } from "../../fixtures/locators/issue-dialog";
+import { addIssueButton, issueRow } from "../../fixtures/locators/issue-list";
+import { closePeekButton } from "../../fixtures/locators/issue-peek";
 import { highlightCommand, openCommands, selectCommand } from "../../fixtures/power-k";
 import { createIssueLink } from "../../fixtures/links";
 import {
@@ -41,7 +47,7 @@ test("C6: activity filters keep one choice, support Enter and Space, persist sor
   const watch = await openIssueDetail(page, seed, issue);
   const filter = page.getByRole("button", { name: "Filters", exact: true });
   const sort = page.getByRole("button", { name: "Toggle sort order", exact: true });
-  const firstRow = page.locator(`[id="comment-${first.id}"]`);
+  const firstRow = commentOf(page, first.id);
   const timeline = firstRow.locator("..");
   const updated = page.getByText("set the name to Updated title.");
   const commentOrder = () => timeline.locator("xpath=./div[@id]").evaluateAll((rows) => rows.map((row) => row.id));
@@ -96,7 +102,7 @@ test("C6: reaction picker has one named button, keyboard focus returns on Escape
   const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "Emoji controls" });
   const comment = await createIssueComment(api, seed.member.token, issue.id, "<p>Discuss emoji</p>");
   const watch = await openIssueDetail(page, seed, issue);
-  const row = page.locator(`[id="comment-${comment.id}"]`);
+  const row = commentOf(page, comment.id);
   const name = `Add reaction to ${shownNameOf(seed.member.email)}’s comment`;
   const header = row.getByRole("button", { name, exact: true }).first();
   await expect(header).toBeVisible();
@@ -159,11 +165,11 @@ test("C9: creation saves an empty-title real editor draft, retains field refusal
 }, info) => {
   const seed = await issueListProject(api, info);
   const { watch } = await openIssueList(page, seed);
-  const trigger = page.getByRole("button", { name: "Add work item", exact: true });
+  const trigger = addIssueButton(page);
   await trigger.click();
-  const form = page.getByRole("dialog", { name: "Create new work item", exact: true });
-  const title = form.getByRole("textbox", { name: "Title", exact: true });
-  const editor = form.locator('[contenteditable="true"]');
+  const form = newIssueDialog(page);
+  const title = titleField(form);
+  const editor = editable(form);
   await expect(editor).toBeVisible();
   await editor.fill("Keep unfinished content");
   const path = `/api/v0/workspaces/${seed.slug}/drafts`;
@@ -215,7 +221,7 @@ test("C9: creation saves an empty-title real editor draft, retains field refusal
   await expect(prompt.getByRole("heading", { name: "Save this draft?", exact: true })).toBeVisible();
   await c12Evidence(page, "B18", "nested-draft-save-prompt");
   expect(await pageBehindHidden(page)).toBe(true);
-  await prompt.getByRole("button", { name: "Cancel", exact: true }).press("Escape");
+  await cancelButton(prompt).press("Escape");
   await expect(prompt).toHaveCount(0);
   await expect(discard).toBeFocused();
   await expect(title).toHaveValue("Retain on inner Escape");
@@ -263,10 +269,10 @@ test("C9: Back retires a pending draft save and its prompt before the confirmed 
   await moveToWorkspace(page, "Beta drafts", `/${beta}/drafts`);
   await expect(page.getByRole("button", { name: "Draft a work item", exact: true })).toBeVisible();
   await moveToWorkspace(page, "Lists", seed.path);
-  await page.getByRole("button", { name: "Add work item", exact: true }).click();
-  const form = page.getByRole("dialog", { name: "Create new work item", exact: true });
-  await expect(form.locator('[contenteditable="true"]')).toBeVisible();
-  await form.getByRole("textbox", { name: "Title", exact: true }).fill("Old draft confirmed later");
+  await addIssueButton(page).click();
+  const form = newIssueDialog(page);
+  await expect(editable(form)).toBeVisible();
+  await titleField(form).fill("Old draft confirmed later");
   await form.getByRole("button", { name: "Discard", exact: true }).click();
   const prompt = page.getByRole("dialog", { name: "Save this draft?", exact: true });
   const path = `/api/v0/workspaces/${seed.slug}/drafts`;
@@ -285,10 +291,10 @@ test("C9: Back retires a pending draft save and its prompt before the confirmed 
     await expect(modalDialog(page)).toHaveCount(0);
     await page.getByRole("button", { name: "Draft a work item", exact: true }).click();
     const next = page.getByRole("dialog", { name: "Create a draft", exact: true });
-    await next.getByRole("textbox", { name: "Title", exact: true }).fill("Keep new workspace input");
+    await titleField(next).fill("Keep new workspace input");
     expect((await held.release()).status()).toBe(201);
     released = true;
-    await expect(next.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("Keep new workspace input");
+    await expect(titleField(next)).toHaveValue("Keep new workspace input");
     await c12Evidence(page, "B18", "back-preserves-next-workspace-form");
     await expect(page.getByText("Draft created", { exact: true })).toHaveCount(0);
     expect(watch.apiRequests.filter((request) => request === `POST ${path}`)).toHaveLength(1);
@@ -314,8 +320,8 @@ test("C9: a draft editor stays retired across member to guest to member permissi
   expect(await submitSignIn(page, email, password)).toBe(200);
   await page.getByRole("button", { name: "Draft a work item", exact: true }).click();
   const form = modalDialog(page);
-  await expect(form.locator('[contenteditable="true"]')).toBeVisible();
-  await form.getByRole("textbox", { name: "Title", exact: true }).fill("Must not revive");
+  await expect(editable(form)).toBeVisible();
+  await titleField(form).fill("Must not revive");
   await form.getByRole("button", { name: "Discard", exact: true }).click();
   await expect(modalDialog(page)).toHaveCount(2);
   await changeRole(api, seed.member.token, seed.slug, member.id, 5);
@@ -333,9 +339,9 @@ test("C9: a draft editor stays retired across member to guest to member permissi
   await expect(modalDialog(page)).toHaveCount(0);
   await trigger.press("Enter");
   const reopened = page.getByRole("dialog", { name: "Create a draft", exact: true });
-  await expect(reopened.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("");
+  await expect(titleField(reopened)).toHaveValue("");
   await c12Evidence(page, "B18", "permission-return-fresh-draft");
-  await expect(reopened.locator('[contenteditable="true"]')).toBeVisible();
+  await expect(editable(reopened)).toBeVisible();
   await reopened.getByRole("button", { name: "Discard", exact: true }).click();
   await expect(modalDialog(page)).toHaveCount(0);
   expect(
@@ -353,14 +359,14 @@ test("C9: a copied draft that was only opened and clicked into holds no unsaved 
   const payload = { name: "Written through the API", description_html: "<p>Only read</p>" };
   const draft = await createDraft(api, seed.member.token, seed.slug, { payload });
   const { watch } = await openIssueList(page, seed);
-  const row = page.locator(`[data-issue-id="${draft.id}"]`);
+  const row = issueRow(page, draft.id);
   await moveWithinApp(page, `/${seed.slug}/drafts`, row);
   await row.locator('button[aria-haspopup="menu"]:visible').last().click();
   await page.getByRole("menuitem", { name: "Make a copy", exact: true }).click();
   const form = page.getByRole("dialog", { name: "Create a draft", exact: true });
-  const title = form.getByRole("textbox", { name: "Title", exact: true });
+  const title = titleField(form);
   await expect(title).toHaveValue("Written through the API (copy)");
-  await form.locator('[contenteditable="true"]').getByText("Only read", { exact: true }).click();
+  await editable(form).getByText("Only read", { exact: true }).click();
   await title.click();
   await c12Evidence(page, "B18", "copied-draft-only-read");
   await form.getByRole("button", { name: "Discard", exact: true }).click();
@@ -386,7 +392,7 @@ test("C7: empty-query commands use the current issue, Chinese state selection re
   });
   const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "Command target" });
   const watch = await openIssueDetail(page, seed, issue);
-  const title = page.getByRole("textbox", { name: "Work item title", exact: true });
+  const title = issueTitle(page);
   await title.focus();
   await openCommands(page);
   await selectCommand(page, /^Change state/);
@@ -416,7 +422,7 @@ test("C7: empty-query commands use the current issue, Chinese state selection re
   await selectCommand(page, /^Delete/);
   const dialog = page.getByRole("dialog", { name: "Delete Work item", exact: true });
   await expect(dialog).toHaveCount(1);
-  await expect(dialog.getByRole("button", { name: "Cancel", exact: true })).toBeVisible();
+  await expect(cancelButton(dialog)).toBeVisible();
   await c12Evidence(page, "B13", "command-delete-confirmation");
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
@@ -424,9 +430,7 @@ test("C7: empty-query commands use the current issue, Chinese state selection re
   expect(watch.apiRequests.filter((item) => item === `DELETE ${path}`)).toHaveLength(0);
   await openCommands(page);
   await selectCommand(page, /^Delete/);
-  const deletion = await sentHeld(page, "DELETE", path, () =>
-    dialog.getByRole("button", { name: "Delete", exact: true }).click()
-  );
+  const deletion = await sentHeld(page, "DELETE", path, () => deleteButton(dialog).click());
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(1);
   expect((await deletion.release()).status()).toBe(204);
@@ -486,22 +490,22 @@ for (const control of [
           expect(new URL(page.url()).hostname).not.toMatch(/^(localhost|127\.|\[?::1)/);
           expect(await page.evaluate(() => window.isSecureContext)).toBe(false);
           if (control === "creation") {
-            await page.getByRole("button", { name: "Add work item", exact: true }).click();
-            const form = page.getByRole("dialog", { name: "Create new work item", exact: true });
-            await form.getByRole("textbox", { name: "Title", exact: true }).fill("Created on LAN");
-            await expect(form.locator('[contenteditable="true"]')).toBeVisible();
+            await addIssueButton(page).click();
+            const form = newIssueDialog(page);
+            await titleField(form).fill("Created on LAN");
+            await expect(editable(form)).toBeVisible();
             expect(
               (
                 await answerTo(page, "POST", `/api/v0/projects/${seed.project.id}/issues`, () =>
-                  form.getByRole("button", { name: "Save", exact: true }).click()
+                  saveButton(form).click()
                 )
               ).status()
             ).toBe(201);
             await expect(form).toHaveCount(0);
           }
           if (control === "peek") {
-            await page.locator(`[data-issue-id="${source.id}"]`).click();
-            await expect(page.getByRole("button", { name: "Close the peek view", exact: true })).toBeVisible();
+            await issueRow(page, source.id).click();
+            await expect(closePeekButton(page)).toBeVisible();
           }
           if (control === "relation") {
             const relations = page.getByRole("button", { name: "Relations 1", exact: true });
@@ -528,7 +532,7 @@ for (const control of [
             if (["relation", "sub-item", "comment", "layout"].includes(control)) {
               const options =
                 control === "comment"
-                  ? page.locator(`[id="comment-${comment!.id}"]`).getByRole("button", {
+                  ? commentOf(page, comment!.id).getByRole("button", {
                       name: `Options for ${shownNameOf(seed.member.email)}’s comment`,
                       exact: true,
                     })

@@ -9,6 +9,7 @@ import { recordApi, tabKey, tabStops, toast } from "../../fixtures/cycle-pages";
 import { modalDialog, shownWithin } from "../../fixtures/dialogs";
 import { createIssue, listIssues, updateIssue } from "../../fixtures/issues";
 import { expectListPageQuiet } from "../../fixtures/issue-list-page";
+import { addIssueButton } from "../../fixtures/locators/issue-list";
 import {
   listedOn,
   modulePath,
@@ -109,7 +110,7 @@ test("G19 (page): on the module Next's page the header's layouts, filters, displ
   );
   await expectArrival(page, w.path(now.id));
   await expect(page.getByRole("button", { name: "Now", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Add work item", exact: true })).toBeVisible();
+  await expect(addIssueButton(page)).toBeVisible();
   await expect(controls).toHaveCount(0);
   const switched = await sentHeld(page, "GET", listed(w.web.id), async () => {
     expect((await preferences.release()).status()).toBe(200);
@@ -243,7 +244,7 @@ test("G19 (page): the module Now's list read is held as another tab signs wanda 
   expect(await shownItems(page)).toEqual(["Wanda's own"]);
   // Acme's admin, she may make a work item of Now and take hers out of it, as on Web's page (P6b spec 2.7, R15): nerve
   // takes both from the workspace's admin (issue.create, issue.update), whose project role is a guest's.
-  await expect(page.getByRole("button", { name: "Add work item", exact: true })).toBeVisible();
+  await expect(addIssueButton(page)).toBeVisible();
   await expect(quickAddButton(page)).toBeVisible();
   expect(await rowEntries(page, "Wanda's own")).toEqual([
     "Edit",
@@ -268,7 +269,7 @@ test("G19 (page): the module Now's list read is held as another tab signs wanda 
   await expect.poll(() => shownItems(page)).toEqual(["Gus's own"]);
   await expect(headerCount(page, "Now")).toHaveText("1");
   expect(await counted(gus), "Now's work items counted to gus, by its progress and its list").toEqual([1, 1]);
-  await expect(page.getByRole("button", { name: "Add work item", exact: true })).toHaveCount(0);
+  await expect(addIssueButton(page)).toHaveCount(0);
   await expect(quickAddButton(page)).toHaveCount(0);
   expect(await rowEntries(page, "Gus's own")).toEqual(["Open in new tab", "Copy link"]);
   await quiet();

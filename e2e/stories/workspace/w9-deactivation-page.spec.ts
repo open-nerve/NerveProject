@@ -4,6 +4,7 @@ import { expectMembership } from "../../fixtures/assert/workspace";
 import { expectArrival, signInPath } from "../../fixtures/auth-pages";
 import { accountId, emailFor } from "../../fixtures/auth";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
+import { cancelButton } from "../../fixtures/locators/controls";
 import { answerTo, holdAnswer, registerOnboarded } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 
@@ -52,7 +53,7 @@ test("W9 (page): the only admin of a workspace with another member deactivates f
   expect(await accountStateOf(db, email)).toEqual(before);
   await expectMembership(db, slug, email, { role: 20, is_active: true });
   // Cancelled and opened again, the dialog no longer says it.
-  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await cancelButton(dialog).click();
   await page.getByRole("button", { name: "Deactivate account" }).click();
   await expect(dialog.getByRole("button", { name: "Confirm" })).toBeVisible();
   await expect(dialog.getByRole("alert")).toHaveCount(0);

@@ -16,6 +16,7 @@ import {
 } from "../fixtures/cycle-pages";
 import { listCycles } from "../fixtures/cycles";
 import { closedByBackdropClick, closedByEscape, modalDialog, sentWithin } from "../fixtures/dialogs";
+import { titleField } from "../fixtures/locators/issue-dialog";
 import { listedOn, modulePath, modulesPath, openModulesList, turnModules } from "../fixtures/module-pages";
 import { createModule, listModules } from "../fixtures/modules";
 import { cycleListWorld } from "../fixtures/planning-list-pages";
@@ -99,7 +100,7 @@ test("G19 (acceptance): mem's dialogs on Web's cycles list and modules list clos
   const page = await signedInPage(w.mem.tokens);
   const watch = await watchPage(page);
   const dialog = modalDialog(page);
-  const title = dialog.getByRole("textbox", { name: "Title", exact: true });
+  const title = titleField(dialog);
   // what a click outside a dialog does: it closes, and its change is not sent
   const outside = { closed: true, sent: false };
 
@@ -208,7 +209,7 @@ test("G19 (acceptance): on Web's modules list a right-click on Beta's row opens 
   await expect(rowMenu).toHaveCount(0);
   const dialog = modalDialog(page);
   await expect(dialog).toHaveAccessibleName("Update Module");
-  await expect(dialog.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("Beta");
+  await expect(titleField(dialog)).toHaveValue("Beta");
   await expect(dialog.getByPlaceholder("Description", { exact: true })).toHaveValue("Checkout");
   await expect(dialog.getByRole("button", { name: "In Progress", exact: true })).toBeVisible();
   expect(await closedByEscape(page)).toBe(true);

@@ -5,6 +5,7 @@ import { blockArchiveProject } from "../../fixtures/auto-archive";
 import { activityPage, createIssue, issueRead, listIssues, updateIssue } from "../../fixtures/issues";
 import { expectListPageQuiet, issueListProject, openIssueList } from "../../fixtures/issue-list-page";
 import { completedPeriodicJobs, databaseNow } from "../../fixtures/jobs";
+import { issueRow } from "../../fixtures/locators/issue-list";
 import { answerTo } from "../../fixtures/settings-pages";
 import { listStates } from "../../fixtures/states";
 import { clockTest as test, expect } from "../../fixtures/test";
@@ -206,7 +207,7 @@ test("I16 (page): fresh clock process archives terminal issues and shows the sys
   try {
     const first = await firstContext.newPage();
     const { watch } = await openIssueList(first, seed);
-    await expect(first.locator(`[data-issue-id="${old.id}"]`)).toBeVisible();
+    await expect(issueRow(first, old.id)).toBeVisible();
     await expectListPageQuiet(first, watch);
   } finally {
     await firstContext.close();
@@ -248,9 +249,9 @@ test("I16 (page): fresh clock process archives terminal issues and shows the sys
     const page = await context.newPage();
     const archives = `/${seed.slug}/projects/${seed.project.id}/archives/issues`;
     const { watch } = await openIssueList(page, { ...seed, path: archives });
-    await expect(page.locator(`[data-issue-id="${old.id}"]`)).toBeVisible();
+    await expect(issueRow(page, old.id)).toBeVisible();
     await expect(page.locator('[id^="issue_"]')).toHaveCount(1);
-    await page.locator(`[data-issue-id="${old.id}"]`).click();
+    await issueRow(page, old.id).click();
     await page.getByRole("link", { name: "Open work item in full screen", exact: true }).click();
     await expectArrival(page, `/${seed.slug}/browse/WEB-${old.sequence_id}`);
     await expect(page.getByText(old.name, { exact: true })).toBeVisible();

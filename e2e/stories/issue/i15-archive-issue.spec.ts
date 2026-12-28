@@ -1,4 +1,9 @@
 import { expectArrival } from "../../fixtures/auth-pages";
+import { cancelButton, deleteButton, deleteItem } from "../../fixtures/locators/controls";
+import { issueBlock, issueRow } from "../../fixtures/locators/issue-list";
+import { closePeekButton, peekView } from "../../fixtures/locators/issue-peek";
+import { addFilterButton, displayButton } from "../../fixtures/locators/list-controls";
+import { mainSidebar } from "../../fixtures/locators/workspace-menu";
 import { furnishIssueFiles } from "../../fixtures/storage";
 import { furnishAcceptedIntake, furnishPlanningRows } from "../../fixtures/furnish";
 import { c12Evidence } from "../../fixtures/c12-evidence";
@@ -266,7 +271,7 @@ test("I15 (page): a terminal row archives once while pending, its saved archive 
     dialog.getByRole("button", { name: "Archive", exact: true }).dblclick()
   );
   await expect(dialog.getByRole("button", { name: "Archiving", exact: true })).toBeDisabled();
-  await expect(dialog.getByRole("button", { name: "Cancel", exact: true })).toBeDisabled();
+  await expect(cancelButton(dialog)).toBeDisabled();
   await c12Evidence(page, "B08", "archive-pending");
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(1);
@@ -274,7 +279,7 @@ test("I15 (page): a terminal row archives once while pending, its saved archive 
   expect((await held.release()).status()).toBe(200);
   await expect(dialog).toHaveCount(0);
   await expect(page.getByText("Archive success", { exact: true })).toHaveCount(1);
-  await expect(page.locator(`[id^="issue_${item.id}_"]`)).toHaveCount(0);
+  await expect(issueBlock(page, item.id)).toHaveCount(0);
   await expectIssueArchival(db, item.id, {
     archived: true,
     by: member.email,
@@ -283,14 +288,14 @@ test("I15 (page): a terminal row archives once while pending, its saved archive 
 
   const archives = `/${slug}/projects/${project.id}/archives/issues`;
   await page.goto(archives);
-  await expect(page.locator(`[id^="issue_${item.id}_"]`)).toBeAttached();
+  await expect(issueBlock(page, item.id)).toBeAttached();
   await addCondition(page, "Priority");
   await page.getByRole("option", { name: "High", exact: true }).click();
   await page.keyboard.press("Escape");
-  await expect(page.locator(`[id^="issue_${contrast.id}_"]`)).toHaveCount(0);
+  await expect(issueBlock(page, contrast.id)).toHaveCount(0);
   await page.reload();
-  await expect(page.locator(`[id^="issue_${item.id}_"]`)).toBeAttached();
-  await expect(page.locator(`[id^="issue_${contrast.id}_"]`)).toHaveCount(0);
+  await expect(issueBlock(page, item.id)).toBeAttached();
+  await expect(issueBlock(page, contrast.id)).toHaveCount(0);
   expect(
     watch.apiRequests.filter((request) => request.startsWith("PATCH ") && request.endsWith("/preferences"))
   ).toEqual([]);
@@ -325,7 +330,7 @@ test("I15 (page): a terminal row archives once while pending, its saved archive 
   await expect(page.getByRole("button", { name: "Add sub-work item", exact: true })).toBeVisible();
   await versionsRead;
   await page.goto(seed.path);
-  await expect(page.locator(`[id^="issue_${item.id}_"]`)).toBeAttached();
+  await expect(issueBlock(page, item.id)).toBeAttached();
   await expectListPageQuiet(page, watch);
 });
 
@@ -368,12 +373,9 @@ test("I15 (page): a nonterminal row offers no archive; a refused archive keeps i
   await expect(dialog).toHaveCount(1);
   await expect(page.getByText("Your role does not allow this.", { exact: true })).toHaveCount(1);
   await expectIssueArchival(db, item.id, { archived: false, by: member.email, activity: createdFor() });
-  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await cancelButton(dialog).click();
   // Establish a client-side Back target, then keep only the POST's confirmed response in flight.
-  await page
-    .getByRole("complementary", { name: "Main sidebar", exact: true })
-    .getByRole("link", { name: "Projects", exact: true })
-    .click();
+  await mainSidebar(page).getByRole("link", { name: "Projects", exact: true }).click();
   await expectArrival(page, `/${slug}/projects`);
   await page.getByRole("heading", { name: "Web", exact: true }).click();
   await expectArrival(page, seed.path);
@@ -455,13 +457,9 @@ test("I15 (page): an admin deletes an archived item through its read-only detail
   expect(watch.apiRequests.filter((request) => request === `GET ${path}`)).toHaveLength(parentReads);
   expect(watch.apiRequests.filter((request) => request === `GET ${path}/sub-issues`)).toHaveLength(1);
   await page.getByRole("button", { name: `Options: ${item.name}`, exact: true }).click();
-  await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
+  await deleteItem(page).click();
   const dialog = modalDialog(page);
-  expect(
-    (
-      await answerTo(page, "DELETE", path, () => dialog.getByRole("button", { name: "Delete", exact: true }).click())
-    ).status()
-  ).toBe(204);
+  expect((await answerTo(page, "DELETE", path, () => deleteButton(dialog).click())).status()).toBe(204);
   await expectArrival(page, archives);
   await expectIssueDeleted(db, item.id, member.email);
   expect(
@@ -481,8 +479,8 @@ test("I15 (page): a parent with children stays mounted in active detail and peek
     parent_id: parent.id,
   });
   const { watch } = await openIssueList(page, seed);
-  await page.locator(`[data-issue-id="${parent.id}"]`).click();
-  const peek = page.locator("#full-screen-portal");
+  await issueRow(page, parent.id).click();
+  const peek = peekView(page);
   await expect(peek.getByText(child.name, { exact: true })).toBeVisible();
   const parentRead = `GET /api/v0/issues/${parent.id}`;
   const childrenRead = `${parentRead}/sub-issues`;
@@ -492,7 +490,7 @@ test("I15 (page): a parent with children stays mounted in active detail and peek
   expect(watch.apiRequests.filter((request) => request === childrenRead)).toHaveLength(1);
   // One read of the parent: its children's agrees with its count of them, and asks nothing more of it.
   expect(watch.apiRequests.filter((request) => request === parentRead)).toHaveLength(1);
-  await peek.getByRole("button", { name: "Close the peek view", exact: true }).click();
+  await closePeekButton(peek).click();
   await page.goto(`/${seed.slug}/browse/WEB-${parent.sequence_id}`);
   await expect(page.getByText(child.name, { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Add relation", exact: true }).click();
@@ -535,12 +533,12 @@ test("I15 (page): a project guest may read a visible archived detail without wri
   await expect(page.locator('textarea, [contenteditable="true"]')).toHaveCount(0);
   await page.getByRole("button", { name: `Options: ${item.name}`, exact: true }).click();
   await expect(page.getByRole("menuitem", { name: "Restore", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("menuitem", { name: "Delete", exact: true })).toHaveCount(0);
+  await expect(deleteItem(page)).toHaveCount(0);
   await page.keyboard.press("Escape");
   await page.goto(archives);
   await expect(page).toHaveTitle(/Archived work items/);
-  await expect(page.getByRole("button", { name: "Display", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Add filter", exact: true })).toHaveCount(0);
+  await expect(displayButton(page)).toHaveCount(0);
+  await expect(addFilterButton(page)).toHaveCount(0);
   expect(watch.apiRequests.filter((request) => request === `GET /api/v0/projects/${project.id}/issues`)).toEqual([]);
   expect(
     watch.apiRequests.filter((request) => /^(PATCH|POST|DELETE) \/api\/v0\/(issues|comments)/.test(request))

@@ -21,6 +21,7 @@ import {
   modalDialog,
   shownWithin,
 } from "../../fixtures/dialogs";
+import { cancelButton, deleteButton } from "../../fixtures/locators/controls";
 import {
   archivedModulesPath,
   changedModule,
@@ -123,7 +124,7 @@ test("G13 (page): Web's archive of modules, empty, says so at once, never a plac
   const doneArchive = `/api/v0/modules/${done.id}/archive`;
   const archiving = await sentHeld(page, "POST", doneArchive, () => confirm.click());
   expect(await closedByEscape(page)).toBe(false);
-  expect(await enabledWithin(dialog.getByRole("button", { name: "Cancel", exact: true }))).toBe(false);
+  expect(await enabledWithin(cancelButton(dialog))).toBe(false);
   expect((await archiving.release()).status()).toBe(200);
   expect(await closedWithin(page)).toBe(true);
   const archived = toast(page, "Your archives can be found in project archives.");
@@ -146,7 +147,7 @@ test("G13 (page): Web's archive of modules, empty, says so at once, never a plac
   expect(await closedWithin(page)).toBe(false);
   expect(await shownWithin(archived)).toBe(false);
   await expectModules(db, web.id, rows);
-  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await cancelButton(dialog).click();
   expect(await closedWithin(page)).toBe(true);
   await turnModules(api, token, web, true);
   await chooseFromMenu(page, "Dropped", "Archive");
@@ -249,7 +250,7 @@ test("G13 (page): Launch, mem's, offers him its deletion, and Beta, the admin's,
   await expect(dialog).toHaveAccessibleName("Delete module");
   await expect(dialog).toContainText("Launch");
   await turnModules(api, token, web, false);
-  const confirm = dialog.getByRole("button", { name: "Delete", exact: true });
+  const confirm = deleteButton(dialog);
   const launchPath = `/api/v0/modules/${launch.id}`;
   expect((await sentTo(page, "DELETE", launchPath, () => confirm.click())).answer.status()).toBe(409);
   const refusal = toast(page, "Modules are turned off in this project. Turn them on to change them.");
@@ -259,7 +260,7 @@ test("G13 (page): Launch, mem's, offers him its deletion, and Beta, the admin's,
   const deleted = toast(page, "Module deleted successfully.");
   expect(await shownWithin(deleted)).toBe(false);
   await expectModules(db, web.id, rows);
-  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await cancelButton(dialog).click();
   expect(await closedWithin(page)).toBe(true);
   await turnModules(api, token, web, true);
 
@@ -275,7 +276,7 @@ test("G13 (page): Launch, mem's, offers him its deletion, and Beta, the admin's,
   await expect(dialog).toHaveAccessibleName("Delete module");
   const deletion = await sentHeld(page, "DELETE", launchPath, () => confirm.click());
   expect(await closedByEscape(page)).toBe(false);
-  expect(await enabledWithin(dialog.getByRole("button", { name: "Cancel", exact: true }))).toBe(false);
+  expect(await enabledWithin(cancelButton(dialog))).toBe(false);
   expect((await deletion.release()).status()).toBe(204);
   expect(await closedWithin(page)).toBe(true);
   await expect(deleted).toBeVisible();

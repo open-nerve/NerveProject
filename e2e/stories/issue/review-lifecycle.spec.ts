@@ -5,6 +5,10 @@ import { c12Evidence } from "../../fixtures/c12-evidence";
 import { deferred } from "../../fixtures/deferred";
 import { expectListPageQuiet, issueListProject, openIssueList } from "../../fixtures/issue-list-page";
 import { createIssue, issueArchived, issueRead } from "../../fixtures/issues";
+import { retryButton } from "../../fixtures/locators/controls";
+import { issueTitle } from "../../fixtures/locators/issue-detail";
+import { issueRow } from "../../fixtures/locators/issue-list";
+import { peekView } from "../../fixtures/locators/issue-peek";
 import { answerTo, moveWithinApp } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 
@@ -18,8 +22,8 @@ for (const status of [403, 404]) {
     const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "Hot ID refusal" });
     const { watch } = await openIssueList(page, seed);
     const idPath = `${seed.path}/${issue.id}`;
-    const title = page.getByRole("textbox", { name: "Work item title", exact: true });
-    const listed = page.locator(`[data-issue-id="${issue.id}"]`);
+    const title = issueTitle(page);
+    const listed = issueRow(page, issue.id);
     await moveWithinApp(page, idPath, title);
     await expectArrival(page, `/${seed.slug}/browse/WEB-${issue.sequence_id}`);
     await expect(title).toHaveValue(issue.name);
@@ -47,7 +51,7 @@ for (const status of [403, 404]) {
       await received.promise;
       await expectArrival(page, idPath);
       expect((await answerTo(page, "GET", path, async () => released.resolve())).status()).toBe(status);
-      await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
+      await expect(retryButton(page)).toBeVisible();
       await expectArrival(page, idPath);
       await expect(title).toHaveCount(0);
       await c12Evidence(page, "B10", `review-hot-id-${status}`);
@@ -100,8 +104,8 @@ for (const reason of ["archive", "guest"] as const) {
       ).toBe(200);
     }
     const { watch } = await openIssueList(page, { ...seed, member, path });
-    await page.locator(`[data-issue-id="${issue.id}"]`).click();
-    const peek = page.locator("#full-screen-portal");
+    await issueRow(page, issue.id).click();
+    const peek = peekView(page);
     await ["Side Peek", "Modal", "Full Screen"].reduce(async (prior, layout) => {
       await prior;
       await peek.getByRole("button", { name: "Toggle peek view layout", exact: true }).click();

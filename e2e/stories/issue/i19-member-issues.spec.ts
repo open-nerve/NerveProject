@@ -18,12 +18,21 @@ import { expectArrival, signInPath, submitSignIn } from "../../fixtures/auth-pag
 import type { Page, TestInfo } from "@playwright/test";
 import { watchPage } from "../../fixtures/browser";
 import { recordApi } from "../../fixtures/cycle-pages";
+import { descriptionBox } from "../../fixtures/locators/issue-detail";
+import { groupHeaders, issueBlock, issueRow, listGroup } from "../../fixtures/locators/issue-list";
+import { closePeekButton, peekView } from "../../fixtures/locators/issue-peek";
+import {
+  addFilterButton,
+  displayButton,
+  groupByToggle,
+  removeFilterButtons,
+} from "../../fixtures/locators/list-controls";
+import { mainSidebar, workspaceMenuButton } from "../../fixtures/locators/workspace-menu";
 import { readsSettled } from "../../fixtures/workspace-view-pages";
 import { addCondition, displayPanel } from "../../fixtures/issue-filters-page";
 import {
   expectListPageQuiet,
   issueListProject,
-  listGroup,
   openIssueList,
   scrollToLastListRow,
 } from "../../fixtures/issue-list-page";
@@ -277,7 +286,7 @@ async function profileRows(page: Page, ids: readonly string[]) {
 }
 async function profileGroup(page: Page, name: string, path: string) {
   const panel = await displayPanel(page);
-  const group = panel.getByRole("button", { name: "Group by", exact: true }).locator("../..");
+  const group = groupByToggle(panel).locator("../..");
   const button = group.getByRole("button", { name, exact: true });
   const answer = await answerTo(page, "GET", path, () => button.click());
   await expect(button).toHaveAttribute("aria-pressed", "true");
@@ -374,7 +383,7 @@ test("I19 (page): a created group keeps its relation and project restriction on 
   const grouped = await profileGroup(page, "Priority", path);
   expect(await grouped.json()).toMatchObject({ total: 52, groups: [{ key: "high", total: 52 }] });
   const high = listGroup(page, "High");
-  await expect(high.locator('[class~="group/list-header"]')).toHaveText("High52");
+  await expect(groupHeaders(high)).toHaveText("High52");
   await expect(high.locator('[id^="issue_"]')).toHaveCount(50);
   await scrollToLastListRow(high);
   expect(
@@ -391,7 +400,7 @@ test("I19 (page): a created group keeps its relation and project restriction on 
     limit: "50",
   });
   await page.reload();
-  await expect(listGroup(page, "High").locator('[class~="group/list-header"]')).toHaveText("High52");
+  await expect(groupHeaders(listGroup(page, "High"))).toHaveText("High52");
   expect(Object.fromEntries(queries.at(-1)!)).toMatchObject({
     relation: "created",
     group_by: "priority",
@@ -407,29 +416,26 @@ test("I19 (page): a created group keeps its relation and project restriction on 
     priority: "high",
   });
   // The current user's real sidebar route changes the target without injecting preferences.
-  await page
-    .getByRole("complementary", { name: "Main sidebar", exact: true })
-    .getByRole("link", { name: "Your work", exact: true })
-    .click();
+  await mainSidebar(page).getByRole("link", { name: "Your work", exact: true }).click();
   await expectArrival(page, `/${slug}/profile/${member.id}/assigned`);
   await profileRows(page, [seed.aOnly.id]);
-  await expect(page.getByRole("button", { name: "Remove filter", exact: true })).toHaveCount(0);
+  await expect(removeFilterButtons(page)).toHaveCount(0);
   await page.goBack();
   await expectArrival(page, `/${slug}/profile/${b.id}/assigned`);
   await profileRows(page, [seed.assigned.id]);
-  await expect(page.getByRole("button", { name: "Remove filter", exact: true })).toHaveCount(2);
+  await expect(removeFilterButtons(page)).toHaveCount(2);
   // Sign out and sign in through the real UI in the SAME context; local preferences remain in storage. The list shows
   // what it held while it reads again, and nerve refuses a read whose session has ended meanwhile.
-  await page.getByRole("button", { name: "Open workspace switcher", exact: true }).click();
+  await workspaceMenuButton(page).click();
   await readsSettled(recorded);
   await page.getByRole("menuitem", { name: "Sign out", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Email", exact: true })).toBeVisible();
   await page.goto(signInPath(`/${slug}/profile/${b.id}/assigned`));
   expect(await submitSignIn(page, c.email, password)).toBe(200);
   await expectArrival(page, `/${slug}/profile/${b.id}/assigned`);
-  await expect(page.locator(`[id^="issue_${seed.across.id}_"]`)).toBeAttached();
-  await expect(page.locator(`[id^="issue_${seed.notOwn.id}_"]`)).toBeAttached();
-  await expect(page.getByRole("button", { name: "Remove filter", exact: true })).toHaveCount(0);
+  await expect(issueBlock(page, seed.across.id)).toBeAttached();
+  await expect(issueBlock(page, seed.notOwn.id)).toBeAttached();
+  await expect(removeFilterButtons(page)).toHaveCount(0);
   await expectListPageQuiet(page, watch);
 });
 
@@ -447,15 +453,12 @@ test("I19 (page): view and target navigation end the old display panel and late 
     page.getByRole("link", { name: "Created", exact: true }).click()
   );
   await expect(page.locator(`[id="${oldId}"]`)).toHaveCount(0);
-  await page
-    .getByRole("complementary", { name: "Main sidebar", exact: true })
-    .getByRole("link", { name: "Your work", exact: true })
-    .click();
+  await mainSidebar(page).getByRole("link", { name: "Your work", exact: true }).click();
   await expectArrival(page, `/${seed.slug}/profile/${seed.a.id}/assigned`);
   await profileRows(page, [seed.aOnly.id]);
   expect((await held.release()).status()).toBe(200);
   await profileRows(page, [seed.aOnly.id]);
-  await expect(page.getByRole("button", { name: "Display", exact: true })).toHaveAttribute("aria-expanded", "false");
+  await expect(displayButton(page)).toHaveAttribute("aria-expanded", "false");
   await page.goBack();
   await expectArrival(page, `/${seed.slug}/profile/${seed.b.id}/created`);
   await profileRows(page, [seed.created.id, seed.across.id]);
@@ -471,15 +474,15 @@ test("I19 (page): a label selected from a visible detail remains a real restrict
   const path = memberPath(seed.slug, seed.b.id);
   const queries = profileReads(page, path);
   const { watch } = await openIssueList(page, { ...seed, path: `/${seed.slug}/profile/${seed.b.id}/assigned` });
-  await page.locator(`[data-issue-id="${seed.assigned.id}"]`).getByText(seed.assigned.name, { exact: true }).click();
-  const peek = page.locator("#full-screen-portal");
+  await issueRow(page, seed.assigned.id).getByText(seed.assigned.name, { exact: true }).click();
+  const peek = peekView(page);
   // This story seeds the label directory after detail loading; C10 owns interactions during editor loading.
-  await expect(peek.locator(`[id="editor-container-${seed.assigned.id}"] [contenteditable]`)).toBeVisible();
+  await expect(descriptionBox(peek, seed.assigned.id).locator("[contenteditable]")).toBeVisible();
   const labels = peek.getByRole("button", { name: `Labels: ${seed.assigned.name}`, exact: true });
   await labels.click();
   await expect(page.getByRole("option", { name: seed.label.name, exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
-  await peek.getByRole("button", { name: "Close the peek view", exact: true }).click();
+  await closePeekButton(peek).click();
   await addCondition(page, "Label");
   expect(
     (
@@ -493,7 +496,7 @@ test("I19 (page): a label selected from a visible detail remains a real restrict
   await page.reload();
   await profileRows(page, [seed.assigned.id]);
   expect(Object.fromEntries(queries.at(-1)!)).toMatchObject({ relation: "assigned", label_id: seed.label.id });
-  await expect(page.getByRole("button", { name: "Remove filter", exact: true })).toHaveCount(1);
+  await expect(removeFilterButtons(page)).toHaveCount(1);
   await expect(page.getByRole("button", { name: seed.label.name, exact: true })).toBeVisible();
   await expect.poll(() => watch.apiRequests.filter(isLabelRead)).toEqual([...before, before[0]]);
   await expectListPageQuiet(page, watch);
@@ -522,8 +525,8 @@ test("I19 (page): a workspace guest has neither toolbar nor member issue read on
     await page.setViewportSize(viewport);
     await page.goto(`/${seed.slug}/profile/${seed.b.id}/assigned`);
     await expect(page.getByText("You do not have the permission to access this page.", { exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Display", exact: true })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Add filter", exact: true })).toHaveCount(0);
+    await expect(displayButton(page)).toHaveCount(0);
+    await expect(addFilterButton(page)).toHaveCount(0);
     await expect(page.getByRole("button", { name: /^(List|Board) Layout$/ })).toHaveCount(0);
     await expect(page.getByRole("link", { name: /^(Assigned|Created|Subscribed)$/ })).toHaveCount(0);
     await c12Evidence(page, "B09", `profile-guest-${viewport.width}`);

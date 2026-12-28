@@ -9,7 +9,6 @@ import {
   EMPTY_INTAKE,
   createMore,
   createModal,
-  descriptionEditor,
   modalButton,
   nameField,
   openCreateModal,
@@ -30,6 +29,7 @@ import {
   writesSeen,
 } from "../../fixtures/intake-pages";
 import type { Issue } from "../../fixtures/issues";
+import { editable } from "../../fixtures/locators/editor";
 import { answerTo } from "../../fixtures/settings-pages";
 import { anotherBrowser } from "../../fixtures/workspace-pages";
 import { expect, test } from "../../fixtures/test";
@@ -93,7 +93,7 @@ test("H8 (page): alice, Web's admin, is refused a name too long as she types it,
   await expect(page.getByText(EMPTY_INTAKE, { exact: true })).toBeVisible();
   await openCreateModal(page);
   const name = nameField(page);
-  const description = descriptionEditor(page);
+  const description = editable(createModal(page));
   const create = modalButton(page, "Create work item");
   await expect(description).toHaveCount(1);
 
@@ -217,7 +217,7 @@ test("H8 (page): bob, a member, and gus, a guest, each submit a work item from h
   await page.goto(intakePath(slug, web.id));
   await expect(page.getByText(EMPTY_INTAKE, { exact: true })).toBeVisible();
   await openCreateModal(page);
-  await expect(descriptionEditor(page)).toHaveCount(1);
+  await expect(editable(createModal(page))).toHaveCount(1);
   await nameField(page).fill("Login is slow");
   const login = await submitted(page, writes, web.id);
   expect(login.body).toEqual({
@@ -252,7 +252,7 @@ test("H8 (page): bob, a member, and gus, a guest, each submit a work item from h
     await guest.goto(intakePath(slug, web.id));
     await expect(guest.getByText(EMPTY_INTAKE, { exact: true })).toBeVisible();
     await openCreateModal(guest);
-    await expect(descriptionEditor(guest)).toHaveCount(1);
+    await expect(editable(createModal(guest))).toHaveCount(1);
     await nameField(guest).fill("Typo on the home page");
     await modalButton(guest, "Priority: None").click();
     await guest.getByRole("option", { name: "Low", exact: true }).click();
@@ -271,7 +271,7 @@ test("H8 (page): bob, a member, and gus, a guest, each submit a work item from h
     // Web's intake turned off by alice while his modal is open, the page's reads answered first: nerve refuses his
     // next submission, the toast says why, and the form stays as he left it.
     await openCreateModal(guest);
-    await expect(descriptionEditor(guest)).toHaveCount(1);
+    await expect(editable(createModal(guest))).toHaveCount(1);
     await nameField(guest).fill("Dark mode");
     await readsSettled(reads);
     expect((await changeProject(api, alice.token, web.id, { intake_view: false })).status).toBe(200);

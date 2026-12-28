@@ -21,6 +21,9 @@ import {
   saveListPreferences,
   expectListPageQuiet,
 } from "../../fixtures/issue-list-page";
+import { deleteItem } from "../../fixtures/locators/controls";
+import { commentOf, issueTitle, newCommentEditor } from "../../fixtures/locators/issue-detail";
+import { addIssueButton, issueRow } from "../../fixtures/locators/issue-list";
 import { answerTo, registerOnboarded } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 
@@ -113,21 +116,20 @@ for (const workspaceAdmin of [false, true]) {
     );
     const { watch } = await openIssueList(page, guestSeed);
     expect(await (await listRead).json()).toMatchObject({ data: [{ id: own.id }], total: 1 });
-    await expect(page.locator(`[data-issue-id="${own.id}"]`)).toBeVisible();
-    await expect(page.locator(`[data-issue-id="${other.id}"]`)).toHaveCount(0);
-    if (!workspaceAdmin) await expect(page.getByRole("button", { name: "Add work item", exact: true })).toHaveCount(0);
+    await expect(issueRow(page, own.id)).toBeVisible();
+    await expect(issueRow(page, other.id)).toHaveCount(0);
+    if (!workspaceAdmin) await expect(addIssueButton(page)).toHaveCount(0);
     await page.goto(`/${seed.slug}/browse/WEB-${own.sequence_id}`);
     await expect(page.getByText("Own description", { exact: true })).toBeVisible();
-    if (workspaceAdmin)
-      await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toHaveValue(own.name);
+    if (workspaceAdmin) await expect(issueTitle(page)).toHaveValue(own.name);
     else {
       await expect(page.getByText(own.name, { exact: true })).toBeVisible();
-      await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toHaveCount(0);
+      await expect(issueTitle(page)).toHaveCount(0);
       await page.getByRole("button", { name: `Options: ${own.name}`, exact: true }).click();
-      await expect(page.getByRole("menuitem", { name: "Delete", exact: true })).toHaveCount(0);
+      await expect(deleteItem(page)).toHaveCount(0);
       await page.keyboard.press("Escape");
     }
-    const commentEditor = page.locator(`[id^="editor-container-add_comment_${own.id}_"] [contenteditable="true"]`);
+    const commentEditor = newCommentEditor(page, own.id);
     await expect(commentEditor).toBeVisible();
     await c12Evidence(page, "B10", `own-only-${workspaceAdmin ? "workspace-admin" : "guest"}`);
     await commentEditor.fill("Guest contribution");
@@ -136,22 +138,18 @@ for (const workspaceAdmin of [false, true]) {
     );
     expect(createdComment.status()).toBe(201);
     const comment = await createdComment.json();
-    await expect(
-      page.locator(`[id="comment-${comment.id}"]`).getByText("Guest contribution", { exact: true })
-    ).toBeVisible();
-    await page
-      .locator(`[id="comment-${comment.id}"]`)
+    await expect(commentOf(page, comment.id).getByText("Guest contribution", { exact: true })).toBeVisible();
+    await commentOf(page, comment.id)
       .getByRole("button", { name: `Options for ${shownNameOf(email)}’s comment`, exact: true })
       .click();
     await expect(page.getByRole("menuitem", { name: "Edit", exact: true })).toBeVisible();
-    await expect(page.getByRole("menuitem", { name: "Delete", exact: true })).toBeVisible();
+    await expect(deleteItem(page)).toBeVisible();
     await page.keyboard.press("Escape");
-    await page
-      .locator(`[id="comment-${adminComment.id}"]`)
+    await commentOf(page, adminComment.id)
       .getByRole("button", { name: `Options for ${shownNameOf(seed.member.email)}’s comment`, exact: true })
       .click();
     await expect(page.getByRole("menuitem", { name: "Edit", exact: true })).toHaveCount(0);
-    await expect(page.getByRole("menuitem", { name: "Delete", exact: true })).toHaveCount(workspaceAdmin ? 1 : 0);
+    await expect(deleteItem(page)).toHaveCount(workspaceAdmin ? 1 : 0);
     await page.keyboard.press("Escape");
     const rejected: { body: unknown; contentType: string | undefined; alert: string | null }[] = [];
     const failures: string[] = [];
@@ -178,11 +176,10 @@ for (const workspaceAdmin of [false, true]) {
       (await changeProject(api, seed.member.token, seed.project.id, { guest_view_all_features: true })).status
     ).toBe(200);
     await page.goto(`/${seed.slug}/browse/WEB-${other.sequence_id}`);
-    if (workspaceAdmin)
-      await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toHaveValue(other.name);
+    if (workspaceAdmin) await expect(issueTitle(page)).toHaveValue(other.name);
     else {
       await expect(page.getByText(other.name, { exact: true })).toBeVisible();
-      await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toHaveCount(0);
+      await expect(issueTitle(page)).toHaveCount(0);
     }
     expect(await db.query("SELECT name, updated_by_id::text FROM issues WHERE id=$1", [own.id])).toEqual([
       { name: own.name, updated_by_id: guest.id },

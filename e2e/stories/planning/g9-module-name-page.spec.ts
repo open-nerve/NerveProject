@@ -4,6 +4,7 @@ import { emailFor } from "../../fixtures/auth";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { toast } from "../../fixtures/cycle-pages";
 import { closedWithin, composeWithEnter, composingKey, modalDialog, sentWithin } from "../../fixtures/dialogs";
+import { titleField } from "../../fixtures/locators/issue-dialog";
 import { madeModule, modulesPath, turnModules } from "../../fixtures/module-pages";
 import { registerOnboarded, sentTo } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
@@ -33,7 +34,7 @@ test("G9 (page): an Enter that ends an input method's composition in the name of
   await page.getByRole("button", { name: "Set your first module", exact: true }).click();
   const dialog = modalDialog(page);
   await expect(dialog).toHaveAccessibleName("Create Module");
-  const name = dialog.getByRole("textbox", { name: "Title", exact: true });
+  const name = titleField(dialog);
   await expect(name).toBeFocused();
 
   // Chromium composes 模块 in the name through its own input method, an Enter ending the composition as an input method

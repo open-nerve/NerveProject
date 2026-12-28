@@ -13,6 +13,7 @@ import { createIssueComment } from "../../fixtures/comments";
 import { recordApi, seenBy, toast } from "../../fixtures/cycle-pages";
 import { sentWithin } from "../../fixtures/dialogs";
 import { createIssue, issueSubscribed, updateIssue } from "../../fixtures/issues";
+import { issueRow } from "../../fixtures/locators/issue-list";
 import {
   cardSaying,
   countRead,
@@ -84,7 +85,7 @@ test("H7 (page): bob's inbox dot and the notifications page's tabs say his unrea
   const watch = await watchPage(page);
   const opened = recordApi(page);
   await page.goto(`/${slug}/projects/${web.id}/issues`);
-  await expect(page.locator(`[data-issue-id="${fix.id}"]`)).toBeVisible();
+  await expect(issueRow(page, fix.id)).toBeVisible();
   await expect(dotOf(inbox(page, 3))).toBeVisible();
   expect(opened().requests.filter((request) => request === countRead(slug))).toEqual([countRead(slug)]);
 

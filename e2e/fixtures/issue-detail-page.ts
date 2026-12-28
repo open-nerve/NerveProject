@@ -5,6 +5,7 @@ import { expectArrival, signInPath, submitSignIn } from "./auth-pages";
 import { watchPage } from "./browser";
 import type { ListProject } from "./issue-list-page";
 import type { Issue } from "./issues";
+import { descriptionEditor, issueTitle } from "./locators/issue-detail";
 
 /** Opens the actual numbered detail route, observing requests and console from the first navigation. */
 export async function openIssueDetail(
@@ -19,7 +20,7 @@ export async function openIssueDetail(
   expect(await submitSignIn(page, seed.member.email, password)).toBe(200);
   await expectArrival(page, path);
   if (readOnlyTitle) await expect(page.getByText(readOnlyTitle, { exact: true })).toBeVisible();
-  else await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toBeVisible();
+  else await expect(issueTitle(page)).toBeVisible();
   return watch;
 }
 
@@ -29,7 +30,7 @@ export async function openIssueDetail(
  * not depend on their position.
  */
 export async function descriptionEditorMounted(page: Page, issue: Pick<Issue, "id">) {
-  await expect(page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`)).toBeVisible();
+  await expect(descriptionEditor(page, issue.id)).toBeVisible();
 }
 
 /**

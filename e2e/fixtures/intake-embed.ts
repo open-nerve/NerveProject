@@ -3,6 +3,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { recordApi } from "./cycle-pages";
 import { identifierOf } from "./intake-pages";
 import type { Issue } from "./issues";
+import { descriptionOf } from "./locators/issue-detail";
 import { cardItems, cardSaying } from "./notification-pages";
 import { readsSettled } from "./workspace-view-pages";
 
@@ -72,7 +73,7 @@ export async function opened(
   ];
   await open.click();
   await Promise.all(answered);
-  await expect(page.locator(`[id="editor-container-${issue.id}"] .ProseMirror`)).toBeVisible();
+  await expect(descriptionOf(page, issue.id)).toBeVisible();
   await readsSettled(requests);
   return requests().requests.filter((request) => request === `GET ${path}`).length;
 }

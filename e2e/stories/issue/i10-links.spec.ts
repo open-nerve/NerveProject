@@ -29,6 +29,7 @@ import {
   listIssueLinks,
   updateIssueLink,
 } from "../../fixtures/links";
+import { deleteItem } from "../../fixtures/locators/controls";
 import { expect, test } from "../../fixtures/test";
 import { issueListProject, expectListPageQuiet } from "../../fixtures/issue-list-page";
 import { descriptionEditorMounted, openIssueDetail } from "../../fixtures/issue-detail-page";
@@ -157,11 +158,7 @@ test("I10 (page): URL refusals are described before focus; a confirmed link firs
     await expect(form).toHaveCount(0);
     await moved.locator("../..").locator('button[aria-haspopup="menu"]').click();
     expect(
-      (
-        await answerTo(page, "DELETE", `/api/v0/issue-links/${link.id}`, () =>
-          page.getByRole("menuitem", { name: "Delete", exact: true }).click()
-        )
-      ).status()
+      (await answerTo(page, "DELETE", `/api/v0/issue-links/${link.id}`, () => deleteItem(page).click())).status()
     ).toBe(204);
     await expect(moved).toHaveCount(0);
     expect(await listIssueLinks(api, seed.member.token, issue.id)).toEqual([]);

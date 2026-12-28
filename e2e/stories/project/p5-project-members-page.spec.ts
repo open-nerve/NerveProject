@@ -20,6 +20,8 @@ import {
   pageBehindHidden,
   sentWithin,
 } from "../../fixtures/dialogs";
+import { cancelButton } from "../../fixtures/locators/controls";
+import { mainSidebar } from "../../fixtures/locators/workspace-menu";
 import { chooseByKeyboard } from "../../fixtures/menus";
 import { answerTo, holdAnswer, registerOnboarded, sentHeld, sentTo } from "../../fixtures/settings-pages";
 import { endProjectMembership, leavingOf, removalOf } from "../../fixtures/project-pages";
@@ -156,7 +158,7 @@ test("P5 (page): a project admin who is no workspace admin filters the members b
       { member_id: gus.id, role: 5 },
     ],
   });
-  await expect(page.getByRole("dialog").getByRole("button", { name: "Cancel" })).toBeDisabled();
+  await expect(cancelButton(page.getByRole("dialog"))).toBeDisabled();
   expect(await enabledWithin(page.getByRole("button", { name: "Add members..." }))).toBe(false);
   expect(await closedByEscape(page)).toBe(false);
   expect((await adding.release()).status()).toBe(201);
@@ -200,7 +202,7 @@ test("P5 (page): a project admin who is no workspace admin filters the members b
   await expect(memberRow(page, max.email)).toHaveCount(0);
   const release = await holdAnswer(page, "DELETE", removalOf(guss).path);
   const removed = endProjectMembership(page, gus.email, "Remove", removalOf(guss));
-  await expect(page.getByRole("dialog").getByRole("button", { name: "Cancel" })).toBeDisabled();
+  await expect(cancelButton(page.getByRole("dialog"))).toBeDisabled();
   expect(await closedByEscape(page)).toBe(false);
   await release();
   expect((await removed).status()).toBe(204);
@@ -254,7 +256,7 @@ test("P5 (page): a project admin who is no workspace admin filters the members b
   const theGuest = await anotherBrowser(browser, baseURL ?? "", ann.tokens);
   const guestWatch = await watchPage(theGuest.page);
   await theGuest.page.goto(`/${slug}/projects`);
-  const sidebar = theGuest.page.getByRole("complementary", { name: "Main sidebar" });
+  const sidebar = mainSidebar(theGuest.page);
   await sidebar.getByText("Web", { exact: true }).hover();
   await sidebar.getByRole("button", { name: "Web quick actions", exact: true }).click();
   await theGuest.page.getByRole("menuitem", { name: "Leave project" }).click();
@@ -271,7 +273,7 @@ test("P5 (page): a project admin who is no workspace admin filters the members b
   await addProjectMembers(api, pat.tokens.access_token, web.id, [{ member_id: ann.id, role: 5 }]);
   const releaseGuest = await holdAnswer(theGuest.page, leaving.method, leaving.path);
   const guestLeft = answerTo(theGuest.page, leaving.method, leaving.path, () => leaveProject.click());
-  await expect(theGuest.page.getByRole("dialog").getByRole("button", { name: "Cancel" })).toBeDisabled();
+  await expect(cancelButton(theGuest.page.getByRole("dialog"))).toBeDisabled();
   expect(await enabledWithin(theGuest.page.getByRole("button", { name: "Leaving" }))).toBe(false);
   expect(await closedByEscape(theGuest.page)).toBe(false);
   await releaseGuest();

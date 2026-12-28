@@ -7,10 +7,8 @@ import { closedByBackdropClick, closedByEscape, sentWithin } from "../../fixture
 import { holdEditorImplementation } from "../../fixtures/editor-chunks";
 import {
   EMPTY_INTAKE,
-  addWorkItem,
   createMore,
   createModal,
-  descriptionEditor,
   discardConfirmation,
   focusInModal,
   modalButton,
@@ -21,6 +19,9 @@ import {
 } from "../../fixtures/intake-create";
 import { focusedName } from "../../fixtures/intake-focus";
 import { intakePath, intakeWorld } from "../../fixtures/intake-pages";
+import { cancelButton } from "../../fixtures/locators/controls";
+import { editable } from "../../fixtures/locators/editor";
+import { addIssueButton } from "../../fixtures/locators/issue-list";
 import { answerTo, expectPopupBesideButton, holdAnswer } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 import { readsSettled } from "../../fixtures/workspace-view-pages";
@@ -39,7 +40,7 @@ import { readsSettled } from "../../fixtures/workspace-view-pages";
 async function expectEditorHeld(page: Page, held: readonly string[]): Promise<void> {
   // held never empties once asked: the hold's evidence is this together with no [contenteditable="true"] below
   await expect.poll(() => held.length, { message: "the editor's chunk asked for, and held" }).toBeGreaterThan(0);
-  await expect(descriptionEditor(page)).toHaveCount(0);
+  await expect(editable(createModal(page))).toHaveCount(0);
 }
 
 /**
@@ -68,7 +69,7 @@ async function expectEachAsks(page: Page, testInfo: TestInfo, check: () => Promi
   await check();
   await page.keyboard.press("Escape");
   await asked();
-  await confirmation.getByRole("button", { name: "Cancel", exact: true }).click();
+  await cancelButton(confirmation).click();
   await left("the confirmation's Cancel, Escape having opened it");
   await check();
   await page.mouse.click(1, 1);
@@ -78,7 +79,7 @@ async function expectEachAsks(page: Page, testInfo: TestInfo, check: () => Promi
   await check();
   await discard.click();
   await asked();
-  await confirmation.getByRole("button", { name: "Cancel", exact: true }).click();
+  await cancelButton(confirmation).click();
   await left("the confirmation's Cancel, Discard having opened it");
   await expect(discard).toBeFocused();
   await check();
@@ -86,7 +87,7 @@ async function expectEachAsks(page: Page, testInfo: TestInfo, check: () => Promi
   await confirmation.getByRole("button", { name: "Discard", exact: true }).click();
   await expect(createModal(page)).toHaveCount(0);
   await expect(confirmation).toHaveCount(0);
-  await expect(addWorkItem(page)).toBeFocused();
+  await expect(addIssueButton(page)).toBeFocused();
   await openCreateModal(page);
   await expect(name).toHaveValue("");
 }
@@ -119,12 +120,12 @@ test("H8 (page): with the description editor's chunk held from before the page l
     await openCreateModal(page);
     await expectEditorHeld(page, held);
     expect(await closedByEscape(page)).toBe(true);
-    await expect(addWorkItem(page)).toBeFocused();
+    await expect(addIssueButton(page)).toBeFocused();
     await openCreateModal(page);
     await expectEditorHeld(page, held);
     await modalButton(page, "Discard").click();
     await expect(createModal(page)).toHaveCount(0);
-    await expect(addWorkItem(page)).toBeFocused();
+    await expect(addIssueButton(page)).toBeFocused();
 
     // Typed in, each asks first (expectEachAsks), the editor still not built.
     await expectEachAsks(page, testInfo, () => expectEditorHeld(page, held));
@@ -142,9 +143,9 @@ test("H8 (page): with the description editor's chunk held from before the page l
     // closes by the backdrop.
     await name.fill("");
     release();
-    await expect(descriptionEditor(page)).toHaveCount(1);
+    await expect(editable(createModal(page))).toHaveCount(1);
     expect(await closedByBackdropClick(page)).toBe(true);
-    await expect(addWorkItem(page)).toBeFocused();
+    await expect(addIssueButton(page)).toBeFocused();
     expect(await db.query("SELECT id FROM issues WHERE project_id = $1", [web.id])).toEqual([]);
 
     expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
@@ -167,7 +168,7 @@ test("H8 (page): with the description's editor built, typed in, Escape, the back
   await expect(page.getByText(EMPTY_INTAKE, { exact: true })).toBeVisible();
   const dialog = createModal(page);
   const name = nameField(page);
-  const description = descriptionEditor(page);
+  const description = editable(createModal(page));
 
   // Typed in, each asks first (expectEachAsks), the editor built.
   await expectEachAsks(page, testInfo, () => expect(description).toHaveCount(1));

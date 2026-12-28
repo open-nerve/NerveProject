@@ -8,6 +8,8 @@ import { chineseAdmin, expectChinese, wordsOf } from "../../fixtures/chinese";
 import { dropFiles, pngFile } from "../../fixtures/content-files-page";
 import { modalDialog, spellIn } from "../../fixtures/dialogs";
 import { createIssue, updateIssue } from "../../fixtures/issues";
+import { editable, editorImages } from "../../fixtures/locators/editor";
+import { descriptionBox } from "../../fixtures/locators/issue-detail";
 import { openCommands, selectCommand } from "../../fixtures/power-k";
 import { filePixel, storedFile } from "../../fixtures/storage";
 import { expect, test } from "../../fixtures/test";
@@ -26,8 +28,8 @@ async function described(
   const project = await createProject(api, admin.access_token, slug, { name: "Web", identifier: "WEB" });
   const issue = await createIssue(api, admin.access_token, project.id, { name: "Editor", description_html: html });
   const page = await signedInPage(admin);
-  const container = page.locator(`[id="editor-container-${issue.id}"]`);
-  const editor = container.locator('[contenteditable="true"]');
+  const container = descriptionBox(page, issue.id);
+  const editor = editable(container);
   const open = async () => {
     await page.goto(`/${slug}/browse/WEB-${issue.sequence_id}`);
     await expect(editor).toBeVisible();
@@ -293,7 +295,7 @@ test("S7 (page): one whose language is Chinese reads in it an image's tools, its
   await updateIssue(api, admin.access_token, issue.id, { description_html: imageHTML(image.id) });
   const watch = await watchPage(page);
   await open();
-  await editor.locator("img.image-component").hover();
+  await editorImages(editor).hover();
   await expect(editor.getByRole("button", { name: "下载图片", exact: true })).toBeVisible();
   await editor.getByRole("button", { name: "图片对齐", exact: true }).click();
   await expect(editor.getByRole("button", { name: /对齐$/ })).toHaveCount(4);

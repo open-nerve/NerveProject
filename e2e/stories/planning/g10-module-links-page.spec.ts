@@ -5,6 +5,7 @@ import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { dismissToasts, failedLoads, seenBy, toast } from "../../fixtures/cycle-pages";
 import { announced, closedByEscape, closedWithin, modalDialog, sentWithin } from "../../fixtures/dialogs";
 import { startLinkPage } from "../../fixtures/link-page";
+import { cancelButton } from "../../fixtures/locators/controls";
 import { modulePagesWorld, modulePath } from "../../fixtures/module-pages";
 import {
   createModule,
@@ -104,7 +105,7 @@ test("G10 (page): on Docs's page, its member's sidebar lists its Notes link; an 
     expect(await announced(refusal)).toBe(true);
     expect(await closedWithin(page)).toBe(false);
     await expect(url).toHaveValue(source.url);
-    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    await cancelButton(dialog).click();
     expect(await closedWithin(page)).toBe(true);
 
     // Its title changed to Guide by its dialog, which holds its address: Guide shows instead, and nerve does not read

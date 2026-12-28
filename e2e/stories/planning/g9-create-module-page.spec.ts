@@ -28,6 +28,8 @@ import {
   sentWithin,
   shownWithin,
 } from "../../fixtures/dialogs";
+import { cancelButton } from "../../fixtures/locators/controls";
+import { titleField } from "../../fixtures/locators/issue-dialog";
 import {
   changedModule,
   expectMembersOffered,
@@ -108,7 +110,7 @@ test("G9 (page): Web's modules are off, so its member's list says so and reads n
   await add.focus();
   await page.keyboard.press("Enter");
   await expect(dialog).toHaveAccessibleName("Create Module");
-  const name = dialog.getByRole("textbox", { name: "Title", exact: true });
+  const name = titleField(dialog);
   await expect(name).toBeFocused();
   expect(await tabStops(page, dialog, tabKey(browserName))).toEqual([
     "Description",
@@ -147,7 +149,7 @@ test("G9 (page): Web's modules are off, so its member's list says so and reads n
   const docsSent = await sentHeld(page, "POST", listed, () => create.click());
   expect(docsSent.body).toEqual({ name: "Docs", status: "backlog" });
   expect(await closedByEscape(page)).toBe(false);
-  expect(await enabledWithin(dialog.getByRole("button", { name: "Cancel", exact: true }))).toBe(false);
+  expect(await enabledWithin(cancelButton(dialog))).toBe(false);
   const docsMade = await docsSent.release();
   expect(docsMade.status()).toBe(201);
   const docs: string = (await docsMade.json()).id;
@@ -274,7 +276,7 @@ test("G9 (page): mem's dialog of Alpha, named for a change and holding it, sends
   await chooseFromMenu(page, "Alpha", "Edit");
   const dialog = modalDialog(page);
   await expect(dialog).toHaveAccessibleName("Update Module");
-  const name = dialog.getByRole("textbox", { name: "Title", exact: true });
+  const name = titleField(dialog);
   await expect(name).toHaveValue("Alpha");
   await name.fill("Sprint A");
   await dialog.getByPlaceholder("Description", { exact: true }).fill("Sign-in");
@@ -284,7 +286,7 @@ test("G9 (page): mem's dialog of Alpha, named for a change and holding it, sends
   );
   expect(renamed.body).toEqual({ name: "Sprint A", description: "Sign-in" });
   expect(await closedByEscape(page)).toBe(false);
-  expect(await enabledWithin(dialog.getByRole("button", { name: "Cancel", exact: true }))).toBe(false);
+  expect(await enabledWithin(cancelButton(dialog))).toBe(false);
   expect((await renamed.release()).status()).toBe(200);
   expect(await closedWithin(page)).toBe(true);
   await expect(toast(page, "Module updated successfully.")).toBeVisible();

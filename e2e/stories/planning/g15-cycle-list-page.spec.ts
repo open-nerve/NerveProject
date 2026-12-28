@@ -5,8 +5,13 @@ import { toast, turnCycles } from "../../fixtures/cycle-pages";
 import { changeCyclePreferences, cyclePreferencesRead } from "../../fixtures/cycles";
 import { closedByEscape, modalDialog } from "../../fixtures/dialogs";
 import { displayPanel } from "../../fixtures/issue-filters-page";
-import { expectListOrder, listGroup, scrollToLastListRow } from "../../fixtures/issue-list-page";
+import { expectListOrder, scrollToLastListRow } from "../../fixtures/issue-list-page";
 import { listIssues, type Issue } from "../../fixtures/issues";
+import { saveButton } from "../../fixtures/locators/controls";
+import { issueTitle } from "../../fixtures/locators/issue-detail";
+import { dialogDescription, newIssueDialog, titleField } from "../../fixtures/locators/issue-dialog";
+import { addIssueButton, groupHeaders, issueBlock, listGroup } from "../../fixtures/locators/issue-list";
+import { groupByToggle } from "../../fixtures/locators/list-controls";
 import {
   bodiesSent,
   chooseFromRow,
@@ -15,7 +20,6 @@ import {
   dialogReads,
   headerCount,
   listQueries,
-  listRow,
   loadedAnew,
   openListPage,
   quickAddButton,
@@ -70,7 +74,7 @@ test("G15 (page): Now's page lists only Now's work items in the list, the board,
   // Each layout lists Now's two work items, each in that layout's own place for it (a list's group, a board's column of
   // its state, the calendar's day of its date, the table), and nerve keeps the layout as the page's own.
   const places = {
-    List: page.locator('[class~="group/list-header"]').locator("../.."),
+    List: groupHeaders(page).locator("../.."),
     Board: page.locator(`[id^="${build.state_id}__"]`),
     Calendar: page.locator(`button[aria-label="${due}"]`).locator("xpath=preceding-sibling::div[1]"),
     Table: page.getByRole("table"),
@@ -100,7 +104,7 @@ test("G15 (page): Now's page lists only Now's work items in the list, the board,
   // loaded again, in another browser of mem's.
   await workItemLayoutButton(page, "List").click();
   const panel = await displayPanel(page);
-  const groupBy = panel.getByRole("button", { name: "Group by", exact: true });
+  const groupBy = groupByToggle(panel);
   if ((await groupBy.getAttribute("aria-expanded")) !== "true") await groupBy.click();
   await groupBy.locator("../..").getByRole("button", { name: "Priority", exact: true }).click();
   await panel.getByRole("button", { name: "ID", exact: true }).click();
@@ -123,7 +127,7 @@ test("G15 (page): Now's page lists only Now's work items in the list, the board,
   // Old's page, archived: its own work item, which offers no change; no new work item.
   await moveWithinApp(page, w.path(old.id), () => expect.poll(() => shownItems(page)).toEqual(["Shipped"]));
   expect(await rowEntries(page, "Shipped")).toEqual(["Open in new tab", "Copy link"]);
-  await expect(page.getByRole("button", { name: "Add work item", exact: true })).toHaveCount(0);
+  await expect(addIssueButton(page)).toHaveCount(0);
   await quiet();
 
   // Web's cycles off: Now's page, loaded again, shows that, and reads neither its preferences nor its work items.
@@ -212,15 +216,15 @@ test("G15 (page): Now's 51 work items, two with real attachments (1 and 3), page
   // Each way: the first 50, then the rest from the group's cursor, each once; no more to load.
   const pages = async (want: string[]) => {
     await expectListOrder(group, want.slice(0, 50));
-    await expect(group.locator('[class~="group/list-header"]')).toHaveText("Todo51");
+    await expect(groupHeaders(group)).toHaveText("Todo51");
     await scrollToLastListRow(group);
     await group.getByRole("button", { name: "Load more" }).click();
     await expectListOrder(group, want);
     await expect(group.getByRole("button", { name: "Load more" })).toHaveCount(0);
   };
   // the rows of the two first, with their counts
-  await expect(listRow(page, three.id)).toContainText("Attachments3");
-  await expect(listRow(page, one.id)).toContainText("Attachments1");
+  await expect(issueBlock(page, three.id)).toContainText("Attachments3");
+  await expect(issueBlock(page, one.id)).toContainText("Attachments1");
   await pages(down);
   expect(Object.fromEntries(queries.find((query) => query.has("cursor"))!)).toMatchObject({
     cycle_id: now.id,
@@ -275,17 +279,17 @@ test("G15 (page): Now's 51 work items, two with real attachments (1 and 3), page
     .first()
     .evaluate((row) => row.id.split("_")[1]);
   const moved = made.find((issue) => issue.id === first)!;
-  await listRow(page, moved.id).getByRole("button", { name: "State: Todo", exact: true }).click();
+  await issueBlock(page, moved.id).getByRole("button", { name: "State: Todo", exact: true }).click();
   await page.getByRole("option", { name: "Done", exact: true }).click();
-  await expect(group.locator('[class~="group/list-header"]')).toHaveText("Todo50");
-  await expect(listGroup(page, "Done").locator('[class~="group/list-header"]')).toHaveText("Done1");
+  await expect(groupHeaders(group)).toHaveText("Todo50");
+  await expect(groupHeaders(listGroup(page, "Done"))).toHaveText("Done1");
   await expect(headerCount(page, "Now")).toHaveText("51");
   await scrollToLastListRow(listGroup(page, "Done"));
   await chooseFromRow(page, moved.name, "Archive");
   await modalDialog(page).getByRole("button", { name: "Archive", exact: true }).click();
-  await expect(listRow(page, moved.id)).toHaveCount(0);
+  await expect(issueBlock(page, moved.id)).toHaveCount(0);
   await expect(listGroup(page, "Done")).toHaveCount(0);
-  await expect(group.locator('[class~="group/list-header"]')).toHaveText("Todo50");
+  await expect(groupHeaders(group)).toHaveText("Todo50");
   await expect(headerCount(page, "Now")).toHaveText("50");
   expect((await listIssues(api, token, w.web.id, { cycle_id: [now.id], limit: 1 })).total).toBe(50);
   await quiet();
@@ -312,19 +316,17 @@ test("G15 (page): on Now's page the header's new work item and a quick one each 
 
   // The header's new work item: the dialog keeps to Web, and its one request names Now.
   const from = watch.apiRequests.length;
-  await page.getByRole("button", { name: "Add work item", exact: true }).click();
-  const form = page.getByRole("dialog", { name: "Create new work item", exact: true });
+  await addIssueButton(page).click();
+  const form = newIssueDialog(page);
   await expect(form.getByRole("button", { name: "Project: Web", exact: true })).toBeDisabled();
-  await form.getByRole("textbox", { name: "Title", exact: true }).fill("Made in the header");
+  await titleField(form).fill("Made in the header");
   // The description's editor mounts late and moves Save down, and a save before it is refused: wait (M8 P4 spec 2.10).
-  await expect(
-    form.locator('[id="editor-container-issue-modal-editor"] .tiptap[contenteditable="true"]')
-  ).toBeVisible();
-  await form.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialogDescription(form)).toBeVisible();
+  await saveButton(form).click();
   await expect(form).toHaveCount(0);
   // A quick one at the list's end, by its name and Enter.
   await quickAddButton(page).click();
-  await page.getByRole("textbox", { name: "Work item title", exact: true }).fill("Made quickly");
+  await issueTitle(page).fill("Made quickly");
   await page.keyboard.press("Enter");
   await expect.poll(() => shownItems(page)).toEqual(["Keep", "Leave", "Made in the header", "Made quickly"]);
   expect(bodies.map((body) => (body as { name: string; cycle_id?: string }).cycle_id)).toEqual([now.id, now.id]);
@@ -353,7 +355,7 @@ test("G15 (page): on Now's page the header's new work item and a quick one each 
   // Keep's edit dialog, on Now's page and then on Web's: the dialog reads Keep alone, the list as it was behind it.
   const editStays = async () => {
     await dialogReads(page, keep.id, w.web.id, () => chooseFromRow(page, "Keep", "Edit"));
-    await expect(modalDialog(page).getByRole("textbox", { name: "Title", exact: true })).toHaveValue("Keep");
+    await expect(titleField(modalDialog(page))).toHaveValue("Keep");
     expect(await closedByEscape(page)).toBe(true);
   };
   await editStays();
@@ -375,7 +377,7 @@ test("G15 (page): on Now's page the header's new work item and a quick one each 
   // Ended's page: its work item offers only to be opened or linked; no new work item, in the header or the list.
   await moveWithinApp(page, w.path(ended.id), () => expect.poll(() => shownItems(page)).toEqual(["Finished"]));
   expect(await rowEntries(page, "Finished")).toEqual(["Open in new tab", "Copy link"]);
-  await expect(page.getByRole("button", { name: "Add work item", exact: true })).toHaveCount(0);
+  await expect(addIssueButton(page)).toHaveCount(0);
   await expect(quickAddButton(page)).toHaveCount(0);
   await quiet();
 });

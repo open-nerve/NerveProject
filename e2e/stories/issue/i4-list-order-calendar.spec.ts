@@ -17,6 +17,7 @@ import { instantKey } from "../../fixtures/instant";
 import { createIssue, issueRead, listIssues, searchIssues, updateIssue } from "../../fixtures/issues";
 import { startLinkPage } from "../../fixtures/link-page";
 import { createIssueLink, issueLinkDeleted } from "../../fixtures/links";
+import { addIssueButton, issueRow } from "../../fixtures/locators/issue-list";
 import { createState } from "../../fixtures/states";
 import { createCycle } from "../../fixtures/cycles";
 import { createModule } from "../../fixtures/modules";
@@ -340,7 +341,7 @@ test.describe("calendar in UTC+14", () => {
       group_key: crowdedDate,
       limit: "4",
     });
-    const sourceCard = day(source).locator(`[data-issue-id="${moving.id}"]`);
+    const sourceCard = issueRow(day(source), moving.id);
     await sourceCard.hover();
     await expect(sourceCard).toHaveAttribute("aria-expanded", "true");
     const held = await sentHeld(page, "PATCH", `/api/v0/issues/${moving.id}`, () =>
@@ -351,10 +352,10 @@ test.describe("calendar in UTC+14", () => {
     await expect(sourceCard).toHaveAttribute("aria-expanded", "false");
     expect(held.body).toEqual({ target_date: target });
     await expect(sourceCard).toBeVisible();
-    await expect(day(target).locator(`[data-issue-id="${moving.id}"]`)).toHaveCount(0);
+    await expect(issueRow(day(target), moving.id)).toHaveCount(0);
     await c12Evidence(page, "B03", "date-drag-pending");
     expect(await held.release().then((response) => response.status())).toBe(200);
-    await expect(day(target).locator(`[data-issue-id="${moving.id}"]`)).toBeVisible();
+    await expect(issueRow(day(target), moving.id)).toBeVisible();
     await expect(sourceCard).toHaveCount(0);
     expect(watch.apiRequests.filter((request) => request === `PATCH /api/v0/issues/${moving.id}`)).toHaveLength(1);
     await expectIssueUpdated(db, moving.id, {
@@ -365,7 +366,7 @@ test.describe("calendar in UTC+14", () => {
       wrote: 1,
     });
 
-    await day(target).getByRole("button", { name: "Add work item", exact: true }).click();
+    await addIssueButton(day(target)).click();
     await page.getByRole("menuitem", { name: "Add existing work item", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Add existing work item", exact: true });
     const option = dialog.getByRole("option", { name: /Available undated/ });
@@ -393,10 +394,10 @@ test.describe("calendar in UTC+14", () => {
     expect(added.body).toEqual({ target_date: target });
     await expect(dialog.getByRole("heading", { name: "Add existing work item", exact: true })).toBeVisible();
     expect(await closedWithin(page)).toBe(false);
-    await expect(day(target).locator(`[data-issue-id="${available.id}"]`)).toHaveCount(0);
+    await expect(issueRow(day(target), available.id)).toHaveCount(0);
     expect(await added.release().then((response) => response.status())).toBe(200);
     await expect(dialog).toHaveCount(0);
-    await expect(day(target).locator(`[data-issue-id="${available.id}"]`)).toBeVisible();
+    await expect(issueRow(day(target), available.id)).toBeVisible();
     expect(await issueRead(api, member.token, available.id)).toMatchObject({
       status: 200,
       issue: { target_date: target },

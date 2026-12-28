@@ -17,6 +17,7 @@ import {
 import { focusedName } from "./intake-focus";
 import { demoteToGuest } from "./intake-pages";
 import { createIssue, issueSubscribed } from "./issues";
+import { addFilterButton, displayButton, removeFilterButtons } from "./locators/list-controls";
 import { WORKSPACE_LABELS, WORKSPACE_VIEWS, valued } from "./mounts";
 import { person } from "./notification-pages";
 import { pageMain, rowButton } from "./view-pages";
@@ -266,11 +267,6 @@ export function switcher(page: Page, name: string): Locator {
   return pageMain(page).getByRole("button", { name, exact: true });
 }
 
-/** The page's Display button, in its header. */
-function displayButton(page: Page): Locator {
-  return pageMain(page).getByRole("button", { name: "Display", exact: true });
-}
-
 /** The buttons of the table's column headers, each of which orders the table by its column. */
 function columnButtons(page: Page): Locator {
   return page.getByRole("table").getByRole("columnheader").getByRole("button");
@@ -309,13 +305,11 @@ export async function rowLabels(page: Page): Promise<Record<string, string>> {
  */
 export async function expectPageControls(page: Page, enabled: boolean, conditions: number): Promise<void> {
   const state = enabled ? "toBeEnabled" : "toBeDisabled";
-  await expect(pageMain(page).getByRole("button", { name: "Remove filter", exact: true })).toHaveCount(
-    enabled ? conditions : 0
-  );
-  await expect(pageMain(page).getByRole("button", { name: "Add filter", exact: true })).toHaveCount(enabled ? 1 : 0);
+  await expect(removeFilterButtons(pageMain(page))).toHaveCount(enabled ? conditions : 0);
+  await expect(addFilterButton(pageMain(page))).toHaveCount(enabled ? 1 : 0);
   await expect(rowButton(page, "Clear all"))[state]();
   await expect(rowButton(page, "Save view"))[state]();
-  await expect(displayButton(page))[state]();
+  await expect(displayButton(pageMain(page)))[state]();
   const columns = await columnButtons(page).all();
   expect(columns.length, "the table's columns").toBeGreaterThan(0);
   await Promise.all(columns.map((button) => expect(button)[state]()));

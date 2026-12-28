@@ -20,6 +20,8 @@ import {
   shownWithin,
 } from "../../fixtures/dialogs";
 import { filterOption } from "../../fixtures/intake-pages";
+import { cancelButton, deleteButton, deleteItem } from "../../fixtures/locators/controls";
+import { titleField } from "../../fixtures/locators/issue-dialog";
 import {
   APP,
   FAVORITES,
@@ -240,7 +242,7 @@ test("H12 (page): alice's Add view opens the dialog Create View, its name empty 
 
   const addView = pageMain(page).getByRole("button", { name: "Add view", exact: true });
   const dialog = modalDialog(page);
-  const name = dialog.getByRole("textbox", { name: "Title", exact: true });
+  const name = titleField(dialog);
   const open = async () => {
     await addView.click();
     await expect(dialog).toHaveAccessibleName("Create View");
@@ -260,7 +262,7 @@ test("H12 (page): alice's Add view opens the dialog Create View, its name empty 
   await open();
   expect(await closedByBackdropClick(page)).toBe(true);
   await open();
-  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await cancelButton(dialog).click();
   expect(await closedWithin(page)).toBe(true);
 
   // A blank name, then one of 256 characters: refused under it, its focus, nothing sent.
@@ -281,7 +283,7 @@ test("H12 (page): alice's Add view opens the dialog Create View, its name empty 
   await name.fill("Sprint board");
   await dialog.getByRole("textbox", { name: "Description", exact: true }).fill("This sprint's");
   const sent = await sentHeld(page, "POST", views, () => create.click());
-  await expect(dialog.getByRole("button", { name: "Cancel", exact: true })).toBeDisabled();
+  await expect(cancelButton(dialog)).toBeDisabled();
   await page.keyboard.press("Escape");
   expect(await closedWithin(page)).toBe(false);
   expect(await focusInDialog(page)).toBe(true);
@@ -342,7 +344,7 @@ test("H12 (page): alice's Edit of her view Triage opens Update View with its nam
   // Edit: Update View, its name the view's; the new description alone is sent.
   await chooseFromMenu(page, "Triage", "Edit");
   await expect(dialog).toHaveAccessibleName("Update View");
-  await expect(dialog.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("Triage");
+  await expect(titleField(dialog)).toHaveValue("Triage");
   await dialog.getByRole("textbox", { name: "Description", exact: true }).fill("Needs a look");
   const edited = await sentTo(page, "PATCH", `/api/v0/views/${triage.id}`, () =>
     dialog.getByRole("button", { name: "Update View", exact: true }).click()
@@ -355,11 +357,9 @@ test("H12 (page): alice's Edit of her view Triage opens Update View with its nam
 
   // Delete, by the row's right-click menu: held, the dialog stays; let through, it closes, says so, the row goes.
   await page.getByRole("link", { name: "Old", exact: true }).click({ button: "right" });
-  await page.getByRole("menu").getByRole("menuitem", { name: "Delete", exact: true }).click();
+  await deleteItem(page.getByRole("menu")).click();
   const confirm = page.getByRole("dialog", { name: "Are you sure you want to delete this view?", exact: true });
-  const deleted = await sentHeld(page, "DELETE", `/api/v0/views/${old.id}`, () =>
-    confirm.getByRole("button", { name: "Delete", exact: true }).click()
-  );
+  const deleted = await sentHeld(page, "DELETE", `/api/v0/views/${old.id}`, () => deleteButton(confirm).click());
   await page.keyboard.press("Escape");
   expect(await closedWithin(page)).toBe(false);
   expect((await deleted.release()).status()).toBe(204);

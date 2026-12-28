@@ -6,6 +6,7 @@ import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { recordApi } from "../../fixtures/cycle-pages";
 import { closedByEscape } from "../../fixtures/dialogs";
 import { furnishWorkspace } from "../../fixtures/furnish";
+import { cancelButton, deleteButton } from "../../fixtures/locators/controls";
 import { answerTo, holdAnswer, registerOnboarded, sentTo } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 import { anotherBrowser, confirmDeletion, deleteFromGeneralPage, pickTimeZone } from "../../fixtures/workspace-pages";
@@ -76,7 +77,7 @@ test("W3, H18 (page): the admin changes the name, size and time zone, which hold
   await expect(theMember.page.locator("#name")).toHaveValue("Acme, Inc.");
   await expect(theMember.page.locator("#name")).toBeDisabled();
   await expect(theMember.page.getByRole("button", { name: "Update workspace" })).toHaveCount(0);
-  await expect(theMember.page.getByRole("button", { name: "Delete", exact: true })).toHaveCount(0);
+  await expect(deleteButton(theMember.page)).toHaveCount(0);
   expect([memberWatch.apiFailures, memberWatch.oldApiRequests, memberWatch.pageErrors]).toEqual([[], [], []]);
   await expectQuietConsole(theMember.page, memberWatch);
   await theMember.close();
@@ -139,7 +140,7 @@ test("W3 (page): a deletion nerve made before another tab signed another account
   const release = await holdAnswer(tabA, "DELETE", `/api/v0/workspaces/${slug}`);
   await confirmDeletion(tabA, "Doomed");
   // While it is out the dialog cannot be dismissed: Cancel is disabled, and Escape leaves it open.
-  await expect(tabA.getByRole("dialog").getByRole("button", { name: "Cancel" })).toBeDisabled();
+  await expect(cancelButton(tabA.getByRole("dialog"))).toBeDisabled();
   expect(await closedByEscape(tabA)).toBe(false);
   const deletedAt = async () =>
     (await db.query<{ deleted_at: Date | null }>(`SELECT deleted_at FROM workspaces WHERE slug = $1`, [slug]))[0]

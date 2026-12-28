@@ -7,8 +7,12 @@ import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { dismissToasts, failedLoads, menuEntries, recordApi, seenBy, toast } from "../../fixtures/cycle-pages";
 import { focusInDialog, modalDialog } from "../../fixtures/dialogs";
+import { noteFocus } from "../../fixtures/intake-create";
 import { addCondition } from "../../fixtures/issue-filters-page";
 import { createIssue } from "../../fixtures/issues";
+import { retryButton } from "../../fixtures/locators/controls";
+import { titleField } from "../../fixtures/locators/issue-dialog";
+import { removeFilterButtons } from "../../fixtures/locators/list-controls";
 import { APP, FAVORITES, WORKSPACE, valued } from "../../fixtures/mounts";
 import { bodiesSent, shownItems } from "../../fixtures/planning-list-pages";
 import { answerTo, moveWithinApp, sentHeld } from "../../fixtures/settings-pages";
@@ -18,7 +22,6 @@ import { createProjectView, createWorkspaceView, savedQuery, viewCalls } from ".
 import {
   catalogRead,
   expectPageControls,
-  noteFocus,
   offered,
   orderBy,
   readsSettled,
@@ -143,7 +146,7 @@ test("H13 (page): alice's view Hot, opened anew, reads the app's start, the work
   // bob, a member: his own change offers him no Update view; the view's menu, no Edit.
   await seenBy(browser, baseURL ?? "", api, w.bob.email, workspaceViewPath(w.slug, hot.id), async (other) => {
     await expect.poll(() => shownItems(other)).toEqual(["Crash"]);
-    await other.getByRole("button", { name: "Remove filter", exact: true }).last().click();
+    await removeFilterButtons(other).last().click();
     await expect.poll(() => shownItems(other)).toEqual(["Crash", "Outage"]);
     await expect(rowButton(other, "Update view")).toHaveCount(0);
     expect(await menuEntries(other, "Hot")).toEqual(["Open in new tab", "Copy link"]);
@@ -151,9 +154,7 @@ test("H13 (page): alice's view Hot, opened anew, reads the app's start, the work
 
   // Bug taken off, Hot then deleted by alice elsewhere: held, the controls stop; refused, said why, the controls back,
   // Update view and the draft's list kept.
-  await answerTo(page, "GET", issues, () =>
-    pageMain(page).getByRole("button", { name: "Remove filter", exact: true }).last().click()
-  );
+  await answerTo(page, "GET", issues, () => removeFilterButtons(pageMain(page)).last().click());
   await expect.poll(() => shownItems(page)).toEqual(["Crash", "Outage"]);
   await expect(rowButton(page, "Update view")).toBeVisible();
   await readsSettled(recorded);
@@ -215,7 +216,7 @@ test("H13 (page): bob's view Plain, made through the API in the list layout, is 
   await expect(dialog).toHaveAccessibleName("Create View");
   await expect.poll(() => focusInDialog(page), "the focus in the dialog").toBe(true);
   await noteFocus(page, testInfo, "Save view's dialog");
-  const field = dialog.getByRole("textbox", { name: "Title", exact: true });
+  const field = titleField(dialog);
   await expect(field).toHaveValue("");
   await field.fill("Mine urgent");
   const views = `/api/v0/workspaces/${w.slug}/views`;
@@ -297,7 +298,7 @@ test("H13 (page): a view nerve does not have and Web's project view, at a worksp
       }
     );
     await moveWithinApp(page, workspaceViewPath(w.slug, mine.id), page.getByRole("alert"));
-    await page.getByRole("button", { name: "Retry", exact: true }).click();
+    await retryButton(page).click();
     await expect.poll(() => shownItems(page)).toEqual(["Crash", "Deploy", "Note", "Typo"]);
     failures.push(`500 GET /api/v0/views/${mine.id}`);
     errors.push("Failed to load resource: the server responded with a status of 500 (Internal Server Error)");

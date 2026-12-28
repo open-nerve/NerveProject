@@ -20,6 +20,11 @@ import {
   saveListPreferences,
 } from "../../fixtures/issue-list-page";
 import { createIssue } from "../../fixtures/issues";
+import { cancelButton } from "../../fixtures/locators/controls";
+import { issueTitle } from "../../fixtures/locators/issue-detail";
+import { issueRow } from "../../fixtures/locators/issue-list";
+import { displayButton, groupByToggle } from "../../fixtures/locators/list-controls";
+import { mainSidebar } from "../../fixtures/locators/workspace-menu";
 import { answerTo, holdAnswer, moveWithinApp, registerOnboarded } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 import { readsSettled } from "../../fixtures/workspace-view-pages";
@@ -49,15 +54,15 @@ test.describe("New York date boundaries", () => {
     );
     const watch = await openIssueDetail(page, seed, parent);
     const filters = page.getByRole("button", { name: "Filters", exact: true }).first();
-    await expect(page.locator(`[data-issue-id="${children[0]!.id}"]`)).toBeVisible();
+    await expect(issueRow(page, children[0]!.id)).toBeVisible();
     // The description's editor mounts late and moves the sub-items down (M6-M8-13); click below it once it is there.
     await descriptionEditorMounted(page, parent);
     await filters.click();
     await page.getByText("1 week from now", { exact: true }).last().click();
     await page.keyboard.press("Escape");
-    await expect(page.locator(`[data-issue-id="${children[0]!.id}"]`)).toHaveCount(0);
-    await expect(page.locator(`[data-issue-id="${children[1]!.id}"]`)).toBeVisible();
-    await expect(page.locator(`[data-issue-id="${children[2]!.id}"]`)).toBeVisible();
+    await expect(issueRow(page, children[0]!.id)).toHaveCount(0);
+    await expect(issueRow(page, children[1]!.id)).toBeVisible();
+    await expect(issueRow(page, children[2]!.id)).toBeVisible();
     await c12Evidence(page, "B12", "review-new-york-relative-inclusion");
     await filters.click();
     await page.getByText("1 week from now", { exact: true }).last().click();
@@ -73,8 +78,8 @@ test.describe("New York date boundaries", () => {
     await c12Evidence(page, "B12", "review-before-beyond-hidden-end");
     await modal.getByRole("button", { name: "Apply", exact: true }).click();
     await page.keyboard.press("Escape");
-    await expect(page.locator(`[data-issue-id="${children[3]!.id}"]`)).toBeVisible();
-    await expect(page.locator(`[data-issue-id="${children[4]!.id}"]`)).toHaveCount(0);
+    await expect(issueRow(page, children[3]!.id)).toBeVisible();
+    await expect(issueRow(page, children[4]!.id)).toHaveCount(0);
     // Remove the custom before condition, then choose the corresponding after boundary.
     await filters.click();
     await page.getByText("Custom", { exact: true }).last().click();
@@ -86,9 +91,9 @@ test.describe("New York date boundaries", () => {
     await day.click();
     await modal.getByRole("button", { name: "Apply", exact: true }).click();
     await page.keyboard.press("Escape");
-    await expect(page.locator(`[data-issue-id="${children[2]!.id}"]`)).toHaveCount(0);
-    await expect(page.locator(`[data-issue-id="${children[3]!.id}"]`)).toBeVisible();
-    await expect(page.locator(`[data-issue-id="${children[4]!.id}"]`)).toBeVisible();
+    await expect(issueRow(page, children[2]!.id)).toHaveCount(0);
+    await expect(issueRow(page, children[3]!.id)).toBeVisible();
+    await expect(issueRow(page, children[4]!.id)).toBeVisible();
     await c12Evidence(page, "B12", "review-after-inclusive-boundary");
     await page.clock.setFixedTime(new Date("2026-11-02T12:00:00-05:00"));
     await filters.click();
@@ -96,7 +101,7 @@ test.describe("New York date boundaries", () => {
     await page.getByText("Custom", { exact: true }).last().click();
     await expect(modal.locator('[data-day="2026-11-02"]')).toHaveAttribute("data-selected", "true");
     await c12Evidence(page, "B12", "review-new-day-new-filter-default");
-    await modal.getByRole("button", { name: "Cancel", exact: true }).click();
+    await cancelButton(modal).click();
     await expectListPageQuiet(page, watch);
   });
 
@@ -117,7 +122,7 @@ test.describe("New York date boundaries", () => {
       await expect(control).toContainText(date.startsWith("0001") ? "0001" : "0099");
       // The shared calendar deliberately offers only +/-30 years. Preserve an API-supplied
       // historic date while editing another field; do not pretend its calendar can choose year 1.
-      const title = page.getByRole("textbox", { name: "Work item title", exact: true });
+      const title = issueTitle(page);
       await expect(page.getByText("created the work item.")).toBeVisible();
       // Saving refreshes both collaboration collections. Observe those reads before the
       // write, then consume their bodies before reloading this document.
@@ -174,7 +179,7 @@ test("C12 (review): mobile layout, display and grouping refusals are reported on
   const { watch, queries } = await openIssueList(page, seed);
   // The URL can settle before lazy route modules finish loading. Reach the actual
   // row before routing disables the HTTP cache used by those module preloads.
-  await expect(page.locator(`[data-issue-id="${issue.id}"]`)).toBeVisible();
+  await expect(issueRow(page, issue.id)).toBeVisible();
   const path = `/api/v0/me/projects/${seed.project.id}/preferences`;
   let refuse = true;
   await page.route(`**${path}`, async (route) => {
@@ -191,7 +196,7 @@ test("C12 (review): mobile layout, display and grouping refusals are reported on
       await page.getByRole("menuitem", { name: "Board", exact: true }).click();
     },
     async () => {
-      await page.getByRole("button", { name: "Display", exact: true }).click();
+      await displayButton(page).click();
       await page
         .getByRole("button", { name: "Display Properties", exact: true })
         .locator("../..")
@@ -199,12 +204,8 @@ test("C12 (review): mobile layout, display and grouping refusals are reported on
         .click();
     },
     async () => {
-      await page.getByRole("button", { name: "Display", exact: true }).click();
-      await page
-        .getByRole("button", { name: "Group by", exact: true })
-        .locator("../..")
-        .getByRole("button", { name: "Priority", exact: true })
-        .click();
+      await displayButton(page).click();
+      await groupByToggle(page).locator("../..").getByRole("button", { name: "Priority", exact: true }).click();
     },
   ];
   await actions.reduce(async (prior, action, index) => {
@@ -332,7 +333,7 @@ test("C12 (review): a full catalog revokes a private hot project's visibility be
   await page.clock.install();
   const recorded = recordApi(page);
   const { watch } = await openIssueList(page, { ...seed, member });
-  const trigger = page.locator(`[data-issue-id="${issue.id}"]`);
+  const trigger = issueRow(page, issue.id);
   await expect(trigger).toBeVisible();
   const request = deferred();
   const release = await holdAnswer(page, "GET", `/api/v0/issues/${issue.id}`, 1, request.resolve);
@@ -363,9 +364,7 @@ test("C12 (review): a full catalog revokes a private hot project's visibility be
   const catalog = await catalogAnswer;
   expect(catalog.status()).toBe(200);
   expect((await catalog.json()).data).toEqual([]);
-  await expect(
-    page.getByRole("complementary", { name: "Main sidebar", exact: true }).locator(`a[href="${seed.path}"]`)
-  ).toHaveCount(0);
+  await expect(mainSidebar(page).locator(`a[href="${seed.path}"]`)).toHaveCount(0);
   expect((await answerTo(page, "GET", `/api/v0/issues/${issue.id}`, release)).status()).toBe(200);
   expect(
     (
@@ -377,8 +376,6 @@ test("C12 (review): a full catalog revokes a private hot project's visibility be
   await expect(page.getByRole("option").filter({ hasText: issue.name })).toHaveCount(0);
   await c12Evidence(page, "B10", "review-private-catalog-late-issue");
   await page.keyboard.press("Escape");
-  await expect(
-    page.getByRole("complementary", { name: "Main sidebar", exact: true }).locator(`a[href="${seed.path}"]`)
-  ).toHaveCount(0);
+  await expect(mainSidebar(page).locator(`a[href="${seed.path}"]`)).toHaveCount(0);
   await expectListPageQuiet(page, watch);
 });

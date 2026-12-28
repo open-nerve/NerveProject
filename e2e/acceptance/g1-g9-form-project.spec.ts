@@ -5,6 +5,7 @@ import { addProjectMembers, createProject, type Api } from "../fixtures/api";
 import { cyclesPath, turnCycles } from "../fixtures/cycle-pages";
 import { listCycles } from "../fixtures/cycles";
 import { modalDialog } from "../fixtures/dialogs";
+import { titleField } from "../fixtures/locators/issue-dialog";
 import { modulesPath, noModulesYet, turnModules } from "../fixtures/module-pages";
 import { listModules } from "../fixtures/modules";
 import { cycleListWorld } from "../fixtures/planning-list-pages";
@@ -71,7 +72,7 @@ test("G1 (acceptance): mem's new cycle dialog on Web's cycles list: its project,
   await expect(dialog).toHaveAccessibleName("Create cycle");
 
   await pickOps(page, dialog);
-  await dialog.getByRole("textbox", { name: "Title", exact: true }).fill("Held");
+  await titleField(dialog).fill("Held");
   const made = await answerTo(page, "POST", `/api/v0/projects/${w.ops.id}/cycles`, () =>
     dialog.getByRole("button", { name: "Create cycle", exact: true }).click()
   );
@@ -94,7 +95,7 @@ test("G9 (acceptance): mem's new module dialog on Web's modules list: its projec
   await expect(dialog).toHaveAccessibleName("Create Module");
 
   await pickOps(page, dialog);
-  await dialog.getByRole("textbox", { name: "Title", exact: true }).fill("Held");
+  await titleField(dialog).fill("Held");
   const made = await answerTo(page, "POST", `/api/v0/projects/${w.ops.id}/modules`, () =>
     dialog.getByRole("button", { name: "Create Module", exact: true }).click()
   );

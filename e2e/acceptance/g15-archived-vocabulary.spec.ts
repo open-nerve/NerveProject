@@ -5,6 +5,7 @@ import { expectArrival } from "../fixtures/auth-pages";
 import { dayFromToday } from "../fixtures/cycle-pages";
 import { issueArchived } from "../fixtures/issues";
 import { displayPanel } from "../fixtures/issue-filters-page";
+import { addFilterButton, groupByToggle, removeFilterButtons } from "../fixtures/locators/list-controls";
 import { turnModules } from "../fixtures/module-pages";
 import { createModule } from "../fixtures/modules";
 import { cycleListWorld, listQueries, shownItems } from "../fixtures/planning-list-pages";
@@ -22,7 +23,7 @@ import { expect, test } from "../fixtures/test";
 
 /** The names of the options the archive's Add filter offers, which Escape then closes. */
 async function filtersOffered(page: Page): Promise<string[]> {
-  await page.getByRole("button", { name: "Add filter", exact: true }).click();
+  await addFilterButton(page).click();
   const options = page.getByRole("option");
   await expect(options.first()).toBeVisible();
   const names = await options.allTextContents();
@@ -33,7 +34,7 @@ async function filtersOffered(page: Page): Promise<string[]> {
 
 /** The display panel's grouping, opened: its section's options, each a button pressed or not. */
 async function groupings(page: Page): Promise<Locator> {
-  const groupBy = (await displayPanel(page)).getByRole("button", { name: "Group by", exact: true });
+  const groupBy = groupByToggle(await displayPanel(page));
   if ((await groupBy.getAttribute("aria-expanded")) !== "true") await groupBy.click();
   return groupBy.locator("../..").locator("button[aria-pressed]");
 }
@@ -93,7 +94,7 @@ test("G15 (acceptance): Web's archive, reached from its work items: its filter o
   await page.keyboard.press("Escape");
 
   // Filtered by Sprint: nerve is asked for Sprint's archived work items, Old A and Old C.
-  await page.getByRole("button", { name: "Add filter", exact: true }).click();
+  await addFilterButton(page).click();
   await page.getByRole("option", { name: "Cycle", exact: true }).click();
   await page.getByRole("option", { name: "Sprint", exact: true }).click();
   await page.keyboard.press("Escape");
@@ -136,7 +137,7 @@ test("G15 (acceptance): Web's archive, reached from its work items: its filter o
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Cycle", exact: true })).toBeVisible();
   expect(asked().at(-1)).toEqual([sprint.id, "module_id"]);
-  await page.getByRole("button", { name: "Remove filter", exact: true }).click();
+  await removeFilterButtons(page).click();
   await expect.poll(() => shownItems(page)).toEqual(["Old A", "Old B", "Old C", "Old D"]);
   await expect.poll(() => asked().at(-1)).toEqual([null, "module_id"]);
 });

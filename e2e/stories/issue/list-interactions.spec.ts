@@ -2,6 +2,8 @@ import { c12Evidence } from "../../fixtures/c12-evidence";
 import type { Locator, Page, TestInfo } from "@playwright/test";
 import { type Api, changeProject, createLabel, readProjectPreferences } from "../../fixtures/api";
 import { createIssue, issueRead } from "../../fixtures/issues";
+import { addIssueButton, issueBlock, issueRow } from "../../fixtures/locators/issue-list";
+import { closePeekButton, peekView } from "../../fixtures/locators/issue-peek";
 import { expect, test } from "../../fixtures/test";
 import {
   issueListProject,
@@ -73,7 +75,7 @@ test("C3: list dates use one keyboard state, adjacent controls close each other,
 }, info) => {
   const seed = await controlsProject(api, info);
   const { watch } = await openIssueList(page, seed);
-  const row = page.locator(`[id^="issue_${seed.row.id}_"]`);
+  const row = issueBlock(page, seed.row.id);
   const start = row.getByRole("button", { name: "Start date", exact: true });
   const due = row.getByRole("button", { name: "Due date", exact: true });
   await start.focus();
@@ -97,9 +99,7 @@ test("C3: list dates use one keyboard state, adjacent controls close each other,
     row.getByRole("button", { name: "Assignees", exact: true }),
     `${seed.member.email.split("@")[0]} You`
   );
-  const range = page
-    .locator(`[id^="issue_${seed.ranged.id}_"]`)
-    .getByRole("button", { name: "Date Range", exact: true });
+  const range = issueBlock(page, seed.ranged.id).getByRole("button", { name: "Date Range", exact: true });
   await range.focus();
   await page.keyboard.press("Enter");
   const rangeCalendar = page.getByRole("dialog", { name: "Date Range", exact: true });
@@ -117,7 +117,7 @@ test("C3: list dates use one keyboard state, adjacent controls close each other,
   await page.keyboard.press("Escape");
   await expect(page.getByRole("menu")).toHaveCount(0);
   await expect(options).toBeFocused();
-  const rowLink = page.locator(`[data-issue-id="${seed.row.id}"]`);
+  const rowLink = issueRow(page, seed.row.id);
   await rowLink.focus();
   await row.getByText("Control row", { exact: true }).click({ button: "right" });
   const menu = page.getByRole("menu");
@@ -150,9 +150,7 @@ test("C3: a current row property refusal is announced once without an unhandled 
 }, info) => {
   const seed = await controlsProject(api, info);
   const { watch } = await openIssueList(page, seed);
-  const priority = page
-    .locator(`[id^="issue_${seed.row.id}_"]`)
-    .getByRole("button", { name: "Priority: None", exact: true });
+  const priority = issueBlock(page, seed.row.id).getByRole("button", { name: "Priority: None", exact: true });
   const path = `/api/v0/issues/${seed.row.id}`;
   await page.route(`**${path}`, async (route) => {
     if (route.request().method() !== "PATCH") return route.fallback();
@@ -191,7 +189,7 @@ test("C3: create form project and label panels keep the outer modal isolated and
 }, info) => {
   const seed = await controlsProject(api, info);
   const { watch } = await openIssueList(page, seed);
-  const create = page.getByRole("button", { name: "Add work item", exact: true });
+  const create = addIssueButton(page);
   await create.click();
   await expect(modalDialog(page)).toHaveCount(1);
   await transitionsEnded(modalDialog(page));
@@ -213,13 +211,13 @@ test("C3: closing a loading peek returns keyboard focus to its trigger; its late
 }, info) => {
   const seed = await controlsProject(api, info);
   const { watch, queries } = await openIssueList(page, seed);
-  const trigger = page.locator(`[data-issue-id="${seed.row.id}"]`);
-  const peek = page.locator("#full-screen-portal");
+  const trigger = issueRow(page, seed.row.id);
+  const peek = peekView(page);
   await expect(trigger).toBeVisible();
   const lists = queries.length;
   const held = await sentHeld(page, "GET", `/api/v0/issues/${seed.row.id}`, () => trigger.click());
   try {
-    const close = peek.getByRole("button", { name: "Close the peek view", exact: true });
+    const close = closePeekButton(peek);
     await expect(close).toBeVisible();
     await c12Evidence(page, "B06", "loading-peek");
     await close.focus();
@@ -246,10 +244,10 @@ test("C3: peek layout selects its current mode, anchors the list and gives its r
 }, info) => {
   const seed = await controlsProject(api, info);
   const { watch } = await openIssueList(page, seed);
-  const trigger = page.locator(`[data-issue-id="${seed.row.id}"]`);
+  const trigger = issueRow(page, seed.row.id);
   const originalTrigger = await trigger.elementHandle();
   await trigger.click();
-  const peek = page.locator("#full-screen-portal");
+  const peek = peekView(page);
   const mode = peek.getByRole("button", { name: "Toggle peek view layout", exact: true });
   await expect(mode).toBeVisible();
   await mode.focus();
@@ -274,7 +272,7 @@ test("C3: peek layout selects its current mode, anchors the list and gives its r
     false,
     "B06"
   );
-  const close = peek.getByRole("button", { name: "Close the peek view", exact: true });
+  const close = closePeekButton(peek);
   await close.focus();
   await page.keyboard.press("Enter");
   await expect(mode).toHaveCount(0);
@@ -293,7 +291,7 @@ test("C3: settings selects and API-token calendar preserve keyboard focus, place
     status: 200,
   });
   const { watch } = await openIssueList(page, seed);
-  await expect(page.locator(`[data-issue-id="${seed.row.id}"]`)).toBeVisible();
+  await expect(issueRow(page, seed.row.id)).toBeVisible();
   await page.goto(`/${seed.slug}/settings/projects/${seed.project.id}/automations`);
   const months = page.getByRole("button", { name: "3 months", exact: true });
   await months.focus();

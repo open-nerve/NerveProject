@@ -3,6 +3,8 @@ import { createProject, createWorkspace, readProjectPreferences, slugFor } from 
 import { createdFor, expectIssueCreated, expectIssuePage, madeBy } from "../../fixtures/assert/issue";
 import { newAccount } from "../../fixtures/auth";
 import { createIssue, issueCreated, listIssues, updateIssue } from "../../fixtures/issues";
+import { issueTitle } from "../../fixtures/locators/issue-detail";
+import { listGroup } from "../../fixtures/locators/issue-list";
 import { stateIds } from "../../fixtures/states";
 import { expect, test } from "../../fixtures/test";
 
@@ -10,7 +12,6 @@ import {
   issueListProject,
   saveListPreferences,
   openIssueList,
-  listGroup,
   expectListOrder,
   expectListPageQuiet,
 } from "../../fixtures/issue-list-page";
@@ -86,7 +87,7 @@ test("I7 (page): chosen-state quick add describes refusal before focus, keeps pe
   const todo = listGroup(page, "Todo");
   await expectListOrder(todo, [first.id, last.id]);
   await todo.getByRole("button", { name: "New work item", exact: true }).click();
-  const name = todo.getByRole("textbox", { name: "Work item title" });
+  const name = issueTitle(todo);
   await expect(name).toBeFocused();
   const focuses = await recordFocuses(page);
   await name.fill("   ");

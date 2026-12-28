@@ -7,6 +7,10 @@ import { composingKey, modalDialog, pageBehindHidden } from "../../fixtures/dial
 import { descriptionEditorMounted, openIssueDetail } from "../../fixtures/issue-detail-page";
 import { expectListPageQuiet, issueListProject } from "../../fixtures/issue-list-page";
 import { createIssue, issueArchived, updateIssue } from "../../fixtures/issues";
+import { deleteButton } from "../../fixtures/locators/controls";
+import { editable, editorImages } from "../../fixtures/locators/editor";
+import { descriptionBox, descriptionEditor, issueTitle } from "../../fixtures/locators/issue-detail";
+import { newIssueDialog, titleField } from "../../fixtures/locators/issue-dialog";
 import { answerTo, transitionsEnded } from "../../fixtures/settings-pages";
 import { filePixel, storedFile } from "../../fixtures/storage";
 import { expect, test } from "../../fixtures/test";
@@ -35,8 +39,8 @@ test("C12 (review): keyboard and pointer block actions target their own block, r
   });
   const path = `/api/v0/issues/${issue.id}`;
   const watch = await openIssueDetail(page, seed, issue);
-  const container = page.locator(`[id="editor-container-${issue.id}"]`);
-  const editor = container.locator('[contenteditable="true"]');
+  const container = descriptionBox(page, issue.id);
+  const editor = editable(container);
   const handle = container.getByRole("button", { name: "Block actions", exact: true });
   const menu = page.getByRole("group", { name: "Block actions", exact: true });
   await editor.getByText("Second block", { exact: true }).click();
@@ -45,7 +49,7 @@ test("C12 (review): keyboard and pointer block actions target their own block, r
   await c12Evidence(page, "B14", "review-block-handle-native-tab");
   await page.keyboard.press("Enter");
   await expect(menu).toHaveCount(1);
-  const remove = menu.getByRole("button", { name: "Delete", exact: true });
+  const remove = deleteButton(menu);
   await expect(remove).toBeFocused();
   await composingKey(remove, "Escape");
   await expect(menu).toBeVisible();
@@ -94,7 +98,7 @@ test("C12 (review): keyboard and pointer block actions target their own block, r
     "Second block",
     "Second block",
   ]);
-  await expect(container.locator('[contenteditable="true"]')).toHaveCount(0);
+  await expect(editable(container)).toHaveCount(0);
   await expect(menu).toHaveCount(0);
   await expect(container.getByRole("button", { name: "Block actions", exact: true })).not.toBeVisible();
   await c12Evidence(page, "B14", "review-archived-editor-no-block-action");
@@ -108,7 +112,7 @@ test("C12 (review): editor suggestions keep composition keys and leave another f
   const seed = await issueListProject(api, info);
   const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "Suggestion ownership" });
   const watch = await openIssueDetail(page, seed, issue);
-  const editor = page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`);
+  const editor = descriptionEditor(page, issue.id);
   await editor.fill("/head");
   const slash = page.locator("#slash-command");
   await expect(slash).toBeVisible();
@@ -117,7 +121,7 @@ test("C12 (review): editor suggestions keep composition keys and leave another f
   await expect(slash).toBeVisible();
   await expect(editor).toHaveText("/head");
   await c12Evidence(page, "B14", "review-slash-composition");
-  const title = page.getByRole("textbox", { name: "Work item title", exact: true });
+  const title = issueTitle(page);
   await title.focus();
   await title.press("Enter");
   await expect(editor).toHaveText("/head");
@@ -155,7 +159,7 @@ test("C12 (review): a slash default-background command keeps the next text's col
     description_html: '<p><span data-text-color="gray" data-background-color="peach">Before</span></p>',
   });
   const watch = await openIssueDetail(page, seed, issue);
-  const editor = page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`);
+  const editor = descriptionEditor(page, issue.id);
   await editor.click();
   await page.keyboard.press("ControlOrMeta+End");
   await page.keyboard.insertText(" /Default");
@@ -228,7 +232,7 @@ test("C12 (review): history Markdown copies literal punctuation and nested tasks
   await c12Evidence(page, "B17", "review-markdown-history");
   await page.keyboard.press("Escape");
   await expect(history).toHaveCount(0);
-  const editor = page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`);
+  const editor = descriptionEditor(page, issue.id);
   await editor.click();
   await page.keyboard.press("ControlOrMeta+A");
   // Substitute clipboard data on a synthetic paste event; the mounted parser and save path stay real.
@@ -279,15 +283,15 @@ test("C12 (review): creation keeps its drag-disabled editor isolated from the mo
     description_html: "<p>Background stays unchanged</p>",
   });
   const watch = await openIssueDetail(page, seed, issue);
-  const background = page.locator(`[id="editor-container-${issue.id}"]`);
-  await expect(background.locator('[contenteditable="true"]')).toBeVisible();
+  const background = descriptionBox(page, issue.id);
+  await expect(editable(background)).toBeVisible();
   await page.getByRole("button", { name: "Copy link", exact: true }).focus();
   await page.keyboard.press("c");
-  const outer = page.getByRole("dialog", { name: "Create new work item", exact: true });
-  const editor = outer.locator('[contenteditable="true"]');
+  const outer = newIssueDialog(page);
+  const editor = editable(outer);
   await expect(editor).toBeVisible();
   await editor.fill("Modal block");
-  expect(await page.locator('[contenteditable="true"]').count()).toBeGreaterThanOrEqual(2);
+  expect(await editable(page).count()).toBeGreaterThanOrEqual(2);
   // The actual creation host does not enable dragDrop. It must not borrow the detail's handle or menu.
   await expect(outer.locator(".editor-drag-handle")).toHaveCount(0);
   expect(await background.evaluate((element) => !!element.closest('[inert], [aria-hidden="true"]'))).toBe(true);
@@ -299,7 +303,7 @@ test("C12 (review): creation keeps its drag-disabled editor isolated from the mo
   await expect(page.getByRole("group", { name: "Block actions", exact: true })).toHaveCount(0);
   await c12Evidence(page, "B14", "review-two-editors-creation-isolation");
   // ProseMirror owns Escape in its contenteditable; the outer form's field supplies the dismissal gesture.
-  await outer.getByRole("textbox", { name: "Title", exact: true }).focus();
+  await titleField(outer).focus();
   await page.keyboard.press("Escape");
   const confirmation = page.getByRole("dialog", { name: "Save this draft?", exact: true });
   await expect(confirmation.getByRole("heading", { name: "Save this draft?", exact: true })).toBeVisible();
@@ -323,7 +327,7 @@ test("C12 (review): the icon of a callout between two blocks is chosen in its pa
       '<p>Before</p><div data-block-type="callout-component" data-logo-in-use="emoji" data-emoji-unicode="128161"><p>Tip</p></div><p>After</p>',
   });
   const watch = await openIssueDetail(page, seed, issue);
-  const editor = page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`);
+  const editor = descriptionEditor(page, issue.id);
   // The panel marks the blocks around the callout as it opens. ProseMirror took the marks for changes of the text and
   // drew the callout again, which closed the panel.
   await editor.getByRole("button", { name: "Callout icon", exact: true }).click();
@@ -359,9 +363,7 @@ test("C12 (review): code copy is reachable by native Tab with a named tooltip an
     });
     return copied;
   });
-  const copy = page
-    .locator(`[id="editor-container-${issue.id}"]`)
-    .getByRole("button", { name: "Copy code", exact: true });
+  const copy = descriptionBox(page, issue.id).getByRole("button", { name: "Copy code", exact: true });
   await page.mouse.move(0, 0);
   await tabBackTo(page, copy, browserName);
   const tooltip = page.getByRole("tooltip", { name: "Copy code", exact: true });
@@ -371,7 +373,7 @@ test("C12 (review): code copy is reachable by native Tab with a named tooltip an
   await c12Evidence(page, "B14", "review-code-copy-keyboard-tooltip");
   await page.keyboard.press("Enter");
   await expect.poll(() => calls.jsonValue()).toEqual(["const answer = 42;"]);
-  await expect(page.locator(`[id="editor-container-${issue.id}"] code`)).toHaveText("const answer = 42;");
+  await expect(descriptionBox(page, issue.id).locator("code")).toHaveText("const answer = 42;");
   await expectListPageQuiet(page, watch);
 });
 
@@ -386,7 +388,7 @@ test("C12 (review): named bubble formatting preserves text color while clearing 
     description_html: "<p>Selected words</p>",
   });
   const watch = await openIssueDetail(page, seed, issue);
-  const editor = page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`);
+  const editor = descriptionEditor(page, issue.id);
   await editor.click();
   await page.keyboard.press("ControlOrMeta+A");
   const bold = page.locator(".tippy-box").getByRole("button", { name: "Bold", exact: true });
@@ -463,7 +465,7 @@ test("C12 (review): comments out of sight can be searched and linked to, and are
   const picture = `<p>picture</p><image-component src="${image.id}" ${size}></image-component><p>below</p>`;
   expect((await commentUpdated(api, token, pictured, picture)).status).toBe(200);
   const watch = await openIssueDetail(page, seed, issue);
-  const frame = (id: string) => page.locator(`[id="editor-container-${id}"]`);
+  const frame = (id: string) => descriptionBox(page, id);
   const editor = (id: string) => frame(id).getByRole("textbox");
   // The picture has its place, and nothing is said of it.
   await expect(frame(pictured)).toHaveText("picturebelow");
@@ -512,7 +514,7 @@ test("C12 (review): comments out of sight can be searched and linked to, and are
     // eslint-disable-next-line no-await-in-loop -- as above
     await expect(editor(id)).toBeVisible();
   }
-  await expect(frame(pictured).locator("img.image-component")).toHaveJSProperty("complete", true);
+  await expect(editorImages(frame(pictured))).toHaveJSProperty("complete", true);
   await transitionsEnded(page.locator("body"));
   const drawn = await heights.evaluate((seen) => Object.values(seen).map((each) => Array.from(each)));
   expect(

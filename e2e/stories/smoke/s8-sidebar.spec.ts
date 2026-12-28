@@ -4,6 +4,7 @@ import { createProject, createWorkspace, slugFor } from "../../fixtures/api";
 import { emailFor } from "../../fixtures/auth";
 import { expectArrival } from "../../fixtures/auth-pages";
 import { expectQuietConsole, watchPage } from "../../fixtures/browser";
+import { mainSidebar } from "../../fixtures/locators/workspace-menu";
 import { chooseByKeyboard } from "../../fixtures/menus";
 import { registerOnboarded } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
@@ -44,7 +45,7 @@ test("S8 (page): the sidebar holds no control while it is collapsed, its toggle 
   const page = await signedInPage(tokens);
   const watch = await watchPage(page);
   await page.goto(`/${slug}/projects`);
-  const sidebar = page.getByRole("complementary", { name: "Main sidebar" });
+  const sidebar = mainSidebar(page);
   // whether the sidebar's Project navigation button is inert: neither the keyboard nor assistive technology reaches it
   // (Playwright's roles do not leave inert elements out)
   const navigation = page.getByRole("button", { name: "Project navigation" });

@@ -21,6 +21,9 @@ import {
   saveListPreferences,
 } from "../../fixtures/issue-list-page";
 import { createIssue, issueArchived, issueRead, updateIssue } from "../../fixtures/issues";
+import { issueTitle } from "../../fixtures/locators/issue-detail";
+import { newIssueDialog, titleField } from "../../fixtures/locators/issue-dialog";
+import { addIssueButton, issueBlock, issueRow } from "../../fixtures/locators/issue-list";
 import { selectCommand } from "../../fixtures/power-k";
 import { dragOnto } from "../../fixtures/project-pages";
 import { answerTo, moveWithinApp, registerOnboarded, sentHeld } from "../../fixtures/settings-pages";
@@ -64,7 +67,7 @@ for (const sign of [1, -1]) {
     });
     const { watch } = await openIssueList(page, seed);
     const column = page.locator(`[id^="${done}__"]`);
-    const card = (id: string) => page.locator(`[id^="issue_${id}_"]`);
+    const card = (id: string) => issueBlock(page, id);
     await expectListOrder(column, [left.id, right.id]);
     const held = await sentHeld(page, "PATCH", `/api/v0/issues/${moving.id}`, () =>
       dragOnto(page, card(moving.id), card(moving.id), card(right.id), { x: 100, y: 4 })
@@ -97,7 +100,7 @@ for (const layout of ["list", "kanban"] as const) {
     });
     const { watch } = await openIssueList(page, seed);
     const fold = page.getByRole("button", { name: "Todo", exact: true });
-    const card = page.locator(`[id^="issue_${issue.id}_"]`);
+    const card = issueBlock(page, issue.id);
     await expect(card).toBeVisible();
     await keyboardFocus(page, fold, browserName);
     await c12Evidence(page, layout === "list" ? "B01" : "B02", `review-${layout}-fold-focus`);
@@ -111,8 +114,8 @@ for (const layout of ["list", "kanban"] as const) {
     await keyboardFocus(page, create, browserName);
     await c12Evidence(page, layout === "list" ? "B01" : "B02", `review-${layout}-create-focus`);
     await page.keyboard.press("Enter");
-    const form = page.getByRole("dialog", { name: "Create new work item", exact: true });
-    await expect(form.getByRole("textbox", { name: "Title", exact: true })).toBeVisible();
+    const form = newIssueDialog(page);
+    await expect(titleField(form)).toBeVisible();
     await expect(form.getByRole("button", { name: "State: Todo", exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(form).toHaveCount(0);
@@ -143,7 +146,7 @@ test("C12 (review): changing the first weekday retains a navigated week outside 
   const { watch, queries } = await openIssueList(page, seed);
   await expect.poll(() => queries.at(-1)?.get("target_date")).toBe("2026-12-27..2027-01-02");
   await page.getByRole("button", { name: "Next period", exact: true }).click();
-  await expect(page.locator(`[data-issue-id="${january.id}"]`)).toBeVisible();
+  await expect(issueRow(page, january.id)).toBeVisible();
   await expect.poll(() => queries.at(-1)?.get("target_date")).toBe("2027-01-03..2027-01-09");
   await page.keyboard.press("ControlOrMeta+k");
   await selectCommand(page, /^Change first day of week/);
@@ -154,7 +157,7 @@ test("C12 (review): changing the first weekday retains a navigated week outside 
   expect(queries.at(-1)?.get("target_date")).toBe("2027-01-03..2027-01-09");
   expect((await held.release()).status()).toBe(200);
   await expect.poll(() => queries.at(-1)?.get("target_date")).toBe("2027-01-04..2027-01-10");
-  await expect(page.locator(`[data-issue-id="${january.id}"]`)).toBeVisible();
+  await expect(issueRow(page, january.id)).toBeVisible();
   await c12Evidence(page, "B03", "review-weekday-change-january");
   await expectListPageQuiet(page, watch);
 });
@@ -204,9 +207,9 @@ test("C12 (review): a guest clears personal empty-result filters but cannot crea
   expect(
     (await answerTo(page, "PATCH", `/api/v0/me/projects/${seed.project.id}/preferences`, () => clear.click())).status()
   ).toBe(200);
-  await expect(page.locator(`[id^="issue_${own.id}_"]`)).toBeVisible();
+  await expect(issueBlock(page, own.id)).toBeVisible();
   await expect(page.getByRole("button", { name: /^Create work item:/ })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Add work item", exact: true })).toHaveCount(0);
+  await expect(addIssueButton(page)).toHaveCount(0);
   expect((await readProjectPreferences(api, guest.token, seed.project.id)).filters).toEqual({});
   await c12Evidence(page, "B02", "review-guest-swimlane-read-only");
   await expectListPageQuiet(page, watch);
@@ -221,13 +224,13 @@ test("C12 (review): a hot ID entry waits for its new read and a retired entry ca
   const { watch } = await openIssueList(page, seed);
   const idPath = `${seed.path}/${issue.id}`;
   const numberPath = `/${seed.slug}/browse/WEB-${issue.sequence_id}`;
-  const title = page.getByRole("textbox", { name: "Work item title", exact: true });
+  const title = issueTitle(page);
   await moveWithinApp(page, idPath, title);
   await expectArrival(page, numberPath);
   await expect(title).toHaveValue(issue.name);
-  await moveWithinApp(page, seed.path, page.locator(`[data-issue-id="${issue.id}"]`));
+  await moveWithinApp(page, seed.path, issueRow(page, issue.id));
   // while the read of the work item is held, its page shows neither the list left nor the work item
-  const listed = page.locator(`[data-issue-id="${issue.id}"]`);
+  const listed = issueRow(page, issue.id);
   const toIdPath = () => moveWithinApp(page, idPath, () => expect(listed).toHaveCount(0));
   const fresh = await sentHeld(page, "GET", `/api/v0/issues/${issue.id}`, toIdPath);
   await c12Evidence(page, "B10", "review-hot-id-read-pending");
@@ -276,7 +279,7 @@ test("C12 (review): a cold sibling menu stays open while the siblings are read a
   await target.click();
   const siblingPage = await opened;
   await expectArrival(siblingPage, `/${seed.slug}/browse/WEB-${sibling.sequence_id}`);
-  await expect(siblingPage.getByRole("textbox", { name: "Work item title", exact: true })).toHaveValue(sibling.name);
+  await expect(issueTitle(siblingPage)).toHaveValue(sibling.name);
   await siblingPage.close();
   expect(await issueRead(api, seed.member.token, child.id)).toMatchObject({ issue: { parent_id: parent.id } });
   await expectListPageQuiet(page, watch);

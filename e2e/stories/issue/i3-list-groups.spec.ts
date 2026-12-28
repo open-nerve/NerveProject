@@ -11,6 +11,7 @@ import {
 import { byId, expectGroupPage, expectIssuePage } from "../../fixtures/assert/issue";
 import { bearer, newAccount } from "../../fixtures/auth";
 import { createIssue, issuesListed, listIssues, updateIssue, type IssueQuery } from "../../fixtures/issues";
+import { groupHeaders, listGroup } from "../../fixtures/locators/issue-list";
 import { stateIds } from "../../fixtures/states";
 import { expect, test } from "../../fixtures/test";
 
@@ -18,7 +19,6 @@ import {
   issueListProject,
   saveListPreferences,
   openIssueList,
-  listGroup,
   expectListOrder,
   scrollToLastListRow,
   expectListPageQuiet,
@@ -251,7 +251,7 @@ test("I3 (page): real state continuation, saved A intersection C and label-prior
     todo,
     rows.slice(0, 50).map((row) => row.id)
   );
-  await expect(todo.locator('[class~="group/list-header"]')).toHaveText("Todo52");
+  await expect(groupHeaders(todo)).toHaveText("Todo52");
   const labelsButton = todo
     .getByRole("button", { name: "Labels: Both 01", exact: true })
     .filter({ hasText: "Label A" });
@@ -292,7 +292,7 @@ test("I3 (page): real state continuation, saved A intersection C and label-prior
     cGroup,
     rows.map((row) => row.id)
   );
-  await expect(cGroup.locator('[class~="group/list-header"]')).toHaveText("Label C51");
+  await expect(groupHeaders(cGroup)).toHaveText("Label C51");
   const cQuery = queries.find((query) => query.get("group_key") === c.id && query.has("cursor"));
   expect(cQuery && Object.fromEntries(cQuery)).toMatchObject({
     label_id: a.id,

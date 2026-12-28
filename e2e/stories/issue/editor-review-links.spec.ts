@@ -2,6 +2,7 @@ import { c12Evidence } from "../../fixtures/c12-evidence";
 import { openIssueDetail } from "../../fixtures/issue-detail-page";
 import { expectListPageQuiet, issueListProject } from "../../fixtures/issue-list-page";
 import { createIssue } from "../../fixtures/issues";
+import { descriptionEditor } from "../../fixtures/locators/issue-detail";
 import { answerTo } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 
@@ -16,7 +17,7 @@ test("C12 (review): named alignment and link controls preserve selection, keyboa
     description_html: "<p>Link words</p>",
   });
   const watch = await openIssueDetail(page, seed, issue);
-  const editor = page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`);
+  const editor = descriptionEditor(page, issue.id);
   const path = `/api/v0/issues/${issue.id}`;
   await editor.click();
   await page.keyboard.press("ControlOrMeta+A");
@@ -63,7 +64,7 @@ test("C12 (review): actual plain-text paste still converts bare URLs and emoji s
   const seed = await issueListProject(api, info);
   const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "Paste additions" });
   const watch = await openIssueDetail(page, seed, issue);
-  const editor = page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`);
+  const editor = descriptionEditor(page, issue.id);
   await editor.click();
   expect(
     (

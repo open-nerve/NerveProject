@@ -6,6 +6,8 @@ import { dayFromToday, recordApi } from "../../fixtures/cycle-pages";
 import { modalDialog } from "../../fixtures/dialogs";
 import { displayPanel } from "../../fixtures/issue-filters-page";
 import { expectListPageQuiet } from "../../fixtures/issue-list-page";
+import { cancelButton } from "../../fixtures/locators/controls";
+import { displayButton, groupByToggle } from "../../fixtures/locators/list-controls";
 import { modulePath, turnModules } from "../../fixtures/module-pages";
 import { createModule } from "../../fixtures/modules";
 import {
@@ -36,7 +38,7 @@ import { expect, test } from "../../fixtures/test";
  */
 async function groupings(page: Page): Promise<Locator> {
   const panel = await displayPanel(page);
-  const groupBy = panel.getByRole("button", { name: "Group by", exact: true });
+  const groupBy = groupByToggle(panel);
   if ((await groupBy.getAttribute("aria-expanded")) !== "true") await groupBy.click();
   return groupBy.locator("../..").locator("button[aria-pressed]");
 }
@@ -120,7 +122,7 @@ test("G19 (page): Sprint's page opened wide and narrowed to 390 px gives its row
   await page.setViewportSize({ width: 390, height: 844 });
   const layout = page.getByRole("button", { name: "Layout", exact: true });
   await expect(layout).toBeVisible();
-  await expect(page.getByRole("button", { name: "Display", exact: true })).toBeVisible();
+  await expect(displayButton(page)).toBeVisible();
 
   // Board picked: one change, of Sprint's own preferences, none of Web's.
   await layout.click();
@@ -191,7 +193,7 @@ test("G19 (page): Alpha's empty page's Add existing work item opens its dialog w
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await expect(dialog.getByRole("button", { name: "Remove Draft", exact: true })).toBeVisible();
-  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await cancelButton(dialog).click();
   await expect(dialog).toHaveCount(0);
   await expectListPageQuiet(page, watch);
 });

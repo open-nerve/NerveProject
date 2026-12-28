@@ -5,6 +5,7 @@ import type { Api } from "../fixtures/api";
 import { expectOutlinesWhole } from "../fixtures/browser";
 import { cyclePath, cycleSection, cyclesPath, dayFromToday, sectionToggle, tabKey } from "../fixtures/cycle-pages";
 import { addCondition, displayPanel } from "../fixtures/issue-filters-page";
+import { groupByToggle, removeFilterButtons } from "../fixtures/locators/list-controls";
 import { modulePath, modulesPath, moduleRow, turnModules } from "../fixtures/module-pages";
 import { createModule, createModuleLink } from "../fixtures/modules";
 import { cycleListWorld, openListPage, shownItems } from "../fixtures/planning-list-pages";
@@ -92,13 +93,13 @@ async function workItemControls(page: Page, key: string, item: string, filter: s
     key,
     chip.getByRole("button", { name: filter, exact: true }),
     chip.getByRole("button", { name: value, exact: true }),
-    chip.getByRole("button", { name: "Remove filter", exact: true })
+    removeFilterButtons(chip)
   );
-  await chip.getByRole("button", { name: "Remove filter", exact: true }).click();
+  await removeFilterButtons(chip).click();
   await expect(chip).toHaveCount(0);
 
   // The display's grouping by group, within its panel.
-  const groupBy = (await displayPanel(page)).getByRole("button", { name: "Group by", exact: true });
+  const groupBy = groupByToggle(await displayPanel(page));
   if ((await groupBy.getAttribute("aria-expanded")) !== "true") await groupBy.click();
   await expectOutlinesWhole(page, key, groupBy.locator("../..").getByRole("button", { name: group, exact: true }));
   await page.keyboard.press("Escape");

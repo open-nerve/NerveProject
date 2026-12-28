@@ -37,15 +37,17 @@ import {
   tourTaken,
   visitOf,
 } from "../../fixtures/home-pages";
+import { noteFocus } from "../../fixtures/intake-create";
 import { expectLanded, NARROW, tabTo } from "../../fixtures/intake-focus";
 import { createIssue } from "../../fixtures/issues";
+import { retryButton } from "../../fixtures/locators/controls";
 import { chooseByKeyboard } from "../../fixtures/menus";
 import { layoutButton, modulesPath, moduleRow } from "../../fixtures/module-pages";
 import { recordVisit } from "../../fixtures/recent-visits";
 import { answerTo, holdAnswer, moveWithinApp, sentHeld } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 import { pageMain, viewsPath } from "../../fixtures/view-pages";
-import { noteFocus, readsSettled, workspaceViewsPath } from "../../fixtures/workspace-view-pages";
+import { readsSettled, workspaceViewsPath } from "../../fixtures/workspace-view-pages";
 import { switchWorkspace } from "../../fixtures/workspace-pages";
 
 // H20's page version for the favorites and the home (M7 design 2, H20; M7/P7 spec 2.3, 2.5, 2.9, R6, R9, R13; re-98
@@ -373,7 +375,7 @@ test("H20 (page): bob's home by the keyboard and as read aloud: Recents titled b
   await expectLanded(recentsFilter(page, "Projects"));
   await noteFocus(page, testInfo, "the filter's Projects chosen by the keyboard");
   await expect(recents(page).getByRole("alert")).toHaveText("Recents could not be loaded");
-  const retry = recents(page).getByRole("button", { name: "Retry", exact: true });
+  const retry = retryButton(recents(page));
   await tabTo(page, key, retry, 2);
   expect((await answerTo(page, "GET", recentsPath(slug), () => page.keyboard.press("Enter"))).status()).toBe(200);
   await expect.poll(() => recentLinks(page)).toEqual([webLink]);

@@ -18,6 +18,7 @@ import { sidebarDetail } from "../../fixtures/cycle-progress-pages";
 import type { Database } from "../../fixtures/db";
 import { closedByEscape, closedWithin, modalDialog, shownWithin } from "../../fixtures/dialogs";
 import { createIssue } from "../../fixtures/issues";
+import { titleField } from "../../fixtures/locators/issue-dialog";
 import {
   layoutButton,
   listedOn,
@@ -43,7 +44,7 @@ async function newModuleDialog(page: Page, name: string) {
   await page.getByRole("button", { name: "Add Module", exact: true }).click();
   const dialog = modalDialog(page);
   await expect(dialog).toHaveAccessibleName("Create Module");
-  await dialog.getByRole("textbox", { name: "Title", exact: true }).fill(name);
+  await titleField(dialog).fill(name);
   return dialog;
 }
 
@@ -86,7 +87,7 @@ test("G19 (page): mem's new module Held is made by nerve while its answer waits,
 
     // nia's own new module dialog: mem's answer arrives, and leaves it open with what she typed, says nothing, and
     // moves nowhere.
-    const name = (await newModuleDialog(page, "Nia's own")).getByRole("textbox", { name: "Title", exact: true });
+    const name = titleField(await newModuleDialog(page, "Nia's own"));
     expect((await held.release()).status()).toBe(201);
     released = true;
     expect(await shownWithin(toast(page, "Module created successfully."))).toBe(false);

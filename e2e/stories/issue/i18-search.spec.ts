@@ -19,6 +19,9 @@ import { expectIssueList } from "../../fixtures/assert/issue";
 import { newAccount, accountId, emailFor } from "../../fixtures/auth";
 import { issueListProject, expectListPageQuiet, openIssueList } from "../../fixtures/issue-list-page";
 import { openIssueDetail } from "../../fixtures/issue-detail-page";
+import { retryButton } from "../../fixtures/locators/controls";
+import { issueTitle } from "../../fixtures/locators/issue-detail";
+import { addIssueButton, issueRow } from "../../fixtures/locators/issue-list";
 import { openCommands } from "../../fixtures/power-k";
 import { deferred } from "../../fixtures/deferred";
 import { modalDialog } from "../../fixtures/dialogs";
@@ -312,11 +315,7 @@ test("I18 (page): search errors offer GET retry and a delayed previous query can
   await expect(alert).toContainText("Something went wrong on the server. Please try again.");
   await c12Evidence(page, "B19", "search-get-refusal");
   await expect(page.getByRole("option", { name: /^No results found/ })).toHaveCount(0);
-  expect(
-    (
-      await answerTo(page, "GET", path, () => alert.getByRole("button", { name: "Retry", exact: true }).click())
-    ).status()
-  ).toBe(200);
+  expect((await answerTo(page, "GET", path, () => retryButton(alert).click())).status()).toBe(200);
   const firstResult = page.locator(`[role="option"][data-value="issue-${first.id}"]`);
   await expect(firstResult).toBeVisible();
   const release = await holdAnswer(page, "GET", path);
@@ -402,15 +401,11 @@ test("I18 (page): Back and reopening the same query retire the previous project 
   try {
     await updateIssue(api, seed.member.token, old.id, { name: "Removed title" });
     const current = await createIssue(api, seed.member.token, seed.project.id, { name: "Current needle" });
-    await moveWithinApp(
-      page,
-      `/${seed.slug}/projects/${beta.id}/issues`,
-      page.locator(`[data-issue-id="${betaIssue.id}"]`)
-    );
+    await moveWithinApp(page, `/${seed.slug}/projects/${beta.id}/issues`, issueRow(page, betaIssue.id));
     await expect(page.getByRole("combobox")).toHaveCount(0);
     await page.goBack();
     await expectArrival(page, `/${seed.slug}/browse/WEB-${old.sequence_id}`);
-    await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toBeVisible();
+    await expect(issueTitle(page)).toBeVisible();
     await openCommands(page);
     await page.getByRole("combobox").fill("needle");
     const result = page.locator(`[role="option"][data-value="issue-${current.id}"]`);
@@ -531,7 +526,7 @@ test("I18 (page): top navigation owns native search, IME and late answers across
   await input.press("Enter");
   await expectArrival(page, `/${seed.slug}/browse/${seed.project.identifier}-${issue.sequence_id}`);
   await expect(input).toHaveValue("");
-  await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toHaveValue(issue.name);
+  await expect(issueTitle(page)).toHaveValue(issue.name);
   const path = `/api/v0/workspaces/${seed.slug}/issue-search`;
   const received = deferred<void>();
   const release = await holdAnswer(page, "GET", path, 1, () => received.resolve());
@@ -541,15 +536,11 @@ test("I18 (page): top navigation owns native search, IME and late answers across
     await received.promise;
     await updateIssue(api, seed.member.token, old.id, { name: "Retired" });
     const fresh = await createIssue(api, seed.member.token, seed.project.id, { name: "Late fresh" });
-    await moveWithinApp(
-      page,
-      `/${seed.slug}/projects/${other.id}/issues`,
-      page.getByRole("button", { name: "Add work item", exact: true })
-    );
+    await moveWithinApp(page, `/${seed.slug}/projects/${other.id}/issues`, addIssueButton(page));
     await expect(input).toHaveValue("");
     await expect(page.locator("[cmdk-list]")).toHaveCount(0);
     await page.goBack();
-    await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toHaveValue(issue.name);
+    await expect(issueTitle(page)).toHaveValue(issue.name);
     await input.fill("Late");
     await expect(results).toHaveCount(1);
     await expect(results).toHaveAttribute("data-value", `issue-${fresh.id}`);

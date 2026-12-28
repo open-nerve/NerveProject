@@ -29,6 +29,10 @@ import {
   subIssuesAdded,
   updateIssue,
 } from "../../fixtures/issues";
+import { saveButton } from "../../fixtures/locators/controls";
+import { issueTitle } from "../../fixtures/locators/issue-detail";
+import { dialogDescription, newIssueDialog, titleField } from "../../fixtures/locators/issue-dialog";
+import { issueRow } from "../../fixtures/locators/issue-list";
 import { stateIds } from "../../fixtures/states";
 import { expect, test } from "../../fixtures/test";
 import {
@@ -79,9 +83,9 @@ for (const layout of ["list", "spreadsheet"] as const) {
         await page.keyboard.press("Enter");
       }
       await expectArrival(page, address);
-      await expect(page.getByRole("textbox", { name: "Work item title", exact: true })).toHaveValue(parent.name);
-      await expect(page.locator(`[data-issue-id="${first.id}"]`)).toContainText(first.name);
-      await expect(page.locator(`[data-issue-id="${second.id}"]`)).toContainText(second.name);
+      await expect(issueTitle(page)).toHaveValue(parent.name);
+      await expect(issueRow(page, first.id)).toContainText(first.name);
+      await expect(issueRow(page, second.id)).toContainText(second.name);
       await expect(page.getByRole("dialog")).toHaveCount(0);
       await page.goBack();
       await expectArrival(page, seed.path);
@@ -135,13 +139,13 @@ test("I8 (page): native searches add two existing children and create one; progr
       .toEqual([first, done].toSorted(byId).map(({ id }) => ({ id })));
     await expect(existing).toHaveCount(1);
     await c12Evidence(page, "B12", "sub-items-add-pending");
-    await expect(page.locator(`[data-issue-id="${first.id}"]`)).toHaveCount(0);
+    await expect(issueRow(page, first.id)).toHaveCount(0);
   } finally {
     expect((await held.release()).status()).toBe(200);
   }
   await expect(existing).toHaveCount(0);
-  await expect(page.locator(`[data-issue-id="${first.id}"]`)).toBeVisible();
-  await expect(page.locator(`[data-issue-id="${done.id}"]`)).toBeVisible();
+  await expect(issueRow(page, first.id)).toBeVisible();
+  await expect(issueRow(page, done.id)).toBeVisible();
   await expect(page.getByText("1/2 Done", { exact: true })).toBeVisible();
   const topRef = itemRef("WEB", top);
   await expectIssueUpdated(db, first.id, {
@@ -154,14 +158,12 @@ test("I8 (page): native searches add two existing children and create one; progr
 
   await add.click();
   await page.getByRole("menuitem", { name: "Create new", exact: true }).click();
-  const form = page.getByRole("dialog", { name: "Create new work item", exact: true });
-  await form.getByRole("textbox", { name: "Title", exact: true }).fill("Draft notice");
+  const form = newIssueDialog(page);
+  await titleField(form).fill("Draft notice");
   // The description's editor mounts late and moves Save down, and a save before it is refused: wait (M8 P4 spec 2.10).
-  await expect(
-    form.locator('[id="editor-container-issue-modal-editor"] .tiptap[contenteditable="true"]')
-  ).toBeVisible();
+  await expect(dialogDescription(form)).toBeVisible();
   const created = await answerTo(page, "POST", `/api/v0/projects/${seed.project.id}/issues`, () =>
-    form.getByRole("button", { name: "Save", exact: true }).click()
+    saveButton(form).click()
   );
   expect(created.status()).toBe(201);
   const createdRow = (
@@ -171,7 +173,7 @@ test("I8 (page): native searches add two existing children and create one; progr
     )
   )[0]!;
   await expect(form).toHaveCount(0);
-  await expect(page.locator(`[data-issue-id="${createdRow.id}"]`)).toBeVisible();
+  await expect(issueRow(page, createdRow.id)).toBeVisible();
   await expect(page.getByText("1/3 Done", { exact: true })).toBeVisible();
   await c12Evidence(page, "B12", "three-confirmed-sub-items");
   await expectIssueCreated(db, createdRow.id, {
@@ -184,7 +186,7 @@ test("I8 (page): native searches add two existing children and create one; progr
   });
 
   // Follow the child's own native address; the picker must exclude it and every level below it.
-  const childHref = await page.locator(`[data-issue-id="${first.id}"]`).getAttribute("href");
+  const childHref = await issueRow(page, first.id).getAttribute("href");
   expect(childHref).toBe(`/${seed.slug}/browse/WEB-${first.sequence_id}`);
   await page.goto(childHref!);
   const changeParent = page.getByRole("button", { name: "Add parent work item", exact: true });

@@ -13,6 +13,8 @@ import { expandBelowDescription, openIssueDetail } from "../../fixtures/issue-de
 import { expectListPageQuiet, openIssueList } from "../../fixtures/issue-list-page";
 import { createIssue, issueDeleted, type Issue } from "../../fixtures/issues";
 import { startLinkPage } from "../../fixtures/link-page";
+import { commentOf, descriptionOf, newCommentEditor } from "../../fixtures/locators/issue-detail";
+import { issueRow } from "../../fixtures/locators/issue-list";
 import {
   atRest,
   follow,
@@ -44,10 +46,10 @@ async function longWorkItem(api: Api, { owner, project }: MemberProject): Promis
 async function openOn(page: Page, seed: MemberProject, issue: Issue, host: Host) {
   const recorded = recordApi(page);
   const watch = host === "detail" ? await openIssueDetail(page, seed, issue) : (await openIssueList(page, seed)).watch;
-  if (host === "peek") await page.locator(`[data-issue-id="${issue.id}"]`).click();
+  if (host === "peek") await issueRow(page, issue.id).click();
   /** What the page shows of it, dialogs and toasts aside. */
   const region = page.locator(host === "detail" ? "main main" : "#full-screen-portal");
-  const description = region.locator(`[id="editor-container-${issue.id}"] .ProseMirror`);
+  const description = descriptionOf(region, issue.id);
   await expect(description).toBeVisible();
   await expect(region.getByText("Remark 8", { exact: true })).toBeVisible();
   await readsSettled(recorded);
@@ -128,7 +130,7 @@ for (const host of ["detail", "peek"] as const)
 
       // A comment, from the body's end. It comes in above the composer, which goes down by its height at most, and in
       // which the user can go on.
-      const composer = region.locator(`[id^="editor-container-add_comment_${issue.id}_"] [contenteditable="true"]`);
+      const composer = newCommentEditor(region, issue.id);
       await dismissToasts(page);
       await composer.click();
       await page.keyboard.insertText("Read to its end");
@@ -139,7 +141,7 @@ for (const host of ["detail", "peek"] as const)
           button("Comment").click()
         );
         const { id } = await sent.json();
-        await expect(region.locator(`[id="comment-${id}"]`)).toContainText("Read to its end");
+        await expect(commentOf(region, id)).toContainText("Read to its end");
       });
       const after = await atRest(body);
       expect(after.top, "how far the body is scrolled down").toBeGreaterThanOrEqual(before.top);
@@ -189,7 +191,7 @@ for (const [cause, host] of [
         host === "detail" ? "Work item does not exist" : "The work item does not exist, or you cannot see it."
       )
     ).toBeVisible();
-    if (host === "peek") await expect(page.locator(`[data-issue-id="${issue.id}"]`)).toHaveCount(0);
+    if (host === "peek") await expect(issueRow(page, issue.id)).toHaveCount(0);
     const failures = watch.apiFailures;
     expect(new Set(failures)).toEqual(new Set(readsAfter(issue).map((path) => `404 GET ${path}`)));
     const errors = failedLoads(browserName, ...failures.map(() => 404));

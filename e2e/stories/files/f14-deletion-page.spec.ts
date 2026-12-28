@@ -10,6 +10,8 @@ import { expectQuietConsole, requestsElsewhere } from "../../fixtures/browser";
 import { createIssueComment } from "../../fixtures/comments";
 import { contentFilesPage, textFile } from "../../fixtures/content-files-page";
 import { expandBelowDescription } from "../../fixtures/issue-detail-page";
+import { deleteButton, deleteItem } from "../../fixtures/locators/controls";
+import { commentOf, descriptionOf } from "../../fixtures/locators/issue-detail";
 import { test } from "../../fixtures/profile-image-wire";
 import { storedFile } from "../../fixtures/storage";
 import { expect } from "../../fixtures/test";
@@ -40,8 +42,8 @@ test("F14 (page): the owner deletes, on the work item's page, another member's c
   const neighbor = await storedFile(api, owner.token, "ISSUE_ATTACHMENT", onIssue, own.bytes, own.type, own.name);
   const before = await assetRows(db, [neighbor.id]);
   await page.goto(`${baseURL}/${workspace.slug}/browse/FILE-${issue.sequence_id}`);
-  const card = page.locator(`[id="comment-${comment.id}"]`);
-  const description = page.locator(`[id="editor-container-${issue.id}"] .ProseMirror`);
+  const card = commentOf(page, comment.id);
+  const description = descriptionOf(page, issue.id);
   await expandBelowDescription(description, card.getByRole("button", { name: "Attachments", exact: true }));
   await expect(card.getByRole("button", { name: `Download ${carried.name}`, exact: true })).toBeVisible();
   await files.quiet();
@@ -49,7 +51,7 @@ test("F14 (page): the owner deletes, on the work item's page, another member's c
   // Delete, which the project's admin is offered on another's comment too, asks first, and says that the comment's files
   // go with it; the dialog's own Delete sends it.
   await card.getByRole("button", { name: /^Options for .+’s comment$/ }).click();
-  await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
+  await deleteItem(page).click();
   const dialog = page.getByRole("dialog", { name: "Delete comment", exact: true });
   await expect(dialog).toContainText("Its attachments will be deleted with it. This action cannot be undone.");
   const deleted = page.waitForResponse(
@@ -57,7 +59,7 @@ test("F14 (page): the owner deletes, on the work item's page, another member's c
       response.request().method() === "DELETE" &&
       new URL(response.url()).pathname === `/api/v0/issue-comments/${comment.id}`
   );
-  await dialog.getByRole("button", { name: "Delete", exact: true }).click();
+  await deleteButton(dialog).click();
   expect((await deleted).status()).toBe(204);
   await expect(dialog).toHaveCount(0);
   await expect(card).toHaveCount(0);

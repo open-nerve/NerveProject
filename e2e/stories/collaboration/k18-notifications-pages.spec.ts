@@ -25,6 +25,7 @@ import {
 import { submitIntakeIssue } from "../../fixtures/intake";
 import { intakeEntry, intakeWorld } from "../../fixtures/intake-pages";
 import { createIssue } from "../../fixtures/issues";
+import { displayButton } from "../../fixtures/locators/list-controls";
 import { cardSaying, notificationWorld, notificationsPath } from "../../fixtures/notification-pages";
 import {
   allNotificationsMarked,
@@ -75,7 +76,7 @@ const statesHeld = (db: Database, projectId: string) =>
 
 /** Opens the view menu of page's head and toggles its item, then closes it by Escape (H6's). */
 async function toggleView(page: Page, item: "Show archived" | "Show snoozed"): Promise<void> {
-  await page.getByRole("button", { name: "Display", exact: true }).click();
+  await displayButton(page).click();
   await page.getByRole("button", { name: item, exact: true }).click();
   await page.keyboard.press("Escape");
 }

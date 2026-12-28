@@ -13,7 +13,6 @@ import {
   favoritesReads,
   favoritesToggle,
   favoritesWorld,
-  mainSidebar,
   pressedHeld,
   shownFavorites,
   starOf,
@@ -22,6 +21,7 @@ import {
   storedOf,
 } from "../../fixtures/favorite-pages";
 import type { Favorite } from "../../fixtures/favorites";
+import { mainSidebar } from "../../fixtures/locators/workspace-menu";
 import { layoutButton, modulePath, moduleRow, openModulesList } from "../../fixtures/module-pages";
 import { openCommands, selectCommand } from "../../fixtures/power-k";
 import { answerTo } from "../../fixtures/settings-pages";

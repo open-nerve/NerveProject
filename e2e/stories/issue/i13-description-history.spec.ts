@@ -18,6 +18,9 @@ import {
   updateIssue,
   type IssueUpdate,
 } from "../../fixtures/issues";
+import { retryButton } from "../../fixtures/locators/controls";
+import { descriptionEditor } from "../../fixtures/locators/issue-detail";
+import { addIssueButton } from "../../fixtures/locators/issue-list";
 import { stateIds } from "../../fixtures/states";
 import { instantKey } from "../../fixtures/instant";
 import { expect, test } from "../../fixtures/test";
@@ -122,7 +125,7 @@ test("I13 (page): history loads a second page, copies actual Markdown after sett
   const reads = recordApi(page);
   const path = `/api/v0/issues/${issue.id}`;
   const detailPath = `/${seed.slug}/browse/WEB-${issue.sequence_id}`;
-  const editor = page.locator(`[id="editor-container-${issue.id}"] [contenteditable="true"]`);
+  const editor = descriptionEditor(page, issue.id);
   await moveWithinApp(page, detailPath, editor);
   await expect(editor).toHaveText("Revision 2");
   await readsSettled(reads);
@@ -252,7 +255,7 @@ test("I13 (page): archived history keeps list and detail refusal retries separat
   const version = (await descriptionPage(api, seed.member.token, issue.id)).data[0]!;
   const paths = [`/api/v0/issues/${issue.id}/description-versions`, `/api/v0/issue-description-versions/${version.id}`];
   const { watch } = await openIssueList(page, seed);
-  await expect(page.getByRole("button", { name: "Add work item", exact: true })).toBeVisible();
+  await expect(addIssueButton(page)).toBeVisible();
   const refused = new Set<string>();
   await page.route(
     (url) => paths.includes(url.pathname),
@@ -273,7 +276,7 @@ test("I13 (page): archived history keeps list and detail refusal retries separat
     page.getByText(issue.name, { exact: true })
   );
   await expect(page.getByRole("alert")).toBeVisible();
-  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await retryButton(page).click();
   const trigger = page.getByRole("button", { name: /^Last edited by/ });
   await expect(trigger).toBeEnabled();
   await trigger.press("Space");
@@ -282,7 +285,7 @@ test("I13 (page): archived history keeps list and detail refusal retries separat
   await expect(modal.getByRole("alert")).toBeVisible();
   await c12Evidence(page, "B17", "history-request-refusal");
   await expect(modal.getByRole("button", { name: "Copy markdown", exact: true })).toBeDisabled();
-  await modal.getByRole("button", { name: "Retry", exact: true }).click();
+  await retryButton(modal).click();
   await expect(modal.getByText("Archived text", { exact: true })).toBeVisible();
   await expect(modal.getByRole("button", { name: "Restore", exact: true })).toHaveCount(0);
   await c12Evidence(page, "B17", "archived-history-read-only");

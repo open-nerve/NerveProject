@@ -6,6 +6,9 @@ import { expectQuietConsole, watchPage } from "../../fixtures/browser";
 import { createIssueComment } from "../../fixtures/comments";
 import { dismissToasts, failedLoads, tabKey, toast } from "../../fixtures/cycle-pages";
 import { createIssue, updateIssue } from "../../fixtures/issues";
+import { cancelButton } from "../../fixtures/locators/controls";
+import { closePeekButton } from "../../fixtures/locators/issue-peek";
+import { displayButton } from "../../fixtures/locators/list-controls";
 import { chooseByKeyboard } from "../../fixtures/menus";
 import {
   cardSaying,
@@ -47,7 +50,7 @@ function idOf(notes: Notification[], field: string): string {
 
 /** Opens the view menu of page's head and toggles its item, then closes it by Escape. */
 async function toggleView(page: Page, item: "Show archived" | "Show snoozed"): Promise<void> {
-  await page.getByRole("button", { name: "Display", exact: true }).click();
+  await displayButton(page).click();
   await page.getByRole("button", { name: item, exact: true }).click();
   await page.keyboard.press("Escape");
 }
@@ -221,7 +224,7 @@ test("H6 (page): bob reads and unreads, archives and unarchives, snoozes for 3 d
   await expect(time).toBeFocused();
   await expect(dialog).toHaveCount(1);
   await page.clock.setSystemTime(new Date());
-  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await cancelButton(dialog).click();
   await expect(dialog).toHaveCount(0);
   // nerve wrote nothing of it: its row as it was sent
   expect(await states("created")).toEqual([{ read: false, archived: false, snoozed: false, by_receiver: false }]);
@@ -263,7 +266,7 @@ test("H6 (page): bob reads and unreads, archives and unarchives, snoozes for 3 d
   const peekRead = page.waitForResponse((r) => new URL(r.url()).pathname === `/api/v0/issues/${fix.id}`);
   await cardSaying(page, "Alice mentioned you in a comment").getByRole("button").first().click();
   expect((await peekRead).status()).toBe(200);
-  await expect(page.getByRole("button", { name: "Close the peek view", exact: true })).toBeVisible();
+  await expect(closePeekButton(page)).toBeVisible();
   await expect
     .poll(() => states("mention"))
     .toEqual([{ read: true, archived: false, snoozed: false, by_receiver: true }]);

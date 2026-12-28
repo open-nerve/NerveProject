@@ -22,14 +22,9 @@ import {
   shownWithin,
 } from "../../fixtures/dialogs";
 import { jobsAtRest } from "../../fixtures/jobs";
-import {
-  answerTo,
-  holdAnswer,
-  moveToWorkspace,
-  moveWithinApp,
-  registerOnboarded,
-  workspaceMenuOf,
-} from "../../fixtures/settings-pages";
+import { cancelButton } from "../../fixtures/locators/controls";
+import { mainSidebar, workspaceMenuButton, workspaceMenuOf } from "../../fixtures/locators/workspace-menu";
+import { answerTo, holdAnswer, moveToWorkspace, moveWithinApp, registerOnboarded } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 import { anotherBrowser, askToEndMembership } from "../../fixtures/workspace-pages";
 
@@ -137,7 +132,7 @@ test("W11 (page): a guest signs in: his sidebar lists Web, the project he is a g
     await expectNoAddress(page, [adminEmail, gusEmail], path);
   };
   await opened(`/${slug}`, "Web");
-  const joined = page.getByRole("complementary", { name: "Main sidebar" }).locator('[id^="sidebar-"][id$="-JOINED"]');
+  const joined = mainSidebar(page).locator('[id^="sidebar-"][id$="-JOINED"]');
   await expect(joined).toHaveText([/Web/]);
   const denied = "Oops! You are not authorized to view this page";
   await opened(`/${slug}/settings/members`, denied);
@@ -153,7 +148,7 @@ test("W11 (page): a guest signs in: his sidebar lists Web, the project he is a g
   const betaSlug = slugFor(testInfo, "beta");
   await createWorkspace(api, admin.access_token, { name: "Beta", slug: betaSlug });
   const theAdmin = await anotherBrowser(browser, baseURL ?? "", admin);
-  const adminsMenu = theAdmin.page.getByRole("button", { name: "Open workspace switcher" });
+  const adminsMenu = workspaceMenuButton(theAdmin.page);
   /** Waits for the admin's page to show the workspace named: its address alone comes first (moveWithinApp says why). */
   const shows = (workspace: string) => expect(workspaceMenuOf(theAdmin.page, workspace)).toBeVisible();
   /** Opens the admin's menu, follows the link of its entry named to the path given, and waits for its workspace. */
@@ -239,7 +234,7 @@ test("W11 (page): a guest signs in: his sidebar lists Web, the project he is a g
   await expect(reason).toBeVisible();
   expect(await announced(reason)).toBe(true);
   expect(await closedWithin(theAdmin.page)).toBe(false);
-  await modalDialog(theAdmin.page).getByRole("button", { name: "Cancel" }).click();
+  await cancelButton(modalDialog(theAdmin.page)).click();
   await expect(modalDialog(theAdmin.page)).toHaveCount(0);
   await expect(adminsMenu).toBeFocused();
   await expectArrival(theAdmin.page, `/${slug}`);
@@ -252,7 +247,7 @@ test("W11 (page): a guest signs in: his sidebar lists Web, the project he is a g
   // dialog hides the page behind it. He leaves with a double click, nerve's answer held: while it is out the dialog
   // cannot be dismissed (Cancel is disabled, Escape leaves it open), and the page sends the leaving once. Leaving ends
   // his memberships, Web's too, and the root lands him on the page that creates a workspace.
-  const menu = page.getByRole("button", { name: "Open workspace switcher" });
+  const menu = workspaceMenuButton(page);
   await menu.focus();
   await expect(menu).toHaveCSS("outline-style", "solid");
   await page.keyboard.press("Enter");
@@ -283,7 +278,7 @@ test("W11 (page): a guest signs in: his sidebar lists Web, the project he is a g
   expect(await pageBehindHidden(page)).toBe(true);
   const release = await holdAnswer(page, leaving.method, leaving.path);
   const left = answerTo(page, leaving.method, leaving.path, () => leave.dblclick());
-  await expect(modalDialog(page).getByRole("button", { name: "Cancel" })).toBeDisabled();
+  await expect(cancelButton(modalDialog(page))).toBeDisabled();
   expect(await closedByEscape(page)).toBe(false);
   await release();
   expect((await left).status()).toBe(204);

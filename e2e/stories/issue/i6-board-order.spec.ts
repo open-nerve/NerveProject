@@ -17,6 +17,7 @@ import {
 } from "../../fixtures/assert/issue";
 import { accountId, emailFor, newAccount } from "../../fixtures/auth";
 import { createIssue, issueRead, listIssues, updateIssue } from "../../fixtures/issues";
+import { issueBlock } from "../../fixtures/locators/issue-list";
 import { stateIds } from "../../fixtures/states";
 import {
   issueListProject,
@@ -118,7 +119,7 @@ test("I6 (page): a member moves between Done cards once, reorders below a middle
   const { watch } = await openIssueList(page, memberSeed);
   const doneColumn = page.locator(`[id^="${done}__"]`);
   const todoColumn = page.locator(`[id^="${todo}__"]`);
-  const card = (id: string) => page.locator(`[id^="issue_${id}_"]`);
+  const card = (id: string) => issueBlock(page, id);
   await expectListOrder(doneColumn, [left.id, right.id]);
   await expectListOrder(todoColumn, [move.id]);
   const path = `/api/v0/issues/${move.id}`;
