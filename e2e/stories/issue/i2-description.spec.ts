@@ -332,12 +332,13 @@ test("I2 (page): opening a task list that another member wrote through the API, 
   ]);
 });
 
-test("I2 (page): a to-do's checkbox, or the mention of someone who is no member, pressed in a description that has not had the focus yet, let go of at once or held, puts the caret there: what is typed next is not lost, nor at the start of the text", async ({
+// The description has not had the focus yet. The mention is of someone who is no member: a member's is a link to their
+// page. Without the caret there, what is typed next is lost, or is at the start of the text.
+test("I2 (page): a press on a to-do's checkbox or on a mention, let go of at once or held, puts the caret there", async ({
   api,
   page,
 }, info) => {
   const seed = await issueListProject(api, info);
-  // a member's is a link to their page
   const mention =
     '<mention-component entity_name="user_mention" entity_identifier="11111111-1111-4111-8111-111111111111"></mention-component>';
   const written = {
