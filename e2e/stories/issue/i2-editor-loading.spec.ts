@@ -28,11 +28,21 @@ test("C10 (page): what is under a description and in the comments stays where it
   try {
     const seed = await issueListProject(api, info);
     const line = "One line of the text, long enough to say something. ";
+    // as the editor stores it: three columns, one cell far taller than those beside it, and one of two columns
+    const cell = (text: string, tag = "td", spans = 1) =>
+      `<${tag} colspan="${spans}" rowspan="1" colwidth="${Array(spans).fill(150).join()}">${text}</${tag}>`;
+    const row = (...cells: string[]) => `<tr>${cells.join("")}</tr>`;
+    const table = `<table><tbody>${[
+      row(...["Name", "State", "Notes"].map((name) => cell(`<p>${name}</p>`, "th"))),
+      row(cell("<p>a</p>"), cell("<p>b</p>"), cell(`<p>${line}</p><p>${line}</p>`)),
+      row(cell(`<p>${line}</p>`, "td", 2), cell("<p></p>")),
+      row(cell("<p>c</p>"), cell("<ul><li><p>one</p></li><li><p>two</p></li></ul>"), cell("<p>d</p>")),
+    ].join("")}</tbody></table>`;
     const parent = await createIssue(api, seed.member.token, seed.project.id, {
       name: "Loading parent",
       description_html:
         `<h2>Heading</h2><p>${line}</p><ul><li><p>one</p></li><li><p>two</p></li></ul>` +
-        `<p>${line.repeat(12)}</p><p></p><pre><code>code</code></pre>`,
+        `<p>${line.repeat(12)}</p>${table}<p></p><pre><code>code</code></pre>`,
     });
     await createIssue(api, seed.member.token, seed.project.id, { name: "Loading child", parent_id: parent.id });
     await createIssueComment(api, seed.member.token, parent.id, `<p>${line.repeat(3)}</p><p>${line}</p>`);
@@ -56,7 +66,7 @@ test("C10 (page): what is under a description and in the comments stays where it
     await expect(editor).toBeVisible();
     await expect(comment.locator(".tiptap")).toBeVisible();
     const after = await places();
-    for (const [index, place] of after.entries()) expect(Math.abs(place - before[index]!)).toBeLessThanOrEqual(8);
+    for (const [index, place] of after.entries()) expect(Math.abs(place - before[index]!)).toBeLessThanOrEqual(2);
 
     // What makes the text above higher later on, an image that arrives say, sends no resize and no scroll.
     const taller = (by: number) =>
