@@ -80,9 +80,9 @@
   }
 }
 
-/* Custom gap cursor styles  */
+/* The caret between two blocks, where the arrow keys leave a table or a callout: as plain to see as the one in a text. */
 .ProseMirror-gapcursor::after {
-  @apply border-t! border-strong!;
+  border-top: 2px solid var(--text-color-primary) !important;
 }
 
 /* to-do list */

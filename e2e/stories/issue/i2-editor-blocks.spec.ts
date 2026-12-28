@@ -91,6 +91,13 @@ test("C12 (review): the arrow keys go past a table that is all of a description 
   const gap = editor.locator(".ProseMirror-gapcursor");
   await page.keyboard.press("ArrowUp");
   await expect(gap).toHaveCount(1);
+  // the text's caret is hidden meanwhile: this line, in the color of the text, is all that says where the user is
+  expect(
+    await gap.evaluate((caret) => {
+      const line = getComputedStyle(caret, "::after");
+      return [line.borderTopWidth, line.borderTopColor === getComputedStyle(caret).color];
+    })
+  ).toEqual(["2px", true]);
   await page.keyboard.press("ArrowDown");
   await expect(gap).toHaveCount(0);
   await page.keyboard.press("ArrowDown");
