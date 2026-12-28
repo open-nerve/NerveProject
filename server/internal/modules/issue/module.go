@@ -236,7 +236,7 @@ func New(d Deps) *Module {
 		Answers: answers, Issues: store, States: d.Projects, Labels: d.Projects, Members: d.Projects, Planning: d.Planning, Profiles: d.Profiles, Sanitizer: sanitizer, ContentBindings: d.ContentBindings,
 	})
 	relations := app.NewRelationDeletions(store, d.Projects)
-	removal := app.NewIssueRemoval(app.IssueRemovalDeps{Events: d.Events, Rows: store, Relations: relations})
+	removal := app.NewIssueRemoval(app.IssueRemovalDeps{Events: d.Events, Issues: store, Rows: store.IssueDeletion(relations)})
 	return &Module{logger: d.Logger,
 		assets: assetAccess,
 		deleteRows: &rowdeletion.Worker[riveradapter.DeleteRowsArgs]{Runner: d.Deletions, Steps: rowdeletion.Steps{

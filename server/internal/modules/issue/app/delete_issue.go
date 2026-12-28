@@ -11,49 +11,29 @@ import (
 
 // IssueDeletion is a work item's deletion as its rows take it (M4 design
 // 3.6, 3.9): the work items it deletes, the one asked for and each work
-// item under it, however deep, archived ones too, its subtree; and the
-// moment and the account that every row it deletes is stamped with.
+// item under it, however deep, archived ones too, its subtree; their project;
+// and the moment and the account that every row it deletes is stamped with.
 type IssueDeletion struct {
-	IssueIDs []uuid.UUID
-	By       uuid.UUID
-	At       time.Time
+	ProjectID uuid.UUID
+	IssueIDs  []uuid.UUID
+	By        uuid.UUID
+	At        time.Time
 }
 
-// IssueRowsDeleter reads a deleted work item's subtree and soft-deletes
-// its rows, one table a call, in the transaction ctx carries, under its
-// project's lock (M4 design 3.5, 3.6): each Delete method soft-deletes the
-// undeleted rows of its table of the work items d deletes, at d.At by d.By,
-// and leaves a row deleted before as it is.
-type IssueRowsDeleter interface {
+// SubtreeReader reads a deleted work item's subtree, in the transaction ctx
+// carries, under its project's lock (M4 design 3.5, 3.6).
+type SubtreeReader interface {
 	// Subtree reads the undeleted work item and each undeleted work item
 	// under it, however deep, archived ones too, in id order.
 	Subtree(ctx context.Context, id uuid.UUID) ([]uuid.UUID, error)
-	DeleteIssueRows(ctx context.Context, d IssueDeletion) error
-	DeleteIssueIntakeRows(ctx context.Context, d IssueDeletion) error
-	DeleteIssueAssigneeRows(ctx context.Context, d IssueDeletion) error
-	DeleteIssueLabelRows(ctx context.Context, d IssueDeletion) error
-	DeleteIssueCycleRows(ctx context.Context, d IssueDeletion) error
-	DeleteIssueModuleRows(ctx context.Context, d IssueDeletion) error
-	DeleteIssueLinkRows(ctx context.Context, d IssueDeletion) error
-	DeleteIssueSubscriberRows(ctx context.Context, d IssueDeletion) error
-	DeleteIssueMentionRows(ctx context.Context, d IssueDeletion) error
-	DeleteIssueDescriptionVersionRows(ctx context.Context, d IssueDeletion) error
-	DeleteIssueCommentRows(ctx context.Context, d IssueDeletion) error
-	DeleteIssueReactionRows(ctx context.Context, d IssueDeletion) error
-	DeleteIssueCommentReactionRows(ctx context.Context, d IssueDeletion) error
-	DeleteIssueActivityRows(ctx context.Context, d IssueDeletion) error
 }
 
-// issueRowSteps are d's statements of a work item's deletion in the global
-// order of M4 design 3.5, as a project's (rowSteps): the work items, then
-// the rows under them, their intake rows first, whatever their status (M7
-// P2a spec 2.10), the cycle and module memberships after the labels, at the
-// deletion's moment and without a membership activity (M6 P3a spec 2.5).
-func issueRowSteps(d IssueRowsDeleter, relations func(context.Context, IssueDeletion) error) []func(context.Context, IssueDeletion) error {
-	return []func(context.Context, IssueDeletion) error{
-		d.DeleteIssueRows, d.DeleteIssueIntakeRows, d.DeleteIssueAssigneeRows, d.DeleteIssueLabelRows, d.DeleteIssueCycleRows, d.DeleteIssueModuleRows, relations, d.DeleteIssueLinkRows, d.DeleteIssueSubscriberRows, d.DeleteIssueMentionRows,
-		d.DeleteIssueCommentRows, d.DeleteIssueReactionRows, d.DeleteIssueCommentReactionRows, d.DeleteIssueActivityRows, d.DeleteIssueDescriptionVersionRows,
-	}
+// IssueRowStep soft-deletes, in the transaction ctx carries, the undeleted
+// rows of Table of the work items d deletes, at d.At by d.By, and leaves a
+// row deleted before as it is.
+type IssueRowStep struct {
+	Table  string
+	Delete func(ctx context.Context, d IssueDeletion) error
 }
 
 // DeleteIssueDeps supplies lock orchestration, the shared deletion core

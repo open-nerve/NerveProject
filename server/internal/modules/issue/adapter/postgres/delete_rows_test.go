@@ -44,9 +44,9 @@ func projectBatch(ctx context.Context, s *postgresadapter.Store, table string, b
 
 // A deleted project's tables are deleted in the global order of M4 design
 // 3.5, the drafts and the work items before what hangs from them, and each
-// has a case below.
-func TestProjectDeletionOrder(t *testing.T) {
-	var tables, tested []string
+// has a case below. A deleted work item's are the same but for the drafts.
+func TestDeletionOrder(t *testing.T) {
+	var tables, ofAnIssue, tested []string
 	for _, step := range postgresadapter.New(nil).ProjectDeletion(nil) {
 		tables = append(tables, step.Table)
 	}
@@ -55,6 +55,12 @@ func TestProjectDeletionOrder(t *testing.T) {
 		"issue_description_versions"}
 	if !slices.Equal(tables, want) {
 		t.Errorf("the steps %v\nwant      %v", tables, want)
+	}
+	for _, step := range postgresadapter.New(nil).IssueDeletion(nil) {
+		ofAnIssue = append(ofAnIssue, step.Table)
+	}
+	if !slices.Equal(ofAnIssue, want[1:]) {
+		t.Errorf("a work item's steps %v\nwant                %v", ofAnIssue, want[1:])
 	}
 	for _, st := range batchStatements {
 		tested = append(tested, st.table)

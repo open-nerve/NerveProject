@@ -49,7 +49,7 @@ func TestRelationDeletionOwnership(t *testing.T) {
 					before := audits(t, pool, "issue_relations")[r]
 					err := postgres.NewTxManager(pool, 5*time.Second).WithinTx(context.Background(), func(ctx context.Context) error {
 						if mode == "live" {
-							return app.NewRelationDeletions(s, relationDeletionProjects{deleted: map[uuid.UUID]time.Time{q.id: otherAt}}).ForIssues(ctx, p.id, app.IssueDeletion{IssueIDs: []uuid.UUID{x}, By: bob, At: at})
+							return app.NewRelationDeletions(s, relationDeletionProjects{deleted: map[uuid.UUID]time.Time{q.id: otherAt}}).ForIssues(ctx, app.IssueDeletion{ProjectID: p.id, IssueIDs: []uuid.UUID{x}, By: bob, At: at})
 						}
 						_, err := app.NewRelationDeletions(s, relationDeletionProjects{deleted: map[uuid.UUID]time.Time{q.id: otherAt}}).ForProject(ctx, app.RowBatch{ProjectID: p.id, Limit: 2, By: bob, At: at})
 						return err
