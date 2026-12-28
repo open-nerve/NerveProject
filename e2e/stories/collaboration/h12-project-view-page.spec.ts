@@ -253,11 +253,6 @@ test("H12 (page): the header of a view's page gives the crumbs to the project's 
   });
 });
 
-// Alice's view Mine: her urgent condition is the draft's, offering Update view; its answer held, the button says
-// Confirming and the conditions, Add filter, Clear all, Save view, the layouts and the display stop; let through, it
-// says so and goes, the controls back, nerve's view the page's words and display, as nerve reads it back; bob, a
-// member, is offered neither Update view nor Edit; her Backlog condition, Web's views turned off meanwhile, is
-// refused: said why, the controls back, the draft and Update view kept.
 // The view's name, as long as it is, is cut short in its crumb: the header keeps the view's options in the page.
 test("H12 (page): the header of a view's page has the view's options in sight at any width, its name long", async ({
   api,
@@ -282,6 +277,11 @@ test("H12 (page): the header of a view's page has the view's options in sight at
   }
 });
 
+// Alice's view Mine: her urgent condition is the draft's, offering Update view; its answer held, the button says
+// Confirming and the conditions, Add filter, Clear all, Save view, the layouts and the display stop; let through, it
+// says so and goes, the controls back, nerve's view the page's words and display, as nerve reads it back; bob, a
+// member, is offered neither Update view nor Edit; her Backlog condition, Web's views turned off meanwhile, is
+// refused: said why, the controls back, the draft and Update view kept.
 test("H12 (page): alice changes the filters of her view and saves them by Update view, which waits for nerve", async ({
   api,
   baseURL,
