@@ -44,7 +44,7 @@ func TestIssueGroupListing(t *testing.T) {
 	sharedtest.WantOrder(t, f.calls, "states", "groups", "parents")
 	page.Groups[0].Data[0].AssigneeIDs[0] = carol
 	if f.pages[0][0].Issue.AssigneeIDs[0] != bob || f.pages[0][0].Issue.ParentID == nil {
-		t.Fatal("mutated repository row")
+		t.Fatalf("mutated repository row: f.pages = %+v", f.pages)
 	}
 }
 func TestIssueGroupContinuation(t *testing.T) {
@@ -83,7 +83,7 @@ func TestIssueGroupContinuation(t *testing.T) {
 					t.Fatalf("selected envelope %+v", page)
 				}
 				if !reflect.DeepEqual(in.Query, before) {
-					t.Fatal("query mutated")
+					t.Fatalf("query mutated: in.Query = %+v, want %+v", in.Query, before)
 				}
 				if empty {
 					wantRead := f.reads[0]

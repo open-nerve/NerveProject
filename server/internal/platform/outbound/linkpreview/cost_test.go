@@ -33,23 +33,25 @@ func TestPageMetadataCostsAboutThePage(t *testing.T) {
 		{"a title that never ends", func(n int) string { return "<title>" + repeat("x&amp;")(n) }},
 		{"icons", repeat(`<link rel="icon icon icon" href="/x">`)},
 	} {
-		cost := func(n int) (uint64, time.Duration) {
-			page := []byte(tc.page(n))
-			pageMetadata(page, "text/html")
-			runtime.GC()
-			var before, after runtime.MemStats
-			runtime.ReadMemStats(&before)
-			start := time.Now()
-			pageMetadata(page, "text/html")
-			took := time.Since(start)
-			runtime.ReadMemStats(&after)
-			return after.TotalAlloc - before.TotalAlloc, took
-		}
-		short, _ := cost(5000)
-		long, took := cost(20000)
-		if long > 6*short {
-			t.Errorf("%s: 5,000 characters allocated %d KiB and 20,000 allocated %d KiB, want about four times as much", tc.name, short>>10, long>>10)
-		}
-		t.Logf("%s: %d KiB, then %d KiB in %v", tc.name, short>>10, long>>10, took.Round(100*time.Microsecond))
+		t.Run(tc.name, func(t *testing.T) {
+			cost := func(n int) (uint64, time.Duration) {
+				page := []byte(tc.page(n))
+				pageMetadata(page, "text/html")
+				runtime.GC()
+				var before, after runtime.MemStats
+				runtime.ReadMemStats(&before)
+				start := time.Now()
+				pageMetadata(page, "text/html")
+				took := time.Since(start)
+				runtime.ReadMemStats(&after)
+				return after.TotalAlloc - before.TotalAlloc, took
+			}
+			short, _ := cost(5000)
+			long, took := cost(20000)
+			if long > 6*short {
+				t.Errorf("5,000 characters allocated %d KiB and 20,000 allocated %d KiB, want about four times as much", short>>10, long>>10)
+			}
+			t.Logf("%s: %d KiB, then %d KiB in %v", tc.name, short>>10, long>>10, took.Round(100*time.Microsecond))
+		})
 	}
 }

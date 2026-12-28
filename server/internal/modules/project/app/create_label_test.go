@@ -15,7 +15,7 @@ import (
 // newCreateLabel is CreateLabel over newLabels' fakes, its clock logged.
 func newCreateLabel() (*app.CreateLabel, *writeFixture, *fakeLabels) {
 	f, l := newLabels()
-	return app.NewCreateLabel(f.locks(), l, f.tx, clockAt{clockNow, f.log}), f, l
+	return app.NewCreateLabel(f.locks(), l, f.tx, f.log.clock()), f, l
 }
 
 // qa is the label the tests create: QA, at the top, a name no label of web
@@ -147,7 +147,7 @@ func TestCreateLabelRefuses(t *testing.T) {
 			before := maps.Clone(l.labels)
 			_, err := uc.Execute(tt.ctx, tt.project, tt.in)
 			outcome{tt.name, tt.want, tt.steps}.check(t, err, f)
-			if tt.name != "the label answered for another id" && !maps.Equal(l.labels, before) {
+			if l.changedAs == (uuid.UUID{}) && !maps.Equal(l.labels, before) {
 				t.Errorf("the labels after the refusal: %v; want them as they were, %v", l.labels, before)
 			}
 		})
@@ -169,11 +169,11 @@ func TestCreateLabelReturnsEachFailure(t *testing.T) {
 		{"the project's workspace", fail("FindProject"), sharedtest.UnderTheLock},
 		{"the workspace's lock", func(f *writeFixture) { f.workspaces.err = errDisk }, sharedtest.UnderTheLock},
 		{"the project's lock", fail("LockProject"), sharedtest.UnderTheLock},
-		{"the decision", func(f *writeFixture) { f.auth.errs[grantKey{bob, acme.ID}] = errDisk }, sharedtest.UnderTheLock},
+		{"the decision", func(f *writeFixture) { f.auth.Fail(bob, acme.ID, errDisk) }, sharedtest.UnderTheLock},
 		{"the parent", fail("LabelByID"), sharedtest.UnderTheLock},
 		{"the greatest sort order", fail("GreatestSortOrder"), "GreatestSortOrder"},
 		{"the insert", fail("CreateLabel"), "CreateLabel"},
-		{"the commit", func(f *writeFixture) { f.tx.commitErr = errDisk }, "CreateLabel"},
+		{"the commit", func(f *writeFixture) { f.tx.CommitErr = errDisk }, "CreateLabel"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			uc, f, _ := newCreateLabel()

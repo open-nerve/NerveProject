@@ -82,7 +82,7 @@ func newIntakeCount() (*intakeCountWorld, uuid.UUID, uuid.UUID) {
 		{ID: web, Role: shared.RoleGuest, OwnOnly: true}, {ID: archived, Role: shared.RoleMember}, {ID: ops, Role: shared.RoleMember}}}
 	counter := &intakeCounter{log: w.log, pending: map[uuid.UUID]int64{web: 2}}
 	uc := app.NewCountIntakeIssues(app.CountIntakeIssuesDeps{ReadTx: fakeTx{log: w.log}, Locks: w.locks, Workspaces: &fakeWorkspaces{log: w.log, slug: "acme", id: acme},
-		Projects: scope, Intakes: scope, Counts: counter, Clock: loggedNow(w.log)})
+		Projects: scope, Intakes: scope, Counts: counter, Clock: w.log.clock()})
 	return &intakeCountWorld{world: w, uc: uc, scope: scope, counter: counter}, off, archived
 }
 

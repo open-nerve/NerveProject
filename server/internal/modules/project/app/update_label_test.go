@@ -16,7 +16,7 @@ import (
 // newUpdateLabel is UpdateLabel over newLabels' fakes, its clock logged.
 func newUpdateLabel() (*app.UpdateLabel, *writeFixture, *fakeLabels) {
 	f, l := newLabels()
-	return app.NewUpdateLabel(f.locks(), l, f.tx, clockAt{clockNow, f.log}), f, l
+	return app.NewUpdateLabel(f.locks(), l, f.tx, f.log.clock()), f, l
 }
 
 // labelUpdated are the steps of user's change p of the label id of
@@ -137,7 +137,7 @@ func TestUpdateLabelRefuses(t *testing.T) {
 			before := maps.Clone(l.labels)
 			_, err := uc.Execute(tt.ctx, tt.id, tt.p)
 			outcome{tt.name, tt.want, tt.steps}.check(t, err, f)
-			if tt.name != "the change answered for another label" && !maps.Equal(l.labels, before) {
+			if l.changedAs == (uuid.UUID{}) && !maps.Equal(l.labels, before) {
 				t.Errorf("the labels after the refusal: %v; want them as they were, %v", l.labels, before)
 			}
 		})
@@ -162,11 +162,11 @@ func TestUpdateLabelReturnsEachFailure(t *testing.T) {
 		{"the workspace's lock", func(f *writeFixture, _ *fakeLabels) { f.workspaces.err = errDisk }, sharedtest.UnderTheLock},
 		{"the project's lock", fail("LockProject"), sharedtest.UnderTheLock},
 		{"the read under the locks", func(f *writeFixture, _ *fakeLabels) { f.store.reread.err = errDisk }, sharedtest.UnderTheLock},
-		{"the decision", func(f *writeFixture, _ *fakeLabels) { f.auth.errs[grantKey{bob, acme.ID}] = errDisk }, sharedtest.UnderTheLock},
+		{"the decision", func(f *writeFixture, _ *fakeLabels) { f.auth.Fail(bob, acme.ID, errDisk) }, sharedtest.UnderTheLock},
 		{"the children", fail("HasChildren"), "HasChildren"},
 		{"the parent", func(_ *writeFixture, l *fakeLabels) { l.failsFor = webBug }, "LabelByID"},
 		{"the change", fail("UpdateLabel"), "UpdateLabel"},
-		{"the commit", func(f *writeFixture, _ *fakeLabels) { f.tx.commitErr = errDisk }, "UpdateLabel"},
+		{"the commit", func(f *writeFixture, _ *fakeLabels) { f.tx.CommitErr = errDisk }, "UpdateLabel"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			uc, f, l := newUpdateLabel()

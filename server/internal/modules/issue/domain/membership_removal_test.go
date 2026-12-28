@@ -21,8 +21,10 @@ func TestLeavingADeletedCycleOrModule(t *testing.T) {
 		{"module", ModuleLeft(auth), Activity{Field: &modules, Verb: VerbDeleted, OldValue: &auth.Name, NewValue: &empty, OldIdentifier: &auth.ID,
 			Comment: "removed this work item from module "}, UpdateActivity(Update{ModulesRemoved: []Named{auth}})[0]},
 	} {
-		if !reflect.DeepEqual(tc.got, tc.want) || !reflect.DeepEqual(tc.got, tc.patch) {
-			t.Errorf("leaving the %s: %+v; want %+v, as a PATCH's %+v", tc.name, tc.got, tc.want, tc.patch)
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			if !reflect.DeepEqual(tc.got, tc.want) || !reflect.DeepEqual(tc.got, tc.patch) {
+				t.Errorf("leaving the %s: %+v; want %+v, as a PATCH's %+v", tc.name, tc.got, tc.want, tc.patch)
+			}
+		})
 	}
 }

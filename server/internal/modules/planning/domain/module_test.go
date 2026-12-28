@@ -80,16 +80,18 @@ func TestCheckNewModule(t *testing.T) {
 			Status: status("x"), MemberIDs: []uuid.UUID{b, b}},
 			[]string{"name too_short", "description invalid_format", "target_date not_allowed", "status invalid_format", "member_ids[1] duplicate"}},
 	} {
-		got, err := domain.CheckNewModule(tt.n)
-		if tt.want == nil {
-			if err != nil {
-				t.Errorf("%s: refused, %v", tt.name, err)
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := domain.CheckNewModule(tt.n)
+			if tt.want == nil {
+				if err != nil {
+					t.Errorf("refused, %v", err)
+				}
+				return
 			}
-			continue
-		}
-		if fields := fieldsOf(t, err); !reflect.DeepEqual(fields, tt.want) || !reflect.DeepEqual(got, domain.NewModule{}) {
-			t.Errorf("%s: %q, %+v; want %q", tt.name, fields, got, tt.want)
-		}
+			if fields := fieldsOf(t, err); !reflect.DeepEqual(fields, tt.want) || !reflect.DeepEqual(got, domain.NewModule{}) {
+				t.Errorf("%q, %+v; want %q", fields, got, tt.want)
+			}
+		})
 	}
 	_, err = domain.CheckNewModule(domain.NewModule{Name: "M", Status: status("done")})
 	var e *shared.Error
@@ -118,13 +120,15 @@ func TestNewModuleCheckRoles(t *testing.T) {
 			[]string{"member_ids[1] not_allowed", "member_ids[3] not_allowed"}},
 		{"every one", &guest, []uuid.UUID{gone}, []string{"lead_id not_allowed", "member_ids[0] not_allowed"}},
 	} {
-		err := domain.NewModule{Name: "M", LeadID: tt.lead, MemberIDs: tt.members}.CheckRoles(roles)
-		switch {
-		case tt.want == nil && err != nil:
-			t.Errorf("%s: refused, %v", tt.name, err)
-		case tt.want != nil && !reflect.DeepEqual(fieldsOf(t, err), tt.want):
-			t.Errorf("%s: %v; want %q", tt.name, err, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			err := domain.NewModule{Name: "M", LeadID: tt.lead, MemberIDs: tt.members}.CheckRoles(roles)
+			switch {
+			case tt.want == nil && err != nil:
+				t.Errorf("refused, %v", err)
+			case tt.want != nil && !reflect.DeepEqual(fieldsOf(t, err), tt.want):
+				t.Errorf("%v; want %q", err, tt.want)
+			}
+		})
 	}
 	err := domain.NewModule{Name: "M", LeadID: &guest}.CheckRoles(roles)
 	var e *shared.Error
@@ -148,9 +152,11 @@ func TestModuleErrors(t *testing.T) {
 		{domain.ErrModuleLinkExists, shared.KindConflict, "planning.module_link_exists"},
 		{domain.ErrArchived, shared.KindConflict, "planning.archived"},
 	} {
-		if tt.err.Kind != tt.kind || tt.err.Code != tt.code {
-			t.Errorf("%s: %v %s; want %v %s", tt.code, tt.err.Kind, tt.err.Code, tt.kind, tt.code)
-		}
+		t.Run(tt.code, func(t *testing.T) {
+			if tt.err.Kind != tt.kind || tt.err.Code != tt.code {
+				t.Errorf("%v %s; want %v %s", tt.err.Kind, tt.err.Code, tt.kind, tt.code)
+			}
+		})
 	}
 	// planning.archived answers a cycle's change and a module's alike (R13).
 	if got := domain.ErrArchived.Detail; got != "The cycle or module is archived; unarchive it to change it." {

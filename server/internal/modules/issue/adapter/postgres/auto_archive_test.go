@@ -93,37 +93,39 @@ func TestAutoArchiveRows(t *testing.T) {
 			after := rowsAsText(t, pool, "issues")
 			afterAudits := audits(t, pool, "issues")
 			for i, c := range cases {
-				if !c.match || empty {
-					if after[ids[i]] != before[ids[i]] || afterAudits[ids[i]] != beforeAudits[ids[i]] {
-						t.Errorf("%s changed unexpectedly", c.name)
+				t.Run(c.name, func(t *testing.T) {
+					if !c.match || empty {
+						if after[ids[i]] != before[ids[i]] || afterAudits[ids[i]] != beforeAudits[ids[i]] {
+							t.Errorf("%s changed unexpectedly", c.name)
+						}
+						return
 					}
-					continue
-				}
-				// Every column except the three specified archival stamps remains intact.
-				var beforeFields, afterFields map[string]any
-				if err := json.Unmarshal([]byte(before[ids[i]]), &beforeFields); err != nil {
-					t.Fatal(err)
-				}
-				if err := json.Unmarshal([]byte(after[ids[i]]), &afterFields); err != nil {
-					t.Fatal(err)
-				}
-				delete(beforeFields, "archived_at")
-				delete(afterFields, "archived_at")
-				if !reflect.DeepEqual(beforeFields, afterFields) {
-					t.Errorf("%s changed non-archival fields", c.name)
-				}
-				var archived, deleted *time.Time
-				var updated time.Time
-				var by *uuid.UUID
-				if err := pool.QueryRow(context.Background(), "SELECT archived_at, deleted_at, updated_at, updated_by_id FROM issues WHERE id=$1", ids[i]).Scan(&archived, &deleted, &updated, &by); err != nil {
-					t.Fatal(err)
-				}
-				if deleted != nil {
-					t.Errorf("%s deleted_at changed to %v", c.name, deleted)
-				}
-				if archived == nil || !archived.Equal(at) || !updated.Equal(at) || by != nil {
-					t.Errorf("%s audit = %v, %v, %v; want %v, %v, nil", c.name, archived, updated, by, at, at)
-				}
+					// Every column except the three specified archival stamps remains intact.
+					var beforeFields, afterFields map[string]any
+					if err := json.Unmarshal([]byte(before[ids[i]]), &beforeFields); err != nil {
+						t.Fatal(err)
+					}
+					if err := json.Unmarshal([]byte(after[ids[i]]), &afterFields); err != nil {
+						t.Fatal(err)
+					}
+					delete(beforeFields, "archived_at")
+					delete(afterFields, "archived_at")
+					if !reflect.DeepEqual(beforeFields, afterFields) {
+						t.Errorf("%s changed non-archival fields", c.name)
+					}
+					var archived, deleted *time.Time
+					var updated time.Time
+					var by *uuid.UUID
+					if err := pool.QueryRow(context.Background(), "SELECT archived_at, deleted_at, updated_at, updated_by_id FROM issues WHERE id=$1", ids[i]).Scan(&archived, &deleted, &updated, &by); err != nil {
+						t.Fatal(err)
+					}
+					if deleted != nil {
+						t.Errorf("%s deleted_at changed to %v", c.name, deleted)
+					}
+					if archived == nil || !archived.Equal(at) || !updated.Equal(at) || by != nil {
+						t.Errorf("%s audit = %v, %v, %v; want %v, %v, nil", c.name, archived, updated, by, at, at)
+					}
+				})
 			}
 			if got, err := s.AutoArchive(context.Background(), args); err != nil || len(got) != 0 {
 				t.Errorf("repeat = %v, %v; want no actual IDs", got, err)
@@ -207,13 +209,15 @@ func TestAutoArchiveKeepsTheOpenTargetsWorkItems(t *testing.T) {
 				t.Errorf("AutoArchive() = %v, %v; want %v", got, err, want)
 			}
 			for i, c := range cases {
-				var archived *time.Time
-				if err := pool.QueryRow(context.Background(), "SELECT archived_at FROM issues WHERE id=$1", ids[i]).Scan(&archived); err != nil {
-					t.Fatal(err)
-				}
-				if wanted := slices.Contains(want, ids[i]); (archived != nil) != wanted {
-					t.Errorf("%s: archived at %v, want archived %t", c.name, archived, wanted)
-				}
+				t.Run(c.name, func(t *testing.T) {
+					var archived *time.Time
+					if err := pool.QueryRow(context.Background(), "SELECT archived_at FROM issues WHERE id=$1", ids[i]).Scan(&archived); err != nil {
+						t.Fatal(err)
+					}
+					if wanted := slices.Contains(want, ids[i]); (archived != nil) != wanted {
+						t.Errorf("archived at %v, want archived %t", archived, wanted)
+					}
+				})
 			}
 		})
 	}

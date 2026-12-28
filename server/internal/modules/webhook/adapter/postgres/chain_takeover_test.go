@@ -1,7 +1,7 @@
 package postgresadapter
 
 // A chain's takeover, two connections (M8 P2d spec §2.5, R11, R12), on the sessions of
-// chain_session_test.go; and enqueuePing's second round, which only this package can drive.
+// fence_fixture_test.go; and enqueuePing's second round, which only this package can drive.
 
 import (
 	"context"

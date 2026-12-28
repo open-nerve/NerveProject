@@ -12,6 +12,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // The accounts and workspaces of createProject's tests: alice is acme's
@@ -26,31 +27,31 @@ var (
 // createFixture is CreateProject over fakes sharing one log.
 type createFixture struct {
 	log        *callLog
-	tx         *fakeTx
+	tx         *sharedtest.Tx
 	workspaces *fakeDirectory
 	members    *fakeMembers
 	projects   *fakeProjects
-	auth       *fakeAuthorizer
+	auth       *sharedtest.Authorizer
 	events     *fakeProjectEvents
 }
 
 func newCreate() (*app.CreateProject, *createFixture) {
 	log := &callLog{}
-	f := &createFixture{log: log, tx: &fakeTx{log: log},
+	f := &createFixture{log: log, tx: &sharedtest.Tx{Log: &log.calls},
 		workspaces: &fakeDirectory{log: log, workspaces: map[string]app.Workspace{"acme": acme, "beta": beta}},
 		members: &fakeMembers{log: log, roles: map[uuid.UUID]map[uuid.UUID]shared.Role{
 			acme.ID: {alice: shared.RoleMember, bob: shared.RoleAdmin, carol: shared.RoleGuest},
 			beta.ID: {erin: shared.RoleAdmin, dave: shared.RoleMember},
 		}},
 		projects: &fakeProjects{log: log, lowest: map[uuid.UUID]*float64{bob: ptr(100.0)}},
-		auth: &fakeAuthorizer{log: log, grants: map[grantKey]shared.Grant{
+		auth: &sharedtest.Authorizer{Log: &log.calls, Grants: map[sharedtest.Who]shared.Grant{
 			{alice, acme.ID}: {WorkspaceRole: shared.RoleMember}, {bob, acme.ID}: {WorkspaceRole: shared.RoleAdmin},
 			{erin, beta.ID}: {WorkspaceRole: shared.RoleAdmin},
-		}, errs: map[grantKey]error{{carol, acme.ID}: shared.Forbidden()}},
+		}, Errs: map[sharedtest.Who]error{{carol, acme.ID}: shared.Forbidden()}},
 		events: &fakeProjectEvents{log: log},
 	}
 	return app.NewCreateProject(app.CreateProjectDeps{Workspaces: f.workspaces, Members: f.members, Projects: f.projects, Auth: f.auth, Tx: f.tx,
-		Clock: clockAt{clockNow, log}, Caller: imageCaller{log}, Bindings: noProjectImages{clockAt{clockNow, log}}, Images: noProjectImages{}, Events: f.events}), f
+		Clock: log.clock(), Caller: imageCaller{log}, Bindings: noProjectImages{log.clock()}, Images: noProjectImages{}, Events: f.events}), f
 }
 
 func ptr[T any](v T) *T { return &v }
@@ -173,7 +174,7 @@ func coverChange(q app.CoverImageChange) string {
 func TestCreateProjectBindsItsCover(t *testing.T) {
 	_, f := newCreate()
 	uc := app.NewCreateProject(app.CreateProjectDeps{Workspaces: f.workspaces, Members: f.members, Projects: f.projects, Auth: f.auth, Tx: f.tx,
-		Clock: clockAt{clockNow, f.log}, Caller: imageCaller{f.log}, Bindings: createdCover{f.log}, Images: coverReader{}, Events: f.events})
+		Clock: f.log.clock(), Caller: imageCaller{f.log}, Bindings: createdCover{f.log}, Images: coverReader{}, Events: f.events})
 	cover := uuid.NewV7()
 	if _, err := uc.Execute(as(erin), "beta", domain.NewProject{Name: "Web", Identifier: "WEB", CoverImageAssetID: &cover}); err != nil {
 		t.Fatal(err)
@@ -285,9 +286,9 @@ func TestCreateProjectReturnsEachFailure(t *testing.T) {
 	}
 	tests := []failing{
 		{"the workspace's lock", func(f *createFixture) { f.workspaces.err = failure }},
-		{"the decision", func(f *createFixture) { f.auth.errs = map[grantKey]error{{alice, acme.ID}: failure} }},
+		{"the decision", func(f *createFixture) { f.auth.Fail(alice, acme.ID, failure) }},
 		{"the members' lock", func(f *createFixture) { f.members.err = failure }},
-		{"the commit", func(f *createFixture) { f.tx.commitErr = failure }},
+		{"the commit", func(f *createFixture) { f.tx.CommitErr = failure }},
 	}
 	for _, method := range []string{"CreateProject", "CreateMember", "LowestSortOrder", "CreatePreferences", "CreateStates", "GetProject"} {
 		tests = append(tests, failing{method, func(f *createFixture) { f.projects.errs = map[string]error{method: failure} }})

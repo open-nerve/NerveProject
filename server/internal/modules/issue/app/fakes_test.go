@@ -11,13 +11,10 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 var errDisk = errors.New("disk full")
-
-// inTxKey marks the context of the caller's transaction: a call that does
-// not carry it ran outside it.
-type inTxKey struct{}
 
 // callLog records the calls of the fakes that share or embed it, in order,
 // each with its arguments, and " outside tx" when it ran outside a
@@ -32,25 +29,23 @@ type callLog struct {
 
 func (l *callLog) add(ctx context.Context, name string, args ...any) error {
 	call := line(name, args...)
-	failed := name == l.fail || call == l.fail
-	if ctx.Value(inTxKey{}) != true {
-		call += " outside tx"
-	}
-	l.calls = append(l.calls, call)
-	if failed {
+	sharedtest.Note(ctx, &l.calls, "%s", call)
+	if name == l.fail || call == l.fail {
 		return errDisk
 	}
 	return nil
 }
 
-// fakeTx runs fn in a context marked as inside the transaction.
+// clock is the use cases' clock at clockNow, each reading noted in l.
+func (l *callLog) clock() sharedtest.Clock { return sharedtest.Clock{At: clockNow, Log: &l.calls} }
+
+// fakeTx is sharedtest's, which tells its log, for fakeGate, while it runs.
 type fakeTx struct{ log *callLog }
 
 func (f fakeTx) WithinTx(ctx context.Context, fn func(ctx context.Context) error) error {
-	f.log.calls = append(f.log.calls, "Begin")
 	f.log.inTx = true
 	defer func() { f.log.inTx = false }()
-	return fn(context.WithValue(ctx, inTxKey{}, true))
+	return (&sharedtest.Tx{Log: &f.log.calls}).WithinTx(ctx, fn)
 }
 
 // fakeGate is the write gate. Without a log, it lets every write in. With
@@ -79,17 +74,6 @@ func (f fakeGate) Enter(ctx context.Context, projectIDs ...uuid.UUID) (func(), e
 		}
 		f.log.calls = append(f.log.calls, call)
 	}, nil
-}
-
-// clockAt stands at an instant; each read is logged as "Now".
-type clockAt struct {
-	at  time.Time
-	log *callLog
-}
-
-func (c clockAt) Now() time.Time {
-	c.log.calls = append(c.log.calls, "Now")
-	return c.at
 }
 
 // fakeAuthorizer answers its n-th call answers[n], nil or past the end
@@ -218,49 +202,49 @@ func (f fakeProfiles) DisplayNames(ctx context.Context, ids []uuid.UUID) (map[uu
 	return out, nil
 }
 
-// fakeIssues is the work items' store: it keeps what it is given, each
-// call logged, and answers the work item from it, its assignees and labels
-// in id order; the subscribers it checks and logs, and keeps none. greatest
-// is the greatest sort order of each state; lost, when set, loses the work
-// items an activity names once it is written, not there to read back (lose).
-// changed is the last update's fields, nil before any: the work item's
-// last writer and moment; archival, when set, is the last archiving's or
-// unarchiving's, and its last writer and moment instead; archivedAt the
-// work item's archived_at, nil for none. subtree is the work item's
-// subtree, nil for the work item alone, and deletions are the deletion's
-// calls' arguments, one a table, in order (fakes_deletion_test.go). others
-// are the store's other work items, answered as they are, ancestry their
-// ancestries, counts the work items' numbers of sub-items, subItems the
-// sub-items it answers, and parented the last addition of sub-items' rows
-// (fakes_parents_test.go). cycle is the cycle the work item is in, nil for
-// none, modules the modules it is in (fakes_planning_test.go). sharing,
-// when set, runs as ShareIssue's lock waits, and subscribers, when set, are
-// the accounts subscribed to the work item (fakes_subscriptions_test.go).
+// fakeIssues is the work items' store: it keeps the one work item it is
+// given, each call logged, and answers it from what it kept, its assignees
+// and labels in id order; the subscribers inserted it checks and logs, and
+// keeps none. Its parts that touch none of that are of their own:
+// fakeDeletions, fakeVersions and fakeTree.
 type fakeIssues struct {
-	relationWrites int
-	log            *callLog
-	versions       []domain.DescriptionVersion
-	mentions       []uuid.UUID
-	greatest       map[uuid.UUID]float64
-	issue          *app.IssueRow
-	changed        *app.IssueFields
-	archival       *app.IssueArchival
-	archivedAt     *time.Time
-	assignees      []uuid.UUID
-	labels         []uuid.UUID
-	cycle          *uuid.UUID
-	modules        []uuid.UUID
-	activities     []app.ActivityRow
-	subtree        []uuid.UUID
-	deletions      []app.IssueDeletion
-	others         map[uuid.UUID]domain.Issue
-	ancestry       map[uuid.UUID][]uuid.UUID
-	counts         map[uuid.UUID]app.SubIssueCount
-	subItems       []domain.IssueSummary
-	parented       *app.ParentRows
-	lost           bool
-	sharing        func()
-	subscribers    []uuid.UUID
+	*fakeDeletions
+	*fakeVersions
+	*fakeTree
+	log *callLog
+	// greatest is the greatest sort order of each state.
+	greatest map[uuid.UUID]float64
+	// issue is the work item as created, changed the last update's fields,
+	// nil before any, archival the last archiving's or unarchiving's: the
+	// last of them says the work item's last writer and moment (writer).
+	// archivedAt is its archived_at, nil for none.
+	issue      *app.IssueRow
+	changed    *app.IssueFields
+	archival   *app.IssueArchival
+	archivedAt *time.Time
+	// What the work item has: cycle nil for none, and mentions the accounts
+	// its description names.
+	assignees  []uuid.UUID
+	labels     []uuid.UUID
+	cycle      *uuid.UUID
+	modules    []uuid.UUID
+	mentions   []uuid.UUID
+	activities []app.ActivityRow
+	// others are the store's other work items, answered as they are, and
+	// parented the last addition of sub-items' rows among them.
+	others   map[uuid.UUID]domain.Issue
+	parented *app.ParentRows
+	// lost, when set, loses the work items an activity names once it is
+	// written, not there to read back (lose); sharing, when set, runs as
+	// ShareIssue's lock waits; subscribers, when set, are the accounts
+	// subscribed to the work item.
+	lost        bool
+	sharing     func()
+	subscribers []uuid.UUID
+}
+
+func newFakeIssues(log *callLog) *fakeIssues {
+	return &fakeIssues{fakeDeletions: &fakeDeletions{log: log}, fakeVersions: &fakeVersions{log: log}, fakeTree: &fakeTree{log: log}, log: log}
 }
 
 func (f *fakeIssues) GreatestSortOrder(ctx context.Context, projectID, stateID uuid.UUID) (*float64, error) {

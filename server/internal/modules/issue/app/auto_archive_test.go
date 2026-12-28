@@ -13,6 +13,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // This fixture models transaction commit/rollback, so swallowed errors or a
@@ -39,7 +40,7 @@ func archiveSetup() (*archiveWorld, app.AutoArchiveDeps) {
 	l := &callLog{}
 	f := &archiveWorld{fakeProject: &fakeProject{log: l, states: []app.StateRef{{ID: bob, Group: domain.GroupCompleted}, {ID: alice, Group: domain.GroupCancelled}, {ID: dave, Group: "started"}}}, candidates: []uuid.UUID{web, acme}, lockedProjects: map[uuid.UUID]app.LockedProject{web: {WorkspaceID: acme, ArchiveIn: 2}, acme: {WorkspaceID: acme, ArchiveIn: 1}}, results: map[uuid.UUID][]uuid.UUID{web: {dave, bob}, acme: {alice}},
 		openCycles: map[uuid.UUID][]uuid.UUID{web: {cycleNow.ID, cycleNext.ID}}, openModules: map[uuid.UUID][]uuid.UUID{web: {moduleAuth.ID}, acme: {moduleBilling.ID}}}
-	return f, app.AutoArchiveDeps{Policies: f, Projects: f, States: f, Planning: f, Issues: f, Tx: f, Clock: clockAt{at: time.Date(2026, 3, 31, 10, 0, 0, 123456000, time.UTC), log: l}, Events: f}
+	return f, app.AutoArchiveDeps{Policies: f, Projects: f, States: f, Planning: f, Issues: f, Tx: f, Clock: sharedtest.Clock{At: time.Date(2026, 3, 31, 10, 0, 0, 123456000, time.UTC), Log: &l.calls}, Events: f}
 }
 
 // archiveNow is the instant archiveSetup's clock stands at, as the calls
@@ -141,7 +142,7 @@ func TestAutoArchiveProjectTransactionsAndSystemIdentity(t *testing.T) {
 		t.Fatalf("rows=%d want=%d", len(f.rows), len(cutoffs))
 	}
 	for i, r := range f.rows {
-		if !r.Cutoff.Equal(cutoffs[i]) || !r.At.Equal(d.Clock.(clockAt).at) || !slices.Equal(r.StateIDs, []uuid.UUID{bob, alice}) {
+		if !r.Cutoff.Equal(cutoffs[i]) || !r.At.Equal(d.Clock.(sharedtest.Clock).At) || !slices.Equal(r.StateIDs, []uuid.UUID{bob, alice}) {
 			t.Errorf("row %d = %+v", i, r)
 		}
 		// Each project's own open cycles and modules, as OpenTargets answered them (M6 P3a spec R9).
@@ -155,7 +156,7 @@ func TestAutoArchiveProjectTransactionsAndSystemIdentity(t *testing.T) {
 	seen := map[uuid.UUID]bool{}
 	for i, a := range f.activities {
 		e := f.events[i]
-		if a.ActorID != nil || a.Activity.Field == nil || *a.Activity.Field != "archived_at" || a.Activity.NewValue == nil || *a.Activity.NewValue != "archive" || a.Activity.OldValue != nil || !a.At.Equal(d.Clock.(clockAt).at) {
+		if a.ActorID != nil || a.Activity.Field == nil || *a.Activity.Field != "archived_at" || a.Activity.NewValue == nil || *a.Activity.NewValue != "archive" || a.Activity.OldValue != nil || !a.At.Equal(d.Clock.(sharedtest.Clock).At) {
 			t.Errorf("system activity = %+v", a)
 		}
 		if e.ActorID != nil || e.Type != domain.EventIssueArchived || e.Entity != (shared.EntityRef{Kind: "issue", ID: a.IssueID}) || !e.OccurredAt.Equal(a.At) || e.ID == (uuid.UUID{}) || e.ID == a.IssueID || seen[e.ID] || !reflect.DeepEqual(e.Changes, []shared.Change{{Field: "archived_at", New: eventString("archive")}}) {
@@ -259,7 +260,7 @@ func TestAutoArchiveCancellation(t *testing.T) {
 				t.Fatalf("cancel = %d,%v; want %d,Canceled", n, err, want)
 			}
 			if !before && len(f.rows) != 1 {
-				t.Fatal("cancelled next project still updated")
+				t.Fatalf("cancelled next project still updated: len(f.rows) = %d, want 1", len(f.rows))
 			}
 		})
 	}

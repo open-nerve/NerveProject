@@ -258,23 +258,25 @@ func TestListCallsReadByAnIndex(t *testing.T) {
 		token *uuid.UUID
 		rows  int
 	}{{"the whole page", nil, 51}, {"a token's page", &token, 51}} {
-		page, err := s.ListCalls(ctx, alice, c.token, nil, 51)
-		if err != nil || len(page) != c.rows {
-			t.Fatalf("%s: %d calls, %v; want %d", c.name, len(page), err, c.rows)
-		}
-		sql, args := sent.last(t)
-		var plan []map[string]any
-		if err := pool.QueryRow(ctx, "EXPLAIN (FORMAT JSON) "+sql, args...).Scan(&plan); err != nil {
-			t.Fatal(err)
-		}
-		read := scans(plan[0]["Plan"].(map[string]any))
-		t.Logf("EXPLAIN of %s reads %q", c.name, read)
-		if len(read) == 0 || slices.ContainsFunc(read, func(s string) bool { return s == "Seq Scan -" }) {
-			t.Errorf("%s reads %q; want an index, no Seq Scan", c.name, read)
-		}
-		if c.token != nil && !slices.Contains(read, "Index Scan "+partial) && !slices.Contains(read, "Bitmap Index Scan "+partial) {
-			t.Errorf("%s reads %q; want %s", c.name, read, partial)
-		}
+		t.Run(c.name, func(t *testing.T) {
+			page, err := s.ListCalls(ctx, alice, c.token, nil, 51)
+			if err != nil || len(page) != c.rows {
+				t.Fatalf("%d calls, %v; want %d", len(page), err, c.rows)
+			}
+			sql, args := sent.last(t)
+			var plan []map[string]any
+			if err := pool.QueryRow(ctx, "EXPLAIN (FORMAT JSON) "+sql, args...).Scan(&plan); err != nil {
+				t.Fatal(err)
+			}
+			read := scans(plan[0]["Plan"].(map[string]any))
+			t.Logf("EXPLAIN of %s reads %q", c.name, read)
+			if len(read) == 0 || slices.ContainsFunc(read, func(s string) bool { return s == "Seq Scan -" }) {
+				t.Errorf("%s reads %q; want an index, no Seq Scan", c.name, read)
+			}
+			if c.token != nil && !slices.Contains(read, "Index Scan "+partial) && !slices.Contains(read, "Bitmap Index Scan "+partial) {
+				t.Errorf("%s reads %q; want %s", c.name, read, partial)
+			}
+		})
 	}
 }
 

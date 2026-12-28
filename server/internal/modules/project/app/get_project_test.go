@@ -28,13 +28,13 @@ func (f *fakeReader) GetProject(ctx context.Context, id, userID uuid.UUID) (doma
 
 // newGet is GetProject over fakes sharing one log, and web, acme's
 // project, which alice, acme's member, sees, and dave does not.
-func newGet() (*app.GetProject, *fakeReader, *fakeAuthorizer, domain.Project) {
+func newGet() (*app.GetProject, *fakeReader, *sharedtest.Authorizer, domain.Project) {
 	log := &callLog{}
 	web := domain.Project{ID: uuid.NewV7(), WorkspaceID: acme.ID, Name: "Web", MemberRole: ptr(shared.RoleAdmin)}
 	reader := &fakeReader{log: log, projects: map[uuid.UUID]domain.Project{web.ID: web}}
-	auth := &fakeAuthorizer{log: log, grants: map[grantKey]shared.Grant{{alice, acme.ID}: {WorkspaceRole: shared.RoleMember}}}
-	return app.NewGetProject(app.GetProjectDeps{Projects: reader, Auth: auth, Caller: callerCheck{log: log}, Images: noProjectImages{}, ReadTx: &fakeTx{log: log},
-		Clock: clockAt{clockNow, log}}), reader, auth, web
+	auth := &sharedtest.Authorizer{Log: &log.calls, Grants: map[sharedtest.Who]shared.Grant{{alice, acme.ID}: {WorkspaceRole: shared.RoleMember}}}
+	return app.NewGetProject(app.GetProjectDeps{Projects: reader, Auth: auth, Caller: callerCheck{log: log}, Images: noProjectImages{}, ReadTx: &sharedtest.Tx{Log: &log.calls},
+		Clock: log.clock()}), reader, auth, web
 }
 
 // GetProject checks the caller's credential, reads the project as he sees it
@@ -77,7 +77,7 @@ func TestGetProjectRefuses(t *testing.T) {
 			uc, reader, auth, web := newGet()
 			reader.err = tt.readErr
 			if tt.alicesTo != nil {
-				auth.errs = map[grantKey]error{{alice, acme.ID}: tt.alicesTo}
+				auth.Fail(alice, acme.ID, tt.alicesTo)
 			}
 			id := web.ID
 			if tt.another {

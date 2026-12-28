@@ -1,7 +1,7 @@
 package postgresadapter
 
 // The two writes of a webhook and its pending rows that two of its chains can make at once, two connections, on the
-// sessions of chain_session_test.go: a chain stopped for longer than its lease, whose webhook another now drains,
+// sessions of fence_fixture_test.go: a chain stopped for longer than its lease, whose webhook another now drains,
 // records what its request came to while the other turns the webhook off.
 
 import (

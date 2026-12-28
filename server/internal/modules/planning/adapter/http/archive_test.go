@@ -10,6 +10,7 @@ import (
 
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/planning/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -38,19 +39,21 @@ func TestArchiveCycle(t *testing.T) {
 		answer domain.ReadCycle
 		want   string
 	}{{"/archive", sprint, sprintJSON}, {"/unarchive", backlog, backlogJSON}} {
-		archive, unarchive := &fakeArchive{answer: sprint}, &fakeArchive{answer: backlog}
-		h := newServer(t, httpadapter.UseCases{ArchiveCycle: archive, UnarchiveCycle: unarchive})
-		res, body := do(t, h, request(http.MethodPost, "/api/v0/cycles/"+tt.answer.ID.String()+tt.path, "alice", ""))
-		if res.StatusCode != http.StatusOK || body != tt.want+"\n" {
-			t.Errorf("POST %s = %d %s, want 200 %s", tt.path, res.StatusCode, body, tt.want)
-		}
-		called, idle := archive, unarchive
-		if tt.path == "/unarchive" {
-			called, idle = unarchive, archive
-		}
-		if want := []string{aliceID.String() + " " + tt.answer.ID.String()}; !slices.Equal(called.calls, want) || len(idle.calls) != 0 {
-			t.Errorf("POST %s: calls %q, the other %q; want %q", tt.path, called.calls, idle.calls, want)
-		}
+		t.Run("POST "+tt.path, func(t *testing.T) {
+			archive, unarchive := &fakeArchive{answer: sprint}, &fakeArchive{answer: backlog}
+			h := newServer(t, httpadapter.UseCases{ArchiveCycle: archive, UnarchiveCycle: unarchive})
+			res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/cycles/"+tt.answer.ID.String()+tt.path, "alice", ""))
+			if res.StatusCode != http.StatusOK || body != tt.want+"\n" {
+				t.Errorf("POST %s = %d %s, want 200 %s", tt.path, res.StatusCode, body, tt.want)
+			}
+			called, idle := archive, unarchive
+			if tt.path == "/unarchive" {
+				called, idle = unarchive, archive
+			}
+			if want := []string{aliceID.String() + " " + tt.answer.ID.String()}; !slices.Equal(called.calls, want) || len(idle.calls) != 0 {
+				t.Errorf("POST %s: calls %q, the other %q; want %q", tt.path, called.calls, idle.calls, want)
+			}
+		})
 	}
 }
 
@@ -75,16 +78,18 @@ func TestArchiveCycleRefusals(t *testing.T) {
 		{"a busy project", shared.ServerBusy(time.Second), http.StatusServiceUnavailable, busy, false},
 		{"a failure", errGone, http.StatusInternalServerError, internalErrorJSON, false},
 	} {
-		h := newServer(t, httpadapter.UseCases{ArchiveCycle: &fakeArchive{err: tt.err}, UnarchiveCycle: &fakeArchive{err: tt.err}})
-		paths := []string{"/archive", "/unarchive"}
-		if tt.archive {
-			paths = paths[:1]
-		}
-		for _, path := range paths {
-			res, body := do(t, h, request(http.MethodPost, "/api/v0/cycles/"+uuid.NewV7().String()+path, "alice", ""))
-			if res.StatusCode != tt.status || body != tt.want+"\n" || tt.want == busy && res.Header.Get("Retry-After") != "1" {
-				t.Errorf("%s: POST %s = %d %s; want %d %s", tt.name, path, res.StatusCode, body, tt.status, tt.want)
+		t.Run(tt.name, func(t *testing.T) {
+			h := newServer(t, httpadapter.UseCases{ArchiveCycle: &fakeArchive{err: tt.err}, UnarchiveCycle: &fakeArchive{err: tt.err}})
+			paths := []string{"/archive", "/unarchive"}
+			if tt.archive {
+				paths = paths[:1]
 			}
-		}
+			for _, path := range paths {
+				res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/cycles/"+uuid.NewV7().String()+path, "alice", ""))
+				if res.StatusCode != tt.status || body != tt.want+"\n" || tt.want == busy && res.Header.Get("Retry-After") != "1" {
+					t.Errorf("POST %s = %d %s; want %d %s", path, res.StatusCode, body, tt.status, tt.want)
+				}
+			}
+		})
 	}
 }

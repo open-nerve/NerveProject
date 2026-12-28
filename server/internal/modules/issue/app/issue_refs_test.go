@@ -63,18 +63,20 @@ func TestIssueRefsAnswerWhatTheReaderSees(t *testing.T) {
 		{"alice, who sees only her own in web", alice, []app.ProjectGrant{{ProjectID: web, OwnOnly: true}}, []app.IssueRefRow{alices}},
 		{"gail, reading none", gail, nil, nil},
 	} {
-		rows.asked = nil
-		got, err := refs.IssueRefs(context.Background(), tt.reader, tt.grants, ids)
-		want := map[uuid.UUID]app.IssueRef{}
-		for _, r := range tt.want {
-			want[r.ID] = r.IssueRef
-		}
-		if err != nil || len(got) != len(want) || !maps.Equal(got, want) {
-			t.Errorf("%s: IssueRefs() = %+v, %v; want %+v", tt.name, got, err, want)
-		}
-		if len(rows.asked) != 1 || !slices.Equal(rows.asked[0], ids) {
-			t.Errorf("%s: the store was asked %v; want the ids once", tt.name, rows.asked)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			rows.asked = nil
+			got, err := refs.IssueRefs(context.Background(), tt.reader, tt.grants, ids)
+			want := map[uuid.UUID]app.IssueRef{}
+			for _, r := range tt.want {
+				want[r.ID] = r.IssueRef
+			}
+			if err != nil || len(got) != len(want) || !maps.Equal(got, want) {
+				t.Errorf("IssueRefs() = %+v, %v; want %+v", got, err, want)
+			}
+			if len(rows.asked) != 1 || !slices.Equal(rows.asked[0], ids) {
+				t.Errorf("the store was asked %v; want the ids once", rows.asked)
+			}
+		})
 	}
 }
 

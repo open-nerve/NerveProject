@@ -191,9 +191,11 @@ func TestAListOfOnesOwnViews(t *testing.T) {
 		{"workspace, the owner", func(o *uuid.UUID) ([]domain.View, error) { return s.WorkspaceViews(ctx, w.workspace, o) }, w.owner, []uuid.UUID{numberedID(12)}},
 		{"workspace, the other", func(o *uuid.UUID) ([]domain.View, error) { return s.WorkspaceViews(ctx, w.workspace, o) }, w.other, []uuid.UUID{numberedID(11)}},
 	} {
-		if got, err := tt.list(&tt.owner); err != nil || !slices.Equal(ids(got), tt.want) {
-			t.Errorf("%s: %v, %v; want %v", tt.name, ids(got), err, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			if got, err := tt.list(&tt.owner); err != nil || !slices.Equal(ids(got), tt.want) {
+				t.Errorf("%v, %v; want %v", ids(got), err, tt.want)
+			}
+		})
 	}
 	if got, err := s.ProjectViews(ctx, w.project, nil); err != nil || len(got) != 3 {
 		t.Fatalf("everyone's: %v, %v", ids(got), err)

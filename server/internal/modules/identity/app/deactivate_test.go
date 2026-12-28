@@ -74,8 +74,8 @@ func TestDeactivate(t *testing.T) {
 			err := f.deactivate(&fakeMemberships{log: f.log}).Execute(shared.WithActor(context.Background(), tt.actor))
 
 			want := deactivateCalls(tt.credential)
-			if err != nil || !slices.Equal(f.log.calls, want) || f.tx.calls != 1 || !slices.Equal(f.creds.writtenAt, []time.Time{now, now, now}) {
-				t.Errorf("Execute() = %v, calls %q in %d transactions at %v; want %q in one at %v", err, f.log.calls, f.tx.calls, f.creds.writtenAt, want, now)
+			if err != nil || !slices.Equal(f.log.calls, want) || f.tx.Calls != 1 || !slices.Equal(f.creds.writtenAt, []time.Time{now, now, now}) {
+				t.Errorf("Execute() = %v, calls %q in %d transactions at %v; want %q in one at %v", err, f.log.calls, f.tx.Calls, f.creds.writtenAt, want, now)
 			}
 			logs := f.logs.String()
 			if !strings.Contains(logs, `"msg":"account deactivated","user_id":"`+userID.String()+`","revoked_sessions":1,"by":"self"`) {
@@ -144,15 +144,15 @@ func TestDeactivateWhenAWriteFails(t *testing.T) {
 
 			err := f.deactivate(m).Execute(shared.WithActor(context.Background(), sessionActor))
 
-			if !errors.Is(err, tt.want) || strings.Contains(f.logs.String(), "account deactivated") || f.tx.calls != 1 {
-				t.Errorf("Execute() = %v in %d transactions, logs %s; want %v in one and no deactivation logged", err, f.tx.calls, f.logs.String(),
+			if !errors.Is(err, tt.want) || strings.Contains(f.logs.String(), "account deactivated") || f.tx.Calls != 1 {
+				t.Errorf("Execute() = %v in %d transactions, logs %s; want %v in one and no deactivation logged", err, f.tx.Calls, f.logs.String(),
 					tt.want)
 			}
 			if first := firstProblem(err); first != firstProblem(tt.want) {
 				t.Errorf("Execute() = %v, answered as %v; want %v", err, first, firstProblem(tt.want))
 			}
-			if f.tx.returned != err {
-				t.Errorf("Execute() = %v, its transaction's function returned %v; want the same: the error it rolled back on", err, f.tx.returned)
+			if f.tx.Returned != err {
+				t.Errorf("Execute() = %v, its transaction's function returned %v; want the same: the error it rolled back on", err, f.tx.Returned)
 			}
 			if want := sharedtest.Through(deactivateCalls("session "+sessionID.String()), tt.last); !slices.Equal(f.log.calls, want) {
 				t.Errorf("calls %q, want %q: nothing after the failing step, none tried again", f.log.calls, want)

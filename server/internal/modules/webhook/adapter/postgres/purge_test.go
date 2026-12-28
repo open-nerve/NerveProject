@@ -3,7 +3,6 @@ package postgresadapter_test
 import (
 	"bytes"
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"testing"
@@ -17,7 +16,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
-	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
+	"github.com/open-nerve/NerveProject/server/internal/platform/purge/purgetest"
 )
 
 var now = time.Date(2026, 12, 6, 9, 0, 0, 0, time.UTC)
@@ -75,69 +74,20 @@ func hookRow(t *testing.T, pool *pgxpool.Pool, w world, id, workspace uuid.UUID,
 		id, workspace, "https://hooks.example/"+id.String(), sealed, keyID, w.owner, now.Add(-90*24*time.Hour), deleted)
 }
 
-// The purge deletes, a bounded page at a time after its cursor, the
-// webhooks deleted before the cutoff, each page committed on the pool
-// whatever the caller's transaction does; the webhook deleted at the
-// cutoff, a recent one and a live one stay. The module's purger binds the
-// table, its one step (M8 P2b spec §2.7). Dropping the cursor, the limit,
-// the pool or using <= fails here.
+// The module's purger has one step, webhooks (M8 P2b spec §2.7).
 func TestPurgeWebhooks(t *testing.T) {
-	s, pool := newStore(t)
-	ctx := context.Background()
+	_, pool := newStore(t)
 	w := newWorld(t, pool)
-	cutoff := now.Add(-60 * 24 * time.Hour)
-	old, older, recent := now.Add(-61*24*time.Hour), now.Add(-62*24*time.Hour), now.Add(-59*24*time.Hour)
-	for _, row := range []struct {
-		n         int
-		workspace uuid.UUID
-		at        *time.Time
-	}{{30, w.other, &older}, {10, w.workspace, &old}, {20, w.workspace, &cutoff}, {40, w.other, &recent}, {50, w.workspace, nil}, {60, w.workspace, &old}} {
-		hookRow(t, pool, w, numberedID(row.n), row.workspace, row.at)
-	}
-	first, err := s.Purger().Page(ctx, cutoff, 1, purge.Cursor{Table: "webhooks"})
-	if err != nil || first.Scanned != 1 || first.Deleted != 1 || first.Cursor.After != numberedID(10) {
-		t.Fatalf("first batch=%+v,%v; want the lowest eligible id only", first, err)
-	}
-	skipped, err := s.Purger().Page(ctx, cutoff, 1, purge.Cursor{Table: "webhooks", After: numberedID(60)})
-	if err != nil || skipped.Scanned != 0 || skipped.Deleted != 0 {
-		t.Fatalf("after the greatest=%+v,%v; want empty", skipped, err)
-	}
-	rollback := errors.New("rollback the caller")
-	err = postgres.NewTxManager(pool, time.Second).WithinTx(ctx, func(txctx context.Context) error {
-		page, err := s.Purger().Page(txctx, cutoff, 1, purge.Cursor{Table: "webhooks", After: numberedID(10)})
-		if err != nil || page.Scanned != 1 || page.Deleted != 1 || page.Cursor.After != numberedID(30) {
-			t.Fatalf("page in a caller's transaction=%+v,%v; want 30", page, err)
-		}
-		return rollback
-	})
-	if !errors.Is(err, rollback) {
-		t.Fatal(err)
-	}
 	purger := webhook.Provide(pool, webhook.Scheduling{}).Purger
+	purgetest.Table{Name: "webhooks", Pool: pool, Tx: postgres.NewTxManager(pool, time.Second), Purger: purger, Now: now,
+		Insert: func(n int, deleted *time.Time) {
+			workspace := w.workspace
+			if n == 30 || n == 40 {
+				workspace = w.other
+			}
+			hookRow(t, pool, w, purgetest.ID(n), workspace, deleted)
+		}}.Check(t)
 	if !slices.Equal(purger.Tables(), []string{"webhooks"}) || len(purger.ProtectedTables()) != 0 {
-		t.Fatalf("directory=%v protected=%v; want webhooks, unprotected", purger.Tables(), purger.ProtectedTables())
-	}
-	deleted := 0
-	cursor := purge.Cursor{}
-	for {
-		p, err := purger.Page(ctx, cutoff, 1, cursor)
-		if err != nil {
-			t.Fatal(err)
-		}
-		deleted += p.Deleted
-		if p.Done {
-			break
-		}
-		cursor = p.Cursor
-	}
-	if deleted != 1 {
-		t.Fatalf("module purge deleted %d; want the remaining one, the caller's rollback undoing no page", deleted)
-	}
-	var left []uuid.UUID
-	if err := pool.QueryRow(ctx, "SELECT coalesce(array_agg(id ORDER BY id),'{}') FROM webhooks").Scan(&left); err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Equal(left, []uuid.UUID{numberedID(20), numberedID(40), numberedID(50)}) {
-		t.Fatalf("boundary/recent/live=%v; want 20,40,50", left)
+		t.Errorf("purges %q, %q of them protected; want webhooks alone, unprotected", purger.Tables(), purger.ProtectedTables())
 	}
 }

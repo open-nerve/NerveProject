@@ -20,7 +20,7 @@ func listOver(w *world) *app.ListSubIssues {
 
 // addOver is addSubIssues over w's ports.
 func addOver(w *world) *app.AddSubIssues {
-	return app.NewAddSubIssues(app.AddSubIssuesDeps{Events: discardEvents{}, Locks: w.locks, Answers: w.answers, Issues: w.issues, Clock: clockAt{at: clockNow, log: w.log}})
+	return app.NewAddSubIssues(app.AddSubIssuesDeps{Events: discardEvents{}, Locks: w.locks, Answers: w.answers, Issues: w.issues, Clock: w.log.clock()})
 }
 
 // putUnder stores the work item i of w's store under the work item
@@ -59,25 +59,27 @@ func TestListSubIssuesReadsTheSubItemsTheCallerSees(t *testing.T) {
 		{"an admin who is a guest", adminGuest, false, alice.String() + "'s", func(k kin) []domain.IssueSummary { return []domain.IssueSummary{k.mine.IssueSummary} },
 			[]int{1}},
 	} {
-		_, w, id := newUpdate()
-		k := withKin(w)
-		items := tt.items(k)
-		w.issues.issue.By, w.auth.grants, w.issues.subItems = alice, []shared.Grant{tt.grant}, items
-		if tt.archived {
-			w.issues.archivedAt = &earlier
-		}
-		w.issues.counts = map[uuid.UUID]app.SubIssueCount{k.top.ID: {All: 3}, k.up.ID: {All: 2, Own: 2}, k.mine.ID: {All: 4, Own: 1}}
-		got, err := listOver(w).Execute(as(alice), id)
-		want, ids := slices.Clone(items), []uuid.UUID{}
-		for n := range want {
-			want[n].SubIssuesCount = tt.want[n]
-			ids = append(ids, want[n].ID)
-		}
-		if err != nil || !reflect.DeepEqual(got, want) {
-			t.Errorf("%s: Execute() = %+v, %v; want %+v", tt.name, got, err, want)
-		}
-		sharedtest.WantOrder(t, w.log.calls, "Begin", line("GetIssue", id), line("Authorize", alice, domain.ActionRead, acme, web),
-			line("SubIssues", id, tt.whose), counted(ids...))
+		t.Run(tt.name, func(t *testing.T) {
+			_, w, id := newUpdate()
+			k := withKin(w)
+			items := tt.items(k)
+			w.issues.issue.By, w.auth.grants, w.issues.subItems = alice, []shared.Grant{tt.grant}, items
+			if tt.archived {
+				w.issues.archivedAt = &earlier
+			}
+			w.issues.counts = map[uuid.UUID]app.SubIssueCount{k.top.ID: {All: 3}, k.up.ID: {All: 2, Own: 2}, k.mine.ID: {All: 4, Own: 1}}
+			got, err := listOver(w).Execute(as(alice), id)
+			want, ids := slices.Clone(items), []uuid.UUID{}
+			for n := range want {
+				want[n].SubIssuesCount = tt.want[n]
+				ids = append(ids, want[n].ID)
+			}
+			if err != nil || !reflect.DeepEqual(got, want) {
+				t.Errorf("Execute() = %+v, %v; want %+v", got, err, want)
+			}
+			sharedtest.WantOrder(t, w.log.calls, "Begin", line("GetIssue", id), line("Authorize", alice, domain.ActionRead, acme, web),
+				line("SubIssues", id, tt.whose), counted(ids...))
+		})
 	}
 }
 

@@ -16,49 +16,60 @@ import (
 
 // The lock world's display settings on the pages (M6 P3b): their store, and the issue module's list settings.
 
-func (w *lockWorld) CyclePreferences(ctx context.Context, cycle, user uuid.UUID) (domain.CyclePreferences, bool, error) {
-	w.log(ctx, "CyclePreferences")
-	p, ok := w.pagePreferences[[2]uuid.UUID{cycle, user}].(domain.CyclePreferences)
+// pageSettings is the store of the pages' display settings (M6 P3b), each account's by the page and the account, with
+// the changes it was given; and the check of the list settings: the words it refuses, and what it was given last.
+type pageSettings struct {
+	*portLog
+	pagePreferences map[[2]uuid.UUID]any
+	pageChanges     []any
+	refusedWords    []shared.FieldError
+	checkedFilters  map[string][]string
+	checkedDisplay  *shared.ListDisplayFilters
+}
+
+func (s *pageSettings) CyclePreferences(ctx context.Context, cycle, user uuid.UUID) (domain.CyclePreferences, bool, error) {
+	s.log(ctx, "CyclePreferences")
+	p, ok := s.pagePreferences[[2]uuid.UUID{cycle, user}].(domain.CyclePreferences)
 	return p, ok, nil
 }
 
-func (w *lockWorld) ModulePreferences(ctx context.Context, module, user uuid.UUID) (domain.ModulePreferences, bool, error) {
-	w.log(ctx, "ModulePreferences")
-	p, ok := w.pagePreferences[[2]uuid.UUID{module, user}].(domain.ModulePreferences)
+func (s *pageSettings) ModulePreferences(ctx context.Context, module, user uuid.UUID) (domain.ModulePreferences, bool, error) {
+	s.log(ctx, "ModulePreferences")
+	p, ok := s.pagePreferences[[2]uuid.UUID{module, user}].(domain.ModulePreferences)
 	return p, ok, nil
 }
 
-func (w *lockWorld) UpsertCyclePreferences(ctx context.Context, c PreferencesChange[domain.CycleFilters]) (domain.CyclePreferences, error) {
-	w.log(ctx, "UpsertCyclePreferences")
-	return upsertPage(w, c), nil
+func (s *pageSettings) UpsertCyclePreferences(ctx context.Context, c PreferencesChange[domain.CycleFilters]) (domain.CyclePreferences, error) {
+	s.log(ctx, "UpsertCyclePreferences")
+	return upsertPage(s, c), nil
 }
 
-func (w *lockWorld) UpsertModulePreferences(ctx context.Context, c PreferencesChange[domain.ModuleFilters]) (domain.ModulePreferences, error) {
-	w.log(ctx, "UpsertModulePreferences")
-	return upsertPage(w, c), nil
+func (s *pageSettings) UpsertModulePreferences(ctx context.Context, c PreferencesChange[domain.ModuleFilters]) (domain.ModulePreferences, error) {
+	s.log(ctx, "UpsertModulePreferences")
+	return upsertPage(s, c), nil
 }
 
 // upsertPage records c, and stores the account's settings on its page: his stored ones, or the defaults, with the
 // change applied.
-func upsertPage[F domain.PageFilters](w *lockWorld, c PreferencesChange[F]) domain.Preferences[F] {
-	w.pageChanges = append(w.pageChanges, c)
-	if w.pagePreferences == nil {
-		w.pagePreferences = map[[2]uuid.UUID]any{}
+func upsertPage[F domain.PageFilters](s *pageSettings, c PreferencesChange[F]) domain.Preferences[F] {
+	s.pageChanges = append(s.pageChanges, c)
+	if s.pagePreferences == nil {
+		s.pagePreferences = map[[2]uuid.UUID]any{}
 	}
 	key := [2]uuid.UUID{c.Page, c.UserID}
-	p, ok := w.pagePreferences[key].(domain.Preferences[F])
+	p, ok := s.pagePreferences[key].(domain.Preferences[F])
 	if !ok {
 		p = domain.DefaultPreferences[F]()
 	}
 	p = p.Apply(c.Patch)
-	w.pagePreferences[key] = p
+	s.pagePreferences[key] = p
 	return p
 }
 
-func (w *lockWorld) Validate(filters map[string][]string, display *shared.ListDisplayFilters) []shared.FieldError {
-	w.calls = append(w.calls, "Validate")
-	w.checkedFilters, w.checkedDisplay = filters, display
-	return w.refusedWords
+func (s *pageSettings) Validate(filters map[string][]string, display *shared.ListDisplayFilters) []shared.FieldError {
+	s.calls = append(s.calls, "Validate")
+	s.checkedFilters, s.checkedDisplay = filters, display
+	return s.refusedWords
 }
 
 // page is the page of the lock world's cycle, or of its module, as the display settings' tests read and change it.
@@ -165,7 +176,7 @@ func TestUpdatePagePreferences(t *testing.T) {
 
 func updatePagePreferences[F domain.PageFilters](t *testing.T, p page[F]) {
 	w := p.world()
-	w.now = time.Date(2026, 11, 9, 8, 0, 0, 0, time.UTC)
+	w.clock.At = time.Date(2026, 11, 9, 8, 0, 0, 0, time.UTC)
 	display := shared.ListDisplayFilters{Layout: "kanban", OrderBy: "-cycle_name", Calendar: shared.ListCalendar{Layout: "week"}}
 	patch := domain.PreferencesPatch[F]{Filters: &p.filters, DisplayFilters: &display}
 	got, err := p.update(asPrefsCaller(), w, patch)
@@ -181,7 +192,7 @@ func updatePagePreferences[F domain.PageFilters](t *testing.T, p page[F]) {
 	}
 	c := w.pageChanges[0].(PreferencesChange[F])
 	if c.ID == (uuid.UUID{}) || c.WorkspaceID != lockWorkspace || c.ProjectID != lockProject || c.Page != p.id || c.UserID != prefsCaller ||
-		!c.Now.Equal(w.now) || !reflect.DeepEqual(c.Patch, patch) {
+		!c.Now.Equal(w.clock.At) || !reflect.DeepEqual(c.Patch, patch) {
 		t.Fatalf("change %+v", c)
 	}
 	// A second change gives the store its fields alone, whatever is stored.
@@ -236,25 +247,27 @@ func pagePreferencesRefusalsInOrder[F domain.PageFilters](t *testing.T, p page[F
 		name string
 		set  func(*lockWorld)
 		want error
+		// fields are a 422's, of the words given: a change's alone, refused before anything is read.
+		fields []shared.FieldError
 	}{
-		{"words", func(w *lockWorld) { w.refusedWords = words; p.remove(w); w.refusal = forbidden }, shared.Invalid(words...)},
-		{"no page", func(w *lockWorld) { p.remove(w); w.refusal = forbidden }, p.notFound},
-		{"project gone", func(w *lockWorld) { delete(w.facts, lockProject); w.refusal = forbidden }, p.notFound},
-		{"project not seen", func(w *lockWorld) { w.refusal = shared.ErrNotVisible }, p.notFound},
-		{"role refused", func(w *lockWorld) { w.refusal = forbidden }, forbidden},
+		{"words", func(w *lockWorld) { w.refusedWords = words; p.remove(w); w.refusal = forbidden }, shared.Invalid(words...), words},
+		{"no page", func(w *lockWorld) { p.remove(w); w.refusal = forbidden }, p.notFound, nil},
+		{"project gone", func(w *lockWorld) { delete(w.facts, lockProject); w.refusal = forbidden }, p.notFound, nil},
+		{"project not seen", func(w *lockWorld) { w.refusal = shared.ErrNotVisible }, p.notFound, nil},
+		{"role refused", func(w *lockWorld) { w.refusal = forbidden }, forbidden, nil},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			w := p.world()
 			tt.set(w)
 			_, err := p.update(asPrefsCaller(), w, domain.PreferencesPatch[F]{Filters: &p.filters})
 			var got *shared.Error
-			if !sameRefusal(err, tt.want) || (tt.name == "words" && (!errors.As(err, &got) || !reflect.DeepEqual(got.Fields, words))) {
+			if !sameRefusal(err, tt.want) || (tt.fields != nil && (!errors.As(err, &got) || !reflect.DeepEqual(got.Fields, tt.fields))) {
 				t.Fatalf("got %v; want %v", err, tt.want)
 			}
-			if slices.Contains(w.calls, "Share") || len(w.pageChanges) != 0 || (tt.name == "words" && slices.Contains(w.calls, "Begin")) {
+			if slices.Contains(w.calls, "Share") || len(w.pageChanges) != 0 || (tt.fields != nil && slices.Contains(w.calls, "Begin")) {
 				t.Fatalf("calls %q: a refusal took the lock or wrote, or the words' read on", w.calls)
 			}
-			if tt.name == "words" {
+			if tt.fields != nil {
 				return
 			}
 			w = p.world()

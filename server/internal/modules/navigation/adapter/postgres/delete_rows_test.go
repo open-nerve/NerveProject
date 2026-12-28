@@ -163,18 +163,23 @@ func TestDeleteFavoritesOfADeletedParent(t *testing.T) {
 			} else {
 				liveFavorite(t, pool, "folder", folder, w.workspace, nil, w.owner, nil)
 			}
-			// The deleted parent's, written in the reverse of their id order, bob's and ann's; 1 and 3 in the folder.
-			for _, n := range []int{5, 4, 3, 2, 1} {
-				user, in := w.owner, &folder
-				if n%2 == 0 {
-					user = w.other
-				}
-				if tt.kind == "folder" || n == 2 || n > 3 {
-					in = nil
-				}
-				liveFavorite(t, pool, tt.kind, numberedID(n), w.workspace, projectOf(tt.kind), user, in)
+			inFolder := &folder
+			if tt.kind == "folder" {
+				inFolder = nil // a folder is in none
 			}
-			exec(t, pool, "UPDATE user_favorites SET deleted_at = $2, updated_at = $2, updated_by_id = $3 WHERE id = $1", numberedID(2), now.Add(-time.Minute), w.other)
+			// The deleted parent's, written in the reverse of their id order: its deletion takes all but ann's 2.
+			bob, ann := w.owner, w.other
+			for _, row := range []struct {
+				n      int
+				of     uuid.UUID
+				in     *uuid.UUID
+				before bool // deleted before the parent
+			}{{n: 5, of: bob}, {n: 4, of: ann}, {n: 3, of: bob, in: inFolder}, {n: 2, of: ann, before: true}, {n: 1, of: bob, in: inFolder}} {
+				liveFavorite(t, pool, tt.kind, numberedID(row.n), w.workspace, projectOf(tt.kind), row.of, row.in)
+				if row.before {
+					exec(t, pool, "UPDATE user_favorites SET deleted_at = $2, updated_at = $2, updated_by_id = $3 WHERE id = $1", numberedID(row.n), now.Add(-time.Minute), row.of)
+				}
+			}
 			// The other kinds under the same workspace, in the folder; another project's; another workspace's of each kind.
 			for i, kind := range []string{"module", "view"} {
 				if kind != tt.kind {

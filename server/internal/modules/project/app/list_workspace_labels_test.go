@@ -37,12 +37,12 @@ func (f *fakeWorkspaceLabels) ListWorkspaceLabels(ctx context.Context, workspace
 // order a sort by project, by sort order or by id, either way, gives
 // (TestListWorkspaceLabels), so a use case that sorted would answer
 // another.
-func newListWorkspaceLabels() (*app.ListWorkspaceLabels, *fakeDirectory, *fakeWorkspaceLabels, *fakeAuthorizer) {
+func newListWorkspaceLabels() (*app.ListWorkspaceLabels, *fakeDirectory, *fakeWorkspaceLabels, *sharedtest.Authorizer) {
 	log := &callLog{}
 	workspaces := &fakeDirectory{log: log, workspaces: map[string]app.Workspace{"acme": acme}}
 	_, l := newLabels()
 	labels := &fakeWorkspaceLabels{log: log, list: []domain.Label{l.labels[webFeature], l.labels[opsDocs], l.labels[webUI]}}
-	auth := &fakeAuthorizer{log: log, grants: map[grantKey]shared.Grant{{alice, acme.ID}: {WorkspaceRole: shared.RoleMember},
+	auth := &sharedtest.Authorizer{Log: &log.calls, Grants: map[sharedtest.Who]shared.Grant{{alice, acme.ID}: {WorkspaceRole: shared.RoleMember},
 		{bob, acme.ID}: {WorkspaceRole: shared.RoleAdmin}, {carol, acme.ID}: {WorkspaceRole: shared.RoleGuest}}}
 	return app.NewListWorkspaceLabels(workspaces, labels, auth), workspaces, labels, auth
 }
@@ -102,7 +102,7 @@ func TestListWorkspaceLabelsRefuses(t *testing.T) {
 			uc, workspaces, labels, auth := newListWorkspaceLabels()
 			workspaces.err, labels.err = tt.dirErr, tt.listErr
 			if tt.authErr != nil {
-				auth.errs = map[grantKey]error{{alice, acme.ID}: tt.authErr}
+				auth.Fail(alice, acme.ID, tt.authErr)
 			}
 			got, err := uc.Execute(tt.ctx, tt.slug)
 			if !refusedAs(err, tt.want) || got != nil {

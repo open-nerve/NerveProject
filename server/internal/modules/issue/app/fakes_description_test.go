@@ -2,7 +2,9 @@ package app_test
 
 import (
 	"context"
+	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"uuid"
 
@@ -40,26 +42,44 @@ func (f *fakeIssues) RemoveMentions(ctx context.Context, r app.UnlinkRows) error
 	}
 	return err
 }
-func (f *fakeIssues) InsertDescriptionVersion(_ context.Context, v domain.DescriptionVersion) error {
+
+// fakeVersions is the store of the work item's description versions, the
+// latest last; it has no activity to merge a change into.
+type fakeVersions struct {
+	log      *callLog
+	versions []domain.DescriptionVersion
+}
+
+// InsertDescriptionVersion refuses a second row of an id, as the primary key does.
+func (f *fakeVersions) InsertDescriptionVersion(_ context.Context, v domain.DescriptionVersion) error {
+	if slices.ContainsFunc(f.versions, func(kept domain.DescriptionVersion) bool { return kept.ID == v.ID }) {
+		return fmt.Errorf("InsertDescriptionVersion: a second version %s", v.ID)
+	}
 	f.versions = append(f.versions, v)
 	if f.log.fail == "InsertDescriptionVersion" {
 		return errDisk
 	}
 	return nil
 }
-func (f *fakeIssues) UpdateDescriptionVersion(_ context.Context, v domain.DescriptionVersion) error {
+
+// UpdateDescriptionVersion changes the latest version, the one a change is merged into; any other is an error.
+func (f *fakeVersions) UpdateDescriptionVersion(_ context.Context, v domain.DescriptionVersion) error {
+	if n := len(f.versions); n == 0 || f.versions[n-1].ID != v.ID {
+		return fmt.Errorf("UpdateDescriptionVersion: %s is not the latest version", v.ID)
+	}
 	f.versions[len(f.versions)-1] = v
 	return nil
 }
-func (f *fakeIssues) LatestDescriptionVersion(_ context.Context, _ uuid.UUID) (domain.DescriptionVersion, bool, error) {
+
+func (f *fakeVersions) LatestDescriptionVersion(_ context.Context, _ uuid.UUID) (domain.DescriptionVersion, bool, error) {
 	if len(f.versions) == 0 {
 		return domain.DescriptionVersion{}, false, nil
 	}
 	return f.versions[len(f.versions)-1], true, nil
 }
-func (f *fakeIssues) LatestActivity(_ context.Context, _ uuid.UUID) (app.ActivityRecord, bool, error) {
+func (f *fakeVersions) LatestActivity(_ context.Context, _ uuid.UUID) (app.ActivityRecord, bool, error) {
 	return app.ActivityRecord{}, false, nil
 }
-func (f *fakeIssues) MergeDescriptionActivity(_ context.Context, _ app.DescriptionActivityMerge) error {
+func (f *fakeVersions) MergeDescriptionActivity(_ context.Context, _ app.DescriptionActivityMerge) error {
 	return nil
 }

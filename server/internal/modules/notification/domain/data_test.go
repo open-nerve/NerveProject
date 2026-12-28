@@ -47,13 +47,15 @@ func TestNewData(t *testing.T) {
 			`{"field":"description","verb":"mentioned"}`},
 	}
 	for _, tt := range tests {
-		got, err := json.Marshal(NewData(issue, tt.item, tt.text))
-		if err != nil {
-			t.Fatalf("%s: %v", tt.name, err)
-		}
-		if want := `{"issue":` + issueJSON + `,"change":` + tt.change + `}`; string(got) != want {
-			t.Errorf("%s: data =\n%s\nwant\n%s", tt.name, got, want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := json.Marshal(NewData(issue, tt.item, tt.text))
+			if err != nil {
+				t.Fatalf("%v", err)
+			}
+			if want := `{"issue":` + issueJSON + `,"change":` + tt.change + `}`; string(got) != want {
+				t.Errorf("data =\n%s\nwant\n%s", got, want)
+			}
+		})
 	}
 }
 
@@ -72,13 +74,15 @@ func TestExcerpt(t *testing.T) {
 	}
 	item := Item{Field: "comment", Verb: VerbCreated, CommentID: ref(comment)}
 	for _, tt := range tests {
-		got := NewData(IssueSnapshot{}, item, &tt.text).Change.Excerpt
-		if got == nil || *got != tt.want {
-			t.Errorf("%s: excerpt = %s, want %d characters, %s", tt.name, value(got), utf8.RuneCountInString(tt.want), value(&tt.want))
-			continue
-		}
-		if !utf8.ValidString(*got) {
-			t.Errorf("%s: excerpt is not valid UTF-8", tt.name)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			got := NewData(IssueSnapshot{}, item, &tt.text).Change.Excerpt
+			if got == nil || *got != tt.want {
+				t.Errorf("excerpt = %s, want %d characters, %s", value(got), utf8.RuneCountInString(tt.want), value(&tt.want))
+				return
+			}
+			if !utf8.ValidString(*got) {
+				t.Error("excerpt is not valid UTF-8")
+			}
+		})
 	}
 }

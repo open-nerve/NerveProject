@@ -178,9 +178,11 @@ func TestLowestSortOrder(t *testing.T) {
 		{"carol, none", acme, carol, nil},
 		{"bob in beta, none", beta, bob, nil},
 	} {
-		got, err := s.LowestSortOrder(context.Background(), tt.workspace, tt.user)
-		if err != nil || jsonOf(t, got) != jsonOf(t, tt.want) {
-			t.Errorf("%s: LowestSortOrder() = %v, %v; want %v", tt.name, jsonOf(t, got), err, jsonOf(t, tt.want))
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := s.LowestSortOrder(context.Background(), tt.workspace, tt.user)
+			if err != nil || jsonOf(t, got) != jsonOf(t, tt.want) {
+				t.Errorf("LowestSortOrder() = %v, %v; want %v", jsonOf(t, got), err, jsonOf(t, tt.want))
+			}
+		})
 	}
 }

@@ -24,20 +24,22 @@ func TestATestDeliveryThatCannotGoEnds(t *testing.T) {
 		{"its secret not opening", func(w *drainWorld) { w.openErr = errDrainFailed }},
 		{"off, its owner refused", func(w *drainWorld) { w.hook.Active, w.refuse[bob] = false, shared.Forbidden() }},
 	} {
-		w := newDrainWorld(0)
-		w.addPing()
-		tt.set(w)
-		outcomes := []app.DrainOutcome{}
-		for range 3 {
-			outcome, err := w.work(t)
-			if outcomes = append(outcomes, outcome); err != nil || outcome == app.DrainDone {
-				break
+		t.Run(tt.name, func(t *testing.T) {
+			w := newDrainWorld(0)
+			w.addPing()
+			tt.set(w)
+			outcomes := []app.DrainOutcome{}
+			for range 3 {
+				outcome, err := w.work(t)
+				if outcomes = append(outcomes, outcome); err != nil || outcome == app.DrainDone {
+					break
+				}
 			}
-		}
-		if outcomes[len(outcomes)-1] != app.DrainDone || len(w.rows) != 0 || len(w.sent) != 0 {
-			t.Errorf("%s: answered %v, rows %d, sent %d; want DrainDone within three steps, the test delivery ended unsent", tt.name, outcomes,
-				len(w.rows), len(w.sent))
-		}
+			if outcomes[len(outcomes)-1] != app.DrainDone || len(w.rows) != 0 || len(w.sent) != 0 {
+				t.Errorf("answered %v, rows %d, sent %d; want DrainDone within three steps, the test delivery ended unsent", outcomes,
+					len(w.rows), len(w.sent))
+			}
+		})
 	}
 }
 
@@ -174,13 +176,15 @@ func TestErrorsNotOnARowAreTheCallers(t *testing.T) {
 			w.renderErr, w.stepErr = func(domain.Resource) error { return errDrainFailed }, unrecorded
 		}, unrecorded},
 	} {
-		w := newDrainWorld(1)
-		tt.set(w)
-		if _, err := w.work(t); !errors.Is(err, errDrainFailed) || len(w.rows) != 1 || w.rows[0].Errors != 0 || len(w.sent) != 0 {
-			t.Errorf("%s: %v, rows %d; want the error, the row as it was", tt.name, err, len(w.rows))
-		} else if tt.also != nil && !errors.Is(err, tt.also) {
-			t.Errorf("%s: %v; want it to say why the record failed too", tt.name, err)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			w := newDrainWorld(1)
+			tt.set(w)
+			if _, err := w.work(t); !errors.Is(err, errDrainFailed) || len(w.rows) != 1 || w.rows[0].Errors != 0 || len(w.sent) != 0 {
+				t.Errorf("%v, rows %d; want the error, the row as it was", err, len(w.rows))
+			} else if tt.also != nil && !errors.Is(err, tt.also) {
+				t.Errorf("%v; want it to say why the record failed too", err)
+			}
+		})
 	}
 }
 
@@ -197,17 +201,19 @@ func TestARowThatDoesNotReadEndsAtOnce(t *testing.T) {
 		{"a change of an unknown field", func(r *drainRow) { r.Changes = []byte(`[{"field": "name", "colour": "red"}]`) }},
 		{"its changes not a list", func(r *drainRow) { r.Changes = []byte(`{"field": "name"}`) }},
 	} {
-		w := newDrainWorld(2)
-		tt.set(w.rows[0])
-		id := w.rows[0].ID.String()
-		if outcome, err := w.work(t); outcome != app.DrainDone || err != nil || len(w.rows) != 0 || len(w.sent) != 1 || len(w.backoffs) != 0 ||
-			slices.Contains(w.calls, "step-error r1") {
-			t.Errorf("%s: Work = %v, %v, rows %d, sent %d, calls %q; want r1 ended, no step error, r2 sent", tt.name, outcome, err, len(w.rows),
-				len(w.sent), w.calls)
-		}
-		if lines := errorLines(w); len(lines) != 1 || !strings.Contains(lines[0], id) {
-			t.Errorf("%s: ERROR lines %q; want one naming r1", tt.name, lines)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			w := newDrainWorld(2)
+			tt.set(w.rows[0])
+			id := w.rows[0].ID.String()
+			if outcome, err := w.work(t); outcome != app.DrainDone || err != nil || len(w.rows) != 0 || len(w.sent) != 1 || len(w.backoffs) != 0 ||
+				slices.Contains(w.calls, "step-error r1") {
+				t.Errorf("Work = %v, %v, rows %d, sent %d, calls %q; want r1 ended, no step error, r2 sent", outcome, err, len(w.rows),
+					len(w.sent), w.calls)
+			}
+			if lines := errorLines(w); len(lines) != 1 || !strings.Contains(lines[0], id) {
+				t.Errorf("ERROR lines %q; want one naming r1", lines)
+			}
+		})
 	}
 }
 

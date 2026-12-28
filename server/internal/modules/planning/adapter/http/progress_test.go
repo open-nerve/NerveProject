@@ -12,6 +12,7 @@ import (
 
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/planning/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -91,7 +92,7 @@ func TestGetModuleProgress(t *testing.T) {
 	get := &fakeModuleProgress{answer: someProgress(t)}
 	h := newServer(t, httpadapter.UseCases{GetModuleProgress: get})
 	module := uuid.NewV7()
-	res, body := do(t, h, request(http.MethodGet, "/api/v0/modules/"+module.String()+"/progress", "alice", ""))
+	res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, "/api/v0/modules/"+module.String()+"/progress", "alice", ""))
 	if res.StatusCode != http.StatusOK || body != someProgressJSON+"\n" {
 		t.Errorf("GET = %d %s, want 200 %s", res.StatusCode, body, someProgressJSON)
 	}
@@ -102,11 +103,11 @@ func TestGetModuleProgress(t *testing.T) {
 	get.answer = domain.Progress{Counts: domain.Counts{Total: 1, Cancelled: 1}, Assignees: []domain.AssigneeDistribution{}, Labels: []domain.LabelDistribution{}}
 	want := `{"assignees":[],"backlog_issues":0,"burndown":null,"cancelled_issues":1,"completed_issues":0,"labels":[],"started_issues":0,` +
 		`"total_issues":1,"unstarted_issues":0}`
-	if res, body := do(t, h, request(http.MethodGet, "/api/v0/modules/"+module.String()+"/progress", "alice", "")); res.StatusCode != http.StatusOK ||
+	if res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, "/api/v0/modules/"+module.String()+"/progress", "alice", "")); res.StatusCode != http.StatusOK ||
 		body != want+"\n" {
 		t.Errorf("GET without a burndown = %d %s, want 200 %s", res.StatusCode, body, want)
 	}
-	if res, body := do(t, h, request(http.MethodGet, "/api/v0/modules/Release/progress", "alice", "")); res.StatusCode != http.StatusBadRequest ||
+	if res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, "/api/v0/modules/Release/progress", "alice", "")); res.StatusCode != http.StatusBadRequest ||
 		len(get.calls) != 2 {
 		t.Errorf("GET Release = %d %s, the use case %q; want 400 before it", res.StatusCode, body, get.calls)
 	}
@@ -123,7 +124,7 @@ func TestGetCycleProgress(t *testing.T) {
 	h := newServer(t, httpadapter.UseCases{GetCycleProgress: get})
 	cycle := uuid.NewV7()
 	path := "/api/v0/cycles/" + cycle.String() + "/progress"
-	res, body := do(t, h, request(http.MethodGet, path, "alice", ""))
+	res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, path, "alice", ""))
 	stored, err := domain.EncodeFrozen(frozen)
 	if err != nil {
 		t.Fatal(err)
@@ -138,10 +139,10 @@ func TestGetCycleProgress(t *testing.T) {
 	// Not frozen, or not shown to the caller.
 	get.answer.Status, get.answer.Snapshot = domain.StatusCurrent, nil
 	want = `{"status":"current","live":` + someProgressJSON + `,"progress_snapshot":null}`
-	if res, body := do(t, h, request(http.MethodGet, path, "alice", "")); res.StatusCode != http.StatusOK || !sameJSON(t, []byte(body), []byte(want)) {
+	if res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, path, "alice", "")); res.StatusCode != http.StatusOK || !sameJSON(t, []byte(body), []byte(want)) {
 		t.Errorf("GET not frozen = %d %s, want 200 %s", res.StatusCode, body, want)
 	}
-	if res, body := do(t, h, request(http.MethodGet, "/api/v0/cycles/Sprint/progress", "alice", "")); res.StatusCode != http.StatusBadRequest ||
+	if res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, "/api/v0/cycles/Sprint/progress", "alice", "")); res.StatusCode != http.StatusBadRequest ||
 		len(get.calls) != 2 {
 		t.Errorf("GET Sprint = %d %s, the use case %q; want 400 before it", res.StatusCode, body, get.calls)
 	}
@@ -160,17 +161,19 @@ func TestProgressRefusals(t *testing.T) {
 		{"a role refused", shared.Forbidden(), http.StatusForbidden, forbiddenJSON, forbiddenJSON},
 		{"a failure", errGone, http.StatusInternalServerError, internalErrorJSON, internalErrorJSON},
 	} {
-		h := newServer(t, httpadapter.UseCases{GetCycleProgress: &fakeCycleProgress{err: tt.err}, GetModuleProgress: &fakeModuleProgress{err: tt.err}})
-		for _, c := range []struct{ path, want string }{
-			{"/api/v0/cycles/" + uuid.NewV7().String() + "/progress", tt.cycle},
-			{"/api/v0/modules/" + uuid.NewV7().String() + "/progress", tt.module},
-		} {
-			if c.want == "" {
-				continue
+		t.Run(tt.name, func(t *testing.T) {
+			h := newServer(t, httpadapter.UseCases{GetCycleProgress: &fakeCycleProgress{err: tt.err}, GetModuleProgress: &fakeModuleProgress{err: tt.err}})
+			for _, c := range []struct{ path, want string }{
+				{"/api/v0/cycles/" + uuid.NewV7().String() + "/progress", tt.cycle},
+				{"/api/v0/modules/" + uuid.NewV7().String() + "/progress", tt.module},
+			} {
+				if c.want == "" {
+					continue
+				}
+				if res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, c.path, "alice", "")); res.StatusCode != tt.status || body != c.want+"\n" {
+					t.Errorf("GET %s = %d %s, want %d %s", c.path, res.StatusCode, body, tt.status, c.want)
+				}
 			}
-			if res, body := do(t, h, request(http.MethodGet, c.path, "alice", "")); res.StatusCode != tt.status || body != c.want+"\n" {
-				t.Errorf("%s: GET %s = %d %s, want %d %s", tt.name, c.path, res.StatusCode, body, tt.status, c.want)
-			}
-		}
+		})
 	}
 }

@@ -99,6 +99,7 @@ func TestWantNone(t *testing.T) {
 		{"Enter ops", ""},
 		{"Begin", `a call of "Begin"; want none`},
 		{"Answers.Now", `a call of "Answers.Now"; want none`},
+		{"Authorize", ""},
 		{"Entr", `as "Entr", so no call`},
 		{"Lock", `as "Lock", so no call`},
 		{"Now", `as "Now", so no call`},

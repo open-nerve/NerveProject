@@ -2,91 +2,35 @@ package postgresadapter_test
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"slices"
 	"testing"
 	"time"
 	"uuid"
 
-	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
-	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
+	"github.com/open-nerve/NerveProject/server/internal/platform/purge/purgetest"
 )
 
-func purgeID(n int) uuid.UUID { return uuid.MustParse(fmt.Sprintf("0199a2b4-0000-7000-8000-%012x", n)) }
-
-// Missing a table binding, cutoff, cursor or limit must lose a direct deletion
-// or a retained row. Controls have live parent chains so CASCADE cannot hide it.
+// A row under a work item hangs from a live one, so that nothing takes it
+// along.
 func TestIssuePurgeAllTables(t *testing.T) {
 	for _, st := range batchStatements {
 		t.Run(st.table, func(t *testing.T) {
-			s, pool := newStore(t)
-			ctx := context.Background()
+			_, pool := newStore(t)
 			by := newAccount(t, pool, "purge@corp.com")
 			p := newProject(t, pool, newWorkspace(t, pool, "purge"), "PURGE")
 			parent := uuid.NewV7()
 			newIssue(t, pool, p, parent, 1, by)
-			cutoff := now.Add(-60 * 24 * time.Hour)
-			old, older, recent := now.Add(-61*24*time.Hour), now.Add(-62*24*time.Hour), now.Add(-59*24*time.Hour)
-			for n, row := range []struct {
-				n  int
-				at *time.Time
-			}{{30, &older}, {10, &old}, {20, &cutoff}, {40, &recent}, {50, nil}} {
-				st.insert(t, pool, p, parent, purgeID(row.n), by, n)
-				if row.at != nil {
-					exec(t, pool, "UPDATE "+st.table+" SET deleted_at=$2 WHERE id=$1", purgeID(row.n), *row.at)
-				}
-			}
-			// Smaller eligible id remains: removing id > After deletes it instead of 30.
-			ids, err := s.Purger(nil).Page(ctx, cutoff, 1, purge.Cursor{Table: st.table, After: purgeID(15)})
-			if err != nil || ids.Deleted != 1 || ids.Scanned != 1 || ids.Cursor.After != purgeID(30) {
-				t.Fatalf("nonzero cursor batch=%v,%v; want [30] while eligible 10 remains", ids, err)
-			}
-			rollback := errors.New("rollback caller")
-			err = postgres.NewTxManager(pool, time.Second).WithinTx(ctx, func(txctx context.Context) error {
-				ids, e := s.Purger(nil).Page(txctx, cutoff, 1, purge.Cursor{Table: st.table})
-				if e != nil || ids.Deleted != 1 || ids.Scanned != 1 || ids.Cursor.After != purgeID(10) {
-					t.Fatalf("independent batch=%v,%v; want [10]", ids, e)
-				}
-				return rollback
-			})
-			if !errors.Is(err, rollback) {
-				t.Fatal(err)
-			}
-			if count, err := purgeAll(issue.Provide(pool, nil).Purger, ctx, cutoff, 1); err != nil || count != 0 {
-				t.Fatalf("remaining purge=%d,%v; want 0", count, err)
-			}
-			for _, n := range []int{10, 20, 30, 40, 50} {
-				var exists bool
-				if err := pool.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM "+st.table+" WHERE id=$1)", purgeID(n)).Scan(&exists); err != nil || exists != (n != 10 && n != 30) {
-					t.Fatalf("%s id %d exists=%v err=%v", st.table, n, exists, err)
-				}
-			}
-			// Make every table nonempty for the real Provide binding, not only its adapter.
-			st.insert(t, pool, p, parent, purgeID(60), by, 60)
-			exec(t, pool, "UPDATE "+st.table+" SET deleted_at=$2 WHERE id=$1", purgeID(60), old)
-			if count, err := purgeAll(issue.Provide(pool, nil).Purger, ctx, cutoff, 1); err != nil || count != 1 {
-				t.Fatalf("bound %s direct deletion=%d,%v; want 1", st.table, count, err)
-			}
-			// A later statement's failure cannot roll back the prior pool batch.
-			for _, n := range []int{61, 70} {
-				st.insert(t, pool, p, parent, purgeID(n), by, n)
-				exec(t, pool, "UPDATE "+st.table+" SET deleted_at=$2 WHERE id=$1", purgeID(n), old)
-			}
-			exec(t, pool, `CREATE FUNCTION fail_purge() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF OLD.id='0199a2b4-0000-7000-8000-000000000046'::uuid THEN RAISE EXCEPTION 'purge fixture failure'; END IF; RETURN OLD; END $$`)
-			exec(t, pool, "CREATE TRIGGER fail_purge BEFORE DELETE ON "+st.table+" FOR EACH ROW EXECUTE FUNCTION fail_purge()")
-			count, purgeErr := purgeAll(issue.Provide(pool, nil).Purger, ctx, cutoff, 1)
-			var pe *pgconn.PgError
-			if count != 1 || !errors.As(purgeErr, &pe) || pe.Message != "purge fixture failure" {
-				t.Fatalf("%s committed count=%d,%v; want 1 and original PG error", st.table, count, purgeErr)
-			}
-			var committed, failed bool
-			if err := pool.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM "+st.table+" WHERE id=$1),EXISTS(SELECT 1 FROM "+st.table+" WHERE id=$2)", purgeID(61), purgeID(70)).Scan(&committed, &failed); err != nil || committed || !failed {
-				t.Fatalf("%s persisted progress=%v,%v err=%v; want false,true", st.table, committed, failed, err)
-			}
+			purgetest.Table{Name: st.table, Pool: pool, Tx: postgres.NewTxManager(pool, time.Second), Purger: issue.Provide(pool, nil).Purger, Now: now,
+				Insert: func(n int, deleted *time.Time) {
+					st.insert(t, pool, p, parent, purgetest.ID(n), by, n)
+					if deleted != nil {
+						exec(t, pool, "UPDATE "+st.table+" SET deleted_at=$2 WHERE id=$1", purgetest.ID(n), *deleted)
+					}
+				}}.Check(t)
 		})
 	}
 	t.Run("child order and cascades", testIssuePurgeGraph)
@@ -100,16 +44,23 @@ func TestIssuePurgeAllTables(t *testing.T) {
 			n  int
 			at *time.Time
 		}{{30, &old}, {10, &old}, {20, &cutoff}, {40, &recent}, {50, nil}} {
-			exec(t, pool, "INSERT INTO draft_issues(id,workspace_id,created_by_id,deleted_at) VALUES($1,$2,$3,$4)", purgeID(row.n), workspace, by, row.at)
+			workspaceDraft(t, pool, purgetest.ID(row.n), workspace, by, row.at)
 		}
-		if count, err := purgeAll(issue.Provide(pool, nil).Purger, ctx, cutoff, 1); err != nil || count != 2 {
+		if count, err := purgetest.All(ctx, issue.Provide(pool, nil).Purger, cutoff, 1); err != nil || count != 2 {
 			t.Fatalf("workspace-only drafts=%d,%v; want 2", count, err)
 		}
 		var ids []uuid.UUID
-		if err := pool.QueryRow(ctx, "SELECT array_agg(id ORDER BY id) FROM draft_issues").Scan(&ids); err != nil || !slices.Equal(ids, []uuid.UUID{purgeID(20), purgeID(40), purgeID(50)}) {
+		if err := pool.QueryRow(ctx, "SELECT array_agg(id ORDER BY id) FROM draft_issues").Scan(&ids); err != nil || !slices.Equal(ids, []uuid.UUID{purgetest.ID(20), purgetest.ID(40), purgetest.ID(50)}) {
 			t.Fatalf("workspace draft controls=%v,%v; want 20,40,50", ids, err)
 		}
 	})
+}
+
+// workspaceDraft writes a draft of no project, deleted at deleted, live when
+// it is nil.
+func workspaceDraft(t *testing.T, pool *pgxpool.Pool, id, workspace, by uuid.UUID, deleted *time.Time) {
+	t.Helper()
+	exec(t, pool, "INSERT INTO draft_issues(id,workspace_id,created_by_id,deleted_at) VALUES($1,$2,$3,$4)", id, workspace, by, deleted)
 }
 
 func testIssuePurgeGraph(t *testing.T) {
@@ -118,7 +69,7 @@ func testIssuePurgeGraph(t *testing.T) {
 	by := newAccount(t, pool, "graph@corp.com")
 	p := newProject(t, pool, newWorkspace(t, pool, "graph"), "GRAPH")
 	cutoff, old, recent := now.Add(-60*24*time.Hour), now.Add(-61*24*time.Hour), now.Add(-59*24*time.Hour)
-	root, mid, leaf, live := purgeID(90), purgeID(91), purgeID(92), purgeID(93)
+	root, mid, leaf, live := purgetest.ID(90), purgetest.ID(91), purgetest.ID(92), purgetest.ID(93)
 	for n, id := range []uuid.UUID{root, mid, leaf, live} {
 		newIssue(t, pool, p, id, n+1, by)
 	}
@@ -131,7 +82,7 @@ func testIssuePurgeGraph(t *testing.T) {
 		if st.table == "issues" {
 			continue
 		}
-		id := purgeID(100 + n)
+		id := purgetest.ID(100 + n)
 		st.insert(t, pool, p, root, id, by, n)
 		exec(t, pool, "UPDATE "+st.table+" SET deleted_at=$2 WHERE id=$1", id, old)
 	}
@@ -140,19 +91,19 @@ func testIssuePurgeGraph(t *testing.T) {
 	// comment_reactions' fixture creates an additional comment.
 	// Opposite direction and all stored relation kinds are independently eligible.
 	for n, kind := range []string{"blocked_by", "duplicate", "relates_to"} {
-		id := purgeID(150 + n)
+		id := purgetest.ID(150 + n)
 		newRelation(t, pool, p, live, root, id, kind, by)
 		exec(t, pool, "UPDATE issue_relations SET deleted_at=$2 WHERE id=$1", id, old)
 	}
 	// Workspace-only draft is not reachable through an issue or project purge.
-	exec(t, pool, "INSERT INTO draft_issues(id,workspace_id,created_by_id,deleted_at) VALUES($1,$2,$3,$4)", purgeID(160), p.workspace, by, old)
+	workspaceDraft(t, pool, purgetest.ID(160), p.workspace, by, &old)
 	// 15 owned child rows + the reaction fixture's extra comment + 3 reverse
 	// relations + 1 workspace-only draft + 1 root; recent descendants cascade,
 	// and so do the cycle and intake fixtures' work items under root
 	// (aCycleRow, anIntakeRow), whose old cycle and intake rows count
 	// directly only when cycle_issues and intake_issues go before issues.
 	const wantDirect = 21
-	if count, err := purgeAll(issue.Provide(pool, nil).Purger, ctx, cutoff, 1); err != nil || count != wantDirect {
+	if count, err := purgetest.All(ctx, issue.Provide(pool, nil).Purger, cutoff, 1); err != nil || count != wantDirect {
 		t.Fatalf("graph direct count=%d,%v; want %d", count, err, wantDirect)
 	}
 	var remaining []uuid.UUID

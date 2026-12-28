@@ -17,7 +17,7 @@ import (
 // over newWrites' fakes, its clock logged.
 func newArchive(archive bool) (*app.ArchiveProject, *writeFixture) {
 	f := newWrites()
-	d := app.ArchiveProjectDeps{Projects: f.store, Locks: f.locks(), Tx: f.tx, Clock: clockAt{clockNow, f.log}, Caller: imageCaller{f.log}, Images: noProjectImages{},
+	d := app.ArchiveProjectDeps{Projects: f.store, Locks: f.locks(), Tx: f.tx, Clock: f.log.clock(), Caller: imageCaller{f.log}, Images: noProjectImages{},
 		Events: f.events}
 	if archive {
 		return app.NewArchiveProject(d), f
@@ -139,10 +139,10 @@ func TestArchiveProjectReturnsEachFailure(t *testing.T) {
 		all := archived(webID, archive)
 		tests := []failing{
 			{"the lock", func(f *writeFixture) { f.store.errs = map[string]error{"LockProject": failure} }, sharedtest.UnderTheLock},
-			{"the decision", func(f *writeFixture) { f.auth.errs = map[grantKey]error{{bob, acme.ID}: failure} }, sharedtest.UnderTheLock},
+			{"the decision", func(f *writeFixture) { f.auth.Fail(bob, acme.ID, failure) }, sharedtest.UnderTheLock},
 			{"the change", func(f *writeFixture) { f.store.errs = map[string]error{"SetArchived": failure} }, "SetArchived"},
 			{"the answer", func(f *writeFixture) { f.store.errs = map[string]error{"GetProject": failure} }, "GetProject"},
-			{"the commit", func(f *writeFixture) { f.tx.commitErr = failure }, "GetProject"},
+			{"the commit", func(f *writeFixture) { f.tx.CommitErr = failure }, "GetProject"},
 		}
 		if archive {
 			tests = append(tests, failing{"the event", func(f *writeFixture) { f.events.err = failure }, "Publish"})

@@ -5,7 +5,9 @@ import (
 	"slices"
 	"testing"
 
+	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/project/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -14,9 +16,9 @@ import (
 // declares them.
 func TestDeleteProject(t *testing.T) {
 	del := &fakeDelete{}
-	h := newServer(t, fakes{delete: del})
+	h := newServer(t, httpadapter.UseCases{DeleteProject: del})
 	path := "/api/v0/projects/" + webID.String()
-	if res, body := do(t, h, request(http.MethodDelete, path, "bob", "")); res.StatusCode != http.StatusNoContent || body != "" {
+	if res, body := apitest.Do(t, h, apitest.Request(http.MethodDelete, path, "bob", "")); res.StatusCode != http.StatusNoContent || body != "" {
 		t.Errorf("DELETE = %d %q, want 204 and no body", res.StatusCode, body)
 	}
 	if want := []string{"bob " + webID.String()}; !slices.Equal(del.calls, want) {
@@ -30,9 +32,11 @@ func TestDeleteProject(t *testing.T) {
 		{domain.ErrNotFound, http.StatusNotFound, projectNotFoundJSON},
 		{shared.Forbidden(), http.StatusForbidden, forbiddenJSON},
 	} {
-		h := newServer(t, fakes{delete: &fakeDelete{err: tt.err}})
-		if res, body := do(t, h, request(http.MethodDelete, path, "alice", "")); res.StatusCode != tt.status || body != tt.want+"\n" {
-			t.Errorf("DELETE = %d %s, want %d %s", res.StatusCode, body, tt.status, tt.want)
-		}
+		t.Run(tt.err.Error(), func(t *testing.T) {
+			h := newServer(t, httpadapter.UseCases{DeleteProject: &fakeDelete{err: tt.err}})
+			if res, body := apitest.Do(t, h, apitest.Request(http.MethodDelete, path, "alice", "")); res.StatusCode != tt.status || body != tt.want+"\n" {
+				t.Errorf("DELETE = %d %s, want %d %s", res.StatusCode, body, tt.status, tt.want)
+			}
+		})
 	}
 }

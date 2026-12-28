@@ -16,10 +16,10 @@ import (
 
 // newRemoveMember is RemoveWorkspaceMember over membersFixture's fakes: in
 // acme alice is the admin, bob a member, carol's membership has ended.
-func newRemoveMember() (*app.RemoveWorkspaceMember, *membersFixture, *fakeTx) {
+func newRemoveMember() (*app.RemoveWorkspaceMember, *membersFixture, *sharedtest.Tx) {
 	f := newMembers()
-	tx := &fakeTx{log: f.log}
-	return app.NewRemoveWorkspaceMember(app.RemoveMemberDeps{Members: f.workspaces, Profiles: f.profiles, Projects: f.projects, Auth: f.auth, Tx: tx, Clock: clockAt{at: clockNow}}), f, tx
+	tx := &sharedtest.Tx{Log: &f.log.calls}
+	return app.NewRemoveWorkspaceMember(app.RemoveMemberDeps{Members: f.workspaces, Profiles: f.profiles, Projects: f.projects, Auth: f.auth, Tx: tx, Clock: sharedtest.Clock{At: clockNow}}), f, tx
 }
 
 // endingCalls are the calls of the ending of user's membership of
@@ -41,7 +41,7 @@ func endingCalls(workspace uuid.UUID, user app.AccountState, by uuid.UUID) []str
 // which is no *shared.Error, and the call it is, the last.
 type endingFailure struct {
 	name string
-	set  func(f *membersFixture, tx *fakeTx)
+	set  func(f *membersFixture, tx *sharedtest.Tx)
 	want error
 	at   string
 }
@@ -55,21 +55,25 @@ type endingFailure struct {
 func endingFailures() []endingFailure {
 	failure := errors.New("connection reset")
 	return []endingFailure{
-		{"the address", func(f *membersFixture, _ *fakeTx) { f.profiles.err = failure }, failure, "PublicProfiles"},
-		{"a member without an account", func(f *membersFixture, _ *fakeTx) { f.profiles.profiles = profiles[:2] }, nil, "PublicProfiles"},
-		{"another account's profile for his", func(f *membersFixture, _ *fakeTx) { f.profiles.slipped = profiles[:1] }, nil,
+		{"the address", func(f *membersFixture, _ *sharedtest.Tx) { f.profiles.err = failure }, failure, "PublicProfiles"},
+		{"a member without an account", func(f *membersFixture, _ *sharedtest.Tx) { f.profiles.profiles = profiles[:2] }, nil, "PublicProfiles"},
+		{"another account's profile for his", func(f *membersFixture, _ *sharedtest.Tx) { f.profiles.slipped = profiles[:1] }, nil,
 			"PublicProfiles"},
-		{"the invitations", func(f *membersFixture, _ *fakeTx) {
+		{"the invitations", func(f *membersFixture, _ *sharedtest.Tx) {
 			f.workspaces.endErrs = map[string]error{"DeletePendingInvitations": failure}
 		},
 			failure, "DeletePendingInvitations"},
-		{"the membership", func(f *membersFixture, _ *fakeTx) { f.workspaces.endErrs = map[string]error{"EndMember": failure} }, failure,
+		{"the membership", func(f *membersFixture, _ *sharedtest.Tx) {
+			f.workspaces.endErrs = map[string]error{"EndMember": failure}
+		}, failure,
 			"EndMember"},
-		{"the projects' step", func(f *membersFixture, _ *fakeTx) { f.projects.errs = map[string]error{"EndMemberships": failure} }, failure, "EndMemberships"},
-		{"the only admin of a project", func(f *membersFixture, _ *fakeTx) {
+		{"the projects' step", func(f *membersFixture, _ *sharedtest.Tx) {
+			f.projects.errs = map[string]error{"EndMemberships": failure}
+		}, failure, "EndMemberships"},
+		{"the only admin of a project", func(f *membersFixture, _ *sharedtest.Tx) {
 			f.projects.errs = map[string]error{"EndMemberships": projectSoleAdmin}
 		}, projectSoleAdmin, "EndMemberships"},
-		{"the commit", func(_ *membersFixture, tx *fakeTx) { tx.commitErr = failure }, failure, "EndMemberships"},
+		{"the commit", func(_ *membersFixture, tx *sharedtest.Tx) { tx.CommitErr = failure }, failure, "EndMemberships"},
 	}
 }
 
@@ -80,7 +84,7 @@ func endingFailures() []endingFailure {
 // the use case's own error, no *shared.Error, so a 500. The use case, whose
 // steps are all when nothing fails, stopped at the failing one, in the one
 // transaction: nothing runs after it, and it is not tried again.
-func (tt endingFailure) check(t *testing.T, err error, f *membersFixture, tx *fakeTx, all []string) {
+func (tt endingFailure) check(t *testing.T, err error, f *membersFixture, tx *sharedtest.Tx, all []string) {
 	t.Helper()
 	var se *shared.Error
 	switch {
@@ -94,12 +98,12 @@ func (tt endingFailure) check(t *testing.T, err error, f *membersFixture, tx *fa
 	if tt.want != nil && errors.As(err, &se) && error(se) != tt.want {
 		t.Errorf("%s failing: Execute() = %v, answered as %s; want %v and no other problem", tt.name, err, se.Code, tt.want)
 	}
-	if !tx.answered(err) {
+	if !tx.Answered(err) {
 		t.Errorf("%s failing: Execute() = %v, the transaction's function returned %v, its commit failing with %v; want the answer to come "+
-			"out of the transaction as itself", tt.name, err, tx.returned, tx.commitErr)
+			"out of the transaction as itself", tt.name, err, tx.Returned, tx.CommitErr)
 	}
-	if tx.calls != 1 {
-		t.Errorf("%s failing: %d transactions, want one", tt.name, tx.calls)
+	if tx.Calls != 1 {
+		t.Errorf("%s failing: %d transactions, want one", tt.name, tx.Calls)
 	}
 	lockPath.WantGotTo(t, f.log.calls, lockPath.Stopped(all, tt.at)...)
 }
@@ -115,8 +119,8 @@ func TestRemoveWorkspaceMemberLocksThenDecidesThenEnds(t *testing.T) {
 
 	err := uc.Execute(as(alice), bobInAcme.ID)
 
-	if err != nil || tx.calls != 1 {
-		t.Errorf("Execute() = %v in %d transactions; want nil in one", err, tx.calls)
+	if err != nil || tx.Calls != 1 {
+		t.Errorf("Execute() = %v in %d transactions; want nil in one", err, tx.Calls)
 	}
 	sharedtest.WantWrites(t, f.log.calls, append(lockedMember(alice, bobInAcme, domain.ActionMemberRemove), endingCalls(acme.ID, bob, alice.ID)...)...)
 	if m, err := f.workspaces.MemberByID(context.Background(), bobInAcme.ID); err != nil || m.IsActive {
@@ -137,7 +141,7 @@ func TestRemoveWorkspaceMemberLocksThenDecidesThenEnds(t *testing.T) {
 // logs its reads among the calls: no refusal reads it.
 func TestRemoveWorkspaceMemberRefusals(t *testing.T) {
 	failure := errors.New("connection reset")
-	forbidBob := func(f *membersFixture) { f.auth.errs = map[grantKey]error{{bob.ID, acme.ID}: shared.Forbidden()} }
+	forbidBob := func(f *membersFixture) { f.auth.Fail(bob.ID, acme.ID, shared.Forbidden()) }
 	stranger := domain.Membership{ID: uuid.NewV7(), WorkspaceID: uuid.NewV7(), MemberID: bob.ID, Role: shared.RoleMember, IsActive: true}
 	tests := []struct {
 		name string
@@ -161,7 +165,7 @@ func TestRemoveWorkspaceMemberRefusals(t *testing.T) {
 			domain.ErrMemberNotFound},
 		{"of beta when read again under the lock", alice, bobInAcme.ID,
 			func(f *membersFixture) {
-				f.auth.grants[grantKey{alice.ID, beta.ID}] = shared.Grant{WorkspaceRole: shared.RoleAdmin}
+				f.auth.Grants[sharedtest.Who{alice.ID, beta.ID}] = shared.Grant{WorkspaceRole: shared.RoleAdmin}
 				f.workspaces.onLock = func() { f.workspaces.memberships[acme.ID][1].WorkspaceID = beta.ID }
 			},
 			domain.ErrMemberNotFound},
@@ -184,30 +188,30 @@ func TestRemoveWorkspaceMemberRefusals(t *testing.T) {
 		{"the read under the lock failed", alice, bobInAcme.ID,
 			func(f *membersFixture) { f.workspaces.onLock = func() { f.workspaces.membersErr = failure } }, failure},
 		{"the Authorizer failed", alice, bobInAcme.ID,
-			func(f *membersFixture) { f.auth.errs = map[grantKey]error{{alice.ID, acme.ID}: failure} }, failure},
+			func(f *membersFixture) { f.auth.Fail(alice.ID, acme.ID, failure) }, failure},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			f := newMembers()
-			tx := &fakeTx{log: f.log}
-			uc := app.NewRemoveWorkspaceMember(app.RemoveMemberDeps{Members: f.workspaces, Profiles: f.profiles, Projects: f.projects, Auth: f.auth, Tx: tx, Clock: clockAt{clockNow, f.log}})
+			tx := &sharedtest.Tx{Log: &f.log.calls}
+			uc := app.NewRemoveWorkspaceMember(app.RemoveMemberDeps{Members: f.workspaces, Profiles: f.profiles, Projects: f.projects, Auth: f.auth, Tx: tx, Clock: f.log.clock()})
 			if tt.set != nil {
 				tt.set(f)
 			}
 			err := uc.Execute(as(tt.user), tt.id)
-			if !errors.Is(err, tt.want) || !tx.answered(err) {
-				t.Errorf("Execute() = %v, the transaction's function returned %v; want %v from it", err, tx.returned, tt.want)
+			if !errors.Is(err, tt.want) || !tx.Answered(err) {
+				t.Errorf("Execute() = %v, the transaction's function returned %v; want %v from it", err, tx.Returned, tt.want)
 			}
-			answeredAs(t, tt.name, err, tt.want)
-			if tx.calls != 1 {
-				t.Errorf("%d transactions, want one", tx.calls)
+			answeredAs(t, err, tt.want)
+			if tx.Calls != 1 {
+				t.Errorf("%d transactions, want one", tx.Calls)
 			}
 			lockPath.WantGotTo(t, f.log.calls, underTheLock...)
 		})
 	}
 	uc, f, tx := newRemoveMember()
-	if err := uc.Execute(context.Background(), bobInAcme.ID); !errors.Is(err, shared.Unauthenticated()) || len(f.log.calls) != 0 || tx.calls != 0 {
-		t.Errorf("Execute() without an actor = %v, calls %q in %d transactions; want 401 unauthorized and no call", err, f.log.calls, tx.calls)
+	if err := uc.Execute(context.Background(), bobInAcme.ID); !errors.Is(err, shared.Unauthenticated()) || len(f.log.calls) != 0 || tx.Calls != 0 {
+		t.Errorf("Execute() without an actor = %v, calls %q in %d transactions; want 401 unauthorized and no call", err, f.log.calls, tx.Calls)
 	}
 }
 

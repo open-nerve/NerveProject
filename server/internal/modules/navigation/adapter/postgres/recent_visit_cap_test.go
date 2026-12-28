@@ -181,25 +181,9 @@ func TestTheTrimPassesOverAHeldVisit(t *testing.T) {
 func TestTheRecentVisitsLockIsOnePersonsInOneWorkspace(t *testing.T) {
 	s, pool := newStore(t)
 	w := newViews(t, pool)
-	held, release, done := make(chan struct{}), make(chan struct{}), make(chan error, 1)
-	released := false
-	defer func() {
-		if !released {
-			close(release)
-		}
-	}()
-	go func() {
-		done <- postgres.NewTxManager(pool, 10*time.Second).WithinTx(context.Background(), func(ctx context.Context) error {
-			err := s.LockRecentVisits(ctx, w.owner, w.workspace)
-			close(held)
-			if err != nil {
-				return err
-			}
-			<-release
-			return nil
-		})
-	}()
-	<-held
+	release := pgtest.Hold(t, postgres.NewTxManager(pool, 10*time.Second), func(ctx context.Context) error {
+		return s.LockRecentVisits(ctx, w.owner, w.workspace)
+	})
 	quick := postgres.NewTxManager(pool, time.Second, postgres.LockTimeout(time.Second))
 	for _, other := range []struct{ user, workspace uuid.UUID }{{w.other, w.workspace}, {w.owner, w.elsewhere}} {
 		if err := quick.WithinTx(context.Background(), func(ctx context.Context) error { return s.LockRecentVisits(ctx, other.user, other.workspace) }); err != nil {
@@ -226,9 +210,7 @@ func TestTheRecentVisitsLockIsOnePersonsInOneWorkspace(t *testing.T) {
 		t.Fatal("a second transaction took his lock while the first held it")
 	default:
 	}
-	released = true
-	close(release)
-	if err := <-done; err != nil {
+	if err := release(); err != nil {
 		t.Fatal(err)
 	}
 	if err := <-second; err != nil {

@@ -36,7 +36,7 @@ func TestAStoppedAssetCleanupResumesInsideItsPage(t *testing.T) {
 	deleted := 0
 	faulting := faultingCleanupObjects{objects, deleteObjectFunc(func(ctx context.Context, key domain.ObjectKey) error {
 		if _, inside := postgres.Tx(ctx); inside || w.pool.Stat().AcquiredConns() != 0 {
-			t.Fatal("inventory Delete holds database resources")
+			t.Fatalf("inventory Delete holds database resources: inside = %t", inside)
 		}
 		if deleted == 1 {
 			stop()

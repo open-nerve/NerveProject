@@ -35,9 +35,11 @@ func TestCreationActivity(t *testing.T) {
 			[]Activity{created, assigned(ben, "ben"), assigned(ann, "Ann L.")}},
 	}
 	for _, tt := range tests {
-		if got := CreationActivity(tt.assignees); !reflect.DeepEqual(got, tt.want) {
-			t.Errorf("%s: CreationActivity() = %+v, want %+v", tt.name, got, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			if got := CreationActivity(tt.assignees); !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("CreationActivity() = %+v, want %+v", got, tt.want)
+			}
+		})
 	}
 }
 
@@ -103,9 +105,11 @@ func TestUpdateActivity(t *testing.T) {
 			assigned(ann, "ann"), unassigned(ann, "ann"), unassigned(ben, "ben")}},
 	}
 	for _, tt := range tests {
-		if got := UpdateActivity(tt.u); !reflect.DeepEqual(got, tt.want) {
-			t.Errorf("%s: UpdateActivity() = %+v, want %+v", tt.name, got, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			if got := UpdateActivity(tt.u); !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("UpdateActivity() = %+v, want %+v", got, tt.want)
+			}
+		})
 	}
 }
 

@@ -18,19 +18,19 @@ func ptr[T any](v T) *T { return &v }
 // acme's admin, bob beta's.
 type updateFixture struct {
 	log        *callLog
-	tx         *fakeTx
+	tx         *sharedtest.Tx
 	workspaces *fakeWorkspaces
-	auth       *fakeAuthorizer
+	auth       *sharedtest.Authorizer
 }
 
 func newUpdate() (*app.UpdateWorkspace, *updateFixture) {
 	log := &callLog{}
-	f := &updateFixture{log: log, tx: &fakeTx{log: log}, workspaces: &fakeWorkspaces{log: log, workspaces: []domain.Workspace{acme, beta}},
-		auth: &fakeAuthorizer{log: log, grants: map[grantKey]shared.Grant{
+	f := &updateFixture{log: log, tx: &sharedtest.Tx{Log: &log.calls}, workspaces: &fakeWorkspaces{log: log, workspaces: []domain.Workspace{acme, beta}},
+		auth: &sharedtest.Authorizer{Log: &log.calls, Grants: map[sharedtest.Who]shared.Grant{
 			{alice.ID, acme.ID}: {WorkspaceRole: shared.RoleAdmin},
 			{bob.ID, beta.ID}:   {WorkspaceRole: shared.RoleAdmin},
 		}}}
-	return updateWorkspace(f.workspaces, f.auth, f.tx, clockAt{at: clockNow}), f
+	return updateWorkspace(f.workspaces, f.auth, f.tx, sharedtest.Clock{At: clockNow}), f
 }
 
 // UpdateWorkspace locks the workspace FOR NO KEY UPDATE, then decides, then
@@ -41,38 +41,41 @@ func newUpdate() (*app.UpdateWorkspace, *updateFixture) {
 func TestUpdateWorkspaceLocksThenDecidesThenWrites(t *testing.T) {
 	size := "11-50"
 	tests := []struct {
+		name string
 		user app.AccountState
 		w    domain.Workspace
 		p    domain.WorkspacePatch
 		call string
 	}{
-		{alice, acme, domain.WorkspacePatch{Name: ptr("Acme Inc"), OrganizationSize: &size, Timezone: ptr("Asia/Shanghai")},
+		{"its name, size and time zone", alice, acme, domain.WorkspacePatch{Name: ptr("Acme Inc"), OrganizationSize: &size, Timezone: ptr("Asia/Shanghai")},
 			`name="Acme Inc" size="11-50" timezone="Asia/Shanghai"`},
-		{bob, beta, domain.WorkspacePatch{Timezone: ptr("Europe/Paris")}, `name=<nil> size=<nil> timezone="Europe/Paris"`},
-		{alice, acme, domain.WorkspacePatch{}, `name=<nil> size=<nil> timezone=<nil>`},
+		{"its time zone", bob, beta, domain.WorkspacePatch{Timezone: ptr("Europe/Paris")}, `name=<nil> size=<nil> timezone="Europe/Paris"`},
+		{"nothing", alice, acme, domain.WorkspacePatch{}, `name=<nil> size=<nil> timezone=<nil>`},
 	}
 	for _, tt := range tests {
-		uc, f := newUpdate()
-		got, err := uc.Execute(as(tt.user), tt.w.Slug, tt.p)
-		want := tt.w
-		if tt.p.Name != nil {
-			want.Name = *tt.p.Name
-		}
-		if tt.p.OrganizationSize != nil {
-			want.OrganizationSize = tt.p.OrganizationSize
-		}
-		if tt.p.Timezone != nil {
-			want.Timezone = *tt.p.Timezone
-		}
-		want.Role, want.UpdatedAt = shared.RoleAdmin, now
-		if err != nil || got != want {
-			t.Errorf("%s, %s: Execute() = %+v, %v; want %+v", tt.user.Email, tt.w.Slug, got, err, want)
-		}
-		if f.tx.calls != 1 {
-			t.Errorf("%s, %s: %d transactions, want one", tt.user.Email, tt.w.Slug, f.tx.calls)
-		}
-		sharedtest.WantWrites(t, f.log.calls, append(afterHisCredential(tt.user, lockedDecision(tt.user, tt.w, "LockWorkspaceBySlug", domain.ActionUpdate)),
-			"WorkspaceBySlug "+tt.w.Slug, "UpdateWorkspace "+tt.w.ID.String()+" "+tt.call+" by "+tt.user.ID.String()+" at "+clockNow.Format(time.RFC3339Nano))...)
+		t.Run(tt.name, func(t *testing.T) {
+			uc, f := newUpdate()
+			got, err := uc.Execute(as(tt.user), tt.w.Slug, tt.p)
+			want := tt.w
+			if tt.p.Name != nil {
+				want.Name = *tt.p.Name
+			}
+			if tt.p.OrganizationSize != nil {
+				want.OrganizationSize = tt.p.OrganizationSize
+			}
+			if tt.p.Timezone != nil {
+				want.Timezone = *tt.p.Timezone
+			}
+			want.Role, want.UpdatedAt = shared.RoleAdmin, now
+			if err != nil || got != want {
+				t.Errorf("Execute() = %+v, %v; want %+v", got, err, want)
+			}
+			if f.tx.Calls != 1 {
+				t.Errorf("%d transactions, want one", f.tx.Calls)
+			}
+			sharedtest.WantWrites(t, f.log.calls, append(afterHisCredential(tt.user, lockedDecision(tt.user, tt.w, "LockWorkspaceBySlug", domain.ActionUpdate)),
+				"WorkspaceBySlug "+tt.w.Slug, "UpdateWorkspace "+tt.w.ID.String()+" "+tt.call+" by "+tt.user.ID.String()+" at "+clockNow.Format(time.RFC3339Nano))...)
+		})
 	}
 }
 
@@ -96,11 +99,11 @@ func TestUpdateWorkspaceRefusals(t *testing.T) {
 		{"invalid values", alice, "acme", domain.WorkspacePatch{Name: ptr("")}, nil, invalid, nil},
 		{"no such workspace", alice, "nothing", rename, nil, domain.ErrNotFound, underHisLock},
 		{"not visible", bob, "acme", rename, nil, domain.ErrNotFound, underHisLock},
-		{"forbidden", carol, "acme", rename, func(f *updateFixture) { f.auth.errs = map[grantKey]error{{carol.ID, acme.ID}: shared.Forbidden()} },
+		{"forbidden", carol, "acme", rename, func(f *updateFixture) { f.auth.Fail(carol.ID, acme.ID, shared.Forbidden()) },
 			shared.Forbidden(), underHisLock},
 		{"the lock failed", alice, "acme", rename, func(f *updateFixture) { f.workspaces.lockErrs = map[string]error{"acme": failure} },
 			failure, underHisLock},
-		{"the Authorizer failed", alice, "acme", rename, func(f *updateFixture) { f.auth.errs = map[grantKey]error{{alice.ID, acme.ID}: failure} },
+		{"the Authorizer failed", alice, "acme", rename, func(f *updateFixture) { f.auth.Fail(alice.ID, acme.ID, failure) },
 			failure, underHisLock},
 		{"the write failed", alice, "acme", rename, func(f *updateFixture) { f.workspaces.updateErr = failure }, failure,
 			[]string{"LockCaller", "Authorize", "WorkspaceBySlug acme", "UpdateWorkspace " + acme.ID.String()}},
@@ -128,8 +131,8 @@ func TestUpdateWorkspaceRefusals(t *testing.T) {
 func TestUpdateWorkspaceWithoutACaller(t *testing.T) {
 	for _, p := range []domain.WorkspacePatch{{Name: ptr("Renamed")}, {Name: ptr("")}} {
 		uc, f := newUpdate()
-		if _, err := uc.Execute(context.Background(), "acme", p); !errors.Is(err, shared.Unauthenticated()) || len(f.log.calls) != 0 || f.tx.calls != 0 {
-			t.Errorf("Execute(%+v) without an actor = %v, calls %q in %d transactions; want 401 unauthorized and nothing", p, err, f.log.calls, f.tx.calls)
+		if _, err := uc.Execute(context.Background(), "acme", p); !errors.Is(err, shared.Unauthenticated()) || len(f.log.calls) != 0 || f.tx.Calls != 0 {
+			t.Errorf("Execute(%+v) without an actor = %v, calls %q in %d transactions; want 401 unauthorized and nothing", p, err, f.log.calls, f.tx.Calls)
 		}
 	}
 }

@@ -11,6 +11,7 @@ import (
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/navigation/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/navigation/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -136,14 +137,16 @@ func TestRecordingARecentVisit(t *testing.T) {
 		{`{"entity_id":"0199a2b4-0000-7000-8000-0000000000e1","entity_type":"view"}`, "view", boardID},
 		{`{"entity_type":"","entity_id":"0199a2b4-0000-7000-8000-0000000000b1"}`, "", itemID},
 	} {
-		f := &recentFakes{}
-		res, body := do(t, newServer(t, f.useCases()), request(http.MethodPost, recordPath, tt.body))
-		if res.StatusCode != http.StatusNoContent || body != "" {
-			t.Errorf("POST %s = %d %q, want 204 and no body", tt.body, res.StatusCode, body)
-		}
-		if want := []recentCall{{Caller: aliceID, Op: "recordRecentVisit", Kind: tt.kind, ID: tt.id}}; !reflect.DeepEqual(f.calls, want) {
-			t.Errorf("POST %s: the use cases got %+v, want %+v alone", tt.body, f.calls, want)
-		}
+		t.Run("POST "+tt.body, func(t *testing.T) {
+			f := &recentFakes{}
+			res, body := apitest.Do(t, newServer(t, f.useCases()), apitest.Request(http.MethodPost, recordPath, "alice", tt.body))
+			if res.StatusCode != http.StatusNoContent || body != "" {
+				t.Errorf("POST %s = %d %q, want 204 and no body", tt.body, res.StatusCode, body)
+			}
+			if want := []recentCall{{Caller: aliceID, Op: "recordRecentVisit", Kind: tt.kind, ID: tt.id}}; !reflect.DeepEqual(f.calls, want) {
+				t.Errorf("POST %s: the use cases got %+v, want %+v alone", tt.body, f.calls, want)
+			}
+		})
 	}
 }
 
@@ -163,7 +166,7 @@ func TestListingTheRecentVisits(t *testing.T) {
 		{nil, `{"data":[]}`},
 	} {
 		f := &recentFakes{list: tt.list}
-		res, body := do(t, newServer(t, f.useCases()), request(http.MethodGet, recentPath, ""))
+		res, body := apitest.Do(t, newServer(t, f.useCases()), apitest.Request(http.MethodGet, recentPath, "alice", ""))
 		if res.StatusCode != http.StatusOK || !sameJSON(t, body, tt.want) {
 			t.Errorf("GET of %d = %d %s, want 200 %s", len(tt.list), res.StatusCode, body, tt.want)
 		}
@@ -188,13 +191,15 @@ func TestTheRecentVisitsQueryGoesToTheListAsGiven(t *testing.T) {
 		{"?entity_type=", kind("")},
 		{"", nil},
 	} {
-		f := &recentFakes{}
-		if res, body := do(t, newServer(t, f.useCases()), request(http.MethodGet, recentPath+tt.query, "")); res.StatusCode != http.StatusOK {
-			t.Errorf("GET %s = %d %s, want 200", tt.query, res.StatusCode, body)
-		}
-		if want := []recentCall{{Caller: aliceID, Op: "listRecentVisits", Slug: "acme", Of: tt.want}}; !reflect.DeepEqual(f.calls, want) {
-			t.Errorf("GET %s: the use cases got %+v, want %+v alone", tt.query, f.calls, want)
-		}
+		t.Run("GET "+tt.query, func(t *testing.T) {
+			f := &recentFakes{}
+			if res, body := apitest.Do(t, newServer(t, f.useCases()), apitest.Request(http.MethodGet, recentPath+tt.query, "alice", "")); res.StatusCode != http.StatusOK {
+				t.Errorf("GET %s = %d %s, want 200", tt.query, res.StatusCode, body)
+			}
+			if want := []recentCall{{Caller: aliceID, Op: "listRecentVisits", Slug: "acme", Of: tt.want}}; !reflect.DeepEqual(f.calls, want) {
+				t.Errorf("GET %s: the use cases got %+v, want %+v alone", tt.query, f.calls, want)
+			}
+		})
 	}
 }
 
@@ -228,7 +233,7 @@ func TestTheRefusalsOfEachRecentVisitOperation(t *testing.T) {
 		for _, name := range op.refusals {
 			tt := all[name]
 			f := &recentFakes{err: tt.err}
-			res, body := do(t, newServer(t, f.useCases()), request(op.method, op.path, op.body))
+			res, body := apitest.Do(t, newServer(t, f.useCases()), apitest.Request(op.method, op.path, "alice", op.body))
 			if !tt.answers(res, body) {
 				t.Errorf("%s %s, %s: %d %s, Retry-After %q; want %d %s", op.method, op.path, name, res.StatusCode, body, res.Header.Get("Retry-After"), tt.status, tt.want)
 			}
@@ -254,9 +259,11 @@ func TestARecentVisitsBodyHeldToItsStructure(t *testing.T) {
 		`{"entity_type":"issue","entity_id":null}`, `{"entity_type":"issue","entity_id":"web"}`, `{"entity_type":"issue","entity_id":7}`,
 		`{"entity_type":"issue","entity_id":` + item + `,"project_id":` + item + `}`, `{"entity_type":"issue","entity_id":` + item + `,"slug":"acme"}`,
 		`{"entity_name":"issue","entity_id":` + item + `}`, `{"entity_type":"issue","entity_identifier":` + item + `}`} {
-		if res, got := do(t, h, request(http.MethodPost, recordPath, body)); res.StatusCode != http.StatusBadRequest || problemCode(t, got) != "bad_request" {
-			t.Errorf("POST %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
-		}
+		t.Run("POST "+body, func(t *testing.T) {
+			if res, got := apitest.Do(t, h, apitest.Request(http.MethodPost, recordPath, "alice", body)); res.StatusCode != http.StatusBadRequest || problemCode(t, got) != "bad_request" {
+				t.Errorf("POST %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
+			}
+		})
 	}
 	if len(f.calls) != 0 {
 		t.Errorf("the use cases got %+v, want none", f.calls)

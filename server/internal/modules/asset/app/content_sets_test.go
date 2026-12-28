@@ -49,7 +49,7 @@ func TestContentBindingsFullOrderedSet(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(f.writes) != 1001 || f.writes[0] != contentID(1001) || f.writes[1000] != contentID(2001) {
-		t.Fatal("batch truncated or writes unsorted")
+		t.Fatalf("batch truncated or writes unsorted: len(f.writes) = %d, want 1001; f.writes = %+v", len(f.writes), f.writes)
 	}
 }
 
@@ -101,7 +101,7 @@ func TestDraftAssetTransferCompleteSetAndLockOrder(t *testing.T) {
 			t.Fatal(err)
 		}
 		if len(f.writes) != 1001 || f.rows[contentID(2001)].Placement.ProjectID != *q.NewProjectID {
-			t.Fatal("draft move truncated last page")
+			t.Fatalf("draft move truncated last page: len(f.writes) = %d, want 1001", len(f.writes))
 		}
 	})
 	t.Run("foreign low reference locks before own high scope and refuses without writing", func(t *testing.T) {

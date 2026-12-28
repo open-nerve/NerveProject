@@ -83,6 +83,8 @@ func TestJobQueues(t *testing.T) {
 			}}
 			cfg := runnerConfig()
 			cfg.Queues = map[string]int{river.QueueDefault: limits.defaultN, "periodic": limits.periodicN}
+			poll := 100 * time.Millisecond
+			cfg.PollIntervals = map[string]time.Duration{river.QueueDefault: poll, "periodic": poll}
 			r, err := New(pool, cfg, []Job{{Worker: Register(worker)}}, nil)
 			if err != nil {
 				t.Fatal(err)
@@ -114,7 +116,7 @@ func TestJobQueues(t *testing.T) {
 				select {
 				case <-running[queue]:
 					t.Fatalf("%s exceeded its capacity", queue)
-				case <-time.After(1500 * time.Millisecond):
+				case <-time.After(4 * poll): // its producer has looked for jobs again
 				}
 			}
 			assertHeld(river.QueueDefault)

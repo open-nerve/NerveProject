@@ -21,7 +21,7 @@ func TestCheckLinkURL(t *testing.T) {
 		long = append(long, rune(0x10000+r.IntN(0x100000)))
 	}
 	if utf8.RuneCountInString(string(long)) != 2048 || len(string(long)) <= 2704 {
-		t.Fatal("need a high-entropy multibyte 2048-character fixture")
+		t.Fatalf("need a high-entropy multibyte 2048-character fixture: len(string(long)) = %d", len(string(long)))
 	}
 	for _, tc := range []struct{ name, input, want string }{
 		{"case", "  HTTP://Example.com/P?q=A  ", "HTTP://Example.com/P?q=A"},

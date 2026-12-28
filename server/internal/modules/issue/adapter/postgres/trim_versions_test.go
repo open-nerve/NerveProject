@@ -102,6 +102,6 @@ func TestTrimDescriptionVersionsKeepsLatestTwenty(t *testing.T) {
 		t.Fatalf("remaining version ids/rows differ: got %d rows want %d; wrong ordering or changed excluded/audit rows", len(got), len(want))
 	}
 	if got := audits(t, pool, "issue_description_versions"); !reflect.DeepEqual(got, wantAudit) {
-		t.Fatal("retention changed survivor/soft-deleted audit columns")
+		t.Fatalf("retention changed survivor/soft-deleted audit columns: got = %+v, want %+v", got, wantAudit)
 	}
 }

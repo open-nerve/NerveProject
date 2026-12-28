@@ -41,7 +41,7 @@ func TestProtectedPurgeKeepsCommittedProgressOnError(t *testing.T) {
 				return ids, nil
 			}
 			if ids[0] != protectedID(2) {
-				t.Fatal("continued after unknown error")
+				t.Fatalf("continued after unknown error: ids = %+v", ids)
 			}
 			return nil, failure
 		}
@@ -67,6 +67,44 @@ func TestProtectedPurgeCountsMissingCandidateAsScanned(t *testing.T) {
 	got, err := q.page(t.Context(), uuid.Nil(), 2)
 	if err != nil || got != (Page{Scanned: 2, After: protectedID(2)}) || q.calls != 1 {
 		t.Fatalf("concurrent absence=%+v %v calls=%d", got, err, q.calls)
+	}
+}
+
+// Candidates that are more than asked for, or that do not go forward from the
+// cursor, are refused before anything is deleted.
+func TestProtectedPurgeRefusesImpossibleCandidates(t *testing.T) {
+	for _, tt := range []struct {
+		name       string
+		candidates []uuid.UUID
+	}{
+		{"more than asked for", []uuid.UUID{protectedID(2), protectedID(3), protectedID(4)}},
+		{"the cursor's own", []uuid.UUID{protectedID(1), protectedID(2)}},
+		{"twice the same", []uuid.UUID{protectedID(2), protectedID(2)}},
+		{"backwards", []uuid.UUID{protectedID(3), protectedID(2)}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			q := &protectedProbe{candidates: tt.candidates, remove: func(_ context.Context, ids []uuid.UUID) ([]uuid.UUID, error) { return ids, nil }}
+			if got, err := q.page(t.Context(), protectedID(1), 2); err == nil || got != (Page{After: protectedID(1)}) || q.calls != 0 {
+				t.Errorf("a page of %v = %+v, %v after %d deletions; want it refused before any", tt.candidates, got, err, q.calls)
+			}
+		})
+	}
+}
+
+// Trying the rows one by one, the step stops between two of them once its
+// context has ended, and answers what it committed.
+func TestProtectedPurgeStopsBetweenRows(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	q := &protectedProbe{candidates: []uuid.UUID{protectedID(1), protectedID(2)}}
+	q.remove = func(_ context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
+		if len(ids) > 1 {
+			return nil, protectedError()
+		}
+		cancel()
+		return ids, nil
+	}
+	if got, err := q.page(ctx, uuid.Nil(), 2); !errors.Is(err, context.Canceled) || got != (Page{Scanned: 1, Deleted: 1, After: protectedID(1)}) || q.calls != 2 {
+		t.Errorf("a page = %+v, %v after %d deletions; want the first row's progress and %v", got, err, q.calls, context.Canceled)
 	}
 }
 

@@ -66,50 +66,45 @@ func TestReadBoundImages(t *testing.T) {
 			}
 			after, err := json.Marshal(f.rows)
 			if err != nil || string(before) != string(after) || len(f.writes) != 0 {
-				t.Fatal("read changed asset/audit")
+				t.Fatalf("read changed asset/audit: err = %v; string(before) = %q, want %q; len(f.writes) = %d, want 0", err, string(before), string(after), len(f.writes))
 			}
 		})
 	}
 }
 
 func TestReadBoundImagesMissingOrInvalid(t *testing.T) {
-	for _, name := range []string{"missing", "preparation", "deleted", "pending", "no final", "reclaiming", "purpose", "user", "workspace", "project", "extra parent", "new project scope"} {
-		t.Run(name, func(t *testing.T) {
-			purpose := domain.UserAvatar
-			if name == "workspace" || name == "project" || name == "new project scope" {
-				purpose = domain.ProjectCover
-			}
-			f, ref, now := imageReadFixture(t, purpose)
-			a := f.rows[ref.AssetID]
-			switch name {
-			case "preparation":
-				a.BoundAt = nil
-			case "deleted":
-				a.DeletedAt = &now
-			case "pending":
-				a.Uploaded = false
-			case "no final":
-				a.Metadata.Final = nil
-			case "reclaiming":
-				a.Metadata.Final.Phase = domain.ObjectReclaiming
-			case "purpose":
-				a.Purpose = domain.UserCover
-			case "user":
-				a.Placement.UserID = accessID(99)
-			case "workspace":
-				a.Placement.WorkspaceID = accessID(99)
-			case "project":
-				a.Placement.ProjectID = accessID(99)
-				a.Placement.Scope.ID = accessID(99)
-			case "extra parent":
-				a.Placement.CommentID = accessID(99)
-			case "new project scope":
-				a.Placement.Scope = domain.Scope{Kind: domain.ScopeNewProject, ID: ref.WorkspaceID}
-				a.Placement.ProjectID = uuid.Nil()
-			}
-			f.rows[a.ID] = a
-			if name == "missing" {
+	another := accessID(99)
+	for _, tt := range []struct {
+		name    string
+		purpose domain.Purpose
+		// set changes the row the reference names; the case that has none finds no row at all.
+		set func(a *domain.Asset, ref ImageReference, now time.Time)
+	}{
+		{"missing", domain.UserAvatar, nil},
+		{"preparation", domain.UserAvatar, func(a *domain.Asset, _ ImageReference, _ time.Time) { a.BoundAt = nil }},
+		{"deleted", domain.UserAvatar, func(a *domain.Asset, _ ImageReference, now time.Time) { a.DeletedAt = &now }},
+		{"pending", domain.UserAvatar, func(a *domain.Asset, _ ImageReference, _ time.Time) { a.Uploaded = false }},
+		{"no final", domain.UserAvatar, func(a *domain.Asset, _ ImageReference, _ time.Time) { a.Metadata.Final = nil }},
+		{"reclaiming", domain.UserAvatar, func(a *domain.Asset, _ ImageReference, _ time.Time) { a.Metadata.Final.Phase = domain.ObjectReclaiming }},
+		{"purpose", domain.UserAvatar, func(a *domain.Asset, _ ImageReference, _ time.Time) { a.Purpose = domain.UserCover }},
+		{"user", domain.UserAvatar, func(a *domain.Asset, _ ImageReference, _ time.Time) { a.Placement.UserID = another }},
+		{"workspace", domain.ProjectCover, func(a *domain.Asset, _ ImageReference, _ time.Time) { a.Placement.WorkspaceID = another }},
+		{"project", domain.ProjectCover, func(a *domain.Asset, _ ImageReference, _ time.Time) {
+			a.Placement.ProjectID, a.Placement.Scope.ID = another, another
+		}},
+		{"extra parent", domain.UserAvatar, func(a *domain.Asset, _ ImageReference, _ time.Time) { a.Placement.CommentID = another }},
+		{"new project scope", domain.ProjectCover, func(a *domain.Asset, ref ImageReference, _ time.Time) {
+			a.Placement.Scope = domain.Scope{Kind: domain.ScopeNewProject, ID: ref.WorkspaceID}
+			a.Placement.ProjectID = uuid.Nil()
+		}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			f, ref, now := imageReadFixture(t, tt.purpose)
+			if a := f.rows[ref.AssetID]; tt.set == nil {
 				delete(f.rows, a.ID)
+			} else {
+				tt.set(&a, ref, now)
+				f.rows[a.ID] = a
 			}
 			u := NewImageReader(ImageReadDeps{Rows: f, RuntimeNow: func() time.Time { return now }, Signer: readSignFunc(func(context.Context, domain.ReadGrant) (domain.SignedRequest, error) {
 				t.Fatal("invalid reference reached signer")
@@ -124,27 +119,26 @@ func TestReadBoundImagesMissingOrInvalid(t *testing.T) {
 }
 
 func TestReadBoundImagesErrors(t *testing.T) {
-	for _, name := range []string{"database", "metadata", "signer"} {
-		t.Run(name, func(t *testing.T) {
+	failed := errors.New("failed")
+	for _, tt := range []struct {
+		name string
+		read error // the rows' failure; nil for the signer's
+		want error
+	}{{"database", failed, failed}, {"metadata", domain.ErrInvalidMetadata, domain.ErrInvalidMetadata}, {"signer", nil, failed}} {
+		t.Run(tt.name, func(t *testing.T) {
 			f, ref, now := imageReadFixture(t, domain.UserAvatar)
-			want := errors.New(name)
-			if name == "metadata" {
-				want = domain.ErrInvalidMetadata
-			}
-			if name != "signer" {
-				f.readErr = want
-			}
+			f.readErr = tt.read
 			calls := 0
 			u := NewImageReader(ImageReadDeps{Rows: f, RuntimeNow: func() time.Time { return now }, Signer: readSignFunc(func(context.Context, domain.ReadGrant) (domain.SignedRequest, error) {
 				calls++
-				return domain.SignedRequest{}, want
+				return domain.SignedRequest{}, tt.want
 			})})
 			got, err := u.ReadBoundImages(t.Context(), viewerAt(1200), []ImageReference{ref})
-			if !errors.Is(err, want) || got != nil {
+			if !errors.Is(err, tt.want) || got != nil {
 				t.Fatalf("error swallowed: %+v %v", got, err)
 			}
-			if name != "signer" && calls != 0 {
-				t.Fatal("signed after read/decode failure")
+			if tt.read != nil && calls != 0 {
+				t.Fatalf("%d URLs signed after the rows' failure, want none", calls)
 			}
 		})
 	}

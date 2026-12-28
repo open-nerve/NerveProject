@@ -145,14 +145,16 @@ func TestTheRefusalOrderOfARecording(t *testing.T) {
 		{"a work item's kind in another case", "Issue", task},
 		{"a page not there", "page", uuid.NewV7()},
 	} {
-		r := newRecents()
-		r.decide = func(shared.Action, shared.Target, bool) (shared.Grant, error) { return workspaceGuest, nil }
-		err := r.recordVisit().Execute(as(t), tt.kind, tt.id)
-		if fields := fieldsOf(t, err); len(fields) != 1 || fields[0].Field != "entity_type" || fields[0].Code != shared.FieldInvalidFormat {
-			t.Errorf("%s: fields %+v; want entity_type's invalid_format alone", tt.name, fields)
-		}
-		wroteNoVisit(t, r)
-		calledNothing(t, r.world)
+		t.Run(tt.name, func(t *testing.T) {
+			r := newRecents()
+			r.decide = func(shared.Action, shared.Target, bool) (shared.Grant, error) { return workspaceGuest, nil }
+			err := r.recordVisit().Execute(as(t), tt.kind, tt.id)
+			if fields := fieldsOf(t, err); len(fields) != 1 || fields[0].Field != "entity_type" || fields[0].Code != shared.FieldInvalidFormat {
+				t.Errorf("fields %+v; want entity_type's invalid_format alone", fields)
+			}
+			wroteNoVisit(t, r)
+			calledNothing(t, r.world)
+		})
 	}
 	r := newRecents()
 	if err := r.recordVisit().Execute(t.Context(), "page", task); err == nil || len(r.calls) != 0 {

@@ -18,19 +18,19 @@ import (
 type noProjectImages struct{ clock app.Clock }
 
 func (f noProjectImages) LockImageBindings(ctx context.Context, q app.CoverImageChange) (time.Time, error) {
-	if ctx.Value(inTxKey{}) != true || q.Current != nil || q.Next != nil {
+	if !sharedtest.InTx(ctx) || q.Current != nil || q.Next != nil {
 		return time.Time{}, errors.New("invalid no-image fixture binding")
 	}
 	return f.clock.Now(), nil
 }
 func (noProjectImages) ApplyImageBindings(ctx context.Context, q app.CoverImageChange, _ time.Time) error {
-	if ctx.Value(inTxKey{}) != true || q.Current != nil || q.Next != nil {
+	if !sharedtest.InTx(ctx) || q.Current != nil || q.Next != nil {
 		return errors.New("invalid no-image fixture apply")
 	}
 	return nil
 }
 func (noProjectImages) ReadProjectImages(ctx context.Context, _ uuid.UUID, refs []app.ProjectImageReference) (map[uuid.UUID]app.ImageURL, error) {
-	if ctx.Value(inTxKey{}) != true {
+	if !sharedtest.InTx(ctx) {
 		return nil, errors.New("fixture signing outside transaction")
 	}
 	for _, ref := range refs {

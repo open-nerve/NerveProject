@@ -1,7 +1,7 @@
 package postgresadapter
 
 // The fence and the start of a chain, two connections (M8 P2d spec §2.5, R2, R17), on the sessions of
-// chain_session_test.go.
+// fence_fixture_test.go.
 
 import (
 	"context"

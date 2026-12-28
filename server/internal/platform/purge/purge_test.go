@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -17,6 +18,12 @@ func TestPurgeCursorResume(t *testing.T) {
 	}
 	lost := errors.New("later page failed")
 	calls := 0
+	from := func(b Batch, want uuid.UUID) {
+		t.Helper()
+		if b.After != want {
+			t.Fatalf("call %d is after %s, want %s", calls, b.After, want)
+		}
+	}
 	steps := []Step{
 		{Table: "first", protected: true, Delete: func(_ context.Context, b Batch) (Page, error) {
 			calls++
@@ -25,30 +32,22 @@ func TestPurgeCursorResume(t *testing.T) {
 			}
 			switch calls {
 			case 1:
-				if b.After != uuid.Nil() {
-					t.Fatal("first cursor")
-				}
+				from(b, uuid.Nil())
 				return Page{Scanned: 1, Blocked: 1, After: low}, nil
 			case 2:
-				if b.After != low {
-					t.Fatal("lost blocked cursor")
-				}
+				from(b, low) // which was blocked
 				return Page{Scanned: 1, Deleted: 1, After: high}, lost
 			case 3:
-				if b.After != high {
-					t.Fatal("lost committed error progress")
-				}
+				from(b, high) // which was committed before the failure
 				return Page{After: b.After}, nil
 			default:
-				t.Fatal("repeated exhausted table")
+				t.Fatalf("call %d of an exhausted table", calls)
 				return Page{}, nil
 			}
 		}},
 		{Table: "last", Delete: func(_ context.Context, b Batch) (Page, error) {
 			calls++
-			if b.After != uuid.Nil() {
-				t.Fatal("next table cursor")
-			}
+			from(b, uuid.Nil())
 			return Page{}, nil
 		}},
 	}
@@ -59,7 +58,7 @@ func TestPurgeCursorResume(t *testing.T) {
 	protected := p.ProtectedTables()
 	protected[0] = "also changed"
 	if !slices.Equal(p.Tables(), []string{"first", "last"}) || !slices.Equal(p.ProtectedTables(), []string{"first"}) {
-		t.Fatal("directory aliases its caller")
+		t.Fatalf("purges %q, %q of them protected; want first and last, the first protected, whatever its caller changes", p.Tables(), p.ProtectedTables())
 	}
 	first, err := p.Page(t.Context(), cutoff, 2, Cursor{})
 	if err != nil || first.Done || first.Scanned != 1 || first.Deleted != 0 || first.Blocked != 1 || first.Cursor != (Cursor{"first", low}) || calls != 1 {
@@ -98,17 +97,32 @@ func TestPurgeCursorRejectsInvalidInput(t *testing.T) {
 	}
 }
 
-// A step that fails with a progress that cannot be still tells its own error.
-func TestPurgeInvalidProgressKeepsTheStepsError(t *testing.T) {
-	lost, after := errors.New("connection lost"), uuid.NewV7()
-	for name, step := range map[string]struct {
+// A step that answers what no page can come to is an error, told with the
+// step's own if it failed too, and the cursor stays.
+func TestPurgeRefusesAnImpossiblePage(t *testing.T) {
+	lost, before, after, next := errors.New("connection lost"), protectedID(1), protectedID(2), protectedID(3)
+	for _, tt := range []struct {
+		name string
 		page Page
 		err  error
-	}{"no cursor": {Page{}, lost}, "more than scanned": {Page{Scanned: 1, Deleted: 2, After: uuid.Max()}, nil}} {
-		p := New([]Step{{Table: "one", Delete: func(context.Context, Batch) (Page, error) { return step.page, step.err }}})
-		got, err := p.Page(t.Context(), time.Now(), 5, Cursor{"one", after})
-		if err == nil || !errors.Is(err, step.err) && step.err != nil || got != (Progress{Cursor: Cursor{"one", after}}) {
-			t.Errorf("%s: %+v, %v", name, got, err)
-		}
+	}{
+		{"more rows than asked for", Page{Scanned: 6, After: next}, nil},
+		{"fewer than none", Page{Scanned: -1, After: after}, nil},
+		{"fewer than none deleted", Page{Scanned: 1, Deleted: -1, After: next}, nil},
+		{"fewer than none blocked", Page{Scanned: 1, Blocked: -1, After: next}, nil},
+		{"more deleted than seen", Page{Scanned: 1, Deleted: 2, After: next}, nil},
+		{"more deleted and blocked than seen", Page{Scanned: 3, Deleted: 2, Blocked: 2, After: next}, nil},
+		{"moved on without a row", Page{After: next}, nil},
+		{"rows without moving on", Page{Scanned: 1, After: after}, nil},
+		{"rows from before", Page{Scanned: 1, After: before}, nil},
+		{"failed without a cursor", Page{}, lost},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			p := New([]Step{{Table: "one", Delete: func(context.Context, Batch) (Page, error) { return tt.page, tt.err }}})
+			got, err := p.Page(t.Context(), time.Now(), 5, Cursor{"one", after})
+			if err == nil || !strings.Contains(err.Error(), "invalid purge progress from one") || tt.err != nil && !errors.Is(err, tt.err) || got != (Progress{Cursor: Cursor{"one", after}}) {
+				t.Errorf("%+v, %v gives %+v, %v; want it refused, with the step's error, and the cursor where it was", tt.page, tt.err, got, err)
+			}
+		})
 	}
 }

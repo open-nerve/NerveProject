@@ -18,7 +18,7 @@ import (
 // newUpdate is UpdateProject over newWrites' fakes, its clock logged.
 func newUpdate() (*app.UpdateProject, *writeFixture) {
 	f := newWrites()
-	return app.NewUpdateProject(app.UpdateProjectDeps{Projects: f.store, Locks: f.locks(), Tx: f.tx, Clock: clockAt{clockNow, f.log}, Caller: imageCaller{f.log}, Gate: imageGate{f.log}, Bindings: noProjectImages{clockAt{clockNow, f.log}}, Images: noProjectImages{}, Events: f.events}), f
+	return app.NewUpdateProject(app.UpdateProjectDeps{Projects: f.store, Locks: f.locks(), Tx: f.tx, Clock: f.log.clock(), Caller: imageCaller{f.log}, Gate: imageGate{f.log}, Bindings: noProjectImages{f.log.clock()}, Images: noProjectImages{}, Events: f.events}), f
 }
 
 // updated are the steps of bob's update of web with p, which names the
@@ -173,11 +173,11 @@ func TestUpdateProjectReturnsEachFailure(t *testing.T) {
 		{"the project's workspace", func(f *writeFixture) { f.store.errs = map[string]error{"FindProject": failure} }, "FindProject outside tx"},
 		{"the workspace's lock", func(f *writeFixture) { f.workspaces.err = failure }, sharedtest.UnderTheLock},
 		{"the lock", func(f *writeFixture) { f.store.errs = map[string]error{"LockProject": failure} }, sharedtest.UnderTheLock},
-		{"the decision", func(f *writeFixture) { f.auth.errs = map[grantKey]error{{bob, acme.ID}: failure} }, "Authorize outside tx"},
+		{"the decision", func(f *writeFixture) { f.auth.Fail(bob, acme.ID, failure) }, "Authorize outside tx"},
 		{"the memberships", func(f *writeFixture) { f.store.errs = map[string]error{"Memberships": failure} }, "Memberships"},
 		{"the change", func(f *writeFixture) { f.store.errs = map[string]error{"UpdateProject": failure} }, "UpdateProject"},
 		{"the read before the change", func(f *writeFixture) { f.store.errs = map[string]error{"GetProject": failure} }, "GetProject"},
-		{"the commit", func(f *writeFixture) { f.tx.commitErr = failure }, "Publish"},
+		{"the commit", func(f *writeFixture) { f.tx.CommitErr = failure }, "Publish"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

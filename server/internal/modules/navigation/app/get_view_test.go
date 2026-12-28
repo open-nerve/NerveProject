@@ -47,12 +47,14 @@ func TestGettingAViewChoosesItsActionByItsKind(t *testing.T) {
 		{pv, "view.read", "acme/web"},
 		{wv, "workspace_view.read", "acme/-"},
 	} {
-		w.calls = nil
-		got, err := get(t, w, tt.view.ID)
-		if err != nil || !reflect.DeepEqual(got, tt.view) {
-			t.Errorf("get %s = %+v, %v; want the view", tt.view.Name, got, err)
-		}
-		wantRead(t, w, tt.action, tt.target)
+		t.Run(tt.view.Name, func(t *testing.T) {
+			w.calls = nil
+			got, err := get(t, w, tt.view.ID)
+			if err != nil || !reflect.DeepEqual(got, tt.view) {
+				t.Errorf("get %s = %+v, %v; want the view", tt.view.Name, got, err)
+			}
+			wantRead(t, w, tt.action, tt.target)
+		})
 	}
 }
 

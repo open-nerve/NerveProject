@@ -20,7 +20,7 @@ import (
 // hers.
 func newPreferences() *writeFixture {
 	f := newWrites()
-	f.auth.grants[grantKey{carol, acme.ID}] = shared.Grant{WorkspaceRole: shared.RoleGuest, ProjectRole: shared.RoleGuest}
+	f.auth.Grants[sharedtest.Who{carol, acme.ID}] = shared.Grant{WorkspaceRole: shared.RoleGuest, ProjectRole: shared.RoleGuest}
 	return f
 }
 
@@ -60,7 +60,7 @@ func readRefusals(what, port string) []readRefusal {
 		{"not seen", as(erin), webID, nil, domain.ErrNotFound, decided},
 		{"forbidden", as(alice), webID, nil, shared.Forbidden(), decided},
 		{"the project failing", as(bob), webID, func(f *writeFixture) { f.store.errs = map[string]error{"FindProject": errDisk} }, errDisk, found},
-		{"the decision failing", as(bob), webID, func(f *writeFixture) { f.auth.errs[grantKey{bob, acme.ID}] = errDisk }, errDisk, decided},
+		{"the decision failing", as(bob), webID, func(f *writeFixture) { f.auth.Fail(bob, acme.ID, errDisk) }, errDisk, decided},
 		{what + " failing", as(bob), webID, func(f *writeFixture) { f.store.errs = map[string]error{port: errDisk} }, errDisk, port + " outside tx"},
 	}
 }
@@ -78,15 +78,18 @@ func read(user, project uuid.UUID) []string {
 // while he has none; it opens no transaction and writes nothing.
 func TestGetProjectPreferences(t *testing.T) {
 	for _, tt := range []struct {
+		name string
 		user uuid.UUID
 		want domain.Preferences
-	}{{bob, bobsTabs}, {carol, domain.DefaultPreferences()}} {
-		f := newPreferences()
-		got, err := app.NewGetProjectPreferences(f.store, f.auth).Execute(as(tt.user), webID)
-		if err != nil || !reflect.DeepEqual(got, tt.want) {
-			t.Errorf("Execute() for %s = %+v, %v; want %+v", tt.user, got, err, tt.want)
-		}
-		sharedtest.WantWrites(t, f.log.calls, read(tt.user, webID)...)
+	}{{"bob, who saved his", bob, bobsTabs}, {"carol, who saved none", carol, domain.DefaultPreferences()}} {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newPreferences()
+			got, err := app.NewGetProjectPreferences(f.store, f.auth).Execute(as(tt.user), webID)
+			if err != nil || !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("Execute() = %+v, %v; want %+v", got, err, tt.want)
+			}
+			sharedtest.WantWrites(t, f.log.calls, read(tt.user, webID)...)
+		})
 	}
 }
 
@@ -113,7 +116,7 @@ func TestGetProjectPreferencesRefuses(t *testing.T) {
 // fakes, its clock logged.
 func newUpdatePreferences() (*app.UpdateProjectPreferences, *writeFixture) {
 	f := newPreferences()
-	return app.NewUpdateProjectPreferences(app.UpdatePreferencesDeps{Preferences: f.store, Locks: f.locks(), Tx: f.tx, Clock: clockAt{clockNow, f.log}, Settings: &capturedSettings{}}), f
+	return app.NewUpdateProjectPreferences(app.UpdatePreferencesDeps{Preferences: f.store, Locks: f.locks(), Tx: f.tx, Clock: f.log.clock(), Settings: &capturedSettings{}}), f
 }
 
 // changed are the steps of user's change p of his display settings in
@@ -187,11 +190,11 @@ func TestUpdateProjectPreferencesRefuses(t *testing.T) {
 		{"forbidden", as(alice), webID, in, nil, nil, shared.Forbidden(), sharedtest.UnderTheLock},
 		{"the lock failing", as(bob), webID, in, nil, func(f *writeFixture) { f.store.errs = map[string]error{"ShareProject": errDisk} }, errDisk,
 			sharedtest.UnderTheLock},
-		{"the decision failing", as(bob), webID, in, nil, func(f *writeFixture) { f.auth.errs[grantKey{bob, acme.ID}] = errDisk }, errDisk,
+		{"the decision failing", as(bob), webID, in, nil, func(f *writeFixture) { f.auth.Fail(bob, acme.ID, errDisk) }, errDisk,
 			sharedtest.UnderTheLock},
 		{"the change failing", as(bob), webID, in, nil, func(f *writeFixture) { f.store.errs = map[string]error{"UpsertPreferences": errDisk} },
 			errDisk, "UpsertPreferences"},
-		{"the commit failing", as(bob), webID, in, nil, func(f *writeFixture) { f.tx.commitErr = errDisk }, errDisk, "UpsertPreferences"},
+		{"the commit failing", as(bob), webID, in, nil, func(f *writeFixture) { f.tx.CommitErr = errDisk }, errDisk, "UpsertPreferences"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -125,7 +125,7 @@ func TestDraftAssetTransferAtomic(t *testing.T) {
 					t.Fatal(err)
 				}
 				if (deleted != nil) != (q.Publish && !fail) || (project == nil) != (mode == "clear project" && !fail) {
-					t.Fatal("draft owner and asset updates disagreed")
+					t.Fatalf("draft owner and asset updates disagreed: deleted != nil = %t; project == nil = %t", deleted != nil, project == nil)
 				}
 				if q.Publish {
 					var exists bool

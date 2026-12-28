@@ -99,11 +99,13 @@ func TestObjectKeyAndGrantBounds(t *testing.T) {
 	t.Run("read grants", func(t *testing.T) {
 		valid := ReadGrant{Key: o, Method: "GET", Name: "项目 \"封面\".png", ContentType: "image/png", Inline: true, ExpiresAt: now.Add(65 * time.Minute)}
 		for _, method := range []string{"GET", "HEAD"} {
-			g := valid
-			g.Method = method
-			if err := ValidateRead(g, now); err != nil {
-				t.Fatalf("%s: %v", method, err)
-			}
+			t.Run(method, func(t *testing.T) {
+				g := valid
+				g.Method = method
+				if err := ValidateRead(g, now); err != nil {
+					t.Fatalf("%v", err)
+				}
+			})
 		}
 		for _, media := range []string{"image/jpeg", "image/png", "image/webp", "image/gif"} {
 			g := valid

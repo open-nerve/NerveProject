@@ -89,14 +89,16 @@ func TestCreateIssueRefusesAParentItMayNotHave(t *testing.T) {
 			func(k kin) uuid.UUID { return k.up.ID }},
 		{"his own, for one who sees his own alone", []shared.Grant{{OwnOnly: true}, {OwnOnly: true}}, func(k kin) uuid.UUID { return k.mine.ID }},
 	} {
-		uc, w := newCreate()
-		k := withKin(w)
-		w.auth.grants = tt.grants
-		parent := tt.parent(k)
-		if got, err := uc.Execute(as(alice), web, domain.NewIssue{Name: "a", ParentID: &parent}); err != nil || !reflect.DeepEqual(got.ParentID,
-			&parent) {
-			t.Errorf("%s: Execute() = %+v, %v; want the work item under %s", tt.name, got, err, parent)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			uc, w := newCreate()
+			k := withKin(w)
+			w.auth.grants = tt.grants
+			parent := tt.parent(k)
+			if got, err := uc.Execute(as(alice), web, domain.NewIssue{Name: "a", ParentID: &parent}); err != nil || !reflect.DeepEqual(got.ParentID,
+				&parent) {
+				t.Errorf("Execute() = %+v, %v; want the work item under %s", got, err, parent)
+			}
+		})
 	}
 }
 

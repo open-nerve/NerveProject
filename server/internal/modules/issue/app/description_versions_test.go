@@ -68,7 +68,7 @@ func TestDescriptionVersionPages(t *testing.T) {
 					t.Fatal(c, err)
 				}
 			} else if page.NextCursor != "" {
-				t.Fatal("full terminal page has cursor")
+				t.Fatalf(`full terminal page has cursor: page.NextCursor = %q, want ""`, page.NextCursor)
 			}
 			wantCalls := []string{"Begin", line("GetIssue", id), line("Authorize", alice, shared.Action("issue_description_version.read"), acme, web), line("DescriptionVersions", id)}
 			// The snapshot holds the first read, and no write gate or lock is taken.

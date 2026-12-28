@@ -24,7 +24,8 @@ func TestMACVerifyComparesInConstantTime(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, v := range constantTimeViolations(fset, file) {
-		t.Error(v)
+		t.Errorf("%s; Verify must take as long whatever tag it is given, or its time tells a forger how much of his is right: "+
+			"let it do nothing but return hmac.Equal of the two, and put any other check in its callers", v)
 	}
 }
 

@@ -31,14 +31,14 @@ func (f *fakeLister) ListProjects(ctx context.Context, workspaceID, userID uuid.
 
 // newList is ListProjects over fakes sharing one log: in acme, alice is a
 // member, bob an admin, carol a guest.
-func newList() (*app.ListProjects, *fakeDirectory, *fakeLister, *fakeAuthorizer) {
+func newList() (*app.ListProjects, *fakeDirectory, *fakeLister, *sharedtest.Authorizer) {
 	log := &callLog{}
 	workspaces := &fakeDirectory{log: log, workspaces: map[string]app.Workspace{"acme": acme}}
 	projects := &fakeLister{log: log, list: []domain.Project{{ID: webID, WorkspaceID: acme.ID, Name: "Web"}}}
-	auth := &fakeAuthorizer{log: log, grants: map[grantKey]shared.Grant{{alice, acme.ID}: {WorkspaceRole: shared.RoleMember},
+	auth := &sharedtest.Authorizer{Log: &log.calls, Grants: map[sharedtest.Who]shared.Grant{{alice, acme.ID}: {WorkspaceRole: shared.RoleMember},
 		{bob, acme.ID}: {WorkspaceRole: shared.RoleAdmin}, {carol, acme.ID}: {WorkspaceRole: shared.RoleGuest}}}
 	return app.NewListProjects(app.ListProjectsDeps{Workspaces: workspaces, Projects: projects, Auth: auth, Caller: callerCheck{log: log}, Images: noProjectImages{},
-		ReadTx: &fakeTx{log: log}, Clock: clockAt{clockNow, log}}), workspaces, projects, auth
+		ReadTx: &sharedtest.Tx{Log: &log.calls}, Clock: log.clock()}), workspaces, projects, auth
 }
 
 // The use case checks the caller's credential, finds the workspace, decides
@@ -47,22 +47,25 @@ func newList() (*app.ListProjects, *fakeDirectory, *fakeLister, *fakeAuthorizer)
 // answer is the list.
 func TestListProjects(t *testing.T) {
 	for _, tt := range []struct {
+		name     string
 		user     uuid.UUID
 		archived bool
 		v        domain.Visibility
 	}{
-		{alice, false, domain.Visibility{Public: true}},
-		{bob, true, domain.Visibility{All: true, Public: true}},
-		{carol, false, domain.Visibility{}},
+		{"alice", alice, false, domain.Visibility{Public: true}},
+		{"bob, the archived", bob, true, domain.Visibility{All: true, Public: true}},
+		{"carol", carol, false, domain.Visibility{}},
 	} {
-		uc, workspaces, _, _ := newList()
-		got, err := uc.Execute(as(tt.user), "acme", tt.archived)
-		if err != nil || len(got) != 1 || got[0].Name != "Web" {
-			t.Errorf("Execute() as %s = %+v, %v; want the list", tt.user, got, err)
-		}
-		sharedtest.WantWrites(t, workspaces.log.calls, append(checkedCaller(tt.user), "WorkspaceBySlug acme",
-			fmt.Sprintf("Authorize %s project.list on %s/%s", tt.user, acme.ID, uuid.Nil()),
-			fmt.Sprintf("ListProjects %s for %s %+v archived %v", acme.ID, tt.user, tt.v, tt.archived))...)
+		t.Run(tt.name, func(t *testing.T) {
+			uc, workspaces, _, _ := newList()
+			got, err := uc.Execute(as(tt.user), "acme", tt.archived)
+			if err != nil || len(got) != 1 || got[0].Name != "Web" {
+				t.Errorf("Execute() = %+v, %v; want the list", got, err)
+			}
+			sharedtest.WantWrites(t, workspaces.log.calls, append(checkedCaller(tt.user), "WorkspaceBySlug acme",
+				fmt.Sprintf("Authorize %s project.list on %s/%s", tt.user, acme.ID, uuid.Nil()),
+				fmt.Sprintf("ListProjects %s for %s %+v archived %v", acme.ID, tt.user, tt.v, tt.archived))...)
+		})
 	}
 }
 
@@ -93,7 +96,7 @@ func TestListProjectsRefuses(t *testing.T) {
 			uc, workspaces, projects, auth := newList()
 			workspaces.err, projects.err = tt.dirErr, tt.listErr
 			if tt.authErr != nil {
-				auth.errs = map[grantKey]error{{alice, acme.ID}: tt.authErr}
+				auth.Fail(alice, acme.ID, tt.authErr)
 			}
 			got, err := uc.Execute(tt.ctx, tt.slug, false)
 			if !errors.Is(err, tt.want) || got != nil {

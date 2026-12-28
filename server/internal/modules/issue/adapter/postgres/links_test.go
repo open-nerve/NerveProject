@@ -256,7 +256,7 @@ func testLinkCollision(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(fixture.URLs) != 2 || fixture.URLs[0] == fixture.URLs[1] {
-		t.Fatal("need distinct collision originals")
+		t.Fatalf("need distinct collision originals: len(fixture.URLs) = %d, want 2; fixture.URLs = %q", len(fixture.URLs), fixture.URLs)
 	}
 	s, pool := newStore(t)
 	by := newAccount(t, pool, "creator@corp.com")

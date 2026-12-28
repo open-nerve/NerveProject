@@ -15,7 +15,7 @@ import (
 func newReaction() (*app.AddIssueReaction, *app.RemoveIssueReaction, *world, *fakeReactions, uuid.UUID) {
 	_, w, id := newUpdate()
 	f := &fakeReactions{fakeRelations: &fakeRelations{fakeIssues: w.issues}, rows: map[app.ReactionKey]domain.IssueReaction{}}
-	d := app.AddIssueReactionDeps{Events: discardEvents{}, Locks: w.locks, Reactions: f, Clock: clockAt{at: clockNow, log: w.log}}
+	d := app.AddIssueReactionDeps{Events: discardEvents{}, Locks: w.locks, Reactions: f, Clock: w.log.clock()}
 	return app.NewAddIssueReaction(d), app.NewRemoveIssueReaction(d), w, f, id
 }
 func TestIssueReactions(t *testing.T) {
@@ -29,10 +29,10 @@ func TestIssueReactions(t *testing.T) {
 			t.Fatal("wrong reaction", got)
 		}
 		if f.marked == nil || f.marked.By != alice || !f.marked.At.Equal(clockNow) || f.added == nil || f.added.By != alice || !f.added.At.Equal(clockNow) {
-			t.Fatal("audit")
+			t.Fatalf("audit: f.marked = %+v; f.added = %+v", f.marked, f.added)
 		}
 		if w.issues.activities != nil {
-			t.Fatal("activity")
+			t.Fatalf("activity: w.issues.activities = %+v", w.issues.activities)
 		}
 		_, e = a.Execute(as(alice), id, "10084-65039")
 		wantCode(t, e, "issue.reaction_exists")
@@ -45,7 +45,7 @@ func TestIssueReactions(t *testing.T) {
 			t.Fatal(e)
 		}
 		if f.removed == nil || f.removed.Key.ActorID != alice || !f.removed.At.Equal(clockNow) {
-			t.Fatal("delete stamp")
+			t.Fatalf("delete stamp: f.removed = %+v", f.removed)
 		}
 		again, e := a.Execute(as(alice), id, "10084-65039")
 		if e != nil || again.ID == got.ID {
@@ -95,7 +95,7 @@ func TestIssueReactions(t *testing.T) {
 			w.auth.grants = []shared.Grant{ownOnly}
 			w.auth.answers = []error{shared.Forbidden()}
 			locks := app.NewLocks(w.project, w.issues, w.auth, fakeGate{log: w.log}, fakeTx{log: w.log})
-			d := app.AddIssueReactionDeps{Events: discardEvents{}, Locks: locks, Reactions: f, Clock: clockAt{at: clockNow, log: w.log}}
+			d := app.AddIssueReactionDeps{Events: discardEvents{}, Locks: locks, Reactions: f, Clock: w.log.clock()}
 			a, r := app.NewAddIssueReaction(d), app.NewRemoveIssueReaction(d)
 			var e error
 			if remove {

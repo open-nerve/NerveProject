@@ -47,7 +47,7 @@ func newLinkCreate(t *testing.T) (*app.CreateIssueLink, *world, *fakeLinks, *rec
 	_, w, id := newUpdate()
 	f := &fakeLinks{fakeRelations: &fakeRelations{fakeIssues: w.issues}}
 	p := &recordedEvents{t: t}
-	return app.NewCreateIssueLink(app.CreateIssueLinkDeps{Locks: w.locks, Links: f, Clock: clockAt{at: clockNow, log: w.log}, Events: p}), w, f, p, id
+	return app.NewCreateIssueLink(app.CreateIssueLinkDeps{Locks: w.locks, Links: f, Clock: w.log.clock(), Events: p}), w, f, p, id
 }
 
 // Missing audit, wrong activity slots, event entity/changes or an extra clock
@@ -58,7 +58,7 @@ func TestCreateIssueLink(t *testing.T) {
 			uc, w, f, p, id := newLinkCreate(t)
 			p.before = func(shared.Event) {
 				if f.inserted == nil || len(w.issues.activities) != 1 {
-					t.Fatal("publication preceded business/activity SQL")
+					t.Fatalf("publication preceded business/activity SQL: f.inserted = %+v; len(w.issues.activities) = %d, want 1", f.inserted, len(w.issues.activities))
 				}
 			}
 			got, err := uc.Execute(as(alice), id, domain.NewLink{URL: "  169.254.169.254/P?q=A  ", Title: title})
@@ -119,7 +119,7 @@ func TestCreateIssueLinkRefusals(t *testing.T) {
 			_, err := uc.Execute(as(alice), id, input)
 			wantRefused(t, err, want)
 			if f.inserted != nil || f.marked != nil || len(w.issues.activities) != 0 || len(p.rows) != 0 || eventClockReads(w) != 0 {
-				t.Fatal("refusal wrote/published/read clock")
+				t.Fatalf("refusal wrote/published/read clock: f.inserted = %+v; f.marked = %+v; len(w.issues.activities) = %d, want 0; len(p.rows) = %d, want 0", f.inserted, f.marked, len(w.issues.activities), len(p.rows))
 			}
 			if reason == "hidden forbidden" || reason == "forbidden" {
 				wantGotTo(t, w, "Authorize outside tx")
@@ -144,7 +144,7 @@ func TestCreateIssueLinkPortFailures(t *testing.T) {
 				t.Fatalf("lost port error: %v", err)
 			}
 			if port != "Publish" && len(p.rows) != 0 {
-				t.Fatal("published after failing port")
+				t.Fatalf(`published after failing port: port = %q, want "Publish"; len(p.rows) = %d, want 0`, port, len(p.rows))
 			}
 		})
 	}
@@ -161,7 +161,7 @@ func TestCreateIssueLinkUnicodeLimit(t *testing.T) {
 					t.Fatal("boundary changed", err)
 				}
 			} else if err == nil || f.inserted != nil {
-				t.Fatal("accepted overlong URL")
+				t.Fatalf("accepted overlong URL: err = %v; f.inserted = %+v", err, f.inserted)
 			}
 		})
 	}

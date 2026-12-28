@@ -55,13 +55,15 @@ func TestCheckLabelReportsEveryField(t *testing.T) {
 			[]shared.FieldError{colorLong}},
 		{"all at once", LabelCreate{Name: "", Color: "\x00"}, []shared.FieldError{nameEmpty, colorNUL}},
 	} {
-		if got := fieldsOf(t, CheckNewLabel(tt.l)); !slices.Equal(got, tt.want) {
-			t.Errorf("%s: CheckNewLabel() fields %+v, want %+v", tt.name, got, tt.want)
-		}
-		p := LabelPatch{Name: &tt.l.Name, Color: &tt.l.Color}
-		if got := fieldsOf(t, CheckLabelPatch(p)); !slices.Equal(got, tt.want) {
-			t.Errorf("%s: CheckLabelPatch() fields %+v, want %+v", tt.name, got, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			if got := fieldsOf(t, CheckNewLabel(tt.l)); !slices.Equal(got, tt.want) {
+				t.Errorf("CheckNewLabel() fields %+v, want %+v", got, tt.want)
+			}
+			p := LabelPatch{Name: &tt.l.Name, Color: &tt.l.Color}
+			if got := fieldsOf(t, CheckLabelPatch(p)); !slices.Equal(got, tt.want) {
+				t.Errorf("CheckLabelPatch() fields %+v, want %+v", got, tt.want)
+			}
+		})
 	}
 	parent := uuid.NewV7()
 	for _, p := range []LabelPatch{{}, {SortOrder: ptr(-1.0)}, {SetParent: true}, {SetParent: true, ParentID: &parent},
@@ -120,8 +122,10 @@ func TestCheckParent(t *testing.T) {
 		{"a label of another project that has a parent, for a label with children", uuid.NewV7(),
 			&Label{ID: uuid.NewV7(), ProjectID: ops, ParentID: &bug}, true, refused("must be a label of the project")},
 	} {
-		if got := fieldsOf(t, CheckParent(tt.id, web, tt.parent, tt.hasChildren)); !slices.Equal(got, tt.want) {
-			t.Errorf("%s: CheckParent() fields %+v, want %+v", tt.name, got, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			if got := fieldsOf(t, CheckParent(tt.id, web, tt.parent, tt.hasChildren)); !slices.Equal(got, tt.want) {
+				t.Errorf("CheckParent() fields %+v, want %+v", got, tt.want)
+			}
+		})
 	}
 }

@@ -40,15 +40,16 @@ func TestClockConfig(t *testing.T) {
 		}
 	})
 	for _, tt := range []struct {
-		name, yaml, env string
-		want            time.Duration
-		invalid         bool
+		name, yaml string
+		env        []string // the variable's value, none for it not set
+		want       time.Duration
+		invalid    bool
 	}{
 		{name: "yaml", yaml: "-49h", want: -49 * time.Hour},
-		{name: "env overrides yaml", yaml: "-49h", env: "26h", want: 26 * time.Hour},
-		{name: "env resets yaml", yaml: "-49h", env: "0s"},
-		{name: "malformed", env: "tomorrow", invalid: true},
-		{name: "empty", env: "", yaml: "1h", invalid: true},
+		{name: "env overrides yaml", yaml: "-49h", env: []string{"26h"}, want: 26 * time.Hour},
+		{name: "env resets yaml", yaml: "-49h", env: []string{"0s"}},
+		{name: "malformed", env: []string{"tomorrow"}, invalid: true},
+		{name: "empty", env: []string{""}, yaml: "1h", invalid: true},
 		{name: "yaml number", yaml: "42", invalid: true},
 		{name: "yaml null", yaml: "null", invalid: true},
 	} {
@@ -58,8 +59,8 @@ func TestClockConfig(t *testing.T) {
 				profile = "clock:\n  offset: " + tt.yaml + "\n"
 			}
 			env := []string{"NERVE_ENV=test", "NERVE_DATABASE__URL=postgres://test"}
-			if tt.env != "" || tt.name == "empty" {
-				env = append(env, "NERVE_CLOCK__OFFSET="+tt.env)
+			for _, value := range tt.env {
+				env = append(env, "NERVE_CLOCK__OFFSET="+value)
 			}
 			cfg, err := Load(Sources{Embedded: embedded(map[string]string{"test": profile}), Environ: env})
 			if tt.invalid {

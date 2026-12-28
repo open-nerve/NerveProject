@@ -144,7 +144,7 @@ func TestOutboundPinsEveryHop(t *testing.T) {
 		c := fixtureClient(t, deps)
 		r := getFixture(t, c, "https://example.com:9443/")
 		if string(r.Body) != "secure" || <-observed != "example.com:9443" || <-sni != "example.com" {
-			t.Fatal("HTTPS lost original Host or SNI")
+			t.Fatalf(`HTTPS lost original Host or SNI: string(r.Body) = %q, want "secure"`, string(r.Body))
 		}
 		_, err := c.Get(t.Context(), "https://wrong.test/", testLimits())
 		var certErr x509.HostnameError

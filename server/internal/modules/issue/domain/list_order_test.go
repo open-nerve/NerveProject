@@ -32,7 +32,7 @@ func TestIssueOrderSamples(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(fixture.NameKeys) == 0 || len(fixture.Scenarios) != 13 {
-		t.Fatal("missing shared cases")
+		t.Fatalf("missing shared cases: len(fixture.NameKeys) = %d; len(fixture.Scenarios) = %d, want 13", len(fixture.NameKeys), len(fixture.Scenarios))
 	}
 	for _, tc := range fixture.NameKeys {
 		if got := NameOrderKey(tc.Name); got != tc.Key {
@@ -47,18 +47,18 @@ func TestIssueOrderSamples(t *testing.T) {
 	for _, scenario := range fixture.Scenarios {
 		t.Run(string(scenario.Order), func(t *testing.T) {
 			if len(scenario.Rows) == 0 || len(scenario.AscendingIDs) != len(scenario.Rows) {
-				t.Fatal("incomplete shared rows")
+				t.Fatalf("incomplete shared rows: len(scenario.Rows) = %d; len(scenario.AscendingIDs) = %d, want %d", len(scenario.Rows), len(scenario.AscendingIDs), len(scenario.Rows))
 			}
 			orders := []ListOrder{scenario.Order}
 			if scenario.Order != "sort_order" {
 				if len(scenario.DescendingIDs) != len(scenario.Rows) {
-					t.Fatal("missing descending expectation")
+					t.Fatalf("missing descending expectation: len(scenario.DescendingIDs) = %d, want %d", len(scenario.DescendingIDs), len(scenario.Rows))
 				}
 				orders = append(orders, "-"+scenario.Order)
 			}
 			for _, row := range scenario.Rows {
 				if len(row.Names) != len(row.NameKeys) {
-					t.Fatal("missing per-name expected keys")
+					t.Fatalf("missing per-name expected keys: len(row.Names) = %d, want %d", len(row.Names), len(row.NameKeys))
 				}
 				for i, name := range row.Names {
 					if key := NameOrderKey(name); key != row.NameKeys[i] {

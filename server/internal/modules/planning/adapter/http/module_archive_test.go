@@ -10,6 +10,7 @@ import (
 
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/planning/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -39,19 +40,21 @@ func TestArchiveModule(t *testing.T) {
 		answer domain.Module
 		want   string
 	}{{"/archive", billing, billingJSON}, {"/unarchive", auth, authJSON}} {
-		archive, unarchive := &fakeArchiveModule{answer: billing}, &fakeArchiveModule{answer: auth}
-		h := newServer(t, httpadapter.UseCases{ArchiveModule: archive, UnarchiveModule: unarchive})
-		res, body := do(t, h, request(http.MethodPost, "/api/v0/modules/"+tt.answer.ID.String()+tt.path, "alice", ""))
-		if res.StatusCode != http.StatusOK || body != tt.want+"\n" {
-			t.Errorf("POST %s = %d %s, want 200 %s", tt.path, res.StatusCode, body, tt.want)
-		}
-		called, idle := archive, unarchive
-		if tt.path == "/unarchive" {
-			called, idle = unarchive, archive
-		}
-		if want := []string{aliceID.String() + " " + tt.answer.ID.String()}; !slices.Equal(called.calls, want) || len(idle.calls) != 0 {
-			t.Errorf("POST %s: calls %q, the other %q; want %q", tt.path, called.calls, idle.calls, want)
-		}
+		t.Run("POST "+tt.path, func(t *testing.T) {
+			archive, unarchive := &fakeArchiveModule{answer: billing}, &fakeArchiveModule{answer: auth}
+			h := newServer(t, httpadapter.UseCases{ArchiveModule: archive, UnarchiveModule: unarchive})
+			res, body := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/modules/"+tt.answer.ID.String()+tt.path, "alice", ""))
+			if res.StatusCode != http.StatusOK || body != tt.want+"\n" {
+				t.Errorf("POST %s = %d %s, want 200 %s", tt.path, res.StatusCode, body, tt.want)
+			}
+			called, idle := archive, unarchive
+			if tt.path == "/unarchive" {
+				called, idle = unarchive, archive
+			}
+			if want := []string{aliceID.String() + " " + tt.answer.ID.String()}; !slices.Equal(called.calls, want) || len(idle.calls) != 0 {
+				t.Errorf("POST %s: calls %q, the other %q; want %q", tt.path, called.calls, idle.calls, want)
+			}
+		})
 	}
 }
 
@@ -60,7 +63,7 @@ func TestArchiveModule(t *testing.T) {
 func TestArchiveAndDeleteModuleRefusals(t *testing.T) {
 	id := uuid.NewV7()
 	del := &fakeDelete{}
-	res, body := do(t, newServer(t, httpadapter.UseCases{DeleteModule: del}), request(http.MethodDelete, "/api/v0/modules/"+id.String(), "alice", ""))
+	res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{DeleteModule: del}), apitest.Request(http.MethodDelete, "/api/v0/modules/"+id.String(), "alice", ""))
 	if res.StatusCode != http.StatusNoContent || body != "" || !slices.Equal(del.calls, []string{aliceID.String() + " " + id.String()}) {
 		t.Errorf("DELETE = %d %q, calls %q; want 204", res.StatusCode, body, del.calls)
 	}
@@ -82,19 +85,21 @@ func TestArchiveAndDeleteModuleRefusals(t *testing.T) {
 		{"a busy project", shared.ServerBusy(time.Second), http.StatusServiceUnavailable, busy, false},
 		{"a failure", errGone, http.StatusInternalServerError, internalErrorJSON, false},
 	} {
-		h := newServer(t, httpadapter.UseCases{ArchiveModule: &fakeArchiveModule{err: tt.err}, UnarchiveModule: &fakeArchiveModule{err: tt.err},
-			DeleteModule: &fakeDelete{err: tt.err}})
-		requests := []*http.Request{request(http.MethodPost, "/api/v0/modules/"+id.String()+"/archive", "alice", "")}
-		if !tt.archive {
-			requests = append(requests, request(http.MethodPost, "/api/v0/modules/"+id.String()+"/unarchive", "alice", ""),
-				request(http.MethodDelete, "/api/v0/modules/"+id.String(), "alice", ""))
-		}
-		for _, req := range requests {
-			path := req.Method + " " + req.URL.Path
-			res, body := do(t, h, req)
-			if res.StatusCode != tt.status || body != tt.want+"\n" || tt.want == busy && res.Header.Get("Retry-After") != "1" {
-				t.Errorf("%s: %s = %d %s; want %d %s", tt.name, path, res.StatusCode, body, tt.status, tt.want)
+		t.Run(tt.name, func(t *testing.T) {
+			h := newServer(t, httpadapter.UseCases{ArchiveModule: &fakeArchiveModule{err: tt.err}, UnarchiveModule: &fakeArchiveModule{err: tt.err},
+				DeleteModule: &fakeDelete{err: tt.err}})
+			requests := []*http.Request{apitest.Request(http.MethodPost, "/api/v0/modules/"+id.String()+"/archive", "alice", "")}
+			if !tt.archive {
+				requests = append(requests, apitest.Request(http.MethodPost, "/api/v0/modules/"+id.String()+"/unarchive", "alice", ""),
+					apitest.Request(http.MethodDelete, "/api/v0/modules/"+id.String(), "alice", ""))
 			}
-		}
+			for _, req := range requests {
+				path := req.Method + " " + req.URL.Path
+				res, body := apitest.Do(t, h, req)
+				if res.StatusCode != tt.status || body != tt.want+"\n" || tt.want == busy && res.Header.Get("Retry-After") != "1" {
+					t.Errorf("%s = %d %s; want %d %s", path, res.StatusCode, body, tt.status, tt.want)
+				}
+			}
+		})
 	}
 }

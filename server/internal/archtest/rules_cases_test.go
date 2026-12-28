@@ -20,8 +20,8 @@ func TestRules(t *testing.T) {
 		business = "platform does not import modules, bootstrap or internal/shared"
 		entry    = "only bootstrap imports modules"
 		gen      = "generated code is imported only by its own adapter"
-		platform = "platform packages do not import each other, except config"
-		testOnly = "test helpers (pgtest, apitest, clocktest, storagetest, s3test, sharedtest) are imported only by tests"
+		platform = "platform packages do not import each other, except config and containertest"
+		testOnly = "test helpers are imported only by tests and by each other"
 	)
 	tests := []struct {
 		from, to string
@@ -91,6 +91,7 @@ func TestRules(t *testing.T) {
 		{m("internal/platform/logging"), m("internal/platform/config"), nil},
 		{m("internal/platform/postgres/pgtest"), m("internal/platform/postgres"), nil},
 		{m("internal/platform/httpserver"), m("internal/platform/postgres"), []string{platform}},
+		{m("internal/platform/s3test"), m("internal/platform/postgres/pgtest"), []string{platform}},
 
 		// Test helpers.
 		{m("internal/bootstrap"), m("internal/platform/postgres/pgtest"), []string{testOnly}},
@@ -100,6 +101,8 @@ func TestRules(t *testing.T) {
 		{m("internal/platform/httpserver"), m("internal/platform/httpserver/apitest"), []string{testOnly}},
 		{m("internal/bootstrap"), m("internal/platform/clock/clocktest"), []string{testOnly}},
 		{m("internal/platform/clock/clocktest"), "time", nil},
+		{m("internal/platform/s3test"), m("internal/platform/containertest"), nil},
+		{m("internal/platform/postgres"), m("internal/platform/containertest"), []string{testOnly}},
 		{m("internal/modules/issue/app"), m("internal/shared/sharedtest"), []string{testOnly}},
 		{m("internal/shared"), m("internal/shared/sharedtest"), []string{testOnly}},
 		{m("internal/shared/sharedtest"), "testing", nil},

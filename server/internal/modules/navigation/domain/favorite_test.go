@@ -94,9 +94,11 @@ func TestAFavoritePatchsFields(t *testing.T) {
 		{"out of its folder", domain.FavoriteView, domain.FavoritePatch{SetParentID: true, Sequence: ptr(0.5)}},
 		{"a folder's sequence and null parent", domain.FavoriteFolder, domain.FavoritePatch{SetParentID: true, Sequence: ptr(math.MaxFloat64)}},
 	} {
-		if got, problems := domain.CheckFavoritePatch(tt.p, tt.kind); problems != nil || !reflect.DeepEqual(got, tt.p) {
-			t.Fatalf("%s: %+v, %v; want it as given", tt.name, got, problems)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			if got, problems := domain.CheckFavoritePatch(tt.p, tt.kind); problems != nil || !reflect.DeepEqual(got, tt.p) {
+				t.Fatalf("%+v, %v; want it as given", got, problems)
+			}
+		})
 	}
 	got, problems := domain.CheckFavoritePatch(domain.FavoritePatch{Name: ptr("  Home ")}, domain.FavoriteFolder)
 	if problems != nil || *got.Name != "Home" {

@@ -45,34 +45,37 @@ func marks(t *testing.T, s *postgresadapter.Store, ctx context.Context, b app.Re
 func TestMarkReadBatchMarksTheMatchingRows(t *testing.T) {
 	s, pool := newStore(t)
 	w := newReadWorld(t, pool)
-	put(t, pool, w, append(readNotes(w),
+	notes := append(readNotes(w),
 		note{n: 20, created: now.Add(time.Microsecond), sender: domain.SenderAssigned, creator: &w.alice},
-		note{n: 21, created: now, sender: domain.SenderAssigned, creator: &w.alice})...)
+		note{n: 21, created: now, sender: domain.SenderAssigned, creator: &w.alice})
+	put(t, pool, w, notes...)
 	all := domain.TabSenders(domain.TabAll)
-	var untouched []uuid.UUID
-	for n := 1; n <= 21; n++ {
-		if !slices.Contains([]int{1, 3, 4, 5, 6, 7, 8, 9, 18, 21}, n) {
-			untouched = append(untouched, purgeID(n))
-		}
-	}
-	before := stamps(t, pool, untouched...)
-	ctx := context.Background()
-	var marked []int
-	for _, step := range []struct {
+	type step struct {
 		name   string
 		filter domain.Filter
 		want   []int
-	}{
+	}
+	steps := []step{
 		{"the mentions tab", domain.Filter{Senders: domain.TabSenders(domain.TabMentions)}, []int{4}},
 		{"archived", domain.Filter{Senders: all, Archived: true}, []int{3, 18}},
 		{"snoozed", domain.Filter{Senders: all, Snoozed: true}, []int{5, 7}},
 		{"assigned", domain.Filter{Senders: senders(domain.SenderAssigned)}, []int{1, 9, 21}},
 		{"the all tab", domain.Filter{Senders: all}, []int{6, 8}},
 		{"the all tab again", domain.Filter{Senders: all}, nil},
-	} {
+	}
+	var untouched []uuid.UUID // the notes no step marks
+	for _, n := range notes {
+		if !slices.ContainsFunc(steps, func(s step) bool { return slices.Contains(s.want, n.n) }) {
+			untouched = append(untouched, numberedID(n.n))
+		}
+	}
+	before := stamps(t, pool, untouched...)
+	ctx := context.Background()
+	var marked []int
+	for _, step := range steps {
 		last := uuid.UUID{}
 		if len(step.want) > 0 {
-			last = purgeID(slices.Max(step.want))
+			last = numberedID(slices.Max(step.want))
 		}
 		marks(t, s, ctx, app.ReadBatch{Inbox: w.inbox(), Filter: step.filter, Limit: 100}, len(step.want), last)
 		marked = append(marked, step.want...)
@@ -111,10 +114,10 @@ func TestMarkReadBatchesFromAfterInIDOrder(t *testing.T) {
 		marked      int
 		read        []int
 	}{
-		{uuid.UUID{}, purgeID(3), 2, []int{1, 3}},
-		{purgeID(3), purgeID(6), 2, []int{1, 3, 4, 6}},
-		{purgeID(6), purgeID(7), 1, []int{1, 3, 4, 6, 7}},
-		{purgeID(7), purgeID(7), 0, []int{1, 3, 4, 6, 7}},
+		{uuid.UUID{}, numberedID(3), 2, []int{1, 3}},
+		{numberedID(3), numberedID(6), 2, []int{1, 3, 4, 6}},
+		{numberedID(6), numberedID(7), 1, []int{1, 3, 4, 6, 7}},
+		{numberedID(7), numberedID(7), 0, []int{1, 3, 4, 6, 7}},
 	} {
 		marks(t, s, ctx, batch(step.after), step.marked, step.last)
 		if got := readNow(t, pool, w); !slices.Equal(got, noteIDs(step.read...)) {
@@ -144,11 +147,11 @@ func TestMarkReadBatchPassesOverLockedRows(t *testing.T) {
 		}
 		return tx
 	}
-	change := hold("SELECT 1 FROM notifications WHERE id = $1 FOR NO KEY UPDATE", purgeID(2))
-	deletion := hold("UPDATE notifications SET deleted_at = $2, updated_at = $2 WHERE id = $1", purgeID(3), now)
+	change := hold("SELECT 1 FROM notifications WHERE id = $1 FOR NO KEY UPDATE", numberedID(2))
+	deletion := hold("UPDATE notifications SET deleted_at = $2, updated_at = $2 WHERE id = $1", numberedID(3), now)
 	start := time.Now()
 	err := postgres.NewTxManager(pool, time.Second, postgres.LockTimeout(time.Second)).WithinTx(pgtest.Soon(t), func(ctx context.Context) error {
-		marks(t, s, ctx, app.ReadBatch{Inbox: w.inbox(), Filter: domain.Filter{Senders: domain.TabSenders(domain.TabAll)}, Limit: 10}, 2, purgeID(4))
+		marks(t, s, ctx, app.ReadBatch{Inbox: w.inbox(), Filter: domain.Filter{Senders: domain.TabSenders(domain.TabAll)}, Limit: 10}, 2, numberedID(4))
 		return nil
 	})
 	if err != nil {
@@ -187,7 +190,7 @@ func TestMarkReadBatchMarksAtMostItsLimitWhateverThePlan(t *testing.T) {
 			SET LOCAL enable_material = off; SET LOCAL enable_sort = off; SET LOCAL enable_indexscan = off; SET LOCAL enable_bitmapscan = off`); err != nil {
 			return err
 		}
-		marks(t, s, ctx, app.ReadBatch{Inbox: w.inbox(), Filter: domain.Filter{Senders: domain.TabSenders(domain.TabAll)}, Limit: 2}, 2, purgeID(3))
+		marks(t, s, ctx, app.ReadBatch{Inbox: w.inbox(), Filter: domain.Filter{Senders: domain.TabSenders(domain.TabAll)}, Limit: 2}, 2, numberedID(3))
 		return nil
 	})
 	if err != nil {

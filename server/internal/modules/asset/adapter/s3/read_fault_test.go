@@ -19,7 +19,7 @@ func readCancellation(t *testing.T) {
 			disconnected := make(chan struct{}, 1)
 			s := wireStore(t, func(w http.ResponseWriter, r *http.Request) {
 				if r.Method != "GET" || r.Header.Get("If-Match") != "\"opaque\"" {
-					t.Error("read was not conditional GET")
+					t.Errorf("read was not conditional GET: r = %+v", r)
 				}
 				objectHeaders(w.Header())
 				w.Header().Set("ETag", "\"opaque\"")

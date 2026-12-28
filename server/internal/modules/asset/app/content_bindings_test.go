@@ -90,15 +90,15 @@ func TestContentBindings(t *testing.T) {
 					t.Fatalf("missing binding audit: %+v", a)
 				}
 				if a.Placement.UserID != q.ActorID || a.Placement.IssueID != q.Host.IssueID || a.Placement.ProjectID != q.Host.ProjectID {
-					t.Fatal("binding changed applicant or parent")
+					t.Fatalf("binding changed applicant or parent: a.Placement.UserID = %+v, want %+v; a.Placement.IssueID = %+v, want %+v; a.Placement.ProjectID = %+v, want %+v", a.Placement.UserID, q.ActorID, a.Placement.IssueID, q.Host.IssueID, a.Placement.ProjectID, q.Host.ProjectID)
 				}
 				if kind == domain.ScopeNewComment && (a.Placement.Scope != (domain.Scope{Kind: domain.ScopeComment, ID: q.Host.CommentID}) || a.Placement.CommentID != q.Host.CommentID) {
-					t.Fatal("preparation was not moved to the inserted comment")
+					t.Fatalf("preparation was not moved to the inserted comment: a.Placement.Scope = %+v; a.Placement.CommentID = %+v, want %+v", a.Placement.Scope, a.Placement.CommentID, q.Host.CommentID)
 				}
 			}
 			got := f.rows[old.ID]
 			if got.CreatedAt != old.CreatedAt || !reflect.DeepEqual(got.CreatedByID, old.CreatedByID) || !reflect.DeepEqual(got.Metadata, old.Metadata) {
-				t.Fatal("binding changed original creation or object recovery metadata")
+				t.Fatalf("binding changed original creation or object recovery metadata: got.CreatedAt = %+v, want %+v; got.Metadata = %+v, want %+v", got.CreatedAt, old.CreatedAt, got.Metadata, old.Metadata)
 			}
 		})
 	}
@@ -151,7 +151,7 @@ func TestContentBindingsBoundAndHidden(t *testing.T) {
 			t.Fatal(err)
 		}
 		if !reflect.DeepEqual(f.rows[a.ID], a) || !slices.Equal(f.writes, []uuid.UUID{accessID(6)}) {
-			t.Fatal("retaining a bound image rewrote its original audit")
+			t.Fatalf("retaining a bound image rewrote its original audit: f.rows[a.ID] = %+v, want %+v; f.writes = %+v", f.rows[a.ID], a, f.writes)
 		}
 	})
 	for _, reverse := range []bool{false, true} {

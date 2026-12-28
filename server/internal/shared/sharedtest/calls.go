@@ -1,4 +1,5 @@
-// Package sharedtest holds what the use cases' tests of the modules share.
+// Package sharedtest holds what the tests of the modules share: of the use
+// cases, of the handlers and of the stores.
 // Only tests import it (archtest).
 package sharedtest
 

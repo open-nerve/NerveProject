@@ -708,6 +708,7 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
 - **读的用例**断言读的先后（`WantOrder`），多读一次不红。一页读几次不能随行数涨的，把判定之后自己的那一段整条比（`After`）：导航与规划的读是这样。
 - **没有发生**（`WantNone`）的名字必须是被测的代码真的在调、替身也用它记日志的方法，写错或改了名会红。
 - 互不相干的读彼此的先后、互不相干的写彼此的先后，不是规格，没有必要专门断言。
+- 事务、时钟、授权的替身用 `sharedtest` 的 `Tx`、`Clock`、`Authorizer`，与模块自己的替身记进同一份日志；模块的替身用 `Note` 记，在不在事务里由它标。只有要多做一件事的（回滚写过的行、每读一次走一秒、按次序答不同的授权）才自己写。
 
 **整程序测试的夹具**放在按职责命名的 `internal/bootstrap/*_fixture_test.go` 里；好几个文件要用的帮手不留在某条测试的文件里。通用的有 `app`（配置、起应用）、`http`、`db`、`locks`（持住行与表）、`jobs`、`interleaving`（两个写的交错）、`catalog`（从数据库的目录读表与外键）、`rows`（没有应用、或没有请求写得出那种行时直接写表，一张表一个函数）；各领域的有 `issue`、`collaboration`（评论、反应、关系、链接、描述）、`draft`、`intake`、`planning`、`notification`、`navigation`、`webhook`、`asset`、`project`，`issueWorld` 的方法跟着它的领域。只起一个模块的测试从 `composedOn` 取生产装配好的依赖，只换掉它要替换或要观察的端口，不另抄一份接线。
 

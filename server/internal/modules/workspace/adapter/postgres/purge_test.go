@@ -2,108 +2,47 @@ package postgresadapter_test
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"slices"
 	"testing"
 	"time"
 	"uuid"
 
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
 	postgresadapter "github.com/open-nerve/NerveProject/server/internal/modules/workspace/adapter/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/app"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
-	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
+	"github.com/open-nerve/NerveProject/server/internal/platform/purge/purgetest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-func purgeID(n int) uuid.UUID { return uuid.MustParse(fmt.Sprintf("0199a2b4-0000-7000-8000-%012x", n)) }
+// purgedTables are the module's tables in the order they are purged, children
+// first.
+var purgedTables = []string{"workspace_user_properties", "workspace_member_invites", "workspace_members", "workspaces"}
 
-// Each table is nonempty and has an ineligible parent chain for its controls.
-// Dropping a binding, using <=, dropping the cursor or ignoring the limit
-// loses either a direct deletion or a retained control.
-func TestModulePurgeOrderAndCutoff(t *testing.T) {
-	for _, table := range []string{"workspace_user_properties", "workspace_member_invites", "workspace_members", "workspaces"} {
+func TestModulePurge(t *testing.T) {
+	for _, table := range purgedTables {
 		t.Run(table, func(t *testing.T) {
 			s, pool := newStore(t)
-			ctx := context.Background()
-			cutoff := now.Add(-60 * 24 * time.Hour)
-			old, older, recent := now.Add(-61*24*time.Hour), now.Add(-62*24*time.Hour), now.Add(-59*24*time.Hour)
 			parent := purgeParent(t, s, pool)
-			// Lower id has the later deletion time; insertion order is high to low.
-			for _, row := range []struct {
-				n  int
-				at *time.Time
-			}{{30, &older}, {10, &old}, {20, &cutoff}, {40, &recent}, {50, nil}} {
-				purgeRow(t, s, pool, table, purgeID(row.n), parent, nil, row.at)
-			}
-			first, err := s.Purger(nil).Page(ctx, cutoff, 1, purge.Cursor{Table: table})
-			if err != nil || first.Scanned != 1 || first.Deleted != 1 || first.Cursor.After != purgeID(10) {
-				t.Fatalf("%s first batch=%v,%v; want lowest eligible id only", table, first, err)
-			}
-			skipped, err := s.Purger(nil).Page(ctx, cutoff, 1, purge.Cursor{Table: table, After: purgeID(30)})
-			if err != nil || skipped.Scanned != 0 || skipped.Deleted != 0 {
-				t.Fatalf("%s after maximum=%v,%v; want empty", table, skipped, err)
-			}
-			purger := workspace.Provide(pool, nil).Purger
-			if !slices.Equal(purger.Tables(), []string{"workspace_user_properties", "workspace_member_invites", "workspace_members", "workspaces"}) {
-				t.Fatalf("directory=%v", purger.Tables())
-			}
-			count, err := purgeAll(purger, ctx, cutoff, 1)
-			if err != nil || count != 1 {
-				t.Fatalf("%s module direct count=%d,%v; want remaining one", table, count, err)
-			}
-			var left []uuid.UUID
-			if err := pool.QueryRow(ctx, "SELECT coalesce(array_agg(id ORDER BY id),'{}') FROM "+table+" WHERE id = ANY($1)", []uuid.UUID{purgeID(10), purgeID(20), purgeID(30), purgeID(40), purgeID(50)}).Scan(&left); err != nil {
-				t.Fatal(err)
-			}
-			if !slices.Equal(left, []uuid.UUID{purgeID(20), purgeID(40), purgeID(50)}) {
-				t.Fatalf("%s boundary/recent/live=%v; want 20,40,50", table, left)
-			}
-			// Every static adapter must commit independently of the caller's tx.
-			// The second statement fails after the first has committed.
-			purgeRow(t, s, pool, table, purgeID(60), parent, nil, &old)
-			purgeRow(t, s, pool, table, purgeID(70), parent, nil, &old)
-			exec(t, pool, `CREATE FUNCTION fail_purge() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF OLD.id='0199a2b4-0000-7000-8000-000000000046'::uuid THEN RAISE EXCEPTION 'purge fixture failure'; END IF; RETURN OLD; END $$`)
-			exec(t, pool, "CREATE TRIGGER fail_purge BEFORE DELETE ON "+table+" FOR EACH ROW EXECUTE FUNCTION fail_purge()")
-			observer, err := pool.Acquire(ctx)
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer observer.Release()
-			rollback := errors.New("outer rollback")
-			var deleted int
-			var purgeErr error
-			err = postgres.NewTxManager(pool, 2*time.Second).WithinTx(ctx, func(txctx context.Context) error {
-				deleted, purgeErr = purgeAll(purger, txctx, cutoff, 1)
-				return rollback
-			})
-			var pe *pgconn.PgError
-			if !errors.Is(err, rollback) || deleted != 1 || !errors.As(purgeErr, &pe) || pe.Message != "purge fixture failure" {
-				t.Fatalf("%s independent batches=%d,%v outer=%v; want 1, original PG error, rollback", table, deleted, purgeErr, err)
-			}
-			var committed, failed bool
-			if err := observer.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM "+table+" WHERE id=$1),EXISTS(SELECT 1 FROM "+table+" WHERE id=$2)", purgeID(60), purgeID(70)).Scan(&committed, &failed); err != nil {
-				t.Fatal(err)
-			}
-			if committed || !failed {
-				t.Fatalf("%s after caller rollback: committed row exists=%v failed row exists=%v; want false,true", table, committed, failed)
-			}
+			purgetest.Table{Name: table, Pool: pool, Tx: postgres.NewTxManager(pool, time.Second), Purger: workspace.Provide(pool, nil).Purger, Now: now,
+				Insert: func(n int, deleted *time.Time) { purgeRow(t, s, pool, table, purgetest.ID(n), parent, deleted) }}.Check(t)
 		})
+	}
+	if tables := workspace.Provide(nil, nil).Purger.Tables(); !slices.Equal(tables, purgedTables) {
+		t.Errorf("purges %q, want %q", tables, purgedTables)
 	}
 	t.Run("child before parent direct counts", func(t *testing.T) {
 		s, pool := newStore(t)
 		cutoff, old := now.Add(-60*24*time.Hour), now.Add(-61*24*time.Hour)
 		parent := purgeParent(t, s, pool)
-		root := purgeID(90)
-		purgeRow(t, s, pool, "workspaces", root, parent, nil, &old)
-		purgeRow(t, s, pool, "workspace_user_properties", purgeID(91), root, nil, &old)
-		purgeRow(t, s, pool, "workspace_member_invites", purgeID(92), root, nil, &old)
-		purgeRow(t, s, pool, "workspace_members", purgeID(93), root, nil, &old)
-		count, err := purgeAll(workspace.Provide(pool, nil).Purger, context.Background(), cutoff, 1)
+		root := purgetest.ID(90)
+		purgeRow(t, s, pool, "workspaces", root, parent, &old)
+		purgeRow(t, s, pool, "workspace_user_properties", purgetest.ID(91), root, &old)
+		purgeRow(t, s, pool, "workspace_member_invites", purgetest.ID(92), root, &old)
+		purgeRow(t, s, pool, "workspace_members", purgetest.ID(93), root, &old)
+		count, err := purgetest.All(t.Context(), workspace.Provide(pool, nil).Purger, cutoff, 1)
 		if err != nil || count != 4 {
 			t.Fatalf("child-before-parent direct count=%d,%v; want 4 (no CASCADE stealing eligible rows)", count, err)
 		}
@@ -112,18 +51,18 @@ func TestModulePurgeOrderAndCutoff(t *testing.T) {
 		s, pool := newStore(t)
 		cutoff, old, recent := now.Add(-60*24*time.Hour), now.Add(-61*24*time.Hour), now.Add(-59*24*time.Hour)
 		parent := purgeParent(t, s, pool)
-		root := purgeID(90)
-		purgeRow(t, s, pool, "workspaces", root, parent, nil, &old)
-		purgeRow(t, s, pool, "workspace_user_properties", purgeID(91), root, nil, &recent)
-		purgeRow(t, s, pool, "workspace_member_invites", purgeID(92), root, nil, &recent)
-		purgeRow(t, s, pool, "workspace_members", purgeID(93), root, nil, &recent)
-		count, err := purgeAll(workspace.Provide(pool, nil).Purger, context.Background(), cutoff, 1)
+		root := purgetest.ID(90)
+		purgeRow(t, s, pool, "workspaces", root, parent, &old)
+		purgeRow(t, s, pool, "workspace_user_properties", purgetest.ID(91), root, &recent)
+		purgeRow(t, s, pool, "workspace_member_invites", purgetest.ID(92), root, &recent)
+		purgeRow(t, s, pool, "workspace_members", purgetest.ID(93), root, &recent)
+		count, err := purgetest.All(t.Context(), workspace.Provide(pool, nil).Purger, cutoff, 1)
 		if err != nil || count != 1 {
 			t.Fatalf("recent CASCADE direct count=%d,%v; want parent only", count, err)
 		}
-		for _, table := range []string{"workspace_user_properties", "workspace_member_invites", "workspace_members", "workspaces"} {
+		for _, table := range purgedTables {
 			var exists bool
-			if err := pool.QueryRow(context.Background(), "SELECT EXISTS(SELECT 1 FROM "+table+" WHERE id=ANY($1))", []uuid.UUID{purgeID(90), purgeID(91), purgeID(92), purgeID(93), purgeID(94), purgeID(95)}).Scan(&exists); err != nil || exists {
+			if err := pool.QueryRow(context.Background(), "SELECT EXISTS(SELECT 1 FROM "+table+" WHERE id=ANY($1))", []uuid.UUID{purgetest.ID(90), purgetest.ID(91), purgetest.ID(92), purgetest.ID(93), purgetest.ID(94), purgetest.ID(95)}).Scan(&exists); err != nil || exists {
 				t.Fatalf("%s cascade rows exist=%v err=%v", table, exists, err)
 			}
 		}
@@ -136,7 +75,7 @@ func purgeParent(t *testing.T, s *postgresadapter.Store, pool *pgxpool.Pool) uui
 	return newWorkspace(t, s, "Parent", uuid.NewV7().String(), user).ID
 }
 
-func purgeRow(t *testing.T, s *postgresadapter.Store, pool *pgxpool.Pool, table string, id, parent uuid.UUID, _ *uuid.UUID, deleted *time.Time) {
+func purgeRow(t *testing.T, s *postgresadapter.Store, pool *pgxpool.Pool, table string, id, parent uuid.UUID, deleted *time.Time) {
 	t.Helper()
 	ctx := context.Background()
 	user := newAccount(t, pool, uuid.NewV7().String()+"@corp.com")

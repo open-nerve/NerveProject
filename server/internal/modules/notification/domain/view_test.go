@@ -125,17 +125,19 @@ func TestViewOf(t *testing.T) {
 func TestViewOfKeepsTheIDsTheFanOutWrites(t *testing.T) {
 	issue := IssueSnapshot{ID: workItem, Name: "Fix it", SequenceID: 12, Identifier: "PROJ"}
 	for name, e := range events() {
-		for _, item := range NotifiableOf(e).Changes {
-			refs := map[uuid.UUID]IssueRef{}
-			for _, id := range []*uuid.UUID{item.OldID, item.NewID} {
-				if id != nil {
-					refs[*id] = IssueRef{ID: *id, SequenceID: 3, Identifier: "PROJ", Name: "Any"}
+		t.Run(name, func(t *testing.T) {
+			for _, item := range NotifiableOf(e).Changes {
+				refs := map[uuid.UUID]IssueRef{}
+				for _, id := range []*uuid.UUID{item.OldID, item.NewID} {
+					if id != nil {
+						refs[*id] = IssueRef{ID: *id, SequenceID: 3, Identifier: "PROJ", Name: "Any"}
+					}
+				}
+				got := ViewOf(NewData(issue, item, nil), refs).Change
+				if !reflect.DeepEqual(got.OldID, item.OldID) || !reflect.DeepEqual(got.NewID, item.NewID) {
+					t.Errorf("the view of %s has ids %s %s", showItem(item), named(got.OldID), named(got.NewID))
 				}
 			}
-			got := ViewOf(NewData(issue, item, nil), refs).Change
-			if !reflect.DeepEqual(got.OldID, item.OldID) || !reflect.DeepEqual(got.NewID, item.NewID) {
-				t.Errorf("%s: the view of %s has ids %s %s", name, showItem(item), named(got.OldID), named(got.NewID))
-			}
-		}
+		})
 	}
 }

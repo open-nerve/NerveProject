@@ -79,30 +79,32 @@ func TestSeveralConditionsOnADateAreOne(t *testing.T) {
 		{"the last day there is and the first", []string{"..9999-12-31", "0001-01-01"}, "0001-01-01..0001-01-01"},
 		{"ten thousand", many, "2039-09-09..2086-04-25"},
 	} {
-		for _, field := range []string{"start_date", "target_date"} {
-			raw := map[string][]string{}
-			if tc.values != nil {
-				raw[field] = tc.values
+		t.Run(tc.name, func(t *testing.T) {
+			for _, field := range []string{"start_date", "target_date"} {
+				raw := map[string][]string{}
+				if tc.values != nil {
+					raw[field] = tc.values
+				}
+				list, err := ParseListQuery(raw, ProjectList, actor)
+				if err != nil {
+					t.Fatalf("a list's %s: %v", field, err)
+				}
+				search, err := ParseSearchQuery(raw)
+				if err != nil {
+					t.Fatalf("a search's %s: %v", field, err)
+				}
+				ofList, ofSearch := list.Filters.Start, search.StartDate
+				if field == "target_date" {
+					ofList, ofSearch = list.Filters.Target, search.TargetDate
+				}
+				if got := shownDates(ofList); got != tc.want {
+					t.Errorf("a list asks for the %s %s, want %s", field, got, tc.want)
+				}
+				if got := shownDates(ofSearch); got != tc.want {
+					t.Errorf("a search asks for the %s %s, want %s", field, got, tc.want)
+				}
 			}
-			list, err := ParseListQuery(raw, ProjectList, actor)
-			if err != nil {
-				t.Fatalf("%s: a list's %s: %v", tc.name, field, err)
-			}
-			search, err := ParseSearchQuery(raw)
-			if err != nil {
-				t.Fatalf("%s: a search's %s: %v", tc.name, field, err)
-			}
-			ofList, ofSearch := list.Filters.Start, search.StartDate
-			if field == "target_date" {
-				ofList, ofSearch = list.Filters.Target, search.TargetDate
-			}
-			if got := shownDates(ofList); got != tc.want {
-				t.Errorf("%s: a list asks for the %s %s, want %s", tc.name, field, got, tc.want)
-			}
-			if got := shownDates(ofSearch); got != tc.want {
-				t.Errorf("%s: a search asks for the %s %s, want %s", tc.name, field, got, tc.want)
-			}
-		}
+		})
 	}
 }
 

@@ -30,6 +30,7 @@ import (
 	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
 
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
+	"github.com/open-nerve/NerveProject/server/internal/platform/containertest"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 	"github.com/open-nerve/NerveProject/server/migrations"
 )
@@ -128,7 +129,7 @@ func startClusterWith(options ...testcontainers.ContainerCustomizer) (_ *cluster
 		tcpostgres.BasicWaitStrategies(),
 		testcontainers.WithCmdArgs("-c", "max_connections="+strconv.Itoa(maxConnections)),
 	}, options...)
-	container, err := startPublished(func(port int) (*tcpostgres.PostgresContainer, error) {
+	container, err := containertest.StartPublished(func(port int) (*tcpostgres.PostgresContainer, error) {
 		return tcpostgres.Run(ctx, image, append([]testcontainers.ContainerCustomizer{publishedOn(port)}, options...)...)
 	})
 	var admin *pgxpool.Pool
@@ -175,7 +176,7 @@ func startClusterWith(options ...testcontainers.ContainerCustomizer) (_ *cluster
 }
 
 // publishedOn publishes the container's 5432/tcp on the host port given
-// (startPublished), not on one Docker picks.
+// (containertest.StartPublished), not on one Docker picks.
 func publishedOn(port int) testcontainers.CustomizeRequestOption {
 	return testcontainers.WithHostConfigModifier(func(h *container.HostConfig) {
 		h.PortBindings = network.PortMap{network.MustParsePort("5432/tcp"): {{HostPort: strconv.Itoa(port)}}}

@@ -15,14 +15,6 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
-// session is the caller's session: the credential CallerLock checks.
-var session = uuid.NewV7()
-
-// withSession is user as the caller, signed in with session.
-func withSession(user app.AccountState) context.Context {
-	return shared.WithActor(context.Background(), shared.Actor{UserID: user.ID, SessionID: session})
-}
-
 // create is CreateWorkspaceInvitations over f's fakes and clock.
 func (f *invitationsFixture) create(clock app.Clock) *app.CreateWorkspaceInvitations {
 	return app.NewCreateWorkspaceInvitations(app.CreateInvitationsDeps{Caller: f.caller, Invitations: f.invitations, Profiles: f.profiles,
@@ -72,36 +64,38 @@ func TestCreateWorkspaceInvitationsLocksDecidesChecksThenInserts(t *testing.T) {
 		{bob, beta, []domain.NewInvitation{{Email: "carol@corp.com", Role: shared.RoleAdmin}}, []uuid.UUID{bob.ID},
 			"carol@corp.com as 20", []domain.NewInvitation{{Email: "carol@corp.com", Role: shared.RoleAdmin}}},
 	} {
-		f := newInvitations()
-		got, err := f.create(clockAt{at: clockNow}).Execute(withSession(tt.user), tt.w.Slug, tt.batch)
-		if err != nil || len(got) != len(tt.want) {
-			t.Fatalf("%s invites to %s: %+v, %v; want %d invitations", tt.user.Email, tt.w.Slug, got, err, len(tt.want))
-		}
-		for i, inv := range got {
-			want := domain.InvitationWithToken{Invitation: domain.Invitation{ID: inv.ID, WorkspaceID: tt.w.ID, Email: tt.want[i].Email,
-				Role: tt.want[i].Role, CreatedAt: now, CreatedByID: &tt.user.ID}, Token: tokenOf(f.mac, inv.ID)}
-			if !sameInvitations([]domain.InvitationWithToken{inv}, []domain.InvitationWithToken{want}) || inv.ID == uuid.Nil() {
-				t.Errorf("%s invites to %s: invitation %d = %+v, want %+v", tt.user.Email, tt.w.Slug, i, inv, want)
+		t.Run(tt.user.Email+" to "+tt.w.Slug, func(t *testing.T) {
+			f := newInvitations()
+			got, err := f.create(sharedtest.Clock{At: clockNow}).Execute(withSession(tt.user), tt.w.Slug, tt.batch)
+			if err != nil || len(got) != len(tt.want) {
+				t.Fatalf("Execute() = %+v, %v; want %d invitations", got, err, len(tt.want))
 			}
-		}
-		wantCalls := append(creating(tt.user, tt.w, tt.active...),
-			fmt.Sprintf("CreateInvitations %s in %s by %s at %s", tt.insert, tt.w.ID, tt.user.ID, clockNow.Format(time.RFC3339Nano)))
-		if f.tx.calls != 1 {
-			t.Errorf("%s invites to %s: %d transactions, want one", tt.user.Email, tt.w.Slug, f.tx.calls)
-		}
-		sharedtest.WantWrites(t, f.log.calls, wantCalls...)
+			for i, inv := range got {
+				want := domain.InvitationWithToken{Invitation: domain.Invitation{ID: inv.ID, WorkspaceID: tt.w.ID, Email: tt.want[i].Email,
+					Role: tt.want[i].Role, CreatedAt: now, CreatedByID: &tt.user.ID}, Token: tokenOf(f.mac, inv.ID)}
+				if !sameInvitations([]domain.InvitationWithToken{inv}, []domain.InvitationWithToken{want}) || inv.ID == uuid.Nil() {
+					t.Errorf("invitation %d = %+v, want %+v", i, inv, want)
+				}
+			}
+			wantCalls := append(creating(tt.user, tt.w, tt.active...),
+				fmt.Sprintf("CreateInvitations %s in %s by %s at %s", tt.insert, tt.w.ID, tt.user.ID, clockNow.Format(time.RFC3339Nano)))
+			if f.tx.Calls != 1 {
+				t.Errorf("%d transactions, want one", f.tx.Calls)
+			}
+			sharedtest.WantWrites(t, f.log.calls, wantCalls...)
+		})
 	}
 }
 
 // txClock is clockNow; at each read it notes how many transactions tx had
 // begun.
 type txClock struct {
-	tx    *fakeTx
+	tx    *sharedtest.Tx
 	reads []int
 }
 
 func (c *txClock) Now() time.Time {
-	c.reads = append(c.reads, c.tx.calls)
+	c.reads = append(c.reads, c.tx.Calls)
 	return clockNow
 }
 
@@ -114,8 +108,8 @@ func TestCreatingInvitationsReadsTheClockBeforeItsTransaction(t *testing.T) {
 	if _, err := f.create(clock).Execute(withSession(alice), "acme", []domain.NewInvitation{{Email: "zoe@corp.com", Role: 5}}); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(clock.reads, []int{0}) || f.tx.calls != 1 {
-		t.Errorf("the clock was read with %v transactions begun, of %d; want once, before the one", clock.reads, f.tx.calls)
+	if !slices.Equal(clock.reads, []int{0}) || f.tx.Calls != 1 {
+		t.Errorf("the clock was read with %v transactions begun, of %d; want once, before the one", clock.reads, f.tx.Calls)
 	}
 }
 
@@ -125,7 +119,7 @@ func TestCreatingInvitationsLocksACallersPersonalAccessToken(t *testing.T) {
 	f := newInvitations()
 	token := uuid.NewV7()
 	ctx := shared.WithActor(context.Background(), shared.Actor{UserID: alice.ID, APITokenID: token})
-	if _, err := f.create(clockAt{at: clockNow}).Execute(ctx, "acme", []domain.NewInvitation{{Email: "zoe@corp.com", Role: 5}}); err != nil {
+	if _, err := f.create(sharedtest.Clock{At: clockNow}).Execute(ctx, "acme", []domain.NewInvitation{{Email: "zoe@corp.com", Role: 5}}); err != nil {
 		t.Fatal(err)
 	}
 	sharedtest.WantOrder(t, f.log.calls, "Begin",
@@ -136,11 +130,11 @@ func TestCreatingInvitationsLocksACallersPersonalAccessToken(t *testing.T) {
 // locked: no transaction.
 func TestCreateWorkspaceInvitationsChecksTheBatchFirst(t *testing.T) {
 	f := newInvitations()
-	_, err := f.create(clockAt{at: clockNow}).Execute(withSession(alice), "acme",
+	_, err := f.create(sharedtest.Clock{At: clockNow}).Execute(withSession(alice), "acme",
 		[]domain.NewInvitation{{Email: "zoe@corp.com", Role: 5}, {Email: "ZOE@corp.com", Role: 15}, {Email: "not an address", Role: 20}, {Email: "yan@corp.com", Role: 10}})
 	want := []string{"invitations[1].email duplicate", "invitations[2].email invalid_format", "invitations[3].role invalid_format"}
-	if !errors.Is(err, shared.Invalid()) || !slices.Equal(fieldsOf(err), want) || len(f.log.calls) != 0 || f.tx.calls != 0 {
-		t.Errorf("Execute() = %v (%q), calls %q in %d transactions; want 422 %q and nothing", err, fieldsOf(err), f.log.calls, f.tx.calls, want)
+	if !errors.Is(err, shared.Invalid()) || !slices.Equal(fieldsOf(err), want) || len(f.log.calls) != 0 || f.tx.Calls != 0 {
+		t.Errorf("Execute() = %v (%q), calls %q in %d transactions; want 422 %q and nothing", err, fieldsOf(err), f.log.calls, f.tx.Calls, want)
 	}
 }
 
@@ -153,7 +147,7 @@ func TestCreateWorkspaceInvitationsRefusesMembersAndInvitedAddresses(t *testing.
 	batch := []domain.NewInvitation{{Email: "bob@corp.com", Role: 5}, {Email: "frank@corp.com", Role: 5}, {Email: "dave@corp.com", Role: 5}, {Email: "CAROL@corp.com", Role: 5}, {Email: "alice@corp.com", Role: 20},
 		{Email: "erin@corp.com", Role: 5}}
 
-	_, err := f.create(clockAt{at: clockNow}).Execute(withSession(alice), "acme", batch)
+	_, err := f.create(sharedtest.Clock{At: clockNow}).Execute(withSession(alice), "acme", batch)
 
 	want := []string{"invitations[0].email not_allowed", "invitations[2].email duplicate", "invitations[3].email duplicate",
 		"invitations[4].email not_allowed"}
@@ -165,7 +159,7 @@ func TestCreateWorkspaceInvitationsRefusesMembersAndInvitedAddresses(t *testing.
 	// invited again.
 	f = newInvitations()
 	f.invitations.invitations = []domain.Invitation{daveToAcme, erinToBeta}
-	if got, err := f.create(clockAt{at: clockNow}).Execute(withSession(alice), "acme", []domain.NewInvitation{{Email: "carol@corp.com", Role: 5}}); err != nil ||
+	if got, err := f.create(sharedtest.Clock{At: clockNow}).Execute(withSession(alice), "acme", []domain.NewInvitation{{Email: "carol@corp.com", Role: 5}}); err != nil ||
 		len(got) != 1 {
 		t.Errorf("inviting carol, whose membership ended: %+v, %v; want her invitation", got, err)
 	}
@@ -177,7 +171,7 @@ func TestCreateWorkspaceInvitationsRefusesMembersAndInvitedAddresses(t *testing.
 func TestADuplicateFromTheUniqueKeyNamesTheRequestsIndex(t *testing.T) {
 	f := newInvitations()
 	f.invitations.taken = "zoe@corp.com"
-	_, err := f.create(clockAt{at: clockNow}).Execute(withSession(alice), "acme",
+	_, err := f.create(sharedtest.Clock{At: clockNow}).Execute(withSession(alice), "acme",
 		[]domain.NewInvitation{{Email: "yan@corp.com", Role: 5}, {Email: "zoe@corp.com", Role: 5}, {Email: "abe@corp.com", Role: 5}})
 	if want := []string{"invitations[1].email duplicate"}; !errors.Is(err, shared.Invalid()) || !slices.Equal(fieldsOf(err), want) {
 		t.Errorf("Execute() = %v (%q), want 422 %q", err, fieldsOf(err), want)
@@ -210,15 +204,15 @@ func TestCreateWorkspaceInvitationsRefusals(t *testing.T) {
 		{"the workspace lock failed", alice, "acme", func(f *invitationsFixture) { f.invitations.lockErrs = map[string]error{"acme": failure} },
 			failure, sharedtest.UnderTheLock},
 		{"not visible", carol, "acme", nil, domain.ErrNotFound, sharedtest.UnderTheLock},
-		{"forbidden", bob, "acme", func(f *invitationsFixture) { f.auth.errs = map[grantKey]error{{bob.ID, acme.ID}: shared.Forbidden()} },
+		{"forbidden", bob, "acme", func(f *invitationsFixture) { f.auth.Fail(bob.ID, acme.ID, shared.Forbidden()) },
 			shared.Forbidden(), sharedtest.UnderTheLock},
-		{"the Authorizer failed", alice, "acme", func(f *invitationsFixture) { f.auth.errs = map[grantKey]error{{alice.ID, acme.ID}: failure} },
+		{"the Authorizer failed", alice, "acme", func(f *invitationsFixture) { f.auth.Fail(alice.ID, acme.ID, failure) },
 			failure, sharedtest.UnderTheLock},
 		{"the members failed", alice, "acme", func(f *invitationsFixture) { f.invitations.membersErr = failure }, failure, "ListMembers"},
 		{"their profiles failed", alice, "acme", func(f *invitationsFixture) { f.profiles.err = failure }, failure, "PublicProfiles"},
 		{"the invitations failed", alice, "acme", func(f *invitationsFixture) { f.invitations.listErr = failure }, failure, "ListInvitations"},
 		{"the insert failed", alice, "acme", func(f *invitationsFixture) { f.invitations.createErr = failure }, failure, "CreateInvitations"},
-		{"the commit failed", alice, "acme", func(f *invitationsFixture) { f.tx.commitErr = failure }, failure, "CreateInvitations"},
+		{"the commit failed", alice, "acme", func(f *invitationsFixture) { f.tx.CommitErr = failure }, failure, "CreateInvitations"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -226,7 +220,7 @@ func TestCreateWorkspaceInvitationsRefusals(t *testing.T) {
 			if tt.set != nil {
 				tt.set(f)
 			}
-			got, err := f.create(clockAt{at: clockNow}).Execute(withSession(tt.user), tt.slug, []domain.NewInvitation{{Email: "zoe@corp.com", Role: 5}})
+			got, err := f.create(sharedtest.Clock{At: clockNow}).Execute(withSession(tt.user), tt.slug, []domain.NewInvitation{{Email: "zoe@corp.com", Role: 5}})
 			if !errors.Is(err, tt.want) || got != nil || (tt.want == failure && (errors.Is(err, domain.ErrNotFound) || errors.Is(err, shared.Invalid()))) {
 				t.Errorf("Execute() = %+v, %v; want %v", got, err, tt.want)
 			}
@@ -238,8 +232,8 @@ func TestCreateWorkspaceInvitationsRefusals(t *testing.T) {
 		})
 	}
 	f := newInvitations()
-	if _, err := f.create(clockAt{at: clockNow}).Execute(context.Background(), "acme", []domain.NewInvitation{{Email: "zoe@corp.com", Role: 5}}); !errors.Is(err,
-		shared.Unauthenticated()) || len(f.log.calls) != 0 || f.tx.calls != 0 {
+	if _, err := f.create(sharedtest.Clock{At: clockNow}).Execute(context.Background(), "acme", []domain.NewInvitation{{Email: "zoe@corp.com", Role: 5}}); !errors.Is(err,
+		shared.Unauthenticated()) || len(f.log.calls) != 0 || f.tx.Calls != 0 {
 		t.Errorf("Execute() without an actor = %v, calls %q; want 401 unauthorized and nothing", err, f.log.calls)
 	}
 }

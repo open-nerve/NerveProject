@@ -18,39 +18,50 @@ import (
 // The lock world's module link store: an update keeps the stored metadata unless the address changes, as the
 // statement does. And its link crawls: each enqueue logged with its link and address.
 
-func (w *lockWorld) InsertModuleLink(ctx context.Context, l domain.ModuleLink) error {
-	w.log(ctx, "InsertModuleLink")
-	if w.linkRefusal != nil {
-		return w.linkRefusal
+// storedLinks is the module links' store and the crawl's queue: links are its rows, by id. It keeps what each write was
+// given, a deletion as "id at by"; linkRefusal is an insert's or an update's refusal (an address the module has).
+type storedLinks struct {
+	*portLog
+	links         map[uuid.UUID]domain.ModuleLink
+	insertedLinks []domain.ModuleLink
+	updatedLinks  []domain.ModuleLink
+	deletedLinks  []string
+	linkRefusal   error
+}
+
+func (s *storedLinks) InsertModuleLink(ctx context.Context, l domain.ModuleLink) error {
+	s.log(ctx, "InsertModuleLink")
+	if s.linkRefusal != nil {
+		return s.linkRefusal
 	}
-	w.insertedLinks = append(w.insertedLinks, l)
+	s.insertedLinks = append(s.insertedLinks, l)
 	return nil
 }
 
-func (w *lockWorld) UpdateModuleLink(ctx context.Context, l domain.ModuleLink, by uuid.UUID) (domain.ModuleLink, error) {
-	w.log(ctx, "UpdateModuleLink by "+by.String())
-	if w.linkRefusal != nil {
-		return domain.ModuleLink{}, w.linkRefusal
+func (s *storedLinks) UpdateModuleLink(ctx context.Context, l domain.ModuleLink, by uuid.UUID) (domain.ModuleLink, error) {
+	s.log(ctx, "UpdateModuleLink by "+by.String())
+	if s.linkRefusal != nil {
+		return domain.ModuleLink{}, s.linkRefusal
 	}
-	if stored := w.links[l.ID]; stored.URL == l.URL {
+	if stored := s.links[l.ID]; stored.URL == l.URL {
 		l.Metadata = stored.Metadata
 	} else {
 		l.Metadata = shared.LinkMetadata{}
 	}
-	w.updatedLinks = append(w.updatedLinks, l)
+	s.updatedLinks = append(s.updatedLinks, l)
 	return l, nil
 }
 
-func (w *lockWorld) DeleteModuleLink(ctx context.Context, id uuid.UUID, at time.Time, by uuid.UUID) error {
-	w.log(ctx, "DeleteModuleLink")
-	w.deletedLinks = append(w.deletedLinks, fmt.Sprint(id, " ", at.Format(time.RFC3339), " ", by))
+func (s *storedLinks) DeleteModuleLink(ctx context.Context, id uuid.UUID, at time.Time, by uuid.UUID) error {
+	s.log(ctx, "DeleteModuleLink")
+	s.deletedLinks = append(s.deletedLinks, fmt.Sprint(id, " ", at.Format(time.RFC3339), " ", by))
 	return nil
 }
 
-func (w *lockWorld) ListModuleLinks(ctx context.Context, module uuid.UUID) ([]domain.ModuleLink, error) {
-	w.log(ctx, "ListModuleLinks")
+func (s *storedLinks) ListModuleLinks(ctx context.Context, module uuid.UUID) ([]domain.ModuleLink, error) {
+	s.log(ctx, "ListModuleLinks")
 	var out []domain.ModuleLink
-	for _, l := range w.links {
+	for _, l := range s.links {
 		if l.ModuleID == module {
 			out = append(out, l)
 		}
@@ -58,8 +69,8 @@ func (w *lockWorld) ListModuleLinks(ctx context.Context, module uuid.UUID) ([]do
 	return out, nil
 }
 
-func (w *lockWorld) Enqueue(ctx context.Context, id uuid.UUID, url string) error {
-	w.log(ctx, fmt.Sprint("Enqueue ", id, " ", url))
+func (s *storedLinks) Enqueue(ctx context.Context, id uuid.UUID, url string) error {
+	s.log(ctx, fmt.Sprint("Enqueue ", id, " ", url))
 	return nil
 }
 
@@ -93,7 +104,7 @@ func (w *lockWorld) archiveModule() {
 // moment read after the lock; then its crawl enqueued with that address, in the write's transaction (M6 P2 spec R11).
 func TestCreateModuleLink(t *testing.T) {
 	w := newModuleWorld()
-	w.now = time.Date(2026, 11, 7, 1, 0, 0, 0, time.UTC)
+	w.clock.At = time.Date(2026, 11, 7, 1, 0, 0, 0, time.UTC)
 	title := ""
 	l, err := NewCreateModuleLink(w.moduleLinks()).Execute(asCreator(), lockModule, domain.NewModuleLink{URL: " nerve.dev/spec ", Title: &title})
 	if err != nil {
@@ -101,7 +112,7 @@ func TestCreateModuleLink(t *testing.T) {
 	}
 	if l.ID == (uuid.UUID{}) || l.ModuleID != lockModule || l.ProjectID != lockProject || l.WorkspaceID != lockWorkspace || l.URL != "http://nerve.dev/spec" ||
 		l.Title == nil || *l.Title != "" || l.Metadata == nil || len(l.Metadata) != 0 || l.CreatedByID == nil || *l.CreatedByID != lockCreator ||
-		!l.CreatedAt.Equal(w.now) || !l.UpdatedAt.Equal(w.now) || len(w.insertedLinks) != 1 || w.insertedLinks[0].ID != l.ID {
+		!l.CreatedAt.Equal(w.clock.At) || !l.UpdatedAt.Equal(w.clock.At) || len(w.insertedLinks) != 1 || w.insertedLinks[0].ID != l.ID {
 		t.Fatalf("created %+v, stored %+v", l, w.insertedLinks)
 	}
 	sharedtest.WantWrites(t, w.calls, decided(domain.ActionModuleWrite, "Now", "InsertModuleLink", fmt.Sprint("Enqueue ", l.ID,
@@ -167,7 +178,7 @@ func TestUpdateModuleLink(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			w := newModuleWorld()
-			w.now = time.Date(2026, 11, 7, 1, 0, 0, 0, time.UTC)
+			w.clock.At = time.Date(2026, 11, 7, 1, 0, 0, 0, time.UTC)
 			l := w.links[lockLink]
 			l.URL, l.Title, l.Metadata = url, &title, shared.LinkMetadata{"favicon": &favicon}
 			w.links[lockLink] = l
@@ -199,8 +210,8 @@ func TestUpdateModuleLink(t *testing.T) {
 				own = append(own, fmt.Sprint("Enqueue ", lockLink, " ", tt.url))
 			}
 			sharedtest.WantWrites(t, w.calls, decided(domain.ActionModuleWrite, own...)...)
-			if len(w.updatedLinks) != 1 || !w.updatedLinks[0].UpdatedAt.Equal(w.now) {
-				t.Fatalf("stored %+v; want one change, at %v", w.updatedLinks, w.now)
+			if len(w.updatedLinks) != 1 || !w.updatedLinks[0].UpdatedAt.Equal(w.clock.At) {
+				t.Fatalf("stored %+v; want one change, at %v", w.updatedLinks, w.clock.At)
 			}
 		})
 	}
@@ -227,7 +238,7 @@ func TestUpdateModuleLink(t *testing.T) {
 // A link is deleted under the project's lock at the moment read after it, by the caller; an archived module's is not.
 func TestDeleteModuleLink(t *testing.T) {
 	w := newModuleWorld()
-	w.now = time.Date(2026, 11, 7, 1, 0, 0, 0, time.UTC)
+	w.clock.At = time.Date(2026, 11, 7, 1, 0, 0, 0, time.UTC)
 	if err := NewDeleteModuleLink(w.moduleLinks()).Execute(asCreator(), lockLink); err != nil {
 		t.Fatal(err)
 	}

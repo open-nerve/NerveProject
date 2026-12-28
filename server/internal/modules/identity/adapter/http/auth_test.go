@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/identity/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
@@ -74,7 +75,7 @@ func TestLoginAnswers200WithTheTokens(t *testing.T) {
 	req := postJSON("/api/v0/auth/login", `{"email":" Alice@Corp.com","password":"Tr0ub4dor&3"}`)
 	apitest.Load(t).CheckRequest(t, req)
 
-	res, body := do(t, newServer(t, fakes{login: login}), req)
+	res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{Login: login}), req)
 
 	if res.StatusCode != http.StatusOK || body != sampleTokensJSON {
 		t.Errorf("POST /auth/login = %d %s, want 200 %s", res.StatusCode, body, sampleTokensJSON)
@@ -102,7 +103,7 @@ func TestLoginProblems(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			res, body := do(t, newServer(t, fakes{login: &fakeLogin{err: tt.err}}), postJSON("/api/v0/auth/login", `{"email":"a@b.co","password":"x"}`))
+			res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{Login: &fakeLogin{err: tt.err}}), postJSON("/api/v0/auth/login", `{"email":"a@b.co","password":"x"}`))
 
 			if res.StatusCode != tt.status || !strings.Contains(body, `"code":"`+tt.code+`"`) ||
 				res.Header.Get("WWW-Authenticate") != tt.challenge || res.Header.Get("Retry-After") != tt.retryAfter {
@@ -117,7 +118,7 @@ func TestLoginProblems(t *testing.T) {
 func TestLoginWithoutAPassword(t *testing.T) {
 	login := &fakeLogin{}
 
-	res, body := do(t, newServer(t, fakes{login: login}), postJSON("/api/v0/auth/login", `{"email":"a@b.co"}`))
+	res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{Login: login}), postJSON("/api/v0/auth/login", `{"email":"a@b.co"}`))
 
 	want := `"errors":[{"field":"password","code":"required","message":"is required"}]`
 	if res.StatusCode != http.StatusBadRequest || !strings.Contains(body, want) || login.calls != 0 {
@@ -132,7 +133,7 @@ func TestRefreshTokens(t *testing.T) {
 	req := postJSON("/api/v0/auth/refresh", `{"refresh_token":"nrv_rt_old"}`)
 	apitest.Load(t).CheckRequest(t, req)
 
-	res, body := do(t, newServer(t, fakes{refresh: refresh}), req)
+	res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{Refresh: refresh}), req)
 
 	if res.StatusCode != http.StatusOK || body != sampleTokensJSON {
 		t.Errorf("POST /auth/refresh = %d %s, want 200 %s", res.StatusCode, body, sampleTokensJSON)
@@ -143,7 +144,7 @@ func TestRefreshTokens(t *testing.T) {
 }
 
 func TestRefreshTokensInvalid(t *testing.T) {
-	res, body := do(t, newServer(t, fakes{refresh: &fakeRefresh{err: domain.ErrRefreshTokenInvalid}}),
+	res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{Refresh: &fakeRefresh{err: domain.ErrRefreshTokenInvalid}}),
 		postJSON("/api/v0/auth/refresh", `{"refresh_token":"nrv_rt_old"}`))
 
 	if res.StatusCode != http.StatusUnauthorized || !strings.Contains(body, `"code":"identity.refresh_token_invalid"`) || res.Header.Get("WWW-Authenticate") != "Bearer" {
@@ -156,7 +157,7 @@ func TestLogout(t *testing.T) {
 	req := postJSON("/api/v0/auth/logout", `{"refresh_token":"nrv_rt_current"}`)
 	apitest.Load(t).CheckRequest(t, req)
 
-	res, body := do(t, newServer(t, fakes{logout: logout}), req)
+	res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{Logout: logout}), req)
 
 	if res.StatusCode != http.StatusNoContent || body != "" {
 		t.Errorf("POST /auth/logout = %d %q, want 204 and no body", res.StatusCode, body)
@@ -167,7 +168,7 @@ func TestLogout(t *testing.T) {
 }
 
 func TestLogoutFault(t *testing.T) {
-	res, body := do(t, newServer(t, fakes{logout: &fakeLogout{err: errors.New("database is down")}}),
+	res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{Logout: &fakeLogout{err: errors.New("database is down")}}),
 		postJSON("/api/v0/auth/logout", `{"refresh_token":"nrv_rt_current"}`))
 
 	if res.StatusCode != http.StatusInternalServerError || !strings.Contains(body, `"code":"internal_error"`) {

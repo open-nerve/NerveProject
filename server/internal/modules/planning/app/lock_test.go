@@ -14,106 +14,85 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
-// lockWorld is the lock path's ports as fakes that log their calls, inside or outside the write's transaction.
+// portLog is the calls of planning's ports in order, inside or outside the write's transaction.
+type portLog struct{ calls []string }
+
+func (l *portLog) log(ctx context.Context, s string) { sharedtest.Note(ctx, &l.calls, "%s", s) }
+
+// lockWorld is planning's ports as fakes, one for each, which note their calls in one log. busy is the transaction's
+// failure, gateFail the write gate's.
 type lockWorld struct {
-	calls    []string
-	facts    map[uuid.UUID]ProjectFacts
-	cycles   map[uuid.UUID]domain.Cycle
-	modules  map[uuid.UUID]domain.Module
-	links    map[uuid.UUID]domain.ModuleLink
-	grant    shared.Grant
-	refusal  error // the Authorizer's answer, nil for an allowance
-	targets  []shared.Target
-	onLock   func() // what commits while the lock waits
-	busy     error  // the transaction's failure
-	gateFail error
-	now      time.Time      // the clock's reading
-	created  []domain.Cycle // what CreateCycle stored
-	updated  []domain.Cycle // what UpdateCycle stored
-	// The modules' writes: the roles Roles answers and the accounts each call of it asked about; what CreateModule and
-	// InsertModuleMembers stored, and CreateModule's refusal.
-	roles          map[uuid.UUID]shared.Role
-	asked          [][]uuid.UUID
-	createdModules []domain.Module
-	memberRows     []MemberRows
-	createRefusal  error
-	// The module links' writes: what each stored, as "id at by" for a deletion, and the refusal of an insert or an
-	// update (an address the module has).
-	insertedLinks []domain.ModuleLink
-	updatedLinks  []domain.ModuleLink
-	deletedLinks  []string
-	linkRefusal   error
-	// A module's change: what UpdateModule stored and its refusal (a name taken), and the members' rows it removed.
-	updatedModules []domain.Module
-	updateRefusal  error
-	removals       []removal
-	// The pages' display settings (M6 P3b): each account's stored on a page, by the page and the account; the changes
-	// the writer was given; the words the list settings refuse, and what they were given last.
-	pagePreferences map[[2]uuid.UUID]any
-	pageChanges     []any
-	refusedWords    []shared.FieldError
-	checkedFilters  map[string][]string
-	checkedDisplay  *shared.ListDisplayFilters
-	// The groups StateGroups answers, by state (M6 P4); the work items of each cycle and module, by its id, and the
-	// viewer each read of them was asked for; the cycles' frozen progress, by cycle. A list's: the counts by cycle or
-	// module and state, and the cycles' assignees, the issue module answers; the ids each read of a page was asked for.
-	groups    map[uuid.UUID]domain.StateGroup
-	items     map[uuid.UUID][]domain.WorkItem
-	viewers   []*uuid.UUID
-	snapshots map[uuid.UUID]*domain.Frozen
-	counts    []domain.StateCount
-	assignees []domain.CycleAssignee
-	pages     [][]uuid.UUID
+	*portLog
+	*projectFacts
+	*decisions
+	*storedCycles
+	*storedModules
+	*memberRoles
+	*storedLinks
+	*pageSettings
+	*progressReads
+	clock          *sharedtest.Clock
+	busy, gateFail error
 }
 
-type inTx struct{}
+func (w *lockWorld) Now() time.Time { return w.clock.Now() }
 
-func (w *lockWorld) log(ctx context.Context, s string) {
-	if ctx.Value(inTx{}) == nil {
-		s += " outside tx"
-	}
-	w.calls = append(w.calls, s)
+// projectFacts is the project's side of planning's ports: facts by project, and groups the states' by state (M6 P4).
+// onLock runs as a lock waits: what commits meanwhile.
+type projectFacts struct {
+	*portLog
+	facts  map[uuid.UUID]ProjectFacts
+	onLock func()
+	groups map[uuid.UUID]domain.StateGroup
 }
 
-func (w *lockWorld) Facts(ctx context.Context, id uuid.UUID) (ProjectFacts, bool, error) {
-	w.log(ctx, "Facts")
-	f, ok := w.facts[id]
+func (p *projectFacts) Facts(ctx context.Context, id uuid.UUID) (ProjectFacts, bool, error) {
+	p.log(ctx, "Facts")
+	f, ok := p.facts[id]
 	return f, ok, nil
 }
 
-func (w *lockWorld) Lock(ctx context.Context, id uuid.UUID) (ProjectFacts, bool, error) {
-	if w.onLock != nil {
-		w.onLock()
+func (p *projectFacts) Lock(ctx context.Context, id uuid.UUID) (ProjectFacts, bool, error) {
+	if p.onLock != nil {
+		p.onLock()
 	}
-	w.log(ctx, "Lock")
-	f, ok := w.facts[id]
+	p.log(ctx, "Lock")
+	f, ok := p.facts[id]
 	return f, ok, nil
 }
 
-func (w *lockWorld) Share(ctx context.Context, id uuid.UUID) (ProjectFacts, bool, error) {
-	if w.onLock != nil {
-		w.onLock()
+func (p *projectFacts) Share(ctx context.Context, id uuid.UUID) (ProjectFacts, bool, error) {
+	if p.onLock != nil {
+		p.onLock()
 	}
-	w.log(ctx, "Share")
-	f, ok := w.facts[id]
+	p.log(ctx, "Share")
+	f, ok := p.facts[id]
 	return f, ok, nil
 }
 
-func (w *lockWorld) StateGroups(ctx context.Context, _ uuid.UUID) (map[uuid.UUID]domain.StateGroup, error) {
-	w.log(ctx, "StateGroups")
-	return w.groups, nil
+func (p *projectFacts) StateGroups(ctx context.Context, _ uuid.UUID) (map[uuid.UUID]domain.StateGroup, error) {
+	p.log(ctx, "StateGroups")
+	return p.groups, nil
 }
 
-func (w *lockWorld) GetCycle(ctx context.Context, id uuid.UUID) (domain.Cycle, bool, error) {
-	w.log(ctx, "GetCycle")
-	c, ok := w.cycles[id]
+func (s *storedCycles) GetCycle(ctx context.Context, id uuid.UUID) (domain.Cycle, bool, error) {
+	s.log(ctx, "GetCycle")
+	c, ok := s.cycles[id]
 	return c, ok, nil
 }
 
-func (w *lockWorld) Authorize(ctx context.Context, _ shared.Actor, action shared.Action, t shared.Target) (shared.Grant, error) {
-	w.log(ctx, "Authorize "+string(action))
-	w.targets = append(w.targets, t)
-	return w.grant, w.refusal
+// decisions is the Authorizer: it answers grant, with refusal, nil for an allowance, and keeps each call's target.
+type decisions struct {
+	*portLog
+	grant   shared.Grant
+	refusal error
+	targets []shared.Target
+}
+
+func (d *decisions) Authorize(ctx context.Context, _ shared.Actor, action shared.Action, t shared.Target) (shared.Grant, error) {
+	d.log(ctx, "Authorize "+string(action))
+	d.targets = append(d.targets, t)
+	return d.grant, d.refusal
 }
 
 func (w *lockWorld) Enter(ctx context.Context, projects ...uuid.UUID) (func(), error) {
@@ -125,13 +104,15 @@ func (w *lockWorld) Enter(ctx context.Context, projects ...uuid.UUID) (func(), e
 }
 
 func (w *lockWorld) WithinTx(ctx context.Context, fn func(context.Context) error) error {
-	w.calls = append(w.calls, "Begin")
-	if w.busy != nil {
-		return w.busy
-	}
-	err := fn(context.WithValue(ctx, inTx{}, true))
-	w.calls = append(w.calls, "End")
-	return err
+	tx := sharedtest.Tx{Log: &w.calls}
+	return tx.WithinTx(ctx, func(ctx context.Context) error {
+		if w.busy != nil {
+			return w.busy
+		}
+		err := fn(ctx)
+		w.calls = append(w.calls, "End")
+		return err
+	})
 }
 
 var (
@@ -142,11 +123,19 @@ var (
 )
 
 func newLockWorld() *lockWorld {
-	return &lockWorld{
-		facts:  map[uuid.UUID]ProjectFacts{lockProject: {WorkspaceID: lockWorkspace, Timezone: "UTC", CycleView: true}},
-		cycles: map[uuid.UUID]domain.Cycle{lockCycle: {ID: lockCycle, ProjectID: lockProject, WorkspaceID: lockWorkspace, CreatedByID: &lockCreator}},
-		grant:  shared.Grant{ProjectRole: shared.RoleMember},
-	}
+	log := &portLog{}
+	clock := &sharedtest.Clock{Log: &log.calls}
+	cycles := &storedCycles{portLog: log, clock: clock, cycles: map[uuid.UUID]domain.Cycle{
+		lockCycle: {ID: lockCycle, ProjectID: lockProject, WorkspaceID: lockWorkspace, CreatedByID: &lockCreator}}}
+	modules := &storedModules{portLog: log}
+	return &lockWorld{portLog: log, clock: clock, storedCycles: cycles, storedModules: modules,
+		projectFacts: &projectFacts{portLog: log,
+			facts: map[uuid.UUID]ProjectFacts{lockProject: {WorkspaceID: lockWorkspace, Timezone: "UTC", CycleView: true}}},
+		decisions:     &decisions{portLog: log, grant: shared.Grant{ProjectRole: shared.RoleMember}},
+		memberRoles:   &memberRoles{portLog: log},
+		storedLinks:   &storedLinks{portLog: log},
+		pageSettings:  &pageSettings{portLog: log},
+		progressReads: &progressReads{portLog: log, ofCycles: cycles, ofModules: modules}}
 }
 
 func (w *lockWorld) locks() Locks { return NewLocks(w, w, w, w, w) }
@@ -273,10 +262,8 @@ func TestTheLockPathsRefusalsInOrder(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			w := newLockWorld()
-			// Every later condition holds too: the project archived and its cycles off.
-			if tt.name != "cycles off" {
-				w.facts[lockProject] = ProjectFacts{WorkspaceID: lockWorkspace, Archived: true}
-			}
+			// Every later condition holds too, unless the case sets the facts itself: the project archived and its cycles off.
+			w.facts[lockProject] = ProjectFacts{WorkspaceID: lockWorkspace, Archived: true}
 			tt.set(w)
 			_, err := w.run(tt.write)
 			if !sameRefusal(err, tt.want) {

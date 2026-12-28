@@ -1,13 +1,9 @@
 package httpadapter_test
 
 import (
-	"context"
 	"errors"
-	"io"
 	"log/slog"
 	"net/http"
-	"net/http/httptest"
-	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -16,7 +12,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/platform/ratelimit"
-	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // Every problem code the module's operations declare must be answered by a
@@ -31,15 +27,8 @@ var (
 	errGone = errors.New("connection reset")
 )
 
-// fakeAuth accepts the token "alice" as her account.
-type fakeAuth struct{}
-
-func (fakeAuth) Authenticate(ctx context.Context, token string) (context.Context, string, error) {
-	if token == "alice" {
-		return shared.WithActor(ctx, shared.Actor{UserID: aliceID, SessionID: uuid.NewV7()}), "session:alice", nil
-	}
-	return nil, "", shared.Unauthenticated()
-}
+// accounts are the callers, each by his name as the token.
+var accounts = sharedtest.Accounts{"alice": aliceID}
 
 // newServer serves the module's API over the use cases uc, as bootstrap
 // mounts it.
@@ -49,7 +38,7 @@ func newServer(t *testing.T, uc httpadapter.UseCases) http.Handler {
 	router := httpserver.NewRouter(logger)
 	limit := ratelimit.New(time.Now).Bucket("test", ratelimit.Rate{PerMinute: 600, Burst: 100})
 	api, err := httpserver.NewAPI(httpserver.APIConfig{
-		Logger: logger, Authenticator: fakeAuth{}, MaxBodyBytes: 1024, RequestTimeout: 5 * time.Second, IPv6PrefixLen: 64,
+		Logger: logger, Authenticator: accounts, MaxBodyBytes: 1024, RequestTimeout: 5 * time.Second, IPv6PrefixLen: 64,
 		Anonymous: limit, Authenticated: limit, AuthFailure: limit,
 	})
 	if err != nil {
@@ -57,33 +46,6 @@ func newServer(t *testing.T, uc httpadapter.UseCases) http.Handler {
 	}
 	httpadapter.Register(router, api, uc)
 	return router
-}
-
-// do serves req and checks the answer against the contract.
-func do(t *testing.T, h http.Handler, req *http.Request) (*http.Response, string) {
-	t.Helper()
-	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, req)
-	res := rec.Result()
-	apitest.Load(t).CheckResponse(t, req, res)
-	body, _ := io.ReadAll(res.Body)
-	return res, string(body)
-}
-
-// request is a request with token as its bearer and body as JSON, if any.
-func request(method, path, token, body string) *http.Request {
-	var r io.Reader
-	if body != "" {
-		r = strings.NewReader(body)
-	}
-	req := httptest.NewRequest(method, path, r)
-	if body != "" {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	if token != "" {
-		req.Header.Set("Authorization", "Bearer "+token)
-	}
-	return req
 }
 
 // busy is the answer to a write the server is too busy for (shared's

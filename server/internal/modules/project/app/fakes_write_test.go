@@ -40,11 +40,11 @@ var bobsTabs = domain.Preferences{Navigation: domain.Navigation{DefaultTab: "mod
 // writeFixture is a write use case's fakes, sharing one log.
 type writeFixture struct {
 	log        *callLog
-	tx         *fakeTx
+	tx         *sharedtest.Tx
 	store      *fakeStore
 	workspaces *fakeWorkspaces
 	members    *fakeMembers
-	auth       *fakeAuthorizer
+	auth       *sharedtest.Authorizer
 	issues     *fakeIssues
 	events     *fakeProjectEvents
 }
@@ -55,7 +55,7 @@ type writeFixture struct {
 // other caller sees nothing.
 func newWrites() *writeFixture {
 	log := &callLog{}
-	return &writeFixture{log: log, tx: &fakeTx{log: log}, workspaces: &fakeWorkspaces{log: log}, members: &fakeMembers{log: log},
+	return &writeFixture{log: log, tx: &sharedtest.Tx{Log: &log.calls}, workspaces: &fakeWorkspaces{log: log}, members: &fakeMembers{log: log},
 		issues: &fakeIssues{log: log}, events: &fakeProjectEvents{log: log},
 		store: &fakeStore{log: log, projects: map[uuid.UUID]*fakeProject{
 			webID: {workspace: acme.ID, updated: now, members: map[uuid.UUID]app.Membership{
@@ -68,9 +68,7 @@ func newWrites() *writeFixture {
 				bob: {ID: bobInOps, Role: shared.RoleAdmin, Active: true},
 			}},
 		}},
-		auth: &fakeAuthorizer{log: log,
-			grants: map[grantKey]shared.Grant{{bob, acme.ID}: {WorkspaceRole: shared.RoleMember, ProjectRole: shared.RoleAdmin, ProjectAdmin: true}},
-			errs:   map[grantKey]error{{alice, acme.ID}: shared.Forbidden()}},
+		auth: &sharedtest.Authorizer{Log: &log.calls, Grants: map[sharedtest.Who]shared.Grant{{bob, acme.ID}: {WorkspaceRole: shared.RoleMember, ProjectRole: shared.RoleAdmin, ProjectAdmin: true}}, Errs: map[sharedtest.Who]error{{alice, acme.ID}: shared.Forbidden()}},
 	}
 }
 
@@ -140,6 +138,13 @@ type fakeStore struct {
 	lowest   map[uuid.UUID]*float64
 	moved    uuid.UUID
 	deleted  bool // each project's lock finds nothing, as if it was deleted while the lock waited
+	changed  bool // UpdateProject has run
+	// readBack is what GetProject answers once UpdateProject has run: err
+	// fails it, and gone finds nothing, as if the project was lost.
+	readBack struct {
+		err  error
+		gone bool
+	}
 	// The reads of a row under a project by its id, a membership's
 	// (fakes_member_test.go), a state's (fakes_state_test.go) or a label's
 	// (fakes_label_test.go): how many ran, how those after the first answer,
@@ -264,7 +269,7 @@ func (f *fakeStore) UpdateProject(ctx context.Context, id uuid.UUID, p domain.Pr
 	if err := f.fail("UpdateProject"); err != nil {
 		return err
 	}
-	f.projects[id].updated, f.projects[id].columns = now.Truncate(time.Microsecond), patched(f.projects[id].columns, p)
+	f.projects[id].updated, f.projects[id].columns, f.changed = now.Truncate(time.Microsecond), patched(f.projects[id].columns, p), true
 	return nil
 }
 
@@ -350,8 +355,11 @@ func (f *fakeStore) GetProject(ctx context.Context, id, userID uuid.UUID) (domai
 	if err := f.fail("GetProject"); err != nil {
 		return domain.Project{}, false, err
 	}
+	if f.changed && f.readBack.err != nil {
+		return domain.Project{}, false, f.readBack.err
+	}
 	p, ok := f.projects[id]
-	if !ok || f.missing {
+	if !ok || f.missing || f.changed && f.readBack.gone {
 		return domain.Project{}, false, nil
 	}
 	out := p.columns

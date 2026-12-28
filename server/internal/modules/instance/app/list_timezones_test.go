@@ -22,14 +22,16 @@ func TestListTimezonesAtTheClocksNow(t *testing.T) {
 		{time.Date(2026, 1, 15, 12, 0, 0, 0, time.UTC), "+00:00"},
 		{time.Date(2026, 7, 15, 12, 0, 0, 0, time.UTC), "+01:00"},
 	} {
-		var dublin string
-		for _, z := range app.NewListTimezones(zones, clocktest.At(tt.at)).Execute() {
-			if z.Name == "Europe/Dublin" {
-				dublin = z.Offset
+		t.Run(tt.at.Format(time.DateOnly), func(t *testing.T) {
+			var dublin string
+			for _, z := range app.NewListTimezones(zones, clocktest.At(tt.at)).Execute() {
+				if z.Name == "Europe/Dublin" {
+					dublin = z.Offset
+				}
 			}
-		}
-		if dublin != tt.want {
-			t.Errorf("Dublin at %v: %q, want %s", tt.at, dublin, tt.want)
-		}
+			if dublin != tt.want {
+				t.Errorf("Dublin at %v: %q, want %s", tt.at, dublin, tt.want)
+			}
+		})
 	}
 }

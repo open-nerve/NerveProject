@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/webhook/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -38,7 +39,7 @@ func refusals(t *testing.T) map[string]refusal {
 	_, long := domain.NormalizeURL("http://127.0.0.1/"+strings.Repeat("a", 1024), func(string) (string, error) { return "", nil })
 	_, size := shared.PageSize(new(int))
 	if blank == nil || long == nil || size == nil {
-		t.Fatal("a blank or a long URL, or a page of none, was not refused")
+		t.Fatalf("a blank or a long URL, or a page of none, was not refused: blank = %v; long = %v; size = %v", blank, long, size)
 	}
 	return map[string]refusal{
 		"blank": {blank, http.StatusUnprocessableEntity, `{"status":422,"code":"validation_failed","title":"Unprocessable Entity",` +
@@ -91,7 +92,7 @@ func TestTheRefusalsOfEachOperation(t *testing.T) {
 		for _, name := range op.refusals {
 			tt := all[name]
 			f := &fakes{err: tt.err}
-			res, body := do(t, newServer(t, f.useCases()), request(op.method, op.path, op.body))
+			res, body := apitest.Do(t, newServer(t, f.useCases()), apitest.Request(op.method, op.path, "alice", op.body))
 			if !tt.answers(res, body) {
 				t.Errorf("%s %s, %s: %d %s, Retry-After %q; want %d %s", op.method, op.path, name, res.StatusCode, body, res.Header.Get("Retry-After"), tt.status, tt.want)
 			}
@@ -126,14 +127,18 @@ func TestABodyHeldToItsStructure(t *testing.T) {
 	f := &fakes{}
 	h := newServer(t, f.useCases())
 	for _, body := range append(broken, `{}`, `{"project":true}`) {
-		if res, got := do(t, h, request(http.MethodPost, listPath, body)); res.StatusCode != http.StatusBadRequest || problemCode(t, got) != "bad_request" {
-			t.Errorf("POST %s %s = %d %s, want 400 bad_request", listPath, body, res.StatusCode, got)
-		}
+		t.Run(body, func(t *testing.T) {
+			if res, got := apitest.Do(t, h, apitest.Request(http.MethodPost, listPath, "alice", body)); res.StatusCode != http.StatusBadRequest || problemCode(t, got) != "bad_request" {
+				t.Errorf("POST %s %s = %d %s, want 400 bad_request", listPath, body, res.StatusCode, got)
+			}
+		})
 	}
 	for _, body := range broken {
-		if res, got := do(t, h, request(http.MethodPatch, hookPath, body)); res.StatusCode != http.StatusBadRequest || problemCode(t, got) != "bad_request" {
-			t.Errorf("PATCH %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
-		}
+		t.Run("PATCH "+body, func(t *testing.T) {
+			if res, got := apitest.Do(t, h, apitest.Request(http.MethodPatch, hookPath, "alice", body)); res.StatusCode != http.StatusBadRequest || problemCode(t, got) != "bad_request" {
+				t.Errorf("PATCH %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
+			}
+		})
 	}
 	if len(f.calls) != 0 {
 		t.Errorf("the use cases got %+v, want none", f.calls)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"reflect"
 	"testing"
 	"time"
@@ -83,18 +84,20 @@ func TestAGoneOrHiddenPlanningRenderHasNoData(t *testing.T) {
 	gone := &fakeWebhookRender{cycle: app.RenderedCycle{Seen: shared.RenderGone, ProjectID: project},
 		module: app.RenderedModule{Seen: shared.RenderGone, ProjectID: project}}
 	for _, f := range []*fakeWebhookRender{gone, {}, {err: errors.New("connection reset")}} {
-		want := shared.Rendering{}
-		if f == gone {
-			want = shared.Rendering{Seen: shared.RenderGone, ProjectID: project}
-		}
-		renderer := httpadapter.NewWebhookRenderer(f)
-		for name, render := range map[string]func(context.Context, uuid.UUID, uuid.UUID) (shared.Rendering, error){
-			"cycle": renderer.RenderCycle, "module": renderer.RenderModule,
-		} {
-			got, err := render(context.Background(), reader, id)
-			if !errors.Is(err, f.err) || !reflect.DeepEqual(got, want) {
-				t.Errorf("%s = %+v, %v; want %+v, %v", name, got, err, want, f.err)
+		t.Run(fmt.Sprintf("gone %t, err %v", f == gone, f.err), func(t *testing.T) {
+			want := shared.Rendering{}
+			if f == gone {
+				want = shared.Rendering{Seen: shared.RenderGone, ProjectID: project}
 			}
-		}
+			renderer := httpadapter.NewWebhookRenderer(f)
+			for name, render := range map[string]func(context.Context, uuid.UUID, uuid.UUID) (shared.Rendering, error){
+				"cycle": renderer.RenderCycle, "module": renderer.RenderModule,
+			} {
+				got, err := render(context.Background(), reader, id)
+				if !errors.Is(err, f.err) || !reflect.DeepEqual(got, want) {
+					t.Errorf("%s = %+v, %v; want %+v, %v", name, got, err, want, f.err)
+				}
+			}
+		})
 	}
 }

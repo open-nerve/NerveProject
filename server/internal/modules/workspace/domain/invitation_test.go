@@ -70,10 +70,12 @@ func TestCheckInvitationsRefuses(t *testing.T) {
 				"invitations[2].role invalid_format"}},
 	}
 	for _, tt := range tests {
-		got, err := domain.CheckInvitations(tt.batch)
-		if got != nil || !slices.Equal(fieldsOf(err), tt.want) {
-			t.Errorf("%s: CheckInvitations() = %+v, %v (%q); want %q", tt.name, got, err, fieldsOf(err), tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := domain.CheckInvitations(tt.batch)
+			if got != nil || !slices.Equal(fieldsOf(err), tt.want) {
+				t.Errorf("CheckInvitations() = %+v, %v (%q); want %q", got, err, fieldsOf(err), tt.want)
+			}
+		})
 	}
 	if _, err := domain.CheckInvitations(many[:100]); err != nil {
 		t.Errorf("CheckInvitations() of 100 invitations = %v, want them allowed", err)

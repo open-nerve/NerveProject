@@ -99,7 +99,7 @@ func checkLinkCountPages(t *testing.T, shape string) {
 			}
 			// The terminal cursor must retain its integer spelling across JSON.
 			if len(in.Query.Cursor.Key) == 0 || !json.Valid(in.Query.Cursor.Key) {
-				t.Fatal("missing terminal key")
+				t.Fatalf("missing terminal key: in.Query.Cursor = %+v", in.Query.Cursor)
 			}
 		})
 	}

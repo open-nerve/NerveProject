@@ -243,12 +243,14 @@ func TestGetProject(t *testing.T) {
 		{"erin, never a member", erin, nil, nil},
 	}
 	for _, tt := range tests {
-		got, found, err := s.GetProject(context.Background(), web, tt.user)
-		if err != nil || !found || got.ID != web || got.Name != "Web" || jsonOf(t, got.MemberRole) != jsonOf(t, tt.role) ||
-			jsonOf(t, got.SortOrder) != jsonOf(t, tt.sortOrder) || !slices.Equal(got.MemberIDs, members) {
-			t.Errorf("%s: GetProject() = %+v, %v, %v; want role %v, sort order %v, members %v", tt.name, got, found, err,
-				jsonOf(t, tt.role), jsonOf(t, tt.sortOrder), members)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			got, found, err := s.GetProject(context.Background(), web, tt.user)
+			if err != nil || !found || got.ID != web || got.Name != "Web" || jsonOf(t, got.MemberRole) != jsonOf(t, tt.role) ||
+				jsonOf(t, got.SortOrder) != jsonOf(t, tt.sortOrder) || !slices.Equal(got.MemberIDs, members) {
+				t.Errorf("GetProject() = %+v, %v, %v; want role %v, sort order %v, members %v", got, found, err,
+					jsonOf(t, tt.role), jsonOf(t, tt.sortOrder), members)
+			}
+		})
 	}
 	// Archived: found as it is; deleted, or no project: not found.
 	exec(t, pool, "UPDATE projects SET archived_at = $2 WHERE id = $1", web, now)

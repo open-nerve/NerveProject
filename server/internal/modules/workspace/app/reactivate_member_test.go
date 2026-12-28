@@ -11,6 +11,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // reactivateFixture is ReactivateMember over membersFixture's fakes, with
@@ -18,7 +19,7 @@ import (
 // project memberships to count.
 type reactivateFixture struct {
 	*membersFixture
-	tx       *fakeTx
+	tx       *sharedtest.Tx
 	accounts *fakeAccounts
 	counts   *fakeCounts
 	logs     *strings.Builder
@@ -26,9 +27,9 @@ type reactivateFixture struct {
 
 func newReactivate() (*app.ReactivateMember, *reactivateFixture) {
 	m := newMembers()
-	f := &reactivateFixture{membersFixture: m, tx: &fakeTx{log: m.log}, accounts: &fakeAccounts{log: m.log, accounts: []app.AccountState{alice, bob, carol}},
+	f := &reactivateFixture{membersFixture: m, tx: &sharedtest.Tx{Log: &m.log.calls}, accounts: &fakeAccounts{log: m.log, accounts: []app.AccountState{alice, bob, carol}},
 		counts: &fakeCounts{log: m.log, n: 2}, logs: &strings.Builder{}}
-	return app.NewReactivateMember(app.ReactivateMemberDeps{Accounts: f.accounts, Members: f.workspaces, Counts: f.counts, Tx: f.tx, Clock: clockAt{clockNow, m.log}, Logger: slog.New(slog.NewTextHandler(f.logs, nil))}), f
+	return app.NewReactivateMember(app.ReactivateMemberDeps{Accounts: f.accounts, Members: f.workspaces, Counts: f.counts, Tx: f.tx, Clock: m.log.clock(), Logger: slog.New(slog.NewTextHandler(f.logs, nil))}), f
 }
 
 // reactivationCalls are the calls of user's reactivation in w up to the
@@ -65,20 +66,22 @@ func TestReactivateMemberRestoresTheEndedMembership(t *testing.T) {
 			app.Reactivation{Email: bob.Email, Role: shared.RoleMember, EndedProjectMemberships: 2, AccountActive: true}},
 	}
 	for _, tt := range tests {
-		uc, f := newReactivate()
-		if tt.set != nil {
-			tt.set(f)
-		}
-		got, err := uc.Execute(t.Context(), "acme", tt.email)
-		want := append(reactivationCalls(tt.user, acme), "Now", "ReactivateMember "+acme.ID.String()+" "+tt.user.ID.String()+" at "+at,
-			"CountInactive "+acme.ID.String()+" "+tt.user.ID.String())
-		if err != nil || got != tt.want || !slices.Equal(f.log.calls, want) || f.tx.calls != 1 {
-			t.Errorf("%s: Execute() = %+v, %v, calls\n%q\nin %d transactions; want %+v,\n%q\nin one", tt.name, got, err, f.log.calls, f.tx.calls,
-				tt.want, want)
-		}
-		if logs := logged(f.logs); logs != reactivatedLog(acme, tt.user) {
-			t.Errorf("%s: logs = %q, want %q", tt.name, logs, reactivatedLog(acme, tt.user))
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			uc, f := newReactivate()
+			if tt.set != nil {
+				tt.set(f)
+			}
+			got, err := uc.Execute(t.Context(), "acme", tt.email)
+			want := append(reactivationCalls(tt.user, acme), "Now", "ReactivateMember "+acme.ID.String()+" "+tt.user.ID.String()+" at "+at,
+				"CountInactive "+acme.ID.String()+" "+tt.user.ID.String())
+			if err != nil || got != tt.want || !slices.Equal(f.log.calls, want) || f.tx.Calls != 1 {
+				t.Errorf("Execute() = %+v, %v, calls\n%q\nin %d transactions; want %+v,\n%q\nin one", got, err, f.log.calls, f.tx.Calls,
+					tt.want, want)
+			}
+			if logs := logged(f.logs); logs != reactivatedLog(acme, tt.user) {
+				t.Errorf("logs = %q, want %q", logs, reactivatedLog(acme, tt.user))
+			}
+		})
 	}
 }
 
@@ -88,8 +91,8 @@ func TestReactivateMemberLeavesAnActiveMembership(t *testing.T) {
 	uc, f := newReactivate()
 	got, err := uc.Execute(t.Context(), "acme", bob.Email)
 	want := app.Reactivation{Email: bob.Email, Role: shared.RoleMember, AlreadyActive: true, AccountActive: true}
-	if err != nil || got != want || !slices.Equal(f.log.calls, reactivationCalls(bob, acme)) || f.tx.calls != 1 || f.logs.Len() != 0 {
-		t.Errorf("Execute() = %+v, %v, calls %q in %d transactions, logs %q; want %+v, %q in one, no log", got, err, f.log.calls, f.tx.calls,
+	if err != nil || got != want || !slices.Equal(f.log.calls, reactivationCalls(bob, acme)) || f.tx.Calls != 1 || f.logs.Len() != 0 {
+		t.Errorf("Execute() = %+v, %v, calls %q in %d transactions, logs %q; want %+v, %q in one, no log", got, err, f.log.calls, f.tx.Calls,
 			f.logs, want, reactivationCalls(bob, acme))
 	}
 }
@@ -139,25 +142,27 @@ func TestReactivateMemberRefusals(t *testing.T) {
 		{"the reactivation failed", "acme", carol.Email, func(f *reactivateFixture) { f.workspaces.restoreErr = failure }, failure, reactivating},
 		{"the count failed", "acme", carol.Email, func(f *reactivateFixture) { f.counts.err = failure }, failure,
 			append(reactivating, "CountInactive "+acme.ID.String()+" "+carol.ID.String())},
-		{"the commit failed", "acme", carol.Email, func(f *reactivateFixture) { f.tx.commitErr = failure }, failure,
+		{"the commit failed", "acme", carol.Email, func(f *reactivateFixture) { f.tx.CommitErr = failure }, failure,
 			append(reactivating, "CountInactive "+acme.ID.String()+" "+carol.ID.String())},
 	}
 	for _, tt := range tests {
-		uc, f := newReactivate()
-		if tt.set != nil {
-			tt.set(f)
-		}
-		got, err := uc.Execute(t.Context(), tt.slug, tt.email)
-		if !errors.Is(err, tt.want) || got != (app.Reactivation{}) {
-			t.Errorf("%s: Execute() = %+v, %v; want %v", tt.name, got, err, tt.want)
-		}
-		if !f.tx.answered(err) {
-			t.Errorf("%s: Execute() = %v, the transaction's function returned %v, its commit failing with %v; want the answer to come out "+
-				"of the transaction as itself", tt.name, err, f.tx.returned, f.tx.commitErr)
-		}
-		answeredAs(t, tt.name, err, tt.want)
-		if !slices.Equal(f.log.calls, tt.calls) || f.tx.calls != 1 || f.logs.Len() != 0 {
-			t.Errorf("%s: calls = %q in %d transactions, logs %q; want %q in one, no log", tt.name, f.log.calls, f.tx.calls, f.logs, tt.calls)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			uc, f := newReactivate()
+			if tt.set != nil {
+				tt.set(f)
+			}
+			got, err := uc.Execute(t.Context(), tt.slug, tt.email)
+			if !errors.Is(err, tt.want) || got != (app.Reactivation{}) {
+				t.Errorf("Execute() = %+v, %v; want %v", got, err, tt.want)
+			}
+			if !f.tx.Answered(err) {
+				t.Errorf("%s: Execute() = %v, the transaction's function returned %v, its commit failing with %v; want the answer to come out "+
+					"of the transaction as itself", tt.name, err, f.tx.Returned, f.tx.CommitErr)
+			}
+			answeredAs(t, err, tt.want)
+			if !slices.Equal(f.log.calls, tt.calls) || f.tx.Calls != 1 || f.logs.Len() != 0 {
+				t.Errorf("calls = %q in %d transactions, logs %q; want %q in one, no log", f.log.calls, f.tx.Calls, f.logs, tt.calls)
+			}
+		})
 	}
 }

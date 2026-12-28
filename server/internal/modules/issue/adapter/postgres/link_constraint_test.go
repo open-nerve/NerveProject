@@ -125,7 +125,7 @@ func TestLinkHashCollision(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(fixture.URLs) != 2 || fixture.URLs[0] == fixture.URLs[1] {
-		t.Fatal("need two distinct fixed collision inputs")
+		t.Fatalf("need two distinct fixed collision inputs: len(fixture.URLs) = %d, want 2; fixture.URLs = %q", len(fixture.URLs), fixture.URLs)
 	}
 	_, pool := newStore(t)
 	by := newAccount(t, pool, "creator@corp.com")

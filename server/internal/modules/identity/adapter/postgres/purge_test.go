@@ -2,19 +2,18 @@ package postgresadapter_test
 
 import (
 	"context"
-	"errors"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
 	"uuid"
 
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
 	postgresadapter "github.com/open-nerve/NerveProject/server/internal/modules/identity/adapter/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
-	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
+	"github.com/open-nerve/NerveProject/server/internal/platform/purge/purgetest"
 )
 
 func purgeToken(t *testing.T, s *postgresadapter.Store, pool *pgxpool.Pool, user uuid.UUID, label string, id uuid.UUID, deleted *time.Time) uuid.UUID {
@@ -45,105 +44,26 @@ func accountRows(t *testing.T, pool *pgxpool.Pool) [3]string {
 	return rows
 }
 
-// <= instead of < would delete the exact-cutoff token; ignoring the limit,
-// id cursor, or deleted_at would delete a control token too.
-func TestAPITokenPurgeBatches(t *testing.T) {
+// The purge of the tokens, the module's one table, leaves the accounts, their
+// profiles and their sessions as they are, one that has expired too.
+func TestPurgeAPITokens(t *testing.T) {
 	s, pool := newStore(t)
-	ctx := context.Background()
 	u := newUser("purge@corp.com")
 	mustCreate(t, s, u)
-	if err := s.CreateDefaultProfile(ctx, uuid.NewV7(), u.ID, now); err != nil {
+	if err := s.CreateDefaultProfile(t.Context(), uuid.NewV7(), u.ID, now); err != nil {
 		t.Fatal(err)
 	}
 	sessionUntil(t, s, u, now.Add(-24*time.Hour))
-	cutoff := now.Add(-60 * 24 * time.Hour)
-	old := now.Add(-61 * 24 * time.Hour)
-	recent := now.Add(-59 * 24 * time.Hour)
-	// Deliberately insert in the opposite order to the keyset.
-	high := purgeToken(t, s, pool, u.ID, "old high", uuid.MustParse("0199a2b4-0000-7000-8000-000000000030"), &old)
-	low := purgeToken(t, s, pool, u.ID, "old low", uuid.MustParse("0199a2b4-0000-7000-8000-000000000010"), &old)
-	atCutoff := purgeToken(t, s, pool, u.ID, "at cutoff", uuid.MustParse("0199a2b4-0000-7000-8000-000000000020"), &cutoff)
-	recentID := purgeToken(t, s, pool, u.ID, "recent", uuid.MustParse("0199a2b4-0000-7000-8000-000000000040"), &recent)
-	live := purgeToken(t, s, pool, u.ID, "live", uuid.MustParse("0199a2b4-0000-7000-8000-000000000050"), nil)
 	before := accountRows(t, pool)
-	first, err := s.Purger().Page(ctx, cutoff, 1, purge.Cursor{Table: "api_tokens"})
-	if err != nil || first.Scanned != 1 || first.Deleted != 1 || first.Cursor.After != low {
-		t.Fatalf("batch=1: %v,%v; want only lowest 61d token %s", first, err, low)
-	}
-	// A cursor after the remaining eligible token cannot delete it.
-	skipped, err := s.Purger().Page(ctx, cutoff, 1, purge.Cursor{Table: "api_tokens", After: high})
-	if err != nil || skipped.Scanned != 0 || skipped.Deleted != 0 {
-		t.Fatalf("id cursor: %v,%v; want empty", skipped, err)
-	}
 	purger := identity.Provide(pool).Purger
-	deleted, err := purgeAll(purger, ctx, cutoff, 1)
-	if err != nil {
-		t.Fatalf("remaining purge=%d,%v", deleted, err)
+	purgetest.Table{Name: "api_tokens", Pool: pool, Tx: postgres.NewTxManager(pool, time.Second), Purger: purger, Now: now,
+		Insert: func(n int, deleted *time.Time) {
+			purgeToken(t, s, pool, u.ID, fmt.Sprintf("token %d", n), purgetest.ID(n), deleted)
+		}}.Check(t)
+	if after := accountRows(t, pool); after != before {
+		t.Errorf("the accounts, profiles and sessions are %v after it, want %v", after, before)
 	}
 	if !slices.Equal(purger.Tables(), []string{"api_tokens"}) {
-		t.Fatalf("provided tables=%v", purger.Tables())
-	}
-	var left []uuid.UUID
-	rows, err := pool.Query(ctx, "SELECT id FROM api_tokens ORDER BY id")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
-			t.Fatal(err)
-		}
-		left = append(left, id)
-	}
-	if err := rows.Err(); err != nil {
-		t.Fatal(err)
-	}
-	if deleted+first.Deleted != 2 || !slices.Equal(left, []uuid.UUID{atCutoff, recentID, live}) || accountRows(t, pool) != before {
-		t.Fatalf("deleted=%d atCutoffExists=%v recentExists=%v liveExists=%v left=%v accountsUnchanged=%v; want 2,true,true,true and accounts unchanged", deleted+first.Deleted, slices.Contains(left, atCutoff), slices.Contains(left, recentID), slices.Contains(left, live), left, accountRows(t, pool) == before)
-	}
-}
-
-// Joining s.queries(ctx) makes a successful batch disappear when the caller
-// rolls back. A later database error must preserve only the committed count.
-func TestPurgeDoesNotJoinCallerTransaction(t *testing.T) {
-	s, pool := newStore(t)
-	ctx := context.Background()
-	u := newUser("rollback@corp.com")
-	mustCreate(t, s, u)
-	if err := s.CreateDefaultProfile(ctx, uuid.NewV7(), u.ID, now); err != nil {
-		t.Fatal(err)
-	}
-	sessionUntil(t, s, u, now.Add(-time.Hour))
-	cutoff := now.Add(-60 * 24 * time.Hour)
-	old := now.Add(-61 * 24 * time.Hour)
-	first := purgeToken(t, s, pool, u.ID, "first", uuid.MustParse("0199a2b4-0000-7000-8000-000000000010"), &old)
-	second := purgeToken(t, s, pool, u.ID, "fail", uuid.MustParse("0199a2b4-0000-7000-8000-000000000020"), &old)
-	before := accountRows(t, pool)
-	exec(t, pool, `CREATE FUNCTION fail_purge() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF OLD.label='fail' THEN RAISE EXCEPTION 'purge fixture failure'; END IF; RETURN OLD; END $$`)
-	exec(t, pool, `CREATE TRIGGER fail_purge BEFORE DELETE ON api_tokens FOR EACH ROW EXECUTE FUNCTION fail_purge()`)
-	observer, err := pool.Acquire(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer observer.Release()
-	rollback := errors.New("outer rollback")
-	var deleted int
-	var purgeErr error
-	err = postgres.NewTxManager(pool, 2*time.Second).WithinTx(ctx, func(txctx context.Context) error {
-		deleted, purgeErr = purgeAll(identity.Provide(pool).Purger, txctx, cutoff, 1)
-		return rollback
-	})
-	var pe *pgconn.PgError
-	if !errors.Is(err, rollback) || deleted != 1 || !errors.As(purgeErr, &pe) || pe.Message != "purge fixture failure" {
-		t.Fatalf("purge=%d,%v outer=%v; want one committed batch, original PG error and rollback", deleted, purgeErr, err)
-	}
-	// The observer was held before the caller transaction started, so it
-	// cannot be the caller's or the independent DELETE's connection.
-	var firstExists, secondExists bool
-	if err := observer.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM api_tokens WHERE id=$1),EXISTS(SELECT 1 FROM api_tokens WHERE id=$2)", first, second).Scan(&firstExists, &secondExists); err != nil {
-		t.Fatal(err)
-	}
-	if firstExists || !secondExists || accountRows(t, pool) != before {
-		t.Fatalf("after caller rollback: firstExists=%v failedBatchExists=%v accountsUnchanged=%v; want false,true,true", firstExists, secondExists, accountRows(t, pool) == before)
+		t.Errorf("purges %q, want api_tokens alone", purger.Tables())
 	}
 }

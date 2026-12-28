@@ -9,6 +9,7 @@ import (
 
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 )
 
 // modulesJSON is moduleIDs, the second first, as a body names them.
@@ -25,19 +26,23 @@ func TestCreateIssueTakesTheModules(t *testing.T) {
 		`{"name":"Fix","module_ids":[]}`:                  {Name: "Fix", ModuleIDs: []uuid.UUID{}},
 		`{"name":"Fix"}`:                                  {Name: "Fix"},
 	} {
-		create := &fakeCreate{answer: webSeven}
-		if res, got := do(t, newServer(t, httpadapter.UseCases{CreateIssue: create}), request(http.MethodPost, path, "alice", body)); res.StatusCode != http.StatusCreated ||
-			!reflect.DeepEqual(create.got, []domain.NewIssue{want}) {
-			t.Errorf("POST %s = %d %s with %+v; want 201 with %+v", body, res.StatusCode, got, create.got, want)
-		}
+		t.Run("POST "+body, func(t *testing.T) {
+			create := &fakeCreate{answer: webSeven}
+			if res, got := apitest.Do(t, newServer(t, httpadapter.UseCases{CreateIssue: create}), apitest.Request(http.MethodPost, path, "alice", body)); res.StatusCode != http.StatusCreated ||
+				!reflect.DeepEqual(create.got, []domain.NewIssue{want}) {
+				t.Errorf("POST %s = %d %s with %+v; want 201 with %+v", body, res.StatusCode, got, create.got, want)
+			}
+		})
 	}
 	create := &fakeCreate{}
 	for _, body := range []string{`{"name":"Fix","module_ids":null}`, `{"name":"Fix","module_ids":["Auth"]}`} {
-		res, got := do(t, newServer(t, httpadapter.UseCases{CreateIssue: create}), request(http.MethodPost, path, "alice", body))
-		var problem struct{ Code string }
-		if err := json.Unmarshal([]byte(got), &problem); err != nil || res.StatusCode != http.StatusBadRequest || problem.Code != "bad_request" {
-			t.Errorf("POST %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
-		}
+		t.Run("POST "+body, func(t *testing.T) {
+			res, got := apitest.Do(t, newServer(t, httpadapter.UseCases{CreateIssue: create}), apitest.Request(http.MethodPost, path, "alice", body))
+			var problem struct{ Code string }
+			if err := json.Unmarshal([]byte(got), &problem); err != nil || res.StatusCode != http.StatusBadRequest || problem.Code != "bad_request" {
+				t.Errorf("POST %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
+			}
+		})
 	}
 	if len(create.calls) != 0 {
 		t.Errorf("the use case got %q, want nothing", create.calls)
@@ -56,18 +61,22 @@ func TestUpdateIssueTakesTheModules(t *testing.T) {
 			AddModuleIDs: &[]uuid.UUID{moduleIDs[1]}, RemoveModuleIDs: &[]uuid.UUID{moduleIDs[0]}},
 		`{"name":"Fix"}`: {Name: new("Fix")},
 	} {
-		update := &fakeUpdate{answer: webSeven}
-		if res, got := do(t, newServer(t, httpadapter.UseCases{UpdateIssue: update}), request(http.MethodPatch, path, "alice", body)); res.StatusCode != http.StatusOK ||
-			!reflect.DeepEqual(update.got, []domain.IssuePatch{want}) {
-			t.Errorf("PATCH %s = %d %s with %+v; want 200 with %+v", body, res.StatusCode, got, update.got, want)
-		}
+		t.Run("PATCH "+body, func(t *testing.T) {
+			update := &fakeUpdate{answer: webSeven}
+			if res, got := apitest.Do(t, newServer(t, httpadapter.UseCases{UpdateIssue: update}), apitest.Request(http.MethodPatch, path, "alice", body)); res.StatusCode != http.StatusOK ||
+				!reflect.DeepEqual(update.got, []domain.IssuePatch{want}) {
+				t.Errorf("PATCH %s = %d %s with %+v; want 200 with %+v", body, res.StatusCode, got, update.got, want)
+			}
+		})
 	}
 	update := &fakeUpdate{}
 	for _, body := range []string{`{"module_ids":null}`, `{"module_ids":["Auth"]}`} {
-		res, got := do(t, newServer(t, httpadapter.UseCases{UpdateIssue: update}), request(http.MethodPatch, path, "alice", body))
-		if res.StatusCode != http.StatusBadRequest {
-			t.Errorf("PATCH %s = %d %s; want 400 bad_request", body, res.StatusCode, got)
-		}
+		t.Run("PATCH "+body, func(t *testing.T) {
+			res, got := apitest.Do(t, newServer(t, httpadapter.UseCases{UpdateIssue: update}), apitest.Request(http.MethodPatch, path, "alice", body))
+			if res.StatusCode != http.StatusBadRequest {
+				t.Errorf("PATCH %s = %d %s; want 400 bad_request", body, res.StatusCode, got)
+			}
+		})
 	}
 	if len(update.calls) != 0 {
 		t.Errorf("the use case got %q, want nothing", update.calls)
@@ -95,7 +104,7 @@ func TestCreateIssueModuleRefusals(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			h := newServer(t, httpadapter.UseCases{CreateIssue: &fakeCreate{err: tt.err}})
 			body := `{"name":"Fix","module_ids":` + modulesJSON + `}`
-			if res, got := do(t, h, request(http.MethodPost, "/api/v0/projects/"+webID.String()+"/issues", "alice", body)); res.StatusCode != http.StatusConflict ||
+			if res, got := apitest.Do(t, h, apitest.Request(http.MethodPost, "/api/v0/projects/"+webID.String()+"/issues", "alice", body)); res.StatusCode != http.StatusConflict ||
 				got != tt.want+"\n" {
 				t.Errorf("POST = %d %s, want 409 %s", res.StatusCode, got, tt.want)
 			}
@@ -109,7 +118,7 @@ func TestUpdateIssueModuleRefusals(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			h := newServer(t, httpadapter.UseCases{UpdateIssue: &fakeUpdate{err: tt.err}})
 			body := `{"module_ids":` + modulesJSON + `}`
-			if res, got := do(t, h, request(http.MethodPatch, "/api/v0/issues/"+webSeven.ID.String(), "alice", body)); res.StatusCode != http.StatusConflict ||
+			if res, got := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/issues/"+webSeven.ID.String(), "alice", body)); res.StatusCode != http.StatusConflict ||
 				got != tt.want+"\n" {
 				t.Errorf("PATCH = %d %s, want 409 %s", res.StatusCode, got, tt.want)
 			}

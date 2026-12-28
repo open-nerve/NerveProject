@@ -89,18 +89,20 @@ func TestNavigationIssuesAnswerWhatTheReaderSees(t *testing.T) {
 		{"alice, who sees only her own in web", alice, []app.ProjectGrant{{ProjectID: web, OwnOnly: true}}, []app.NavigationIssue{answer(alices, false)}},
 		{"gail, reading none", gail, nil, nil},
 	} {
-		rows.asked = nil
-		got, err := issues.NavigationIssues(context.Background(), tt.reader, tt.grants, ids)
-		want := map[uuid.UUID]app.NavigationIssue{}
-		for _, i := range tt.want {
-			want[i.ID] = i
-		}
-		if err != nil || len(got) != len(want) || !maps.EqualFunc(got, want, sameIssue) {
-			t.Errorf("%s: NavigationIssues() = %+v, %v; want %+v", tt.name, got, err, want)
-		}
-		if !slices.Equal(rows.asked, []string{"rows"}) {
-			t.Errorf("%s: the store was asked %v; want the rows once", tt.name, rows.asked)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			rows.asked = nil
+			got, err := issues.NavigationIssues(context.Background(), tt.reader, tt.grants, ids)
+			want := map[uuid.UUID]app.NavigationIssue{}
+			for _, i := range tt.want {
+				want[i.ID] = i
+			}
+			if err != nil || len(got) != len(want) || !maps.EqualFunc(got, want, sameIssue) {
+				t.Errorf("NavigationIssues() = %+v, %v; want %+v", got, err, want)
+			}
+			if !slices.Equal(rows.asked, []string{"rows"}) {
+				t.Errorf("the store was asked %v; want the rows once", rows.asked)
+			}
+		})
 	}
 }
 

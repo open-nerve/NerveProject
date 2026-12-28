@@ -170,11 +170,13 @@ func TestCreateStateBreakingAnotherConstraintIsInternal(t *testing.T) {
 			"states_project_id_default_key"},
 		{"an unknown group", uuid.NewV7(), domain.NewState{Name: "Review", Color: "#000", Group: "review"}, "states_group_check"},
 	} {
-		_, err := w.s.CreateState(context.Background(), app.StateRow{ID: tt.id, WorkspaceID: w.acme, ProjectID: w.web, State: tt.state,
-			CreatedBy: w.alice, Now: now})
-		if !internalViolation(err, tt.constraint) {
-			t.Errorf("%s: CreateState() = %v; want the violation of %s, not a domain error", tt.name, err, tt.constraint)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := w.s.CreateState(context.Background(), app.StateRow{ID: tt.id, WorkspaceID: w.acme, ProjectID: w.web, State: tt.state,
+				CreatedBy: w.alice, Now: now})
+			if !internalViolation(err, tt.constraint) {
+				t.Errorf("CreateState() = %v; want the violation of %s, not a domain error", err, tt.constraint)
+			}
+		})
 	}
 }
 

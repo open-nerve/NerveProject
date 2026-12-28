@@ -81,18 +81,6 @@ func signedFor(image, viewer uuid.UUID) string {
 	return "signed " + image.String() + " for " + viewer.String()
 }
 
-type profileCommitError struct {
-	tx  *fakeTx
-	err error
-}
-
-func (c profileCommitError) WithinTx(ctx context.Context, fn func(context.Context) error) error {
-	if err := c.tx.WithinTx(ctx, fn); err != nil {
-		return err
-	}
-	return c.err
-}
-
 func TestProfileImagesProtocol(t *testing.T) {
 	f := newCredentialFixture()
 	old, next, cover := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
@@ -123,17 +111,16 @@ func TestProfileImagesPortErrors(t *testing.T) {
 				if stage == "credential" {
 					f.creds.accountErr, f.tokens.readErr = boom, boom // what the write locks first; what the read reads first
 				}
-				var tx shared.TxManager = f.tx
 				if stage == "commit" {
-					tx = profileCommitError{f.tx, boom}
+					f.tx.CommitErr = boom
 				}
 				ctx := shared.WithActor(t.Context(), tokenActor)
 				var got domain.User
 				var err error
 				if operation == "get" {
-					got, err = app.NewGetMe(app.GetMeDeps{Users: p, Images: p, Credential: f.check(), ReadTx: tx, Clock: clocktest.At(now)}).Execute(ctx)
+					got, err = app.NewGetMe(app.GetMeDeps{Users: p, Images: p, Credential: f.check(), ReadTx: f.tx, Clock: clocktest.At(now)}).Execute(ctx)
 				} else {
-					got, err = app.NewUpdateMe(app.UpdateMeDeps{Users: p, Bindings: p, Images: p, Lock: f.lock(), Tx: tx, Clock: clocktest.At(now)}).Execute(ctx, domain.UserPatch{})
+					got, err = app.NewUpdateMe(app.UpdateMeDeps{Users: p, Bindings: p, Images: p, Lock: f.lock(), Tx: f.tx, Clock: clocktest.At(now)}).Execute(ctx, domain.UserPatch{})
 				}
 				if err != boom || got != (domain.User{}) {
 					t.Fatalf("partial result or changed cause: %+v %v", got, err)

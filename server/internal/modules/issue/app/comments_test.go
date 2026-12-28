@@ -17,7 +17,7 @@ import (
 func newComment() (*app.CreateIssueComment, *world, *fakeComments, uuid.UUID) {
 	_, w, id := newUpdate()
 	f := &fakeComments{fakeRelations: &fakeRelations{fakeIssues: w.issues}}
-	return app.NewCreateIssueComment(app.CreateIssueCommentDeps{Events: discardEvents{}, Locks: w.locks, Comments: f, Members: w.project, Sanitizer: content.NewSanitizer(), Clock: clockAt{at: clockNow, log: w.log}}), w, f, id
+	return app.NewCreateIssueComment(app.CreateIssueCommentDeps{Events: discardEvents{}, Locks: w.locks, Comments: f, Members: w.project, Sanitizer: content.NewSanitizer(), Clock: w.log.clock()}), w, f, id
 }
 
 func TestCreateComment(t *testing.T) {
@@ -50,10 +50,10 @@ func TestCreateComment(t *testing.T) {
 				t.Fatalf("creation shape: %+v", got)
 			}
 			if f.inserted == nil || f.inserted.By != alice || !f.inserted.At.Equal(clockNow) || f.marked == nil || !f.marked.At.Equal(clockNow) || f.subscribed == nil || !f.subscribed.At.Equal(clockNow) {
-				t.Fatal("stamps")
+				t.Fatalf("wrote the comment %+v, the change %+v and the subscribers %+v; want each by alice at %v", f.inserted, f.marked, f.subscribed, clockNow)
 			}
 			if w.issues.activities != nil {
-				t.Fatal("comment created activity")
+				t.Fatalf("a comment wrote the activities %+v, want none", w.issues.activities)
 			}
 		})
 	}
@@ -105,7 +105,7 @@ func TestListComments(t *testing.T) {
 			}
 			if limit == 1 {
 				if len(page.Data) != 1 || page.NextCursor == "" {
-					t.Fatal("limit+1 page")
+					t.Fatalf("a page of one has %d comments and the cursor %q, want one and a cursor", len(page.Data), page.NextCursor)
 				}
 				var c domain.RowCursor
 				if err := shared.DecodeCursor(page.NextCursor, &c); err != nil || c.ID != bob {
@@ -157,7 +157,7 @@ func TestCreateCommentHiddenGuestNeverEntersGate(t *testing.T) {
 	w.auth.grants = []shared.Grant{ownOnly}
 	w.auth.answers = []error{shared.Forbidden()}
 	locks := app.NewLocks(w.project, w.issues, w.auth, fakeGate{log: w.log}, fakeTx{log: w.log})
-	uc := app.NewCreateIssueComment(app.CreateIssueCommentDeps{Events: discardEvents{}, Locks: locks, Comments: f, Members: w.project, Sanitizer: content.NewSanitizer(), Clock: clockAt{at: clockNow, log: w.log}})
+	uc := app.NewCreateIssueComment(app.CreateIssueCommentDeps{Events: discardEvents{}, Locks: locks, Comments: f, Members: w.project, Sanitizer: content.NewSanitizer(), Clock: w.log.clock()})
 	_, err := uc.Execute(as(alice), id, domain.NewComment{HTML: "<p>Hidden</p>"})
 	wantRefusal(t, w, err, domain.ErrIssueNotFound, "Authorize outside tx")
 	if f.inserted != nil || f.subscribed != nil || f.marked != nil {

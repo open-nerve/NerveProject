@@ -17,6 +17,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/clock/clocktest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 var (
@@ -44,7 +45,7 @@ func forged(g uint32) domain.RefreshToken {
 type refreshFixture struct {
 	sessions *fakeSessions
 	row      *fakeSession
-	tx       *fakeTx
+	tx       *sharedtest.Tx
 	tokens   *fakeTokens
 	logs     *bytes.Buffer
 	uc       *app.Refresh
@@ -60,7 +61,7 @@ func newRefresh(mac fakeMAC) *refreshFixture {
 	f := &refreshFixture{
 		sessions: &fakeSessions{rows: map[uuid.UUID]*fakeSession{sessionID: row}},
 		row:      row,
-		tx:       &fakeTx{},
+		tx:       &sharedtest.Tx{},
 		tokens:   newFakeTokens(),
 		logs:     &bytes.Buffer{},
 	}
@@ -93,8 +94,8 @@ func TestRefreshRotates(t *testing.T) {
 	if !slices.Equal(f.tokens.issued, []app.AccessClaims{want}) || !tokens.RefreshExpiresAt.Equal(sessionEnd) || tokens.AccessExpiresIn != 15*time.Minute {
 		t.Errorf("tokens = %+v, claims %+v; want claims %+v and the session's end", tokens, f.tokens.issued, want)
 	}
-	if f.tx.calls != 1 || len(f.sessions.outsideTx) != 0 {
-		t.Errorf("transactions %d, writes outside one %q; want one", f.tx.calls, f.sessions.outsideTx)
+	if f.tx.Calls != 1 || len(f.sessions.outsideTx) != 0 {
+		t.Errorf("transactions %d, writes outside one %q; want one", f.tx.Calls, f.sessions.outsideTx)
 	}
 }
 
@@ -211,8 +212,8 @@ func TestRefreshJudgesAgainWhenAConcurrentRefreshWins(t *testing.T) {
 
 	_, err := f.uc.Execute(context.Background(), issued(signedWith, 3, 3).String(), clientIP)
 
-	if !errors.Is(err, domain.ErrRefreshTokenInvalid) || f.sessions.reads != 2 || f.tx.calls != 1 {
-		t.Errorf("Execute() = %v after %d reads in %d transactions; want 401 after a second read in the same one", err, f.sessions.reads, f.tx.calls)
+	if !errors.Is(err, domain.ErrRefreshTokenInvalid) || f.sessions.reads != 2 || f.tx.Calls != 1 {
+		t.Errorf("Execute() = %v after %d reads in %d transactions; want 401 after a second read in the same one", err, f.sessions.reads, f.tx.Calls)
 	}
 	if !f.row.State.Revoked || f.row.reason != "reuse_detected" {
 		t.Errorf("session = %+v (%s), want revoked for reuse_detected", f.row.State, f.row.reason)

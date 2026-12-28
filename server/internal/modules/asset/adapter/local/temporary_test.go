@@ -139,10 +139,10 @@ func TestTemporaryCleanupReturnsCommittedProgressOnError(t *testing.T) {
 		t.Fatalf("lost partial progress: %q %d %v", next, n, err)
 	}
 	if _, err := os.Lstat(first); !errors.Is(err, os.ErrNotExist) {
-		t.Fatal("first deletion not committed")
+		t.Fatalf("first deletion not committed: err = %v, want %v", err, os.ErrNotExist)
 	}
 	if _, err := os.Lstat(filepath.Join(bad, "keep")); err != nil {
-		t.Fatal("unknown file removed")
+		t.Fatalf("unknown file removed: %v", err)
 	}
 	if _, n, err := s.SweepTemporary(t.Context(), cutoff, 2, next); err == nil || n != 0 {
 		t.Fatalf("failed item was skipped: %d %v", n, err)

@@ -109,9 +109,11 @@ func TestParseRefreshTokenRejects(t *testing.T) {
 		{"a generation beyond integer", beyond.String()},
 	}
 	for _, tt := range tests {
-		if got, ok := ParseRefreshToken(tt.token); ok {
-			t.Errorf("%s: ParseRefreshToken(%q) = %+v, want false", tt.name, tt.token, got)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			if got, ok := ParseRefreshToken(tt.token); ok {
+				t.Errorf("ParseRefreshToken(%q) = %+v, want false", tt.token, got)
+			}
+		})
 	}
 }
 
@@ -149,8 +151,10 @@ func TestJudgeRefresh(t *testing.T) {
 		{"a microsecond before expiry", lastInstant, current, false, Rotate},
 	}
 	for _, tt := range tests {
-		if got := JudgeRefresh(tt.state, tt.token, tt.tagValid, now); got != tt.want {
-			t.Errorf("%s: JudgeRefresh() = %d, want %d", tt.name, got, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			if got := JudgeRefresh(tt.state, tt.token, tt.tagValid, now); got != tt.want {
+				t.Errorf("JudgeRefresh() = %d, want %d", got, tt.want)
+			}
+		})
 	}
 }

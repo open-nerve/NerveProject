@@ -70,16 +70,18 @@ func TestDecideAtTheWorkspaceLevel(t *testing.T) {
 		{"no role", nil, []outcome{forbidden, forbidden, forbidden, invisible, invisible, invisible, forbidden}},
 	}
 	for _, tt := range tests {
-		rule := domain.Rule{Level: domain.LevelWorkspace, Roles: tt.roles}
-		for i, id := range workspaceIdentities {
-			grant, err := domain.Decide(rule, domain.Facts{Workspace: id.ws})
-			if got := outcomeOf(t, err); got != tt.want[i] {
-				t.Errorf("%s, %s: Decide() = %s, want %s", tt.name, id.name, got, tt.want[i])
+		t.Run(tt.name, func(t *testing.T) {
+			rule := domain.Rule{Level: domain.LevelWorkspace, Roles: tt.roles}
+			for i, id := range workspaceIdentities {
+				grant, err := domain.Decide(rule, domain.Facts{Workspace: id.ws})
+				if got := outcomeOf(t, err); got != tt.want[i] {
+					t.Errorf("%s: Decide() = %s, want %s", id.name, got, tt.want[i])
+				}
+				if err == nil && grant != (shared.Grant{WorkspaceRole: id.ws.Role}) {
+					t.Errorf("%s: Grant = %+v, want the workspace role %d alone", id.name, grant, id.ws.Role)
+				}
 			}
-			if err == nil && grant != (shared.Grant{WorkspaceRole: id.ws.Role}) {
-				t.Errorf("%s, %s: Grant = %+v, want the workspace role %d alone", tt.name, id.name, grant, id.ws.Role)
-			}
-		}
+		})
 	}
 }
 
@@ -100,10 +102,12 @@ func TestTheWorkspaceLevelIgnoresTheProject(t *testing.T) {
 		{"a private project he is not a member of", &domain.Project{}},
 		{"a public project he administers", &domain.Project{Public: true, Member: admin}},
 	} {
-		grant, err := domain.Decide(every, domain.Facts{Workspace: member, Project: tt.p})
-		if err != nil || grant != (shared.Grant{WorkspaceRole: shared.RoleMember}) {
-			t.Errorf("a member, %s: Decide() = %+v, %v; want the workspace role 15 alone", tt.name, grant, err)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			grant, err := domain.Decide(every, domain.Facts{Workspace: member, Project: tt.p})
+			if err != nil || grant != (shared.Grant{WorkspaceRole: shared.RoleMember}) {
+				t.Errorf("a member, %s: Decide() = %+v, %v; want the workspace role 15 alone", tt.name, grant, err)
+			}
+		})
 	}
 }
 
@@ -166,19 +170,21 @@ func TestDecideAtTheProjectLevels(t *testing.T) {
 			[]outcome{ok, ok, ok, ok, ok, ok, ok, hidden, hidden, hidden, hidden, ok, hidden, hidden, hidden, no, no}},
 	}
 	for _, tt := range tests {
-		for i, id := range projectIdentities {
-			facts := domain.Facts{Workspace: id.ws, Project: &domain.Project{Public: id.public, Member: id.member}}
-			_, err := domain.Decide(tt.rule, facts)
-			if got := outcomeOf(t, err); got != tt.want[i] {
-				t.Errorf("%s, %s: Decide() = %s, want %s", tt.name, id.name, got, tt.want[i])
+		t.Run(tt.name, func(t *testing.T) {
+			for i, id := range projectIdentities {
+				facts := domain.Facts{Workspace: id.ws, Project: &domain.Project{Public: id.public, Member: id.member}}
+				_, err := domain.Decide(tt.rule, facts)
+				if got := outcomeOf(t, err); got != tt.want[i] {
+					t.Errorf("%s: Decide() = %s, want %s", id.name, got, tt.want[i])
+				}
+				// A project that does not count (none, deleted, another
+				// workspace's) is seen by no one.
+				facts.Project = nil
+				if _, err := domain.Decide(tt.rule, facts); outcomeOf(t, err) != invisible {
+					t.Errorf("%s, no project: Decide() = %v, want not visible", id.name, err)
+				}
 			}
-			// A project that does not count (none, deleted, another
-			// workspace's) is seen by no one.
-			facts.Project = nil
-			if _, err := domain.Decide(tt.rule, facts); outcomeOf(t, err) != invisible {
-				t.Errorf("%s, %s, no project: Decide() = %v, want not visible", tt.name, id.name, err)
-			}
-		}
+		})
 	}
 }
 
@@ -237,23 +243,25 @@ func TestRolesOutsideTheThreeAreAllowedNothing(t *testing.T) {
 		}, "", forbidden},
 	}
 	for _, nr := range rules {
-		for _, pos := range positions {
-			want := pos.atProject
-			if nr.rule.Level == domain.LevelWorkspace {
-				want = pos.atWorkspace
-			}
-			if want == "" {
-				continue
-			}
-			for _, r := range unknown {
-				for _, public := range []bool{false, true} {
-					_, err := domain.Decide(nr.rule, pos.facts(r, public))
-					if got := outcomeOf(t, err); got != want {
-						t.Errorf("%s, %s = %d, public %t: Decide() = %s, want %s", nr.name, pos.name, r, public, got, want)
+		t.Run(nr.name, func(t *testing.T) {
+			for _, pos := range positions {
+				want := pos.atProject
+				if nr.rule.Level == domain.LevelWorkspace {
+					want = pos.atWorkspace
+				}
+				if want == "" {
+					continue
+				}
+				for _, r := range unknown {
+					for _, public := range []bool{false, true} {
+						_, err := domain.Decide(nr.rule, pos.facts(r, public))
+						if got := outcomeOf(t, err); got != want {
+							t.Errorf("%s = %d, public %t: Decide() = %s, want %s", pos.name, r, public, got, want)
+						}
 					}
 				}
 			}
-		}
+		})
 	}
 }
 
@@ -306,13 +314,15 @@ func TestTheGrantCarriesTheRoles(t *testing.T) {
 			[]domain.Rule{visible}, shared.Grant{WorkspaceRole: 15}},
 	}
 	for _, tt := range tests {
-		for _, rule := range tt.rules {
-			p := tt.p
-			grant, err := domain.Decide(rule, domain.Facts{Workspace: tt.ws, Project: &p})
-			if err != nil || grant != tt.want {
-				t.Errorf("%s, level %d, roles %v: Decide() = %+v, %v; want %+v", tt.name, rule.Level, rule.Roles, grant, err, tt.want)
+		t.Run(tt.name, func(t *testing.T) {
+			for _, rule := range tt.rules {
+				p := tt.p
+				grant, err := domain.Decide(rule, domain.Facts{Workspace: tt.ws, Project: &p})
+				if err != nil || grant != tt.want {
+					t.Errorf("level %d, roles %v: Decide() = %+v, %v; want %+v", rule.Level, rule.Roles, grant, err, tt.want)
+				}
 			}
-		}
+		})
 	}
 }
 
@@ -349,10 +359,12 @@ func TestARefusalCarriesTheGrant(t *testing.T) {
 		{"never a member", everyRole, domain.Facts{Workspace: none, Project: &domain.Project{Public: true}}, shared.Grant{}, invisible},
 	}
 	for _, tt := range tests {
-		grant, err := domain.Decide(tt.rule, tt.facts)
-		if got := outcomeOf(t, err); got != tt.err || grant != tt.want {
-			t.Errorf("%s: Decide() = %+v, %s; want %+v, %s", tt.name, grant, got, tt.want, tt.err)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			grant, err := domain.Decide(tt.rule, tt.facts)
+			if got := outcomeOf(t, err); got != tt.err || grant != tt.want {
+				t.Errorf("Decide() = %+v, %s; want %+v, %s", grant, got, tt.want, tt.err)
+			}
+		})
 	}
 }
 

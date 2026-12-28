@@ -63,29 +63,25 @@ func TestContentBindingsFullDatabaseSet(t *testing.T) {
 }
 
 func TestContentBindingsWriterGuards(t *testing.T) {
-	for _, name := range []string{"pending", "deleted", "bound", "wrong revision", "wrong purpose", "missing final", "reclaiming", "missing target"} {
-		t.Run(name, func(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		set   assetState
+		stale bool // the write's revision is not the row's
+	}{
+		{"pending", pending, false}, {"deleted", deleted, false}, {"bound", bound, false}, {"wrong revision", unchanged, true},
+		{"wrong purpose", preparedAs(domain.ScopeProject, domain.ProjectCover), false},
+		{"missing final", missingFinal, false}, {"reclaiming", reclaiming, false},
+		{"missing target", func(_ *testing.T, _ assetWorld, a *domain.Asset) {
+			a.Purpose, a.Placement.Scope.Kind = domain.CommentDescription, domain.ScopeNewComment
+		}, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
 			w := newAssetWorld(t)
 			a := w.preparedImage(t, domain.ScopeIssue, domain.IssueDescription)
-			switch name {
-			case "pending":
-				a.Uploaded = false
-			case "deleted":
-				a.DeletedAt, a.DeletedByID = &w.now, &w.user
-			case "bound":
-				a.BoundAt = &w.now
-			case "wrong purpose":
-				a = w.preparedImage(t, domain.ScopeProject, domain.ProjectCover)
-			case "missing final":
-				a.Metadata.Final = nil
-			case "reclaiming":
-				a.Metadata.Final.Phase = domain.ObjectReclaiming
-			case "missing target":
-				a.Purpose, a.Placement.Scope.Kind = domain.CommentDescription, domain.ScopeNewComment
-			}
+			tt.set(t, w, &a)
 			a = w.putImage(t, a)
 			revision := a.StorageRevision
-			if name == "wrong revision" {
+			if tt.stale {
 				revision++
 			}
 			err := contentTx(t, w, false, func(ctx context.Context) error {
@@ -104,30 +100,31 @@ func TestContentBindingsWriterGuards(t *testing.T) {
 }
 
 func TestDraftAssetTransferWriterGuards(t *testing.T) {
-	for _, name := range []string{"pending bind", "pending publish", "missing final", "reclaiming", "deleted", "wrong revision", "wrong scope", "publish without project"} {
-		t.Run(name, func(t *testing.T) {
+	bind := func(assetWorld, *app.DraftAssetWrite) {}
+	for _, tt := range []struct {
+		name  string
+		set   assetState
+		write func(w assetWorld, q *app.DraftAssetWrite)
+		stale bool // the write's revision is not the row's
+	}{
+		{"pending bind", pending, bind, false},
+		{"pending publish", pending, func(w assetWorld, q *app.DraftAssetWrite) { q.Bind, q.IssueID = false, w.issue }, false},
+		{"missing final", missingFinal, bind, false}, {"reclaiming", reclaiming, bind, false}, {"deleted", deleted, bind, false},
+		{"wrong revision", unchanged, bind, true},
+		{"wrong scope", func(_ *testing.T, w assetWorld, a *domain.Asset) {
+			*a = w.preparedImage(t, domain.ScopeIssue, domain.IssueDescription)
+		}, bind, false},
+		{"publish without project", unchanged, func(w assetWorld, q *app.DraftAssetWrite) { q.IssueID, q.ProjectID = w.issue, nil }, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
 			w := newAssetWorld(t)
 			a := w.preparedImage(t, domain.ScopeDraft, domain.DraftIssueDescription)
 			q := app.DraftAssetWrite{By: w.user, At: w.now, ProjectID: &w.project, Bind: true}
-			switch name {
-			case "pending bind":
-				a.Uploaded = false
-			case "pending publish":
-				a.Uploaded, q.Bind, q.IssueID = false, false, w.issue
-			case "missing final":
-				a.Metadata.Final = nil
-			case "reclaiming":
-				a.Metadata.Final.Phase = domain.ObjectReclaiming
-			case "deleted":
-				a.DeletedAt, a.DeletedByID = &w.now, &w.user
-			case "wrong scope":
-				a = w.preparedImage(t, domain.ScopeIssue, domain.IssueDescription)
-			case "publish without project":
-				q.IssueID, q.ProjectID = w.issue, nil
-			}
+			tt.set(t, w, &a)
+			tt.write(w, &q)
 			a = w.putImage(t, a)
 			q.AssetID, q.Revision = a.ID, a.StorageRevision
-			if name == "wrong revision" {
+			if tt.stale {
 				q.Revision++
 			}
 			err := contentTx(t, w, true, func(ctx context.Context) error {

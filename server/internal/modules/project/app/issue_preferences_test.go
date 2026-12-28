@@ -30,7 +30,7 @@ func TestIssuePreferencesValidation(t *testing.T) {
 		{Field: "filters.label_id[0]", Code: shared.FieldNotAllowed},
 		{Field: "display_filters.layout", Code: shared.FieldNotAllowed},
 	}}
-	uc := app.NewUpdateProjectPreferences(app.UpdatePreferencesDeps{Preferences: f.store, Locks: f.locks(), Tx: f.tx, Clock: clockAt{clockNow, f.log}, Settings: settings})
+	uc := app.NewUpdateProjectPreferences(app.UpdatePreferencesDeps{Preferences: f.store, Locks: f.locks(), Tx: f.tx, Clock: f.log.clock(), Settings: settings})
 	patch := domain.PreferencesPatch{Navigation: &domain.Navigation{DefaultTab: "bad", HideInMoreMenu: []string{"views", "views"}}, Filters: &domain.Filters{ListFilters: shared.ListFilters{LabelID: []string{"bad"}}}}
 	if _, err := uc.Execute(context.Background(), webID, patch); !errors.Is(err, shared.Unauthenticated()) {
 		var e *shared.Error
@@ -39,7 +39,7 @@ func TestIssuePreferencesValidation(t *testing.T) {
 		}
 	}
 	if settings.calls != 0 || len(f.log.calls) != 0 {
-		t.Fatal("validation ran without actor")
+		t.Fatalf("validation ran without actor: settings.calls = %d, want 0; len(f.log.calls) = %d, want 0", settings.calls, len(f.log.calls))
 	}
 	_, err := uc.Execute(as(bob), webID, patch)
 	var refusal *shared.Error
@@ -59,7 +59,7 @@ func TestIssuePreferencesValidation(t *testing.T) {
 func TestIssuePreferencesValuesReachThePort(t *testing.T) {
 	f := newPreferences()
 	settings := &capturedSettings{}
-	uc := app.NewUpdateProjectPreferences(app.UpdatePreferencesDeps{Preferences: f.store, Locks: f.locks(), Tx: f.tx, Clock: clockAt{clockNow, f.log}, Settings: settings})
+	uc := app.NewUpdateProjectPreferences(app.UpdatePreferencesDeps{Preferences: f.store, Locks: f.locks(), Tx: f.tx, Clock: f.log.clock(), Settings: settings})
 	display := shared.ListDisplayFilters{Layout: "calendar", GroupBy: ptr("state_id"), SubGroupBy: ptr("priority"), OrderBy: "name", Calendar: shared.ListCalendar{Layout: "week", ShowWeekends: true}}
 	filters := domain.Filters{ListFilters: shared.ListFilters{StateID: []string{"state"}, StateGroup: []string{"started"}, Priority: []string{"low"}, LabelID: []string{}, AssigneeID: []string{"me"}, CreatedByID: []string{"me"}, MentionID: []string{"me"}, SubscriberID: []string{"me"}, StartDate: []string{"none"}, TargetDate: []string{"2026-10-26"}},
 		CycleID: []string{"none"}, ModuleID: []string{"module", "none"}}

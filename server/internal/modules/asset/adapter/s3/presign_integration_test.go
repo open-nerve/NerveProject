@@ -167,7 +167,7 @@ func TestS3SignedRequests(t *testing.T) {
 					t.Fatal("actual read bytes changed")
 				}
 				if method == "HEAD" && len(data) != 0 {
-					t.Fatal("HEAD returned bytes")
+					t.Fatalf("HEAD returned bytes: len(data) = %d, want 0", len(data))
 				}
 			}
 		}

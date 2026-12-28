@@ -160,7 +160,7 @@ func TestListCursorCanonicalTypedKeys(t *testing.T) {
 	alphabet := "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
 	last := strings.IndexByte(alphabet, encoded[len(encoded)-1])
 	if len(raw)%3 == 0 || last < 0 {
-		t.Fatal("fixture has no unused base64 bits")
+		t.Fatalf("fixture has no unused base64 bits: len(raw)%%3 = %d; last = %d", len(raw)%3, last)
 	}
 	bad := encoded[:len(encoded)-1] + string(alphabet[last+1])
 	_, err := DecodeListCursor(bad, "priority")

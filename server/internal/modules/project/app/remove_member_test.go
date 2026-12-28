@@ -16,7 +16,7 @@ import (
 // clock logged.
 func newRemoveMember() (*app.RemoveProjectMember, *writeFixture) {
 	f := newMemberWrites()
-	return app.NewRemoveProjectMember(f.locks(), f.store, f.tx, clockAt{clockNow, f.log}), f
+	return app.NewRemoveProjectMember(f.locks(), f.store, f.tx, f.log.clock()), f
 }
 
 // removed are the steps of caller's removal of user's membership of web:
@@ -34,16 +34,21 @@ func removed(caller, user uuid.UUID) []string {
 // another admin (3.5 refuses only a higher role); gina, the workspace's
 // admin and a project member, removes alice, a member, and ivy, a guest.
 func TestRemoveProjectMember(t *testing.T) {
-	for _, tt := range []struct{ caller, user uuid.UUID }{{bob, alice}, {bob, carol}, {bob, frank}, {gina, alice}, {gina, ivy}} {
-		uc, f := newRemoveMember()
-		before := f.store.projects[webID].members[tt.user]
-		if err := uc.Execute(as(tt.caller), f.memberOf(webID, tt.user)); err != nil {
-			t.Errorf("Execute() by %s of %s = %v", tt.caller, tt.user, err)
-		}
-		sharedtest.WantWrites(t, f.log.calls, removed(tt.caller, tt.user)...)
-		if m := f.store.projects[webID].members[tt.user]; m.Active || m.Role != before.Role || m.ID != before.ID {
-			t.Errorf("the membership after the removal: %+v; want %+v ended", m, before)
-		}
+	for _, tt := range []struct {
+		name         string
+		caller, user uuid.UUID
+	}{{"alice by bob", bob, alice}, {"carol by bob", bob, carol}, {"frank by bob", bob, frank}, {"alice by gina", gina, alice}, {"ivy by gina", gina, ivy}} {
+		t.Run(tt.name, func(t *testing.T) {
+			uc, f := newRemoveMember()
+			before := f.store.projects[webID].members[tt.user]
+			if err := uc.Execute(as(tt.caller), f.memberOf(webID, tt.user)); err != nil {
+				t.Errorf("Execute() = %v", err)
+			}
+			sharedtest.WantWrites(t, f.log.calls, removed(tt.caller, tt.user)...)
+			if m := f.store.projects[webID].members[tt.user]; m.Active || m.Role != before.Role || m.ID != before.ID {
+				t.Errorf("the membership after the removal: %+v; want %+v ended", m, before)
+			}
+		})
 	}
 }
 
@@ -128,9 +133,9 @@ func TestRemoveProjectMemberReturnsEachFailure(t *testing.T) {
 		{"the workspace's lock", func(f *writeFixture) { f.workspaces.err = errDisk }, sharedtest.UnderTheLock},
 		{"the project's lock", func(f *writeFixture) { f.store.errs = map[string]error{"LockProject": errDisk} }, sharedtest.UnderTheLock},
 		{"the read under the locks", func(f *writeFixture) { f.store.reread.err = errDisk }, sharedtest.UnderTheLock},
-		{"the decision", func(f *writeFixture) { f.auth.errs = map[grantKey]error{{bob, acme.ID}: errDisk} }, sharedtest.UnderTheLock},
+		{"the decision", func(f *writeFixture) { f.auth.Fail(bob, acme.ID, errDisk) }, sharedtest.UnderTheLock},
 		{"the ending", func(f *writeFixture) { f.store.errs = map[string]error{"EndMember": errDisk} }, "EndMember"},
-		{"the commit", func(f *writeFixture) { f.tx.commitErr = errDisk }, "EndMember"},
+		{"the commit", func(f *writeFixture) { f.tx.CommitErr = errDisk }, "EndMember"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			uc, f := newRemoveMember()

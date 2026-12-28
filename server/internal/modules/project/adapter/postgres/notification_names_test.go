@@ -37,9 +37,11 @@ func TestNotificationState(t *testing.T) {
 		{"a deleted state", w.ops, deleted, app.NotificationState{}, false},
 		{"no state", w.ops, uuid.NewV7(), app.NotificationState{}, false},
 	} {
-		if got, found, err := w.s.NotificationState(ctx, tt.project, tt.state); err != nil || found != tt.found || got != tt.want {
-			t.Errorf("%s: NotificationState() = %+v, %v, %v; want %+v, %v", tt.name, got, found, err, tt.want, tt.found)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			if got, found, err := w.s.NotificationState(ctx, tt.project, tt.state); err != nil || found != tt.found || got != tt.want {
+				t.Errorf("NotificationState() = %+v, %v, %v; want %+v, %v", got, found, err, tt.want, tt.found)
+			}
+		})
 	}
 }
 

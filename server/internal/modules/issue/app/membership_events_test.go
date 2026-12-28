@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -91,7 +90,7 @@ func TestMembershipRemovalsOfADeletedCycleOrModule(t *testing.T) {
 				}
 			}
 			if rows.activities[0].ID == rows.activities[1].ID {
-				t.Error("two rows of activity share an id")
+				t.Errorf("two rows of activity share an id: rows.activities = %+v", rows.activities)
 			}
 			if !reflect.DeepEqual(rows.changed, []ChangedRows{{IDs: []uuid.UUID{a, b}, By: by, At: e.OccurredAt}}) {
 				t.Errorf("changed %+v, want both work items by the deleter at the deletion", rows.changed)
@@ -104,13 +103,15 @@ func TestMembershipRemovalsOfADeletedCycleOrModule(t *testing.T) {
 // activity, no work item changed.
 func TestMembershipRemovalsOfAnEmptyTarget(t *testing.T) {
 	for _, kind := range []string{"cycle", "module"} {
-		rows := &membershipRemovalRows{ctx: t.Context()}
-		if err := NewMembershipRemovals(rows).Handle(rows.ctx, deletionOf(kind, "Sprint")); err != nil {
-			t.Fatal(err)
-		}
-		if len(rows.calls) != 1 || rows.activities != nil || rows.changed != nil {
-			t.Errorf("%s: calls %q, activity %+v, changed %+v; want the removal alone", kind, rows.calls, rows.activities, rows.changed)
-		}
+		t.Run(kind, func(t *testing.T) {
+			rows := &membershipRemovalRows{ctx: t.Context()}
+			if err := NewMembershipRemovals(rows).Handle(rows.ctx, deletionOf(kind, "Sprint")); err != nil {
+				t.Fatal(err)
+			}
+			if len(rows.calls) != 1 || rows.activities != nil || rows.changed != nil {
+				t.Errorf("calls %q, activity %+v, changed %+v; want the removal alone", rows.calls, rows.activities, rows.changed)
+			}
+		})
 	}
 }
 
@@ -118,14 +119,14 @@ func TestMembershipRemovalsOfAnEmptyTarget(t *testing.T) {
 // after it is written.
 func TestMembershipRemovalsStopAtAFailure(t *testing.T) {
 	for _, step := range []string{"RemoveCycleMemberships", "InsertActivities", "MarkChanged"} {
-		failure := errors.New(step + " failed")
-		rows := &membershipRemovalRows{ctx: t.Context(), issues: []uuid.UUID{uuid.NewV7()}, fail: map[string]error{step: failure}}
-		if err := NewMembershipRemovals(rows).Handle(rows.ctx, deletionOf("cycle", "Sprint")); !errors.Is(err, failure) {
-			t.Fatalf("%s: Handle() = %v, want its failure", step, err)
-		}
-		if last := rows.calls[len(rows.calls)-1]; !strings.HasPrefix(last, step) {
-			t.Errorf("%s: calls %q, want them to end at it", step, rows.calls)
-		}
+		t.Run(step, func(t *testing.T) {
+			failure := errors.New(step + " failed")
+			rows := &membershipRemovalRows{ctx: t.Context(), issues: []uuid.UUID{uuid.NewV7()}, fail: map[string]error{step: failure}}
+			if err := NewMembershipRemovals(rows).Handle(rows.ctx, deletionOf("cycle", "Sprint")); !errors.Is(err, failure) {
+				t.Fatalf("Handle() = %v, want its failure", err)
+			}
+			sharedtest.WantStoppedAt(t, rows.calls, step)
+		})
 	}
 }
 

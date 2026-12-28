@@ -19,14 +19,16 @@ func TestSignupInvitationsAllowTheInvitedAddress(t *testing.T) {
 		email string
 		id    uuid.UUID
 	}{{"carol@corp.com", carolToAcme.ID}, {"erin@corp.com", erinToBeta.ID}} {
-		f := newInvitations()
-		allowed, err := app.NewSignupInvitations(f.invitations, f.mac).Allows(context.Background(), tt.email, tt.id, tokenOf(f.mac, tt.id))
-		if err != nil || !allowed {
-			t.Errorf("%s: Allows() = %v, %v; want true", tt.email, allowed, err)
-		}
-		if want := []string{"Verify " + tt.id.String(), "InvitationByID " + tt.id.String() + " outside tx"}; !slices.Equal(f.log.calls, want) {
-			t.Errorf("%s: calls = %q, want %q", tt.email, f.log.calls, want)
-		}
+		t.Run(tt.email, func(t *testing.T) {
+			f := newInvitations()
+			allowed, err := app.NewSignupInvitations(f.invitations, f.mac).Allows(context.Background(), tt.email, tt.id, tokenOf(f.mac, tt.id))
+			if err != nil || !allowed {
+				t.Errorf("Allows() = %v, %v; want true", allowed, err)
+			}
+			if want := []string{"Verify " + tt.id.String(), "InvitationByID " + tt.id.String() + " outside tx"}; !slices.Equal(f.log.calls, want) {
+				t.Errorf("calls = %q, want %q", f.log.calls, want)
+			}
+		})
 	}
 }
 
@@ -54,24 +56,26 @@ func TestSignupInvitationsRefuseEveryOtherCase(t *testing.T) {
 		{"the address not normalized", "Carol@corp.com", carolToAcme.ID, "", nil, true, nil},
 		{"the read failed", "carol@corp.com", carolToAcme.ID, "", func(f *invitationsFixture) { f.invitations.readErr = failure }, true, failure},
 	} {
-		f := newInvitations()
-		if tt.set != nil {
-			tt.set(f)
-		}
-		token := tokenOf(f.mac, tt.id)
-		if tt.token == "other" {
-			token = tokenOf(f.mac, daveToAcme.ID)
-		}
-		allowed, err := app.NewSignupInvitations(f.invitations, f.mac).Allows(context.Background(), tt.email, tt.id, token)
-		if allowed || !errors.Is(err, tt.err) {
-			t.Errorf("%s: Allows() = %v, %v; want false, %v", tt.name, allowed, err, tt.err)
-		}
-		want := []string{"Verify " + tt.id.String()}
-		if tt.read {
-			want = append(want, "InvitationByID "+tt.id.String()+" outside tx")
-		}
-		if !slices.Equal(f.log.calls, want) {
-			t.Errorf("%s: calls = %q, want %q", tt.name, f.log.calls, want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			f := newInvitations()
+			if tt.set != nil {
+				tt.set(f)
+			}
+			token := tokenOf(f.mac, tt.id)
+			if tt.token == "other" {
+				token = tokenOf(f.mac, daveToAcme.ID)
+			}
+			allowed, err := app.NewSignupInvitations(f.invitations, f.mac).Allows(context.Background(), tt.email, tt.id, token)
+			if allowed || !errors.Is(err, tt.err) {
+				t.Errorf("Allows() = %v, %v; want false, %v", allowed, err, tt.err)
+			}
+			want := []string{"Verify " + tt.id.String()}
+			if tt.read {
+				want = append(want, "InvitationByID "+tt.id.String()+" outside tx")
+			}
+			if !slices.Equal(f.log.calls, want) {
+				t.Errorf("calls = %q, want %q", f.log.calls, want)
+			}
+		})
 	}
 }

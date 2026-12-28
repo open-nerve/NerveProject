@@ -2,9 +2,7 @@ package postgresadapter_test
 
 import (
 	"context"
-	"errors"
 	"slices"
-	"sync"
 	"testing"
 	"time"
 	"uuid"
@@ -84,56 +82,16 @@ func TestTheShareLockBlocksDeactivationNotAnotherShare(t *testing.T) {
 	}
 	for name, hold := range holders {
 		t.Run(name, func(t *testing.T) {
-			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-			defer cancel()
-			locked, release := make(chan struct{}), make(chan struct{})
-			held := make(chan error, 1)
-			go func() {
-				held <- tx.WithinTx(ctx, func(ctx context.Context) error {
-					if err := hold(ctx); err != nil {
-						return err
-					}
-					close(locked)
-					select {
-					case <-release:
-						return nil
-					case <-ctx.Done():
-						return ctx.Err()
-					}
-				})
-			}()
-			select {
-			case <-locked:
-			case err := <-held:
-				t.Fatalf("taking the lock: %v", err)
-			case <-ctx.Done():
-				t.Fatal("the lock was not taken within 10s")
-			}
-			defer func() {
-				close(release)
-				select {
-				case err := <-held:
-					if err != nil {
-						t.Errorf("the transaction holding the lock: %v", err)
-					}
-				case <-ctx.Done():
-					t.Error("the transaction holding the lock did not end within 10s")
-				}
-			}()
-			withTimeout := func(fn func(ctx context.Context) error) error {
-				return tx.WithinTx(context.Background(), func(ctx context.Context) error {
-					if _, err := postgres.DB(ctx, pool).Exec(ctx, "SET LOCAL lock_timeout = '500ms'"); err != nil {
-						return err
-					}
-					return fn(ctx)
-				})
+			pgtest.Hold(t, tx, hold)
+			quick := func(fn func(ctx context.Context) error) error {
+				return pgtest.WithLockTimeout(t, pool, 500*time.Millisecond, fn)
 			}
 
-			share := withTimeout(func(ctx context.Context) error {
+			share := quick(func(ctx context.Context) error {
 				_, _, err := s.ShareAccount(ctx, u.ID)
 				return err
 			})
-			deactivation := withTimeout(func(ctx context.Context) error {
+			deactivation := quick(func(ctx context.Context) error {
 				_, err := s.LockForCredentials(ctx, u.ID)
 				return err
 			})
@@ -160,56 +118,6 @@ var (
 		return s.ShareAccountByEmail(ctx, "alice@corp.com")
 	}
 )
-
-// hold runs lock in a transaction of its own and keeps the transaction open
-// until end is called, which commits it and returns its error. The lock not
-// taken within 10s fails the test. The test's cleanup calls end too, so a
-// failure still ends the transaction: the pool's Close waits for its
-// connection.
-func hold(t *testing.T, tx *postgres.TxManager, lock func(ctx context.Context) error) (end func() error) {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	locked, release := make(chan struct{}), make(chan struct{})
-	held := make(chan error, 1)
-	go func() {
-		held <- tx.WithinTx(ctx, func(ctx context.Context) error {
-			if err := lock(ctx); err != nil {
-				return err
-			}
-			close(locked)
-			select {
-			case <-release:
-				return nil
-			case <-ctx.Done():
-				return ctx.Err()
-			}
-		})
-	}()
-	var once sync.Once
-	var ended error
-	end = func() error {
-		once.Do(func() {
-			close(release)
-			select {
-			case ended = <-held:
-			case <-ctx.Done():
-				ended = errors.New("the transaction holding the row did not end within 10s")
-			}
-			cancel()
-		})
-		return ended
-	}
-	t.Cleanup(func() { _ = end() })
-	select {
-	case <-locked:
-	case err := <-held:
-		once.Do(cancel) // the transaction has ended: nothing to wait for
-		t.Fatalf("taking the lock: %v", err)
-	case <-ctx.Done():
-		t.Fatal("the lock was not taken within 10s")
-	}
-	return end
-}
 
 // The other order (M3 design 3.6 convention 6): while a transaction holds
 // the row with M2's lock and has changed it, not committed, a share waits
@@ -252,7 +160,7 @@ func TestTheShareWaitsForTheRowsLockAndReadsWhatWasCommitted(t *testing.T) {
 			u := newUser("alice@corp.com")
 			mustCreate(t, s, u)
 			tx := postgres.NewTxManager(pool, 2*time.Second)
-			commit := hold(t, tx, func(ctx context.Context) error { return tt.hold(ctx, s, u.ID) })
+			commit := pgtest.Hold(t, tx, func(ctx context.Context) error { return tt.hold(ctx, s, u.ID) })
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			defer cancel()
 
@@ -301,7 +209,7 @@ func TestAShareThatFailsReturnsTheError(t *testing.T) {
 			u := newUser("alice@corp.com")
 			mustCreate(t, s, u)
 			tx := postgres.NewTxManager(pool, 2*time.Second)
-			hold(t, tx, func(ctx context.Context) error {
+			pgtest.Hold(t, tx, func(ctx context.Context) error {
 				_, err := s.LockForCredentials(ctx, u.ID)
 				return err
 			})
@@ -309,10 +217,7 @@ func TestAShareThatFailsReturnsTheError(t *testing.T) {
 			var state app.AccountState
 			var found bool
 			var shareErr error // the share's own answer, not the commit's
-			err := tx.WithinTx(context.Background(), func(ctx context.Context) error {
-				if _, err := postgres.DB(ctx, pool).Exec(ctx, "SET LOCAL lock_timeout = '100ms'"); err != nil {
-					return err
-				}
+			err := pgtest.WithLockTimeout(t, pool, 100*time.Millisecond, func(ctx context.Context) error {
 				state, found, shareErr = read(ctx, s, u.ID)
 				return shareErr
 			})

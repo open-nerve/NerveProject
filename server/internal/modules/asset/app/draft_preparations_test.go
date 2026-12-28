@@ -48,7 +48,7 @@ func TestDraftPreparationsPage(t *testing.T) {
 			deps := ListDraftPreparationsDeps{
 				ReadTx: preparationTxFunc(func(got context.Context, fn func(context.Context) error) error {
 					if got != ctx {
-						t.Fatal("lost actor context")
+						t.Fatalf("lost actor context: got = %+v, want %+v", got, ctx)
 					}
 					return fn(snapshot)
 				}),

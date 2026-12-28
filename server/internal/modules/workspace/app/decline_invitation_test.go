@@ -14,7 +14,7 @@ import (
 )
 
 func (f *invitationsFixture) decline() *app.DeclineWorkspaceInvitation {
-	return app.NewDeclineWorkspaceInvitation(app.DeclineInvitationDeps{Accounts: f.accounts, Invitations: f.invitations, Tx: f.tx, Clock: clockAt{at: clockNow}, MAC: f.mac})
+	return app.NewDeclineWorkspaceInvitation(app.DeclineInvitationDeps{Accounts: f.accounts, Invitations: f.invitations, Tx: f.tx, Clock: sharedtest.Clock{At: clockNow}, MAC: f.mac})
 }
 
 // Declining records the answer after the account's lock, the workspace's
@@ -26,14 +26,16 @@ func TestDeclineWorkspaceInvitation(t *testing.T) {
 		user app.AccountState
 		inv  domain.Invitation
 	}{{frank, frankToAcme}, {bob, invitationTo(bob, beta, shared.RoleAdmin)}} {
-		f := responding(frankToAcme, tt.inv)
-		err := f.decline().Execute(as(tt.user), tt.inv.ID, tokenOf(f.mac, tt.inv.ID))
-		wantCalls := append(answering(tt.user, tt.inv, "ShareWorkspace"),
-			fmt.Sprintf("DeclineInvitation %s by %s at %s", tt.inv.ID, tt.user.ID, clockNow.Format(time.RFC3339Nano)))
-		if err != nil || f.tx.calls != 1 {
-			t.Errorf("%s: Execute() = %v in %d transactions; want nil in one", tt.inv.Email, err, f.tx.calls)
-		}
-		sharedtest.WantWrites(t, f.log.calls, wantCalls...)
+		t.Run(tt.inv.Email, func(t *testing.T) {
+			f := responding(frankToAcme, tt.inv)
+			err := f.decline().Execute(as(tt.user), tt.inv.ID, tokenOf(f.mac, tt.inv.ID))
+			wantCalls := append(answering(tt.user, tt.inv, "ShareWorkspace"),
+				fmt.Sprintf("DeclineInvitation %s by %s at %s", tt.inv.ID, tt.user.ID, clockNow.Format(time.RFC3339Nano)))
+			if err != nil || f.tx.Calls != 1 {
+				t.Errorf("Execute() = %v in %d transactions; want nil in one", err, f.tx.Calls)
+			}
+			sharedtest.WantWrites(t, f.log.calls, wantCalls...)
+		})
 	}
 }
 

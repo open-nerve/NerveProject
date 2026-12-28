@@ -52,10 +52,12 @@ func TestCheckNewMembersReportsEveryProblem(t *testing.T) {
 		}},
 	}
 	for _, tt := range tests {
-		var e *shared.Error
-		if err := CheckNewMembers(tt.in); !errors.As(err, &e) || e.Code != "validation_failed" || !reflect.DeepEqual(e.Fields, tt.want) {
-			t.Errorf("%s: CheckNewMembers() = %v; want validation_failed with %+v", tt.name, err, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			var e *shared.Error
+			if err := CheckNewMembers(tt.in); !errors.As(err, &e) || e.Code != "validation_failed" || !reflect.DeepEqual(e.Fields, tt.want) {
+				t.Errorf("CheckNewMembers() = %v; want validation_failed with %+v", err, tt.want)
+			}
+		})
 	}
 }
 

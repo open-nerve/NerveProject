@@ -74,16 +74,19 @@ func (r *assetPurgeRows) purger() *app.Purger {
 func TestAssetPurgeRejectsInvalidProgress(t *testing.T) {
 	a, b := uuid.NewV7(), uuid.NewV7()
 	for _, tc := range []struct {
+		name  string
 		ids   []uuid.UUID
 		limit int
-	}{{[]uuid.UUID{uuid.Nil()}, 1}, {[]uuid.UUID{b, a}, 2}, {[]uuid.UUID{a, a}, 2}, {[]uuid.UUID{a, b}, 1}} {
-		rows := &assetPurgeRows{ids: tc.ids}
-		if _, err := rows.purger().Page(t.Context(), time.Now(), tc.limit, app.PurgeCursor{}); err == nil {
-			t.Fatalf("accepted invalid candidates: %v", tc.ids)
-		}
-		if len(rows.steps) != 1 {
-			t.Fatal("invalid candidates reached transaction")
-		}
+	}{{"no id", []uuid.UUID{uuid.Nil()}, 1}, {"out of order", []uuid.UUID{b, a}, 2}, {"twice", []uuid.UUID{a, a}, 2}, {"past the limit", []uuid.UUID{a, b}, 1}} {
+		t.Run(tc.name, func(t *testing.T) {
+			rows := &assetPurgeRows{ids: tc.ids}
+			if _, err := rows.purger().Page(t.Context(), time.Now(), tc.limit, app.PurgeCursor{}); err == nil {
+				t.Fatalf("accepted invalid candidates: %v", tc.ids)
+			}
+			if len(rows.steps) != 1 {
+				t.Fatalf("invalid candidates reached transaction: len(rows.steps) = %d, want 1", len(rows.steps))
+			}
+		})
 	}
 	for _, ids := range [][]uuid.UUID{{b}, {a, a}} {
 		rows := &assetPurgeRows{ids: []uuid.UUID{a}, deleted: ids}
@@ -91,13 +94,13 @@ func TestAssetPurgeRejectsInvalidProgress(t *testing.T) {
 			t.Fatalf("accepted invalid deleted result: %v", ids)
 		}
 		if rows.steps[len(rows.steps)-1] != "rollback" {
-			t.Fatal("bad result committed")
+			t.Fatalf("bad result committed: rows.steps = %q", rows.steps)
 		}
 	}
 	for _, limit := range []int{0, -1, 1 << 32} {
 		rows := &assetPurgeRows{}
 		if _, err := rows.purger().Page(t.Context(), time.Now(), limit, app.PurgeCursor{}); err == nil || rows.calls != 0 {
-			t.Fatal("invalid batch reached repository")
+			t.Fatalf("invalid batch reached repository: err = %v; rows.calls = %d, want 0", err, rows.calls)
 		}
 	}
 }

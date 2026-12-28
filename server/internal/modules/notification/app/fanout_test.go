@@ -166,30 +166,32 @@ func blocking(kind string, other, otherProject uuid.UUID) shared.Event {
 func TestFanoutComparesARelationsWorkspaceAlone(t *testing.T) {
 	other, otherProject := uuid.NewV7(), uuid.NewV7()
 	for kind, verb := range map[string]domain.Verb{"issue.relation_added": domain.VerbCreated, "issue.relation_removed": domain.VerbDeleted} {
-		f := newFanoutPorts()
-		f.subscribers = []uuid.UUID{bob}
-		f.decisions = map[uuid.UUID]domain.Decision{bob: {Allowed: true}}
-		var logs bytes.Buffer
-		e := blocking(kind, other, otherProject)
-		if err := fanout(f, &logs).Execute(t.Context(), e); err != nil || logs.Len() != 0 {
-			t.Fatalf("%s of another project: %v, logs %q; want no warning", kind, err, logs.String())
-		}
-		change := domain.ChangeSnapshot{Field: "blocking", Verb: verb}
-		if verb == domain.VerbDeleted {
-			change.OldID = &other
-		} else {
-			change.NewID = &other
-		}
-		n := f.inserted[0]
-		if rows, bad := sentRows(n); n.WorkspaceID != rowWorkspace || n.ProjectID != rowProject || len(bad) > 0 ||
-			!reflect.DeepEqual(rows, []sent{{bob, domain.SenderSubscribed, 3, change}}) {
-			t.Fatalf("%s: notifications of %s/%s, rows %+v (bad %v); want bob's of the locked row's", kind, n.WorkspaceID, n.ProjectID, rows, bad)
-		}
-		e.WorkspaceID = uuid.NewV7()
-		if err := fanout(f, &logs).Execute(t.Context(), e); err != nil || !strings.Contains(logs.String(), "level=WARN") ||
-			!strings.Contains(logs.String(), e.WorkspaceID.String()) {
-			t.Fatalf("%s of another workspace: %v, logs %q; want a warning", kind, err, logs.String())
-		}
+		t.Run(kind, func(t *testing.T) {
+			f := newFanoutPorts()
+			f.subscribers = []uuid.UUID{bob}
+			f.decisions = map[uuid.UUID]domain.Decision{bob: {Allowed: true}}
+			var logs bytes.Buffer
+			e := blocking(kind, other, otherProject)
+			if err := fanout(f, &logs).Execute(t.Context(), e); err != nil || logs.Len() != 0 {
+				t.Fatalf("%s of another project: %v, logs %q; want no warning", kind, err, logs.String())
+			}
+			change := domain.ChangeSnapshot{Field: "blocking", Verb: verb}
+			if verb == domain.VerbDeleted {
+				change.OldID = &other
+			} else {
+				change.NewID = &other
+			}
+			n := f.inserted[0]
+			if rows, bad := sentRows(n); n.WorkspaceID != rowWorkspace || n.ProjectID != rowProject || len(bad) > 0 ||
+				!reflect.DeepEqual(rows, []sent{{bob, domain.SenderSubscribed, 3, change}}) {
+				t.Fatalf("notifications of %s/%s, rows %+v (bad %v); want bob's of the locked row's", n.WorkspaceID, n.ProjectID, rows, bad)
+			}
+			e.WorkspaceID = uuid.NewV7()
+			if err := fanout(f, &logs).Execute(t.Context(), e); err != nil || !strings.Contains(logs.String(), "level=WARN") ||
+				!strings.Contains(logs.String(), e.WorkspaceID.String()) {
+				t.Fatalf("%s of another workspace: %v, logs %q; want a warning", kind, err, logs.String())
+			}
+		})
 	}
 	f := newFanoutPorts()
 	f.subscribers = []uuid.UUID{bob}
@@ -207,27 +209,30 @@ func TestFanoutComparesARelationsWorkspaceAlone(t *testing.T) {
 // the fan-out, which writes nothing.
 func TestFanoutNumbersTheChangesAsSmallints(t *testing.T) {
 	for _, tt := range []struct {
+		name   string
 		before int
 		fails  bool
-	}{{32767, false}, {32768, true}} {
-		f := newFanoutPorts()
-		f.subscribers = []uuid.UUID{bob}
-		f.decisions = map[uuid.UUID]domain.Decision{bob: {Allowed: true}}
-		e := fanoutEvent("issue.updated", shared.EntityRef{Kind: "issue", ID: workItem}, &alice)
-		e.Changes = append(make([]shared.Change, tt.before), shared.Change{Field: "name", Old: str("Fix it"), New: str("Fix it now")})
-		for i := range tt.before {
-			e.Changes[i] = shared.Change{Field: "sort_order"}
-		}
-		err := fanout(f, &bytes.Buffer{}).Execute(t.Context(), e)
-		if tt.fails {
-			if err == nil || !strings.Contains(err.Error(), "32768") || len(f.inserted) != 0 {
-				t.Fatalf("position %d: %v, %v; want a failure naming it and nothing written", tt.before, err, f.inserted)
+	}{{"the last a smallint holds", 32767, false}, {"one past it", 32768, true}} {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newFanoutPorts()
+			f.subscribers = []uuid.UUID{bob}
+			f.decisions = map[uuid.UUID]domain.Decision{bob: {Allowed: true}}
+			e := fanoutEvent("issue.updated", shared.EntityRef{Kind: "issue", ID: workItem}, &alice)
+			e.Changes = append(make([]shared.Change, tt.before), shared.Change{Field: "name", Old: str("Fix it"), New: str("Fix it now")})
+			for i := range tt.before {
+				e.Changes[i] = shared.Change{Field: "sort_order"}
 			}
-			continue
-		}
-		if err != nil || len(f.inserted) != 1 || f.inserted[0].Rows[0].ChangeSeq != 32767 {
-			t.Fatalf("position %d: %v, %+v; want it sent", tt.before, err, f.inserted)
-		}
+			err := fanout(f, &bytes.Buffer{}).Execute(t.Context(), e)
+			if tt.fails {
+				if err == nil || !strings.Contains(err.Error(), "32768") || len(f.inserted) != 0 {
+					t.Fatalf("position %d: %v, %v; want a failure naming it and nothing written", tt.before, err, f.inserted)
+				}
+				return
+			}
+			if err != nil || len(f.inserted) != 1 || f.inserted[0].Rows[0].ChangeSeq != 32767 {
+				t.Fatalf("position %d: %v, %+v; want it sent", tt.before, err, f.inserted)
+			}
+		})
 	}
 }
 
@@ -281,14 +286,17 @@ func TestFanoutOfACommentDeletedSinceKeepsNoExcerpt(t *testing.T) {
 func TestFanoutFailsAtAPortsFailure(t *testing.T) {
 	read := commentedCalls()
 	for n, line := range read {
-		f := newFanoutPorts()
-		f.subscribers = []uuid.UUID{alice, bob}
-		f.decisions = map[uuid.UUID]domain.Decision{alice: {Allowed: true}, carol: {Allowed: true}}
-		f.text = str("Look at this")
-		f.fail = strings.Fields(line)[0]
-		if err := fanout(f, &bytes.Buffer{}).Execute(t.Context(), commented()); !errors.Is(err, f.failure) || !slices.Equal(f.calls, read[:n+1]) || len(f.inserted) != 0 {
-			t.Errorf("%s failing: %v, calls %v; want its failure and no call after it", f.fail, err, f.calls)
-		}
+		port := strings.Fields(line)[0]
+		t.Run(port, func(t *testing.T) {
+			f := newFanoutPorts()
+			f.subscribers = []uuid.UUID{alice, bob}
+			f.decisions = map[uuid.UUID]domain.Decision{alice: {Allowed: true}, carol: {Allowed: true}}
+			f.text = str("Look at this")
+			f.fail = port
+			if err := fanout(f, &bytes.Buffer{}).Execute(t.Context(), commented()); !errors.Is(err, f.failure) || !slices.Equal(f.calls, read[:n+1]) || len(f.inserted) != 0 {
+				t.Errorf("%v, calls %v; want its failure and no call after it", err, f.calls)
+			}
+		})
 	}
 	f := newFanoutPorts()
 	ports := &unreadIssue{f}
@@ -314,11 +322,13 @@ func TestFanoutRefusesAnIncompleteEvent(t *testing.T) {
 		"no work item": func(e *shared.Event) { e.Changes = e.Changes[:2] },
 		"another type": func(e *shared.Event) { e.Type = "issue.deleted" },
 	} {
-		f := newFanoutPorts()
-		e := commented()
-		change(&e)
-		if err := fanout(f, &bytes.Buffer{}).Execute(t.Context(), e); err == nil || len(f.calls) != 0 {
-			t.Errorf("%s: %v, calls %v; want a refusal before any call", name, err, f.calls)
-		}
+		t.Run(name, func(t *testing.T) {
+			f := newFanoutPorts()
+			e := commented()
+			change(&e)
+			if err := fanout(f, &bytes.Buffer{}).Execute(t.Context(), e); err == nil || len(f.calls) != 0 {
+				t.Errorf("%v, calls %v; want a refusal before any call", err, f.calls)
+			}
+		})
 	}
 }

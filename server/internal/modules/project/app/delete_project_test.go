@@ -16,7 +16,7 @@ import (
 // newDelete is DeleteProject over newWrites' fakes, its clock logged.
 func newDelete() (*app.DeleteProject, *writeFixture) {
 	f := newWrites()
-	return app.NewDeleteProject(app.DeleteProjectDeps{Projects: f.store, Events: f.events, Locks: f.locks(), Tx: f.tx, Clock: clockAt{clockNow, f.log}}), f
+	return app.NewDeleteProject(app.DeleteProjectDeps{Projects: f.store, Events: f.events, Locks: f.locks(), Tx: f.tx, Clock: f.log.clock()}), f
 }
 
 // deleted are the steps of bob's deletion of project: the locks, the
@@ -87,7 +87,7 @@ func TestDeleteProjectReturnsEachFailure(t *testing.T) {
 		at   string // where it stopped, as lockPath.Stopped has it
 	}{
 		{"the lock", func(f *writeFixture) { f.store.errs = map[string]error{"LockProject": errDisk} }, sharedtest.UnderTheLock},
-		{"the decision", func(f *writeFixture) { f.auth.errs = map[grantKey]error{{bob, acme.ID}: errDisk} }, sharedtest.UnderTheLock},
+		{"the decision", func(f *writeFixture) { f.auth.Fail(bob, acme.ID, errDisk) }, sharedtest.UnderTheLock},
 		{"the projects", func(f *writeFixture) { f.store.errs = map[string]error{"DeleteProjects": errDisk} }, "DeleteProjects"},
 		{"the members", func(f *writeFixture) { f.store.errs = map[string]error{"DeleteProjectMembers": errDisk} }, "DeleteProjectMembers"},
 		{"the display settings", func(f *writeFixture) { f.store.errs = map[string]error{"DeleteProjectPreferences": errDisk} },
@@ -95,7 +95,7 @@ func TestDeleteProjectReturnsEachFailure(t *testing.T) {
 		{"the states", func(f *writeFixture) { f.store.errs = map[string]error{"DeleteStates": errDisk} }, "DeleteStates"},
 		{"the labels", func(f *writeFixture) { f.store.errs = map[string]error{"DeleteLabels": errDisk} }, "DeleteLabels"},
 		{"the event", func(f *writeFixture) { f.events.err = errDisk }, "Publish"},
-		{"the commit", func(f *writeFixture) { f.tx.commitErr = errDisk }, "Publish"},
+		{"the commit", func(f *writeFixture) { f.tx.CommitErr = errDisk }, "Publish"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

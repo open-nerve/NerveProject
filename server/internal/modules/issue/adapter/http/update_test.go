@@ -11,6 +11,7 @@ import (
 
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -43,15 +44,17 @@ func TestUpdateIssue(t *testing.T) {
 		{`{"parent_id":"0199a2b4-0000-7000-8000-0000000000e6"}`, domain.IssuePatch{SetParentID: true, ParentID: &webSixID}},
 		{`{"parent_id":null}`, domain.IssuePatch{SetParentID: true}},
 	} {
-		update := &fakeUpdate{answer: webSeven}
-		res, body := do(t, newServer(t, httpadapter.UseCases{UpdateIssue: update}), request(http.MethodPatch, path, "alice", tt.body))
-		if res.StatusCode != http.StatusOK || body != webSevenDetailJSON+"\n" {
-			t.Errorf("PATCH %s = %d %s, want 200 %s", tt.body, res.StatusCode, body, webSevenDetailJSON)
-		}
-		if want := []string{aliceID.String() + " " + webSeven.ID.String()}; !slices.Equal(update.calls, want) ||
-			!reflect.DeepEqual(update.got, []domain.IssuePatch{tt.want}) {
-			t.Errorf("PATCH %s: calls %q with %+v; want %q with %+v", tt.body, update.calls, update.got, want, tt.want)
-		}
+		t.Run("PATCH "+tt.body, func(t *testing.T) {
+			update := &fakeUpdate{answer: webSeven}
+			res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{UpdateIssue: update}), apitest.Request(http.MethodPatch, path, "alice", tt.body))
+			if res.StatusCode != http.StatusOK || body != webSevenDetailJSON+"\n" {
+				t.Errorf("PATCH %s = %d %s, want 200 %s", tt.body, res.StatusCode, body, webSevenDetailJSON)
+			}
+			if want := []string{aliceID.String() + " " + webSeven.ID.String()}; !slices.Equal(update.calls, want) ||
+				!reflect.DeepEqual(update.got, []domain.IssuePatch{tt.want}) {
+				t.Errorf("PATCH %s: calls %q with %+v; want %q with %+v", tt.body, update.calls, update.got, want, tt.want)
+			}
+		})
 	}
 }
 
@@ -66,11 +69,13 @@ func TestUpdateIssueHoldsTheBodyToItsStructure(t *testing.T) {
 		`{"name":null}`, `{"state_id":null}`, `{"assignee_ids":null}`, `{"name":1}`, `{"state_id":"Backlog"}`, `{"assignee_ids":"bob"}`,
 		`{"add_assignee_ids":null}`, `{"remove_label_ids":["Bug"]}`, `{"add_module_ids":"Auth"}`,
 		`{"label_ids":["Bug"]}`, `{"parent_id":"WEB-6"}`, `{"start_date":"2026-02-30"}`, `{"target_date":"2026-10-19T00:00:00Z"}`} {
-		res, got := do(t, h, request(http.MethodPatch, "/api/v0/issues/"+webSeven.ID.String(), "alice", body))
-		var problem struct{ Code string }
-		if err := json.Unmarshal([]byte(got), &problem); err != nil || res.StatusCode != http.StatusBadRequest || problem.Code != "bad_request" {
-			t.Errorf("PATCH %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
-		}
+		t.Run("PATCH "+body, func(t *testing.T) {
+			res, got := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/issues/"+webSeven.ID.String(), "alice", body))
+			var problem struct{ Code string }
+			if err := json.Unmarshal([]byte(got), &problem); err != nil || res.StatusCode != http.StatusBadRequest || problem.Code != "bad_request" {
+				t.Errorf("PATCH %s = %d %s, want 400 bad_request", body, res.StatusCode, got)
+			}
+		})
 	}
 	if len(update.calls) != 0 {
 		t.Errorf("the use case got %q, want nothing", update.calls)
@@ -100,11 +105,13 @@ func TestUpdateIssueRefusals(t *testing.T) {
 		{"a failure", errGone, http.StatusInternalServerError,
 			`{"status":500,"code":"internal_error","title":"Internal Server Error"}`},
 	} {
-		h := newServer(t, httpadapter.UseCases{UpdateIssue: &fakeUpdate{err: tt.err}})
-		res, body := do(t, h, request(http.MethodPatch, "/api/v0/issues/"+webSeven.ID.String(), "alice", `{"name":"Mend"}`))
-		if res.StatusCode != tt.status || body != tt.want+"\n" || tt.want == busy && res.Header.Get("Retry-After") != "1" {
-			t.Errorf("%s: PATCH = %d %s, Retry-After %q; want %d %s", tt.name, res.StatusCode, body, res.Header.Get("Retry-After"), tt.status,
-				tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			h := newServer(t, httpadapter.UseCases{UpdateIssue: &fakeUpdate{err: tt.err}})
+			res, body := apitest.Do(t, h, apitest.Request(http.MethodPatch, "/api/v0/issues/"+webSeven.ID.String(), "alice", `{"name":"Mend"}`))
+			if res.StatusCode != tt.status || body != tt.want+"\n" || tt.want == busy && res.Header.Get("Retry-After") != "1" {
+				t.Errorf("PATCH = %d %s, Retry-After %q; want %d %s", res.StatusCode, body, res.Header.Get("Retry-After"), tt.status,
+					tt.want)
+			}
+		})
 	}
 }

@@ -15,10 +15,10 @@ import (
 // newLeave is LeaveWorkspace over membersFixture's fakes: in acme alice is
 // the admin, bob a member, carol's membership has ended; in beta bob is a
 // guest.
-func newLeave() (*app.LeaveWorkspace, *membersFixture, *fakeTx) {
+func newLeave() (*app.LeaveWorkspace, *membersFixture, *sharedtest.Tx) {
 	f := newMembers()
-	tx := &fakeTx{log: f.log}
-	return app.NewLeaveWorkspace(app.LeaveWorkspaceDeps{Workspaces: f.workspaces, Profiles: f.profiles, Projects: f.projects, Auth: f.auth, Tx: tx, Clock: clockAt{at: clockNow}}), f, tx
+	tx := &sharedtest.Tx{Log: &f.log.calls}
+	return app.NewLeaveWorkspace(app.LeaveWorkspaceDeps{Workspaces: f.workspaces, Profiles: f.profiles, Projects: f.projects, Auth: f.auth, Tx: tx, Clock: sharedtest.Clock{At: clockNow}}), f, tx
 }
 
 // otherAdmin is the call that asks whether w has an active admin other than
@@ -55,8 +55,8 @@ func TestLeaveWorkspaceLocksDecidesThenEnds(t *testing.T) {
 				tt.set(f)
 			}
 			err := uc.Execute(as(tt.user), tt.w.Slug)
-			if err != nil || tx.calls != 1 {
-				t.Errorf("Execute() = %v in %d transactions; want nil in one", err, tx.calls)
+			if err != nil || tx.Calls != 1 {
+				t.Errorf("Execute() = %v in %d transactions; want nil in one", err, tx.Calls)
 			}
 			sharedtest.WantWrites(t, f.log.calls, append(lockedDecision(tt.user, tt.w, "LockWorkspaceBySlug", domain.ActionLeave), tt.want...)...)
 		})
@@ -90,7 +90,7 @@ func TestLeaveWorkspaceRefusals(t *testing.T) {
 			[]string{"Authorize", otherAdmin(alice, acme)}},
 		{"the lock failed", bob, "acme", func(f *membersFixture) { f.workspaces.lockErrs = map[string]error{"acme": failure} }, failure,
 			underTheLock},
-		{"the Authorizer failed", bob, "acme", func(f *membersFixture) { f.auth.errs = map[grantKey]error{{bob.ID, acme.ID}: failure} }, failure,
+		{"the Authorizer failed", bob, "acme", func(f *membersFixture) { f.auth.Fail(bob.ID, acme.ID, failure) }, failure,
 			underTheLock},
 		{"the question of another admin failed", alice, "acme",
 			func(f *membersFixture) { f.workspaces.endErrs = map[string]error{"HasOtherAdmin": failure} }, failure,
@@ -99,25 +99,25 @@ func TestLeaveWorkspaceRefusals(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			f := newMembers()
-			tx := &fakeTx{log: f.log}
-			uc := app.NewLeaveWorkspace(app.LeaveWorkspaceDeps{Workspaces: f.workspaces, Profiles: f.profiles, Projects: f.projects, Auth: f.auth, Tx: tx, Clock: clockAt{clockNow, f.log}})
+			tx := &sharedtest.Tx{Log: &f.log.calls}
+			uc := app.NewLeaveWorkspace(app.LeaveWorkspaceDeps{Workspaces: f.workspaces, Profiles: f.profiles, Projects: f.projects, Auth: f.auth, Tx: tx, Clock: f.log.clock()})
 			if tt.set != nil {
 				tt.set(f)
 			}
 			err := uc.Execute(as(tt.user), tt.slug)
-			if !errors.Is(err, tt.want) || !tx.answered(err) {
-				t.Errorf("Execute() = %v, the transaction's function returned %v; want %v from it", err, tx.returned, tt.want)
+			if !errors.Is(err, tt.want) || !tx.Answered(err) {
+				t.Errorf("Execute() = %v, the transaction's function returned %v; want %v from it", err, tx.Returned, tt.want)
 			}
-			answeredAs(t, tt.name, err, tt.want)
-			if tx.calls != 1 {
-				t.Errorf("%d transactions, want one", tx.calls)
+			answeredAs(t, err, tt.want)
+			if tx.Calls != 1 {
+				t.Errorf("%d transactions, want one", tx.Calls)
 			}
 			lockPath.WantGotTo(t, f.log.calls, tt.steps...)
 		})
 	}
 	uc, f, tx := newLeave()
-	if err := uc.Execute(context.Background(), "acme"); !errors.Is(err, shared.Unauthenticated()) || len(f.log.calls) != 0 || tx.calls != 0 {
-		t.Errorf("Execute() without an actor = %v, calls %q in %d transactions; want 401 unauthorized and no call", err, f.log.calls, tx.calls)
+	if err := uc.Execute(context.Background(), "acme"); !errors.Is(err, shared.Unauthenticated()) || len(f.log.calls) != 0 || tx.Calls != 0 {
+		t.Errorf("Execute() without an actor = %v, calls %q in %d transactions; want 401 unauthorized and no call", err, f.log.calls, tx.Calls)
 	}
 }
 

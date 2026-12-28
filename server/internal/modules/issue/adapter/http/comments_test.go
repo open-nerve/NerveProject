@@ -13,6 +13,7 @@ import (
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -64,7 +65,7 @@ var commentsPath = "/api/v0/issues/" + webSixID.String() + "/comments"
 
 func TestCommentsHTTP(t *testing.T) {
 	f := &fakeCommentCreate{}
-	res, body := do(t, newServer(t, httpadapter.UseCases{CreateIssueComment: f}), request(http.MethodPost, commentsPath, "alice", `{"comment_html":"<p>Hello</p>"}`))
+	res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{CreateIssueComment: f}), apitest.Request(http.MethodPost, commentsPath, "alice", `{"comment_html":"<p>Hello</p>"}`))
 	var got map[string]any
 	decode := json.Unmarshal([]byte(body), &got)
 	if decode != nil || res.StatusCode != 201 || f.actor != aliceID || f.id != webSixID || f.html != "<p>Hello</p>" || len(got) != 8 || got["edited_at"] != nil || !slices.Equal(got["reactions"].([]any), []any{}) || got["comment_html"] != "<p>Hello</p>" {
@@ -72,7 +73,7 @@ func TestCommentsHTTP(t *testing.T) {
 	}
 	for _, query := range []string{"", "?limit=1&cursor=", "?limit=100&cursor=some"} {
 		f := &fakeCommentList{}
-		res, body := do(t, newServer(t, httpadapter.UseCases{ListIssueComments: f}), request(http.MethodGet, commentsPath+query, "alice", ""))
+		res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{ListIssueComments: f}), apitest.Request(http.MethodGet, commentsPath+query, "alice", ""))
 		if res.StatusCode != 200 || body != "{\"data\":[],\"next_cursor\":null}\n" || f.id != webSixID {
 			t.Fatal(res.StatusCode, body)
 		}
@@ -85,7 +86,7 @@ func TestCommentsHTTP(t *testing.T) {
 		}
 	}
 	fList := &fakeCommentList{page: app.CommentPage{Data: []domain.Comment{{ID: bobComment, IssueID: webSixID, ActorID: aliceID, HTML: "hi", CreatedAt: created, UpdatedAt: created}}, NextCursor: "next"}}
-	res, body = do(t, newServer(t, httpadapter.UseCases{ListIssueComments: fList}), request(http.MethodGet, commentsPath, "alice", ""))
+	res, body = apitest.Do(t, newServer(t, httpadapter.UseCases{ListIssueComments: fList}), apitest.Request(http.MethodGet, commentsPath, "alice", ""))
 	if res.StatusCode != 200 || !strings.Contains(body, `"next_cursor":"next"`) || !strings.Contains(body, `"reactions":[]`) {
 		t.Fatal(body)
 	}
@@ -95,25 +96,27 @@ func TestCommentsHTTPBinding(t *testing.T) {
 	f := &fakeCommentCreate{}
 	h := newServer(t, httpadapter.UseCases{CreateIssueComment: f})
 	for _, body := range []string{`{}`, `{"comment_html":null}`, `{"comment_html":5}`, `{"comment_html":"x","actor_id":"` + aliceID.String() + `"}`, `{"comment_html":"x","access":"INTERNAL"}`, `{"comment_html":"x","parent_id":null}`, `{"comment_html":"x","comment_json":{}}`, `{"comment_html":"x","attachments":[]}`, `{"comment_html":"x","description_id":null}`} {
-		res, got := do(t, h, request(http.MethodPost, commentsPath, "alice", body))
+		res, got := apitest.Do(t, h, apitest.Request(http.MethodPost, commentsPath, "alice", body))
 		if res.StatusCode != 400 {
 			t.Fatal(body, res.StatusCode, got)
 		}
 	}
 	for _, method := range []string{http.MethodGet, http.MethodPost} {
-		res, _ := do(t, h, request(method, commentsPath, "", `{"comment_html":"hi"}`))
+		res, _ := apitest.Do(t, h, apitest.Request(method, commentsPath, "", `{"comment_html":"hi"}`))
 		if res.StatusCode != 401 {
 			t.Fatal(res.StatusCode)
 		}
 	}
 	if f.calls != 0 {
-		t.Fatal("bad input reached use case")
+		t.Fatalf("bad input reached use case: f.calls = %d, want 0", f.calls)
 	}
 	for path, status := range map[string]int{"/api/v0/issues/not-a-uuid/comments": 400, commentsPath + "?limit=abc": 422} {
-		res, body := do(t, newServer(t, httpadapter.UseCases{}), request(http.MethodGet, path, "alice", ""))
-		if res.StatusCode != status {
-			t.Fatalf("GET %s = %d %s, want %d", path, res.StatusCode, body, status)
-		}
+		t.Run("GET "+path, func(t *testing.T) {
+			res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{}), apitest.Request(http.MethodGet, path, "alice", ""))
+			if res.StatusCode != status {
+				t.Fatalf("GET %s = %d %s, want %d", path, res.StatusCode, body, status)
+			}
+		})
 	}
 }
 
@@ -135,7 +138,7 @@ func TestCommentsHTTPRefusals(t *testing.T) {
 				continue
 			}
 			f, g := &fakeCommentCreate{err: tt.err}, &fakeCommentList{err: tt.err}
-			res, body := do(t, newServer(t, httpadapter.UseCases{CreateIssueComment: f, ListIssueComments: g}), request(method, commentsPath, "alice", `{"comment_html":"hi"}`))
+			res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{CreateIssueComment: f, ListIssueComments: g}), apitest.Request(method, commentsPath, "alice", `{"comment_html":"hi"}`))
 			if res.StatusCode != tt.status {
 				t.Fatal(tt.err, res.StatusCode, body)
 			}

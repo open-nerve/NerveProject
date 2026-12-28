@@ -11,6 +11,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // The lock paths the module's writes share (M3 design 3.6 convention 2) are
@@ -33,11 +34,11 @@ type lockedWrite struct {
 // lockFakes are the fakes a lockedWrite runs over, whichever fixture they are of.
 type lockFakes struct {
 	log         *callLog
-	tx          *fakeTx
+	tx          *sharedtest.Tx
 	workspaces  *fakeWorkspaces
 	invitations *fakeInvitations
 	accounts    *fakeAccounts
-	auth        *fakeAuthorizer
+	auth        *sharedtest.Authorizer
 }
 
 // onMembers is a write over newMembers' fakes, onInvitations one over
@@ -45,7 +46,7 @@ type lockFakes struct {
 func onMembers(execute func(f *lockFakes) error) func(set func(f *lockFakes)) (*lockFakes, error) {
 	return func(set func(f *lockFakes)) (*lockFakes, error) {
 		m := newMembers()
-		f := &lockFakes{log: m.log, tx: &fakeTx{log: m.log}, workspaces: m.workspaces, auth: m.auth}
+		f := &lockFakes{log: m.log, tx: &sharedtest.Tx{Log: &m.log.calls}, workspaces: m.workspaces, auth: m.auth}
 		if set != nil {
 			set(f)
 		}
@@ -69,11 +70,11 @@ func lockedWrites() []lockedWrite {
 	return []lockedWrite{
 		{"on a workspace", onMembers(func(f *lockFakes) error {
 			return app.NewLeaveWorkspace(app.LeaveWorkspaceDeps{Workspaces: f.workspaces, Profiles: &fakeProfiles{log: f.log, profiles: profiles},
-				Projects: &fakeProjects{log: f.log}, Auth: f.auth, Tx: f.tx, Clock: clockAt{at: clockNow}}).Execute(as(bob), "acme")
+				Projects: &fakeProjects{log: f.log}, Auth: f.auth, Tx: f.tx, Clock: sharedtest.Clock{At: clockNow}}).Execute(as(bob), "acme")
 		}), []string{"Begin", "LockWorkspaceBySlug acme", decision(bob, acme.ID, domain.ActionLeave)}, domain.ErrNotFound},
 		{"on a membership", onMembers(func(f *lockFakes) error {
 			return app.NewRemoveWorkspaceMember(app.RemoveMemberDeps{Members: f.workspaces, Profiles: &fakeProfiles{log: f.log, profiles: profiles},
-				Projects: &fakeProjects{log: f.log}, Auth: f.auth, Tx: f.tx, Clock: clockAt{at: clockNow}}).Execute(as(alice), bobInAcme.ID)
+				Projects: &fakeProjects{log: f.log}, Auth: f.auth, Tx: f.tx, Clock: sharedtest.Clock{At: clockNow}}).Execute(as(alice), bobInAcme.ID)
 		}), []string{"Begin", "MemberByID " + member, "LockWorkspace " + acmeID, "MemberByID " + member, decision(alice, acme.ID, domain.ActionMemberRemove)},
 			domain.ErrMemberNotFound},
 		{"on an invitation", onInvitations(func(f *invitationsFixture) error { return f.delete().Execute(as(alice), frankToAcme.ID) }),
@@ -122,10 +123,10 @@ func TestTheLocksComeInOrder(t *testing.T) {
 // its calls are path's, up to its end.
 func wantStoppedOnPath(t *testing.T, f *lockFakes, err, want error, path []string) {
 	t.Helper()
-	if !errors.Is(err, want) || !f.tx.answered(err) {
-		t.Errorf("Execute() = %v, the transaction's function returned %v; want %v from it", err, f.tx.returned, want)
+	if !errors.Is(err, want) || !f.tx.Answered(err) {
+		t.Errorf("Execute() = %v, the transaction's function returned %v; want %v from it", err, f.tx.Returned, want)
 	}
-	answeredAs(t, t.Name(), err, want)
+	answeredAs(t, err, want)
 	if !slices.Equal(f.log.calls, path) {
 		t.Errorf("calls\n%q\nwant\n%q", f.log.calls, path)
 	}
@@ -153,7 +154,7 @@ func TestTheLocksReturnEachFailure(t *testing.T) {
 		case "LockInvitation":
 			f.workspaces.onLock = func() { f.invitations.readErr = failure }
 		case "Authorize":
-			f.auth.errs = map[grantKey]error{{alice.ID, acme.ID}: failure, {bob.ID, acme.ID}: failure}
+			f.auth.Errs = map[sharedtest.Who]error{{alice.ID, acme.ID}: failure, {bob.ID, acme.ID}: failure}
 		default:
 			f.workspaces.lockErrs = map[string]error{"acme": failure}
 		}
@@ -195,7 +196,7 @@ func TestTheLocksFindWhatWentWhileTheyWaited(t *testing.T) {
 					}
 				}
 			}, w.path[:lock+2]}, gone{"what it names of another workspace", func(f *lockFakes) {
-				f.auth.grants[grantKey{alice.ID, beta.ID}] = shared.Grant{WorkspaceRole: shared.RoleAdmin}
+				f.auth.Grants[sharedtest.Who{alice.ID, beta.ID}] = shared.Grant{WorkspaceRole: shared.RoleAdmin}
 				f.workspaces.onLock = func() {
 					f.workspaces.memberships[acme.ID][1].WorkspaceID = beta.ID
 					if f.invitations != nil {

@@ -10,6 +10,7 @@ import (
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -45,7 +46,7 @@ var savedPath = "/api/v0/issue-description-versions/" + bobComment.String()
 func TestDescriptionVersionsHTTP(t *testing.T) {
 	for _, query := range []string{"", "?limit=1&cursor=", "?limit=100&cursor=other-position"} {
 		f := &fakeVersionList{}
-		res, body := do(t, newServer(t, httpadapter.UseCases{ListDescriptionVersions: f}), request(http.MethodGet, versionsPath+query, "alice", ""))
+		res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{ListDescriptionVersions: f}), apitest.Request(http.MethodGet, versionsPath+query, "alice", ""))
 		if res.StatusCode != 200 || body != "{\"data\":[],\"next_cursor\":null}\n" || f.id != webSixID {
 			t.Fatal(res.StatusCode, body, f)
 		}
@@ -61,7 +62,7 @@ func TestDescriptionVersionsHTTP(t *testing.T) {
 	list := &fakeVersionList{page: app.DescriptionVersionPage{Data: []domain.DescriptionVersion{v}, NextCursor: "next"}}
 	get := &fakeVersionGet{version: v}
 	h := newServer(t, httpadapter.UseCases{ListDescriptionVersions: list, GetDescriptionVersion: get})
-	res, body := do(t, h, request(http.MethodGet, versionsPath, "alice", ""))
+	res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, versionsPath, "alice", ""))
 	var page struct {
 		Data []map[string]any
 		Next *string `json:"next_cursor"`
@@ -75,7 +76,7 @@ func TestDescriptionVersionsHTTP(t *testing.T) {
 			t.Fatal("missing list field", key)
 		}
 	}
-	res, body = do(t, h, request(http.MethodGet, savedPath, "alice", ""))
+	res, body = apitest.Do(t, h, apitest.Request(http.MethodGet, savedPath, "alice", ""))
 	var detail map[string]any
 	err = json.Unmarshal([]byte(body), &detail)
 	if err != nil || res.StatusCode != 200 || len(detail) != 6 || detail["description_html"] != v.HTML || get.id != bobComment {
@@ -87,7 +88,7 @@ func TestDescriptionVersionsHTTPBinding(t *testing.T) {
 	f, g := &fakeVersionList{}, &fakeVersionGet{}
 	h := newServer(t, httpadapter.UseCases{ListDescriptionVersions: f, GetDescriptionVersion: g})
 	for _, path := range []string{versionsPath, savedPath} {
-		res, _ := do(t, h, request(http.MethodGet, path, "", ""))
+		res, _ := apitest.Do(t, h, apitest.Request(http.MethodGet, path, "", ""))
 		if res.StatusCode != 401 {
 			t.Fatal(res.StatusCode)
 		}
@@ -95,13 +96,15 @@ func TestDescriptionVersionsHTTPBinding(t *testing.T) {
 	for path, status := range map[string]int{
 		"/api/v0/issues/bad/description-versions": 400, "/api/v0/issue-description-versions/bad": 400, versionsPath + "?limit=abc": 422,
 	} {
-		res, body := do(t, h, request(http.MethodGet, path, "alice", ""))
-		if res.StatusCode != status {
-			t.Fatalf("GET %s = %d %s, want %d", path, res.StatusCode, body, status)
-		}
+		t.Run("GET "+path, func(t *testing.T) {
+			res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, path, "alice", ""))
+			if res.StatusCode != status {
+				t.Fatalf("GET %s = %d %s, want %d", path, res.StatusCode, body, status)
+			}
+		})
 	}
 	if f.calls != 0 || g.calls != 0 {
-		t.Fatal("bad request reached use cases")
+		t.Fatalf("bad request reached use cases: f.calls = %d, want 0; g.calls = %d, want 0", f.calls, g.calls)
 	}
 }
 
@@ -121,7 +124,7 @@ func TestDescriptionVersionsHTTPRefusals(t *testing.T) {
 		}
 		for _, path := range paths {
 			h := newServer(t, httpadapter.UseCases{ListDescriptionVersions: &fakeVersionList{err: tt.err}, GetDescriptionVersion: &fakeVersionGet{err: tt.err}})
-			res, body := do(t, h, request(http.MethodGet, path, "alice", ""))
+			res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, path, "alice", ""))
 			if res.StatusCode != tt.status {
 				t.Fatal(path, res.StatusCode, body)
 			}

@@ -82,9 +82,9 @@ func problemStatuses(path string) (map[string]int, error) {
 
 // checkProblemCode fails a problem whose code op may not answer: the
 // top-level codes, op's own, and unauthorized when op needs a token; and one
-// answered under another status than its code's. The code is recorded for
-// Main.
-func (c *Contract) checkProblemCode(op *openapi3.Operation, status int, header http.Header, body []byte) error {
+// answered under another status than its code's. The code is recorded as
+// test's answer, for Main and Answers.
+func (c *Contract) checkProblemCode(test string, op *openapi3.Operation, status int, header http.Header, body []byte) error {
 	if media, _, _ := mime.ParseMediaType(header.Get("Content-Type")); media != "application/problem+json" {
 		return nil
 	}
@@ -110,44 +110,47 @@ func (c *Contract) checkProblemCode(op *openapi3.Operation, status int, header h
 	if c.statuses != nil && c.statuses[p.Code] != status {
 		return fmt.Errorf("problem code %q is answered as %d, api/problem-codes.json has it as %d", p.Code, status, c.statuses[p.Code])
 	}
-	answered.record(op.OperationID, p.Code)
+	answered.record(Answer{op.OperationID, p.Code, test})
 	return nil
 }
 
-// answered records, process-wide, the problem codes each operation answered
-// through CheckResponse.
-var answered = &recorder{codes: map[string]map[string]bool{}}
+// Answer is a problem code that an operation answered in a test, by the
+// name of the top-level one.
+type Answer struct{ Operation, Code, Test string }
+
+// answered records, process-wide, the answers that CheckResponse passed.
+var answered = &recorder{answers: map[Answer]bool{}}
 
 type recorder struct {
-	mu    sync.Mutex
-	codes map[string]map[string]bool // operationId → code → answered
+	mu      sync.Mutex
+	answers map[Answer]bool
 }
 
-func (r *recorder) record(operationID, code string) {
+func (r *recorder) record(a Answer) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.codes[operationID] == nil {
-		r.codes[operationID] = map[string]bool{}
-	}
-	r.codes[operationID][code] = true
+	r.answers[a] = true
 }
 
-func (r *recorder) snapshot() map[string]map[string]bool {
+func (r *recorder) snapshot() map[Answer]bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	out := make(map[string]map[string]bool, len(r.codes))
-	for op, codes := range r.codes {
-		out[op] = maps.Clone(codes)
-	}
-	return out
+	return maps.Clone(r.answers)
 }
+
+// Answers returns the problem codes that this run's responses passed
+// CheckResponse with, for a package that says which of its tests has an
+// operation answer which code.
+func Answers() map[Answer]bool { return answered.snapshot() }
 
 // Main runs the tests of a module's HTTP adapter, then fails the run unless
 // every code that the module's operations declare in their own
 // x-problem-codes was answered by some test through CheckResponse (M2 design
-// 3.11): a declared code that nothing answers is a wrong contract. A run
-// that failed already, or was narrowed by -run, -skip or -short, is not
-// checked. Every module's adapter/http tests use it:
+// 3.11): a declared code that nothing answers is a wrong contract. The use
+// cases behind these handlers are fakes that answer what a test tells them:
+// that the app itself comes to the code, bootstrap's tests show. A run that
+// failed already, or was narrowed by -run, -skip or -short, is not checked.
+// Every module's adapter/http tests use it:
 //
 //	func TestMain(m *testing.M) { apitest.Main(m, "identity") }
 func Main(m *testing.M, module string) {
@@ -181,13 +184,18 @@ func narrowed() bool {
 
 // unanswered lists "operationId: code" for each code of doc's operations
 // that answered does not hold, sorted.
-func unanswered(doc *openapi3.T, answered map[string]map[string]bool) []string {
+func unanswered(doc *openapi3.T, answered map[Answer]bool) []string {
+	type pair struct{ operation, code string }
+	seen := map[pair]bool{}
+	for a := range answered {
+		seen[pair{a.Operation, a.Code}] = true
+	}
 	var missing []string
 	for _, item := range doc.Paths.Map() {
 		for _, op := range item.Operations() {
 			codes, _, _ := problemCodes(op.Extensions)
 			for _, code := range codes {
-				if !answered[op.OperationID][code] {
+				if !seen[pair{op.OperationID, code}] {
 					missing = append(missing, op.OperationID+": "+code)
 				}
 			}

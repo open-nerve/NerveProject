@@ -11,6 +11,7 @@ import (
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/http/gen"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/bodyshape"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
@@ -51,7 +52,7 @@ func TestCreatePayloadDecoder(t *testing.T) {
 				t.Fatalf("decoder=%v, want structured 400", err)
 			}
 			create := &fakeCreate{}
-			res, answer := do(t, newServer(t, httpadapter.UseCases{CreateIssue: create}), request(http.MethodPost, "/api/v0/projects/"+webID.String()+"/issues", "alice", string(canonical)))
+			res, answer := apitest.Do(t, newServer(t, httpadapter.UseCases{CreateIssue: create}), apitest.Request(http.MethodPost, "/api/v0/projects/"+webID.String()+"/issues", "alice", string(canonical)))
 			var p struct {
 				Status int
 				Code   string
@@ -88,7 +89,7 @@ func TestCreatePayloadDecoder(t *testing.T) {
 				t.Fatalf("domain=%v, want 422", err)
 			}
 			create := &fakeCreate{err: err}
-			res, _ := do(t, newServer(t, httpadapter.UseCases{CreateIssue: create}), request(http.MethodPost, "/api/v0/projects/"+webID.String()+"/issues", "alice", body))
+			res, _ := apitest.Do(t, newServer(t, httpadapter.UseCases{CreateIssue: create}), apitest.Request(http.MethodPost, "/api/v0/projects/"+webID.String()+"/issues", "alice", body))
 			if res.StatusCode != 422 || !reflect.DeepEqual(create.got, []domain.NewIssue{in}) {
 				t.Fatalf("POST=%d input=%+v, want domain input=%+v", res.StatusCode, create.got, in)
 			}
@@ -101,7 +102,7 @@ func TestCreatePayloadDecoder(t *testing.T) {
 			t.Fatal(err)
 		}
 		create := &fakeCreate{answer: webEight}
-		do(t, newServer(t, httpadapter.UseCases{CreateIssue: create}), request(http.MethodPost, "/api/v0/projects/"+webID.String()+"/issues", "alice", body))
+		apitest.Do(t, newServer(t, httpadapter.UseCases{CreateIssue: create}), apitest.Request(http.MethodPost, "/api/v0/projects/"+webID.String()+"/issues", "alice", body))
 		if !reflect.DeepEqual(create.got, []domain.NewIssue{in}) {
 			t.Fatalf("decoder=%+v POST=%+v", in, create.got)
 		}

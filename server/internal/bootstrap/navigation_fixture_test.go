@@ -53,7 +53,7 @@ func seedViews(t *testing.T, pool *pgxpool.Pool, project, owner uuid.UUID) {
 // purge guards see each table's rows deleted by its own statements as the
 // runtime role; a folder's purge would take younger favorites in it
 // through parent_id's CASCADE, which runs as the table's owner
-// (navigation's TestPurgeUserFavorites pins that cascade).
+// (navigation's TestPurgeOfAFolderTakesItsFavorites pins that cascade).
 func seedFavorites(t *testing.T, pool *pgxpool.Pool, project, owner uuid.UUID) {
 	t.Helper()
 	favorite, folder := uuid.NewV7(), uuid.NewV7()

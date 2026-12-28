@@ -43,9 +43,11 @@ func TestRowWaitsSeesALockThatConflicts(t *testing.T) {
 		id   uuid.UUID
 		want bool
 	}{{"held", held, true}, {"key-shared", keyShared, false}, {"free", free, false}} {
-		if got := pgtest.RowWaits(t, pool, "a", row.id, "FOR SHARE"); got != row.want {
-			t.Errorf("RowWaits() of the %s row = %v, want %v", row.name, got, row.want)
-		}
+		t.Run(row.name, func(t *testing.T) {
+			if got := pgtest.RowWaits(t, pool, "a", row.id, "FOR SHARE"); got != row.want {
+				t.Errorf("RowWaits() of the %s row = %v, want %v", row.name, got, row.want)
+			}
+		})
 	}
 	if err := holder.Commit(ctx); err != nil {
 		t.Fatal(err)

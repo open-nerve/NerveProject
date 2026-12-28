@@ -7,7 +7,9 @@ import (
 	"testing"
 	"uuid"
 
+	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/project/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/domain"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -20,7 +22,7 @@ type fakeMembers struct {
 }
 
 func (f *fakeMembers) Execute(ctx context.Context, projectID uuid.UUID) ([]domain.Member, error) {
-	f.calls = append(f.calls, caller(ctx)+" "+projectID.String())
+	f.calls = append(f.calls, accounts.Caller(ctx)+" "+projectID.String())
 	return f.list, f.err
 }
 
@@ -44,8 +46,8 @@ func TestListProjectMembers(t *testing.T) {
 		want string
 	}{{[]domain.Member{aliceInWeb, bobInWeb}, membersJSON}, {nil, `{"data":[]}`}} {
 		list := &fakeMembers{list: tt.list}
-		h := newServer(t, fakes{members: list})
-		if res, body := do(t, h, request(http.MethodGet, path, "bob", "")); res.StatusCode != http.StatusOK || body != tt.want+"\n" {
+		h := newServer(t, httpadapter.UseCases{ListMembers: list})
+		if res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, path, "bob", "")); res.StatusCode != http.StatusOK || body != tt.want+"\n" {
 			t.Errorf("GET = %d %s, want 200 %s", res.StatusCode, body, tt.want)
 		}
 		if want := []string{"bob " + webID.String()}; !slices.Equal(list.calls, want) {
@@ -60,9 +62,11 @@ func TestListProjectMembers(t *testing.T) {
 		{domain.ErrNotFound, http.StatusNotFound, projectNotFoundJSON},
 		{shared.Forbidden(), http.StatusForbidden, forbiddenJSON},
 	} {
-		h := newServer(t, fakes{members: &fakeMembers{err: tt.err}})
-		if res, body := do(t, h, request(http.MethodGet, path, "alice", "")); res.StatusCode != tt.status || body != tt.want+"\n" {
-			t.Errorf("GET = %d %s, want %d %s", res.StatusCode, body, tt.status, tt.want)
-		}
+		t.Run(tt.err.Error(), func(t *testing.T) {
+			h := newServer(t, httpadapter.UseCases{ListMembers: &fakeMembers{err: tt.err}})
+			if res, body := apitest.Do(t, h, apitest.Request(http.MethodGet, path, "alice", "")); res.StatusCode != tt.status || body != tt.want+"\n" {
+				t.Errorf("GET = %d %s, want %d %s", res.StatusCode, body, tt.status, tt.want)
+			}
+		})
 	}
 }

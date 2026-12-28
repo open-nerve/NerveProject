@@ -25,9 +25,11 @@ func TestMemberRuleAcceptsOnlyAMembersRule(t *testing.T) {
 		{"issue.read", true}, {"issue.update", true}, {"project.read", false}, {"project.join", false}, {"workspace.read", false},
 		{"issue.delete", false}, {"cycle.delete", false}, {"no.such.action", false},
 	} {
-		if _, err := memberRule(tt.action); (err == nil) != tt.ok {
-			t.Errorf("memberRule(%s) = %v; want accepted %v", tt.action, err, tt.ok)
-		}
+		t.Run(string(tt.action), func(t *testing.T) {
+			if _, err := memberRule(tt.action); (err == nil) != tt.ok {
+				t.Errorf("memberRule(%s) = %v; want accepted %v", tt.action, err, tt.ok)
+			}
+		})
 	}
 	roles := []shared.Role{shared.RoleAdmin, shared.RoleMember, shared.RoleGuest, 10}
 	members := []domain.Membership{{}}

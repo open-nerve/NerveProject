@@ -62,11 +62,13 @@ func TestCycleChanges(t *testing.T) {
 			{Field: "sort_order", Old: ptr("65535"), New: ptr("-2.5")}}},
 		{"no field of a change", func(c *domain.Cycle) { c.ArchivedAt, c.UpdatedAt, c.UpdatedByID, c.OwnedByID = &at, at, &c.ID, &c.ID }, nil},
 	} {
-		after := before
-		tt.change(&after)
-		if got := domain.CycleChanges(before, after); !reflect.DeepEqual(got, tt.want) {
-			t.Errorf("%s: %s\nwant %s", tt.name, changesText(got), changesText(tt.want))
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			after := before
+			tt.change(&after)
+			if got := domain.CycleChanges(before, after); !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("%s\nwant %s", changesText(got), changesText(tt.want))
+			}
+		})
 	}
 	if got := domain.CycleChanges(domain.Cycle{}, domain.Cycle{Dates: domain.Dates{Start: day(t, "2026-11-02"), End: day(t, "2026-11-13")}}); !reflect.DeepEqual(got,
 		[]shared.Change{{Field: "start_date", New: ptr("2026-11-02")}, {Field: "end_date", New: ptr("2026-11-13")}}) {
@@ -114,11 +116,13 @@ func TestModuleChanges(t *testing.T) {
 			m.ArchivedAt, m.UpdatedAt, m.UpdatedByID, m.CreatedByID = &at, at, &lead, &lead
 		}, nil},
 	} {
-		after := before
-		tt.change(&after)
-		if got := domain.ModuleChanges(before, after); !reflect.DeepEqual(got, tt.want) {
-			t.Errorf("%s: %s\nwant %s", tt.name, changesText(got), changesText(tt.want))
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			after := before
+			tt.change(&after)
+			if got := domain.ModuleChanges(before, after); !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("%s\nwant %s", changesText(got), changesText(tt.want))
+			}
+		})
 	}
 	if got := domain.ModuleChanges(domain.Module{}, domain.Module{LeadID: &lead}); !reflect.DeepEqual(got, []shared.Change{{Field: "lead_id", NewID: &lead}}) {
 		t.Errorf("a lead set: %s", changesText(got))

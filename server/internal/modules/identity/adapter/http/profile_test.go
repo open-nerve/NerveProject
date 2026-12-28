@@ -8,6 +8,7 @@ import (
 	"testing"
 	"uuid"
 
+	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/identity/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
@@ -39,7 +40,7 @@ func TestGetProfile(t *testing.T) {
 	req := withToken(httptest.NewRequest(http.MethodGet, "/api/v0/me/profile", nil))
 	apitest.Load(t).CheckRequest(t, req)
 
-	res, body := do(t, newServer(t, fakes{getProfile: get}), req)
+	res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{GetProfile: get}), req)
 
 	want := `{"is_onboarded":false,"is_tour_completed":false,"language":"en","last_workspace_id":null,` +
 		`"onboarding_step":{"profile_complete":true,"workspace_create":false,"workspace_invite":false,"workspace_join":false},` +
@@ -76,7 +77,7 @@ func TestUpdateProfile(t *testing.T) {
 			req := patchJSON("/api/v0/me/profile", tt.body)
 			apitest.Load(t).CheckRequest(t, req)
 
-			res, body := do(t, newServer(t, fakes{updateProfile: update}), req)
+			res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{UpdateProfile: update}), req)
 
 			want := `{"is_onboarded":true,"is_tour_completed":false,"language":"zh-CN","last_workspace_id":"` + workspaceID.String() + `",` +
 				`"onboarding_step":{"profile_complete":false,"workspace_create":false,"workspace_invite":false,"workspace_join":true},` +
@@ -113,7 +114,7 @@ func TestUpdateProfileProblems(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			update := &fakeUpdateProfile{err: tt.err}
 
-			res, body := do(t, newServer(t, fakes{updateProfile: update}), patchJSON("/api/v0/me/profile", tt.body))
+			res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{UpdateProfile: update}), patchJSON("/api/v0/me/profile", tt.body))
 
 			if res.StatusCode != tt.status || !strings.Contains(body, tt.want) {
 				t.Errorf("response = %d %s, want %d with %s", res.StatusCode, body, tt.status, tt.want)

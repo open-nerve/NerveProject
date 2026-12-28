@@ -79,11 +79,13 @@ func TestReadableAnswersEachAccount(t *testing.T) {
 		{name: "another workspace's project's guest, no member of it", workspace: w2, account: w.guest},
 	}
 	for _, tt := range tests {
-		got, err := r.Readable(context.Background(), shared.Actor{UserID: tt.account}, tt.workspace)
-		want := slices.SortedFunc(slices.Values(tt.want), func(a, b shared.ProjectGrant) int { return a.ProjectID.Compare(b.ProjectID) })
-		if err != nil || !slices.Equal(got, want) {
-			t.Errorf("%s: Readable() = %+v, %v; want %+v", tt.name, got, err, want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := r.Readable(context.Background(), shared.Actor{UserID: tt.account}, tt.workspace)
+			want := slices.SortedFunc(slices.Values(tt.want), func(a, b shared.ProjectGrant) int { return a.ProjectID.Compare(b.ProjectID) })
+			if err != nil || !slices.Equal(got, want) {
+				t.Errorf("Readable() = %+v, %v; want %+v", got, err, want)
+			}
+		})
 	}
 }
 

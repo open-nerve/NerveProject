@@ -5,23 +5,12 @@ import (
 	"errors"
 	"slices"
 	"testing"
-	"time"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
-)
-
-var (
-	declined = now.Add(time.Hour)
-	// acme's invitations: carol's pending, dave's declined; beta's: erin's.
-	carolToAcme = domain.Invitation{ID: uuid.NewV7(), WorkspaceID: acme.ID, Email: "carol@corp.com", Role: shared.RoleMember, CreatedAt: now,
-		CreatedByID: &alice.ID}
-	daveToAcme = domain.Invitation{ID: uuid.NewV7(), WorkspaceID: acme.ID, Email: "dave@corp.com", Role: shared.RoleGuest, RespondedAt: &declined,
-		CreatedAt: now}
-	erinToBeta = domain.Invitation{ID: uuid.NewV7(), WorkspaceID: beta.ID, Email: "erin@corp.com", Role: shared.RoleAdmin, CreatedAt: now,
-		CreatedByID: &bob.ID}
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // invitationsFixture is the invitations' use cases over fakes sharing one
@@ -31,24 +20,24 @@ var (
 // acme and admin in beta.
 type invitationsFixture struct {
 	log         *callLog
-	tx          *fakeTx
+	tx          *sharedtest.Tx
 	caller      *fakeCallerLock
 	accounts    *fakeAccounts // responding's
 	projects    *fakeProjects // responding's
 	invitations *fakeInvitations
 	profiles    *fakeProfiles
-	auth        *fakeAuthorizer
+	auth        *sharedtest.Authorizer
 	mac         fakeMAC
 }
 
 func newInvitations() *invitationsFixture {
 	log := &callLog{}
-	return &invitationsFixture{log: log, tx: &fakeTx{log: log}, caller: &fakeCallerLock{log: log},
+	return &invitationsFixture{log: log, tx: &sharedtest.Tx{Log: &log.calls}, caller: &fakeCallerLock{log: log},
 		invitations: &fakeInvitations{fakeWorkspaces: &fakeWorkspaces{log: log, workspaces: []domain.Workspace{acme, beta},
 			memberships: map[uuid.UUID][]domain.Membership{acme.ID: {aliceInAcme, bobInAcme, carolInAcme}, beta.ID: {bobInBeta}}},
 			invitations: []domain.Invitation{carolToAcme, daveToAcme, erinToBeta}},
 		profiles: &fakeProfiles{log: log, profiles: profiles},
-		auth: &fakeAuthorizer{log: log, grants: map[grantKey]shared.Grant{
+		auth: &sharedtest.Authorizer{Log: &log.calls, Grants: map[sharedtest.Who]shared.Grant{
 			{alice.ID, acme.ID}: {WorkspaceRole: shared.RoleAdmin},
 			{bob.ID, acme.ID}:   {WorkspaceRole: shared.RoleMember},
 			{bob.ID, beta.ID}:   {WorkspaceRole: shared.RoleAdmin},
@@ -77,30 +66,33 @@ func sameInvitations(a, b []domain.InvitationWithToken) bool {
 // wrong.
 func TestListWorkspaceInvitationsListsEachWithItsToken(t *testing.T) {
 	for _, tt := range []struct {
+		name     string
 		user     app.AccountState
 		w        domain.Workspace
 		reversed bool // the store holds and answers its invitations in the reverse order
 		want     []domain.Invitation
-	}{{alice, acme, false, []domain.Invitation{carolToAcme, daveToAcme}}, {alice, acme, true, []domain.Invitation{daveToAcme, carolToAcme}},
-		{bob, beta, false, []domain.Invitation{erinToBeta}}} {
-		f := newInvitations()
-		if tt.reversed {
-			slices.Reverse(f.invitations.invitations)
-		}
-		got, err := app.NewListWorkspaceInvitations(f.invitations, f.auth, f.mac).Execute(as(tt.user), tt.w.Slug)
-		var want []domain.InvitationWithToken
-		for _, inv := range tt.want {
-			want = append(want, withToken(f.mac, inv))
-		}
-		if err != nil || !sameInvitations(got, want) {
-			t.Errorf("%s lists %s: %+v, %v; want %+v", tt.user.Email, tt.w.Slug, got, err, want)
-		}
-		wantCalls := []string{"WorkspaceBySlug " + tt.w.Slug + " outside tx",
-			"Authorize " + tt.user.ID.String() + " workspace_invitation.list on " + tt.w.ID.String() + "/" + uuid.Nil().String() + " outside tx",
-			"ListInvitations " + tt.w.ID.String() + " outside tx"}
-		if !slices.Equal(f.log.calls, wantCalls) {
-			t.Errorf("%s lists %s: calls = %q, want %q", tt.user.Email, tt.w.Slug, f.log.calls, wantCalls)
-		}
+	}{{"acme's", alice, acme, false, []domain.Invitation{carolToAcme, daveToAcme}}, {"acme's, stored in the reverse order", alice, acme, true, []domain.Invitation{daveToAcme, carolToAcme}},
+		{"beta's", bob, beta, false, []domain.Invitation{erinToBeta}}} {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newInvitations()
+			if tt.reversed {
+				slices.Reverse(f.invitations.invitations)
+			}
+			got, err := app.NewListWorkspaceInvitations(f.invitations, f.auth, f.mac).Execute(as(tt.user), tt.w.Slug)
+			var want []domain.InvitationWithToken
+			for _, inv := range tt.want {
+				want = append(want, withToken(f.mac, inv))
+			}
+			if err != nil || !sameInvitations(got, want) {
+				t.Errorf("Execute() = %+v, %v; want %+v", got, err, want)
+			}
+			wantCalls := []string{"WorkspaceBySlug " + tt.w.Slug + " outside tx",
+				"Authorize " + tt.user.ID.String() + " workspace_invitation.list on " + tt.w.ID.String() + "/" + uuid.Nil().String() + " outside tx",
+				"ListInvitations " + tt.w.ID.String() + " outside tx"}
+			if !slices.Equal(f.log.calls, wantCalls) {
+				t.Errorf("calls = %q, want %q", f.log.calls, wantCalls)
+			}
+		})
 	}
 }
 
@@ -136,27 +128,29 @@ func TestListWorkspaceInvitationsRefusals(t *testing.T) {
 	}{
 		{"no such workspace", alice, "nothing", nil, domain.ErrNotFound, []string{"WorkspaceBySlug nothing outside tx"}},
 		{"not visible", carol, "acme", nil, domain.ErrNotFound, decided(carol)},
-		{"forbidden", bob, "acme", func(f *invitationsFixture) { f.auth.errs = map[grantKey]error{{bob.ID, acme.ID}: shared.Forbidden()} },
+		{"forbidden", bob, "acme", func(f *invitationsFixture) { f.auth.Fail(bob.ID, acme.ID, shared.Forbidden()) },
 			shared.Forbidden(), decided(bob)},
 		{"the workspace's read failed", alice, "acme", func(f *invitationsFixture) { f.invitations.slugErrs = map[string]error{"acme": failure} },
 			failure, []string{"WorkspaceBySlug acme outside tx"}},
-		{"the Authorizer failed", alice, "acme", func(f *invitationsFixture) { f.auth.errs = map[grantKey]error{{alice.ID, acme.ID}: failure} },
+		{"the Authorizer failed", alice, "acme", func(f *invitationsFixture) { f.auth.Fail(alice.ID, acme.ID, failure) },
 			failure, decided(alice)},
 		{"the list failed", alice, "acme", func(f *invitationsFixture) { f.invitations.listErr = failure }, failure,
 			append(decided(alice), "ListInvitations "+acme.ID.String()+" outside tx")},
 	}
 	for _, tt := range tests {
-		f := newInvitations()
-		if tt.set != nil {
-			tt.set(f)
-		}
-		got, err := app.NewListWorkspaceInvitations(f.invitations, f.auth, f.mac).Execute(as(tt.user), tt.slug)
-		if !errors.Is(err, tt.want) || got != nil || (tt.want == failure && errors.Is(err, domain.ErrNotFound)) {
-			t.Errorf("%s: Execute() = %+v, %v; want %v", tt.name, got, err, tt.want)
-		}
-		if !slices.Equal(f.log.calls, tt.calls) {
-			t.Errorf("%s: calls = %q, want %q", tt.name, f.log.calls, tt.calls)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			f := newInvitations()
+			if tt.set != nil {
+				tt.set(f)
+			}
+			got, err := app.NewListWorkspaceInvitations(f.invitations, f.auth, f.mac).Execute(as(tt.user), tt.slug)
+			if !errors.Is(err, tt.want) || got != nil || (tt.want == failure && errors.Is(err, domain.ErrNotFound)) {
+				t.Errorf("Execute() = %+v, %v; want %v", got, err, tt.want)
+			}
+			if !slices.Equal(f.log.calls, tt.calls) {
+				t.Errorf("calls = %q, want %q", f.log.calls, tt.calls)
+			}
+		})
 	}
 	f := newInvitations()
 	if _, err := app.NewListWorkspaceInvitations(f.invitations, f.auth, f.mac).Execute(context.Background(), "acme"); !errors.Is(err, shared.Unauthenticated()) ||

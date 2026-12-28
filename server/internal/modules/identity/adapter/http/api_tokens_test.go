@@ -9,6 +9,7 @@ import (
 	"time"
 	"uuid"
 
+	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/identity/adapter/http"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
@@ -71,7 +72,7 @@ func TestCreateAPITokenAnswers201WithTheToken(t *testing.T) {
 	req := withToken(postJSON("/api/v0/me/api-tokens", `{"label":"deploy","description":"ci","expires_at":"2026-10-02T10:00:00.123456Z"}`))
 	apitest.Load(t).CheckRequest(t, req)
 
-	res, body := do(t, newServer(t, fakes{createToken: create}), req)
+	res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{CreateAPIToken: create}), req)
 
 	want := `{"created_at":"2026-09-25T10:00:00.123456Z","description":"ci","expires_at":"2026-10-02T10:00:00.123456Z",` +
 		`"id":"` + tokenID.String() + `","label":"deploy","last_used_at":null,"token":"nrv_pat_x"}` + "\n"
@@ -87,23 +88,25 @@ func TestCreateAPITokenAnswers201WithTheToken(t *testing.T) {
 // generated label, no description, no expiry.
 func TestCreateAPITokenWithoutFields(t *testing.T) {
 	for _, body := range []string{`{}`, `{"expires_at":null}`} {
-		create := &fakeCreateToken{created: app.CreatedAPIToken{APIToken: domain.APIToken{ID: tokenID, Label: "l", CreatedAt: created}, Token: "nrv_pat_x"}}
+		t.Run("POST "+body, func(t *testing.T) {
+			create := &fakeCreateToken{created: app.CreatedAPIToken{APIToken: domain.APIToken{ID: tokenID, Label: "l", CreatedAt: created}, Token: "nrv_pat_x"}}
 
-		res, out := do(t, newServer(t, fakes{createToken: create}), withToken(postJSON("/api/v0/me/api-tokens", body)))
+			res, out := apitest.Do(t, newServer(t, httpadapter.UseCases{CreateAPIToken: create}), withToken(postJSON("/api/v0/me/api-tokens", body)))
 
-		if res.StatusCode != http.StatusCreated || !strings.Contains(out, `"expires_at":null`) {
-			t.Errorf("POST %s = %d %s, want 201 with a null expiry", body, res.StatusCode, out)
-		}
-		if s := create.spec; s.Label != nil || s.Description != "" || s.ExpiresAt != nil {
-			t.Errorf("POST %s: use case got %+v, want nothing set", body, s)
-		}
+			if res.StatusCode != http.StatusCreated || !strings.Contains(out, `"expires_at":null`) {
+				t.Errorf("POST %s = %d %s, want 201 with a null expiry", body, res.StatusCode, out)
+			}
+			if s := create.spec; s.Label != nil || s.Description != "" || s.ExpiresAt != nil {
+				t.Errorf("POST %s: use case got %+v, want nothing set", body, s)
+			}
+		})
 	}
 }
 
 func TestCreateAPITokenInvalid(t *testing.T) {
 	create := &fakeCreateToken{err: shared.Invalid(shared.FieldError{Field: "expires_at", Code: shared.FieldMustBeFuture, Message: "must be in the future"})}
 
-	res, body := do(t, newServer(t, fakes{createToken: create}), withToken(postJSON("/api/v0/me/api-tokens", `{"expires_at":"2020-01-01T00:00:00Z"}`)))
+	res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{CreateAPIToken: create}), withToken(postJSON("/api/v0/me/api-tokens", `{"expires_at":"2020-01-01T00:00:00Z"}`)))
 
 	if res.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(body, `"field":"expires_at","code":"must_be_future"`) {
 		t.Errorf("response = %d %s, want 422 on expires_at", res.StatusCode, body)
@@ -125,7 +128,7 @@ func TestListAPITokens(t *testing.T) {
 	req := withToken(httptest.NewRequest(http.MethodGet, "/api/v0/me/api-tokens?limit=2&cursor=abc", nil))
 	apitest.Load(t).CheckRequest(t, req)
 
-	res, body := do(t, newServer(t, fakes{listTokens: list}), req)
+	res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{ListAPITokens: list}), req)
 
 	want := `{"data":[{"created_at":"2026-09-25T10:00:00.123456Z","description":"ci","expires_at":"2026-10-02T10:00:00.123456Z","id":"` + tokenID.String() +
 		`","label":"deploy","last_used_at":"2026-09-25T11:00:00.123456Z"},` +
@@ -144,7 +147,7 @@ func TestListAPITokens(t *testing.T) {
 func TestListAPITokensFirstAndLastPage(t *testing.T) {
 	list := &fakeListTokens{page: app.APITokenPage{Tokens: []domain.APIToken{}}}
 
-	res, body := do(t, newServer(t, fakes{listTokens: list}), withToken(httptest.NewRequest(http.MethodGet, "/api/v0/me/api-tokens", nil)))
+	res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{ListAPITokens: list}), withToken(httptest.NewRequest(http.MethodGet, "/api/v0/me/api-tokens", nil)))
 
 	if want := `{"data":[],"next_cursor":null}` + "\n"; res.StatusCode != http.StatusOK || body != want {
 		t.Errorf("GET /me/api-tokens = %d %s, want 200 %s", res.StatusCode, body, want)
@@ -168,7 +171,7 @@ func TestListAPITokensProblems(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			res, body := do(t, newServer(t, fakes{listTokens: &fakeListTokens{err: tt.err}}),
+			res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{ListAPITokens: &fakeListTokens{err: tt.err}}),
 				withToken(httptest.NewRequest(http.MethodGet, "/api/v0/me/api-tokens?limit=0", nil)))
 
 			if res.StatusCode != tt.status || !strings.Contains(body, tt.want) {
@@ -183,7 +186,7 @@ func TestRevokeAPIToken(t *testing.T) {
 	req := withToken(httptest.NewRequest(http.MethodDelete, "/api/v0/api-tokens/"+tokenID.String(), nil))
 	apitest.Load(t).CheckRequest(t, req)
 
-	res, body := do(t, newServer(t, fakes{revokeToken: revoke}), req)
+	res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{RevokeAPIToken: revoke}), req)
 
 	if res.StatusCode != http.StatusNoContent || body != "" || revoke.id != tokenID {
 		t.Errorf("DELETE /api-tokens/{id} = %d %q, use case got %v; want 204 for %v", res.StatusCode, body, revoke.id, tokenID)
@@ -193,7 +196,7 @@ func TestRevokeAPIToken(t *testing.T) {
 func TestRevokeAnAPITokenThatIsNotTheCallers(t *testing.T) {
 	revoke := &fakeRevokeToken{err: domain.ErrAPITokenNotFound}
 
-	res, body := do(t, newServer(t, fakes{revokeToken: revoke}), withToken(httptest.NewRequest(http.MethodDelete, "/api/v0/api-tokens/"+tokenID.String(), nil)))
+	res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{RevokeAPIToken: revoke}), withToken(httptest.NewRequest(http.MethodDelete, "/api/v0/api-tokens/"+tokenID.String(), nil)))
 
 	if res.StatusCode != http.StatusNotFound || !strings.Contains(body, `"code":"identity.api_token_not_found"`) {
 		t.Errorf("response = %d %s, want 404 identity.api_token_not_found", res.StatusCode, body)
@@ -229,7 +232,7 @@ func TestParametersOfAnotherType(t *testing.T) {
 				req = withToken(req)
 			}
 
-			res, body := do(t, newServer(t, fakes{listTokens: list, revokeToken: revoke}), req)
+			res, body := apitest.Do(t, newServer(t, httpadapter.UseCases{ListAPITokens: list, RevokeAPIToken: revoke}), req)
 
 			if res.StatusCode != tt.status || body != tt.want+"\n" {
 				t.Errorf("response = %d %s, want %d %s", res.StatusCode, body, tt.status, tt.want)

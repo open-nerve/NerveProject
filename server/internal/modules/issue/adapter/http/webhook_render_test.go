@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"reflect"
 	"testing"
 	"time"
@@ -102,13 +103,15 @@ func TestAGoneOrHiddenRenderHasNoData(t *testing.T) {
 		t.Errorf("gone comment = %+v, %v; want %+v", got, err, want)
 	}
 	for _, f := range []*fakeWebhookRender{{}, {err: errGone}} {
-		for name, render := range map[string]func(context.Context, uuid.UUID, uuid.UUID) (shared.Rendering, error){
-			"work item": renderer(f).RenderIssue, "comment": renderer(f).RenderComment,
-		} {
-			got, err := render(context.Background(), reader, item)
-			if !errors.Is(err, f.err) || !reflect.DeepEqual(got, shared.Rendering{}) {
-				t.Errorf("%s = %+v, %v; want nothing, %v", name, got, err, f.err)
+		t.Run(fmt.Sprint("err ", f.err), func(t *testing.T) {
+			for name, render := range map[string]func(context.Context, uuid.UUID, uuid.UUID) (shared.Rendering, error){
+				"work item": renderer(f).RenderIssue, "comment": renderer(f).RenderComment,
+			} {
+				got, err := render(context.Background(), reader, item)
+				if !errors.Is(err, f.err) || !reflect.DeepEqual(got, shared.Rendering{}) {
+					t.Errorf("%s = %+v, %v; want nothing, %v", name, got, err, f.err)
+				}
 			}
-		}
+		})
 	}
 }

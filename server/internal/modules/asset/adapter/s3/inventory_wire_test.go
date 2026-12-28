@@ -51,30 +51,31 @@ func inventoryWire(t *testing.T) {
 	for _, tc := range []struct {
 		name, content, tail, token string
 		limit                      int
+		next                       string // the next page's token; an error's is not looked at
 		wantError                  bool
 	}{
-		{"empty exhausted", "", "<IsTruncated>false</IsTruncated>", "", 1, false},
-		{"opaque token", one, "<IsTruncated>true</IsTruncated><NextContinuationToken>opaque+/=token</NextContinuationToken>", "input+/=token", 1, false},
-		{"missing truncation state", one, "", "", 1, true},
-		{"truncated without token", one, "<IsTruncated>true</IsTruncated>", "", 1, true},
-		{"empty truncated page", "", "<IsTruncated>true</IsTruncated><NextContinuationToken>next</NextContinuationToken>", "", 1, true},
-		{"repeated token", one, "<IsTruncated>true</IsTruncated><NextContinuationToken>same</NextContinuationToken>", "same", 1, true},
-		{"token after exhaustion", one, "<IsTruncated>false</IsTruncated><NextContinuationToken>next</NextContinuationToken>", "", 1, true},
-		{"large output token", one, "<IsTruncated>true</IsTruncated><NextContinuationToken>" + strings.Repeat("x", 8193) + "</NextContinuationToken>", "", 1, true},
-		{"outside prefix", inventoryEntry("neighbor/" + string(objectKey(t, 'o'))), "<IsTruncated>false</IsTruncated>", "", 1, true},
-		{"invalid layout", inventoryEntry(a + "/data"), "<IsTruncated>false</IsTruncated>", "", 1, true},
-		{"missing key", strings.Replace(one, "<Key>"+a+"</Key>", "", 1), "<IsTruncated>false</IsTruncated>", "", 1, true},
-		{"duplicate", one + one, "<IsTruncated>false</IsTruncated>", "", 2, true},
-		{"descending", inventoryEntry(b) + one, "<IsTruncated>false</IsTruncated>", "", 2, true},
-		{"over page", one + inventoryEntry(b), "<IsTruncated>false</IsTruncated>", "", 1, true},
-		{"negative size", strings.Replace(one, "<Size>3</Size>", "<Size>-1</Size>", 1), "<IsTruncated>false</IsTruncated>", "", 1, true},
-		{"missing size", strings.Replace(one, "<Size>3</Size>", "", 1), "<IsTruncated>false</IsTruncated>", "", 1, true},
-		{"zero size", strings.Replace(one, "<Size>3</Size>", "<Size>0</Size>", 1), "<IsTruncated>false</IsTruncated>", "", 1, true},
-		{"oversize", strings.Replace(one, "<Size>3</Size>", "<Size>104857601</Size>", 1), "<IsTruncated>false</IsTruncated>", "", 1, true},
-		{"invalid etag", strings.Replace(one, "&quot;opaque&quot;", "*", 1), "<IsTruncated>false</IsTruncated>", "", 1, true},
-		{"missing time", strings.Replace(one, "<LastModified>2026-11-03T00:00:00Z</LastModified>", "", 1), "<IsTruncated>false</IsTruncated>", "", 1, true},
-		{"unexpected directories", one + "<CommonPrefixes><Prefix>test/directory/</Prefix></CommonPrefixes>", "<IsTruncated>false</IsTruncated>", "", 1, true},
-		{"bounded XML before decoding", one + "<Unexpected>" + strings.Repeat("x", 96<<10) + "</Unexpected>", "<IsTruncated>false</IsTruncated>", "", 1, true},
+		{"empty exhausted", "", "<IsTruncated>false</IsTruncated>", "", 1, "", false},
+		{"opaque token", one, "<IsTruncated>true</IsTruncated><NextContinuationToken>opaque+/=token</NextContinuationToken>", "input+/=token", 1, "opaque+/=token", false},
+		{"missing truncation state", one, "", "", 1, "", true},
+		{"truncated without token", one, "<IsTruncated>true</IsTruncated>", "", 1, "", true},
+		{"empty truncated page", "", "<IsTruncated>true</IsTruncated><NextContinuationToken>next</NextContinuationToken>", "", 1, "", true},
+		{"repeated token", one, "<IsTruncated>true</IsTruncated><NextContinuationToken>same</NextContinuationToken>", "same", 1, "", true},
+		{"token after exhaustion", one, "<IsTruncated>false</IsTruncated><NextContinuationToken>next</NextContinuationToken>", "", 1, "", true},
+		{"large output token", one, "<IsTruncated>true</IsTruncated><NextContinuationToken>" + strings.Repeat("x", 8193) + "</NextContinuationToken>", "", 1, "", true},
+		{"outside prefix", inventoryEntry("neighbor/" + string(objectKey(t, 'o'))), "<IsTruncated>false</IsTruncated>", "", 1, "", true},
+		{"invalid layout", inventoryEntry(a + "/data"), "<IsTruncated>false</IsTruncated>", "", 1, "", true},
+		{"missing key", strings.Replace(one, "<Key>"+a+"</Key>", "", 1), "<IsTruncated>false</IsTruncated>", "", 1, "", true},
+		{"duplicate", one + one, "<IsTruncated>false</IsTruncated>", "", 2, "", true},
+		{"descending", inventoryEntry(b) + one, "<IsTruncated>false</IsTruncated>", "", 2, "", true},
+		{"over page", one + inventoryEntry(b), "<IsTruncated>false</IsTruncated>", "", 1, "", true},
+		{"negative size", strings.Replace(one, "<Size>3</Size>", "<Size>-1</Size>", 1), "<IsTruncated>false</IsTruncated>", "", 1, "", true},
+		{"missing size", strings.Replace(one, "<Size>3</Size>", "", 1), "<IsTruncated>false</IsTruncated>", "", 1, "", true},
+		{"zero size", strings.Replace(one, "<Size>3</Size>", "<Size>0</Size>", 1), "<IsTruncated>false</IsTruncated>", "", 1, "", true},
+		{"oversize", strings.Replace(one, "<Size>3</Size>", "<Size>104857601</Size>", 1), "<IsTruncated>false</IsTruncated>", "", 1, "", true},
+		{"invalid etag", strings.Replace(one, "&quot;opaque&quot;", "*", 1), "<IsTruncated>false</IsTruncated>", "", 1, "", true},
+		{"missing time", strings.Replace(one, "<LastModified>2026-11-03T00:00:00Z</LastModified>", "", 1), "<IsTruncated>false</IsTruncated>", "", 1, "", true},
+		{"unexpected directories", one + "<CommonPrefixes><Prefix>test/directory/</Prefix></CommonPrefixes>", "<IsTruncated>false</IsTruncated>", "", 1, "", true},
+		{"bounded XML before decoding", one + "<Unexpected>" + strings.Repeat("x", 96<<10) + "</Unexpected>", "<IsTruncated>false</IsTruncated>", "", 1, "", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := wireInventoryStore(t, inventoryDocument(tc.content, tc.tail), nil)
@@ -82,8 +83,8 @@ func inventoryWire(t *testing.T) {
 			if (err != nil) != tc.wantError {
 				t.Fatalf("page=%+v error=%v wantError=%t", page, err, tc.wantError)
 			}
-			if tc.name == "opaque token" && page.Next != "opaque+/=token" {
-				t.Fatalf("token interpreted: %q", page.Next)
+			if !tc.wantError && page.Next != tc.next {
+				t.Fatalf("the next page's token is %q, want it as the store gave it, %q", page.Next, tc.next)
 			}
 		})
 	}

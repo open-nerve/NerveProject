@@ -68,7 +68,7 @@ func (c *tickingClock) Now() time.Time {
 }
 
 // loggedNow is the list's clock at clockNow, each read logged on log.
-func loggedNow(log *callLog) app.Clock { return clockAt{at: clockNow, log: log} }
+func loggedNow(log *callLog) app.Clock { return log.clock() }
 
 // intakeListWorld is web's intake list over newGet's world: Locks read the
 // work items through the fake store and count their attachments through
@@ -86,7 +86,7 @@ func newIntakeList(clock func(*callLog) app.Clock) *intakeListWorld {
 	w.issues.others = map[uuid.UUID]domain.Issue{}
 	attachments := loggedAttachments{log: w.log, counts: map[uuid.UUID]int64{}}
 	w.locks = app.NewLocks(w.project, w.issues, w.auth, fakeGate{log: w.log}, fakeTx{log: w.log})
-	w.answers = app.NewAnswers(w.issues, attachments, fixedAt(clockNow))
+	w.answers = app.NewAnswers(w.issues, attachments, sharedtest.Clock{At: clockNow})
 	rows := &intakeLister{log: w.log}
 	uc := app.NewListIntakeIssues(app.ListIntakeIssuesDeps{ReadTx: fakeTx{log: w.log}, Locks: w.locks, Answers: w.answers, Rows: rows,
 		Refs: app.NewIssueRefs(w.issues), Clock: clock(w.log)})

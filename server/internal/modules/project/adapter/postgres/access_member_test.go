@@ -70,10 +70,12 @@ func TestMemberProjectFacts(t *testing.T) {
 		{"no workspace", uuid.NewV7(), alice, nil},
 	}
 	for _, tt := range tests {
-		got, err := s.MemberProjectFacts(ctx, tt.workspace, tt.user)
-		if err != nil || !slices.Equal(got, tt.want) {
-			t.Errorf("%s: MemberProjectFacts() = %+v, %v; want %+v", tt.name, got, err, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := s.MemberProjectFacts(ctx, tt.workspace, tt.user)
+			if err != nil || !slices.Equal(got, tt.want) {
+				t.Errorf("MemberProjectFacts() = %+v, %v; want %+v", got, err, tt.want)
+			}
+		})
 	}
 }
 

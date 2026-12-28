@@ -33,7 +33,7 @@ func TestShareMembersAnswersTheRowsAsTheyAreAfterItsWait(t *testing.T) {
 		join(t, s, acme.ID, user, shared.RoleMember)
 	}
 	tx := postgres.NewTxManager(pool, 2*time.Second)
-	end := hold(t, tx, func(ctx context.Context) error {
+	end := pgtest.Hold(t, tx, func(ctx context.Context) error {
 		for _, change := range []struct {
 			sql  string
 			user uuid.UUID

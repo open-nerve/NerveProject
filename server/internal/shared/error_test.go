@@ -55,10 +55,12 @@ func TestConstructors(t *testing.T) {
 		{"NewError", shared.NewError(shared.KindConflict, "identity.email_taken", "taken"), 409, "identity.email_taken", 0},
 	}
 	for _, tt := range tests {
-		if tt.err.ProblemStatus() != tt.status || tt.err.ProblemCode() != tt.code || tt.err.RetryAfter() != tt.retry || tt.err.Error() == "" {
-			t.Errorf("%s = %d %q retry %s detail %q, want %d %q retry %s and a detail",
-				tt.name, tt.err.ProblemStatus(), tt.err.ProblemCode(), tt.err.RetryAfter(), tt.err.Error(), tt.status, tt.code, tt.retry)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.err.ProblemStatus() != tt.status || tt.err.ProblemCode() != tt.code || tt.err.RetryAfter() != tt.retry || tt.err.Error() == "" {
+				t.Errorf("%s = %d %q retry %s detail %q, want %d %q retry %s and a detail",
+					tt.name, tt.err.ProblemStatus(), tt.err.ProblemCode(), tt.err.RetryAfter(), tt.err.Error(), tt.status, tt.code, tt.retry)
+			}
+		})
 	}
 }
 
@@ -89,13 +91,13 @@ func TestIsMatchesKindAndCode(t *testing.T) {
 	wrapped := fmt.Errorf("register: %w", shared.NewError(shared.KindConflict, "identity.email_taken", "another detail"))
 
 	if !errors.Is(wrapped, taken) {
-		t.Error("errors.Is(wrapped identity.email_taken, identity.email_taken) = false, want true")
+		t.Errorf("errors.Is(wrapped identity.email_taken, identity.email_taken) = false, want true: wrapped = %v, want %+v", wrapped, taken)
 	}
 	if errors.Is(wrapped, shared.NewError(shared.KindForbidden, "identity.email_taken", "")) {
-		t.Error("errors.Is matched another kind")
+		t.Errorf("errors.Is matched another kind: wrapped = %v", wrapped)
 	}
 	if errors.Is(wrapped, shared.NewError(shared.KindConflict, "identity.other", "")) {
-		t.Error("errors.Is matched another code")
+		t.Errorf("errors.Is matched another code: wrapped = %v", wrapped)
 	}
 }
 

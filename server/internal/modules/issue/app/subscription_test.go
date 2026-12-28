@@ -31,26 +31,51 @@ func newSubscriptions() subscriptions {
 	w.issues.issue = &app.IssueRow{ID: id, WorkspaceID: acme, ProjectID: web, SequenceID: 7, Name: "Fix", StateID: backlog.ID,
 		Priority: domain.PriorityHigh, SortOrder: 65535, By: carol, At: earlier}
 	subs := &fakeSubscriptions{log: w.log, subscribed: map[uuid.UUID]bool{}}
-	d := app.SubscriptionDeps{Locks: w.locks, Subscriptions: subs, Clock: clockAt{at: clockNow, log: w.log}}
+	d := app.SubscriptionDeps{Locks: w.locks, Subscriptions: subs, Clock: w.log.clock()}
 	return subscriptions{subscribe: app.NewSubscribeIssue(d), unsubscribe: app.NewUnsubscribeIssue(d), w: w, subs: subs, id: id}
 }
 
 // subscriptionWrite is one of the two writes: its name, how it runs on s's
-// work item, and the call of its one row's write by alice, as the fakes
-// log it.
+// work item, the call of its one row's write by alice, as the fakes log it,
+// and the check of that row.
 type subscriptionWrite struct {
 	name  string
 	run   func(s subscriptions, ctx context.Context) error
 	write string
+	check func(t *testing.T, s subscriptions)
+}
+
+// inserted checks that s's one row inserted is alice's under the work item,
+// at the moment and by her.
+func inserted(t *testing.T, s subscriptions) {
+	t.Helper()
+	want := app.LinkRows{WorkspaceID: acme, ProjectID: web, IssueID: s.id, Targets: []uuid.UUID{alice}, By: alice, At: clockNow}
+	if len(s.subs.inserted) != 1 || len(s.subs.inserted[0].IDs) != 1 || s.subs.inserted[0].IDs[0] == (uuid.UUID{}) {
+		t.Fatalf("inserted %+v; want one row with an id", s.subs.inserted)
+	}
+	want.IDs = s.subs.inserted[0].IDs
+	if !reflect.DeepEqual(s.subs.inserted[0], want) {
+		t.Errorf("inserted %+v; want %+v", s.subs.inserted[0], want)
+	}
+}
+
+// removed checks that s's one removal is of alice's row of the work item, at
+// the moment and by her.
+func removed(t *testing.T, s subscriptions) {
+	t.Helper()
+	want := []app.SubscriberRemoval{{IssueID: s.id, SubscriberID: alice, By: alice, At: clockNow}}
+	if !reflect.DeepEqual(s.subs.removed, want) {
+		t.Errorf("removed %+v; want %+v", s.subs.removed, want)
+	}
 }
 
 // subscriptionWrites are the subscription and the unsubscription.
 func subscriptionWrites() []subscriptionWrite {
 	return []subscriptionWrite{
 		{"subscribe", func(s subscriptions, ctx context.Context) error { return s.subscribe.Execute(ctx, s.id) },
-			line("InsertSubscribers", []uuid.UUID{alice})},
+			line("InsertSubscribers", []uuid.UUID{alice}), inserted},
 		{"unsubscribe", func(s subscriptions, ctx context.Context) error { return s.unsubscribe.Execute(ctx, s.id) },
-			line("RemoveSubscriber", alice)},
+			line("RemoveSubscriber", alice), removed},
 	}
 }
 
@@ -80,22 +105,7 @@ func TestASubscriptionWritesTheCallersRowUnderTheWorkItemsShare(t *testing.T) {
 				t.Fatal(err)
 			}
 			sharedtest.WantWrites(t, s.w.log.calls, append(sharedCalls(s.id), "Now", tt.write)...)
-			switch tt.name {
-			case "subscribe":
-				want := app.LinkRows{WorkspaceID: acme, ProjectID: web, IssueID: s.id, Targets: []uuid.UUID{alice}, By: alice, At: clockNow}
-				if len(s.subs.inserted) != 1 || len(s.subs.inserted[0].IDs) != 1 || s.subs.inserted[0].IDs[0] == (uuid.UUID{}) {
-					t.Fatalf("inserted %+v; want one row with an id", s.subs.inserted)
-				}
-				want.IDs = s.subs.inserted[0].IDs
-				if !reflect.DeepEqual(s.subs.inserted[0], want) {
-					t.Errorf("inserted %+v; want %+v", s.subs.inserted[0], want)
-				}
-			case "unsubscribe":
-				want := []app.SubscriberRemoval{{IssueID: s.id, SubscriberID: alice, By: alice, At: clockNow}}
-				if !reflect.DeepEqual(s.subs.removed, want) {
-					t.Errorf("removed %+v; want %+v", s.subs.removed, want)
-				}
-			}
+			tt.check(t, s)
 		})
 	}
 }

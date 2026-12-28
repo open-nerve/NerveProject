@@ -107,10 +107,12 @@ func TestProjectChanges(t *testing.T) {
 			{Field: "timezone", Old: ptr("UTC"), New: ptr("Europe/Paris")}, {Field: "cover_image_asset_id", NewID: &cover},
 			{Field: "cover_builtin_id", Old: ptr("cover-01")}}},
 	} {
-		after := before
-		tt.change(&after)
-		if got := domain.ProjectChanges(before, after); !reflect.DeepEqual(got, tt.want) {
-			t.Errorf("%s: ProjectChanges = %s\nwant %s", tt.name, changesText(got), changesText(tt.want))
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			after := before
+			tt.change(&after)
+			if got := domain.ProjectChanges(before, after); !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("ProjectChanges = %s\nwant %s", changesText(got), changesText(tt.want))
+			}
+		})
 	}
 }

@@ -40,7 +40,7 @@ func TestPolicyEndpoints(t *testing.T) {
 		t.Run(prefix.String(), func(t *testing.T) {
 			first, last := prefixEndpoints(t, prefix)
 			if prefix == netip.MustParsePrefix("::ffff:0:0/96") && (!first.Is4In6() || !last.Is4In6()) {
-				t.Fatal("mapped endpoints lost their original IPv6 representation")
+				t.Fatalf("mapped endpoints lost their original IPv6 representation: prefix = %+v", prefix)
 			}
 			t.Run("first", func(t *testing.T) { wantBlocked(t, p, first) })
 			t.Run("last", func(t *testing.T) { wantBlocked(t, p, last) })

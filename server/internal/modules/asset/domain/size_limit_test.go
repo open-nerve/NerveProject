@@ -28,18 +28,20 @@ func TestTheSizeLimitIsTheSameEverywhere(t *testing.T) {
 		{"server/tools/s3fixture/operations.go", `\bmaxSize = (\d+)\b`},
 		{"server/configs/config.yaml", `单文件 1–(\d+) 字节的上限`},
 	} {
-		text, err := os.ReadFile(filepath.Join("../../../../..", written.path))
-		if err != nil {
-			t.Error(err)
-			continue
-		}
-		found := regexp.MustCompile(written.pattern).FindAllSubmatch(text, -1)
-		if len(found) != 1 {
-			t.Errorf("%s: the size limit found %d times; want once", written.path, len(found))
-			continue
-		}
-		if limit, err := strconv.ParseInt(string(found[0][1]), 10, 64); err != nil || limit != domain.MaxObjectSize {
-			t.Errorf("%s: the size limit is %s; want %d", written.path, found[0][1], domain.MaxObjectSize)
-		}
+		t.Run(written.path, func(t *testing.T) {
+			text, err := os.ReadFile(filepath.Join("../../../../..", written.path))
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			found := regexp.MustCompile(written.pattern).FindAllSubmatch(text, -1)
+			if len(found) != 1 {
+				t.Errorf("the size limit found %d times; want once", len(found))
+				return
+			}
+			if limit, err := strconv.ParseInt(string(found[0][1]), 10, 64); err != nil || limit != domain.MaxObjectSize {
+				t.Errorf("the size limit is %s; want %d", found[0][1], domain.MaxObjectSize)
+			}
+		})
 	}
 }

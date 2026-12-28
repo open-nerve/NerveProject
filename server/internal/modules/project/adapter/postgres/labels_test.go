@@ -103,11 +103,13 @@ func TestCreateLabelBreakingAnotherConstraintIsInternal(t *testing.T) {
 		{"its own parent", app.LabelRow{ID: own, ParentID: &own, Name: "Feature"}, "labels_not_own_parent_check"},
 		{"a parent of none", app.LabelRow{ID: uuid.NewV7(), ParentID: &none, Name: "Feature"}, "labels_parent_id_fkey"},
 	} {
-		tt.row.WorkspaceID, tt.row.ProjectID, tt.row.CreatedBy, tt.row.Now = w.acme, w.web, w.alice, now
-		_, err := w.s.CreateLabel(context.Background(), tt.row)
-		if !internalViolation(err, tt.constraint) {
-			t.Errorf("%s: CreateLabel() = %v; want the violation of %s, not a domain error", tt.name, err, tt.constraint)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			tt.row.WorkspaceID, tt.row.ProjectID, tt.row.CreatedBy, tt.row.Now = w.acme, w.web, w.alice, now
+			_, err := w.s.CreateLabel(context.Background(), tt.row)
+			if !internalViolation(err, tt.constraint) {
+				t.Errorf("CreateLabel() = %v; want the violation of %s, not a domain error", err, tt.constraint)
+			}
+		})
 	}
 }
 
@@ -260,8 +262,10 @@ func TestHasChildren(t *testing.T) {
 		id   uuid.UUID
 		want bool
 	}{{"Bug", bug.ID, true}, {"UI", ui.ID, false}, {"Feature", feature.ID, false}, {"no label", uuid.NewV7(), false}} {
-		if got, err := w.s.HasChildren(context.Background(), tt.id); err != nil || got != tt.want {
-			t.Errorf("HasChildren(%s) = %v, %v; want %v", tt.name, got, err, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			if got, err := w.s.HasChildren(context.Background(), tt.id); err != nil || got != tt.want {
+				t.Errorf("HasChildren(%s) = %v, %v; want %v", tt.name, got, err, tt.want)
+			}
+		})
 	}
 }

@@ -102,9 +102,11 @@ func TestCheckNewStateReportsEveryField(t *testing.T) {
 		{"all at once", StateCreate{Name: "", Color: "\x00", Group: GroupTriage, Description: "\x00"},
 			[]shared.FieldError{nameEmpty, colorNUL, groupTriage, descriptionNUL}},
 	} {
-		if got := fieldsOf(t, CheckNewState(tt.s)); !slices.Equal(got, tt.want) {
-			t.Errorf("%s: CheckNewState() fields %+v, want %+v", tt.name, got, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			if got := fieldsOf(t, CheckNewState(tt.s)); !slices.Equal(got, tt.want) {
+				t.Errorf("CheckNewState() fields %+v, want %+v", got, tt.want)
+			}
+		})
 	}
 }
 
@@ -134,9 +136,11 @@ func TestCheckStatePatch(t *testing.T) {
 		{"all at once", StatePatch{Name: ptr("a\x00"), Color: ptr(""), Group: ptr(StateGroup("")), Description: ptr("\x00"), Sequence: ptr(1.0)},
 			[]shared.FieldError{nameNUL, colorEmpty, groupUnknown, descriptionNUL}},
 	} {
-		if got := fieldsOf(t, CheckStatePatch(tt.p)); !slices.Equal(got, tt.want) {
-			t.Errorf("%s: CheckStatePatch() fields %+v, want %+v", tt.name, got, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			if got := fieldsOf(t, CheckStatePatch(tt.p)); !slices.Equal(got, tt.want) {
+				t.Errorf("CheckStatePatch() fields %+v, want %+v", got, tt.want)
+			}
+		})
 	}
 }
 

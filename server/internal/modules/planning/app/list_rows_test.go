@@ -29,7 +29,7 @@ var (
 func newRowWorld(t *testing.T) (w *lockWorld, quiet, done, old, idle, shelved uuid.UUID) {
 	w = newModuleWorld()
 	w.facts[lockProject] = ProjectFacts{WorkspaceID: lockWorkspace, Timezone: "Asia/Shanghai", CycleView: true, ModuleView: true}
-	w.now = time.Date(2026, 11, 7, 17, 0, 0, 0, time.UTC)
+	w.clock.At = time.Date(2026, 11, 7, 17, 0, 0, 0, time.UTC)
 	w.groups = map[uuid.UUID]domain.StateGroup{progressBacklog: domain.GroupBacklog, rowStarted: domain.GroupStarted,
 		progressDone: domain.GroupCompleted, rowCancelled: domain.GroupCancelled}
 	archived := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
@@ -123,11 +123,13 @@ func TestListCyclesReadsOncePerPage(t *testing.T) {
 		project uuid.UUID
 		rows    int
 	}{{"one cycle", lone, 1}, {"three cycles", lockProject, 3}} {
-		w.calls = nil
-		if got, err := w.list(tt.project, false); err != nil || len(got) != tt.rows {
-			t.Errorf("%s: %d rows, %v; want %d rows", tt.name, len(got), err, tt.rows)
-		}
-		w.wantRead(t, domain.ActionCycleRead, "ListCycles", "StateGroups", "CycleCounts", "CycleAssignees", "CycleSnapshotCounts", "Now")
+		t.Run(tt.name, func(t *testing.T) {
+			w.calls = nil
+			if got, err := w.list(tt.project, false); err != nil || len(got) != tt.rows {
+				t.Errorf("%d rows, %v; want %d rows", len(got), err, tt.rows)
+			}
+			w.wantRead(t, domain.ActionCycleRead, "ListCycles", "StateGroups", "CycleCounts", "CycleAssignees", "CycleSnapshotCounts", "Now")
+		})
 	}
 	w.calls = nil
 	got, err := w.list(empty, false)

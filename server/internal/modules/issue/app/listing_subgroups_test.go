@@ -56,7 +56,7 @@ func TestIssueSubgroupsListing(t *testing.T) {
 	sharedtest.WantOrder(t, f.calls, "states", "subgroups", "parents")
 	page.Groups[0].Subgroups[0].Data[0].AssigneeIDs[0] = carol
 	if f.pages[0][0].Issue.ParentID == nil || f.pages[0][0].Issue.AssigneeIDs[0] != bob {
-		t.Fatal("mutated repository row")
+		t.Fatalf("mutated repository row: f.pages = %+v", f.pages)
 	}
 }
 
@@ -93,7 +93,7 @@ func TestIssueCellContinuation(t *testing.T) {
 				t.Fatalf("the whole list's total %v, want %d", page.WholeTotal, r.Total)
 			}
 			if !reflect.DeepEqual(before, in.Query) {
-				t.Fatal("input query mutated")
+				t.Fatalf("input query mutated: before = %+v, want %+v", before, in.Query)
 			}
 			wantReads := f.reads[:1:1]
 			if in.Query.Cursor != nil {

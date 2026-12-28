@@ -42,7 +42,7 @@ func newUpdate() (*app.UpdateIssue, *world, uuid.UUID) {
 
 // updateOver is updateIssue over w's ports.
 func updateOver(w *world) *app.UpdateIssue {
-	return app.NewUpdateIssue(app.UpdateIssueDeps{Locks: w.locks, Clock: clockAt{at: clockNow, log: w.log}, Update: app.NewIssueUpdate(app.IssueUpdateDeps{Events: discardEvents{}, Sanitizer: descriptionSanitizer{}, Answers: w.answers, Issues: w.issues, States: w.project, Labels: w.project, Members: w.project,
+	return app.NewUpdateIssue(app.UpdateIssueDeps{Locks: w.locks, Clock: w.log.clock(), Update: app.NewIssueUpdate(app.IssueUpdateDeps{Events: discardEvents{}, Sanitizer: descriptionSanitizer{}, Answers: w.answers, Issues: w.issues, States: w.project, Labels: w.project, Members: w.project,
 		Profiles: w.profiles})})
 }
 

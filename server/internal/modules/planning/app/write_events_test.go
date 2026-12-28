@@ -80,28 +80,30 @@ func TestCycleAndModuleWritesPublish(t *testing.T) {
 				return written{got.ID, got.UpdatedAt}, err
 			}, nil},
 	} {
-		for _, refusal := range []error{nil, errors.New("a subscriber failed")} {
-			w := tt.world(t)
-			read := w.now
-			events := &deletionEvents{lockWorld: w, refusal: refusal}
-			got, err := tt.write(t, w, events)
-			sharedtest.WantStoppedAt(t, w.calls, tt.last, "Publish "+tt.kind, "End", "Leave")
-			if refusal != nil {
-				if !errors.Is(err, refusal) {
-					t.Errorf("%s: %v, want the publication's error", tt.name, err)
+		t.Run(tt.name, func(t *testing.T) {
+			for _, refusal := range []error{nil, errors.New("a subscriber failed")} {
+				w := tt.world(t)
+				read := w.clock.At
+				events := &deletionEvents{lockWorld: w, refusal: refusal}
+				got, err := tt.write(t, w, events)
+				sharedtest.WantStoppedAt(t, w.calls, tt.last, "Publish "+tt.kind, "End", "Leave")
+				if refusal != nil {
+					if !errors.Is(err, refusal) {
+						t.Errorf("%v, want the publication's error", err)
+					}
+					continue
 				}
-				continue
+				if err != nil || len(events.published) != 1 {
+					t.Fatalf("%v, published %+v; want the one event", err, events.published)
+				}
+				e, by := events.published[0], lockEditor
+				want := shared.Event{ID: e.ID, Type: tt.kind, OccurredAt: e.OccurredAt, WorkspaceID: lockWorkspace, ProjectID: lockProject, ActorID: &by,
+					Entity: shared.EntityRef{Kind: tt.entity, ID: got.id}, Changes: tt.changes}
+				if e.ID == uuid.Nil() || !e.OccurredAt.Equal(read) || !got.stamped.Equal(read) || !reflect.DeepEqual(e, want) {
+					t.Errorf("published %+v\nwant %+v at %v, the one reading, which the write stamped (%v)", e, want, read, got.stamped)
+				}
 			}
-			if err != nil || len(events.published) != 1 {
-				t.Fatalf("%s: %v, published %+v; want the one event", tt.name, err, events.published)
-			}
-			e, by := events.published[0], lockEditor
-			want := shared.Event{ID: e.ID, Type: tt.kind, OccurredAt: e.OccurredAt, WorkspaceID: lockWorkspace, ProjectID: lockProject, ActorID: &by,
-				Entity: shared.EntityRef{Kind: tt.entity, ID: got.id}, Changes: tt.changes}
-			if e.ID == uuid.Nil() || !e.OccurredAt.Equal(read) || !got.stamped.Equal(read) || !reflect.DeepEqual(e, want) {
-				t.Errorf("%s: published %+v\nwant %+v at %v, the one reading, which the write stamped (%v)", tt.name, e, want, read, got.stamped)
-			}
-		}
+		})
 	}
 }
 

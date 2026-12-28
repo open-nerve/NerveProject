@@ -13,6 +13,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 type commentBindingProbe struct {
@@ -44,7 +45,7 @@ func TestCommentAssetsLockBeforeWrite(t *testing.T) {
 						locks++
 						locked = q
 						if f.inserted != nil || f.updated != nil || f.marked != nil || f.subscribed != nil || slices.Contains(w.log.calls, "Now") {
-							t.Error("comment wrote or read clock before complete asset lock")
+							t.Errorf("comment wrote or read clock before complete asset lock: f.inserted = %+v; f.updated = %+v; f.marked = %+v; f.subscribed = %+v; w.log.calls = %q", f.inserted, f.updated, f.marked, f.subscribed, w.log.calls)
 						}
 						if q.ActorID != alice || q.Host.WorkspaceID != acme || q.Host.ProjectID != web || q.Host.IssueID != f.current.IssueID || q.Host.CommentID == uuid.Nil() || q.NewComment == edit || !slices.Equal(q.ImageIDs, []uuid.UUID{bob, carol}) {
 							t.Error("wrong locked content scope", q)
@@ -60,14 +61,14 @@ func TestCommentAssetsLockBeforeWrite(t *testing.T) {
 					bind: func(q app.ContentBindRequest, got time.Time) error {
 						binds++
 						if locks != 1 || !reflect.DeepEqual(q, locked) || !got.Equal(at) {
-							t.Error("binding did not reuse locked set and time")
+							t.Errorf("binding did not reuse locked set and time: locks = %d, want 1; q = %+v, want %+v; got = %+v, want %+v", locks, q, locked, got, at)
 						}
 						written := f.inserted
 						if edit {
 							written = f.updated
 						}
 						if written == nil || written.Comment.ID != q.Host.CommentID || !written.At.Equal(at) || len(p.rows) != 0 {
-							t.Error("binding must follow INSERT/UPDATE and precede event")
+							t.Errorf("binding must follow INSERT/UPDATE and precede event: written = %+v; len(p.rows) = %d, want 0", written, len(p.rows))
 						}
 						if fail == "bind" {
 							return errDisk
@@ -77,17 +78,17 @@ func TestCommentAssetsLockBeforeWrite(t *testing.T) {
 				}
 				p.before = func(e shared.Event) {
 					if binds != 1 || !e.OccurredAt.Equal(at) || e.Entity.ID != locked.Host.CommentID {
-						t.Error("event preceded content or had another stamp")
+						t.Errorf("event preceded content or had another stamp: binds = %d, want 1; e.OccurredAt = %+v, want %+v; e.Entity.ID = %+v, want %+v", binds, e.OccurredAt, at, e.Entity.ID, locked.Host.CommentID)
 					}
 				}
 				html := fmt.Sprintf(`<p>Images</p><image-component src="%s"></image-component><image-component src="%s"></image-component>`, bob, carol)
 				var got domain.Comment
 				var err error
 				if edit {
-					u := app.NewUpdateIssueComment(app.UpdateIssueCommentDeps{ContentBindings: probe, Events: p, Locks: w.locks, Comments: f, Members: w.project, Sanitizer: content.NewSanitizer(), Clock: clockAt{at: earlier, log: w.log}})
+					u := app.NewUpdateIssueComment(app.UpdateIssueCommentDeps{ContentBindings: probe, Events: p, Locks: w.locks, Comments: f, Members: w.project, Sanitizer: content.NewSanitizer(), Clock: sharedtest.Clock{At: earlier, Log: &w.log.calls}})
 					got, err = u.Execute(as(alice), f.current.ID, html)
 				} else {
-					u := app.NewCreateIssueComment(app.CreateIssueCommentDeps{ContentBindings: probe, Events: p, Locks: w.locks, Comments: f, Members: w.project, Sanitizer: content.NewSanitizer(), Clock: clockAt{at: earlier, log: w.log}})
+					u := app.NewCreateIssueComment(app.CreateIssueCommentDeps{ContentBindings: probe, Events: p, Locks: w.locks, Comments: f, Members: w.project, Sanitizer: content.NewSanitizer(), Clock: sharedtest.Clock{At: earlier, Log: &w.log.calls}})
 					got, err = u.Execute(as(alice), f.current.IssueID, domain.NewComment{HTML: html, AttachmentIDs: []uuid.UUID{dave}})
 				}
 				if fail != "" {

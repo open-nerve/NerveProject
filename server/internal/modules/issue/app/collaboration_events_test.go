@@ -37,13 +37,13 @@ func TestCommentEvents(t *testing.T) {
 				}
 				p.before = func(shared.Event) {
 					if operation == "create" && f.inserted == nil || operation == "update" && f.updated == nil || operation == "delete" && f.deleted == nil {
-						t.Fatal("published before business write")
+						t.Fatalf("published before business write: operation = %q; f.inserted = %+v; f.updated = %+v; f.deleted = %+v", operation, f.inserted, f.updated, f.deleted)
 					}
 					if operation == "delete" && w.log.calls[len(w.log.calls)-1] != line("DeleteCommentReactionRows", f.current.ID) {
-						t.Fatal("published before child reaction deletion")
+						t.Fatalf("published before child reaction deletion: w.log.calls = %q", w.log.calls)
 					}
 				}
-				clock := clockAt{at: clockNow, log: w.log}
+				clock := w.log.clock()
 				id, issue := f.current.ID, f.current.IssueID
 				html := "<p>After</p><script>bad()</script>"
 				var err error
@@ -116,10 +116,10 @@ func TestReactionEvents(t *testing.T) {
 						id = uuid.NewV7()
 						field, kind = "comment", "comment_reaction"
 						key := app.ReactionKey{ResourceID: container, ActorID: alice, Reaction: "10084-65039"}
-						d := app.AddCommentReactionDeps{Events: p, Locks: w.locks, Comments: f, Reactions: f, Clock: clockAt{at: clockNow, log: w.log}}
+						d := app.AddCommentReactionDeps{Events: p, Locks: w.locks, Comments: f, Reactions: f, Clock: w.log.clock()}
 						p.before = func(shared.Event) {
 							if remove && f.removed == nil || !remove && f.added == nil {
-								t.Fatal("event preceded reaction write")
+								t.Fatalf("event preceded reaction write: remove = %t; f.removed = %+v; f.added = %+v", remove, f.removed, f.added)
 							}
 						}
 						if remove {
@@ -132,7 +132,7 @@ func TestReactionEvents(t *testing.T) {
 							}
 						}
 						if f.marked != nil || f.updated != nil || w.issues.activities != nil {
-							t.Fatal("comment reaction touched parent audit")
+							t.Fatalf("comment reaction touched parent audit: f.marked = %+v; f.updated = %+v; w.issues.activities = %+v", f.marked, f.updated, w.issues.activities)
 						}
 					} else {
 						_, _, world, f, target := newReaction()
@@ -140,10 +140,10 @@ func TestReactionEvents(t *testing.T) {
 						container = target
 						id = uuid.NewV7()
 						key := app.ReactionKey{ResourceID: container, ActorID: alice, Reaction: "10084-65039"}
-						d := app.AddIssueReactionDeps{Events: p, Locks: w.locks, Reactions: f, Clock: clockAt{at: clockNow, log: w.log}}
+						d := app.AddIssueReactionDeps{Events: p, Locks: w.locks, Reactions: f, Clock: w.log.clock()}
 						p.before = func(shared.Event) {
 							if remove && f.removed == nil || !remove && f.added == nil {
-								t.Fatal("event preceded reaction write")
+								t.Fatalf("event preceded reaction write: remove = %t; f.removed = %+v; f.added = %+v", remove, f.removed, f.added)
 							}
 						}
 						if remove {
@@ -157,7 +157,7 @@ func TestReactionEvents(t *testing.T) {
 						}
 					}
 					if id == container || id == alice || container == alice {
-						t.Fatal("fixture must distinguish row/container/actor")
+						t.Fatalf("fixture must distinguish row/container/actor: id = %+v; container = %+v; alice = %+v", id, container, alice)
 					}
 					if fail {
 						if !errors.Is(err, errDisk) {
@@ -182,111 +182,127 @@ func TestReactionEvents(t *testing.T) {
 	}
 }
 
+// A comment's write that is refused, or whose rows cannot be written, answers
+// why and publishes nothing.
 func TestCommentEventsRefused(t *testing.T) {
-	for _, operation := range []string{"create", "update", "delete"} {
-		for _, refusal := range []string{"hidden", "project archived", "issue archived", "business SQL fails", "reaction read fails", "not author"} {
-			if operation == "create" && refusal == "not author" || operation != "update" && refusal == "reaction read fails" {
-				continue
+	const create, update, remove = "create", "update", "delete"
+	hidden := func(w *world, _ *writableComments) { w.auth.answers = []error{shared.ErrNotVisible} }
+	projectArchived := func(w *world, _ *writableComments) { w.project.locked.Archived = true }
+	issueArchived := func(w *world, _ *writableComments) { w.issues.archivedAt = &earlier }
+	another := func(_ *world, f *writableComments) { f.current.ActorID = bob }
+	failing := func(port string) func(*world, *writableComments) {
+		return func(w *world, _ *writableComments) { w.log.fail = port }
+	}
+	for _, tt := range []struct {
+		operation, name string
+		make            func(*world, *writableComments)
+		want            error
+	}{
+		{create, "hidden", hidden, domain.ErrIssueNotFound},
+		{create, "project archived", projectArchived, domain.ErrProjectArchived},
+		{create, "issue archived", issueArchived, domain.ErrIssueArchived},
+		{create, "the row is not written", failing("InsertComment"), errDisk},
+		{update, "hidden", hidden, domain.ErrCommentNotFound},
+		{update, "project archived", projectArchived, domain.ErrProjectArchived},
+		{update, "issue archived", issueArchived, domain.ErrIssueArchived},
+		{update, "not the author", another, domain.ErrNotAuthor},
+		{update, "the row is not written", failing("UpdateComment"), errDisk},
+		{update, "its reactions are not read", failing("CommentReactions"), errDisk},
+		{remove, "hidden", hidden, domain.ErrCommentNotFound},
+		{remove, "project archived", projectArchived, domain.ErrProjectArchived},
+		{remove, "issue archived", issueArchived, domain.ErrIssueArchived},
+		{remove, "not the author", another, domain.ErrNotAuthor},
+		{remove, "its reactions are not deleted", failing("DeleteCommentReactionRows"), errDisk},
+	} {
+		t.Run(line(tt.operation, tt.name), func(t *testing.T) {
+			_, _, w, f := newCommentWrites()
+			p := &recordedEvents{t: t}
+			tt.make(w, f)
+			clock := w.log.clock()
+			var err error
+			switch tt.operation {
+			case create:
+				_, err = app.NewCreateIssueComment(app.CreateIssueCommentDeps{Events: p, Locks: w.locks, Comments: f, Members: w.project, Sanitizer: content.NewSanitizer(), Clock: clock}).Execute(as(alice), f.current.IssueID, domain.NewComment{HTML: "<p>After</p>"})
+			case update:
+				_, err = app.NewUpdateIssueComment(app.UpdateIssueCommentDeps{Events: p, Locks: w.locks, Comments: f, Members: w.project, Sanitizer: content.NewSanitizer(), Clock: clock}).Execute(as(alice), f.current.ID, "<p>After</p>")
+			case remove:
+				err = app.NewDeleteIssueComment(app.DeleteIssueCommentDeps{Events: p, Locks: w.locks, Comments: f, Clock: clock}).Execute(as(alice), f.current.ID)
 			}
-			t.Run(line(operation, refusal), func(t *testing.T) {
-				_, _, w, f := newCommentWrites()
-				p := &recordedEvents{t: t}
-				switch refusal {
-				case "hidden":
-					w.auth.answers = []error{shared.ErrNotVisible}
-				case "project archived":
-					w.project.locked.Archived = true
-				case "issue archived":
-					w.issues.archivedAt = &earlier
-				case "reaction read fails":
-					w.log.fail = "CommentReactions"
-				case "not author":
-					f.current.ActorID = bob
-				case "business SQL fails":
-					w.log.fail = map[string]string{"create": "InsertComment", "update": "UpdateComment", "delete": "DeleteCommentReactionRows"}[operation]
-				}
-				clock := clockAt{at: clockNow, log: w.log}
-				var err error
-				switch operation {
-				case "create":
-					_, err = app.NewCreateIssueComment(app.CreateIssueCommentDeps{Events: p, Locks: w.locks, Comments: f, Members: w.project, Sanitizer: content.NewSanitizer(), Clock: clock}).Execute(as(alice), f.current.IssueID, domain.NewComment{HTML: "<p>After</p>"})
-				case "update":
-					_, err = app.NewUpdateIssueComment(app.UpdateIssueCommentDeps{Events: p, Locks: w.locks, Comments: f, Members: w.project, Sanitizer: content.NewSanitizer(), Clock: clock}).Execute(as(alice), f.current.ID, "<p>After</p>")
-				case "delete":
-					err = app.NewDeleteIssueComment(app.DeleteIssueCommentDeps{Events: p, Locks: w.locks, Comments: f, Clock: clock}).Execute(as(alice), f.current.ID)
-				}
-				if err == nil || len(p.rows) != 0 {
-					t.Fatal("refused write published", err, p.rows)
-				}
-			})
-		}
+			if !errors.Is(err, tt.want) || len(p.rows) != 0 {
+				t.Errorf("%s: %v with events %+v; want %v and none", tt.operation, err, p.rows, tt.want)
+			}
+		})
 	}
 }
 
+// A reaction that is refused, or whose row cannot be written, answers why and
+// publishes nothing: on a work item and on a comment, added and taken back.
 func TestReactionEventsRefused(t *testing.T) {
-	for _, comment := range []bool{false, true} {
-		for _, remove := range []bool{false, true} {
-			for _, refusal := range []string{"hidden", "project archived", "issue archived", "duplicate or absent", "business SQL fails"} {
-				t.Run(line("comment", comment, remove, refusal), func(t *testing.T) {
-					p := &recordedEvents{t: t}
-					var w *world
-					var err error
-					configure := func(world *world) {
-						w = world
-						switch refusal {
-						case "hidden":
-							w.auth.answers = []error{shared.ErrNotVisible}
-						case "project archived":
-							w.project.locked.Archived = true
-						case "issue archived":
-							w.issues.archivedAt = &earlier
-						}
+	type refusal struct {
+		name string
+		make func(*world)
+		want error
+	}
+	common := []refusal{
+		{"project archived", func(w *world) { w.project.locked.Archived = true }, domain.ErrProjectArchived},
+		{"issue archived", func(w *world) { w.issues.archivedAt = &earlier }, domain.ErrIssueArchived},
+	}
+	hidden := func(w *world) { w.auth.answers = []error{shared.ErrNotVisible} }
+	failing := func(port string) refusal {
+		return refusal{"the row is not written", func(w *world) { w.log.fail = port }, errDisk}
+	}
+	none := func(*world) {}
+	for _, tt := range []struct {
+		name    string
+		comment bool
+		remove  bool
+		there   bool // whether the caller has the reaction already
+		cases   []refusal
+	}{
+		{"added to a work item", false, false, false, append(common, refusal{"hidden", hidden, domain.ErrIssueNotFound}, failing("InsertIssueReaction"))},
+		{"added twice to a work item", false, false, true, []refusal{{"there already", none, domain.ErrReactionExists}}},
+		{"taken back from a work item", false, true, true, append(common, refusal{"hidden", hidden, domain.ErrIssueNotFound}, failing("DeleteIssueReaction"))},
+		{"taken back twice from a work item", false, true, false, []refusal{{"not there", none, domain.ErrReactionNotFound}}},
+		{"added to a comment", true, false, false, append(common, refusal{"hidden", hidden, domain.ErrCommentNotFound}, failing("InsertCommentReaction"))},
+		{"added twice to a comment", true, false, true, []refusal{{"there already", none, domain.ErrReactionExists}}},
+		{"taken back from a comment", true, true, true, append(common, refusal{"hidden", hidden, domain.ErrCommentNotFound}, failing("DeleteCommentReaction"))},
+		{"taken back twice from a comment", true, true, false, []refusal{{"not there", none, domain.ErrReactionNotFound}}},
+	} {
+		for _, refused := range tt.cases {
+			t.Run(line(tt.name, refused.name), func(t *testing.T) {
+				p := &recordedEvents{t: t}
+				var err error
+				if tt.comment {
+					_, _, w, f := newCommentReaction()
+					refused.make(w)
+					key := app.ReactionKey{ResourceID: f.current.ID, ActorID: alice, Reaction: "128077-65039"}
+					if tt.there {
+						f.rows[key] = domain.CommentReaction{ID: uuid.NewV7(), CommentID: f.current.ID, Reaction: key.Reaction}
 					}
-					seed := remove != (refusal == "duplicate or absent")
-					if comment {
-						_, _, world, f := newCommentReaction()
-						configure(world)
-						key := app.ReactionKey{ResourceID: f.current.ID, ActorID: alice, Reaction: "128077-65039"}
-						if seed {
-							f.rows[key] = domain.CommentReaction{ID: uuid.NewV7(), CommentID: f.current.ID, Reaction: key.Reaction}
-						}
-						if refusal == "business SQL fails" {
-							w.log.fail = "InsertCommentReaction"
-							if remove {
-								w.log.fail = "DeleteCommentReaction"
-							}
-						}
-						d := app.AddCommentReactionDeps{Events: p, Locks: w.locks, Comments: f, Reactions: f, Clock: clockAt{at: clockNow, log: w.log}}
-						if remove {
-							err = app.NewRemoveCommentReaction(d).Execute(as(alice), key.ResourceID, key.Reaction)
-						} else {
-							_, err = app.NewAddCommentReaction(d).Execute(as(alice), key.ResourceID, key.Reaction)
-						}
+					d := app.AddCommentReactionDeps{Events: p, Locks: w.locks, Comments: f, Reactions: f, Clock: w.log.clock()}
+					if tt.remove {
+						err = app.NewRemoveCommentReaction(d).Execute(as(alice), key.ResourceID, key.Reaction)
 					} else {
-						_, _, world, f, id := newReaction()
-						configure(world)
-						key := app.ReactionKey{ResourceID: id, ActorID: alice, Reaction: "128077-65039"}
-						if seed {
-							f.rows[key] = domain.IssueReaction{ID: uuid.NewV7(), IssueID: id, Reaction: key.Reaction}
-						}
-						if refusal == "business SQL fails" {
-							w.log.fail = "InsertIssueReaction"
-							if remove {
-								w.log.fail = "DeleteIssueReaction"
-							}
-						}
-						d := app.AddIssueReactionDeps{Events: p, Locks: w.locks, Reactions: f, Clock: clockAt{at: clockNow, log: w.log}}
-						if remove {
-							err = app.NewRemoveIssueReaction(d).Execute(as(alice), id, key.Reaction)
-						} else {
-							_, err = app.NewAddIssueReaction(d).Execute(as(alice), id, key.Reaction)
-						}
+						_, err = app.NewAddCommentReaction(d).Execute(as(alice), key.ResourceID, key.Reaction)
 					}
-					if err == nil || len(p.rows) != 0 {
-						t.Fatal("refused reaction published", err, p.rows)
+				} else {
+					_, _, w, f, id := newReaction()
+					refused.make(w)
+					key := app.ReactionKey{ResourceID: id, ActorID: alice, Reaction: "128077-65039"}
+					if tt.there {
+						f.rows[key] = domain.IssueReaction{ID: uuid.NewV7(), IssueID: id, Reaction: key.Reaction}
 					}
-				})
-			}
+					d := app.AddIssueReactionDeps{Events: p, Locks: w.locks, Reactions: f, Clock: w.log.clock()}
+					if tt.remove {
+						err = app.NewRemoveIssueReaction(d).Execute(as(alice), id, key.Reaction)
+					} else {
+						_, err = app.NewAddIssueReaction(d).Execute(as(alice), id, key.Reaction)
+					}
+				}
+				if !errors.Is(err, refused.want) || len(p.rows) != 0 {
+					t.Errorf("%v with events %+v; want %v and none", err, p.rows, refused.want)
+				}
+			})
 		}
 	}
 }

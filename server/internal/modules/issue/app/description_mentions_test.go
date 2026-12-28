@@ -34,10 +34,10 @@ func mentioned(ids ...uuid.UUID) []shared.Change {
 // mentionCreate and mentionUpdate are eventCreate and eventUpdate with the
 // real sanitizer, which reads the mentions out of a description.
 func mentionCreate(w *world, p shared.EventPublisher) *app.CreateIssue {
-	return app.NewCreateIssue(app.CreateIssueDeps{Locks: w.locks, Creation: app.NewIssueCreation(app.IssueCreationDeps{Attachments: noIssueAttachments{}, Events: p, Issues: w.issues, Sequences: w.project, States: w.project, Labels: w.project, Members: w.project, Profiles: w.profiles, Clock: clockAt{at: clockNow, log: w.log}, Sanitizer: content.NewSanitizer()})})
+	return app.NewCreateIssue(app.CreateIssueDeps{Locks: w.locks, Creation: app.NewIssueCreation(app.IssueCreationDeps{Attachments: noIssueAttachments{}, Events: p, Issues: w.issues, Sequences: w.project, States: w.project, Labels: w.project, Members: w.project, Profiles: w.profiles, Clock: w.log.clock(), Sanitizer: content.NewSanitizer()})})
 }
 func mentionUpdate(w *world, p shared.EventPublisher) *app.UpdateIssue {
-	return app.NewUpdateIssue(app.UpdateIssueDeps{Locks: w.locks, Clock: clockAt{at: clockNow, log: w.log}, Update: app.NewIssueUpdate(app.IssueUpdateDeps{Events: p, Answers: w.answers, Issues: w.issues, States: w.project, Labels: w.project, Members: w.project, Profiles: w.profiles, Sanitizer: content.NewSanitizer()})})
+	return app.NewUpdateIssue(app.UpdateIssueDeps{Locks: w.locks, Clock: w.log.clock(), Update: app.NewIssueUpdate(app.IssueUpdateDeps{Events: p, Answers: w.answers, Issues: w.issues, States: w.project, Labels: w.project, Members: w.project, Profiles: w.profiles, Sanitizer: content.NewSanitizer()})})
 }
 
 // subscribed are the InsertSubscribers calls of w's log, each with the

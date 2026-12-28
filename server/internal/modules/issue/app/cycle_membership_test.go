@@ -33,11 +33,11 @@ func planningOf(w *world) *fakePlanning {
 func joinCreate(w *world, p *fakePlanning, events shared.EventPublisher) *app.CreateIssue {
 	return app.NewCreateIssue(app.CreateIssueDeps{Locks: w.locks, Creation: app.NewIssueCreation(app.IssueCreationDeps{Attachments: noIssueAttachments{},
 		Events: events, Sanitizer: descriptionSanitizer{}, Issues: w.issues, Sequences: w.project, States: w.project, Labels: w.project,
-		Members: w.project, Planning: p, Profiles: w.profiles, Clock: clockAt{at: clockNow, log: w.log}})})
+		Members: w.project, Planning: p, Profiles: w.profiles, Clock: w.log.clock()})})
 }
 
 func joinUpdate(w *world, p *fakePlanning, events shared.EventPublisher) *app.UpdateIssue {
-	return app.NewUpdateIssue(app.UpdateIssueDeps{Locks: w.locks, Clock: clockAt{at: clockNow, log: w.log}, Update: app.NewIssueUpdate(app.IssueUpdateDeps{Events: events, Sanitizer: descriptionSanitizer{}, Answers: w.answers, Issues: w.issues,
+	return app.NewUpdateIssue(app.UpdateIssueDeps{Locks: w.locks, Clock: w.log.clock(), Update: app.NewIssueUpdate(app.IssueUpdateDeps{Events: events, Sanitizer: descriptionSanitizer{}, Answers: w.answers, Issues: w.issues,
 		States: w.project, Labels: w.project, Members: w.project, Planning: p, Profiles: w.profiles})})
 }
 

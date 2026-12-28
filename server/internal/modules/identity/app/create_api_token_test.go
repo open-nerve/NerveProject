@@ -16,6 +16,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/domain"
 	"github.com/open-nerve/NerveProject/server/internal/platform/clock/clocktest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // credentialFixture is the credential lock over fakes that share one call
@@ -24,7 +25,7 @@ type credentialFixture struct {
 	log    *callLog
 	creds  *fakeCredentials
 	tokens *fakeAPITokens
-	tx     *fakeTx
+	tx     *sharedtest.Tx
 	logs   *bytes.Buffer
 }
 
@@ -34,7 +35,7 @@ func newCredentialFixture() *credentialFixture {
 		log:    log,
 		creds:  &fakeCredentials{log: log, account: app.LockedAccount{PasswordHash: "hashed:Tr0ub4dor&3", Active: true}, session: validCredential()},
 		tokens: &fakeAPITokens{log: log, credential: validToken()},
-		tx:     &fakeTx{},
+		tx:     &sharedtest.Tx{},
 		logs:   &bytes.Buffer{},
 	}
 }
@@ -86,8 +87,8 @@ func TestCreateAPIToken(t *testing.T) {
 	// Locked, the credential checked again under the lock, then inserted:
 	// one transaction (M2 design 3.5).
 	wantCalls := []string{"lock " + userID.String(), "session " + sessionID.String(), "insert " + n.ID.String()}
-	if !slices.Equal(f.log.calls, wantCalls) || f.tx.calls != 1 {
-		t.Errorf("calls = %q in %d transactions, want %q in one", f.log.calls, f.tx.calls, wantCalls)
+	if !slices.Equal(f.log.calls, wantCalls) || f.tx.Calls != 1 {
+		t.Errorf("calls = %q in %d transactions, want %q in one", f.log.calls, f.tx.Calls, wantCalls)
 	}
 	logs := f.logs.String()
 	if !strings.Contains(logs, `"msg":"API token created"`) || !strings.Contains(logs, `"user_id":"`+userID.String()) ||
@@ -116,9 +117,11 @@ func TestCreateAPITokenStoresAndAnswersTheExpiryInUTC(t *testing.T) {
 		name string
 		at   *time.Time
 	}{{"row", f.tokens.created[0].ExpiresAt}, {"answer", got.ExpiresAt}} {
-		if held.at == nil || held.at.Location() != time.UTC || held.at.Format(time.RFC3339Nano) != want {
-			t.Errorf("the %s's expiry = %v, want %s in UTC", held.name, held.at, want)
-		}
+		t.Run(held.name, func(t *testing.T) {
+			if held.at == nil || held.at.Location() != time.UTC || held.at.Format(time.RFC3339Nano) != want {
+				t.Errorf("the %s's expiry = %v, want %s in UTC", held.name, held.at, want)
+			}
+		})
 	}
 }
 
@@ -215,7 +218,7 @@ func TestCreateAPITokenChecksTheSpecFirst(t *testing.T) {
 	_, err := f.createAPIToken().Execute(shared.WithActor(context.Background(), sessionActor), domain.APITokenSpec{Label: &empty})
 
 	var se *shared.Error
-	if !errors.As(err, &se) || se.Code != shared.CodeValidationFailed || len(f.log.calls) != 0 || f.tx.calls != 0 {
-		t.Errorf("Execute() = %v after calls %q in %d transactions, want 422 before any, in none", err, f.log.calls, f.tx.calls)
+	if !errors.As(err, &se) || se.Code != shared.CodeValidationFailed || len(f.log.calls) != 0 || f.tx.Calls != 0 {
+		t.Errorf("Execute() = %v after calls %q in %d transactions, want 422 before any, in none", err, f.log.calls, f.tx.Calls)
 	}
 }

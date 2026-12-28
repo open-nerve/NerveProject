@@ -107,10 +107,12 @@ func TestContentEqual(t *testing.T) {
 		{"calendar", func(c *domain.Content) { c.DisplayFilters.Calendar.ShowWeekends = true }},
 		{"a property", func(c *domain.Content) { c.DisplayProperties.Link = true }},
 	} {
-		changed := stored()
-		tt.change(&changed)
-		if stored().Equal(changed) || changed.Equal(stored()) {
-			t.Errorf("%s: equal after a change", tt.name)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			changed := stored()
+			tt.change(&changed)
+			if stored().Equal(changed) || changed.Equal(stored()) {
+				t.Error("equal after a change")
+			}
+		})
 	}
 }

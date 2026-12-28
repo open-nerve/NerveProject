@@ -12,6 +12,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // fakeStore's reads and writes of one project membership: it logs each
@@ -132,7 +133,7 @@ func newMemberWrites() *writeFixture {
 	web.members[frank] = app.Membership{ID: frankInWeb, Role: shared.RoleAdmin, Active: true}
 	web.members[ivy] = app.Membership{ID: ivyInWeb, Role: shared.RoleGuest, Active: true}
 	f.members.roles[acme.ID][frank] = shared.RoleMember
-	f.auth.grants[grantKey{gina, acme.ID}] = shared.Grant{WorkspaceRole: shared.RoleAdmin, ProjectRole: shared.RoleMember, ProjectAdmin: true}
+	f.auth.Grants[sharedtest.Who{gina, acme.ID}] = shared.Grant{WorkspaceRole: shared.RoleAdmin, ProjectRole: shared.RoleMember, ProjectAdmin: true}
 	return f
 }
 
@@ -171,9 +172,9 @@ func (tt outcome) check(t *testing.T, err error, f *writeFixture) {
 	case err == nil, tt.want != nil && !errors.Is(err, tt.want):
 		t.Errorf("%s: Execute() = %v; want %v, or an error of the write's own for nil", tt.name, err, tt.want)
 	}
-	if slices.Contains(f.log.calls, "Begin") && !f.tx.answered(err) {
+	if slices.Contains(f.log.calls, "Begin") && !f.tx.Answered(err) {
 		t.Errorf("%s: Execute() = %v, the transaction's function returned %v, its commit failing with %v; want the answer to come out "+
-			"of the transaction as itself", tt.name, err, f.tx.returned, f.tx.commitErr)
+			"of the transaction as itself", tt.name, err, f.tx.Returned, f.tx.CommitErr)
 	}
 	lockPath.WantGotTo(t, f.log.calls, tt.steps...)
 }

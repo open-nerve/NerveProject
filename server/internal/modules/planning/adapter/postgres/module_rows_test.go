@@ -12,12 +12,13 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning"
 	postgresadapter "github.com/open-nerve/NerveProject/server/internal/modules/planning/adapter/postgres"
-	"github.com/open-nerve/NerveProject/server/internal/platform/purge"
+	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
+	"github.com/open-nerve/NerveProject/server/internal/platform/purge/purgetest"
 	"github.com/open-nerve/NerveProject/server/internal/platform/rowdeletion"
 )
 
-// rowTables are the planning tables but cycles (store_test.go), in the purge's order, children first.
-var rowTables = []string{"module_user_properties", "module_links", "module_members", "modules", "cycle_user_properties"}
+// rowTables are the planning tables in the purge's order, children first.
+var rowTables = []string{"module_user_properties", "module_links", "module_members", "modules", "cycle_user_properties", "cycles"}
 
 // planningRow inserts the row id of table, a planning table, in project, deleted at deleted when it is not nil. A member, a link or a page's preferences hangs from a live module, or cycle, of its own, named after the
 // row, so rows of one table never share a parent (a member, an address or an account's preferences is unique in its
@@ -125,41 +126,13 @@ func TestDeleteProjectPlanningRows(t *testing.T) {
 	}
 }
 
-// Each table's purge deletes, a bounded page at a time after its cursor, its rows deleted before the cutoff; the row
-// deleted at the cutoff, a recent one and a live one stay. Dropping the cursor, the limit or using <= fails here.
 func TestPurgePlanningTables(t *testing.T) {
 	for _, table := range rowTables {
 		t.Run(table, func(t *testing.T) {
-			s, pool := newStore(t)
-			ctx := context.Background()
+			_, pool := newStore(t)
 			w := newWorld(t, pool)
-			cutoff := now.Add(-60 * 24 * time.Hour)
-			old, older, recent := now.Add(-61*24*time.Hour), now.Add(-62*24*time.Hour), now.Add(-59*24*time.Hour)
-			for _, row := range []struct {
-				n  int
-				at *time.Time
-			}{{30, &older}, {10, &old}, {20, &cutoff}, {40, &recent}, {50, nil}} {
-				planningRow(t, pool, w, table, w.web, purgeID(row.n), row.at)
-			}
-			first, err := s.Purger().Page(ctx, cutoff, 1, purge.Cursor{Table: table})
-			if err != nil || first.Scanned != 1 || first.Deleted != 1 || first.Cursor.After != purgeID(10) {
-				t.Fatalf("first batch=%+v,%v; want the lowest eligible id only", first, err)
-			}
-			skipped, err := s.Purger().Page(ctx, cutoff, 1, purge.Cursor{Table: table, After: purgeID(30)})
-			if err != nil || skipped.Scanned != 0 || skipped.Deleted != 0 {
-				t.Fatalf("after the greatest=%+v,%v; want empty", skipped, err)
-			}
-			if deleted := purgeAll(t, planning.Provide(pool, nil).Purger, cutoff); deleted != 1 {
-				t.Fatalf("planning purge deleted %d; want the remaining one", deleted)
-			}
-			var left []uuid.UUID
-			if err := pool.QueryRow(ctx, "SELECT coalesce(array_agg(id ORDER BY id),'{}') FROM "+table+" WHERE id=ANY($1)",
-				[]uuid.UUID{purgeID(10), purgeID(20), purgeID(30), purgeID(40), purgeID(50)}).Scan(&left); err != nil {
-				t.Fatal(err)
-			}
-			if !slices.Equal(left, []uuid.UUID{purgeID(20), purgeID(40), purgeID(50)}) {
-				t.Fatalf("boundary/recent/live=%v; want 20,40,50", left)
-			}
+			purgetest.Table{Name: table, Pool: pool, Tx: postgres.NewTxManager(pool, time.Second), Purger: planning.Provide(pool, nil).Purger, Now: now,
+				Insert: func(n int, deleted *time.Time) { planningRow(t, pool, w, table, w.web, purgetest.ID(n), deleted) }}.Check(t)
 		})
 	}
 }
@@ -184,28 +157,10 @@ func TestModulePurgeChildrenFirst(t *testing.T) {
 	cycle(t, pool, w, w.web, sprint, &old)
 	exec(t, pool, `INSERT INTO cycle_user_properties (id, workspace_id, project_id, cycle_id, user_id, deleted_at) VALUES ($1, $2, $3, $4, $5, $6)`,
 		uuid.NewV7(), w.workspace, w.web, sprint, w.by, old)
-	if deleted := purgeAll(t, purger, cutoff); deleted != 6 {
-		t.Errorf("direct deletions=%d; want 6, none taken by a parent's CASCADE", deleted)
+	if deleted, err := purgetest.All(t.Context(), purger, cutoff, 1); err != nil || deleted != 6 {
+		t.Errorf("deleted %d, %v; want 6, none taken by a parent's CASCADE", deleted, err)
 	}
-	if !slices.Equal(purger.Tables(), []string{"module_user_properties", "module_links", "module_members", "modules", "cycle_user_properties", "cycles"}) {
-		t.Errorf("directory=%v", purger.Tables())
-	}
-}
-
-// purgeAll pages purger to its end a row at a time, counting its own deletions.
-func purgeAll(t *testing.T, purger *purge.Purger, cutoff time.Time) int {
-	t.Helper()
-	deleted := 0
-	cursor := purge.Cursor{}
-	for {
-		p, err := purger.Page(context.Background(), cutoff, 1, cursor)
-		if err != nil {
-			t.Fatal(err)
-		}
-		deleted += p.Deleted
-		if p.Done {
-			return deleted
-		}
-		cursor = p.Cursor
+	if !slices.Equal(purger.Tables(), rowTables) {
+		t.Errorf("purges %q, want %q", purger.Tables(), rowTables)
 	}
 }

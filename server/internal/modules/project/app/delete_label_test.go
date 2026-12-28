@@ -17,7 +17,7 @@ import (
 // newDeleteLabel is DeleteLabel over newLabels' fakes, its clock logged.
 func newDeleteLabel() (*app.DeleteLabel, *writeFixture, *fakeLabels) {
 	f, l := newLabels()
-	return app.NewDeleteLabel(app.DeleteLabelDeps{Locks: f.locks(), Labels: l, Issues: f.issues, Tx: f.tx, Clock: clockAt{clockNow, f.log}}), f, l
+	return app.NewDeleteLabel(app.DeleteLabelDeps{Locks: f.locks(), Labels: l, Issues: f.issues, Tx: f.tx, Clock: f.log.clock()}), f, l
 }
 
 // labelDeleted are the steps of user's deletion of the label id of
@@ -123,10 +123,10 @@ func TestDeleteLabelReturnsEachFailure(t *testing.T) {
 		{"the workspace's lock", func(f *writeFixture) { f.workspaces.err = errDisk }, sharedtest.UnderTheLock},
 		{"the project's lock", fail("LockProject"), sharedtest.UnderTheLock},
 		{"the read under the locks", func(f *writeFixture) { f.store.reread.err = errDisk }, sharedtest.UnderTheLock},
-		{"the decision", func(f *writeFixture) { f.auth.errs[grantKey{bob, acme.ID}] = errDisk }, sharedtest.UnderTheLock},
+		{"the decision", func(f *writeFixture) { f.auth.Fail(bob, acme.ID, errDisk) }, sharedtest.UnderTheLock},
 		{"the deletion", fail("DeleteLabel"), "DeleteLabel"},
 		{"taking them off the work items", func(f *writeFixture) { f.issues.errs = map[string]error{"DetachLabel": errDisk} }, "DetachLabel"},
-		{"the commit", func(f *writeFixture) { f.tx.commitErr = errDisk }, "DetachLabel"},
+		{"the commit", func(f *writeFixture) { f.tx.CommitErr = errDisk }, "DetachLabel"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			uc, f, _ := newDeleteLabel()

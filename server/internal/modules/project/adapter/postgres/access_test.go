@@ -64,10 +64,12 @@ func TestProjectFacts(t *testing.T) {
 		{"no project", uuid.NewV7(), alice, app.AccessFacts{}, false},
 	}
 	for _, tt := range tests {
-		got, found, err := s.ProjectFacts(ctx, tt.project, tt.user)
-		if err != nil || found != tt.found || got != tt.want {
-			t.Errorf("%s: ProjectFacts() = %+v, %v, %v; want %+v, %v", tt.name, got, found, err, tt.want, tt.found)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			got, found, err := s.ProjectFacts(ctx, tt.project, tt.user)
+			if err != nil || found != tt.found || got != tt.want {
+				t.Errorf("ProjectFacts() = %+v, %v, %v; want %+v, %v", got, found, err, tt.want, tt.found)
+			}
+		})
 	}
 }
 

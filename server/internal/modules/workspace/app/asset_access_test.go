@@ -9,6 +9,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 func TestAssetHostAccessMatrix(t *testing.T) {
@@ -16,7 +17,7 @@ func TestAssetHostAccessMatrix(t *testing.T) {
 	for _, intent := range []app.AssetIntent{app.AssetRead, app.AssetPrepare, app.AssetRemove} {
 		for _, refusal := range []error{nil, shared.Forbidden(), shared.ErrNotVisible, errors.New("database unavailable")} {
 			log := &callLog{}
-			auth := &fakeAuthorizer{log: log, grants: map[grantKey]shared.Grant{{uid, wid}: {}}, errs: map[grantKey]error{{uid, wid}: refusal}}
+			auth := &sharedtest.Authorizer{Log: &log.calls, Grants: map[sharedtest.Who]shared.Grant{{uid, wid}: {}}, Errs: map[sharedtest.Who]error{{uid, wid}: refusal}}
 			a := app.NewAssetAccess(auth)
 			q := app.AssetRequest{ID: wid, Intent: intent}
 			actor := shared.Actor{UserID: uid}
@@ -30,7 +31,7 @@ func TestAssetHostAccessMatrix(t *testing.T) {
 			}
 			if err == nil {
 				if h.WorkspaceID != wid {
-					t.Fatal("wrong host")
+					t.Fatalf("wrong host: h.WorkspaceID = %+v, want %+v", h.WorkspaceID, wid)
 				}
 				if err := a.Check(t.Context(), actor, q, h); err != nil {
 					t.Fatal(err)

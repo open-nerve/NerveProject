@@ -107,10 +107,12 @@ func TestEndMember(t *testing.T) {
 				name            string
 				workspace, user uuid.UUID
 			}{{"carol in beta", beta.ID, carol}, {"bob in gamma", gamma.ID, bob}, {"bob in acme, ended", acme.ID, bob}} {
-				if err := s.EndMember(context.Background(), pair.workspace, pair.user, alice, later.Add(time.Hour)); err == nil ||
-					errors.Is(err, app.ErrNotFound) {
-					t.Errorf("EndMember() of %s = %v, want an error that is not app.ErrNotFound", pair.name, err)
-				}
+				t.Run(pair.name, func(t *testing.T) {
+					if err := s.EndMember(context.Background(), pair.workspace, pair.user, alice, later.Add(time.Hour)); err == nil ||
+						errors.Is(err, app.ErrNotFound) {
+						t.Errorf("EndMember() of %s = %v, want an error that is not app.ErrNotFound", pair.name, err)
+					}
+				})
 			}
 			if after := tableRows(t, pool, "workspace_members", nil); after != before {
 				t.Errorf("the memberships after ending none:\n%s\nwant them as they were:\n%s", after, before)
@@ -212,10 +214,12 @@ func TestHasOtherAdmin(t *testing.T) {
 		{"none: alice is alone", func(uuid.UUID) {}, alice, false},
 	}
 	for i, tt := range tests {
-		w := newWorkspace(t, s, "Acme", fmt.Sprintf("acme-%d", i), alice)
-		tt.bob(w.ID)
-		if got, err := s.HasOtherAdmin(context.Background(), w.ID, tt.user); err != nil || got != tt.want {
-			t.Errorf("bob %s: HasOtherAdmin() = %v, %v; want %v", tt.name, got, err, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			w := newWorkspace(t, s, "Acme", fmt.Sprintf("acme-%d", i), alice)
+			tt.bob(w.ID)
+			if got, err := s.HasOtherAdmin(context.Background(), w.ID, tt.user); err != nil || got != tt.want {
+				t.Errorf("bob %s: HasOtherAdmin() = %v, %v; want %v", tt.name, got, err, tt.want)
+			}
+		})
 	}
 }

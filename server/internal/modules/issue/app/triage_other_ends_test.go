@@ -48,8 +48,9 @@ func TestTheOtherEndOfAWriteIsNoWorkItemInTheIntake(t *testing.T) {
 			w := newDraftWorld()
 			w.p.id, w.p.found, w.p.locked, w.p.states = web, true, &app.LockedProject{WorkspaceID: acme, Identifier: "WEB"}, []app.StateRef{backlog}
 			parent := inIntake(domain.Issue{IssueSummary: domain.IssueSummary{ID: uuid.NewV7(), WorkspaceID: acme, ProjectID: web, SequenceID: 3, StateID: backlog.ID, CreatedByID: &bob}}, status)
-			issues := &fakeIssues{log: w.log, others: map[uuid.UUID]domain.Issue{parent.ID: parent}}
-			clock := clockAt{at: clockNow, log: w.log}
+			issues := newFakeIssues(w.log)
+			issues.others = map[uuid.UUID]domain.Issue{parent.ID: parent}
+			clock := w.log.clock()
 			creation := app.NewIssueCreation(app.IssueCreationDeps{Attachments: noIssueAttachments{}, Events: discardEvents{}, Sanitizer: descriptionSanitizer{},
 				Issues: issues, Sequences: w.p, States: w.p, Labels: w.p, Members: w.p, Profiles: fakeProfiles{log: w.log}, Clock: clock})
 			uc := app.NewPublishDraft(app.PublishDraftDeps{Locks: w.locks(), Decoder: payloadOf{domain.NewIssue{Name: "Published", ParentID: &parent.ID}},

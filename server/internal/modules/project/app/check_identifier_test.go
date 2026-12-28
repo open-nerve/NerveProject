@@ -29,12 +29,11 @@ func (f *fakeIdentifiers) IdentifierTaken(ctx context.Context, workspaceID uuid.
 
 // newCheck is CheckProjectIdentifier over fakes sharing one log: acme has
 // WEB, beta OPS; alice is acme's member, carol its guest.
-func newCheck() (*app.CheckProjectIdentifier, *fakeDirectory, *fakeIdentifiers, *fakeAuthorizer) {
+func newCheck() (*app.CheckProjectIdentifier, *fakeDirectory, *fakeIdentifiers, *sharedtest.Authorizer) {
 	log := &callLog{}
 	workspaces := &fakeDirectory{log: log, workspaces: map[string]app.Workspace{"acme": acme, "beta": beta}}
 	projects := &fakeIdentifiers{log: log, taken: map[uuid.UUID][]string{acme.ID: {"WEB"}, beta.ID: {"OPS"}}}
-	auth := &fakeAuthorizer{log: log, grants: map[grantKey]shared.Grant{{alice, acme.ID}: {WorkspaceRole: shared.RoleMember}},
-		errs: map[grantKey]error{{carol, acme.ID}: shared.Forbidden()}}
+	auth := &sharedtest.Authorizer{Log: &log.calls, Grants: map[sharedtest.Who]shared.Grant{{alice, acme.ID}: {WorkspaceRole: shared.RoleMember}}, Errs: map[sharedtest.Who]error{{carol, acme.ID}: shared.Forbidden()}}
 	return app.NewCheckProjectIdentifier(workspaces, projects, auth), workspaces, projects, auth
 }
 
@@ -62,12 +61,14 @@ func TestCheckProjectIdentifier(t *testing.T) {
 		{"ABCDEFGHIJK", false, decided},
 	}
 	for _, tt := range tests {
-		uc, workspaces, _, _ := newCheck()
-		got, err := uc.Execute(as(alice), "acme", tt.identifier)
-		if err != nil || got != tt.want {
-			t.Errorf("Execute(%q) = %v, %v; want %v", tt.identifier, got, err, tt.want)
-		}
-		sharedtest.WantStoppedAt(t, workspaces.log.calls, tt.steps...)
+		t.Run(tt.identifier, func(t *testing.T) {
+			uc, workspaces, _, _ := newCheck()
+			got, err := uc.Execute(as(alice), "acme", tt.identifier)
+			if err != nil || got != tt.want {
+				t.Errorf("Execute(%q) = %v, %v; want %v", tt.identifier, got, err, tt.want)
+			}
+			sharedtest.WantStoppedAt(t, workspaces.log.calls, tt.steps...)
+		})
 	}
 }
 
@@ -99,7 +100,7 @@ func TestCheckProjectIdentifierRefuses(t *testing.T) {
 			uc, workspaces, projects, auth := newCheck()
 			workspaces.err, projects.err = tt.dirErr, tt.storeErr
 			if tt.decideErr != nil {
-				auth.errs[grantKey{alice, acme.ID}] = tt.decideErr
+				auth.Fail(alice, acme.ID, tt.decideErr)
 			}
 			got, err := uc.Execute(tt.ctx, tt.slug, "NEW")
 			if !errors.Is(err, tt.want) || got {

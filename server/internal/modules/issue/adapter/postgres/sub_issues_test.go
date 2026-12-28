@@ -53,9 +53,11 @@ func TestSubIssueCounts(t *testing.T) {
 		{"alice", alice, map[uuid.UUID]app.SubIssueCount{p: {All: 3, Own: 2}, q: {All: 1}}},
 		{"bob", bob, map[uuid.UUID]app.SubIssueCount{p: {All: 3, Own: 1}, q: {All: 1, Own: 1}}},
 	} {
-		if got, err := s.SubIssueCounts(ctx, tt.actor, asked); err != nil || !maps.Equal(got, tt.want) {
-			t.Errorf("SubIssueCounts() for %s = %v, %v; want %v", tt.name, got, err, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			if got, err := s.SubIssueCounts(ctx, tt.actor, asked); err != nil || !maps.Equal(got, tt.want) {
+				t.Errorf("SubIssueCounts() for %s = %v, %v; want %v", tt.name, got, err, tt.want)
+			}
+		})
 	}
 	cancelled, stop := context.WithCancel(ctx)
 	stop()
@@ -158,9 +160,11 @@ func TestSubIssues(t *testing.T) {
 		{"q's", f.q, nil, summaries(t, s)},
 		{"no work item's", uuid.NewV7(), nil, summaries(t, s)},
 	} {
-		if got, err := s.SubIssues(ctx, tt.parent, tt.by); err != nil || !reflect.DeepEqual(got, tt.want) {
-			t.Errorf("SubIssues(%s) = %+v, %v; want %+v", tt.name, got, err, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			if got, err := s.SubIssues(ctx, tt.parent, tt.by); err != nil || !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("SubIssues(%s) = %+v, %v; want %+v", tt.name, got, err, tt.want)
+			}
+		})
 	}
 	cancelled, stop := context.WithCancel(ctx)
 	stop()
@@ -192,16 +196,18 @@ func TestGetIssues(t *testing.T) {
 		{"some", []uuid.UUID{f.x, f.d, uuid.NewV7(), f.c, f.a}, read(t, s, f.a, f.x, f.c)},
 		{"none", nil, read(t, s)},
 	} {
-		if got, err := s.GetIssues(ctx, tt.ids); err != nil || !reflect.DeepEqual(got, tt.want) {
-			t.Errorf("GetIssues(%s) = %+v, %v; want %+v", tt.name, got, err, tt.want)
-		}
-		want := make([]domain.IssueSummary, len(tt.want))
-		for n, i := range tt.want {
-			want[n] = i.IssueSummary
-		}
-		if got, err := s.UnfilteredIssueSummaries(ctx, tt.ids); err != nil || !reflect.DeepEqual(got, want) {
-			t.Errorf("UnfilteredIssueSummaries(%s) = %+v, %v; want %+v", tt.name, got, err, want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			if got, err := s.GetIssues(ctx, tt.ids); err != nil || !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("GetIssues(%s) = %+v, %v; want %+v", tt.name, got, err, tt.want)
+			}
+			want := make([]domain.IssueSummary, len(tt.want))
+			for n, i := range tt.want {
+				want[n] = i.IssueSummary
+			}
+			if got, err := s.UnfilteredIssueSummaries(ctx, tt.ids); err != nil || !reflect.DeepEqual(got, want) {
+				t.Errorf("UnfilteredIssueSummaries(%s) = %+v, %v; want %+v", tt.name, got, err, want)
+			}
+		})
 	}
 	cancelled, stop := context.WithCancel(ctx)
 	stop()
