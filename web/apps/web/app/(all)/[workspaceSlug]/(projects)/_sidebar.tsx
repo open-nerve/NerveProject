@@ -25,8 +25,8 @@ import { AppSidebar } from "./sidebar";
 
 /**
  * The sidebar of a workspace's pages, and the extended one of all its projects, opened beside it. On a narrow window they
- * lie over the page, with a scrim over all the rest of the window: a press on it, or Escape, closes them and nothing else,
- * and they close as another page is gone to.
+ * lie over the page, with a scrim over all the rest of the window but the top bar, which stays in reach: a press on it, or
+ * Escape, closes them and nothing else, and they close as another page is gone to.
  */
 export const ProjectAppSidebar = observer(function ProjectAppSidebar() {
   // store hooks
@@ -69,7 +69,7 @@ export const ProjectAppSidebar = observer(function ProjectAppSidebar() {
           type="button"
           tabIndex={-1}
           aria-label={t("aria_labels.app_sidebar.close")}
-          // under both sidebars, which are of the same z and come after it; above the app's top bar, of z-[27]
+          // under both sidebars, which are of the same z and come after it, and under the app's top bar, of z-[29]
           className="fixed inset-0 z-[28] animate-fade-in cursor-default bg-backdrop"
           onClick={closeNarrowSidebar}
           // by this a work item's peek open under it knows the press for the sidebar's, and stays open

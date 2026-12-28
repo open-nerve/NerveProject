@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "rea
 import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
 import { cn } from "@nerve/utils";
+import { OutOfReach } from "@/components/common/out-of-reach";
 import { useAppTheme } from "@/hooks/store/use-app-theme";
 import useKeypress from "@/hooks/use-keypress";
 import { isFocusStranded } from "@/lib/focus";
@@ -51,9 +52,7 @@ export const PageWithPanel = observer(function PageWithPanel(props: Props) {
 
   return (
     <div className="relative flex size-full">
-      <div className="contents" inert={isOver}>
-        {children}
-      </div>
+      <OutOfReach when={isOver}>{children}</OutOfReach>
       {isOver && (
         <button
           type="button"

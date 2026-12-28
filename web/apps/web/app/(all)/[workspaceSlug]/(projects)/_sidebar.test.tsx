@@ -166,7 +166,7 @@ const combined = (name: string, held: KeyboardEventInit = {}) =>
 const toggle = () => combined("b", { ctrlKey: true });
 /** Which of the two sidebars are open. */
 const shown = () => ({
-  sidebar: !host.querySelector("#main-sidebar")!.hasAttribute("inert"),
+  sidebar: !isInert(host.querySelector("#main-sidebar")!),
   extended: app.theme.isExtendedProjectSidebarOpened === true,
 });
 /** The first of the sidebar's controls of a kind that says text. */
@@ -565,18 +565,18 @@ it.each([
   { what: "the caller's menu", show: () => openTopMenu(2) },
   { what: "the search", show: openSearch },
 ])(
-  "lets $what of the top navigation over it and its scrim on a narrow window, while that is open",
+  "stays open under the top navigation on a narrow window, as $what opens there and closes at Escape",
   async ({ show }) => {
     await open(NARROW);
     await toggle();
-    expect(layers()).toEqual(["bar", "scrim", "sidebar"]);
+    expect(layers()).toEqual(["scrim", "sidebar", "bar"]);
+    expect(isInert(topNavigation())).toBe(false);
     await show();
     await settle(1_000);
     expect(layers()).toEqual(["scrim", "sidebar", "bar"]);
     await escape();
     await settle(1_000);
     expect(shown()).toMatchObject({ sidebar: true });
-    expect(layers()).toEqual(["bar", "scrim", "sidebar"]);
   }
 );
 

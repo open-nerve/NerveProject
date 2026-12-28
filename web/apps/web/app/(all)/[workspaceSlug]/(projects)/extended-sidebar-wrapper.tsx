@@ -10,6 +10,7 @@ import { observer } from "mobx-react";
 import { EXTENDED_SIDEBAR_WIDTH, SIDEBAR_WIDTH } from "@nerve/constants";
 import { useLocalStorage } from "@nerve/hooks";
 import { cn } from "@nerve/utils";
+import { OutOfReach } from "@/components/common/out-of-reach";
 // hooks
 import { useAppTheme } from "@/hooks/store/use-app-theme";
 import { isWithin, usePressOutside } from "@/hooks/use-press-outside";
@@ -47,27 +48,28 @@ export const ExtendedSidebarWrapper = observer(function ExtendedSidebarWrapper(p
   }, [sidebarCollapsed, handleClose]);
 
   return (
-    <div
-      id={id}
-      ref={extendedSidebarRef}
-      // hidden, it keeps nothing of the focus: the sidebar's toggle takes that (focusSidebarToggle)
-      inert={!isShown}
-      className={cn(
-        "shadow-sm absolute flex h-full transform flex-col border-r border-subtle bg-surface-1 p-4 py-2 transition-all duration-300 ease-in-out",
-        // on a narrow window above the scrim, as the sidebar beside it is (_sidebar.tsx)
-        isWindowNarrow ? "z-[28]" : "z-[21]",
-        {
-          "opacity-100": isShown,
-          "hidden opacity-0": !isShown,
-        },
-        className
-      )}
-      style={{
-        left: `${storedValue ?? SIDEBAR_WIDTH}px`,
-        width: `${EXTENDED_SIDEBAR_WIDTH}px`,
-      }}
-    >
-      {children}
-    </div>
+    // hidden, it keeps nothing of the focus: the sidebar's toggle takes that (focusSidebarToggle)
+    <OutOfReach when={!isShown}>
+      <div
+        id={id}
+        ref={extendedSidebarRef}
+        className={cn(
+          "shadow-sm absolute flex h-full transform flex-col border-r border-subtle bg-surface-1 p-4 py-2 transition-all duration-300 ease-in-out",
+          // on a narrow window above the scrim, as the sidebar beside it is (_sidebar.tsx)
+          isWindowNarrow ? "z-[28]" : "z-[21]",
+          {
+            "opacity-100": isShown,
+            "hidden opacity-0": !isShown,
+          },
+          className
+        )}
+        style={{
+          left: `${storedValue ?? SIDEBAR_WIDTH}px`,
+          width: `${EXTENDED_SIDEBAR_WIDTH}px`,
+        }}
+      >
+        {children}
+      </div>
+    </OutOfReach>
   );
 });

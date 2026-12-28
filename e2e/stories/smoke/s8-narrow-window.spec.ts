@@ -1,7 +1,12 @@
+import type { Locator, Page } from "@playwright/test";
+
 import { createProject, createWorkspace, slugFor } from "../../fixtures/api";
 import { emailFor } from "../../fixtures/auth";
 import { tabKey, tabStops } from "../../fixtures/keys";
+import { createIssue } from "../../fixtures/issues";
+import { closePeekButton, peekView } from "../../fixtures/locators/issue-peek";
 import { mainSidebar } from "../../fixtures/locators/workspace-menu";
+import { modalDialog } from "../../fixtures/dialogs";
 import { cyclesPath } from "../../fixtures/cycle-pages";
 import { createModule } from "../../fixtures/modules";
 import { modulePath, turnModules } from "../../fixtures/module-pages";
@@ -15,6 +20,7 @@ import { expect, test } from "../../fixtures/test";
 // reach; what covers it takes the focus as it opens, and gives it back as it closes.
 
 const NARROW = { width: 700, height: 800 };
+const WIDE = { width: 1280, height: 800 };
 
 test("S8 (page): on a narrow window the sidebar over the page takes the focus, and the page under it has none until it closes", async ({
   api,
@@ -47,6 +53,18 @@ test("S8 (page): on a narrow window the sidebar over the page takes the focus, a
     await expect(inside).toBeFocused();
     const stops = await tabStops(page, main, tabKey(browserName), 30);
     expect(stops.filter((stop) => !stop.startsWith("outside: "))).toEqual([]);
+  });
+
+  await test.step("The top bar stays in reach over it, of the pointer and of Tab", async () => {
+    const menu = page.getByRole("button", { name: "Open workspace switcher", exact: true });
+    await menu.click();
+    await expect(page.getByRole("menu")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await expect(inside).toBeVisible();
+    await inside.focus();
+    const stops = await tabStops(page, page.locator("body"), tabKey(browserName), 60);
+    expect(stops.join()).toContain("Open workspace switcher");
   });
 
   await test.step("Closed by Escape, it gives the focus back to the header's toggle", async () => {
@@ -106,6 +124,23 @@ test("S8 (page): on a narrow window a cycle's and a module's progress, and the p
     });
   }
 
+  await test.step("The window widening under a list of the progress, or the panel closing: the work items are within reach", async () => {
+    const row = page.getByRole("link", { name: /Plan/ }).first();
+    const details = page.getByRole("button", { name: "Toggle details", exact: true });
+    const panel = page.getByRole("region", { name: "Alpha", exact: true });
+    await details.click();
+    await panel.locator('button[aria-haspopup="listbox"]').first().click();
+    await expect(page.getByRole("listbox")).toBeVisible();
+    await page.setViewportSize(WIDE);
+    // by its label alone: under the open list it has no role
+    await expect(page.locator('[aria-label="Close details"]')).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("listbox")).toHaveCount(0);
+    await row.click({ trial: true });
+    await page.setViewportSize(NARROW);
+    await expect(panel).toHaveCount(0);
+  });
+
   await test.step("Sprint previewed on the list of cycles: over the list, which is out of reach until it closes", async () => {
     await page.goto(cyclesPath(w.slug, w.web.id));
     const link = page.locator(`a[href="${w.path(sprint.id)}"]`).last();
@@ -123,3 +158,167 @@ test("S8 (page): on a narrow window a cycle's and a module's progress, and the p
     await expect(more).toBeFocused();
   });
 });
+
+// Whatever is open in what covers the page, or over it, as that goes: once both are gone, the page is within reach again,
+// and the sidebar by whether it shows.
+const WAYS: {
+  way: string;
+  /** Whether the window is wide by the end, the sidebar then beside the page. */
+  widens?: boolean;
+  go: (page: Page, sidebar: Locator, slug: string) => Promise<void>;
+}[] = [
+  {
+    way: "the window widens under a menu of the sidebar's",
+    widens: true,
+    go: async (page, sidebar) => {
+      await openSidebar(page);
+      await openMenuOf(sidebar);
+      await widen(page);
+      await page.keyboard.press("Escape");
+    },
+  },
+  {
+    way: "the browser goes back under a menu of the sidebar's",
+    go: async (page, sidebar) => {
+      const { pathname } = new URL(page.url());
+      await openSidebar(page);
+      await sidebar.getByRole("link", { name: "Drafts", exact: true }).click();
+      await expect(page).toHaveURL(/\/drafts$/);
+      await openSidebar(page);
+      await openMenuOf(sidebar);
+      await page.goBack();
+      await expect(page).toHaveURL((url) => url.pathname === pathname);
+    },
+  },
+  {
+    way: "a menu of the sidebar's goes to another page",
+    go: async (page, sidebar) => {
+      await openSidebar(page);
+      await openMenuOf(sidebar);
+      await page.getByRole("menuitem", { name: "Settings", exact: true }).click();
+      await expect(page).toHaveURL(/\/settings\//);
+      await page.goBack();
+    },
+  },
+  {
+    way: "Escape closes a menu of the sidebar's, and then the sidebar",
+    go: async (page, sidebar) => {
+      await openSidebar(page);
+      await openMenuOf(sidebar);
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("menu")).toHaveCount(0);
+      await page.keyboard.press("Escape");
+    },
+  },
+  {
+    way: "the window widens under a dialog opened from the sidebar",
+    widens: true,
+    go: async (page, sidebar) => {
+      await openSidebar(page);
+      await sidebar.getByRole("button", { name: "New work item", exact: true }).click();
+      await expect(modalDialog(page).getByRole("button", { name: "Discard", exact: true })).toBeVisible();
+      await widen(page);
+      await modalDialog(page).getByRole("button", { name: "Discard", exact: true }).click();
+      await expect(modalDialog(page)).toHaveCount(0);
+    },
+  },
+  {
+    way: "the window widens under the search of the top bar, open over the sidebar",
+    widens: true,
+    go: async (page) => {
+      await openSidebar(page);
+      await page.getByPlaceholder("Search commands...", { exact: true }).click();
+      await expect(page.getByRole("option").first()).toBeVisible();
+      await widen(page);
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Escape");
+    },
+  },
+  {
+    way: "the window narrows under a menu of the page's, the sidebar going",
+    go: async (page) => {
+      await widen(page);
+      await page.getByRole("button", { name: "Display", exact: true }).click();
+      await page.setViewportSize(NARROW);
+      await page.keyboard.press("Escape");
+    },
+  },
+  {
+    way: "the window narrows and widens under a menu of the page's",
+    widens: true,
+    go: async (page) => {
+      await widen(page);
+      await page
+        .getByRole("main")
+        .last()
+        .getByRole("button", { name: /^Priority/ })
+        .first()
+        .click();
+      await expect(page.getByRole("listbox")).toBeVisible();
+      await page.setViewportSize(NARROW);
+      await widen(page);
+      await page.keyboard.press("Escape");
+    },
+  },
+  {
+    way: "the window widens under a list of a work item's peek",
+    widens: true,
+    go: async (page) => {
+      await page.getByRole("link", { name: /Plan/ }).first().click();
+      const peek = peekView(page);
+      await peek
+        .getByRole("button", { name: /^Priority/ })
+        .last()
+        .click();
+      await expect(page.getByRole("listbox")).toBeVisible();
+      await widen(page);
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("listbox")).toHaveCount(0);
+      await expect(closePeekButton(peek)).toBeVisible();
+      await closePeekButton(peek).click();
+    },
+  },
+];
+
+async function openSidebar(page: Page) {
+  const toggle = page.getByRole("main").last().getByRole("button", { name: "Toggle sidebar", exact: true });
+  await toggle.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Close sidebar", exact: true })).toBeVisible();
+}
+/** Makes the window wide, and waits for the page to take it: the sidebar has no scrim any more, under a menu either. */
+async function widen(page: Page) {
+  await page.setViewportSize(WIDE);
+  await expect(page.locator("[data-sidebar-scrim]")).toHaveCount(0);
+}
+async function openMenuOf(sidebar: Locator) {
+  await sidebar.getByRole("link", { name: "Web", exact: true }).hover();
+  await sidebar.getByRole("button", { name: "Web quick actions", exact: true }).click();
+  await expect(sidebar.page().getByRole("menuitem").first()).toBeVisible();
+}
+
+for (const { way, widens = false, go } of WAYS)
+  test(`S8 (page): the page is within reach again once ${way}`, async ({ api, signedInPage }, testInfo) => {
+    const tokens = await registerOnboarded(api, emailFor(testInfo));
+    const slug = slugFor(testInfo);
+    await createWorkspace(api, tokens.access_token, { name: "Acme", slug });
+    const web = await createProject(api, tokens.access_token, slug, { name: "Web", identifier: "WEB" });
+    await createIssue(api, tokens.access_token, web.id, { name: "Plan" });
+    const page = await signedInPage(tokens);
+    await page.setViewportSize(NARROW);
+    await page.goto(`/${slug}/projects/${web.id}/issues`);
+    const row = page.getByRole("link", { name: /Plan/ }).first();
+    await expect(row).toBeVisible();
+
+    const sidebar = mainSidebar(page);
+    await go(page, sidebar, slug);
+    await expect(page.getByRole("menu").or(page.getByRole("listbox")).or(modalDialog(page))).toHaveCount(0);
+
+    const outOfReach = (part: Locator) => part.evaluate((element) => element.closest("[inert]") !== null);
+    await expect.poll(() => outOfReach(row)).toBe(false);
+    await row.click();
+    const peek = peekView(page);
+    await expect.poll(() => outOfReach(closePeekButton(peek))).toBe(false);
+    await closePeekButton(peek).click();
+    await expect.poll(() => outOfReach(sidebar.getByRole("link", { name: "Web", exact: true }))).toBe(!widens);
+  });
