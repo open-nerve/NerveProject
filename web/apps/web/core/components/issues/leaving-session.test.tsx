@@ -250,7 +250,10 @@ describe("signing out with a work item open", () => {
     await openDetail();
     const { held, answer } = heldTexts();
     const compose = (event: "compositionstart" | "compositionend") =>
-      act(async () => void tab.titleField()!.dispatchEvent(new CompositionEvent(event, { bubbles: true })));
+      act(async () => {
+        tab.titleField()!.focus();
+        tab.titleField()!.dispatchEvent(new CompositionEvent(event, { bubbles: true }));
+      });
     await compose("compositionstart");
     await tab.typeTitle("ni hao");
     await act(async () => vi.advanceTimersByTimeAsync(5000));
