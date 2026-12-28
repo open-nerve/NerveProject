@@ -7,10 +7,13 @@
 ```
 docs/
   README.md                        本文件：文档约定
+  checks.md                        检查与守卫：make lint、make knip 各管什么，红了怎么改
+  release-notes/                   各版的发布说明
   v0/                              版本目录：v0 = 启动首版（M0–M8）
     v0-design.md                   版本总体设计 + 各里程碑（M）进度表
     plane-diff.md                  与 Plane 的差异清单（表结构 / 接口 / 行为）
     frontend-changes.md            前端改动清单（相对 Plane 前端）
+    web-pages.md                   网页有哪些页面、各能做什么
     1224-final-reviews/            发布前的深度审查（2026-12-24）：报告、切片记录、各批修复的记录
     M<n>-<slug>/                   里程碑目录，例如 M0-foundation
       M<n>-design.md               里程碑设计总文档（开始该 M 时创建）
