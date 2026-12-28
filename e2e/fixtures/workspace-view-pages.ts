@@ -205,7 +205,7 @@ export const TABLE_PROPERTIES = [
 ];
 
 /** Notes where page's focus is (focusedName, its first 60 characters) under step: each engine's, read in its report. */
-export async function noteFocus(page: Page, testInfo: TestInfo, step: string): Promise<void> {
+async function noteFocus(page: Page, testInfo: TestInfo, step: string): Promise<void> {
   testInfo.annotations.push({ type: "focus", description: `${step}: ${(await focusedName(page)).slice(0, 60)}` });
 }
 
