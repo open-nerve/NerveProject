@@ -41,7 +41,6 @@ vi.mock("@nerve/i18n", async () => {
   const { useTranslation } = await import("@/lib/fake-i18n-values");
   return { useTranslation: () => ({ ...useTranslation(), language: fixture.language }) };
 });
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => fixture.tab.workspaceRoot }));
 vi.mock("@/hooks/store/use-notifications", () => ({ useNotifications: () => fixture.tab.store }));
 vi.mock("@/hooks/store/use-member", () => ({
@@ -53,10 +52,8 @@ vi.mock("@/hooks/store/user", () => ({ useUserProfile: () => ({ data: undefined 
 
 const NOW = new Date("2026-11-20T12:00:00Z");
 let host: HTMLDivElement, root: Root, cache: Map<string, unknown>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(async () => {
   vi.useFakeTimers({ now: NOW });
-  toasts.length = 0;
   signedIn("one");
   fixture.tab = await notificationTab();
   cache = new Map();
@@ -67,7 +64,6 @@ beforeEach(async () => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.useRealTimers();
 });
 
 const nerve = () => fixture.tab.nerve;

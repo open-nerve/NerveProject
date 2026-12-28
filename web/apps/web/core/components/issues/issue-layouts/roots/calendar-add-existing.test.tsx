@@ -7,10 +7,10 @@
 // the page's cycle or module, no more than two are out at once, and the batch reads the page's progress again once. On
 // the project's page the search and each change are as they were (M4 I4): the day alone. The host holds the dialog,
 // whatever the calendar's days take in or lose meanwhile. The pages, days, menus, dialog, stores and HTTP are real.
-import { act, createElement, type ReactNode } from "react";
+import { act } from "react";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import type { Issue, IssueDetail } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
 import { json, problem } from "@/lib/auth/fake-nerve";
@@ -30,14 +30,6 @@ vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-// jsdom has no viewport geometry; days, cards, menus and HTTP are real.
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) =>
-    as ? createElement(as, null, children) : children,
-}));
 
 /** The day added to: in the page's week (Dec 27–Jan 2), with no work item. */
 const DAY = "2027-01-01";
@@ -46,9 +38,6 @@ const BETA = "019a0000-0000-7000-8000-0000000000d2";
 const GAMMA = "019a0000-0000-7000-8000-0000000000d3";
 const LATER = "2027-01-01T09:00:00Z";
 let page: Awaited<ReturnType<typeof planningPageTab>>;
-beforeEach(() => {
-  toasts.length = 0;
-});
 afterEach(async () => page.close());
 
 /** A work item of the project, numbered, with fields. */

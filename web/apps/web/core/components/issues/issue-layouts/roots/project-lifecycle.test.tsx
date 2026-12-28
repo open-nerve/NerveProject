@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act, StrictMode, type ReactNode } from "react";
+import { act, StrictMode } from "react";
 import { MemoryRouter } from "react-router";
 import { runInAction } from "mobx";
 import { SWRConfig } from "swr";
@@ -25,12 +25,6 @@ const bound = vi.hoisted(() => ({
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", projectId: "A" }),
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-// Only browser viewport/drag transport are replaced; root, loading gate, rows, modal and stores are real.
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) => (as === "tr" ? <tr>{children}</tr> : children),
 }));
 vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({
   autoScrollForElements: ({ element }: { element: Element }) => {
@@ -65,7 +59,6 @@ beforeEach(async () => {
   bound.drops.clear();
   bound.drags.clear();
   bound.scrolls.clear();
-  toasts.length = 0;
 });
 afterEach(async () => tab.close());
 async function mount(

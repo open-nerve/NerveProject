@@ -5,7 +5,7 @@
 // editable by the caller's role in its own project (a member's yes, a guest's no); the page creates nothing from its
 // table (no quick add), and shows no cycle or modules column, which a table of no project never has. The stores, the
 // layouts, SWR and HTTP are real (fake-view-page.tsx); the preview a stand-in that says its host and its store type.
-import { act, createElement, type ReactNode } from "react";
+import { act } from "react";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -22,13 +22,6 @@ const bound = vi.hoisted(() => ({
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", globalViewId: "all-issues" }),
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) =>
-    as ? createElement(as, null, children) : children,
 }));
 vi.mock("../../peek-overview", async () => {
   const { useContext } = await import("react");

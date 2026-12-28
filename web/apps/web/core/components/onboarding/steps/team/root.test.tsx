@@ -10,14 +10,10 @@ import { json } from "@/lib/auth/fake-nerve";
 import { invitationOf } from "@/store/member/workspace/fake-members";
 import { InviteTeamStep } from "./root";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-
 const INVITATIONS = "/api/v0/workspaces/ws/invitations";
 let tab: Awaited<ReturnType<typeof profilePage>>;
 const done = vi.fn(async () => {});
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   tab = await profilePage();
   tab.nerve.respond = (call) => {
@@ -29,9 +25,6 @@ beforeEach(async () => {
 afterEach(async () => {
   await tab.dispose();
   done.mockClear();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const addresses = () => [...tab.container.querySelectorAll<HTMLInputElement>('input[id$=".email"]')];

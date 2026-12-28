@@ -15,7 +15,6 @@ import { IssueLinkCreateUpdateModal } from "./create-update-link-modal";
 import type { TLinkOperations } from "./types";
 
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
 let sent: ReturnType<typeof heldChange<void>>;
 const close = vi.fn();
@@ -29,7 +28,6 @@ beforeEach(async () => {
   create.mockReset().mockImplementation(() => sent.sent);
   update.mockReset();
   close.mockReset();
-  toasts.length = 0;
 });
 afterEach(async () => tab.close());
 const render = (open = true) =>

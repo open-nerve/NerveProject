@@ -11,11 +11,9 @@ import { useActorName } from "./use-actor-name";
 // ones too) is a deactivated user, never his id; a member, by his display name. Only a member is one to link to.
 
 const members = vi.hoisted(() => new Map<string, Pick<MemberUser, "id" | "display_name">>());
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: (id: string) => members.get(id) }) }));
 
 let host: HTMLDivElement, root: Root;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   members.clear();
   members.set("u-ann", { id: "u-ann", display_name: "ann" });

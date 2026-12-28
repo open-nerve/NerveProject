@@ -22,8 +22,6 @@ import { RecentsWidget } from ".";
 // project's row: its icon, identifier, name and how long ago, its members when the store gives the project; its link
 // the project's work items, which a click follows.
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/components/issues/peek-overview", () => ({ IssuePeekOverview: () => null }));
 // an avatar as its name, so that the test reads whose it is
 vi.mock("@makeplane/propel/components/avatar", () => ({
@@ -39,7 +37,6 @@ const gone = projectOf("GONE", acme.id);
 let page: Awaited<ReturnType<typeof recentsPage>>;
 
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers({ now: NOW });
   page = await recentsPage(<RecentsWidget />);
   const { nerve, app } = page;
@@ -66,7 +63,6 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await page.dispose();
-  vi.useRealTimers();
 });
 
 /** Opens acme's home, whose Recents nerve answers with visits. */

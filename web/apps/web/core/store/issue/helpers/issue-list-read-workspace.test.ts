@@ -14,7 +14,6 @@ import { issueOf, issuePageOf, issueStoreTab, requestedIssue } from "../fake-iss
 import { IssueListBinding } from "./issue-list-binding";
 import { allowsRole, type IssueListScope } from "./issue-list-read";
 
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();
@@ -26,7 +25,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 const at = { workspaceSlug: "ws", workspaceID: "id-ws" };

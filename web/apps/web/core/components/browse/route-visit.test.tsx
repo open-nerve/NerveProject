@@ -23,7 +23,6 @@ import Layout, { type IssueRouteRead } from "@/app/(all)/[workspaceSlug]/(projec
 // its intake, the work item alone; not while it is out, nor when it is refused, nor for a work item the intake selects
 // instead; once a mount, a read made again recording nothing more; a new visit (another work item, or Back) its own.
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/app/(all)/[workspaceSlug]/(projects)/browse/[workItem]/header", () => ({
   ProjectWorkItemDetailsHeader: () => null,
 }));
@@ -72,7 +71,6 @@ const answerOf = (item: IssueDetail | number) =>
   typeof item === "number" ? problem(item, "forbidden") : json(200, item);
 
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   tab = await issueStoreTab();
   host = document.createElement("div");
@@ -99,7 +97,6 @@ afterEach(async () => {
   host.remove();
   router?.dispose();
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 /** Opens path, after another page. */

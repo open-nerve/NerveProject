@@ -11,9 +11,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 it.each(["create", "update"] as const)(
   "%s says its comment is confirmed before the work item is read again, whose failure withdraws the form",

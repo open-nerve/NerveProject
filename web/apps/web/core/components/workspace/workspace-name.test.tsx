@@ -16,27 +16,13 @@ import { WorkspaceCreateStep } from "@/components/onboarding/steps/workspace/cre
 import { CreateWorkspaceForm } from "./create-workspace-form";
 import { WorkspaceDetails } from "./settings/workspace-details";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-
 let tab: Awaited<ReturnType<typeof profilePage>>;
 /** What nerve answers the next write of a workspace, if not that it did as asked. */
 let refusal: Response | undefined;
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   tab = await profilePage();
   refusal = undefined;
-  toasts.length = 0;
   tab.nerve.respond = (call) => {
     if (call.path.startsWith("/api/v0/workspace-slugs/")) call.answer(json(200, { available: true }));
     else if (call.method !== "GET" && call.path.startsWith("/api/v0/workspaces"))
@@ -46,9 +32,6 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await tab.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const input = (id: string) => tab.container.querySelector<HTMLInputElement>(`#${id}`)!;

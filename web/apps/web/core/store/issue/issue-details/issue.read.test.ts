@@ -8,7 +8,6 @@ import { until, track } from "@/lib/auth/fake-time";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 
 configure({ safeDescriptors: false });
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();
@@ -16,8 +15,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 
 function isolateAuxiliary() {

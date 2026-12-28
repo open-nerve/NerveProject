@@ -10,7 +10,6 @@ import { imageFile } from "@/store/asset/fake-assets";
 import { ImagePicker } from "./image-picker";
 import { dropOf, pickerTab } from "./fake-image-picker";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 let tab: Awaited<ReturnType<typeof pickerTab>>;
 let submit: ReturnType<typeof vi.fn<(asset: Asset | null) => Promise<void>>>;
 let saved: ReturnType<typeof vi.fn<() => void>>;
@@ -29,7 +28,6 @@ const render = (busyBinding = false) =>
     )
   );
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   tab = await pickerTab();
   submit = vi.fn(async () => {});
@@ -38,9 +36,6 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await tab.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 const alert = () => document.querySelector<HTMLElement>('[role="alert"]');
 

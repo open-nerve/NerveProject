@@ -9,7 +9,6 @@ import { workspaceOf } from "@/store/workspace/fake-workspaces";
 import { issueDetailOf, issuePageOf, listIssue, requestedIssue, wholeView } from "../fake-issues";
 import { loadProjectPage, projectPageTab } from "./fake-project-page";
 
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 let app: Awaited<ReturnType<typeof projectPageTab>>["app"];
 let nerve: Awaited<ReturnType<typeof projectPageTab>>["nerve"];
 const ws = workspaceOf("ws");
@@ -20,7 +19,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   app.dispose();
-  vi.useRealTimers();
 });
 const accept = (issues: Issue[]) => app.issue.acceptListIssues(issues, app.issue.captureRead());
 const load = () => loadProjectPage({ app, nerve });

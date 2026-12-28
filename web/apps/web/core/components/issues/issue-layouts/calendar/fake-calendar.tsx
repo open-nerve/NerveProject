@@ -6,7 +6,6 @@ import { afterEach, beforeEach, expect, vi } from "vitest";
 import type { IssueListPage } from "@nerve/api-client";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { toasts } from "@/lib/fake-toast";
 import { issueOf } from "@/store/issue/fake-issues";
 import { preferencesOf } from "@/store/project/fake-projects";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
@@ -22,8 +21,6 @@ vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", projectId: "A" }),
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 // The DOM has no drag transport or viewport; all dates, cards, queries and confirmation consumers are real.
 vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({
   autoScrollForElements: ({ element }: { element: Element }) => {
@@ -70,7 +67,6 @@ beforeEach(async () => {
   bound.scrolls.clear();
   bound.drops.clear();
   bound.drags.clear();
-  toasts.length = 0;
 });
 afterEach(async () => tab.close());
 export async function mount(layout: "month" | "week" = "month", answer = true) {

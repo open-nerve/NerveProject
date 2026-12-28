@@ -6,7 +6,6 @@ import { MemoryRouter, Route, Routes, useParams } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
-import { signedIn } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { listedCycles } from "@/components/cycles/fake-cycle-lists";
 import { rowOf } from "@/store/planning/fake-cycles";
@@ -73,19 +72,8 @@ function RouteOf({ Component }: { Component: ComponentType<RouteProps> }) {
 }
 
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  signedIn();
   held.toggle.mockReset();
   Object.assign(held, { mobileHeader: undefined, filters: new CycleFilterStore() });
   held.cycles = listedCycles();
@@ -96,9 +84,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));

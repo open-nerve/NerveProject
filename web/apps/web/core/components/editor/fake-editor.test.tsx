@@ -12,7 +12,6 @@ import * as standIn from "./fake-editor";
 import * as realLite from "./lite-text/editor-implementation";
 import * as realRich from "./rich-text/editor-implementation";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/components/editor/use-editor-mention", () => ({
   useEditorMention: () => ({ openMentions: () => async () => [], mentionScope: "scope" }),
 }));
@@ -88,7 +87,6 @@ let ref: { current: EditorRefApi | null };
 let committed: (EditorRefApi | null)[];
 beforeEach(() => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   editorDOM();
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
@@ -101,9 +99,6 @@ afterEach(async () => {
   await act(async () => root.unmount());
   await tick();
   host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 describe.each(EDITORS)("$name", ({ kind, Editor, field, shown, type }) => {

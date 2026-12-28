@@ -22,14 +22,12 @@ vi.mock("@/components/issues/peek-overview", () => ({
 let page: Awaited<ReturnType<typeof recentsPage>>;
 
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers({ now: NOW });
   page = await recentsPage(<HomePeek workspaceSlug="acme" />);
   await page.open();
 });
 afterEach(async () => {
   await page.dispose();
-  vi.useRealTimers();
 });
 
 const labelReads = () => page.nerve.calls.filter((call) => call.method === "GET" && call.path.endsWith("/labels"));

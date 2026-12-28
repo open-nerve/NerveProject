@@ -10,8 +10,6 @@ import { toasts } from "@/lib/fake-toast";
 import { ExistingIssuesListModal } from "./existing-issues-list-modal";
 import type { Outcomes } from "@/lib/settle-each";
 import { issueSelectionTab, selectionButton, clickSelection, searchSelection } from "./fake-issue-selection";
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 // a desktop's, unless a test says a phone
 const device = vi.hoisted(() => ({ isMobile: false }));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => device }));
@@ -23,7 +21,6 @@ beforeEach(async () => {
   tab = await issueSelectionTab();
   close.mockReset();
   submit.mockReset();
-  toasts.length = 0;
   pending = heldChange<Outcomes>();
   submit.mockImplementation(() => pending.sent);
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [

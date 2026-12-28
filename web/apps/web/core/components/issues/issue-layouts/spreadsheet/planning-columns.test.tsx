@@ -8,7 +8,7 @@
 // caption, the project's lists read once for all its rows; a cycle picked is the cycle alone, a module picked one
 // addition or removal, applied in the work item's turn to the set it then holds. The layout, the table, rows,
 // dropdowns, stores and HTTP are real.
-import { act, createElement, type ReactNode } from "react";
+import { act } from "react";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -26,13 +26,6 @@ import { ProjectLayoutRoot } from "../roots/project-layout-root";
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", projectId: "A" }),
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) =>
-    as ? createElement(as, null, children) : children,
 }));
 
 const ARCHIVED = "2026-10-20T00:00:00Z";
@@ -55,7 +48,6 @@ beforeEach(async () => {
   };
   await tab.app.state.fetchProjectStates("A");
   tab.nerve.calls.length = 0;
-  toasts.length = 0;
 });
 afterEach(async () => tab.close());
 

@@ -6,7 +6,6 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Module, Project } from "@nerve/api-client";
 import { clearButton, datesButton, pickDays, takesDays } from "@/components/dropdowns/fake-calendar";
-import { signedIn } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import { moduleRowOf } from "@/store/planning/fake-modules";
@@ -29,8 +28,6 @@ const held = vi.hoisted(() => ({
   modules: undefined as unknown as ReturnType<typeof import("./fake-module-lists").listedModules>,
   permissions: undefined as IUserPermissionStore | undefined,
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-modules", () => ({ useModules: () => held.modules }));
 vi.mock("@/hooks/store/user", () => ({
   useUserPermissions: () => held.permissions,
@@ -54,20 +51,8 @@ const ARCHIVED = { status: "completed", archived_at: "2026-11-02T09:00:00Z" } as
 const AUTH = { status: "in-progress", start_date: "2026-11-16", target_date: "2026-11-22" } satisfies Partial<Module>;
 
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 10, 13, 12) });
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  signedIn();
-  toasts.length = 0;
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -75,9 +60,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 /** The caller of a role in acme and in web (of project), at web's module Auth (of fields) as its kind shows it. */

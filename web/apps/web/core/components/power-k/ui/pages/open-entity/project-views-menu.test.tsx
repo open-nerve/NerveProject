@@ -22,24 +22,14 @@ import { PowerKOpenProjectViewsMenu } from "./project-views-menu";
 
 type Tab = Awaited<ReturnType<typeof viewsTab>>;
 const held = vi.hoisted(() => ({ tab: undefined as unknown as Tab, select: vi.fn() }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/store/use-views", () => ({ useViews: () => held.tab.views }));
 vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => held.tab.permissions }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => held.tab.projects }));
 
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const scrollDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView");
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   // oxlint-disable-next-line no-extend-native -- jsdom has no scrolling, which cmdk asks of the item it selects.
   HTMLElement.prototype.scrollIntoView = vi.fn();
   held.select.mockReset();
@@ -53,9 +43,6 @@ afterEach(async () => {
   // oxlint-disable-next-line no-extend-native -- restores jsdom's own after the stand-in.
   if (scrollDescriptor) Object.defineProperty(HTMLElement.prototype, "scrollIntoView", scrollDescriptor);
   else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));

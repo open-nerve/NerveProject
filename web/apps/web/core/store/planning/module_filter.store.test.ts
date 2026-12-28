@@ -4,7 +4,7 @@
  */
 
 import { reaction } from "mobx";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ModuleFilterStore } from "@/store/planning/module_filter.store";
 
 // What each project's modules list and archive are filtered and searched by (P6a spec 2.4, R4), kept by the
@@ -14,10 +14,6 @@ import { ModuleFilterStore } from "@/store/planning/module_filter.store";
 
 const WEB = "p-web";
 const OPS = "p-ops";
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
 
 describe("ModuleFilterStore", () => {
   it("keeps each project's filters by its id, those of its list and of its archive apart", () => {

@@ -7,20 +7,16 @@ import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { projectOf, loadProjects } from "@/store/project/fake-projects";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { toasts } from "@/lib/fake-toast";
 import { setAfter } from "@/lib/set-change";
 import { IssueLabelSelect } from "./select/dropdown";
 import { IssueLabel } from "./issue-detail/label/root";
 import { LabelDropdown } from "./issue-layouts/properties/label-dropdown";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws" }),
   useNavigate: () => vi.fn(),
 }));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
 vi.mock("@/hooks/store/use-label", () => ({ useLabel: () => tab.app.label }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
@@ -56,19 +52,8 @@ export const choices = [
   },
 ];
 beforeEach(async () => {
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   vi.useFakeTimers();
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   changed.mockReset();
-  toasts.length = 0;
   tab = await issueStoreTab();
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [
     { ...tab.project, member_role: ROLE.ADMIN },
@@ -87,9 +72,6 @@ afterEach(async () => {
   await act(async () => renderer.unmount());
   host.remove();
   tab.app.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 export const namedButton = (name: string) =>
   [...document.querySelectorAll("button")].find((item) => item.textContent === name)!;

@@ -17,8 +17,6 @@ import { toasts } from "@/lib/fake-toast";
 import Layout from "@/app/(all)/[workspaceSlug]/(projects)/profile/[userId]/layout";
 import Page from "@/app/(all)/[workspaceSlug]/(projects)/profile/[userId]/[profileViewId]/page";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 // Only shell/viewport geometry is substituted: both profile toolbars, filters, layouts, rows and reads are real.
 vi.mock("@/components/core/app-header", () => ({
   AppHeader: ({ header, mobileHeader }: { header: ReactNode; mobileHeader: ReactNode }) => (
@@ -29,10 +27,6 @@ vi.mock("@/components/core/app-header", () => ({
   ),
 }));
 vi.mock("@/components/core/page-title", () => ({ PageHead: () => null }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children }: { children: ReactNode }) => children,
-}));
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
 let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
 let router: ReturnType<typeof createMemoryRouter> | undefined;
 let respondList: ((call: Call) => void) | undefined;
@@ -75,17 +69,8 @@ function RoutePage() {
 }
 beforeEach(async () => {
   localStorage.clear();
-  vi.stubGlobal(
-    "IntersectionObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   tab = await issueSelectionTab();
   respondList = undefined;
-  toasts.length = 0;
   await seedAccount(tab.nerve, tab.app.user, accountOf("alice"));
   await tab.app.state.fetchProjectStates("A");
   tab.nerve.respond = (call) => {

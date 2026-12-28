@@ -38,8 +38,6 @@ const fixture = vi.hoisted(() => ({
   /** The caller's login and his permissions' identity, which a test changes (observable, set before each test). */
   session: undefined as unknown as ReturnType<typeof sessionOf>,
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/propel/empty-state", () => ({ EmptyStateCompact: () => <p data-empty-state /> }));
 vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => ({ id: "id-acme", slug: "acme" }) }));
 vi.mock("@/hooks/store/user", () => ({
@@ -165,7 +163,6 @@ function List() {
 }
 
 let host: HTMLDivElement, root: Root, cache: Map<string, unknown>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(async () => {
   vi.useFakeTimers();
   fixture.reads = [];
@@ -192,7 +189,6 @@ beforeEach(async () => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.useRealTimers();
 });
 
 const settled = () => act(async () => void (await vi.advanceTimersByTimeAsync(50)));

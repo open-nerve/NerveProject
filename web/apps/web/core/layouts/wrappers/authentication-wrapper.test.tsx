@@ -32,7 +32,6 @@ vi.mock("@/hooks/use-current-user-fetch", () => ({
 vi.mock("@/lib/router-now", () => ({ useRouteTable: () => [] }));
 vi.mock("@/layouts/wrappers/use-landing", () => ({ useLanding: () => ({ kind: "none" }), isOnboarded: () => true }));
 vi.mock("@nerve/propel/button", () => import("@/lib/fake-controls"));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 const PAGE = "<p>the page</p>";
 /** Opens the page, whose address is /acme, and gives what is shown there; an address it sends the user to, in its place. */

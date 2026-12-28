@@ -38,7 +38,6 @@ const { ProjectNavigation } = await import("./project-navigation");
 
 const acme = workspaceOf("acme");
 let nerve: FakeNerve, host: HTMLDivElement, root: Root;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers({ now: 1_000_000 });
   host = document.createElement("div");
@@ -48,7 +47,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.useRealTimers();
 });
 
 /** The sidebar's items of web, in acme, of the caller's role in each; web's intake on. */

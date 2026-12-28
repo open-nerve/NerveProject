@@ -3,7 +3,7 @@
 // The four layouts read the filters of the page in the route by its store type (P5b spec 2.5, re-66 H2): a cycle's page
 // reads its own preferences by the route's cycle. The router store names project A and another cycle, whose preferences
 // differ from the page's, so a layout that read the router-driven filters would show theirs.
-import { act, createElement, type ReactNode } from "react";
+import { act, type ReactNode } from "react";
 import { runInAction } from "mobx";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
@@ -24,14 +24,6 @@ vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-// jsdom has no viewport geometry; rows, cards, days, menus and HTTP are real.
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) =>
-    as ? createElement(as, null, children) : children,
-}));
 
 /** The route's cycle, whose page is shown, and the router store's, whose preferences a router-driven read would use. */
 const C1 = "019a0000-0000-7000-8000-0000000000c1";
@@ -50,14 +42,6 @@ const button = (text: string) =>
 beforeEach(async () => {
   tab = await issueSelectionTab();
   bound.params = { workspaceSlug: "ws", projectId: "A", cycleId: C1 };
-  vi.stubGlobal(
-    "IntersectionObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   vi.setSystemTime(new Date(2026, 11, 31, 12));
   tab.app.issue.issueCalendarView.updateCalendarFilters({
     activeMonthDate: new Date(2026, 11, 31),

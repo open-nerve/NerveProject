@@ -31,7 +31,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.useRealTimers();
 });
 
 type RowProps = { label: Label; group?: boolean; child?: boolean; last?: boolean; grip?: string; children?: ReactNode };

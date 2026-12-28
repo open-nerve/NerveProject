@@ -14,9 +14,7 @@ import { IssueActivityItem } from "./activity/activity-list";
 import { IssueActivityCommentRoot } from "./activity-comment-root";
 import { useWorkItemCommentOperations } from "./helper";
 const binding = vi.hoisted(() => ({ tab: undefined as Awaited<ReturnType<typeof issueStoreTab>> | undefined }));
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => binding.tab!.app.issue.issueDetail }));
 vi.mock("@/hooks/store/use-label", () => ({ useLabel: () => ({ getLabelById: () => undefined }) }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => binding.tab!.app.projectRoot.project }));
@@ -27,12 +25,10 @@ vi.mock("@/hooks/store/use-member", () => ({
   }),
 }));
 vi.mock("@/hooks/store/user", () => ({ useUser: () => binding.tab!.app.user }));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/components/comments/card/root", () => ({ CommentCard: () => <div data-comment /> }));
 let renderer: Root;
 let container: HTMLElement;
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   binding.tab = await issueStoreTab();
   container = document.createElement("div");
@@ -43,7 +39,6 @@ afterEach(async () => {
   await act(async () => renderer.unmount());
   container.remove();
   binding.tab!.app.dispose();
-  vi.useRealTimers();
 });
 async function loaded(row: IssueActivity) {
   const sent = await requestedIssue(

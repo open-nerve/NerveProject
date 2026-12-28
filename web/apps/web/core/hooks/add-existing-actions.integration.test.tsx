@@ -34,13 +34,10 @@ const fixture = vi.hoisted(() => ({
   storeType: undefined as EIssuesStoreType | undefined,
   actions: undefined as IssueActions | undefined,
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => fixture.params,
 }));
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let view: ReturnType<typeof createRoot>;
 function Probe() {
@@ -75,7 +72,6 @@ beforeEach(async () => {
 afterEach(async () => {
   await act(async () => view.unmount());
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 const writes = () => tab.nerve.calls.filter((call) => call.method === "PATCH");

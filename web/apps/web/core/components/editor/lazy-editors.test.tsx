@@ -7,7 +7,6 @@ import type { EditorRefApi } from "@nerve/editor";
 import type { RichTextEditor } from "./rich-text/editor";
 import { ErrorBoundary } from "@nerve/ui";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 type Props = ComponentProps<typeof RichTextEditor>;
 // The implementation leaf exposes the public ref and lifecycle; these tests exercise
 // the real wrappers' dynamic boundary, not TipTap's separately tested editing behavior.
@@ -35,7 +34,6 @@ let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 beforeEach(() => {
   vi.resetModules();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -43,7 +41,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.restoreAllMocks();
   vi.doUnmock("./rich-text/editor-implementation");
   vi.doUnmock("./lite-text/editor-implementation");
 });

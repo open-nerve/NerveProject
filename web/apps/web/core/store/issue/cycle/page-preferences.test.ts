@@ -15,14 +15,11 @@ import { issueStoreTab, requestedIssue } from "../fake-issues";
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
-  vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
   vi.useFakeTimers();
   tab = await issueStoreTab();
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
 });
 
 /** A cycle page's preferences as nerve answers them; its defaults are the project page's list defaults. */

@@ -22,8 +22,6 @@ import Layout from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[pr
 // once; a move among its pages nothing more; another project, by a link or by Back, its own; no entry the wrapper does
 // not show; a new session, the entry anew, by its own stores.
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/use-navigation-preferences", () => ({
   useProjectNavigationPreferences: () => ({ preferences: { navigationMode: "SIDEBAR" } }),
 }));
@@ -60,7 +58,6 @@ let router: ReturnType<typeof createMemoryRouter>;
 let tab: ReturnType<typeof session>;
 
 beforeEach(() => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   decided.access = {
     [web.id]: { kind: "member", project: web } satisfies ProjectAccess,
@@ -76,7 +73,6 @@ afterEach(async () => {
   host.remove();
   router?.dispose();
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 /** Renders the router, under the stores of app: a session's, the tab's first or the next. */

@@ -9,7 +9,6 @@ import { avatarTarget } from "@/store/asset/fake-assets";
 import { ImageUploadModal } from "./image-upload-modal";
 import { pickerTab, waitForPickerDOM } from "./fake-image-picker";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 let tab: Awaited<ReturnType<typeof pickerTab>>;
 let submit: ReturnType<typeof vi.fn<(asset: Asset | null) => Promise<void>>>;
 let close: ReturnType<typeof vi.fn<() => void>>;
@@ -34,9 +33,7 @@ function Host() {
   );
 }
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   tab = await pickerTab();
   submit = vi.fn(async () => {});
   close = vi.fn();
@@ -50,9 +47,6 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await tab.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 const open = async () => {
   await act(async () => {

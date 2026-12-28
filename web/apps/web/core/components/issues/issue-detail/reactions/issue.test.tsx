@@ -11,9 +11,6 @@ import { accountOf, userOf } from "@/store/member/fake-users";
 import { issueReactionOf, issueDetailOf, issueStoreTab, requestedIssue } from "@/store/issue/fake-issues";
 import { IssueReaction } from "./issue";
 const binding = vi.hoisted(() => ({ tab: undefined as Awaited<ReturnType<typeof issueStoreTab>> | undefined }));
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => binding.tab!.app.issue.issueDetail }));
 vi.mock("@/hooks/store/use-member", () => ({
   useMember: () => ({ getUserDetails: (id: string) => userOf(id === "u-actor" ? "Actor" : "Other") }),
@@ -54,9 +51,7 @@ let container: HTMLElement;
 const mine = issueReactionOf("mine");
 const theirs = issueReactionOf("theirs", "x", "u-other");
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
-  toasts.length = 0;
   binding.tab = await issueStoreTab();
   vi.spyOn(binding.tab.app.issue.issues, "refreshAuthoritative").mockResolvedValue(issueDetailOf("x"));
   await seedAccount(binding.tab!.nerve, binding.tab!.app.user, accountOf("actor"));
@@ -68,7 +63,6 @@ afterEach(async () => {
   await act(async () => renderer.unmount());
   container.remove();
   binding.tab!.app.dispose();
-  vi.useRealTimers();
 });
 const render = (id = "x", disabled = false) =>
   act(async () =>

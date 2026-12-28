@@ -1,6 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { reaction } from "mobx";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ModuleFilterStore } from "@/store/planning/module_filter.store";
 
 // A modules list's favorites filter (M7/P7 spec 2.6, R17): whether the list shows the caller's favorites alone, kept by
@@ -11,10 +11,6 @@ import { ModuleFilterStore } from "@/store/planning/module_filter.store";
 
 const WEB = "p-web";
 const OPS = "p-ops";
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
 
 describe("ModuleFilterStore, the favorites filter", () => {
   it("keeps it by the project and the list, off until set, apart from the filters of the fields", () => {

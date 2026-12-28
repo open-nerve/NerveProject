@@ -14,7 +14,6 @@ let there = false;
 const check = () => there || !fonts.declared.includes("Material Symbols Rounded");
 let host: HTMLDivElement, root: Root;
 beforeEach(() => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   there = false;
   fonts.declared = ["Inter", "Material Symbols Rounded"];
   drawn.mockReset();

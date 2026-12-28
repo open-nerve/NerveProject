@@ -33,8 +33,6 @@ import {
   type LeavingTab,
 } from "./fake-leaving";
 import { openIssuePeek } from "./peek-overview/selection";
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/layouts/wrappers/authentication-wrapper", () => ({
   AuthenticationWrapper: ({ children }: { children: ReactNode }) => children,
 }));
@@ -47,7 +45,6 @@ vi.mock("@/components/workspace/content-wrapper", () => ({
 vi.mock("@/components/modals/global", () => ({ GlobalModals: () => null }));
 vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/rich-text/editor-implementation"));
 vi.mock("@/components/editor/lite-text", () => import("@/components/editor/lite-text/editor-implementation"));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/use-window-size", () => ({ default: () => [1024, 768] }));
 vi.mock("@/components/issues/issue-detail/description-versions", () => ({ IssueDescriptionVersions: () => null }));
 vi.mock("@/components/issues/issue-detail/issue-identifier", () => ({ IssueIdentifier: () => null }));
@@ -62,14 +59,10 @@ vi.mock("@/components/intake/content/widgets", () => ({ IntakeWidgets: () => nul
 let tab: LeavingTab;
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   tab = await leavingTab();
 });
 afterEach(async () => {
   await closeTab();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 /** The title typed and refused: it stays in its field, the failure beside it. */

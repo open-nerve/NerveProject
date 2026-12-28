@@ -6,7 +6,7 @@
 // while that first read failed. The row's trigger shows the page's layout, and a pick changes the page's preferences.
 // The header at a wider width has its own tests (core/components/issues/header.test.tsx); the stores, the page's work
 // items and HTTP are real.
-import { act, createElement, type ComponentType, type ReactNode } from "react";
+import { act, type ComponentType } from "react";
 import { MemoryRouter, Route, Routes, useParams } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -17,14 +17,6 @@ import { preferencesOf } from "@/store/project/fake-projects";
 import Layout from "./layout";
 import Page from "./page";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-// jsdom has no viewport geometry; the rows below and HTTP are real.
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) =>
-    as ? createElement(as, null, children) : children,
-}));
 vi.mock("./header", () => ({ ProjectIssuesHeader: () => null }));
 // each layout's icon says which it is
 vi.mock("@/components/issues/issue-layouts/layout-icon", () => ({

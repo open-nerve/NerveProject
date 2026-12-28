@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act, type ReactNode, createElement } from "react";
+import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { runInAction } from "mobx";
 import { MemoryRouter } from "react-router";
@@ -21,11 +21,6 @@ const bound = vi.hoisted(() => ({ projectId: "A" }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", projectId: bound.projectId }),
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as: string }) => createElement(as, null, children),
 }));
 const intersections = new Map<Element, IntersectionObserverCallback>();
 class VisibleObserver {
@@ -49,20 +44,10 @@ const second = listIssue("second", 20, { sequence_id: 10 });
 const rows = () =>
   [...host.querySelectorAll("tbody > tr > td:first-child .line-clamp-1 .truncate")].map((node) => node.textContent);
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   vi.stubGlobal("IntersectionObserver", VisibleObserver);
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   bound.projectId = "A";
   intersections.clear();
-  toasts.length = 0;
   tab = await issueStoreTab();
   host = document.createElement("div");
   document.body.append(host);
@@ -72,8 +57,6 @@ afterEach(async () => {
   await act(async () => view.unmount());
   tab.app.dispose();
   host.remove();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 async function render(children: ReactNode) {
   await act(async () =>

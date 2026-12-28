@@ -29,7 +29,6 @@ function Probe({ config }: { config: Config }) {
   );
 }
 beforeEach(() => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   host = document.createElement("div");
   root = createRoot(host);
   rendered.length = 0;

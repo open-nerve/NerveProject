@@ -17,9 +17,7 @@ import { AuthPasswordForm } from "./password";
 
 const account = vi.hoisted(() => ({ signIn: vi.fn(), signUp: vi.fn() }));
 vi.mock("@/hooks/store/user", () => ({ useUser: () => account }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const strong = "Str0ng-Passw0rd!";
 let host: HTMLDivElement;
 let root: Root;

@@ -17,7 +17,6 @@ vi.mock("@/lib/auth/api-client", async () => ({
     fetch: (request: Request) => nerve().fetch(request),
   }),
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 let renderer: Root, host: HTMLDivElement, cache: Cache<InvitationPreview>;
 const preview = (url = "/static/public.png", expires = Date.now() + 60_000): InvitationPreview => ({
   id: "invitation",
@@ -65,7 +64,6 @@ function retryButton() {
   return found;
 }
 beforeEach(() => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   wire.nerve = new FakeNerve();
   cache = new Map();
@@ -76,8 +74,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => renderer.unmount());
   host.remove();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 it("keys only by invitation and token, never sends session authorization, and skips incomplete links", async () => {
   await render(null, "token");

@@ -22,11 +22,8 @@ import { draftFilesTab } from "./fake-draft-files";
 
 type Tab = Awaited<ReturnType<typeof draftFilesTab>>;
 const m = vi.hoisted(() => ({ projects: [] as string[], tab: undefined as unknown }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/rich-text/editor-implementation"));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws" }) }));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/use-issue-layout-store", () => ({ useIssueStoreType: () => EIssuesStoreType.PROJECT }));
 vi.mock("@/hooks/use-issues-actions", () => ({
   useIssuesActions: () => ({
@@ -68,31 +65,18 @@ vi.mock("@nerve/ui", async (original) => ({
 let tab: Tab;
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   const unlaidOut = document.createElement("div");
   // oxlint-disable-next-line no-extend-native -- declares what the test environment lacks; tests only
   Object.defineProperties(Range.prototype, {
     getClientRects: { configurable: true, value: () => unlaidOut.getClientRects() },
     getBoundingClientRect: { configurable: true, value: () => unlaidOut.getBoundingClientRect() },
   });
-  toasts.length = 0;
   tab = await draftFilesTab();
   m.tab = tab;
   m.projects = [tab.project.id];
 });
 afterEach(async () => {
   await tab.dispose();
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 const s1 = "44444444-4444-4444-8444-000000000001";
 const s2 = "44444444-4444-4444-8444-000000000002";

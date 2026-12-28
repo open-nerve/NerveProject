@@ -20,7 +20,6 @@ import {
   PowerKWorkItemStatePage,
 } from "../ui/pages/context-based/work-item/pages";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws", workItem: "A-1" }) }));
 
@@ -28,16 +27,7 @@ let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let host: HTMLDivElement;
 let view: ReturnType<typeof createRoot>;
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   // oxlint-disable-next-line no-extend-native -- jsdom has no scrolling, which cmdk asks of the item it selects.
   HTMLElement.prototype.scrollIntoView = vi.fn();
   tab = await issueStoreTab();
@@ -53,8 +43,6 @@ afterEach(async () => {
   host.remove();
   tab.app.dispose();
   Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const PAGES = [

@@ -15,9 +15,6 @@ import { PeekOverviewIssueDetails } from "./peek-overview/issue-detail";
 import { useIssueOperations } from "./issue-detail/use-issue-operations";
 import { IssueDetailHost } from "./detail-host";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 // Keep the real content owners, breadcrumb, sibling menu, stores and native request path; unrelated editors are leaves.
 vi.mock("@/components/editor/rich-text/description-input", () => ({ DescriptionInput: () => null }));
 vi.mock("./title-input", () => ({ IssueTitleInput: () => null }));

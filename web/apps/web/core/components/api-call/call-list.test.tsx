@@ -25,7 +25,6 @@ const held = vi.hoisted(() => ({
 }));
 const copied = vi.hoisted(() => [] as string[]);
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/user", () => ({ useApiCalls: () => held.calls, useApiTokens: () => held.tokens }));
 vi.mock("@/components/common/logo-spinner", () => ({ LogoSpinner: () => <p role="status">loading</p> }));
 vi.mock("@nerve/utils", async (original) => ({
@@ -68,7 +67,6 @@ const callOf = (n: number, tokenId: string | null = null, fields: Partial<ApiCal
 let logins = 0;
 let nerve: FakeNerve;
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.stubEnv("TZ", "UTC");
   vi.useFakeTimers({ now: new Date(2026, 11, 1, 12) });
@@ -77,7 +75,6 @@ beforeEach(() => {
   sessionIs({ status: "signed-in", loginId: `login-${++logins}` });
   held.calls = new ApiCallStore(api);
   held.tokens = new ApiTokenStore(api);
-  toasts.length = 0;
   copied.length = 0;
   host = document.createElement("div");
   document.body.append(host);
@@ -86,7 +83,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.useRealTimers();
   vi.unstubAllEnvs();
 });
 

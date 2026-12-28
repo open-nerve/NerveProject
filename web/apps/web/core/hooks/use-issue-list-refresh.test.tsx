@@ -23,9 +23,7 @@ const binding = vi.hoisted(() => ({
 
   retry: undefined as undefined | (() => Promise<void>),
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => ({ setToast: binding.toast, TOAST_TYPE: { ERROR: "error" } }));
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let container: HTMLDivElement;
 let view: ReturnType<typeof createRoot>;
@@ -87,7 +85,6 @@ afterEach(async () => {
   await act(async () => view.unmount());
   tab.app.dispose();
   container.remove();
-  vi.useRealTimers();
 });
 
 it("visible stale is fetched once and hidden group waits until expansion", async () => {

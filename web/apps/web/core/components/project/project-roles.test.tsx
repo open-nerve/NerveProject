@@ -50,8 +50,6 @@ vi.mock("@/hooks/store/use-project", () => ({ useProject: () => ({ getProjectByI
 vi.mock("react-router", () => ({ useNavigate: () => vi.fn() }));
 vi.mock("@nerve/ui", () => import("@/lib/fake-controls"));
 vi.mock("@nerve/propel/button", () => import("@/lib/fake-controls"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 // the workspace members' fakes build the account's store, which imports the tab's session; a role's change is
 // followed in it
 

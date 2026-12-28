@@ -14,12 +14,6 @@ import { until } from "@/lib/auth/fake-time";
 import { preferencesOf } from "@/store/project/fake-projects";
 import { updateButton, viewSavingTab } from "./fake-view-saving";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children }: { children: ReactNode }) => children,
-}));
 vi.mock("@/components/issues/peek-overview", () => ({ IssuePeekOverview: () => null }));
 vi.mock("@/components/breadcrumbs/common", () => ({ CommonProjectBreadcrumbs: () => <span>the project</span> }));
 vi.mock("@/components/core/app-header", () => ({

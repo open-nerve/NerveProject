@@ -20,7 +20,6 @@ import { seedAccount } from "@/store/user/fake-account";
 // ones, always there to be read and changed: nothing opens or closes them. Real pages, headers, body, properties and
 // stores; the work item's text, widgets, reactions and history are absent, and its activity its title alone.
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
 vi.mock("next-themes", () => ({ useTheme: () => ({ resolvedTheme: "light" }) }));
 vi.mock("@/components/core/app-header", () => ({

@@ -24,7 +24,6 @@ vi.mock("./draft-issue-block", () => ({
   DraftIssueBlock: ({ issueId }: { issueId: string }) => <div>draft:{issueId}</div>,
 }));
 
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 it("renders unassigned native drafts with no project directory and no preference access", async () => {
   vi.useFakeTimers();
   const { StoreContext } = await import("@/hooks/store/store-context");

@@ -4,7 +4,7 @@ import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ModuleLink } from "@nerve/api-client";
-import { heldChange, type HeldChange, signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { heldChange, type HeldChange, switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import { moduleLinkOf } from "@/store/planning/fake-modules";
@@ -19,8 +19,6 @@ import { ModuleLinkModal } from "./create-update-modal";
 // says (fake-tab.ts).
 
 const ui = vi.hoisted(() => ({ addLink: vi.fn(), changeLink: vi.fn() }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-modules", () => ({
   useModules: () => ({ addLink: ui.addLink, changeLink: ui.changeLink }),
 }));
@@ -30,12 +28,8 @@ const docs = moduleLinkOf(auth, "https://docs.example.com", { title: "Docs", met
 const close = vi.fn();
 let sent: HeldChange<ModuleLink>;
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 10, 13, 12) });
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  signedIn();
-  toasts.length = 0;
   close.mockReset();
   sent = heldChange<ModuleLink>();
   ui.addLink.mockReset().mockImplementation(() => sent.sent);
@@ -47,8 +41,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 
 /** A sidebar with the control that opens the dialog: a new link's, or the change of link. */

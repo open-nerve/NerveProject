@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act, type ComponentType, type ReactNode } from "react";
+import { act, type ComponentType } from "react";
 import { createMemoryRouter, RouterProvider, useParams, type RouteObject } from "react-router";
 import type { RouteConfigEntry } from "@react-router/dev/routes";
 import { SWRConfig } from "swr";
@@ -34,18 +34,9 @@ import { seedAccount } from "@/store/user/fake-account";
 // project's archive leaves behind what the first had open, a dialog, or out, a restore. Real stores and pages; the page
 // around them is not mounted (the sidebar, the workspace's wrapper).
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
 // the switcher of projects in the pages' breadcrumbs is another page's
 vi.mock("@/components/breadcrumbs/project", () => ({ ProjectBreadcrumb: () => null }));
-// jsdom lays nothing out: the rows are drawn as in view, and a drag scrolls nothing.
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({
-  autoScrollForElements: () => () => {},
-}));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children }: { children: ReactNode }) => children,
-}));
 
 const ARCHIVED_AT = "2026-10-20T09:00:00Z";
 const ARCHIVES = "./(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/archives/";
@@ -110,16 +101,7 @@ const grouped = () => ({
 });
 
 beforeEach(async () => {
-  vi.stubGlobal(
-    "IntersectionObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   localStorage.clear();
-  toasts.length = 0;
   tab = await issueSelectionTab();
   const { project, workspace } = tab;
   projects = {

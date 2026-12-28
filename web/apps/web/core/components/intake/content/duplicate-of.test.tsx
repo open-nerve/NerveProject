@@ -19,8 +19,6 @@ import { IntakeDuplicateOf } from "./duplicate-of";
 // are real; nerve is a fake that answers each request as a test says.
 
 const fixture = vi.hoisted(() => ({ fetches: [] as unknown[] }));
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/store/use-issue-detail", async (original) => ({
   ...(await original<typeof import("@/hooks/store/use-issue-detail")>()),
   useIssueDetail: () => tab.app.issue.issueDetail,
@@ -41,7 +39,6 @@ let tab: Awaited<ReturnType<typeof writesTab>>;
 let host: HTMLDivElement, root: Root, cache: Map<string, unknown>;
 /** The address the page is at. */
 let path: string | undefined;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(async () => {
   vi.useFakeTimers();
   fixture.fetches = [];
@@ -55,7 +52,6 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 function Where() {

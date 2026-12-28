@@ -12,26 +12,19 @@ import { json, type Call } from "@/lib/auth/fake-nerve";
 import { attachmentOf } from "@/store/asset/fake-assets";
 import { issueDetailOf, issueLinkOf } from "@/store/issue/fake-issues";
 import { bodyImagesTab } from "./fake-body-images";
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/rich-text/editor-implementation"));
 vi.mock("@/components/editor/lite-text", () => import("@/components/editor/lite-text/editor-implementation"));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/use-window-size", () => ({ default: () => [1024, 768] }));
 
 let tab: Awaited<ReturnType<typeof bodyImagesTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   localStorage.clear();
   editorDOM();
   tab = await bodyImagesTab();
 });
 afterEach(async () => {
   await tab?.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 const settled = () => act(async () => void (await vi.advanceTimersByTimeAsync(400)));
 

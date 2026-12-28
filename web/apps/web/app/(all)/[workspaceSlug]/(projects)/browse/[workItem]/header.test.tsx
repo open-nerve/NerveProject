@@ -15,24 +15,14 @@ import { ProjectWorkItemDetailsHeader } from "./header";
 // own read proved, whether or not the store holds the work item (nerve may withdraw it while it is shown). The
 // component, the router and the stores are real, over a fake nerve; the work item's own line is a stand-in.
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("./work-item-header", () => ({ WorkItemDetailsHeader: () => "WEB-1" }));
 
 const acme = workspaceOf("acme");
 const web = projectOf("WEB", acme.id);
 
 let app: RootStore, host: HTMLDivElement, root: Root;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      disconnect() {}
-    }
-  );
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -41,8 +31,6 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   app.dispose();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 it.each([

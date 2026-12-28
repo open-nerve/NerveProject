@@ -11,7 +11,6 @@ import { issueStoreTab } from "@/store/issue/fake-issues";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
 import { loadArchivedProjects, loadProjects, projectOf } from "@/store/project/fake-projects";
 import { usePowerKCreationCommands } from "./creation-commands";
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/hooks/store/use-command-palette", () => ({ useCommandPalette: () => tab.app.commandPalette }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
 vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => tab.app.workspaceRoot }));
@@ -32,7 +31,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
 });
 it.each([
   [5, 5, false, false],

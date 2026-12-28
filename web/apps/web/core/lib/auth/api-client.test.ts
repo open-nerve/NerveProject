@@ -21,7 +21,6 @@ beforeEach(() => {
 });
 afterEach(() => {
   window.dispatchEvent(new Event("pageshow"));
-  vi.unstubAllGlobals();
 });
 
 it("sends a write with keepalive as the page goes away, and says that one brought no answer", async () => {

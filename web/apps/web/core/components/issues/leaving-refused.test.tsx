@@ -39,7 +39,6 @@ import {
 } from "./fake-leaving";
 import { signedIn } from "@/lib/auth/fake-tab";
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/layouts/wrappers/authentication-wrapper", () => ({
   AuthenticationWrapper: ({ children }: { children: ReactNode }) => children,
 }));
@@ -53,7 +52,6 @@ vi.mock("@/components/modals/global", () => ({ GlobalModals: () => null }));
 vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/rich-text/editor-implementation"));
 vi.mock("@/components/editor/lite-text", () => import("@/components/editor/lite-text/editor-implementation"));
 vi.mock("@/components/assets/profile-image", () => ({ ProfileAvatar: () => null }));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/use-window-size", () => ({ default: () => [1024, 768] }));
 vi.mock("@/components/issues/issue-detail/description-versions", () => ({ IssueDescriptionVersions: () => null }));
 vi.mock("@/components/issues/issue-detail/issue-identifier", () => ({ IssueIdentifier: () => null }));
@@ -67,19 +65,14 @@ vi.mock("@/components/intake/content/widgets", () => ({ IntakeWidgets: () => nul
 let tab: LeavingTab;
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   localStorage.clear();
   signedIn("images");
-  toasts.length = 0;
   tab = await leavingTab();
   // The page's route reads the activities; the peek and the intake read them themselves.
   await act(async () => void (await tab.app.issue.issueDetail.activity.fetchActivities("ws", "A", tab.issue.id)));
 });
 afterEach(async () => {
   await closeTab();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 type Text = "title" | "description";

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { LogoProps } from "@nerve/api-client";
 import { favoriteOfTarget, loadFavorites } from "@/store/favorites/fake-favorites";
 import type { TargetFavorite } from "@/lib/favorites/favorite-tree";
@@ -31,9 +31,6 @@ beforeEach(async () => {
   vi.useFakeTimers();
   held.tab = await viewsTab(its.member);
   held.favorites = new FavoriteStore(held.tab.nerve.client());
-});
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 /** The view's icon as nerve gives it now, and the one the favorite was given when it was made. */

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApiCall, ApiClient, Webhook, Workspace } from "@nerve/api-client";
 import { authMiddleware } from "@/lib/auth/auth-middleware";
 import { RecordingLock, SharedStorage } from "@/lib/auth/fake-browser";
@@ -88,9 +88,6 @@ async function setUp() {
 
 beforeEach(() => {
   vi.useFakeTimers({ now: 1_000_000 });
-});
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 describe("RootStore", () => {

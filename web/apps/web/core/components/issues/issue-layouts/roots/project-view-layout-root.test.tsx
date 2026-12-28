@@ -6,7 +6,7 @@
 // (so that Update view has a change to save): the page's own view, of a member, offers Save view and Update view
 // (R10's T8 half, P6a spec 2.7). A condition on something nerve no longer has is sent as the view holds it. The stores,
 // the layouts, SWR and HTTP are real (fake-view-page.tsx); the preview a stand-in that says its host and its store type.
-import { act, type ReactNode } from "react";
+import { act } from "react";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -26,12 +26,6 @@ const bound = vi.hoisted(() => ({
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children }: { children: ReactNode }) => children,
 }));
 vi.mock("../../peek-overview", async () => {
   const { useContext } = await import("react");

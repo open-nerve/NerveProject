@@ -16,6 +16,9 @@ import { SpreadsheetLabelColumn } from "./spreadsheet/columns/label-column";
 import { SpreadsheetStartDateColumn } from "./spreadsheet/columns/start-date-column";
 import { SpreadsheetSubIssueColumn } from "./spreadsheet/columns/sub-issue-column";
 
+// the texts are the app's own
+vi.unmock("@nerve/i18n");
+
 // What the lists of work items say beside their rows' own words, in the texts of both languages. A tooltip shows its
 // label beside what it is the tooltip of (fake-controls.ts); the stores and the dropdowns that need them are stand-ins.
 

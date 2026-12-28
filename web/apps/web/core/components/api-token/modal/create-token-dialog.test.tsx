@@ -4,7 +4,7 @@ import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ApiTokenCreated } from "@nerve/api-client";
-import { heldChange, type HeldChange, lateSettlingsAnswering, signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { heldChange, type HeldChange, lateSettlingsAnswering, switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import { CreateApiTokenModal } from "./create-token-modal";
@@ -15,8 +15,6 @@ import { CreateApiTokenModal } from "./create-token-modal";
 // download too. What the download holds is create-token-modal.test.tsx's.
 
 const ui = vi.hoisted(() => ({ create: vi.fn(), clipboard: vi.fn(), download: vi.fn() }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/user", () => ({ useApiTokens: () => ({ createToken: ui.create }) }));
 vi.mock("@/components/dropdowns/date", () => ({ DateDropdown: () => null }));
 vi.mock("@nerve/utils", async (original) => ({
@@ -41,22 +39,11 @@ let sent: HeldChange<ApiTokenCreated>;
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 /** What Headless UI waits for before a closed dialog's content goes: nothing, unless a test holds its leaving. */
 let leaving: { finished: Promise<void> }[];
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 11, 1, 12) });
   leaving = [];
   vi.stubGlobal("CSSTransition", Object);
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   vi.spyOn(Element.prototype, "getAnimations").mockImplementation(() => leaving as unknown as Animation[]);
-  signedIn();
-  toasts.length = 0;
   close.mockReset();
   sent = heldChange<ApiTokenCreated>();
   ui.create.mockReset().mockImplementation(() => sent.sent);
@@ -69,9 +56,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 /** The tokens' page as far as the dialog goes: its control that opens it, and its leaving the dialog (away). */

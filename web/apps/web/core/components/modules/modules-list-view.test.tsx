@@ -31,7 +31,6 @@ const held = vi.hoisted(() => ({
   setLayout: undefined as ((layout: "list" | "board") => void) | undefined,
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-modules", () => ({ useModules: () => held.modules }));
 vi.mock("@/hooks/store/use-module-filters", () => ({ useModuleFilters: () => held.filters }));
 vi.mock("@/hooks/store/user", () => ({
@@ -97,19 +96,10 @@ function Layout() {
   held.setLayout = useModuleDisplay(web.id).setLayout;
   return null;
 }
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeAll(() => vi.stubEnv("TZ", "America/Los_Angeles"));
 afterAll(() => vi.unstubAllEnvs());
 beforeEach(async () => {
   vi.useFakeTimers({ now: new Date(2026, 10, 13, 21, 30) });
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   localStorage.clear();
   held.modules = listedModules();
   held.modules.show("modules", web.id, rows);
@@ -123,8 +113,6 @@ beforeEach(async () => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 async function render(content: React.ReactNode, path = `/acme/projects/${web.id}/modules`) {

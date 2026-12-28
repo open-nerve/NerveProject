@@ -16,8 +16,6 @@ import { ProjectListEmptyState } from "./empty-states/project-issues";
 import { SpreadsheetHeaderColumn } from "./spreadsheet/spreadsheet-header-column";
 
 const bound = vi.hoisted(() => ({ params: {} as Record<string, string> }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,

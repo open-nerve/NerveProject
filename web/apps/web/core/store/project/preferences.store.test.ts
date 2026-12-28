@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProjectNavigation } from "@nerve/api-client";
 import { hideTab, toggleDefaultTab } from "@/components/navigation/tab-navigation-utils";
 import { ApiError } from "@/lib/api-error";
@@ -62,9 +62,6 @@ async function loaded() {
 
 beforeEach(() => {
   vi.useFakeTimers({ now: 1_000_000 });
-});
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 describe("ProjectPreferencesStore", () => {

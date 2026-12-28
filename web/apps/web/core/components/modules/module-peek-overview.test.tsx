@@ -22,7 +22,6 @@ const held = vi.hoisted(() => ({
   readable: true,
   gated: [] as string[],
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/store/use-modules", () => ({ useModules: () => held.modules }));
 vi.mock("@/hooks/use-planning-reads", () => ({
   usePlanningReads: (workspaceSlug: string, projectId: string, domain: string) => {
@@ -46,7 +45,6 @@ function Where() {
   location = useLocation();
   return null;
 }
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   Object.assign(held, { modules: listedModules(), readable: true, gated: [] });
   host = document.createElement("div");

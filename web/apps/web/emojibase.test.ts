@@ -3,10 +3,13 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { initPromise, translate } from "@nerve/i18n";
 import { EMOJI_GROUPS, EMOJIBASE_URL, SKIN_TONES } from "@nerve/propel/emoji-icon-picker";
 import { emojibaseFiles, emojibaseUrl } from "./emojibase";
+
+// the texts are the app's own
+vi.unmock("@nerve/i18n");
 
 // Where the emoji picker reads its data, and what the build writes there (M3 design 7.7, 9.5): nerve serves
 // emojibase-data's files itself, at the version the web app pins, and the picker reads them there, not from a CDN.

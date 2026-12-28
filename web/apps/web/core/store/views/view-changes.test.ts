@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Project, View, ViewCreate, ViewUpdate } from "@nerve/api-client";
 import { ApiError, problemCode } from "@/lib/api-error";
 import type { Endpoint } from "@/lib/auth/fake-nerve";
@@ -57,9 +57,6 @@ const at = (view: View) => `/api/v0/views/${view.id}`;
 
 beforeEach(() => {
   vi.useFakeTimers({ now: 1_000_000 });
-});
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 /** A tab whose store holds web's views, and Bugs's own read. */

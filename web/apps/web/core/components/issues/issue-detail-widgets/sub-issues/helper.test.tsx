@@ -21,8 +21,6 @@ import { SubIssuesListItem } from "./issues-list/list-item";
 
 const device = vi.hoisted(() => ({ isMobile: false }));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => device }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
@@ -30,19 +28,8 @@ let host: HTMLDivElement;
 let renderer: ReturnType<typeof createRoot>;
 let row: IssueDetail;
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   device.isMobile = false;
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  toasts.length = 0;
   tab = await issueStoreTab();
   const states = ["Todo", "Done"].map((name, at) => stateOf(tab.project, name, at ? "completed" : "unstarted", at + 1));
   row = { ...issueDetailOf("row"), parent_id: "parent", state_id: states[0]!.id };
@@ -70,9 +57,6 @@ afterEach(async () => {
   await act(async () => renderer.unmount());
   host.remove();
   tab.app.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 const Elsewhere = () => useLocation().pathname;
 function Row() {

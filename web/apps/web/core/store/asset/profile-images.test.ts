@@ -13,9 +13,6 @@ const close: (() => void)[] = [];
 beforeEach(() => vi.useFakeTimers({ now: Date.parse("2026-11-04T10:00:00Z") }));
 afterEach(() => {
   close.splice(0).forEach((dispose) => dispose());
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 const expiry = () => new Date(Date.now() + 60_000).toISOString();
 async function fixture() {

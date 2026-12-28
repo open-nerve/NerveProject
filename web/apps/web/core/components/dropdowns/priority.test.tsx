@@ -7,6 +7,9 @@ import { initPromise, setLanguage } from "@nerve/i18n";
 import { PriorityDropdown } from "./priority";
 import type { TButtonVariants } from "./types";
 
+// the texts are the app's own
+vi.unmock("@nerve/i18n");
+
 // A priority is named in the page's language wherever its dropdown says it: the button's text, what a screen reader
 // hears of an icon alone, the hint, the options and the search among them.
 
@@ -15,17 +18,7 @@ beforeAll(async () => {
   await initPromise;
 });
 beforeEach(() => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -34,9 +27,6 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   await setLanguage("en");
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 async function render(language: "en" | "zh-CN", props: Partial<ComponentProps<typeof PriorityDropdown>>) {
   await act(async () => setLanguage(language));

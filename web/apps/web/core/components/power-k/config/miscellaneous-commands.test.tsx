@@ -12,10 +12,8 @@ const powerK = vi.hoisted(() => ({ store: undefined as PowerKStore | undefined }
 vi.mock("@/hooks/store/use-power-k", () => ({ usePowerK: () => powerK.store }));
 vi.mock("@/hooks/store/use-app-theme", () => ({ useAppTheme: () => ({ toggleSidebar: () => {} }) }));
 vi.mock("@/hooks/use-copy-link", () => ({ useCopyLink: () => async () => {} }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 it("the search command is / and is there only where the page has a search box; the browser keeps its find", async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   const store = (powerK.store = new PowerKStore());
   let commands: TPowerKCommandConfig[] = [];
   const Host = observer(function Host() {

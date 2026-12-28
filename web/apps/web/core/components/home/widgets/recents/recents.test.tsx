@@ -21,8 +21,6 @@ import { RecentsWidget } from ".";
 // show under the new one. The title is an h3 (the greeting is the page's one h2); the filter's button is named by the
 // title and the filter it shows.
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/propel/empty-state", () => ({
   EmptyStateCompact: ({ title }: { title: string }) => <p data-empty>{title}</p>,
 }));
@@ -36,25 +34,11 @@ const visitedItem = issueVisitOf(web, 12, {}, 7);
 let page: Awaited<ReturnType<typeof recentsPage>>;
 
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers({ now: NOW });
-  // what the filter's menu (Headless UI) asks of the browser, which jsdom lacks
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   page = await recentsPage(<RecentsWidget />);
 });
 afterEach(async () => {
   await page.dispose();
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 
 /** The widget's region, named by its title. */

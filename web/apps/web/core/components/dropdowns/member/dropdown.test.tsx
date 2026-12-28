@@ -15,7 +15,6 @@ import { loadWorkspaceMembers, membershipOf } from "@/store/member/workspace/fak
 import { loadProjectMembers, projectMemberOf } from "@/store/project/fake-projects";
 import { MemberDropdown } from "./dropdown";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
@@ -24,17 +23,7 @@ let view: ReturnType<typeof createRoot>;
 const picked = vi.fn<(value: string[] | string | null) => void>();
 const closed = vi.fn<() => void>();
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   picked.mockClear();
   closed.mockClear();
   tab = await issueStoreTab();
@@ -57,9 +46,6 @@ afterEach(async () => {
   await act(async () => view.unmount());
   host.remove();
   tab.app.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const common = { projectId: "A", buttonVariant: "border-with-text", placeholder: "Assignees" } as const;

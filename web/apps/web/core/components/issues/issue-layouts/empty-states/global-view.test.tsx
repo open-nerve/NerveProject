@@ -21,8 +21,6 @@ vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", globalViewId: "all-issues" }),
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/components/issues/peek-overview", () => ({ IssuePeekOverview: () => null }));
 
 const ALL = workspacePageId("ws", "all-issues");

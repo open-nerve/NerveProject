@@ -13,9 +13,7 @@ import { IssueLabelSelect } from "./select/dropdown";
 import { IssueLabelSelect as DetailLabels } from "./issue-detail/label/select/label-select";
 import { LabelDropdown } from "./issue-layouts/properties/label-dropdown";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws" }) }));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
 vi.mock("@/hooks/store/use-project-state", () => ({ useProjectState: () => tab.app.state }));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => tab.app.memberRoot }));
@@ -28,7 +26,6 @@ let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let host: HTMLDivElement;
 let renderer: ReturnType<typeof createRoot>;
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   tab = await issueStoreTab();
   host = document.createElement("div");
@@ -39,7 +36,6 @@ afterEach(async () => {
   await act(async () => renderer.unmount());
   host.remove();
   tab.app.dispose();
-  vi.useRealTimers();
 });
 const noop = () => undefined;
 const choices = [

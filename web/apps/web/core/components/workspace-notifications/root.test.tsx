@@ -45,7 +45,6 @@ const fixture = vi.hoisted(() => {
   };
 });
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/propel/empty-state", () => ({ EmptyStateCompact: () => <p data-empty-state /> }));
 vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => ({ id: "id-acme", slug: "acme" }) }));
 vi.mock("@/hooks/store/user", () => ({
@@ -91,10 +90,8 @@ function Read() {
 }
 
 let host: HTMLDivElement, root: Root, cache: Map<string, unknown>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers();
-  toasts.length = 0;
   fixture.roles = new Set(["p-web"]);
   fixture.reads = [];
   fixture.labelReads = [];
@@ -111,7 +108,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.useRealTimers();
 });
 
 const render = () =>

@@ -9,23 +9,12 @@ import { DateDropdown } from "./date";
 import { DateRangeDropdown } from "./date-range";
 import { clearButton } from "./fake-calendar";
 vi.mock("@/hooks/store/user", () => ({ useUserProfile: () => ({ data: { start_of_the_week: 1 } }) }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 const changed = vi.fn(),
   closed = vi.fn();
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(2026, 9, 30, 12));
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   changed.mockClear();
   closed.mockClear();
   host = document.createElement("div");
@@ -35,9 +24,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 const popup = () =>
   document.querySelector('[role="dialog"][aria-label="Due date"]') ?? document.querySelector('[role="listbox"]');

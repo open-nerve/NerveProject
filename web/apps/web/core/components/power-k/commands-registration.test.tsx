@@ -20,7 +20,6 @@ const { powerK, route } = vi.hoisted(() => ({
   powerK: { current: undefined as unknown as PowerKStore },
   route: { params: { workspaceSlug: "ws" }, navigate: () => {} },
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("react-router", () => ({ useParams: () => route.params, useNavigate: () => route.navigate }));
 vi.mock("@/hooks/store/use-power-k", () => ({ usePowerK: () => powerK.current }));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => ({ issue: {} }) }));
@@ -60,15 +59,6 @@ const palette = () => [...host.querySelectorAll("[cmdk-item]")].map((item) => it
 const shortcuts = () => [...host.querySelectorAll("h4")].map((title) => title.textContent);
 const change = (make: () => void) => act(async () => runInAction(make));
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   // oxlint-disable-next-line no-extend-native -- jsdom lacks scrolling, which cmdk asks for
   HTMLElement.prototype.scrollIntoView = () => {};
   Object.assign(page, { ids: observable.array(["first", "guarded"]), may: observable({ run: false }), reads: 0 });
@@ -80,7 +70,6 @@ beforeEach(async () => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.unstubAllGlobals();
 });
 
 it("the open palette shows a command that comes late, and none that is gone", async () => {

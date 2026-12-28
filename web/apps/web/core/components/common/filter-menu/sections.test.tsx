@@ -24,7 +24,6 @@ import { projectOf, stateOf } from "@/store/project/fake-projects";
 // shows them; each option pressed is told; the search narrows them by name; five of a long list until the person asks
 // for all; and of the days, one of his own, which a dialog picks and a press takes off.
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/components/assets/profile-image", () => ({ ProfileAvatar: () => null }));
 vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => undefined }));
 vi.mock("@/hooks/store/user", () => ({ useUser: () => ({ data: { id: "u-5" } }) }));
@@ -60,7 +59,6 @@ vi.mock("@/components/core/filters/date-filter-modal", () => ({
 const told = vi.fn();
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 beforeEach(() => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   told.mockReset();
   host = document.createElement("div");
   document.body.append(host);

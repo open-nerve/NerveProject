@@ -98,7 +98,6 @@ const sixFrozen: CycleProgress["progress_snapshot"] = {
 };
 
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   localStorage.clear();
   held.burndowns = [];

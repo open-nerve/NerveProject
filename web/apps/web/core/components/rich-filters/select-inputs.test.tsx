@@ -14,6 +14,9 @@ import { FilterValueInput } from "./filter-value-input/root";
 import { AddFilterDropdown } from "./add-filters/dropdown";
 import { FilterItem } from "./filter-item/root";
 
+// the texts are the app's own
+vi.unmock("@nerve/i18n");
+
 vi.mock("@/hooks/store/user", () => ({ useUserProfile: () => ({ data: { start_of_the_week: 1 } }) }));
 
 type Config = TMultiSelectFilterFieldConfig<string>;
@@ -30,17 +33,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   await setLanguage("en");
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -49,9 +42,6 @@ beforeEach(async () => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 async function render(field: Config, value: string | string[] = [], id = "condition") {
   await act(async () =>

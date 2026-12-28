@@ -27,7 +27,6 @@ vi.mock("./use-list-read", () => ({
 }));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
-  vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
   vi.useFakeTimers();
   tab = await issueStoreTab();
   f.role = 15;
@@ -35,8 +34,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
 });
 
 /** The list's mount key on the route of the page given, as the session key gives it; null for none. */

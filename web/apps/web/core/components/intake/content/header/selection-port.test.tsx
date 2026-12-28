@@ -35,8 +35,6 @@ import { useIntakeActions } from "./use-intake-actions";
 // navigation the port gives; the intake page's port gives the page's own, as before. The stores, the action model and
 // the headers are real, nerve a fake; the page's session is the fixture's (fake-intake-page.tsx).
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/propel/empty-state", () => ({
   EmptyStateCompact: (props: ComponentProps<typeof EmptyStateCompact>) => <p>{props.title}</p>,
   EmptyStateDetailed: (props: ComponentProps<typeof EmptyStateDetailed>) => <p>{props.title}</p>,

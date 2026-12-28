@@ -8,7 +8,6 @@ import { withheld } from "@/lib/fake-screen-reader";
 import { contentAssetTab, imageFile } from "@/store/asset/fake-assets";
 import { dropOf, pickerDOM } from "../fake-image-picker";
 import { AttachmentPicker } from "./picker";
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 let tab: Awaited<ReturnType<typeof fixture>>;
 const fixture = async () => {
   const mountedTab = await pickerDOM(await contentAssetTab());
@@ -17,7 +16,6 @@ const fixture = async () => {
 };
 const saved = vi.fn(async () => {});
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   tab = await fixture();
   saved.mockReset();
@@ -25,9 +23,6 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await tab.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 const alert = () => document.querySelector<HTMLElement>('[role="alert"]');
 it("accepts a native arbitrary file without preview, shows its original name and sends one exact chain", async () => {

@@ -20,25 +20,14 @@ import { sessionIs } from "@/lib/auth/fake-tab";
 // his role lets him do to each. The list, the router and the stores are real, over a fake nerve.
 
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/components/ui/loader/settings/members", () => ({ MembersSettingsLoader: () => <p>loading</p> }));
 
 const [acme, beta] = [workspaceOf("acme", { role: 20 }), workspaceOf("beta", { role: 20 })];
 
 let nerve: FakeNerve, app: RootStore, host: HTMLDivElement, root: Root;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let logins = 0;
 beforeEach(async () => {
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   // SWR keeps a login's answers: a login of its own for each test
   sessionIs({ status: "signed-in", loginId: `login-${++logins}` });
   nerve = new FakeNerve();
@@ -48,7 +37,6 @@ beforeEach(async () => {
   await invited(acme.slug, "dan");
   app.router.setQuery({ workspaceSlug: acme.slug });
   await seedAccount(nerve, app.user, accountOf("me"));
-  toasts.length = 0;
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -57,9 +45,6 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   app.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 /** nerve lists the invitation of name as the only one of the workspace slug names. */

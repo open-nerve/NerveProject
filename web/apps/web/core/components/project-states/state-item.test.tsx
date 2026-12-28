@@ -40,7 +40,6 @@ const review = stateOf(projectOf("WEB", "w-acme"), "Review", "started", 70000);
 let host: HTMLDivElement;
 let root: Root;
 beforeEach(() => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);

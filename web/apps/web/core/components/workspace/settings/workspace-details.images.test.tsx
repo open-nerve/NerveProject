@@ -12,8 +12,6 @@ import { toasts } from "@/lib/fake-toast";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
 import { WorkspaceDetails } from "./workspace-details";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 let tab: Awaited<ReturnType<typeof profilePage>>;
 let rows: Workspace[];
 const writes = () => tab.nerve.calls.filter((call) => call.method === "PATCH");
@@ -55,19 +53,13 @@ const editName = async (name: string) => {
   expect(input.value).toBe(name);
 };
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   tab = await profilePage();
   rows = [tab.workspace];
   tab.nerve.respond = answer;
-  toasts.length = 0;
 });
 afterEach(async () => {
   await tab.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 it("admin uploads/removes only the logo field and neither operation resets unsaved name text", async () => {

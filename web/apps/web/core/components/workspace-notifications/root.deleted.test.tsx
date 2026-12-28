@@ -18,8 +18,6 @@ import { seedAccount } from "@/store/user/fake-account";
 import { NotificationPageStateProvider, useNotificationPageState } from "./page-state";
 import { NotificationsRoot } from "./root";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/components/intake/content", () => ({ IntakeContentRoot: () => null }));
 vi.mock("@/components/issues/issue-modal/modal", () => ({ CreateUpdateIssueModal: () => null }));
 vi.mock("@/components/issues/issue-detail/issue-activity", () => ({ IssueActivity: () => null }));
@@ -47,17 +45,7 @@ let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let host: HTMLDivElement;
 let renderer: ReturnType<typeof createRoot>;
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   tab = await issueStoreTab();
   const creator = accountOf("creator");
   await seedAccount(tab.nerve, tab.app.user, creator);
@@ -104,9 +92,6 @@ afterEach(async () => {
   await act(async () => renderer.unmount());
   host.remove();
   tab.app.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 /** The button or the menu's entry of the name, one the user can reach. */

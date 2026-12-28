@@ -10,9 +10,6 @@ import { CreateIssueToastActionItems } from "./create-issue-toast-action-items";
 import { useWorkItemCommentOperations } from "./issue-detail/issue-activity/helper";
 import { useMenuItems } from "@/components/common/menu-commands";
 import { useLinkCommands, type MenuCommands } from "./issue-layouts/quick-action-dropdowns/menu-commands";
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
@@ -50,14 +47,12 @@ function Consumer({ kind }: { kind: ConsumerKind }) {
 beforeEach(async () => {
   vi.useFakeTimers();
   signedIn("copy");
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   tab = await issueStoreTab();
   tab.app.issue.issues.acceptRead(issue, tab.app.issue.captureRead());
   tab.nerve.calls.length = 0;
   clipboard = heldChange<void>();
   write = vi.fn(() => clipboard.sent);
   Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: write } });
-  toasts.length = 0;
   escaped = [];
   host = document.createElement("div");
   document.body.append(host);
@@ -70,8 +65,6 @@ afterEach(async () => {
   tab.app.dispose();
   if (clipboardDescriptor) Object.defineProperty(navigator, "clipboard", clipboardDescriptor);
   else Reflect.deleteProperty(navigator, "clipboard");
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 for (const kind of ["creation", "comment", "layout"] as const) {
   it.each([

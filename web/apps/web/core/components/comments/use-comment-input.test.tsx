@@ -33,7 +33,6 @@ let root: Root;
 let kept: Awaited<ReturnType<typeof detailInputs>>;
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   kept = await detailInputs();
   root = createRoot(document.createElement("div"));
   await act(async () =>
@@ -47,7 +46,6 @@ beforeEach(async () => {
 afterEach(async () => {
   await act(async () => root.unmount());
   kept.dispose();
-  vi.useRealTimers();
 });
 
 const write = (html: string) => act(async () => input.change(html));

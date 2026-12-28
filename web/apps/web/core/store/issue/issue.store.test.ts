@@ -6,7 +6,6 @@ import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { IssueListBinding } from "./helpers/issue-list-binding";
 import { loadProject, loadProjects, projectOf } from "@/store/project/fake-projects";
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();
@@ -14,7 +13,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
 });
 const version = (n: number) => `2026-10-28T00:00:00.00000000${n}Z`;
 const accept = (issue: ReturnType<typeof issueOf>) =>

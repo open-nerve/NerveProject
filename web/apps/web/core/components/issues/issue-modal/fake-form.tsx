@@ -12,15 +12,12 @@ import { EIssuesStoreType } from "@nerve/types";
 import { issueDetailOf, issueStoreTab, draftOf, requestedIssue } from "@/store/issue/fake-issues";
 import { json } from "@/lib/auth/fake-nerve";
 import { translate } from "@/lib/fake-i18n";
-import { toasts } from "@/lib/fake-toast";
 import { StoreContext } from "@/hooks/store/store-context";
 import { CreateUpdateIssueModalBase } from "./base";
 import { IssueFormRoot, type IssueFormProps } from "./form";
 import { issueModalUse, type IssueModalMode } from "./mode";
 import type { IssueFormData, IssueFormValues } from "./types";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 // The project selector stays real; its decorative logo's browser font polling does not belong to jsdom's form owner.
 vi.mock("@nerve/propel/emoji-icon-picker", () => ({ Logo: () => null }));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws", projectId: "A" }) }));
@@ -36,7 +33,6 @@ vi.mock("@/hooks/store/user", () => ({
   useUserProfile: () => ({ data: { start_of_the_week: 1 } }),
   useUserPermissions: () => tab.app.user.permission,
 }));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/use-issue-layout-store", () => ({ useIssueStoreType: () => EIssuesStoreType.PROJECT }));
 vi.mock("@/hooks/use-issues-actions", () => ({
   useIssuesActions: () => ({ createIssueAsGiven: create, updateIssue: formUI.updates ? update : undefined }),
@@ -111,23 +107,12 @@ export function useFormFixture({ realDialogs = false }: { realDialogs?: boolean 
     formUI.updates = true;
     formUI.extra = undefined;
     vi.useFakeTimers();
-    if (realDialogs) vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-    vi.stubGlobal(
-      "ResizeObserver",
-      class {
-        observe() {}
-        unobserve() {}
-        disconnect() {}
-      }
-    );
     tab = await issueStoreTab();
     tab.app.issue.issues.acceptRead(original(), tab.app.issue.captureRead());
     tab.nerve.calls.length = 0;
     if (realDialogs) vi.useRealTimers();
     close.mockReset();
     confirmed.mockReset();
-    toasts.length = 0;
     create
       .mockReset()
       .mockImplementation((project, body) => tab.app.issue.projectIssues.createIssue("ws", project, body));
@@ -142,9 +127,6 @@ export function useFormFixture({ realDialogs = false }: { realDialogs?: boolean 
     await act(async () => root?.unmount());
     host?.remove();
     tab?.app.dispose();
-    vi.unstubAllGlobals();
-    vi.restoreAllMocks();
-    vi.useRealTimers();
   });
 }
 function DialogHost() {

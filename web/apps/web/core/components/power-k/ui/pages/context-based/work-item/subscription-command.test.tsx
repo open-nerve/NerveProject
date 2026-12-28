@@ -26,9 +26,6 @@ import { signedIn } from "@/lib/auth/fake-tab";
 // are real (issueStoreTab).
 
 const route = createContext({ workspaceSlug: "ws", workItem: "A-1" });
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", () => ({ useParams: () => useContext(route) }));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
@@ -82,12 +79,10 @@ async function sent(path: string, before = 0): Promise<Call> {
   return tab.nerve.to(path)[before]!;
 }
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   signedIn("subscription-login");
   tab = await issueStoreTab();
   await seedAccount(tab.nerve, tab.app.user, accountOf("actor"));
-  toasts.length = 0;
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -96,8 +91,6 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   tab.app.dispose();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 
 it("is titled by is_subscribed, run by Shift+S, an action that closes the palette, its keys no other command's", async () => {

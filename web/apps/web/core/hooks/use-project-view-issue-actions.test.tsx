@@ -21,14 +21,10 @@ import { useIssuesActions, type IssueActions } from "./use-issues-actions";
 
 const fixture = vi.hoisted(() => ({ params: {} as Record<string, string> }));
 vi.mock("react-router", () => ({ useParams: () => fixture.params }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let view: View;
 beforeEach(async () => {
-  vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
   vi.useFakeTimers();
   tab = await issueStoreTab();
   view = viewOf(tab.project, "Urgent", "u-me", { filters: { priority: ["urgent"] } });
@@ -36,8 +32,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
 });
 
 const LIST: [string, string] = ["GET", "/api/v0/projects/A/issues"];

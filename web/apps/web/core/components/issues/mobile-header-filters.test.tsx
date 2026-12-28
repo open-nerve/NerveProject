@@ -23,8 +23,6 @@ vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", projectId: "A" }),
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 // each layout's icon says which it is
 vi.mock("@/components/issues/issue-layouts/layout-icon", () => ({
   IssueLayoutIcon: ({ layout }: { layout: string }) => <svg data-layout={layout} />,

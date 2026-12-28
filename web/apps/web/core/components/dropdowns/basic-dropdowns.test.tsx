@@ -11,8 +11,6 @@ import { ProjectDropdownBase } from "./project/base";
 import { WorkItemStateDropdownBase } from "./state/base";
 import { MemberDropdownBase } from "./member/base";
 import { DateRangeDropdown } from "./date-range";
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/store/user", () => ({
   useUserProfile: () => ({ data: { start_of_the_week: 1 } }),
   useUser: () => ({ data: { id: "me" } }),
@@ -21,7 +19,6 @@ vi.mock("@/hooks/store/use-member", () => ({
   useMember: () => ({ workspace: { isUserSuspended: () => false }, getUserDetails: () => undefined }),
 }));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws" }) }));
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 const changed = vi.fn(),
   closed = vi.fn(),
@@ -67,15 +64,6 @@ const factories = {
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(2026, 9, 30, 12));
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   changed.mockClear();
   closed.mockClear();
   opened.mockClear();
@@ -86,9 +74,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 async function render(content: ReactNode) {
   await act(async () => root.render(<EmptyStores>{content}</EmptyStores>));

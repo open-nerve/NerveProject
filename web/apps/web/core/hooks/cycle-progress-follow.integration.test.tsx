@@ -27,13 +27,10 @@ const fixture = vi.hoisted(() => ({
   params: {} as Record<string, string>,
   actions: undefined as IssueActions | undefined,
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => fixture.params,
 }));
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let view: ReturnType<typeof createRoot>;
 function Probe() {
@@ -57,7 +54,6 @@ beforeEach(async () => {
   tab = await issueStoreTab();
   signedIn("one");
   fixture.params = { workspaceSlug: "ws", projectId: "A", cycleId: C1 };
-  toasts.length = 0;
   await loadCycle(tab.nerve, tab.app.planning.cycles, cycle());
   const read = await requestedIssue(tab.nerve, () => tab.app.issue.cycleIssuesFilter.fetchFilters("ws", C1), [
     "GET",
@@ -80,7 +76,6 @@ beforeEach(async () => {
 afterEach(async () => {
   await act(async () => view.unmount());
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 /** Each write the cycle page's list sends by its actions, the request it is, and nerve's confirmation of it. */

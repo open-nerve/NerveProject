@@ -21,7 +21,6 @@ function Probe({ target = "A" }: { target?: string }) {
   return null;
 }
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   tab = await issueStoreTab();
   bound.failures.length = 0;
@@ -38,7 +37,6 @@ beforeEach(async () => {
 afterEach(async () => {
   await act(async () => renderer.unmount());
   tab.app.dispose();
-  vi.useRealTimers();
 });
 it.each([false, true])("consumes a current non-read refusal once (synchronous=%s)", async (synchronous) => {
   const error = new Error("local change failed");

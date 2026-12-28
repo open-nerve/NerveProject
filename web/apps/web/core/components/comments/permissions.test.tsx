@@ -18,11 +18,9 @@ import { useWorkItemCommentOperations } from "../issues/issue-detail/issue-activ
 import { IssueDetailHost } from "../issues/detail-host";
 import { CommentCard } from "./card/root";
 const binding = vi.hoisted(() => ({ tab: undefined as Awaited<ReturnType<typeof issueStoreTab>> | undefined }));
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@nerve/i18n", () => ({
   useTranslation: () => ({ t: (key: string, args?: { name: string }) => (args ? `${key}: ${args.name}` : key) }),
 }));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-issue-detail", async (original) => ({
   ...(await original<typeof import("@/hooks/store/use-issue-detail")>()),
   useIssueDetail: () => binding.tab!.app.issue.issueDetail,
@@ -56,17 +54,7 @@ const Card = observer(function Card({ disabled = false }: { disabled?: boolean }
   );
 });
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   binding.tab = await issueStoreTab();
   vi.spyOn(binding.tab.app.issue.issueDetail.comment, "refreshAfterChange").mockResolvedValue();
   host = document.createElement("div");
@@ -77,8 +65,6 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   binding.tab!.app.dispose();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 async function setup(projectRole: ProjectRole, workspaceRole: WorkspaceRole, author = false) {
   const tab = binding.tab!;

@@ -14,26 +14,15 @@ import { IntakeIssueSnoozeModal } from "./snooze-issue-modal";
 // the focus, and any other is the action model's to say. The dialog is real (Headless UI); its submission is the
 // test's. @nerve/i18n's text is its key.
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/store/user", () => ({ useUserProfile: () => ({ data: { start_of_the_week: 1 } }) }));
 
 type Submit = (snoozedTill: string, underField: (error: unknown) => boolean) => Promise<void>;
 const submit = vi.fn<Submit>();
 const close = vi.fn();
 let host: HTMLDivElement, root: Root;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   // 25 November 2026, 15:10 in the browser's zone
   vi.useFakeTimers({ now: new Date(2026, 10, 25, 15, 10) });
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   submit.mockReset().mockResolvedValue(undefined);
   close.mockReset();
   host = document.createElement("div");
@@ -43,9 +32,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const settled = () => act(async () => void (await vi.advanceTimersByTimeAsync(400)));

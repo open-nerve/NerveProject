@@ -6,7 +6,7 @@
 // its name and its caption, the project's lists read once for all its rows (on the member view, once a project); a
 // module picked is one addition, applied to the set the row then holds. The display panel hides the cycle from the
 // rows once nerve confirms the project's preferences. Layouts, rows, dropdowns, stores and HTTP are real.
-import { act, createElement, type ReactNode } from "react";
+import { act } from "react";
 import { runInAction } from "mobx";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
@@ -32,15 +32,6 @@ vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
-// jsdom has no viewport geometry.
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) =>
-    as ? createElement(as, null, children) : children,
-}));
 
 const ARCHIVED = "2026-10-20T00:00:00Z";
 let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
@@ -62,7 +53,6 @@ beforeEach(async () => {
   };
   await tab.app.state.fetchProjectStates("A");
   tab.nerve.calls.length = 0;
-  toasts.length = 0;
 });
 afterEach(async () => tab.close());
 

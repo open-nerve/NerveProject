@@ -10,14 +10,11 @@ import { projectOf, stateOf } from "@/store/project/fake-projects";
 import { StateDelete } from "./delete";
 
 vi.mock("../use-state-changes", () => ({ useStateChanges: () => ({ remove: vi.fn() }) }));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 const backlog = { ...stateOf(projectOf("WEB", "w-acme"), "Backlog", "backlog", 10000), default: true };
 let host: HTMLDivElement;
 let root: Root;
 beforeEach(() => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   host = document.createElement("div");
   document.body.append(host);
@@ -26,7 +23,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   document.body.replaceChildren();
-  vi.useRealTimers();
 });
 
 it("says why the state cannot be deleted as its button has the keyboard's focus, and opens no dialog when pressed", async () => {

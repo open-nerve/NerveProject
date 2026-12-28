@@ -4,7 +4,7 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { heldChange, lateSettlings, signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { heldChange, lateSettlings, switchAccount } from "@/lib/auth/fake-tab";
 import { drawnOnce } from "@/lib/fake-component";
 import { refusal, underFields } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -19,8 +19,6 @@ const page = vi.hoisted(() => ({ updateProject: vi.fn(), checkProjectIdentifier:
 vi.mock("@/hooks/store/use-project", () => ({
   useProject: () => ({ updateProject: page.updateProject, checkProjectIdentifier: page.checkProjectIdentifier }),
 }));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 const web = projectOf("WEB", "w-acme", { member_role: 20, description: "The site", timezone: "Asia/Shanghai" });
 const renamed: ProjectDetails = { ...projectDetailsOf(web), name: "Site", network: 0 };
@@ -28,13 +26,11 @@ const update = (details = renamed, current = () => true) =>
   drawnOnce(useUpdateProjectDetails)(web, "acme", details, page.setError, current);
 
 beforeEach(() => {
-  signedIn();
   page.updateProject.mockReset();
   page.updateProject.mockResolvedValue(web);
   page.checkProjectIdentifier.mockReset();
   page.checkProjectIdentifier.mockResolvedValue({ available: true });
   page.setError.mockReset();
-  toasts.length = 0;
 });
 
 describe("useUpdateProjectDetails", () => {

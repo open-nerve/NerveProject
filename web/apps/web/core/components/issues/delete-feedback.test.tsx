@@ -23,8 +23,6 @@ import { signedIn } from "@/lib/auth/fake-tab";
 // deleted. Real pages, menus, dialogs and stores; the texts, properties and activity of a work item, which take no
 // part in it, are absent, its own page showing its sub-work items alone.
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("next-themes", () => ({ useTheme: () => ({ resolvedTheme: "light" }) }));
 vi.mock("@/components/core/app-header", () => ({
   AppHeader: ({ header }: { header: ReactNode }) => <header>{header}</header>,
@@ -54,7 +52,6 @@ let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
 let router: ReturnType<typeof createMemoryRouter>;
 beforeEach(async () => {
   signedIn("one");
-  toasts.length = 0;
   tab = await issueSelectionTab();
   await seedAccount(tab.nerve, tab.app.user, accountOf("alice"));
   // alice's work items, the parent of A-1 and its child

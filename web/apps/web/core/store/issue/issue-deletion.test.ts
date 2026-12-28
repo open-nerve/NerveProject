@@ -29,8 +29,6 @@ import {
 } from "./fake-issues";
 import { IssueListBinding } from "./helpers/issue-list-binding";
 
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 const root = () => tab.app.issue;
 const detail = () => root().issueDetail;
@@ -81,7 +79,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 /** Everything the detail of x shows, by the accessors its components read. */

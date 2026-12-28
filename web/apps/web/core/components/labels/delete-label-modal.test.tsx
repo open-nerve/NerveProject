@@ -16,6 +16,9 @@ import { listTab, loadLabels, webLabels } from "@/store/fake-project-lists";
 import { LabelStore } from "@/store/label.store";
 import { DeleteLabelModal } from "./delete-label-modal";
 
+// the texts are the app's own
+vi.unmock("@nerve/i18n");
+
 // What the deletion of a label says it deletes (M3 design 3.16: the labels under a label go with it), in the texts of
 // both languages (the real @nerve/i18n), the labels under it counted in the actual label store.
 
@@ -24,7 +27,6 @@ vi.mock("@/hooks/store/use-label", () => ({ useLabel: () => held.store }));
 
 const { bug, feature, frontend, backend } = webLabels;
 
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let host: HTMLDivElement, root: Root;
 let tab: Awaited<ReturnType<typeof listTab<LabelStore>>>;
 beforeAll(async () => {
@@ -32,15 +34,6 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   tab = await listTab(LabelStore);
   held.store = tab.store;
   host = document.createElement("div");
@@ -51,9 +44,6 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   held.store = undefined;
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const body = () => document.querySelector('[role="dialog"] p')?.textContent;

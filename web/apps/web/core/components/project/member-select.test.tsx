@@ -11,11 +11,8 @@ import { membershipOf } from "@/store/member/workspace/fake-members";
 import { projectMemberOf } from "@/store/project/fake-projects";
 import { MemberSelect } from "./member-select";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-
 let tab: Awaited<ReturnType<typeof profilePage>>;
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   tab = await profilePage();
   const members = ["Ann", "Bob", "Gus"].map((name) => membershipOf(name, {}, "ws"));
@@ -36,9 +33,6 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await tab.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 it.each([

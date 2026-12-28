@@ -18,8 +18,6 @@ import { HomeBody } from "./home-body";
 // again once the new workspace's projects are read, reading the new workspace's visits twice. The session's stores
 // are real over a fake nerve, SWR real (fake-recents-page.tsx).
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/components/issues/peek-overview", () => ({ IssuePeekOverview: () => null }));
 vi.mock("./widgets", () => ({
   HomeLoader: () => <p>the projects are loading</p>,
@@ -32,7 +30,6 @@ const ops = projectOf("OPS", beta.id);
 let page: Awaited<ReturnType<typeof recentsPage>>;
 
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers({ now: NOW });
   page = await recentsPage(<HomeBody />);
   await loadProjects(page.nerve, page.app.projectRoot.project, acme, [web]);
@@ -40,7 +37,6 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await page.dispose();
-  vi.useRealTimers();
 });
 
 const title = () => page.host.querySelector("h3")?.textContent;

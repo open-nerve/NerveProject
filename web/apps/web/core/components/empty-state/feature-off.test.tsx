@@ -17,7 +17,6 @@ vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => held.permissions }));
 
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   host = document.createElement("div");
   document.body.append(host);

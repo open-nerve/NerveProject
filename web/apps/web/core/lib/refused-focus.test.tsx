@@ -98,7 +98,6 @@ async function send(onValid: () => Promise<void> | void = () => undefined): Prom
 }
 
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);

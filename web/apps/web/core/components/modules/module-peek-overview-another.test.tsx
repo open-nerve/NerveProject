@@ -7,7 +7,6 @@ import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Module } from "@nerve/api-client";
 import { datesButton, pickDays, takesDays } from "@/components/dropdowns/fake-calendar";
-import { signedIn } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
 import { moduleProgressOf, moduleRowOf } from "@/store/planning/fake-modules";
 import { moduleOf, projectOf } from "@/store/project/fake-projects";
@@ -26,8 +25,6 @@ const held = vi.hoisted(() => ({
   /** How the page previews another module (usePeekModule's). */
   peek: undefined as ((moduleId: string | null) => void) | undefined,
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-modules", () => ({ useModules: () => held.modules }));
 vi.mock("@/hooks/store/user", () => ({
   useUserPermissions: () => ({ canWriteModules: () => true }),
@@ -57,12 +54,9 @@ function Peeker() {
   held.peek = usePeekModule()[1];
   return null;
 }
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 10, 11, 12) });
-  signedIn();
   localStorage.clear();
-  toasts.length = 0;
   held.modules = listedModules();
   held.modules.show("modules", web.id, [moduleRowOf(draft), moduleRowOf(alpha), moduleRowOf(beta)]);
   host = document.createElement("div");
@@ -72,7 +66,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.useRealTimers();
 });
 
 /** The list of web's modules, previewing module. */

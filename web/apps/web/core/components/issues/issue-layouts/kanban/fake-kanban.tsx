@@ -1,6 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import type { ReactNode } from "react";
 import type { TRenderQuickActions } from "../list/list-view-types";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
@@ -26,16 +25,10 @@ const fixture = vi.hoisted(() => ({
   drops: new Map<Element, Drop>(),
   drags: new Map<Element, Drag>(),
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", projectId: "A" }),
 }));
-// Only viewport geometry and the browser's drag transport are replaced; cards, payloads and writes are real.
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children }: { children: ReactNode }) => children,
-}));
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
 vi.mock("@atlaskit/pragmatic-drag-and-drop/element/adapter", async (original) => ({
   ...(await original<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter")>()),
   dropTargetForElements: (options: Drop) => {
@@ -47,7 +40,6 @@ vi.mock("@atlaskit/pragmatic-drag-and-drop/element/adapter", async (original) =>
     return () => fixture.drags.delete(options.element);
   },
 }));
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 export let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 export let container: HTMLDivElement;
 export let view: ReturnType<typeof createRoot>;
@@ -61,15 +53,6 @@ export const b = listIssue("b", 3000, { state_id: "done" });
 export const c = listIssue("c", 4000, { state_id: "done" });
 beforeEach(async () => {
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   quickActions = () => null;
   groupBy = "state";
   subgroupBy = undefined;
@@ -96,9 +79,6 @@ afterEach(async () => {
   await act(async () => view.unmount());
   tab.app.dispose();
   container.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 const Host = observer(function Host() {
   const issues = tab.app.issue.projectIssues;

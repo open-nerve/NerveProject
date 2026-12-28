@@ -14,8 +14,6 @@ import { coverPage } from "./fake-cover-page";
 import { ProjectDetailsForm } from "./form";
 import { ProjectCard } from "./card";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 let tab: Awaited<ReturnType<typeof coverPage>>;
 const render = (project = tab.project()) =>
   tab.render(
@@ -47,25 +45,11 @@ const selectUpload = async () => {
   await tab.closed();
 };
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   tab = await coverPage();
-  toasts.length = 0;
 });
 afterEach(async () => {
   await tab.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 it("the admin selects an upload, then one existing form PATCH binds it with unsaved names; the next name-only save omits it", async () => {

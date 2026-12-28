@@ -17,8 +17,6 @@ import { FiltersDropdown } from "@/components/common/filter-menu";
 import Layout from "@/app/(all)/[workspaceSlug]/(projects)/profile/[userId]/layout";
 import Page from "@/app/(all)/[workspaceSlug]/(projects)/profile/[userId]/[profileViewId]/page";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 // Keep both real toolbars mounted, independent of CSS/viewport geometry in jsdom.
 vi.mock("@/components/core/app-header", () => ({
   AppHeader: ({ header, mobileHeader }: { header: ReactNode; mobileHeader: ReactNode }) => (

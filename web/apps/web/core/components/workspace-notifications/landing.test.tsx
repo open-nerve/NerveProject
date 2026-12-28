@@ -22,7 +22,6 @@ const held = {
   state: undefined as ReturnType<typeof useNotificationPageState> | undefined,
   shown: "cards" as Shown,
 };
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 const one: NotificationSelection = { notificationId: "n-one", issueId: "i-web-1", projectId: "p-web" };
 const two: NotificationSelection = { notificationId: "n-two", issueId: "i-web-2", projectId: "p-web" };

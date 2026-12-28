@@ -22,8 +22,6 @@ const decided = vi.hoisted(() => {
 vi.mock("./use-workspace-fetch", () => ({ useWorkspaceFetch: () => decided.current }));
 vi.mock("@/hooks/store/user", () => ({ useUser: () => ({ signOut: vi.fn(), data: { email: "ann@example.com" } }) }));
 vi.mock("@nerve/propel/button", () => import("@/lib/fake-controls"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 const PAGES = "<p>the pages of the workspace</p>";
 

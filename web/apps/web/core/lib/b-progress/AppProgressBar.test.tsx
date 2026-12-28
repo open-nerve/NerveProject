@@ -26,14 +26,12 @@ vi.mock("@bprogress/core", () => ({
 
 let root: Root;
 beforeEach(() => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   Object.assign(bar, { on: false, started: 0 });
   root = createRoot(document.createElement("div"));
 });
 afterEach(async () => {
   await act(async () => root.unmount());
-  vi.useRealTimers();
 });
 const go = (state: Navigation["state"]) => {
   navigation.state = state;

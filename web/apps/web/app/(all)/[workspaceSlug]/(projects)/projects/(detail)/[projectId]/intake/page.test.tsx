@@ -22,7 +22,6 @@ vi.mock("@/components/intake", () => ({ IntakeIssueRoot: () => <p data-intake />
 
 let tab: Awaited<ReturnType<typeof intakeTab>>;
 let host: HTMLDivElement, root: Root;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(async () => {
   vi.useFakeTimers();
   document.title = "";
@@ -35,7 +34,6 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 const ADMIN = 20 as const;

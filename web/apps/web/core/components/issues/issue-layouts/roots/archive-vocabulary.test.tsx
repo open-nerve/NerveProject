@@ -7,7 +7,7 @@
 // filtered by them; its groups are named through usePlanningNames, an archived value by name and caption once the
 // project's archive is read; a read-only list adds nothing to a group. While a domain is off neither word is offered,
 // and a saved grouping and filter by it stay, to change and remove: the group unnamed, the value unavailable (P7b R8).
-import { act, type ReactNode } from "react";
+import { act } from "react";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -29,24 +29,10 @@ vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", projectId: "A" }),
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
-// Only the browser viewport transport is replaced; the header, filters, list and rows are real.
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children }: { children: ReactNode }) => children,
-}));
 
 let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
 beforeEach(async () => {
-  vi.stubGlobal(
-    "IntersectionObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   localStorage.clear();
   tab = await issueSelectionTab();
   await seedAccount(tab.nerve, tab.app.user, accountOf("alice"));

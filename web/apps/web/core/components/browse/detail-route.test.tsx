@@ -17,7 +17,6 @@ import IdEntry from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[p
 // Every mount of the route's body, so that one committed with an earlier visit's answer shows even when it is replaced
 // before a later check.
 const bodies = vi.hoisted(() => ({ mounted: [] as string[] }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("next-themes", () => ({ useTheme: () => ({ resolvedTheme: "light" }) }));
 vi.mock("@/components/core/page-title", () => ({ PageHead: () => null }));
 vi.mock("@/components/core/app-header", () => ({

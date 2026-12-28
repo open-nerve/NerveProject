@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SharedStorage, gate } from "./fake-browser";
 import { LEASE_KEY, LOCK_NAME, leaseLock, webLock } from "./refresh-lock";
 
@@ -31,9 +31,6 @@ const lease = (storage: SharedStorage) => JSON.parse(storage.data.get(LEASE_KEY)
 describe("leaseLock", () => {
   beforeEach(() => {
     vi.useFakeTimers({ now: 0 });
-  });
-  afterEach(() => {
-    vi.useRealTimers();
   });
 
   it("takes a free lease once it reads it back, and deletes it after the task", async () => {
@@ -218,10 +215,6 @@ async function microtasks(left = 20): Promise<void> {
 }
 
 describe("webLock", () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
   it("runs the task under the lock nerve.auth.refresh and passes its result on", async () => {
     const { locks, requests, grant, lock } = handGrantedLocks();
     const body = gate<number>();

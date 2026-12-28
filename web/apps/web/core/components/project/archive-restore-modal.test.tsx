@@ -7,7 +7,7 @@ import type { Dispatch, SetStateAction } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
-import { heldChange, lateSettlingsAnswering, pageSettled, signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { heldChange, lateSettlingsAnswering, pageSettled, switchAccount } from "@/lib/auth/fake-tab";
 import { emptyShown, shown } from "@/lib/fake-controls";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -47,8 +47,6 @@ vi.mock("@/hooks/store/use-project", () => ({
 vi.mock("react-router", () => ({ useNavigate: () => navigate }));
 vi.mock("@nerve/ui", () => import("@/lib/fake-controls"));
 vi.mock("@nerve/propel/button", () => import("@/lib/fake-controls"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 /** Renders the modal of Web, to archive it or to restore it, and presses Archive or Restore; gives onClose. */
 function press(archive: boolean) {
@@ -61,13 +59,11 @@ function press(archive: boolean) {
 }
 
 beforeEach(() => {
-  signedIn();
   store.archiveProject.mockReset();
   store.archiveProject.mockResolvedValue(web);
   store.restoreProject.mockReset();
   store.restoreProject.mockResolvedValue(web);
   navigate.mockReset();
-  toasts.length = 0;
   busy.length = 0;
   emptyShown();
 });

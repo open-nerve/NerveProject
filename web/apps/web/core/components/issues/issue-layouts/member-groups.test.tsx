@@ -7,7 +7,6 @@
 // list is on the page for its work items alone.
 // Hosts, cards, drag hook, stores and HTTP are real; the drag transport is not.
 import { act } from "react";
-import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { observer } from "mobx-react";
 import { MemoryRouter } from "react-router";
@@ -37,16 +36,10 @@ const fixture = vi.hoisted(() => ({
   drops: new Map<Element, Drop>(),
   drags: new Map<Element, Drag>(),
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", projectId: "A" }),
 }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children }: { children: ReactNode }) => children,
-}));
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
 vi.mock("@atlaskit/pragmatic-drag-and-drop/element/adapter", async (original) => ({
   ...(await original<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter")>()),
   dropTargetForElements: (options: Drop) => {
@@ -64,7 +57,6 @@ class VisibleObserver {
   unobserve() {}
   disconnect() {}
 }
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let host: HTMLDivElement;
 let view: ReturnType<typeof createRoot>;
@@ -72,11 +64,9 @@ beforeEach(async () => {
   vi.useFakeTimers();
   vi.stubGlobal("IntersectionObserver", VisibleObserver);
   vi.stubGlobal("ResizeObserver", VisibleObserver);
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   tab = await issueStoreTab();
   fixture.drops.clear();
   fixture.drags.clear();
-  toasts.length = 0;
   // Ann is the project's member and Gil its guest; Leo left it, a member of the workspace still; nothing names u-Gone.
   const profiles = ["Ann", "Gil", "Leo"].map((name) => membershipOf(name, {}, "ws"));
   await loadWorkspaceMembers(tab.nerve, tab.app.memberRoot, tab.workspace, profiles);
@@ -90,9 +80,6 @@ afterEach(async () => {
   await act(async () => view.unmount());
   tab.app.dispose();
   host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const group = (key: string, data: Issue[]) => ({ key, total: data.length, data, next_cursor: null });

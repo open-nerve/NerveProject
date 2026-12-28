@@ -7,7 +7,7 @@ import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { State } from "@nerve/api-client";
-import { heldChange, settledYet, signedIn } from "@/lib/auth/fake-tab";
+import { heldChange, settledYet } from "@/lib/auth/fake-tab";
 import { refusal, underFields } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import { projectOf, stateOf } from "@/store/project/fake-projects";
@@ -34,8 +34,6 @@ vi.mock("./form", () => ({
   },
 }));
 vi.mock("@/hooks/store/use-project-state", () => ({ useProjectState: () => store }));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 const web = projectOf("WEB", "w-acme");
 const doing = stateOf(web, "Doing", "started", 30000, { description: "Being worked on" });
@@ -68,14 +66,12 @@ const pages = [
 ];
 
 beforeEach(() => {
-  signedIn();
   store.createState.mockReset();
   store.createState.mockResolvedValue(doing);
   store.updateState.mockReset();
   store.updateState.mockResolvedValue(doing);
   setError.mockReset();
   handleClose.mockReset();
-  toasts.length = 0;
 });
 
 describe("the state settings' creation and change", () => {

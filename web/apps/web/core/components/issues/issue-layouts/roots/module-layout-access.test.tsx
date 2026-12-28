@@ -7,7 +7,7 @@
 // work items without any write. With no work items, the page offers a new work item of the module to those who may
 // create one while the module takes them, the clearing of its filters while any is applied (to a guest too), and, once
 // the module is archived, only why there are none. The layouts, rows, menus, stores and HTTP are real.
-import { act, createElement, type ReactNode } from "react";
+import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Module } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
@@ -22,14 +22,6 @@ const bound = vi.hoisted(() => ({
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-// jsdom has no viewport geometry or drag transport; rows, cards, days, menus, dropdowns and HTTP are real.
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) =>
-    as ? createElement(as, null, children) : children,
 }));
 vi.mock("@atlaskit/pragmatic-drag-and-drop/element/adapter", async (original) => ({
   ...(await original<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter")>()),

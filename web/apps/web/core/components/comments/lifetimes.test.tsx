@@ -9,8 +9,6 @@ import { loadProjects } from "@/store/project/fake-projects";
 import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { attachmentOf } from "@/store/asset/fake-assets";
 import { commentFilesTab } from "./fake-comment-files";
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
 vi.mock("@/components/editor/lite-text", () => import("@/components/editor/fake-editor"));
 vi.mock("@/components/assets/profile-image", () => ({ ProfileAvatar: () => null }));
@@ -18,23 +16,10 @@ vi.mock("@/components/assets/profile-image", () => ({ ProfileAvatar: () => null 
 let tab: Awaited<ReturnType<typeof commentFilesTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   tab = await commentFilesTab();
 });
 afterEach(async () => {
   await tab?.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 async function openFiles(card: HTMLElement) {
   const trigger = [...card.querySelectorAll<HTMLButtonElement>("button")].find(

@@ -7,7 +7,6 @@ import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Project, Workspace } from "@nerve/api-client";
 import { listedModules } from "@/components/modules/fake-module-lists";
-import { signedIn } from "@/lib/auth/fake-tab";
 import { favoriteOfTarget, favoritesTab, loadFavorites } from "@/store/favorites/fake-favorites";
 import { moduleRowOf } from "@/store/planning/fake-modules";
 import { ModuleFilterStore } from "@/store/planning/module_filter.store";
@@ -81,19 +80,8 @@ function RouteOf({ Component }: { Component: ComponentType<RouteProps> }) {
 }
 
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  signedIn();
   localStorage.clear();
   held.modules = listedModules();
   held.filters = new ModuleFilterStore();
@@ -105,9 +93,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));

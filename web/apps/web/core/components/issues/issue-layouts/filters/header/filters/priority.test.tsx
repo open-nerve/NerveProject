@@ -1,8 +1,11 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeAll, expect, it } from "vitest";
+import { beforeAll, expect, it, vi } from "vitest";
 import { initPromise, setLanguage } from "@nerve/i18n";
 import { FilterPriority } from "./priority";
+
+// the texts are the app's own
+vi.unmock("@nerve/i18n");
 
 // The priorities of the sub-work items' filter, in the texts of both languages (the real @nerve/i18n): each has the
 // name it has everywhere else, and the panel's search finds it by that name.

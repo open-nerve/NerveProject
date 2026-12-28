@@ -14,7 +14,6 @@ import { UnansweredChanges } from "@/store/issue/unanswered-changes";
 import WorkspaceLayout from "./[workspaceSlug]/layout";
 import AppLayout from "./layout";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 /** What it wraps, as it is. */
 function through({ children }: { children: ReactNode }) {
   return children;
@@ -47,7 +46,6 @@ function Page() {
 let host: HTMLDivElement, root: Root;
 let router: ReturnType<typeof createMemoryRouter>;
 beforeEach(() => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   mounts = 0;
   host = document.createElement("div");
   root = createRoot(host);

@@ -12,7 +12,6 @@ import {
   type AutosaveSnapshot,
 } from "@/hooks/editor/autosave-retention";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 let snapshot: AutosaveSnapshot<string> | undefined;
@@ -67,7 +66,6 @@ function Input({ initial = "original", disabled = false }: { initial?: string; d
 }
 beforeEach(() => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   snapshot = undefined;
   writes = new AutosaveWrites();
   canFlush = true;
@@ -82,7 +80,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.useRealTimers();
 });
 const render = async (shown: boolean, initial = "original") =>
   act(async () => root.render(shown ? <Input initial={initial} /> : null));

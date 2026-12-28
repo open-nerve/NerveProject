@@ -24,7 +24,6 @@ import { KanBanSwimLanes } from "./kanban/swimlanes";
 import { List } from "./list/default";
 import { FakeRows } from "./fake-row-capabilities";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", projectId: "A" }),
@@ -32,11 +31,6 @@ vi.mock("react-router", async (original) => ({
 vi.mock("@/hooks/use-issue-layout-store", () => ({
   useIssueStoreType: () => EIssuesStoreType.PROJECT,
   useIssuesStore: () => ({ issues: tab.app.issue.projectIssues }),
-}));
-// Viewport geometry and the drag transport are the browser's; the rows show only their ids, by group.
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children }: { children: ReactNode }) => children,
 }));
 vi.mock("./list/blocks-list", () => ({
   IssueBlocksList: ({ issueIds, groupId }: { issueIds?: string[]; groupId: string }) => (
@@ -54,7 +48,6 @@ class VisibleObserver {
   unobserve() {}
   disconnect() {}
 }
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let host: HTMLDivElement;
 let view: ReturnType<typeof createRoot>;
@@ -71,8 +64,6 @@ afterEach(async () => {
   await act(async () => view.unmount());
   tab.app.dispose();
   host.remove();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const archivedAt = "2026-10-20T09:00:00Z";

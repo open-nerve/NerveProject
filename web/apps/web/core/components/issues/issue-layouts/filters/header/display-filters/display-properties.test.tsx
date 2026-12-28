@@ -15,7 +15,6 @@ import { loadProjects } from "@/store/project/fake-projects";
 import { FilterDisplayProperties } from "./display-properties";
 
 const bound = vi.hoisted(() => ({ params: {} as Record<string, string> }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("react-router", () => ({ useParams: () => bound.params }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
 
@@ -23,7 +22,6 @@ let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let host: HTMLDivElement;
 let renderer: ReturnType<typeof createRoot>;
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   tab = await issueStoreTab();
   host = document.createElement("div");
@@ -34,7 +32,6 @@ afterEach(async () => {
   await act(async () => renderer.unmount());
   host.remove();
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 /** Every property shown. */

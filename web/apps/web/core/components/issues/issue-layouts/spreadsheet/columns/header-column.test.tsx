@@ -6,8 +6,6 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { SpreadsheetProperty } from "@nerve/constants";
 import type { IIssueDisplayFilterOptions, TIssueOrderByOptions } from "@nerve/types";
 import { SpreadsheetHeaderColumn } from "../spreadsheet-header-column";
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let view: ReturnType<typeof createRoot>;
 let host: HTMLDivElement;
 let changes: Partial<IIssueDisplayFilterOptions>[];
@@ -15,14 +13,6 @@ beforeEach(() => {
   vi.useFakeTimers();
   localStorage.clear();
   changes = [];
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   host = document.createElement("div");
   document.body.append(host);
   view = createRoot(host);
@@ -30,8 +20,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => view.unmount());
   host.remove();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
   localStorage.clear();
 });
 async function render(property: SpreadsheetProperty, order: TIssueOrderByOptions) {

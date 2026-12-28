@@ -9,17 +9,12 @@ import { clickSelection, issueSelectionTab } from "@/components/core/modals/fake
 import { IssueDetailHost } from "../../detail-host";
 import { IssueLinksCollapsibleContent } from "./content";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
-
 let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
 const kept = { ...issueLinkOf("kept"), url: "https://kept.test/", metadata: { title: null } };
 const gone = { ...issueLinkOf("gone"), url: "https://gone.test/", metadata: { title: null } };
 beforeEach(async () => {
   tab = await issueSelectionTab();
   tab.app.issue.issues.acceptRead(issueDetailOf("x"), tab.app.issue.captureRead());
-  toasts.length = 0;
 });
 afterEach(async () => tab.close());
 

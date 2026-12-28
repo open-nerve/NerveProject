@@ -42,13 +42,11 @@ import type { IssueModalMode } from "./mode";
 type Tab = Awaited<ReturnType<typeof draftFilesTab>>;
 const m = vi.hoisted(() => ({ projects: [] as string[], tab: undefined as unknown }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/rich-text/editor-implementation"));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws" }),
 }));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/use-issue-layout-store", () => ({ useIssueStoreType: () => EIssuesStoreType.DEFAULT }));
 vi.mock("@/hooks/use-issues-actions", () => ({
   useIssuesActions: () => ({
@@ -82,22 +80,12 @@ let tab: Tab;
 let projectB: Project;
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   const unlaidOut = document.createElement("div");
   // oxlint-disable-next-line no-extend-native -- declares what the test environment lacks; tests only
   Object.defineProperties(Range.prototype, {
     getClientRects: { configurable: true, value: () => unlaidOut.getClientRects() },
     getBoundingClientRect: { configurable: true, value: () => unlaidOut.getBoundingClientRect() },
   });
-  toasts.length = 0;
   tab = await draftFilesTab();
   m.tab = tab;
   projectB = projectOf("B", tab.workspace.id, { id: "B", member_role: 20 });
@@ -112,9 +100,6 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await tab.dispose();
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 
 /** Project A's cycles Now (under way) and Old (ended), its modules Core and Edge, and its archived module Gone. */

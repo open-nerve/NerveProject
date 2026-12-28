@@ -9,11 +9,9 @@ import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import { draftOf, issueDetailOf, issueStoreTab, requestedIssue } from "./fake-issues";
 import { detailOf, holdDetail, intakeIssueOf, loadList, open, pageOf, writesTab } from "./intake/fake-intake";
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 
 const updated_at = "2026-10-31T00:00:00Z";
 beforeEach(() => vi.useFakeTimers());
-afterEach(() => vi.useRealTimers());
 
 type Tab = Pick<Awaited<ReturnType<typeof issueStoreTab>>, "app" | "nerve">;
 /** Whether there was a change that nerve had yet to answer, each time that has changed since. */

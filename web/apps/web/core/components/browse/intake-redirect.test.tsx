@@ -23,7 +23,6 @@ import IdEntry from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[p
 
 // Every mount of the route's header actions and of its body, by the work item each mounted for.
 const mounts = vi.hoisted(() => ({ seen: [] as string[] }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("next-themes", () => ({ useTheme: () => ({ resolvedTheme: "light" }) }));
 vi.mock("@/components/core/page-title", () => ({ PageHead: () => null }));
 vi.mock("@/components/breadcrumbs/common", () => ({ CommonProjectBreadcrumbs: () => null }));

@@ -17,7 +17,6 @@ import { WorkspaceDraftIssuesRoot } from "./root";
 // 2.2, R17): the workspace's admins and members, never its guests, as the drafts themselves. The tab's router still
 // names ws; the page's workspace is the route's, other.
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("./draft-issue-block", () => ({ DraftIssueBlock: () => null }));
 
 const CATALOG = "/api/v0/workspaces/other/labels";
@@ -27,7 +26,6 @@ let container: HTMLDivElement;
 let renderer: Root;
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   tab = await issueStoreTab();
   container = document.createElement("div");
   document.body.append(container);
@@ -37,7 +35,6 @@ afterEach(async () => {
   await act(async () => renderer.unmount());
   container.remove();
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 it.each([

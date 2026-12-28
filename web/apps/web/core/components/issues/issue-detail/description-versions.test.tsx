@@ -12,9 +12,7 @@ import { loadProjects } from "@/store/project/fake-projects";
 import type { DescriptionVersionsRoot } from "@/components/core/description-versions";
 import { IssueDescriptionVersions } from "./description-versions";
 import { StoreContext } from "@/hooks/store/store-context";
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
 vi.mock("@/components/core/description-versions", () => ({
@@ -31,7 +29,6 @@ let cache: Cache<unknown>;
 const editor = { current: { setEditorValue: vi.fn() } };
 const route = "/api/v0/issues/x/description-versions";
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   tab = await issueStoreTab();
   cache = new Map();
@@ -46,7 +43,6 @@ afterEach(async () => {
   await act(async () => renderer.unmount());
   container.remove();
   tab.app.dispose();
-  vi.useRealTimers();
 });
 async function loadCore() {
   const sent = await requestedIssue(tab.nerve, () => tab.app.issue.issueDetail.issue.fetchIssueCore("ws", "A", "x"), [

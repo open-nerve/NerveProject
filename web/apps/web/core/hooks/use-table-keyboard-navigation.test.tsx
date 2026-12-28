@@ -5,7 +5,6 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useTableKeyboardNavigation } from "./use-table-keyboard-navigation";
 
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 const selected = vi.fn();
 function Table() {
@@ -50,7 +49,6 @@ beforeEach(async () => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.restoreAllMocks();
 });
 async function key(target: HTMLElement, value: string, composing = false) {
   await act(async () =>

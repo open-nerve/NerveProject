@@ -9,6 +9,9 @@ import { powerKFilter } from "@/components/power-k/ui/modal/filter";
 import { issueDetailOf } from "@/store/issue/fake-issues";
 import { PowerKWorkItemPrioritiesMenu } from "./priorities-menu";
 
+// the texts are the app's own
+vi.unmock("@nerve/i18n");
+
 // The palette's page that sets a work item's priority, in the texts of both languages (the real @nerve/i18n): each
 // priority has the name it has everywhere else, and the palette's search finds it by that name.
 
@@ -17,15 +20,6 @@ beforeAll(async () => {
   await initPromise;
 });
 beforeEach(() => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   // oxlint-disable-next-line no-extend-native -- jsdom has no scrolling, which cmdk asks of the item it selects.
   HTMLElement.prototype.scrollIntoView = vi.fn();
   host = document.createElement("div");
@@ -37,7 +31,6 @@ afterEach(async () => {
   host.remove();
   await setLanguage("en");
   Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
-  vi.unstubAllGlobals();
 });
 /** The priorities the page offers under search, as the palette filters it, and what a press on the first one sets. */
 async function offers(search = "") {

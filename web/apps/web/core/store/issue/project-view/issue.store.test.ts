@@ -10,14 +10,11 @@ import { issueOf, issuePageOf, issueStoreTab, requestedIssue } from "../fake-iss
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
-  vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
   vi.useFakeTimers();
   tab = await issueStoreTab();
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
 });
 
 const LIST: [string, string] = ["GET", "/api/v0/projects/A/issues"];

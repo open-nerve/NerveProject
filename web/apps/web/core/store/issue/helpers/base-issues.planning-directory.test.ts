@@ -12,7 +12,6 @@ import { workspaceOf } from "@/store/workspace/fake-workspaces";
 import { issueDetailOf, issuePageOf, listIssue, requestedIssue } from "../fake-issues";
 import { projectPageTab } from "./fake-project-page";
 
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 let app: Awaited<ReturnType<typeof projectPageTab>>["app"];
 let nerve: Awaited<ReturnType<typeof projectPageTab>>["nerve"];
 const ws = workspaceOf("ws");
@@ -23,7 +22,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   app.dispose();
-  vi.useRealTimers();
 });
 
 // The list's directory names a cycle or a module as the planning store does (M6 P7b spec 2.2, R17; until P7b it had

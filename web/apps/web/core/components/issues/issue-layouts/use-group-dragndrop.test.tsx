@@ -39,7 +39,6 @@ vi.mock("@/hooks/store/use-issues", () => ({
     return { issues: root.projectIssues, issuesFilter: root.projectIssuesFilter };
   },
 }));
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(async () => {
   vi.useFakeTimers();
   state.projectId = "A";
@@ -63,7 +62,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   state.tab!.app.dispose();
-  vi.useRealTimers();
 });
 async function mounted(
   type: Parameters<typeof useGroupIssuesDragNDrop>[0] = EIssuesStoreType.PROJECT,

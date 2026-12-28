@@ -19,8 +19,6 @@ import { useIssueOperations } from "./issue-detail/use-issue-operations";
 import { IssueDescriptionEditor } from "./issue-modal/components/description-editor";
 import type { IssueFormValues } from "./issue-modal/types";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => tab.app.workspaceRoot }));
 vi.mock("@/hooks/store/user", () => ({ useUser: () => ({ data: undefined }) }));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
@@ -89,7 +87,6 @@ function Host({ kind }: { kind: HostKind }) {
   );
 }
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   tab = await contentAssetTab();
   tab.app.issue.issues.acceptRead(issueDetailOf("x"), tab.app.issue.captureRead());
@@ -105,7 +102,6 @@ afterEach(async () => {
   await act(async () => renderer.unmount());
   host.remove();
   tab.app.dispose();
-  vi.useRealTimers();
 });
 async function render(kind: HostKind) {
   await act(async () =>

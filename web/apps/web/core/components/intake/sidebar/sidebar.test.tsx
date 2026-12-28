@@ -36,7 +36,6 @@ const held = vi.hoisted(() => ({
   observers: [] as { callback: IntersectionObserverCallback; element?: Element }[],
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/propel/empty-state", () => ({
   EmptyStateDetailed: (props: ComponentProps<typeof EmptyStateDetailed>) => <p data-empty-state>{props.title}</p>,
 }));
@@ -72,7 +71,6 @@ const Page = observer(function Page() {
 
 let tab: Awaited<ReturnType<typeof intakeTab>>;
 let host: HTMLDivElement, root: Root, cache: Map<string, unknown>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(async () => {
   vi.useFakeTimers();
   vi.stubGlobal(
@@ -92,7 +90,6 @@ beforeEach(async () => {
       disconnect() {}
     }
   );
-  toasts.length = 0;
   held.opened = 0;
   held.observers = [];
   tab = await intakeTab();
@@ -109,8 +106,6 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   tab.app.dispose();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const render = (search = "?currentTab=open") =>

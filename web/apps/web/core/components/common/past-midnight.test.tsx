@@ -37,7 +37,6 @@ import { cycleOf, loadArchivedProjects, loadProjects, moduleOf, projectOf } from
 import { viewOf } from "@/store/views/fake-views";
 
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/components/views/views-page", () => ({ useViewsPage: () => ({ openCreate: () => {} }) }));
 vi.mock("@/components/views/view-list-item", () => ({
   ViewListItem: ({ view }: { view: { name: string } }) => <b>{view.name}</b>,

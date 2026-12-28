@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Module } from "@nerve/api-client";
-import { heldChange, type HeldChange, signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { heldChange, type HeldChange, switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import { moduleOf, projectOf } from "@/store/project/fake-projects";
@@ -28,8 +28,6 @@ const ui = vi.hoisted(() => ({
   permissions: undefined as IUserPermissionStore | undefined,
   page: undefined as ReturnType<typeof useModulesPage> | undefined,
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-modules", () => ({
   useModules: () => ({ getModuleById: (id: string) => ui.modules.get(id), create: vi.fn(), update: ui.update }),
 }));
@@ -45,21 +43,9 @@ const web = projectOf("WEB", workspaceOf("acme").id);
 const auth = moduleOf(web, "Auth");
 let sent: HeldChange<Module>;
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(async () => {
   vi.useFakeTimers();
   ui.permissions = (await callerInWeb(its.admin.workspaceRole, its.admin.projectRole)).permissions;
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  signedIn();
-  toasts.length = 0;
   emptyPickers();
   ui.modules = new Map([[auth.id, auth]]);
   ui.page = undefined;
@@ -72,9 +58,6 @@ beforeEach(async () => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 /** A row of the page: its button asks the page for the module's change. */

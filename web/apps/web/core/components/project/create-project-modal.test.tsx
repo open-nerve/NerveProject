@@ -9,8 +9,6 @@ import { toasts } from "@/lib/fake-toast";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
 import { CreateProjectModal } from "./create-project-modal";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 // The second step's feature toggles have their own tests; keep its received project/workspace visible here.
 vi.mock("./project-feature-update", () => ({
   ProjectFeatureUpdate: ({ projectId, workspaceSlug }: { projectId: string; workspaceSlug: string }) => (
@@ -24,26 +22,12 @@ let close: ReturnType<typeof vi.fn<() => void>>;
 const render = (isOpen = true, workspaceSlug = tab.workspace.slug) =>
   tab.render(<CreateProjectModal isOpen={isOpen} workspaceSlug={workspaceSlug} onClose={close} />);
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   tab = await projectPage();
   close = vi.fn();
-  toasts.length = 0;
 });
 afterEach(async () => {
   await tab.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 it("cover content stays inside one modal; successful single POST advances to the existing feature step", async () => {

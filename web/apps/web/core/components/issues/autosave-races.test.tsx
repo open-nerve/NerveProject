@@ -10,11 +10,8 @@ import { bodyImagesTab } from "./fake-body-images";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { issueReactionOf } from "@/store/issue/fake-issues";
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/rich-text/editor-implementation"));
 vi.mock("@/components/editor/lite-text", () => import("@/components/editor/lite-text/editor-implementation"));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/use-window-size", () => ({ default: () => [1024, 768] }));
 vi.mock("@/components/issues/issue-detail/description-versions", () => ({ IssueDescriptionVersions: () => null }));
 vi.mock("@/components/issues/issue-detail/issue-identifier", () => ({ IssueIdentifier: () => null }));
@@ -29,22 +26,12 @@ vi.mock("@/components/intake/content/widgets", () => ({ IntakeWidgets: () => nul
 let tab: Awaited<ReturnType<typeof bodyImagesTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   vi.stubGlobal(
     "ClipboardEvent",
     class extends Event {
       readonly clipboardData = null;
     }
   );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   const unlaidOut = document.createElement("div");
   // oxlint-disable-next-line no-extend-native -- declares what the test environment lacks; tests only
   Object.defineProperties(Range.prototype, {
@@ -55,9 +42,6 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await tab?.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const text = () => document.body.textContent ?? "";

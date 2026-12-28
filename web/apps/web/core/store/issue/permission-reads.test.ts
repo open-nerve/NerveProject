@@ -10,7 +10,6 @@ const dispose: (() => void)[] = [];
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
   dispose.splice(0).forEach((close) => close());
-  vi.useRealTimers();
 });
 async function fixture() {
   const tab = await issueStoreTab();

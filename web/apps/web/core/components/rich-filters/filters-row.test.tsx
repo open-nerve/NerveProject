@@ -12,24 +12,11 @@ import { EIssuesStoreType } from "@nerve/types";
 import { issueStoreTab } from "@/store/issue/fake-issues";
 import { FiltersRow } from "./filters-row";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   tab = await issueStoreTab();
   host = document.createElement("div");
   document.body.append(host);
@@ -39,9 +26,6 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   tab.app.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 /** A filter of a view's page, its configs ready, holding a condition; Update view waits for the test. */

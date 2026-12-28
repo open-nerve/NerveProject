@@ -24,8 +24,6 @@ vi.mock("react-router", async (original) => ({
   useParams: () => ({ workspaceSlug: "ws" }),
   useNavigate: () => () => undefined,
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("../issue-detail/issue-activity", () => ({ IssueActivity: () => null }));
 vi.mock("../issue-detail-widgets/issue-detail-widget-collapsibles", () => ({
   IssueDetailWidgetCollapsibles: () => null,

@@ -13,8 +13,6 @@ import ProjectLayout from "@/app/(all)/[workspaceSlug]/(settings)/settings/proje
 import { profilePage } from "@/components/assets/fake-profile-page";
 import { StoreContext } from "@/hooks/store/store-context";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-
 /** A route module's component, given its route's params as the router gives them. */
 function RouteOf({ Component }: { Component: unknown }) {
   const params = useParams();
@@ -31,15 +29,11 @@ function Address() {
 
 let tab: Awaited<ReturnType<typeof profilePage>>;
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   tab = await profilePage();
 });
 afterEach(async () => {
   await tab.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const show = (address: string) =>

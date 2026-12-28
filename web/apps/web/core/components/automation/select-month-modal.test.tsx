@@ -10,24 +10,12 @@ import { SelectMonthModal } from "./select-month-modal";
 // had as the page loaded nor on what was typed and left the time before; and sends a number of months, as nerve's
 // ProjectUpdate takes archive_in, closing once nerve has made it.
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-
 const handleClose = vi.fn();
 const handleChange = vi.fn(async (_formData: Pick<ProjectUpdate, "archive_in">, _done: () => void) => {});
 
 let host: HTMLDivElement, root: Root;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   handleClose.mockClear();
   handleChange.mockClear();
   host = document.createElement("div");
@@ -37,9 +25,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const settle = () => act(async () => vi.advanceTimersByTimeAsync(1_000));

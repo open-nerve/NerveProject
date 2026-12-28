@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { IssueCreate } from "@nerve/api-client";
@@ -21,8 +20,6 @@ import { getGroupByColumns } from "./group-columns";
 import { SubIssuesListGroup } from "../issue-detail-widgets/sub-issues/issues-list/list-group";
 import { FakeRows } from "./fake-row-capabilities";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => ({ setToast: () => {}, TOAST_TYPE: { SUCCESS: "success", ERROR: "error" } }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", projectId: "A" }),
@@ -33,21 +30,15 @@ vi.mock("@/hooks/use-issue-layout-store", () => ({
   useIssuesStore: () => ({ issues: tab.app.issue.projectIssues }),
 }));
 // Row details and virtual visibility are outside the group paging/prefill boundary.
-// jsdom has no layout/CSS scroll ranges; drag auto-scroll is not part of these tests.
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
 vi.mock("./kanban/blocks-list", () => ({ KanbanIssueBlocksList: () => null }));
 vi.mock("./list/blocks-list", () => ({ IssueBlocksList: () => null }));
 vi.mock("./kanban/headers/group-by-card", () => ({ HeaderGroupByCard: () => null }));
 vi.mock("./list/headers/group-by-card", () => ({ HeaderGroupByCard: () => null }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children }: { children: ReactNode }) => children,
-}));
 vi.mock("../create-issue-toast-action-items", () => ({ CreateIssueToastActionItems: () => null }));
 vi.mock("../issue-detail-widgets/sub-issues/issues-list/list-item", () => ({
   SubIssuesListItem: ({ issueId }: { issueId: string }) => <span>{issueId}</span>,
 }));
 
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let container: HTMLDivElement;
 let view: Pick<ReturnType<typeof createRoot>, "render" | "unmount">;
@@ -83,8 +74,6 @@ afterEach(async () => {
   await act(async () => view.unmount());
   tab.app.dispose();
   container.remove();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 const noop = () => {};
 const common = {

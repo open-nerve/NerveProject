@@ -14,27 +14,19 @@ import { attachmentOf } from "@/store/asset/fake-assets";
 import { issueActivityOf, issueDetailOf, issueLinkOf, issueReactionOf, updatedBy } from "@/store/issue/fake-issues";
 import { labelOf } from "@/store/project/fake-projects";
 import { bodyImagesTab } from "./fake-body-images";
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/rich-text/editor-implementation"));
 vi.mock("@/components/editor/lite-text", () => import("@/components/editor/lite-text/editor-implementation"));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/use-window-size", () => ({ default: () => [1024, 768] }));
 
 let tab: Awaited<ReturnType<typeof bodyImagesTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   localStorage.clear();
-  toasts.length = 0;
   editorDOM();
   tab = await bodyImagesTab();
 });
 afterEach(async () => {
   await tab?.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const KINDS = ["detail", "peek", "intake"] as const;

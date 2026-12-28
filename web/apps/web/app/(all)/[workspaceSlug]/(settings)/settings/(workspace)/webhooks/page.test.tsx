@@ -74,7 +74,6 @@ function webhookOf(n: number, fields: Partial<Webhook> = {}): Webhook {
 
 let nerve: FakeNerve;
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 11, 1, 12) });
   nerve = new FakeNerve();
@@ -86,7 +85,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.useRealTimers();
 });
 
 /** A session of the tab, signed in as a login of its own, and its stores: their client sends with its token. */

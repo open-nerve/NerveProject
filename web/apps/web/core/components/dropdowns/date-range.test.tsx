@@ -14,13 +14,11 @@ import { calendarDay, clearButton, datesButton, pickDays } from "./fake-calendar
 // other. A host keeps every step (a form) or whole ranges alone (a sidebar, a row, a card: Whole); left before the other
 // day is picked, the calendar shows the host's range again. The calendar and its popover are the real ones.
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/store/user", () => ({ useUserProfile: () => ({ data: { start_of_the_week: 1 } }) }));
 
 /** What the host was told, in order: a range as "from → to", its days of November 2026, "-" for none. */
 let told: string[];
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 10, 11, 12) });
   told = [];
@@ -31,7 +29,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.useRealTimers();
 });
 
 const dayOf = (day: string | undefined) => (day === undefined || day === "-" ? undefined : getDate(`2026-11-${day}`));

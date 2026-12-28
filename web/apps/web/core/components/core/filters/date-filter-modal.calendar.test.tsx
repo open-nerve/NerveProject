@@ -18,18 +18,8 @@ let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 const selected = vi.fn(),
   closed = vi.fn();
 beforeEach(() => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   vi.setSystemTime(new Date(2026, 9, 30, 12));
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -39,9 +29,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 const render = () =>
   act(async () => root.render(<DateFilterModal title="Start date" handleClose={closed} isOpen onSelect={selected} />));

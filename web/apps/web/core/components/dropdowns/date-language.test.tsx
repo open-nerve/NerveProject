@@ -6,6 +6,9 @@ import { saidIn } from "@/lib/fake-languages";
 import { DateDropdown } from "./date";
 import { MergedDateDisplay } from "./merged-date";
 
+// the texts are the app's own
+vi.unmock("@nerve/i18n");
+
 // A date and the calendar it is picked in, in each of the page's languages: what is shown, and what a screen reader
 // reads of the calendar's controls and days. The English is the calendar's own.
 

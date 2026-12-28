@@ -23,7 +23,6 @@ import type { IntakeIssue, IssueDetail, Project } from "@nerve/api-client";
 import type { Call } from "@/lib/auth/fake-nerve";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { toasts } from "@/lib/fake-toast";
 import { StoreContext } from "@/hooks/store/store-context";
 import { acme, intakeTab, listPath, pageOf } from "@/store/issue/intake/fake-intake";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
@@ -81,7 +80,6 @@ export function useIntakePageFixture(project: Partial<Project> = {}) {
   beforeEach(async () => {
     errors = vi.spyOn(console, "error");
     vi.useFakeTimers({ now: NOW });
-    vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
     for (const name of ["ResizeObserver", "IntersectionObserver"])
       vi.stubGlobal(
         name,
@@ -91,8 +89,6 @@ export function useIntakePageFixture(project: Partial<Project> = {}) {
           disconnect() {}
         }
       );
-    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-    toasts.length = 0;
     page.reads = [];
     page.tab = await intakeTab();
     await loadProjects(page.tab.nerve, page.tab.app.projectRoot.project, acme, [
@@ -111,9 +107,6 @@ export function useIntakePageFixture(project: Partial<Project> = {}) {
       document.body.replaceChildren();
       page.tab.app.dispose();
       const logged = errors.mock.calls.map((call) => String(call[0]));
-      vi.restoreAllMocks();
-      vi.unstubAllGlobals();
-      vi.useRealTimers();
       expect(logged).toEqual([]);
     }
   });

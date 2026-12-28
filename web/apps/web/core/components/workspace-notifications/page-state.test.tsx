@@ -19,7 +19,6 @@ function Read() {
 }
 
 let host: HTMLDivElement, root: Root;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   held.state = undefined;
   host = document.createElement("div");

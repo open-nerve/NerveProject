@@ -18,7 +18,6 @@ import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
 // session's stores real over a fake nerve; its view a stand-in that shows what the read gave. Once the peek shows the
 // work item, nerve has been asked to read it and nothing else: no POST /api/v0/me/recent-visits.
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/store/use-issue-detail", async (original) => ({
   ...(await original<typeof import("@/hooks/store/use-issue-detail")>()),
   useIssueDetail: () => tab.app.issue.issueDetail,
@@ -36,7 +35,6 @@ let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let host: HTMLDivElement;
 let renderer: ReturnType<typeof createRoot>;
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   tab = await issueStoreTab();
   host = document.createElement("div");
@@ -47,7 +45,6 @@ afterEach(async () => {
   await act(async () => renderer.unmount());
   host.remove();
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 it("records no visit as the peek shows a work item: nerve is asked to read it, nothing else", async () => {

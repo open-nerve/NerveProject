@@ -85,12 +85,10 @@ const Page = observer(function Page() {
 
 let tab: Awaited<ReturnType<typeof intakeTab>>;
 let host: HTMLDivElement, root: Root, cache: Map<string, unknown>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(async () => {
   // half an hour before the caller's midnight, west of UTC: nerve's UTC day is already the next
   vi.useFakeTimers({ now: new Date("2026-11-24T07:30:00Z") });
   vi.stubEnv("TZ", "America/Los_Angeles");
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   held.dialog = undefined;
   held.memberIdsOf = [];
   tab = await intakeTab();
@@ -107,9 +105,7 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   tab.app.dispose();
-  vi.restoreAllMocks();
   vi.unstubAllEnvs();
-  vi.useRealTimers();
 });
 
 const render = (search = "?currentTab=open") =>

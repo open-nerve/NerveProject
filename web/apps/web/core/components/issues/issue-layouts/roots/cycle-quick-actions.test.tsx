@@ -8,7 +8,7 @@
 // are the cycle page's, whose creation joins the cycle (cycle-create.test.tsx) and whose confirmed writes read the
 // progress again (the cycle actions' tests in core/hooks). The layouts, the menus, the stores and HTTP are real; the
 // dialog is a stand-in that says what it was opened with.
-import { act, createElement, type ReactNode } from "react";
+import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Cycle } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
@@ -30,14 +30,6 @@ vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-// jsdom has no viewport geometry; rows, cards, days and HTTP are real.
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) =>
-    as ? createElement(as, null, children) : children,
-}));
 // The row's dialog: a stand-in that keeps what it was opened with.
 vi.mock("@/components/issues/issue-modal/modal", () => ({
   CreateUpdateIssueModal: (props: IssuesModalProps) => {
@@ -53,7 +45,6 @@ beforeEach(() => {
   bound.params = { workspaceSlug: "ws", projectId: "A", cycleId: C1 };
   signedIn("one");
   bound.dialog = undefined;
-  toasts.length = 0;
 });
 afterEach(async () => page.close());
 

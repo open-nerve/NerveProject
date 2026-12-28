@@ -7,7 +7,7 @@ import { MemoryRouter, Route, Routes, useParams } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Cycle, Project } from "@nerve/api-client";
-import { heldChange, type HeldChange, signedIn } from "@/lib/auth/fake-tab";
+import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
 import { UnansweredError } from "@/lib/api-error";
 import { refusal } from "@/lib/fake-refusal";
 import { cycleOf } from "@/store/project/fake-projects";
@@ -40,8 +40,6 @@ const held = vi.hoisted(() => ({
   sidebars: [] as string[],
   edit: undefined as { isOpen: boolean; cycleId?: string } | undefined,
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-cycles", () => ({ useCycles: () => held.cycles }));
 vi.mock("@/hooks/store/user", () => ({
   useUserPermissions: () => held.permissions,
@@ -155,19 +153,8 @@ function RouteOf({ Component }: { Component: ComponentType<RouteProps> }) {
 }
 
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  signedIn();
   localStorage.clear();
   Object.assign(held, { archivedProject: false, switcher: undefined, sidebars: [], edit: undefined });
   host = document.createElement("div");
@@ -177,9 +164,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));

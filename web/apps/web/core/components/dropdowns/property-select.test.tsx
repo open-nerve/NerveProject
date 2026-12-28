@@ -17,7 +17,6 @@ import { WorkItemStateDropdownBase } from "./state/base";
 // (fake-controls.ts).
 
 vi.mock("@nerve/ui", async () => ({ ...(await import("@/lib/fake-controls")), Spinner: () => null }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "acme" }) }));
 vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => undefined }));
 vi.mock("@/hooks/store/user", () => ({ useUser: () => ({ data: undefined }) }));

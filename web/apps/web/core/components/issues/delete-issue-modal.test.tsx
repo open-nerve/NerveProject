@@ -17,7 +17,6 @@ const binding = vi.hoisted(() => ({
   close: vi.fn(),
   locale: "en" as "en" | "zh",
 }));
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@nerve/i18n", () => ({
   useTranslation: () => ({
     t: (key: string, values?: { identifier?: string }) => {
@@ -32,7 +31,6 @@ vi.mock("@nerve/i18n", () => ({
     },
   }),
 }));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws" }) }));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => binding.tab!.app.issue.issueDetail }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => binding.tab!.app.projectRoot.project }));
@@ -68,8 +66,6 @@ let renderer: Root;
 let container: HTMLElement;
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  toasts.length = 0;
   binding.close.mockReset();
   binding.locale = "en";
   signedIn("one");
@@ -86,7 +82,6 @@ afterEach(async () => {
   await act(async () => renderer.unmount());
   container.remove();
   binding.tab!.app.dispose();
-  vi.useRealTimers();
 });
 const render = (id: string, open = true, creator = "actor") =>
   act(async () =>

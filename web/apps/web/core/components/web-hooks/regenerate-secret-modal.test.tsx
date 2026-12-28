@@ -4,7 +4,7 @@ import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Webhook } from "@nerve/api-client";
-import { heldChange, type HeldChange, lateSettlingsAnswering, signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { heldChange, type HeldChange, lateSettlingsAnswering, switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import type { CreatedWebhook } from "@/store/workspace/webhooks.store";
@@ -16,8 +16,6 @@ import { RegenerateSecretModal } from "./regenerate-secret-modal";
 // nerve settles when the test says (fake-tab.ts, whose session the dialog follows its answer in); the clipboard too.
 
 const ui = vi.hoisted(() => ({ regenerate: vi.fn(), clipboard: vi.fn() }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-webhooks", () => ({ useWebhooks: () => ({ regenerateSecret: ui.regenerate }) }));
 vi.mock("@/hooks/store/user", () => ({ useUser: () => ({ data: { id: "u-me" } }) }));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ workspace: { getMemberships: () => undefined } }) }));
@@ -51,14 +49,11 @@ let sent: HeldChange<CreatedWebhook>;
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 /** What Headless UI waits for before a closed dialog's content goes: nothing, unless a test holds its leaving. */
 let leaving: { finished: Promise<void> }[];
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 11, 1, 12) });
   leaving = [];
   vi.stubGlobal("CSSTransition", Object);
   vi.spyOn(Element.prototype, "getAnimations").mockImplementation(() => leaving as unknown as Animation[]);
-  signedIn();
-  toasts.length = 0;
   close.mockReset();
   sent = heldChange<CreatedWebhook>();
   ui.regenerate.mockReset().mockImplementation(() => sent.sent);
@@ -70,9 +65,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 /** The webhook's page as far as the dialog goes: its control that opens it, and its leaving the dialog (away). */

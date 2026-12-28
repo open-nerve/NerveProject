@@ -14,14 +14,10 @@ import { IssueDetailHost } from "../detail-host";
 import { useIssueDetailModals } from "@/hooks/store/use-issue-detail";
 import { toasts } from "@/lib/fake-toast";
 const binding = vi.hoisted(() => ({ tab: undefined as Awaited<ReturnType<typeof issueStoreTab>> | undefined }));
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/hooks/store/use-issue-detail", async (original) => ({
   ...(await original<typeof import("@/hooks/store/use-issue-detail")>()),
   useIssueDetail: () => binding.tab!.app.issue.issueDetail,
 }));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@makeplane/propel/components/tooltip", () => ({
   Tooltip: ({ children }: React.PropsWithChildren) => children,
 }));
@@ -87,9 +83,7 @@ function Body({ id }: { id: string }) {
   );
 }
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
-  toasts.length = 0;
   close.mockReset();
   binding.tab = await issueStoreTab();
   for (const id of ["x", "other"])
@@ -102,7 +96,6 @@ afterEach(async () => {
   await act(async () => renderer.unmount());
   container.remove();
   binding.tab!.app.dispose();
-  vi.useRealTimers();
 });
 const render = (id = "x") => act(async () => renderer.render(<Host id={id} />));
 const fill = (id: string, value: string) =>

@@ -31,8 +31,6 @@ vi.mock("@/lib/auth/api-client", async () =>
   (await import("@/lib/auth/fake-tab")).tabWith({ signOut: session.signOut })
 );
 vi.mock("@/hooks/store/user", () => ({ useUser: () => user }));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 let host: HTMLDivElement, root: Root;
 let signOut: ReturnType<typeof useSignOut>;
@@ -68,29 +66,15 @@ const failed = {
 
 beforeEach(() => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   session.signOut.mockReset().mockResolvedValue(undefined);
   signedIn("mine");
   user = new UserStore(fakeRoot({}), new FakeNerve().client());
-  toasts.length = 0;
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
 });
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 describe("useSignOut", () => {

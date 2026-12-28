@@ -16,8 +16,6 @@ import type { IssueParentSelect } from "./issue-detail/parent-select";
 import { IssuePeekOverview } from "./peek-overview/root";
 
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", () => ({ useNavigate: () => vi.fn() }));
 vi.mock("@/hooks/store/use-issue-detail", async (original) => ({
   ...(await original<typeof import("@/hooks/store/use-issue-detail")>()),
@@ -78,7 +76,6 @@ let root: ReturnType<typeof createRoot>;
 const cache = () => new Map();
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   tab = await issueStoreTab();
   for (const id of ["x", "next"]) tab.app.issue.issues.acceptRead(issueDetailOf(id), tab.app.issue.captureRead());
   tab.nerve.respond = (call) => {
@@ -88,7 +85,6 @@ beforeEach(async () => {
     else call.answer(json(200, { data: [], next_cursor: null }));
   };
   operations.clear();
-  toasts.length = 0;
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -97,7 +93,6 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   tab.app.dispose();
-  vi.useRealTimers();
 });
 const render = async (view: ReactNode) =>
   act(async () => root.render(<SWRConfig value={{ provider: cache }}>{view}</SWRConfig>));

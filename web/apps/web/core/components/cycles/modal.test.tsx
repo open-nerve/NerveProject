@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Cycle, ProjectRole } from "@nerve/api-client";
 import { calendarDay, clearButton, datesButton, pickDays } from "@/components/dropdowns/fake-calendar";
-import { heldChange, type HeldChange, signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { heldChange, type HeldChange, switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import { projectOf } from "@/store/project/fake-projects";
@@ -29,8 +29,6 @@ const ui = vi.hoisted(() => ({
   project: undefined as Picker | undefined,
   permissions: undefined as IUserPermissionStore | undefined,
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-cycles", () => ({
   useCycles: () => ({ getCycleById: (id: string) => ui.cycles.get(id), create: ui.create, update: ui.update }),
 }));
@@ -63,7 +61,6 @@ const sprint: Cycle = {
 const close = vi.fn();
 let sent: HeldChange<Cycle>;
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(async () => {
   vi.useFakeTimers({ now: new Date(2026, 10, 11, 12) });
   // the caller, the admin of acme, writes the cycles of A (its member), B (its admin) and S (its guest, S showing its
@@ -73,17 +70,6 @@ beforeEach(async () => {
     projectOf(id, acme.id, { id, member_role, guest_view_all_features });
   const projects = [project("A", 15), project("B", 20), project("G", 5), project("S", 5, true)];
   ui.permissions = (await permissionsOver([acme], projects)).permissions;
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  signedIn();
-  toasts.length = 0;
   close.mockReset();
   ui.cycles = new Map([[sprint.id, sprint]]);
   ui.project = undefined;
@@ -97,9 +83,6 @@ beforeEach(async () => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 /** A page with the control that opens the dialog, of project A: a new cycle's, or the change of the cycle of cycleId. */

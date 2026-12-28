@@ -11,14 +11,12 @@ import Page from "./page";
 
 const account = vi.hoisted(() => ({ data: undefined as { id: string } | undefined }));
 vi.mock("@/hooks/store/user", () => ({ useUser: () => account }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("next-themes", () => ({ useTheme: () => ({ resolvedTheme: "light" }) }));
 vi.mock("@/components/settings/profile/sidebar", () => ({ ProfileSettingsSidebarRoot: () => null }));
 vi.mock("@/components/settings/profile/content", () => ({
   ProfileSettingsContent: ({ activeTab }: { activeTab: string }) => <section data-tab={activeTab} />,
 }));
 
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 beforeEach(() => {

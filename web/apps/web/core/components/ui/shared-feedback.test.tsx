@@ -8,28 +8,21 @@ import { Toast, dismissToast, retitleToast, setToast, TOAST_TYPE } from "@nerve/
 import { EmojiReactionGroup } from "@nerve/propel/emoji-reaction";
 import { Tooltip } from "@nerve/propel/tooltip";
 
+// the texts and the toasts are the app's own
+vi.unmock("@nerve/i18n");
+vi.unmock("@nerve/propel/toast");
+
 let root: Root;
 let host: HTMLElement;
 beforeAll(() => initPromise);
 beforeEach(() => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
 });
 afterEach(async () => {
   await act(async () => root.unmount());
   document.body.replaceChildren();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 it.each(["Close", "关闭"])("names the toast close button as %s and lets it dismiss the message", async (closeLabel) => {
@@ -57,6 +50,8 @@ it("keeps the toast of what is going on until it is dismissed, while any other g
   const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
   expect(shown()).toEqual(["Going on", "Done"]);
   await pass(60_000);
+  // its way out comes with the frames after it is told to go
+  await pass(1_000);
   expect(shown()).toEqual(["Going on"]);
   await act(async () => dismissToast(going));
   await pass(1_000);

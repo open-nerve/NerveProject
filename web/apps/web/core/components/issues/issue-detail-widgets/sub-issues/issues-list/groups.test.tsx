@@ -14,11 +14,9 @@ import { loadWorkspaceMembers, membershipOf } from "@/store/member/workspace/fak
 import { loadProjectMembers, projectMemberOf, stateOf } from "@/store/project/fake-projects";
 import { SubIssuesListRoot } from "./root";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 // a row's own controls are not the grouping's
 vi.mock("./list-item", () => ({ SubIssuesListItem: ({ issueId }: { issueId: string }) => <li>{issueId}</li> }));
 
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let host: HTMLDivElement;
 let view: ReturnType<typeof createRoot>;
@@ -33,7 +31,6 @@ afterEach(async () => {
   await act(async () => view.unmount());
   tab.app.dispose();
   host.remove();
-  vi.useRealTimers();
 });
 
 it("shows a sub-work item in the group of each of its assignees, whatever has become of him", async () => {

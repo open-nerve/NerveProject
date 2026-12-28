@@ -4,15 +4,12 @@
 // of it. The line and the stores are real.
 import { act } from "react";
 import { MemoryRouter } from "react-router";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it } from "vitest";
 import type { IssueDetail } from "@nerve/api-client";
 import { issueDetailOf } from "@/store/issue/fake-issues";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
 import { useIssueOperations } from "../use-issue-operations";
 import { IssueParentDetail } from "./root";
-
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 
 const parent = { ...issueDetailOf("whole"), name: "The whole", sequence_id: 7 };
 const child = { ...issueDetailOf("part"), name: "A part", sequence_id: 8, parent_id: "whole" };

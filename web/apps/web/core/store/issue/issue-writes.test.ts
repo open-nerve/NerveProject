@@ -7,7 +7,6 @@ import { track, until } from "@/lib/auth/fake-time";
 import { IssueListBinding } from "./helpers/issue-list-binding";
 import type { IssueChange } from "@nerve/types";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 const version = (n: number) => `2026-10-28T00:00:00.00000000${n}Z`;
 beforeEach(async () => {
@@ -16,7 +15,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 // The write unit takes the scope its caller gives (P7a spec 2.1): it never works one out from the held copy.

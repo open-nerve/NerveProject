@@ -20,10 +20,7 @@ const fixture = vi.hoisted(() => ({
   params: {} as Record<string, string>,
 }));
 vi.mock("react-router", () => ({ useParams: () => fixture.params }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();
@@ -32,7 +29,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
 });
 async function mount(
   run: () => void,

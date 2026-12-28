@@ -32,8 +32,6 @@ vi.mock("react-router", async (original) => ({
   useParams: () => ({ workspaceSlug: "ws", projectId: "A" }),
   useNavigate: () => () => {},
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("./issue-activity", () => ({ IssueActivity: () => null }));
 vi.mock("../issue-detail-widgets/issue-detail-widget-collapsibles", () => ({
   IssueDetailWidgetCollapsibles: () => null,
@@ -45,7 +43,6 @@ let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
 beforeEach(async () => {
   tab = await issueSelectionTab();
   signedIn("one");
-  toasts.length = 0;
   await seedAccount(tab.nerve, tab.app.user, accountOf("actor"));
 });
 afterEach(async () => tab.close());

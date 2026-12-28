@@ -21,7 +21,6 @@ import {
 } from "./fake-list-page";
 
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/components/core/app-header", () => ({
   AppHeader: (props: { header: ReactNode }) => <header>{props.header}</header>,
 }));

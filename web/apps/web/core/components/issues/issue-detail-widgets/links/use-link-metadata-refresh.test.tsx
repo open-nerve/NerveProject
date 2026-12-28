@@ -10,9 +10,6 @@ import { issueSelectionTab, selectionButton } from "@/components/core/modals/fak
 import { IssueDetailHost } from "../../detail-host";
 import { IssueLinksCollapsibleContent } from "./content";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
 const pendingLink = issueLinkOf("preview");
 const path = "/api/v0/issues/x/links";

@@ -66,7 +66,6 @@ const ASSIGNEES = ["Ann50%distribution.of_total 6", "no_assignee25%distribution.
 const LABELS = ["Bug50%distribution.of_total 4", "distribution.no_labels33%distribution.of_total 6"];
 
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   localStorage.clear();
   host = document.createElement("div");

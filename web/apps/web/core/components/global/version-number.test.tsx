@@ -7,6 +7,9 @@ import type { InstanceInfo } from "@nerve/api-client";
 import { initPromise, setLanguage } from "@nerve/i18n";
 import { VersionNumber } from "./version-number";
 
+// the texts are the app's own
+vi.unmock("@nerve/i18n");
+
 // The help menu's last line (M8 P7a spec §2.4): what the running nerve says it is, GET /instance's version and commit
 // as the instance store holds them (InstanceWrapper loads them before any page renders), not a package.json's version.
 // The text is the locale's own (the real @nerve/i18n), in both languages: the version and the commit's first seven
@@ -29,7 +32,6 @@ const instance = (version: string, commit: string): InstanceInfo => ({
   file_size_limit: 5_242_880,
 });
 
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let host: HTMLDivElement, root: Root;
 beforeAll(async () => {
   await initPromise;

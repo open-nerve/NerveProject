@@ -5,7 +5,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { signedIn } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
 import { acme, at, favoriteFolder, favoritesTab, listOf, loadFavorites } from "@/store/favorites/fake-favorites";
 import { FavoriteFolderForm } from "./favorite-folder-form";
@@ -24,17 +23,12 @@ import { FavoriteFolderForm } from "./favorite-folder-form";
 
 const tab = vi.hoisted(() => ({ current: undefined as unknown as ReturnType<typeof favoritesTab> }));
 vi.mock("@/hooks/store/use-favorites", () => ({ useFavorites: () => tab.current.store }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 
 const later = favoriteFolder("Later", { id: "f-later" });
 const onClose = vi.fn();
 let host: HTMLDivElement, root: Root;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(async () => {
   vi.useFakeTimers();
-  signedIn();
-  toasts.length = 0;
   onClose.mockReset();
   tab.current = favoritesTab();
   await loadFavorites(tab.current.nerve, tab.current.store, [later]);
@@ -45,7 +39,6 @@ beforeEach(async () => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.useRealTimers();
 });
 
 const shownFor = (folder?: typeof later) =>

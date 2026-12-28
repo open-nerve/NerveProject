@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Module, ModuleCreate, ModuleLink, ModuleUpdate } from "@nerve/api-client";
 import { ApiError } from "@/lib/api-error";
 import type { Endpoint } from "@/lib/auth/fake-nerve";
@@ -59,9 +59,6 @@ const notes = moduleLinkOf(auth, "https://notes.example.com", { created_at: "202
 
 beforeEach(() => {
   vi.useFakeTimers({ now: 1_000_000 });
-});
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 /** A tab whose store holds web's two lists, and Auth's own read, progress and links. */

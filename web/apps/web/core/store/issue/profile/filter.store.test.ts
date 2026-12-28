@@ -30,9 +30,6 @@ afterEach(() => {
   for (const tab of tabs.splice(0)) tab.app.dispose();
   // What a test's browser refused to keep is held in the page's memory, which the tests of a file share.
   siteStorage.removeItem("issue_local_filters");
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 it("profileViewsKeepIndependentSettings across target users and accounts", async () => {
   const store = (await profileTab()).app.issue.profileIssuesFilter;

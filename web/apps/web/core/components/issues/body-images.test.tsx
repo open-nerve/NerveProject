@@ -8,11 +8,8 @@ import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { editorDOM } from "@/components/editor/fake-editor-dom";
 import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { loadProjects } from "@/store/project/fake-projects";
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/rich-text/editor-implementation"));
 vi.mock("@/components/editor/lite-text", () => import("@/components/editor/lite-text/editor-implementation"));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/use-window-size", () => ({ default: () => [1024, 768] }));
 vi.mock("@/components/issues/issue-detail/description-versions", () => ({ IssueDescriptionVersions: () => null }));
 vi.mock("@/components/issues/issue-detail/issue-identifier", () => ({ IssueIdentifier: () => null }));
@@ -31,7 +28,6 @@ let tab: Awaited<ReturnType<typeof bodyImagesTab>>;
 let legacy: ReturnType<typeof watchLegacyFileTraffic>;
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   editorDOM();
   tab = await bodyImagesTab();
   legacy = watchLegacyFileTraffic(tab);
@@ -39,9 +35,6 @@ beforeEach(async () => {
 afterEach(async () => {
   const leaks = legacy.leaks();
   await tab?.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
   expect(leaks).toEqual([]);
 });
 /** The body withdrawn by a read again that failed, and drawn anew by the next, with the input kept. */

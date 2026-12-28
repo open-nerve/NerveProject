@@ -52,7 +52,6 @@ vi.mock("@/components/modals/work-item-level", () => ({ WorkItemLevelModals: () 
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 beforeEach(() => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.clearAllMocks();
   host = document.createElement("div");
   document.body.append(host);

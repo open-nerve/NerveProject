@@ -4,7 +4,6 @@ import { runInAction } from "mobx";
 import { answered, json } from "@/lib/auth/fake-nerve";
 import { issueDetailOf, issueOf, issuePageOf, issueStoreTab, requestedIssue } from "../fake-issues";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();
@@ -19,7 +18,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
 });
 it("waitsForRealResponseThenAddsCanonicalGroupAndCountOnce", async () => {
   const { app, nerve } = tab;

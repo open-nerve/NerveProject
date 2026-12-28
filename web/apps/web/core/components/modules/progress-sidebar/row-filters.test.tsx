@@ -8,7 +8,7 @@
 // read them, with the project's modules turned off), in the list page's preview, and for none (no assignee, no
 // labels); they choose whatever the module's days (its tabs always show, P6a R8), and on an archived module's page,
 // whose list is read-only but whose preferences are the caller's. The stores, routes and HTTP are real.
-import { act, createElement, type ReactNode } from "react";
+import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -17,14 +17,6 @@ import type { ModuleIssueFilters } from "@nerve/api-client";
 import { ANN, BUG, UI, openTab, partOf, rowButton, rowsIn } from "@/components/core/sidebar/fake-progress-rows";
 import { LIST, M1, PAGE, answerPreferences, moduleRoutesTab } from "../fake-module-routes";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-// jsdom has no viewport geometry; rows and HTTP are real.
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) =>
-    as ? createElement(as, null, children) : children,
-}));
 // What the rows do not reach: the chart, the sidebar's head, details and links, a work item's preview.
 vi.mock("@/components/core/sidebar/burndown-chart", () => ({ BurndownChart: () => null }));
 vi.mock("@/components/modules/progress-sidebar/sidebar-header", () => ({ ModuleSidebarHeader: () => null }));
@@ -40,7 +32,6 @@ async function at(fields: Parameters<typeof moduleRoutesTab>[0] = {}) {
 }
 beforeEach(() => {
   localStorage.clear();
-  toasts.length = 0;
 });
 afterEach(async () => {
   await tab?.close();

@@ -35,7 +35,6 @@ const held = vi.hoisted(() => ({
   /** While set, the project's cycles page is still loading (its module, its data): the router cannot draw it yet. */
   loading: undefined as Promise<void> | undefined,
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/empty-state", () => ({
   EmptyStateCompact: (props: ComponentProps<typeof EmptyStateCompact>) => <p data-empty-state>{props.title}</p>,
 }));
@@ -74,7 +73,6 @@ function Loading() {
 let tab: Awaited<ReturnType<typeof intakeTab>>;
 let host: HTMLDivElement, root: Root, cache: Map<string, unknown>;
 let router: ReturnType<typeof createBrowserRouter> | undefined;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(async () => {
   vi.useFakeTimers();
   held.loading = undefined;
@@ -94,7 +92,6 @@ afterEach(async () => {
   router?.dispose();
   router = undefined;
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 async function render(search = "?currentTab=open") {

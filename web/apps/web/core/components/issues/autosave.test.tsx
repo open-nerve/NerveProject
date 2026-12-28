@@ -11,7 +11,6 @@ import { DescriptionInput } from "@/components/editor/rich-text/description-inpu
 import { detailInputs, Kept } from "./fake-detail-inputs";
 import { IssueTitleInput } from "./title-input";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/store/use-workspace", () => ({
   useWorkspace: () => ({ getWorkspaceBySlug: () => ({ id: "id-ws" }) }),
 }));
@@ -26,15 +25,6 @@ let detail: Awaited<ReturnType<typeof detailInputs>>;
 let another: Awaited<ReturnType<typeof detailInputs>>;
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   requests = [];
   save.mockReset().mockImplementation(() => {
     const held = heldChange<void>();
@@ -53,7 +43,6 @@ afterEach(async () => {
   host.remove();
   detail.dispose();
   another.dispose();
-  vi.useRealTimers();
 });
 type Kind = "title" | "description";
 function Harness({

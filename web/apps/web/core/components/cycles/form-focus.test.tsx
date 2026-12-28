@@ -7,7 +7,6 @@ import { ModalCore, ModalTitle } from "@nerve/ui";
 import { CycleForm } from "./form";
 import { ModuleForm } from "../modules/form";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/store/user/use-user-permissions", () => ({
   useUserPermissions: () => ({ canWriteCycles: () => true, canWriteModules: () => true }),
 }));
@@ -22,19 +21,9 @@ vi.mock("@/components/dropdowns/member/dropdown", () => ({
 vi.mock("@/components/modules/select/status", () => ({
   ModuleStatusSelect: () => <button type="button">Status</button>,
 }));
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -42,9 +31,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 for (const kind of ["cycle", "module"] as const) {
   it(`${kind}: the existing modal owns initial name focus even with a preceding project selector`, async () => {

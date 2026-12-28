@@ -12,7 +12,6 @@ import { toasts } from "@/lib/fake-toast";
 import { detailOf, listPath, loadList, open, pageOf } from "@/store/issue/intake/fake-intake";
 import { workspaceOf, loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { projectOf, loadProjects } from "@/store/project/fake-projects";
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 const { RootStore } = await import("@/store/root.store");
 let app: InstanceType<typeof RootStore>;
 let nerve: FakeNerve;
@@ -32,15 +31,11 @@ beforeEach(async () => {
   await loadWorkspaces(nerve, app.workspaceRoot, [ws]);
   await loadProjects(nerve, app.projectRoot.project, ws, [project]);
   nerve.calls.length = 0;
-  toasts.length = 0;
 });
 afterEach(() => {
   app.dispose();
-  vi.useRealTimers();
 });
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/ui", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@nerve/ui")>()),
   ModalTitle: ({ children }: { children: React.ReactNode }) => <h3>{children}</h3>,
@@ -58,7 +53,6 @@ vi.mock("@/components/editor/rich-text/editor", () => import("@/components/edito
 let root: Root;
 let container: HTMLElement;
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   ui.navigate.mockReset();
   ui.close.mockReset();
   container = document.createElement("div");

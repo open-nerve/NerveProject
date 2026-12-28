@@ -11,8 +11,6 @@ import { json } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
 import type { TIssueOperations } from "./use-issue-operations";
 import { useIssueOperations } from "./use-issue-operations";
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
 
 const MA = "m-alpha";
@@ -34,7 +32,6 @@ function Host() {
 }
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   tab = await issueStoreTab();
   tab.app.issue.issues.acceptRead(answerOf([MA, MG], "2026-10-29T00:00:00Z"), tab.app.issue.captureRead());
   host = document.createElement("div");
@@ -46,7 +43,6 @@ afterEach(async () => {
   host.remove();
   tab.app.dispose();
   operations = undefined;
-  vi.useRealTimers();
 });
 
 it("adds and removes modules in the work item's turn", async () => {

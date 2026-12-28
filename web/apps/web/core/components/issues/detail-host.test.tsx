@@ -13,7 +13,6 @@ import * as detailHooks from "@/hooks/store/use-issue-detail";
 import { IssueDetailRoot } from "./issue-detail/root";
 import { IssuePeekOverview } from "./peek-overview/root";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("react-router", () => ({ useNavigate: () => vi.fn() }));
 vi.mock("@/hooks/store/use-issue-detail", async (original) => {
   const actual = await original<typeof import("@/hooks/store/use-issue-detail")>();
@@ -53,7 +52,6 @@ const Probe = observer(function Probe({ id }: { id: string }) {
 });
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   tab = await issueStoreTab();
   tab.nerve.respond = (call) => {
     if (/^\/api\/v0\/issues\/[^/]+$/.test(call.path))
@@ -78,7 +76,6 @@ afterEach(async () => {
   await act(async () => root.unmount());
   element.remove();
   tab.app.dispose();
-  vi.useRealTimers();
 });
 const render = async (view: ReactNode) =>
   act(async () =>

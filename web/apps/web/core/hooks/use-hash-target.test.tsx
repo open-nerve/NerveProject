@@ -6,8 +6,6 @@ import { MemoryRouter, useNavigate, type NavigateFunction } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useHashTarget } from "./use-hash-target";
 
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-
 let root: Root;
 let navigate: NavigateFunction;
 const scrolled = vi.fn<(id: string) => void>();
@@ -46,7 +44,6 @@ afterEach(async () => {
   document.body.replaceChildren();
   Reflect.deleteProperty(Element.prototype, "scrollIntoView");
   observing.clear();
-  vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
 

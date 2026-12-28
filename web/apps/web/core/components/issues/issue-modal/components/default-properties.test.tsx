@@ -8,7 +8,6 @@ import { issueOf } from "@/store/issue/fake-issues";
 import type { IssueFormValues } from "../types";
 import { IssueDefaultProperties } from "./default-properties";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => ({ can: () => false }) }));
 vi.mock("./date-fields", () => ({ IssueDateFields: () => null }));
 vi.mock("./planning-fields", () => ({ IssuePlanningFields: () => null }));
@@ -23,7 +22,6 @@ vi.mock("@/components/issues/issue-detail/issue-identifier", () => ({
 
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 beforeEach(() => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);

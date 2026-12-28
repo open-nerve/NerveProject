@@ -28,12 +28,9 @@ vi.mock("@/hooks/store/use-issue-detail", async (original) => ({
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => binding.tab!.app.projectRoot.project }));
 vi.mock("@/hooks/store/use-issues", () => ({ useIssues: () => ({ issues: binding.tab!.app.issue.archivedIssues }) }));
 vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => binding.tab!.app.user.permission }));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/components/issues/peek-overview/use-issue-peek-overview-redirection", () => ({
   default: () => ({ handleRedirection: binding.peek }),
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@makeplane/propel/components/tooltip", () => ({
   Tooltip: ({ children }: { children: ReactNode }) => children,
 }));
@@ -50,23 +47,12 @@ let root: ReturnType<typeof createRoot>;
 let pending: ReturnType<typeof heldChange<void>>;
 let write: ReturnType<typeof vi.fn<(text: string) => Promise<void>>>;
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   signedIn("copy");
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   pending = heldChange<void>();
   write = vi.fn(() => pending.sent);
   Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: write } });
   binding.peek.mockReset();
-  toasts.length = 0;
   binding.tab = await issueStoreTab();
   const { app, nerve } = binding.tab;
   app.issue.issues.acceptRead({ ...issueDetailOf("source"), sequence_id: 7 }, app.issue.captureRead());
@@ -89,9 +75,6 @@ afterEach(async () => {
   binding.tab!.app.dispose();
   if (clipboardDescriptor) Object.defineProperty(navigator, "clipboard", clipboardDescriptor);
   else Reflect.deleteProperty(navigator, "clipboard");
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 function SubItem() {
   const operations = useSubIssueOperations("ws", "A", "source");

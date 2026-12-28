@@ -5,7 +5,7 @@
 
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { heldChange, lateSettlings, signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { heldChange, lateSettlings, switchAccount } from "@/lib/auth/fake-tab";
 import { emptyShown, shown } from "@/lib/fake-controls";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -19,8 +19,6 @@ import { DeleteApiTokenModal } from "./delete-token-modal";
 const tokens = vi.hoisted(() => ({ revokeToken: vi.fn() }));
 vi.mock("@/hooks/store/user", () => ({ useApiTokens: () => tokens }));
 vi.mock("@nerve/ui", () => import("@/lib/fake-controls"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 const onClose = vi.fn();
 
@@ -34,11 +32,9 @@ function confirmed(): Promise<unknown> {
 }
 
 beforeEach(() => {
-  signedIn();
   tokens.revokeToken.mockReset();
   tokens.revokeToken.mockResolvedValue(undefined);
   onClose.mockReset();
-  toasts.length = 0;
 });
 
 describe("DeleteApiTokenModal", () => {

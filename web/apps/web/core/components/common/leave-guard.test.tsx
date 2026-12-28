@@ -14,8 +14,6 @@ import { track } from "@/lib/auth/fake-time";
 import { answerLeave, heldInput, keptInput, leaveQuestion, letGo, View } from "./fake-held-input";
 import { LeaveGuardProvider, useLeave, useLeaveSession, type Leaving } from "./leave-guard";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-
 let host: HTMLDivElement, root: Root;
 let router: ReturnType<typeof createBrowserRouter>;
 let page: ReturnType<typeof heldInput>, peek: ReturnType<typeof heldInput>;
@@ -51,16 +49,6 @@ const Guarded = observer(function Guarded() {
 });
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   warned = vi.spyOn(console, "warn");
   onAsk.mockReset();
   page = heldInput();
@@ -89,9 +77,6 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   router.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 const settled = () => act(async () => void (await vi.advanceTimersByTimeAsync(400)));
 const navigate = async (to: string) => {

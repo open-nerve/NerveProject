@@ -15,7 +15,6 @@ import { track, until } from "@/lib/auth/fake-time";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 const state = vi.hoisted(() => ({ tab: undefined as Awaited<ReturnType<typeof issueStoreTab>> | undefined }));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => state.tab!.app.issue.issueDetail }));
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 let result: ReturnType<typeof useEditorMention>;
@@ -36,7 +35,6 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   state.tab!.app.dispose();
-  vi.useRealTimers();
 });
 const render = () => act(async () => root.render(<Probe options={{ ...props }} />));
 const member = (name: string, fields: Partial<WorkspaceMember> = {}) => membershipOf(name, fields, "ws");

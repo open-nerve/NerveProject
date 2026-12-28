@@ -23,7 +23,6 @@ import { WorkItemStateDropdownBase } from "./state/base";
 
 const device = vi.hoisted(() => ({ isMobile: false }));
 vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => device }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 const web = projectOf("WEB", "w");
 const todo = stateOf(web, "Todo", "unstarted", 1);
@@ -97,18 +96,8 @@ const panels: [name: string, panel: () => ReactNode][] = [
 ];
 
 let app: RootStore, host: HTMLDivElement, root: Root;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   app = new RootStore(new FakeNerve().client());
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
@@ -117,9 +106,6 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   app.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const settle = () => act(async () => void (await vi.advanceTimersByTimeAsync(50)));

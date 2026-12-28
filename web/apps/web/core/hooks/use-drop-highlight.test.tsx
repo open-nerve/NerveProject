@@ -13,7 +13,6 @@ vi.mock("smooth-scroll-into-view-if-needed", () => ({
     return Promise.resolve();
   },
 }));
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let view: ReturnType<typeof createRoot>;
 let host: HTMLDivElement;
 let target: HTMLDivElement;
@@ -40,7 +39,6 @@ afterEach(async () => {
   await act(async () => view.unmount());
   target.remove();
   host.remove();
-  vi.useRealTimers();
 });
 it.each(["unmount", "scope", "permission"])(
   "delayed highlight and scroll stop before %s can own a replacement card",

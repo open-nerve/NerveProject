@@ -19,7 +19,6 @@ import { PowerKModuleMembersPage } from "../ui/pages/context-based/module/pages"
 import { PowerKWorkItemAssigneesPage } from "../ui/pages/context-based/work-item/pages";
 
 const M = "019a0000-0000-7000-8000-0000000000d1";
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws", workItem: "A-1", moduleId: M }) }));
 
@@ -28,16 +27,7 @@ let host: HTMLDivElement;
 let view: ReturnType<typeof createRoot>;
 const pressed = vi.fn();
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   // oxlint-disable-next-line no-extend-native -- jsdom has no scrolling, which cmdk asks of the item it selects.
   HTMLElement.prototype.scrollIntoView = vi.fn();
   pressed.mockClear();
@@ -54,8 +44,6 @@ afterEach(async () => {
   host.remove();
   tab.app.dispose();
   Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 // a row says the name beside the avatar, and marks who is chosen at its end

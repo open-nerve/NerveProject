@@ -10,8 +10,6 @@ import { track, until } from "@/lib/auth/fake-time";
 import { FakeIssueLists } from "../fake-issue-lists";
 import { changedElsewhere, issueDetailOf, issueStoreTab, listIssue, requestedIssue, wholeView } from "../fake-issues";
 
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let nerve: FakeIssueLists;
 beforeEach(async () => {
@@ -23,7 +21,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 const A = { state_id: "A", priority: "high" } as const;

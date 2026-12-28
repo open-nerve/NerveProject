@@ -6,7 +6,6 @@ import { SessionChangedError } from "@/lib/auth/token-manager";
 import { issueOf, issueDetailOf, issueStoreTab, requestedIssue } from "../fake-issues";
 import { loadProjects, stateOf } from "@/store/project/fake-projects";
 
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 const parent = issueDetailOf("parent");
 const child = { ...issueOf("child"), parent_id: parent.id };
@@ -17,8 +16,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 const store = () => tab.app.issue.issueDetail.subIssues;
 const read = () => store().fetchSubIssues("ws", "A", "parent");

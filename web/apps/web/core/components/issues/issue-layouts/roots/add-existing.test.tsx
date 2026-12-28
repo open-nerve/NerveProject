@@ -8,7 +8,7 @@
 // caller's role in the project changes. The empty state offers it as it offers a new work item: to a project's admin or
 // member while the page takes work items, not on a read-only page, not while filters are applied. The pages, the empty
 // state, the dialog, the stores and HTTP are real.
-import { act, createElement, type ReactNode } from "react";
+import { act } from "react";
 import { reaction } from "mobx";
 import { MemoryRouter, useNavigate } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -43,13 +43,6 @@ vi.mock("react-router", async (original) => ({
   useParams: () => bound.params,
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-// jsdom has no viewport geometry; rows, cards, days and HTTP are real.
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) =>
-    as ? createElement(as, null, children) : children,
-}));
 
 const C2 = "019a0000-0000-7000-8000-0000000000c2";
 const BETA = "019a0000-0000-7000-8000-0000000000d2";
@@ -57,7 +50,6 @@ const GAMMA = "019a0000-0000-7000-8000-0000000000d3";
 const LATER = "2026-12-31T13:00:00Z";
 let page: Awaited<ReturnType<typeof planningPageTab>>;
 beforeEach(() => {
-  toasts.length = 0;
   bound.navigate = undefined;
   signedIn("one");
 });

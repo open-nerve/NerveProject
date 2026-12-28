@@ -7,9 +7,9 @@
 // caller gives the dialog since; left as they were, neither goes. nerve's refusal of the cycle or of a module shows
 // under its field, which takes the focus; one that names neither is said. The page, the row's dialog, the form and its
 // fields, the stores and HTTP are real.
-import { act, createElement, useState, type ReactNode } from "react";
+import { act, useState, type ReactNode } from "react";
 import { observer } from "mobx-react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import type { Issue, IssueDetail, Project } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
 import { CreateUpdateIssueModal } from "@/components/issues/issue-modal/modal";
@@ -44,14 +44,6 @@ vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-// jsdom has no viewport geometry, dialog transitions, editor or font loading; the form and its fields are real.
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) =>
-    as ? createElement(as, null, children) : children,
-}));
 vi.mock("@nerve/propel/emoji-icon-picker", () => ({ Logo: () => null }));
 vi.mock("@nerve/ui", async (original) => ({
   ...(await original<typeof import("@nerve/ui")>()),
@@ -69,9 +61,6 @@ const GONE = "019a0000-0000-7000-8000-0000000000d9";
 const LATER = "2026-12-31T13:00:00Z";
 
 let page: Awaited<ReturnType<typeof planningPageTab>>;
-beforeEach(() => {
-  toasts.length = 0;
-});
 afterEach(async () => page.close());
 
 /** Each page: its route, its preferences. */

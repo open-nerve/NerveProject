@@ -9,17 +9,7 @@ import { json } from "@/lib/auth/fake-nerve";
 
 /** Real session stores and selector DOM shared by the calendar, detail widget and selection tests. */
 export async function issueSelectionTab() {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   const tab = await issueStoreTab();
   tab.nerve.respond = (call) => {
     if (call.path.endsWith("/states")) {

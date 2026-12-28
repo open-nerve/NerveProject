@@ -33,13 +33,10 @@ const fixture = vi.hoisted(() => ({
   storeType: undefined as EIssuesStoreType.MODULE | EIssuesStoreType.CYCLE | undefined,
   actions: undefined as IssueActions | undefined,
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => fixture.params,
 }));
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let view: ReturnType<typeof createRoot>;
 function Probe() {
@@ -76,7 +73,6 @@ beforeEach(async () => {
   signedIn("one");
   fixture.params = { workspaceSlug: "ws", projectId: "A", moduleId: M1 };
   fixture.storeType = EIssuesStoreType.MODULE;
-  toasts.length = 0;
   runInAction(() => tab.app.router.setQuery({ workspaceSlug: "ws", projectId: "A", moduleId: "router-module" }));
   await loadModule(tab.nerve, tab.app.planning.modules, moduleNamed(M1));
   await answered(
@@ -100,7 +96,6 @@ beforeEach(async () => {
 afterEach(async () => {
   await act(async () => view.unmount());
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 /** Each write the module page's list sends by its actions, the request it is, and nerve's confirmation of it. */

@@ -10,12 +10,10 @@ vi.mock("@/lib/stale-asset-error", () => ({
   reloadsForStaleAsset: () => asset.reloads,
   recoverFromStaleAsset: asset.recover,
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 let host: HTMLElement;
 let root: Root;
 beforeEach(() => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   asset.recover.mockClear();
   host = document.createElement("div");
@@ -23,8 +21,6 @@ beforeEach(() => {
 });
 afterEach(async () => {
   await act(async () => root.unmount());
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
 });
 const show = () => act(async () => root.render(<UnloadedPage onGoHome={vi.fn()} />));
 const title = () => host.querySelector("h1")?.textContent;

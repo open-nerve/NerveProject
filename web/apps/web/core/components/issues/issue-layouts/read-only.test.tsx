@@ -3,7 +3,7 @@
 // A layout can be read-only as a whole (P5b spec 2.6, R5, re-66 M2): an ended or archived cycle's page passes it to
 // the four layouts, which then offer no quick add, group "+", inline edit or drag, and their quick actions are
 // read-only, although the caller may write in the project. Without it each layout offers them as the project page does.
-import { act, createElement, type FC, type ReactNode } from "react";
+import { act, type FC } from "react";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -30,14 +30,6 @@ const bound = vi.hoisted(() => ({
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-// jsdom has no viewport geometry or drag transport; rows, cards, days, dropdowns and HTTP are real.
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) =>
-    as ? createElement(as, null, children) : children,
 }));
 vi.mock("@atlaskit/pragmatic-drag-and-drop/element/adapter", async (original) => ({
   ...(await original<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter")>()),
@@ -70,15 +62,6 @@ beforeEach(async () => {
   bound.params = { workspaceSlug: "ws", projectId: "A", cycleId: C1 };
   bound.drops.clear();
   bound.drags.clear();
-  toasts.length = 0;
-  vi.stubGlobal(
-    "IntersectionObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   vi.setSystemTime(new Date(2026, 11, 31, 12));
   tab.app.issue.issueCalendarView.updateCalendarFilters({
     activeMonthDate: new Date(2026, 11, 31),

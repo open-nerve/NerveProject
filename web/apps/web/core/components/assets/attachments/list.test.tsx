@@ -14,7 +14,6 @@ import { attachmentOf, contentAssetOf, contentAssetTab, imageFile } from "@/stor
 import { pickerDOM, waitForPickerDOM } from "../fake-image-picker";
 import { Attachments } from "./root";
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 let tab: Awaited<ReturnType<typeof fixture>>;
 async function fixture() {
   const mountedTab = await pickerDOM(await contentAssetTab());
@@ -27,16 +26,11 @@ async function fixture() {
   };
 }
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   tab = await fixture();
 });
 afterEach(async () => {
   await tab?.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 async function render(next_cursor: string | null = null) {
   await act(async () =>

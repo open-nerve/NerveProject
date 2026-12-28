@@ -7,7 +7,7 @@ import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Label } from "@nerve/api-client";
-import { heldChange, pageSettled, signedIn } from "@/lib/auth/fake-tab";
+import { heldChange, pageSettled } from "@/lib/auth/fake-tab";
 import { emptyShown, shown } from "@/lib/fake-controls";
 import { refusal, underFields } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -39,8 +39,6 @@ const store = vi.hoisted(() => ({ createLabel: vi.fn(), updateLabel: vi.fn() }))
 vi.mock("@/hooks/store/use-label", () => ({ useLabel: () => store }));
 vi.mock("@makeplane/propel/components/input", () => import("@/lib/fake-controls"));
 vi.mock("@nerve/propel/button", () => import("@/lib/fake-controls"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 const web = projectOf("WEB", "w-acme");
 const bug = labelOf(web, "bug", 65535);
@@ -64,14 +62,12 @@ const formOf = (label?: Label) => (
 );
 
 beforeEach(() => {
-  signedIn();
   store.createLabel.mockReset();
   store.createLabel.mockResolvedValue(bug);
   store.updateLabel.mockReset();
   store.updateLabel.mockResolvedValue(bug);
   onClose.mockReset();
   form.setError.mockReset();
-  toasts.length = 0;
 });
 
 describe("the label settings' inline form", () => {

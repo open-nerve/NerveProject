@@ -16,7 +16,6 @@ vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: (id: string) => members.get(id) }) }));
 
 let host: HTMLDivElement, root: Root;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   members.clear();
   members.set("u-ann", { id: "u-ann", display_name: "ann" });

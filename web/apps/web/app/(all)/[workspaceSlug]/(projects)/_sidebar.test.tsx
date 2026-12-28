@@ -36,8 +36,6 @@ import WorkspaceLayout from "./layout";
 // its shortcuts, the router and the stores are real, over a fake nerve; the window's size and the browser's name are the
 // test's. What lies over what is the browser's to say, not this file's, but what raises the top navigation is read here.
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 // the real one reads the browser's name once, as the app loads: here each test has its own browser
 vi.mock("@/hooks/use-platform-os", () => ({
   usePlatformOS: () => ({ isMobile: /Android/.test(navigator.userAgent), platform: "" }),
@@ -59,7 +57,6 @@ const KEPT = "app_sidebar_collapsed";
 const PHONE = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/130.0.0.0 Mobile Safari/537.36";
 
 let app: RootStore, host: HTMLDivElement, root: Root, navigate: NavigateFunction, address: string;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 /** Sets the window's size, and says so as a browser does. */
 function size(width: number, height = 800) {
   Object.assign(window, { innerWidth: width, innerHeight: height });
@@ -67,15 +64,6 @@ function size(width: number, height = 800) {
 }
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   // jsdom scrolls nothing: the palette's list asks for it
   Object.assign(Element.prototype, { scrollIntoView: () => {} });
   localStorage.clear();
@@ -88,9 +76,6 @@ afterEach(async () => {
   host.remove();
   app.dispose();
   size(1024, 768);
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 function App() {

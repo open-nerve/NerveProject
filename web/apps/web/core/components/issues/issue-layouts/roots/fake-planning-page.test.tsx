@@ -3,12 +3,9 @@
 // The planning page fake's own rule (P7c spec 2.8, R11; re-71 M1): its helpers act on the page planningPageTab opened
 // last, and on none once that page's tab has closed, so that a test that forgot to open its page is told so instead of
 // acting on a tab an earlier test closed; closing a tab opened before it leaves that page to them.
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it } from "vitest";
 import { EIssuesStoreType } from "@nerve/types";
 import { answeringPlanningLists, creates, planningPageTab } from "./fake-planning-page";
-
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 
 type Tab = Awaited<ReturnType<typeof planningPageTab>>;
 const left: Tab[] = [];

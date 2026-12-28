@@ -6,7 +6,6 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Workspace } from "@nerve/api-client";
 import { listedCycles } from "@/components/cycles/fake-cycle-lists";
-import { signedIn } from "@/lib/auth/fake-tab";
 import { favoritesTab, loadFavorites } from "@/store/favorites/fake-favorites";
 import { rowOf } from "@/store/planning/fake-cycles";
 import { cycleOf } from "@/store/project/fake-projects";
@@ -49,10 +48,8 @@ vi.mock("@/components/cycles/quick-actions", () => ({
 vi.mock("@/components/cycles/progress-sidebar/root", () => ({ CycleDetailsSidebar: () => null }));
 
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers();
-  signedIn();
   held.favorites = favoritesTab();
   held.cycles = listedCycles();
   host = document.createElement("div");
@@ -62,7 +59,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.useRealTimers();
 });
 
 /**

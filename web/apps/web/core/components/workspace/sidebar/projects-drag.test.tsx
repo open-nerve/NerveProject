@@ -35,8 +35,6 @@ vi.mock("@atlaskit/pragmatic-drag-and-drop/element/adapter", async (original) =>
     return () => registered.drops.delete(args.element);
   },
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 
 const acme = workspaceOf("acme");
 /** The caller's projects, by their place in his sidebar: twelve, of which the second, the fifth and the eighth are apps. */
@@ -55,10 +53,8 @@ function Address() {
 }
 
 let nerve: FakeNerve, app: RootStore, host: HTMLDivElement, root: Root;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(async () => {
   vi.useFakeTimers();
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 200, 40));
   nerve = new FakeNerve();
   app = new RootStore(nerve.client());
@@ -104,8 +100,6 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   app.dispose();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 
 type List = "the sidebar" | "the extended sidebar";

@@ -9,8 +9,6 @@ import { FakeIssueLists } from "./fake-issue-lists";
 import { IssueListBinding } from "./helpers/issue-list-binding";
 import { deletedIssue, issueDetailOf, issueOf, issueStoreTab, wholeView } from "./fake-issues";
 
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-
 const X = "/api/v0/issues/x";
 const EARLIER = "2026-10-27T00:00:00Z";
 const LATER = "2026-10-29T00:00:00Z";
@@ -21,7 +19,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
 });
 const root = () => tab.app.issue;
 const holds = (issue = issueDetailOf("x")) => root().issues.acceptRead(issue, root().captureRead());

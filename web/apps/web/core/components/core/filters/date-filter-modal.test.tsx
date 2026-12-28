@@ -11,7 +11,6 @@ vi.hoisted(() => {
   vi.setSystemTime(new Date(2026, 9, 30, 12));
 });
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 // Exercise the form's validation boundary with a reversed selection that the calendar normally disables.
 vi.mock("@nerve/propel/calendar", () => ({
   Calendar: ({ onSelect }: { onSelect: (date: Date) => void }) => (
@@ -24,9 +23,7 @@ let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 const selected = vi.fn(),
   closed = vi.fn();
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers({ now: new Date(2026, 9, 30, 12) });
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -43,8 +40,6 @@ beforeEach(async () => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 const apply = () =>
   [...document.querySelectorAll<HTMLButtonElement>("button")].find((item) => item.textContent === "date_filter.apply")!;

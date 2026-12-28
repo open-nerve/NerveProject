@@ -21,14 +21,10 @@ import { NotificationViewMenu } from "./view-menu";
 // archived takes in the snoozed and it refuses both at once (M8 P5 spec §2.7), so the page never asks for both. Escape
 // closes it and gives the focus back to its button. In both tabs. @nerve/i18n's text is its key.
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-
 let host: HTMLDivElement, root: Root;
 const submitted = vi.fn();
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   submitted.mockClear();
   host = document.createElement("div");
   document.body.append(host);
@@ -37,8 +33,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 
 const render = () => renderHeadPart(root, <NotificationViewMenu />, submitted);

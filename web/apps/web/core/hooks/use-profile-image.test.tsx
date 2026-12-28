@@ -48,7 +48,6 @@ const render = async (image: ProfileImageSource = source(), count = 1, strict = 
   await act(async () => renderer.render(strict ? <StrictMode>{children}</StrictMode> : children));
 };
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers({ now: Date.parse("2026-11-04T10:00:00Z") });
   tab = await assetTab();
   tab.workspace = { ...tab.workspace, logo_url: "/static/logo", logo_url_expires_at: expiry() };
@@ -66,9 +65,6 @@ afterEach(async () => {
   await act(async () => renderer.unmount());
   tab.app.dispose();
   container.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 const shown = () => act(async () => until(() => !!container.querySelector("img"), "authorized image"));
 

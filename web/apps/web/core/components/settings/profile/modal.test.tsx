@@ -16,7 +16,6 @@ import { ProfileSettingsModal } from "./modal";
 // stand-in that shows its children (fake-controls.ts), the pages and the sidebar the name of the page they are given.
 
 vi.mock("@nerve/ui", () => import("@/lib/fake-controls"));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("./content", () => ({ ProfileSettingsContent: ({ activeTab }: { activeTab: string }) => <p>{activeTab}</p> }));
 vi.mock("./sidebar", () => ({ ProfileSettingsSidebarRoot: () => null }));
 
@@ -24,7 +23,6 @@ let app: RootStore;
 let host: HTMLElement;
 let root: ReturnType<typeof createRoot>;
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   app = new RootStore(new FakeNerve().client());
   host = document.body.appendChild(document.createElement("div"));
@@ -41,7 +39,6 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   app.dispose();
-  vi.useRealTimers();
 });
 
 const page = () => host.querySelector("p")!.textContent;

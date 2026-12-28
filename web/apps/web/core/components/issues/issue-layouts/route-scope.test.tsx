@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act, type ReactNode } from "react";
+import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -23,18 +23,10 @@ import { FakeRows } from "./fake-row-capabilities";
 const bound = vi.hoisted(() => ({
   route: { workspaceSlug: "ws", projectId: "B" as string | undefined },
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.route,
 }));
-// No viewport geometry in jsdom; these cases exercise directory-backed prefill.
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children }: { children: ReactNode }) => children,
-}));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 // Full filter editing and project selection have their own tests; retain the actual list breadcrumb and actions.
 vi.mock("@/components/issues/filters", () => ({ HeaderFilters: () => null }));
 vi.mock("@/components/breadcrumbs/common", () => ({ CommonProjectBreadcrumbs: () => null }));
@@ -43,7 +35,6 @@ let b: Project;
 let container: HTMLDivElement;
 let renderer: Root;
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   tab = await issueStoreTab();
   bound.route = { workspaceSlug: "ws", projectId: "B" };
@@ -103,7 +94,6 @@ afterEach(async () => {
   await act(async () => renderer.unmount());
   container.remove();
   tab.app.dispose();
-  vi.useRealTimers();
 });
 const t = (key: string) => key;
 const columns = (

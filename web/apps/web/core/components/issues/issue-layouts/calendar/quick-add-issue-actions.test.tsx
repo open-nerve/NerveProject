@@ -9,8 +9,6 @@ import { toasts } from "@/lib/fake-toast";
 import { issueSelectionTab, clickSelection, selectionButton } from "@/components/core/modals/fake-issue-selection";
 import { IssueListCommandHost } from "../command-host";
 import { CalendarQuickAddIssueActions } from "./quick-add-issue-actions";
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", projectId: "A" }),
@@ -22,7 +20,6 @@ vi.mock("../quick-add", () => ({
 let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
 beforeEach(async () => {
   tab = await issueSelectionTab();
-  toasts.length = 0;
 });
 afterEach(async () => tab.close());
 const writes = () => tab.nerve.calls.filter((call) => call.method === "PATCH");

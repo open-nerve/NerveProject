@@ -17,8 +17,6 @@ import Page from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[proj
 import { ArchivedIssueQuickActions } from "../quick-action-dropdowns/archived-issue";
 import { IssueListCommandHost } from "../command-host";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 // Omit unrelated shell/editor/history rendering; the route, header, modal, title and property controls remain real.
 vi.mock("@/components/core/app-header", () => ({
   AppHeader: ({ header }: { header: ReactNode }) => <header>{header}</header>,
@@ -62,7 +60,6 @@ function RoutePage() {
 }
 beforeEach(async () => {
   tab = await issueSelectionTab();
-  toasts.length = 0;
   router = undefined;
   await seedAccount(tab.nerve, tab.app.user, accountOf("alice"));
   tab.nerve.respond = (call) => {

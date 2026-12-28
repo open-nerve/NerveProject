@@ -6,17 +6,14 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { E_SORT_ORDER } from "@nerve/constants";
 import { IssueActivity } from "./root";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => ({ getProjectById: () => ({ id: "p" }) }) }));
 vi.mock("./helper", () => ({ useWorkItemCommentOperations: () => ({}) }));
 vi.mock("@/components/comments/comment-create", () => ({ CommentCreate: () => null }));
 vi.mock("./activity-comment-root", () => ({ IssueActivityCommentRoot: () => null }));
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 beforeEach(() => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   localStorage.clear();
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -25,8 +22,6 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   localStorage.clear();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 const render = () => act(async () => root.render(<IssueActivity workspaceSlug="ws" projectId="p" issueId="i" />));
 const tick = () => act(async () => vi.advanceTimersByTimeAsync(200));

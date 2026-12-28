@@ -8,7 +8,6 @@ import { loadProjects } from "@/store/project/fake-projects";
 import { usePermissionScope } from "./use-permission-scope";
 
 const state = vi.hoisted(() => ({ tab: undefined as Awaited<ReturnType<typeof issueStoreTab>> | undefined }));
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => state.tab!.app.issue.issueDetail }));
 let renderer: Root;
 let container: HTMLElement;
@@ -19,7 +18,6 @@ function Host({ id }: { id: string }) {
 }
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   state.tab = await issueStoreTab();
   container = document.createElement("div");
   document.body.append(container);
@@ -29,7 +27,6 @@ afterEach(async () => {
   await act(async () => renderer.unmount());
   container.remove();
   state.tab!.app.dispose();
-  vi.useRealTimers();
 });
 it("invalidates an old host's followup when the same session changes issue", async () => {
   await act(async () => renderer.render(<Host id="one" />));

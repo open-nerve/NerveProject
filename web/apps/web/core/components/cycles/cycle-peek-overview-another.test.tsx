@@ -7,7 +7,7 @@ import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Cycle, CycleUpdate } from "@nerve/api-client";
 import { datesButton, pickDays, takesDays } from "@/components/dropdowns/fake-calendar";
-import { heldChange, type HeldChange, signedIn } from "@/lib/auth/fake-tab";
+import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
 import { progressOf, rowOf } from "@/store/planning/fake-cycles";
 import { cycleOf, projectOf } from "@/store/project/fake-projects";
@@ -25,8 +25,6 @@ const held = vi.hoisted(() => ({
   /** How the page previews another cycle (usePeekCycle's). */
   peek: undefined as ((cycleId: string | null) => void) | undefined,
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-cycles", () => ({ useCycles: () => held.cycles }));
 vi.mock("@/hooks/store/user", () => ({
   useUserPermissions: () => ({ canWriteCycles: () => true }),
@@ -69,12 +67,9 @@ function Peeker() {
   held.peek = usePeekCycle()[1];
   return null;
 }
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 10, 11, 12) });
-  signedIn();
   localStorage.clear();
-  toasts.length = 0;
   held.cycles = previewedCycles();
   host = document.createElement("div");
   document.body.append(host);
@@ -83,7 +78,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.useRealTimers();
 });
 
 /** The list of web's cycles, previewing cycle. */

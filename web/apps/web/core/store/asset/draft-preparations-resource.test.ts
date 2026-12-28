@@ -7,9 +7,6 @@ const close: (() => void)[] = [];
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
   close.splice(0).forEach((done) => done());
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 async function fixture() {
   const tab = await contentAssetTab();

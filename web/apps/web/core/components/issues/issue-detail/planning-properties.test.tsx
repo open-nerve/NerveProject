@@ -10,7 +10,6 @@ import { gate } from "@/lib/auth/fake-browser";
 import { issueDetailOf, issueStoreTab } from "@/store/issue/fake-issues";
 import { IssuePlanningProperties } from "./planning-properties";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
 vi.mock("@/hooks/use-planning-names", () => ({ usePlanningNames: () => {} }));
@@ -29,7 +28,6 @@ let host: HTMLDivElement;
 let renderer: ReturnType<typeof createRoot>;
 const handed = vi.fn<(change: IssueChange) => void>();
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   drawn = undefined;
   handed.mockReset();
@@ -58,7 +56,6 @@ afterEach(async () => {
   await act(async () => renderer.unmount());
   host.remove();
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 it("hands on the module added or taken out", async () => {

@@ -31,7 +31,6 @@ const held = vi.hoisted(() => ({
   toggle: vi.fn(),
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-views", () => ({ useViews: () => held.views }));
 // the projects as the caller's workspace lists them, its projects fetched
 vi.mock("@/hooks/store/use-project", () => ({
@@ -61,18 +60,8 @@ vi.mock("@/components/ui/loader/view-list-loader", () => ({
 }));
 
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   held.toggle.mockReset();
   held.members = standInMembers();
   host = document.createElement("div");
@@ -82,9 +71,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const text = () => host.textContent ?? "";

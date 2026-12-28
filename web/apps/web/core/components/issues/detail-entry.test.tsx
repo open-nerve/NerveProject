@@ -15,7 +15,6 @@ import { ProjectArchivedIssueDetailsHeader } from "@/app/(all)/[workspaceSlug]/(
 const ui = vi.hoisted(() => ({ navigate: vi.fn() }));
 vi.mock("react-router", () => ({ useNavigate: () => ui.navigate, redirect: vi.fn() }));
 vi.mock("next-themes", () => ({ useTheme: () => ({ resolvedTheme: "light" }) }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
 vi.mock("@/components/common/logo-spinner", () => ({ LogoSpinner: () => <span>loading</span> }));
@@ -42,7 +41,6 @@ let container: HTMLDivElement;
 let cache: Cache<unknown>;
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   ui.navigate.mockReset();
   tab = await issueStoreTab();
   container = document.createElement("div");
@@ -54,7 +52,6 @@ afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
   tab.app.dispose();
-  vi.useRealTimers();
 });
 const mount = async (child: React.ReactNode) =>
   act(async () => root.render(<SWRConfig value={{ provider: () => cache }}>{child}</SWRConfig>));

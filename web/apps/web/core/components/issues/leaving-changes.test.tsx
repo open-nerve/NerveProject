@@ -32,8 +32,6 @@ const session = vi.hoisted(() => ({ signOut: vi.fn<() => Promise<void>>() }));
 vi.mock("@/lib/auth/api-client", async () =>
   (await import("@/lib/auth/fake-tab")).tabWith({ signOut: session.signOut })
 );
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/layouts/wrappers/authentication-wrapper", () => ({
   AuthenticationWrapper: ({ children }: { children: ReactNode }) => children,
 }));
@@ -45,23 +43,17 @@ vi.mock("@/components/modals/global", () => ({ GlobalModals: () => null }));
 vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/rich-text/editor-implementation"));
 vi.mock("@/components/editor/lite-text", () => import("@/components/editor/lite-text/editor-implementation"));
 vi.mock("@/components/assets/profile-image", () => ({ ProfileAvatar: () => null, ProfileImage: () => null }));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/use-window-size", () => ({ default: () => [1024, 768] }));
 
 let tab: LeavingTab;
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   localStorage.clear();
   session.signOut.mockReset().mockResolvedValue(undefined);
-  toasts.length = 0;
   tab = await leavingTab();
 });
 afterEach(async () => {
   await closeTab();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const NAMES = ["Bug", "UI", "Docs"];

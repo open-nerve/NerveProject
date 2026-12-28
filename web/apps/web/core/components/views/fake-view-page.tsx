@@ -49,14 +49,6 @@ function viewsOf(project: Project, nerve: FakeNerve) {
 /** A tab at project A, whose stores and layouts the page uses, with the caller of fields' role. */
 export async function viewPageTab(fields: PageFields = {}) {
   const tab = await issueSelectionTab();
-  vi.stubGlobal(
-    "IntersectionObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   tab.app.projectRoot.project.confirmProject(tab.project, (project) => ({
     ...project,
     member_role: fields.role ?? 15,
@@ -69,7 +61,6 @@ export async function viewPageTab(fields: PageFields = {}) {
 
 /** A tab at project A whose stores a part of the page uses that draws nothing of the layouts (no menu, no list). */
 export async function viewReadTab() {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   const tab = await issueStoreTab();
   const container = document.createElement("div");

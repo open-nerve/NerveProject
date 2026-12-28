@@ -8,7 +8,7 @@ import type { Module, Project } from "@nerve/api-client";
 import { contextOf, pickOn } from "@/lib/power-k/fake-power-k";
 import type { TPowerKCommandConfig, TPowerKContext } from "@/lib/power-k/types";
 import { listedModules } from "@/components/modules/fake-module-lists";
-import { signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import { moduleRowOf } from "@/store/planning/fake-modules";
@@ -32,8 +32,6 @@ const held = vi.hoisted(() => ({
   permissions: undefined as IUserPermissionStore | undefined,
   copy: vi.fn(),
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", () => ({ useParams: () => held.params }));
 vi.mock("@nerve/utils", async (original) => ({
   ...(await original<typeof import("@nerve/utils")>()),
@@ -50,15 +48,12 @@ vi.mock("../use-favorite-command", () => ({
 }));
 
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>, commands: TPowerKCommandConfig[];
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const ctx = (): TPowerKContext => contextOf({ params: held.params, activeContext: "module" });
 const Commands = observer(function Commands() {
   commands = usePowerKModuleContextBasedActions();
   return null;
 });
 beforeEach(() => {
-  signedIn();
-  toasts.length = 0;
   held.copy.mockReset().mockResolvedValue(undefined);
   held.modules = listedModules();
   host = document.createElement("div");
@@ -68,7 +63,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.restoreAllMocks();
 });
 
 /**

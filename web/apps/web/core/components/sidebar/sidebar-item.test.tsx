@@ -13,17 +13,8 @@ import { AppSidebarItem } from "./sidebar-item";
 // and name. A wrapper's props are the link's alone: the button variant, a menu's, takes none.
 
 let host: HTMLDivElement, root: Root;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -31,8 +22,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   document.body.replaceChildren();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const render = () =>

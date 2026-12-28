@@ -9,7 +9,7 @@ import { IS_FAVORITE_MENU_OPEN } from "@nerve/constants";
 import { emptyStores, stores } from "@/hooks/store/fake-store-hooks";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { track, until } from "@/lib/auth/fake-time";
-import { signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { switchAccount } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
 import { acme, at, favoriteOfTarget, favoritesTab, listOf, loadFavorites } from "@/store/favorites/fake-favorites";
 import { workspaceOf } from "@/store/workspace/fake-workspaces";
@@ -35,9 +35,7 @@ vi.mock("@/hooks/store/user", async () => {
   };
 });
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const [ADMIN, MEMBER, GUEST] = [20, 15, 5] as const;
 const web = favoriteOfTarget("project", "p-web", "p-web", { name: "Web" });
 const rowPressed = vi.fn();
@@ -45,9 +43,7 @@ let host: HTMLDivElement | undefined, root: Root | undefined;
 
 beforeEach(() => {
   vi.useFakeTimers();
-  signedIn();
   emptyStores();
-  toasts.length = 0;
   rowPressed.mockClear();
   window.localStorage.clear();
   tab.current = favoritesTab();
@@ -55,7 +51,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root?.unmount());
   host?.remove();
-  vi.useRealTimers();
 });
 
 /** Lets the page's timers and promises run. */

@@ -24,7 +24,6 @@ import { ModuleDropdown } from "./dropdown";
 
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws" }) }));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
 vi.mock("@/hooks/store/use-modules", () => ({ useModules: () => tab.app.planning.modules }));
 
@@ -37,7 +36,6 @@ const changed = vi.fn();
 const ARCHIVED = "2026-10-20T00:00:00Z";
 
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   tab = await issueStoreTab();
   other = projectOf("B", tab.workspace.id, { id: "B" });
@@ -59,7 +57,6 @@ afterEach(async () => {
   await act(async () => renderer.unmount());
   host.remove();
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 /** The modules nerve lists for the project, not archived, in its order. */

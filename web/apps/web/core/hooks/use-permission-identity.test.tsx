@@ -26,14 +26,12 @@ const Page = observer(function Page() {
 });
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   state.tab = await issueStoreTab();
   root = createRoot(document.createElement("div"));
 });
 afterEach(async () => {
   await act(async () => root.unmount());
   state.tab!.app.dispose();
-  vi.useRealTimers();
 });
 
 it("names the permission anew as what it covers changes, and not as anything else does", async () => {

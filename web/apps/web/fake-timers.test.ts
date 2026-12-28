@@ -1,6 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 
-import { afterEach, expect, it, vi } from "vitest";
+import { expect, it, vi } from "vitest";
 
 // vitest.config.ts gives the fake clock a fixed start (M7-M8-07.7), so a test's literal dates mean the same thing on
 // every day the suite runs. These cells state how that start combines with what a test asks for.
@@ -8,9 +8,6 @@ const CONFIGURED = "2026-12-01T04:00:00.000Z";
 const OWN = Date.UTC(2031, 5, 15, 9);
 const now = () => new Date().toISOString();
 
-afterEach(() => {
-  vi.useRealTimers();
-});
 
 it("starts a fake clock installed without arguments at the configured moment, not at the machine's date", () => {
   vi.useFakeTimers();

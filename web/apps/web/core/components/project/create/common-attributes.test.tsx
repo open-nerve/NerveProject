@@ -18,8 +18,6 @@ import ProjectCommonAttributes from "./common-attributes";
 // Field), and a refusal that names it, or a rule it fails on submit, gives it the focus once it is both
 // (useRefusedFocus), which its focus event sees.
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-
 declare global {
   // React's flag for a test that renders within act
   var IS_REACT_ACT_ENVIRONMENT: boolean | undefined;
@@ -85,7 +83,6 @@ function focusesOf(id: string): { invalid: string | null | undefined; descriptio
 }
 
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.stubGlobal("ResizeObserver", NoResize);
   container = document.createElement("div");
   document.body.append(container);
@@ -99,7 +96,6 @@ afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
   form = undefined;
-  vi.unstubAllGlobals();
 });
 
 describe("the project's creation form, a field that shows a message", () => {

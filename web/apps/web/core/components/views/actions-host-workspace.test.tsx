@@ -7,7 +7,6 @@ import type { View } from "@nerve/api-client";
 import { ROLE } from "@nerve/constants";
 import { choose, dialog, dialogButton, row, settle, where } from "@/components/common/fake-quick-actions";
 import { type FakeNerve, json, noContent, problem } from "@/lib/auth/fake-nerve";
-import { signedIn } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
 import type { IUserPermissionStore } from "@/store/user/permissions.store";
 import type { ViewStore } from "@/store/views/view.store";
@@ -29,7 +28,6 @@ const held = vi.hoisted(() => ({
   permissions: undefined as IUserPermissionStore | undefined,
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/components/favorites/favorite-star", () => ({ FavoriteStar: () => null }));
 vi.mock("@/hooks/store/use-views", () => ({ useViews: () => held.views }));
 vi.mock("@/hooks/store/user", () => ({
@@ -43,20 +41,8 @@ vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => null })
 vi.mock("@/components/assets/profile-image", () => ({ ProfileAvatar: () => null }));
 
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  signedIn();
-  toasts.length = 0;
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -64,9 +50,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 /** acme's admin at the page of acme's own views at page ("list", or "own", Roadmap's), which has Roadmap and Mine. */

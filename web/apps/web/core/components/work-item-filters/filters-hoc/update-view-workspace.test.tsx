@@ -7,7 +7,7 @@
 // refused, it says why by nerve's code and leaves the button, the draft and the baseline; once the page is left, it
 // says nothing. A view held as a list is saved back as a list (R8). The page, the stores, SWR and HTTP are real
 // (fake-workspace-view-saving.tsx); the app's header a frame.
-import { act, createElement, type ReactNode } from "react";
+import { act, type ReactNode } from "react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
@@ -23,13 +23,6 @@ import { refreshWorkspacesWhileMounted, workspaceOf } from "@/store/workspace/fa
 import { clickUpdate, rowAddFilter, updateButton } from "./fake-view-saving";
 import { workspaceSavingTab } from "./fake-workspace-view-saving";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) =>
-    as ? createElement(as, null, children) : children,
-}));
 vi.mock("@/components/issues/peek-overview", () => ({ IssuePeekOverview: () => null }));
 vi.mock("@/components/core/app-header", () => ({
   AppHeader: (props: { header: ReactNode }) => <header>{props.header}</header>,
@@ -41,7 +34,6 @@ const unhandled: unknown[] = [];
 const onUnhandled = (reason: unknown) => void unhandled.push(reason);
 beforeEach(() => {
   window.localStorage.clear();
-  toasts.length = 0;
   unhandled.length = 0;
   process.on("unhandledRejection", onUnhandled);
   onTestFinished(() => void process.off("unhandledRejection", onUnhandled));

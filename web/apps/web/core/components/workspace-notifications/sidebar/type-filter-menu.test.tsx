@@ -21,14 +21,10 @@ import { NotificationTypeFilterMenu } from "./type-filter-menu";
 // it and gives the focus back to its button. Not there in the mentions tab, where nerve takes no type; the all tab's
 // choice stays. @nerve/i18n's text is its key.
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-
 let host: HTMLDivElement, root: Root;
 const submitted = vi.fn();
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   submitted.mockClear();
   host = document.createElement("div");
   document.body.append(host);
@@ -37,8 +33,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 
 const render = () => renderHeadPart(root, <NotificationTypeFilterMenu />, submitted);

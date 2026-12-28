@@ -26,7 +26,6 @@ import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, vi } from "vitest";
 import type { IssueDetail } from "@nerve/api-client";
 import { until } from "@/lib/auth/fake-time";
-import { toasts } from "@/lib/fake-toast";
 import { IssueDetailInputContext } from "@/hooks/issue-detail/use-issue-detail-input";
 import { useIntakeLanding } from "../landing";
 import { IntakePageStateProvider } from "../page-state";
@@ -91,7 +90,6 @@ export let tab: Awaited<ReturnType<typeof intakeTab>>;
 export let host: HTMLDivElement;
 let root: Root, cache: Map<string, unknown>, router: ReturnType<typeof createBrowserRouter>;
 export const held: { where?: { search: string; type: string }; navigate?: ReturnType<typeof useNavigate> } = {};
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 function Page() {
   const [params] = useSearchParams();
@@ -116,7 +114,6 @@ const address = (id: string) => `/acme/projects/p-web/intake?currentTab=open&inb
 
 beforeEach(async () => {
   vi.useFakeTimers();
-  toasts.length = 0;
   fixture.reads = [];
   fixture.swr = [];
   tab = await intakeTab();
@@ -152,7 +149,6 @@ afterEach(async () => {
   host.remove();
   router.dispose();
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 /** The selection's read of id, once it is out (the n-th of that work item's). */

@@ -25,7 +25,6 @@ const held = vi.hoisted(() => ({
   modules: undefined as unknown as ReturnType<typeof import("./fake-module-lists").listedModules>,
   filters: undefined as unknown as import("@/store/planning/module_filter.store").ModuleFilterStore,
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/store/use-modules", () => ({ useModules: () => held.modules }));
 vi.mock("@/hooks/store/use-module-filters", () => ({ useModuleFilters: () => held.filters }));
 vi.mock("@/hooks/use-planning-reads", () => ({ usePlanningReads: () => ({ readable: true, listed: true }) }));
@@ -45,18 +44,8 @@ const alpha = moduleRowOf(moduleOf(web, "alpha", { sort_order: 2 }), { total_iss
 const gamma = moduleRowOf(moduleOf(web, "Gamma", { sort_order: 1 }));
 
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(async () => {
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   localStorage.clear();
   held.modules = listedModules();
   held.modules.show("modules", web.id, [beta, alpha, gamma]);
@@ -85,9 +74,6 @@ beforeEach(async () => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 /** What the list shows of web's modules: rows or cards, and the modules, in its order. */

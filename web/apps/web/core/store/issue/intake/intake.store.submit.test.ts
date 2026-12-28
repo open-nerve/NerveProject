@@ -26,8 +26,6 @@ import {
 } from "@/store/issue/intake/fake-intake";
 import type { IntakeFilters } from "@/lib/intake/filters";
 
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-
 // The submission of a work item to a project's intake (P5a spec 2.3, R8, R30). It is no creation of a project's work
 // item, and there is no work item yet to queue its write behind: it is sent at once, and nerve's answer goes to the
 // caller, which opens it. No list takes it in a place of its own: each list held of the project's intake reads its
@@ -54,7 +52,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 /**

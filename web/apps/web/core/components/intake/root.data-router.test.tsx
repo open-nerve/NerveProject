@@ -50,7 +50,6 @@ const held = vi.hoisted(() => ({
   /** The navigation state each drawing of the intake page read (useNavigation), for (d)'s record. */
   drawn: [] as string[],
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/empty-state", () => ({
   EmptyStateCompact: (props: ComponentProps<typeof EmptyStateCompact>) => <p data-empty-state>{props.title}</p>,
 }));
@@ -105,7 +104,6 @@ const CONFIGS = [
 let tab: Awaited<ReturnType<typeof intakeTab>>;
 let host: HTMLDivElement, root: Root, cache: Map<string, unknown>;
 let router: ReturnType<typeof createBrowserRouter> | undefined;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(async () => {
   vi.useFakeTimers();
   Object.assign(held, { where: undefined, leave: undefined, drawing: undefined, module: undefined, drawn: [] });
@@ -125,7 +123,6 @@ afterEach(async () => {
   router?.dispose();
   router = undefined;
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 /** A promise the test resolves when it says. */

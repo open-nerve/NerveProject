@@ -39,12 +39,6 @@ vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", projectId: "A" }),
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children }: { children: ReactNode }) => children,
-}));
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
 vi.mock("@atlaskit/pragmatic-drag-and-drop/element/adapter", async (original) => ({
   ...(await original<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter")>()),
   dropTargetForElements: (options: Drop) => {
@@ -59,14 +53,6 @@ vi.mock("@atlaskit/pragmatic-drag-and-drop/element/adapter", async (original) =>
 
 let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
 beforeEach(async () => {
-  vi.stubGlobal(
-    "IntersectionObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   tab = await issueSelectionTab();
   held.drops.clear();
   held.drags.clear();

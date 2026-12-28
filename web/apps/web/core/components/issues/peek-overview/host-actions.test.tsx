@@ -13,8 +13,6 @@ import { IssueView } from "./view";
 import { openIssuePeek } from "./selection";
 import type { WorkItemDetailQuickActions } from "../issue-layouts/quick-action-dropdowns";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", () => ({
   Link: ({ children, to }: { children: ReactNode; to: string }) => <a href={to}>{children}</a>,
 }));
@@ -24,7 +22,6 @@ vi.mock("@/hooks/store/use-issue-detail", async (original) => ({
 }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
 vi.mock("@/hooks/store/use-issues", () => ({ useIssues: () => ({ issues: tab.app.issue.archivedIssues }) }));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@makeplane/propel/components/tooltip", () => ({
   Tooltip: ({ children }: { children: ReactNode }) => children,
 }));
@@ -48,7 +45,6 @@ let root: ReturnType<typeof createRoot>;
 const notificationClose = vi.fn();
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   tab = await issueStoreTab();
   pending = heldChange<void>();
   notificationClose.mockReset();
@@ -62,7 +58,6 @@ afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
   tab.app.dispose();
-  vi.useRealTimers();
 });
 const render = async (id: string, embed = true) => {
   openIssuePeek(

@@ -152,14 +152,6 @@ export function PlanningPageWorkItems(props: { type: PlanningPageStoreType }) {
  */
 export async function planningPageTab(type: PlanningPageStoreType, fields: PageFields = {}) {
   const tab = await issueSelectionTab();
-  vi.stubGlobal(
-    "IntersectionObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   vi.setSystemTime(new Date(2026, 11, 31, 12));
   tab.app.issue.issueCalendarView.updateCalendarFilters({
     activeMonthDate: new Date(2026, 11, 31),

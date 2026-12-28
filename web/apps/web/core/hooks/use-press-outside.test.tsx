@@ -31,7 +31,6 @@ const press = (id: string) =>
   act(async () => document.getElementById(id)!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })));
 
 beforeEach(() => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   closed.mockReset();
   host = document.createElement("div");
   page = document.createElement("div");

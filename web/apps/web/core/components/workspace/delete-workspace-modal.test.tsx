@@ -8,7 +8,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { heldChange, lateSettlings, signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { heldChange, lateSettlings, switchAccount } from "@/lib/auth/fake-tab";
 import { emptyShown, shown, submitModalForm } from "@/lib/fake-controls";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -26,8 +26,6 @@ vi.mock("react-router", () => ({ useNavigate: () => navigate }));
 vi.mock("@nerve/ui", () => import("@/lib/fake-controls"));
 vi.mock("@makeplane/propel/components/input", () => import("@/lib/fake-controls"));
 vi.mock("@nerve/propel/button", () => import("@/lib/fake-controls"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 const acme = workspaceOf("acme", { name: "Acme" });
 
@@ -43,17 +41,14 @@ async function confirm(name: string, words: string) {
 }
 
 beforeEach(() => {
-  signedIn();
   store.deleteWorkspace.mockReset();
   store.deleteWorkspace.mockResolvedValue(undefined);
   navigate.mockClear();
-  toasts.length = 0;
   emptyShown();
 });
 
 describe("DeleteWorkspaceModal", () => {
   it("empties once it has gone, and never what is typed into it once it is open again", async () => {
-    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
     vi.useFakeTimers();
     const root = createRoot(document.createElement("div"));
     const onClose = vi.fn();

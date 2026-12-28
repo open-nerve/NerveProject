@@ -11,7 +11,6 @@ import { loadArchivedModules, loadModules, moduleRowOf } from "@/store/planning/
 import { loadProjects, moduleOf, preferencesOf, projectOf } from "@/store/project/fake-projects";
 import { issueDetailOf, issueOf, issuePageOf, issueStoreTab, requestedIssue } from "../fake-issues";
 
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 /** The page's module, another module, and an archived module of the project. */
 const MA = "019a0000-0000-7000-8000-0000000000d1";
 const MB = "019a0000-0000-7000-8000-0000000000d2";
@@ -34,7 +33,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 /** A module page's preferences as nerve answers them; its defaults are the project page's list defaults. */

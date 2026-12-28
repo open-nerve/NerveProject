@@ -21,7 +21,6 @@ const Probe = observer(function Probe({ filter }: { filter: IWorkItemFilterInsta
   return <span>{filter.saveViewOptions?.label}</span>;
 });
 beforeEach(() => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   store = new WorkItemFilterStore();
   changed.mockReset();
   shown.length = 0;
@@ -32,7 +31,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.restoreAllMocks();
 });
 const render = (id: string, label: string, strict = false) => {
   const view = (

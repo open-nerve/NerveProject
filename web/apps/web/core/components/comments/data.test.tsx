@@ -21,9 +21,6 @@ import { CommentCard } from "./card/root";
 const binding = vi.hoisted(() => ({
   tab: undefined as Awaited<ReturnType<typeof issueStoreTab>> | undefined,
 }));
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-issue-detail", async (original) => ({
   ...(await original<typeof import("@/hooks/store/use-issue-detail")>()),
   useIssueDetail: () => binding.tab!.app.issue.issueDetail,
@@ -68,7 +65,6 @@ function Host({ id = "x", edit = false }: { id?: string; edit?: boolean }) {
   );
 }
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   binding.tab = await issueStoreTab();
   vi.spyOn(binding.tab.app.issue.issueDetail.comment, "refreshAfterChange").mockResolvedValue();
@@ -78,7 +74,6 @@ beforeEach(async () => {
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
-  toasts.length = 0;
   finished.mockReset();
   edited.mockReset();
 });
@@ -86,7 +81,6 @@ afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
   binding.tab!.app.dispose();
-  vi.useRealTimers();
 });
 const render = (id = "x", edit = false) =>
   act(async () =>

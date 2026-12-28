@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Module, Project, ProjectRole } from "@nerve/api-client";
 import { clearButton, datesButton, pickDays } from "@/components/dropdowns/fake-calendar";
-import { heldChange, type HeldChange, signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { heldChange, type HeldChange, switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import { moduleOf, projectOf } from "@/store/project/fake-projects";
@@ -26,8 +26,6 @@ const ui = vi.hoisted(() => ({
   update: vi.fn(),
   permissions: undefined as IUserPermissionStore | undefined,
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-modules", () => ({
   useModules: () => ({ getModuleById: (id: string) => ui.modules.get(id), create: ui.create, update: ui.update }),
 }));
@@ -44,7 +42,6 @@ let auth: Module;
 const close = vi.fn();
 let sent: HeldChange<Module>;
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(async () => {
   vi.useFakeTimers({ now: new Date(2026, 10, 13, 12) });
   // the caller, a member of acme, writes the modules of A (its member) and B (its admin); not of G, where he is a
@@ -62,17 +59,6 @@ beforeEach(async () => {
     project("M", 15, { module_view: false }),
   ];
   ui.permissions = (await permissionsOver([acme], projects)).permissions;
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  signedIn();
-  toasts.length = 0;
   close.mockReset();
   emptyPickers();
   auth = moduleOf(a, "Auth", {
@@ -95,9 +81,6 @@ beforeEach(async () => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 /** A page with the control that opens the dialog, of project A: a new module's, or the change of the module of id. */

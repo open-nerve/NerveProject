@@ -19,28 +19,14 @@ import { labelOf, moduleOf, projectMemberOf } from "@/store/project/fake-project
 import { IssueProperties } from "./issue-layouts/properties/all-properties";
 import { IssueColumn } from "./issue-layouts/spreadsheet/issue-column";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 
 const NAMES = ["Ann", "Bo", "Cy"];
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let host: HTMLDivElement;
 let view: ReturnType<typeof createRoot>;
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  toasts.length = 0;
   tab = await issueStoreTab();
   const { nerve, app, project, workspace } = tab;
   await loadWorkspaceMembers(
@@ -68,9 +54,6 @@ afterEach(async () => {
   await act(async () => view.unmount());
   host.remove();
   tab.app.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const SETS = {

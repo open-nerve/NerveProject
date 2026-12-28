@@ -29,7 +29,6 @@ const held = {
   first: undefined as string | undefined,
   where: undefined as { search: string; type: string } | undefined,
 };
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 function Page() {
   const [params, setParams] = useSearchParams();

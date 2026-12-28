@@ -17,10 +17,7 @@ import { IssuePeekOverview } from "../issues/peek-overview/root";
 // The deletion of a comment from its menu, on the work item's page and in its peek: the actual hosts, activity list,
 // composer, menu, dialog, stores and HTTP client. nerve's confirmation takes the comment's card off the page, and the
 // dialog with it: that it is deleted is said all the same, and the composer, which stays, has the focus.
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/use-window-size", () => ({ default: () => [1024, 768] }));
 vi.mock("@/components/editor/lite-text", () => import("@/components/editor/fake-editor"));
 vi.mock("@/components/assets/profile-image", () => ({ ProfileAvatar: () => null }));
@@ -44,19 +41,8 @@ let comments: IssueComment[];
 let path: string;
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   localStorage.clear();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   tab = await fixture();
-  toasts.length = 0;
   path = `/api/v0/issue-comments/${tab.comment.id}`;
   comments = [tab.comment];
   core = (call) => call.answer(json(200, tab.issue));
@@ -70,9 +56,6 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await tab?.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 type Kind = "page" | "peek";

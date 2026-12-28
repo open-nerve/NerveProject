@@ -20,7 +20,6 @@ const held = {
   setRows: undefined as ((rows: string[]) => void) | undefined,
   dialogOf: undefined as string | undefined,
 };
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 /** A dialog a row opened: as it goes with its row, it gives the focus back to the filters, as Headless UI does. */
 function Dialog() {

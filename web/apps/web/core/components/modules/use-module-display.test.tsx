@@ -20,7 +20,6 @@ function Reader({ name, projectId }: { name: string; projectId: string }) {
 }
 
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   localStorage.clear();
   for (const name of Object.keys(shown)) delete shown[name];

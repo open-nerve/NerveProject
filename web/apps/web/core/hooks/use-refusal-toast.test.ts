@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { UnansweredError } from "@/lib/api-error";
 import { drawnOnce } from "@/lib/fake-component";
 import { refusal } from "@/lib/fake-refusal";
@@ -13,12 +13,7 @@ import { useRefusalMessage, useRefusalToast } from "./use-refusal-toast";
 // How a page says why a change failed (M2 design 7.3): the hook runs in a component drawn once; its toasts are
 // fake-toast.ts's, its texts their keys, then the values given (fake-i18n-values.ts).
 
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-
-beforeEach(() => {
-  toasts.length = 0;
-});
 
 describe("useRefusalMessage", () => {
   it("is nerve's reason for a refusal, by its problem's code", () => {

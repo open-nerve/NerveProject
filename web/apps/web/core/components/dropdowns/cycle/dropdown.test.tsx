@@ -16,9 +16,7 @@ import { cycleOf, loadProjects, projectOf } from "@/store/project/fake-projects"
 import type { TButtonVariants } from "@/components/dropdowns/types";
 import { CycleDropdown } from "./dropdown";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws" }) }));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
 vi.mock("@/hooks/store/use-cycles", () => ({ useCycles: () => tab.app.planning.cycles }));
 
@@ -30,7 +28,6 @@ let now: Cycle, draft: Cycle, next: Cycle, ended: Cycle, shelved: Cycle, elsewhe
 const changed = vi.fn();
 
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   tab = await issueStoreTab();
   other = projectOf("B", tab.workspace.id, { id: "B" });
@@ -51,7 +48,6 @@ afterEach(async () => {
   await act(async () => renderer.unmount());
   host.remove();
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 /** The cycles nerve lists for the project, not archived, in its order. */

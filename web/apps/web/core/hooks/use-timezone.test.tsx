@@ -8,6 +8,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { initPromise, setLanguage, translate } from "@nerve/i18n";
 import useTimezone from "./use-timezone";
 
+// the texts are the app's own
+vi.unmock("@nerve/i18n");
+
 /** The zones nerve lists, each with its places, in its order (its own source). */
 const places = [
   ...readFileSync(
@@ -29,7 +32,6 @@ const Probe = () => {
   return options.map(({ value, content }) => <p key={value}>{content}</p>);
 };
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   await initPromise;
   host = document.createElement("div");
   root = createRoot(host);

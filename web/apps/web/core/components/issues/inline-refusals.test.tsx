@@ -13,12 +13,10 @@ import { clearButton } from "@/components/dropdowns/fake-calendar";
 import { IssueProperties } from "./issue-layouts/properties/all-properties";
 import { IssueColumn } from "./issue-layouts/spreadsheet/issue-column";
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
 vi.mock("@/hooks/store/use-project-state", () => ({ useProjectState: () => tab.app.state }));
 vi.mock("@/hooks/store/user", () => ({ useUserProfile: () => ({ data: { start_of_the_week: 1 } }) }));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws" }),
@@ -36,9 +34,6 @@ let renderer: ReturnType<typeof createRoot>;
 const source = () => ({ ...issueDetailOf("x"), start_date: "2026-10-01", target_date: "2026-10-10" });
 beforeEach(async () => {
   vi.useFakeTimers();
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  toasts.length = 0;
   tab = await issueStoreTab();
   tab.app.issue.issues.acceptRead(source(), tab.app.issue.captureRead());
   host = document.createElement("div");
@@ -49,8 +44,6 @@ afterEach(async () => {
   await act(async () => renderer.unmount());
   host.remove();
   tab.app.dispose();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 const update: NonNullable<ComponentProps<typeof IssueProperties>["updateIssue"]> = (project, id, body) =>
   tab.app.issue.projectIssues.updateIssue("ws", project!, id, body);

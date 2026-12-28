@@ -15,8 +15,6 @@ import { SelectDuplicateIntakeIssueModal } from "./select-duplicate";
 
 // the work item and its project, as the intake's detail gives them (P5a spec 2.8: by prop, never the address's)
 let route = { workspaceSlug: "ws", projectId: "A", issueId: "intake-source" };
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
 const submit = vi.fn<(id: string) => void>();
 const close = vi.fn();

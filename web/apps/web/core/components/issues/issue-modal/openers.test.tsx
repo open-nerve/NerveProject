@@ -36,8 +36,6 @@ vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/propel/emoji-icon-picker", () => ({ Logo: () => null }));
 vi.mock("@nerve/ui", async (original) => ({
   ...(await original<typeof import("@nerve/ui")>()),
@@ -74,7 +72,6 @@ beforeEach(async () => {
   openWidget.mockReset();
   modals = new IssueDetailModals(openWidget);
   modals.activate();
-  toasts.length = 0;
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [
     tab.project,
     projectOf("B", tab.workspace.id, { id: "B" }),

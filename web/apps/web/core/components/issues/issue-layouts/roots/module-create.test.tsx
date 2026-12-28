@@ -6,7 +6,7 @@
 // new work item (the sidebar's, the command palette's, of no page) joins the module only while the page shows it taking
 // work items; once the module is archived or the project's modules are off it creates as the project's page does. A
 // refusal is said, never a success. The header, the app's modals, the form, the list, the stores and HTTP are real.
-import { act, createElement, type ReactNode } from "react";
+import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Module } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
@@ -38,14 +38,6 @@ vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-// jsdom has no viewport geometry, dialog transitions, editor or font loading; the form's own fields are real.
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) =>
-    as ? createElement(as, null, children) : children,
-}));
 vi.mock("@nerve/propel/emoji-icon-picker", () => ({ Logo: () => null }));
 vi.mock("@nerve/ui", async (original) => ({
   ...(await original<typeof import("@nerve/ui")>()),
@@ -67,7 +59,6 @@ async function opened(fields: Parameters<typeof planningPageTab>[1] = {}) {
 }
 beforeEach(() => {
   bound.params = { workspaceSlug: "ws", projectId: "A", moduleId: M1 };
-  toasts.length = 0;
 });
 afterEach(async () => page.close());
 

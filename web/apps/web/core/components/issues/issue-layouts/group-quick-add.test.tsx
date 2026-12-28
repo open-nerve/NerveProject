@@ -7,7 +7,6 @@
 // neither its header's "+" nor a quick add, nor does a cell of a lane it refuses. The hosts, headers, quick add, stores
 // and HTTP are real.
 import { act } from "react";
-import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -25,8 +24,6 @@ import { KanBanSwimLanes } from "./kanban/swimlanes";
 import { List } from "./list/default";
 import { FakeRows } from "./fake-row-capabilities";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", projectId: "A" }),
@@ -36,11 +33,6 @@ vi.mock("@/hooks/use-issue-layout-store", () => ({
   useIssuesStore: () => ({ issues: tab.app.issue.projectIssues }),
 }));
 vi.mock("../create-issue-toast-action-items", () => ({ CreateIssueToastActionItems: () => null }));
-// Viewport geometry and the drag transport are the browser's; the rows are not what is under test.
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children }: { children: ReactNode }) => children,
-}));
 vi.mock("./list/blocks-list", () => ({ IssueBlocksList: () => null }));
 vi.mock("./kanban/blocks-list", () => ({ KanbanIssueBlocksList: () => null }));
 
@@ -49,7 +41,6 @@ class VisibleObserver {
   unobserve() {}
   disconnect() {}
 }
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let host: HTMLDivElement;
 let view: ReturnType<typeof createRoot>;
@@ -66,8 +57,6 @@ afterEach(async () => {
   await act(async () => view.unmount());
   tab.app.dispose();
   host.remove();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const archivedAt = "2026-10-20T09:00:00Z";

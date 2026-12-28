@@ -3,7 +3,7 @@
 // What of a project's page is drawn again as a work item changes, or the day does: what shows it, and nothing else,
 // however many the page lists and the tab holds. The page, its header, its rows and the stores are real; nerve's list is
 // FakeIssueLists.
-import { act, createElement, memo, Profiler, type ComponentType, type ReactNode } from "react";
+import { act, memo, Profiler, type ComponentType, type ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -21,14 +21,6 @@ vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", projectId: "A" }),
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-// The test environment has no viewport: every row is drawn.
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) =>
-    as === "tr" ? createElement(as, null, children) : children,
-}));
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
 // Each layout's row is the real one, noted by its work item; and what makes a new one in each day of the calendar.
 vi.mock("../list/block-root", async (original) => {
   const { IssueBlockRoot } = await original<typeof import("../list/block-root")>();
@@ -83,14 +75,6 @@ beforeEach(async () => {
   // midnight is a minute away
   vi.setSystemTime(new Date(2026, 9, 12, 23, 59));
   tab.app.issue.issueCalendarView.updateCalendarFilters({ activeMonthDate: new Date("2026-10-15T12:00:00") });
-  vi.stubGlobal(
-    "IntersectionObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   const states = [
     stateOf(tab.project, "Todo", "unstarted", 1, { id: "state" }),
     stateOf(tab.project, "Done", "completed", 2, { id: "done" }),

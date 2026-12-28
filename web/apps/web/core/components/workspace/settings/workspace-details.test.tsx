@@ -6,7 +6,7 @@
 
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { heldChange, lateSettlings, pageSettled, signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { heldChange, lateSettlings, pageSettled, switchAccount } from "@/lib/auth/fake-tab";
 import { emptyShown, pick, shown } from "@/lib/fake-controls";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -45,8 +45,6 @@ vi.mock("@/components/assets/profile-image", () => ({ ProfileImageRetry: () => n
 vi.mock("@nerve/ui", () => import("@/lib/fake-controls"));
 vi.mock("@makeplane/propel/components/input", () => import("@/lib/fake-controls"));
 vi.mock("@nerve/propel/button", () => import("@/lib/fake-controls"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 /**
  * Renders the page, has edit change its fields (the size by the label the select shows), and clicks the update;
@@ -69,11 +67,9 @@ async function update(edit: (form: { name: string; size?: string; zone?: string 
 }
 
 beforeEach(() => {
-  signedIn();
   page.updateWorkspace.mockReset();
   page.updateWorkspace.mockResolvedValue(acme);
   page.zones.length = 0;
-  toasts.length = 0;
   emptyShown();
 });
 

@@ -23,8 +23,6 @@ import { useIssuesActions } from "./use-issues-actions";
 
 const fixture = vi.hoisted(() => ({ params: {} as Record<string, string> }));
 vi.mock("react-router", () => ({ useParams: () => fixture.params }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 
 /** Every kind of page, by the route of one and of another. */
 const PAGES: [TListPageType, Record<string, string>, Record<string, string>][] = [
@@ -43,8 +41,6 @@ let renderer: ReturnType<typeof createRoot>;
 let host: HTMLDivElement;
 let cache = new Map();
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
   vi.useFakeTimers();
   tab = await issueStoreTab();
   const projects = ["A", "B"].map((id) => projectOf(id, tab.workspace.id, { id }));
@@ -57,8 +53,6 @@ beforeEach(async () => {
 afterEach(async () => {
   await act(async () => renderer.unmount());
   tab.app.dispose();
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
 });
 
 const Page = observer(function Page({ type }: { type: TListPageType }) {

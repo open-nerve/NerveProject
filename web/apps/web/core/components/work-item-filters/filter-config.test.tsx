@@ -12,7 +12,6 @@ import { toFilterExpression, toMemberFilters, toProjectFilters } from "@/lib/iss
 import { FilterItem } from "@/components/rich-filters/filter-item/root";
 import { WorkItemFiltersHOC } from "./filters-hoc/base";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/store/work-item-filters/use-work-item-filters", () => ({ useWorkItemFilters: () => filters }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
 vi.mock("@/hooks/store/use-project-state", () => ({ useProjectState: () => tab.app.state }));
@@ -36,7 +35,6 @@ const Chips = observer(function Chips({ filter }: { filter: IWorkItemFilterInsta
 });
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   tab = await issueStoreTab();
   filters = new WorkItemFilterStore();
   changes = [];
@@ -48,7 +46,6 @@ afterEach(async () => {
   await act(async () => renderer.unmount());
   host.remove();
   tab.app.dispose();
-  vi.useRealTimers();
 });
 async function render(
   page: "issues" | "profile_issues" | "archived_issues",

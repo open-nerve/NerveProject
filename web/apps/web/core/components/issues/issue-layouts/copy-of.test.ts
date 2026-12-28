@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { initPromise, setLanguage, translate } from "@nerve/i18n";
 import { issueOf } from "@/store/issue/fake-issues";
 import { copyOf } from "./command-host";
+
+// the texts are the app's own
+vi.unmock("@nerve/i18n");
 
 it.each([
   { language: "en", name: "First (copy)" },

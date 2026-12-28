@@ -5,11 +5,8 @@ import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import type { Favorite } from "@nerve/api-client";
 import { FavoriteFolder } from "./favorite-folder";
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws" }) }));
 vi.mock("@/hooks/store/use-favorites", () => ({ useFavorites: () => ({}) }));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const favorite: Favorite = {
   id: "folder",
   workspace_id: "ws",

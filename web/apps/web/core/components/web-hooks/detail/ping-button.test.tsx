@@ -4,7 +4,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Webhook, WebhookPingAccepted } from "@nerve/api-client";
-import { heldChange, type HeldChange, lateSettlingsAnswering, signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { heldChange, type HeldChange, lateSettlingsAnswering, switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import { WebhookPingButton } from "./ping-button";
@@ -16,8 +16,6 @@ import { WebhookPingButton } from "./ping-button";
 // (fake-tab.ts, whose session the button follows nerve's answer in).
 
 const ui = vi.hoisted(() => ({ ping: vi.fn() }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-webhooks", () => ({ useWebhooks: () => ({ pingWebhook: ui.ping }) }));
 vi.mock("@/hooks/store/user", () => ({ useUser: () => ({ data: { id: "u-me" } }) }));
 
@@ -43,11 +41,8 @@ const P = "workspace_settings.settings.webhooks.ping";
 const ACCEPTED: WebhookPingAccepted = { delivery_id: "00000000-0000-4000-a000-000000000001" };
 let sent: HeldChange<WebhookPingAccepted>;
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 11, 1, 12) });
-  signedIn();
-  toasts.length = 0;
   sent = heldChange<WebhookPingAccepted>();
   ui.ping.mockReset().mockImplementation(() => sent.sent);
   host = document.createElement("div");
@@ -57,8 +52,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 
 const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));

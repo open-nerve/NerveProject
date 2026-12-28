@@ -5,7 +5,7 @@
 
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { pageSettled, signedIn } from "@/lib/auth/fake-tab";
+import { pageSettled } from "@/lib/auth/fake-tab";
 import { emptyShown, shown } from "@/lib/fake-controls";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -21,11 +21,8 @@ import { StateDelete } from "./delete";
 
 const store = vi.hoisted(() => ({ deleteState: vi.fn() }));
 vi.mock("@/hooks/store/use-project-state", () => ({ useProjectState: () => store }));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@makeplane/propel/components/tooltip", () => import("@/lib/fake-controls"));
 vi.mock("@nerve/ui", () => import("@/lib/fake-controls"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 const web = projectOf("WEB", "w-acme");
 const review = stateOf(web, "Review", "started", 70000);
@@ -40,10 +37,8 @@ function deletionOf(state = review, totalStates = 2) {
 }
 
 beforeEach(() => {
-  signedIn();
   store.deleteState.mockReset();
   store.deleteState.mockResolvedValue(undefined);
-  toasts.length = 0;
 });
 
 describe("StateDelete", () => {

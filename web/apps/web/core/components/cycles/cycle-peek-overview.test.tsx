@@ -16,7 +16,6 @@ import { CyclePeekOverview } from "./cycle-peek-overview";
 // a stand-in store's; the sidebar a stand-in that says whose it is and closes it.
 
 const held = vi.hoisted(() => ({ cycles: undefined as unknown as ReturnType<typeof listedCycles> }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/store/use-cycles", () => ({ useCycles: () => held.cycles }));
 vi.mock("./progress-sidebar/root", () => ({
   CycleDetailsSidebar: (props: { cycleId: string; projectId: string; handleClose: () => void }) => (
@@ -34,7 +33,6 @@ function Where() {
   location = useLocation();
   return null;
 }
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   held.cycles = listedCycles();
   host = document.createElement("div");

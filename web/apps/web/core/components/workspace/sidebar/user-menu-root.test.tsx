@@ -9,7 +9,6 @@ import { until } from "@/lib/auth/fake-time";
 import { seedAccount } from "@/store/user/fake-account";
 import { UserMenuRoot } from "./user-menu-root";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/ui", async (original) => ({
   ...(await original<typeof import("@nerve/ui")>()),
   // Keep this consumer's menu content mounted; menu keyboard semantics have their own real-DOM tests.
@@ -25,15 +24,11 @@ vi.mock("@nerve/ui", async (original) => ({
 }));
 let tab: Awaited<ReturnType<typeof profilePage>>;
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   tab = await profilePage();
 });
 afterEach(async () => {
   await tab.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 it("the settings header and user menu share current-user proof, remove all expired pixels, and accept only a fresh read", async () => {
   const user = {

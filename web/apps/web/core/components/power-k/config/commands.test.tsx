@@ -22,15 +22,12 @@ import { RegisteredCommands } from "./registered-commands";
 // page offers at once. The stores are the app's own, over what nerve answers.
 
 const route = vi.hoisted(() => ({ params: {} as Params }));
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("react-router", () => ({ useParams: () => route.params }));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 /** The project's cycle and module, whose pages have commands of their own. */
 let entities: { cycleId: string; moduleId: string };
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   tab = await issueStoreTab();
   const { app, nerve } = tab;
@@ -56,7 +53,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 /** The pages the commands differ by, by their addresses. */

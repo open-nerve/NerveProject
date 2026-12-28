@@ -9,7 +9,7 @@
 // module's or another session's. The edit dialog changes what its form changes, never the work item's modules; the
 // copy joins those of its source's modules it may join, the page's with them (P7a spec 2.7, R15). The layouts, the
 // menus, the dialog's form, the stores and HTTP are real.
-import { act, createElement, type ReactNode } from "react";
+import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Issue, IssueDetail, Module } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
@@ -39,15 +39,8 @@ vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-// jsdom has no viewport geometry, dialog transitions, editor or font loading; rows, cards, days, the form's own fields
+// jsdom has no dialog transitions, editor or font loading; rows, cards, days, the form's own fields
 // and HTTP are real.
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) =>
-    as ? createElement(as, null, children) : children,
-}));
 vi.mock("@nerve/propel/emoji-icon-picker", () => ({ Logo: () => null }));
 vi.mock("@nerve/ui", async (original) => ({
   ...(await original<typeof import("@nerve/ui")>()),
@@ -70,7 +63,6 @@ let page: Awaited<ReturnType<typeof planningPageTab>>;
 beforeEach(() => {
   bound.params = { workspaceSlug: "ws", projectId: "A", moduleId: M1 };
   signedIn("one");
-  toasts.length = 0;
 });
 afterEach(async () => page.close());
 

@@ -17,7 +17,6 @@ import { IntakePageHeader } from "./page-header";
 // the session's own, as nerve lists acme and its projects to u-me; the breadcrumbs of the project and the create modal
 // are stand-ins. @nerve/i18n's text is its key.
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
 vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => tab.app.user.permission }));
 vi.mock("@/components/breadcrumbs/common", () => ({ CommonProjectBreadcrumbs: () => null }));
@@ -25,17 +24,8 @@ vi.mock("@/components/intake/modals/create-modal", () => ({ IntakeIssueCreateMod
 
 let tab: Awaited<ReturnType<typeof intakeTab>>;
 let host: HTMLDivElement, root: Root;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(async () => {
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   tab = await intakeTab();
   host = document.createElement("div");
   document.body.append(host);
@@ -45,8 +35,6 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   tab.app.dispose();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const ADMIN = 20 as const;

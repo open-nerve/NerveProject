@@ -28,12 +28,6 @@ import Page from "./page";
 import { signedIn } from "@/lib/auth/fake-tab";
 
 const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children }: { children: ReactNode }) => children,
-}));
 vi.mock("@/components/issues/peek-overview", () => ({ IssuePeekOverview: () => <i data-peek="" /> }));
 vi.mock("@/components/breadcrumbs/common", () => ({ CommonProjectBreadcrumbs: () => <span>the project</span> }));
 vi.mock("@/components/core/app-header", () => ({
@@ -56,7 +50,6 @@ let first: View, second: View;
 const consoleErrors = () => vi.mocked(console.error).mock.calls;
 beforeEach(() => {
   signedIn("one");
-  toasts.length = 0;
   vi.spyOn(console, "error");
 });
 afterEach(async () => page.close());

@@ -15,8 +15,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 const patches = () => tab.nerve.to(`/api/v0/workspaces/${tab.workspace.slug}`).filter((c) => c.method === "PATCH");
 const firstPatch = () => {

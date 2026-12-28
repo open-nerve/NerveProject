@@ -9,8 +9,6 @@ import { issueDetailOf, issueOf } from "@/store/issue/fake-issues";
 import { issueSelectionTab } from "@/components/core/modals/fake-issue-selection";
 import { IssueParentSiblings } from "./siblings";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-
 const [parent, one, other] = [
   { ...issueDetailOf("whole"), sub_issues_count: 2 },
   { ...issueOf("one"), parent_id: "whole", sequence_id: 7 },

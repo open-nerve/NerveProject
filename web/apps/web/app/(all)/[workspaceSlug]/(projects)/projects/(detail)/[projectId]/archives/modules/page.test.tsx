@@ -10,7 +10,6 @@ import { EmptyStores } from "@/hooks/store/fake-stores";
 import { listedModules } from "@/components/modules/fake-module-lists";
 import { membersAtAnotherRouter } from "@/components/modules/fake-module-members";
 import { useModuleDisplay } from "@/components/modules/use-module-display";
-import { signedIn } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
 import { moduleRowOf } from "@/store/planning/fake-modules";
 import { ModuleFilterStore } from "@/store/planning/module_filter.store";
@@ -42,7 +41,6 @@ const held = vi.hoisted(() => ({
     | undefined,
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-modules", () => ({ useModules: () => held.modules }));
 vi.mock("@/hooks/store/use-module-filters", () => ({ useModuleFilters: () => held.filters }));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => held.members() }));
@@ -93,21 +91,9 @@ function Display() {
 }
 
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(async () => {
   vi.useFakeTimers({ now: new Date(2026, 10, 13, 12) });
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  signedIn();
   localStorage.clear();
-  toasts.length = 0;
   Object.assign(held, { project: {}, filters: new ModuleFilterStore() });
   held.modules = listedModules();
   held.members = (await membersAtAnotherRouter()).useMember;
@@ -118,9 +104,6 @@ beforeEach(async () => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));

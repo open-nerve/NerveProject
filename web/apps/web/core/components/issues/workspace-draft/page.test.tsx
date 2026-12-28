@@ -15,12 +15,10 @@ import { WorkspaceDraftIssuesRoot } from "./root";
 import { WorkspaceDraftEmptyState } from "./empty-state";
 
 const bound = vi.hoisted(() => ({ route: { workspaceSlug: "other" } }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.route,
 }));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 // Real form/row commands are covered by draft.test; this consumer checks route permissions and list ownership.
 vi.mock("@/components/issues/issue-modal/modal", () => ({ CreateUpdateIssueModal: () => null }));
 vi.mock("./draft-issue-block", () => ({
@@ -36,7 +34,6 @@ let renderer: Root;
 let config: SWRConfiguration;
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   tab = await issueStoreTab();
   bound.route = { workspaceSlug: "other" };
   config = { provider: () => new Map(), dedupingInterval: 0 };
@@ -48,7 +45,6 @@ afterEach(async () => {
   await act(async () => renderer.unmount());
   container.remove();
   tab.app.dispose();
-  vi.useRealTimers();
 });
 async function roles(role: 5 | 15) {
   await loadWorkspaces(tab.nerve, tab.app.workspaceRoot, [

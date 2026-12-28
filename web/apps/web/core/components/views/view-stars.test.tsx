@@ -5,7 +5,6 @@ import { createRoot } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Project, View, Workspace } from "@nerve/api-client";
-import { signedIn } from "@/lib/auth/fake-tab";
 import { favoritesTab, loadFavorites } from "@/store/favorites/fake-favorites";
 import { callerInWeb, its, type Caller } from "@/store/user/fake-permissions";
 import type { IUserPermissionStore } from "@/store/user/permissions.store";
@@ -40,10 +39,8 @@ vi.mock("@/components/views/quick-actions", () => ({
 }));
 
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers();
-  signedIn();
   held.favorites = favoritesTab();
   host = document.createElement("div");
   document.body.append(host);
@@ -52,7 +49,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.useRealTimers();
 });
 
 /** The two lists a view's row is in: web's views (a project's view), acme's own (a workspace's view). */

@@ -33,20 +33,10 @@ const WEB = "p-web";
 const OPS = "p-ops";
 
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeAll(() => vi.stubEnv("TZ", "America/Los_Angeles"));
 afterAll(() => vi.unstubAllEnvs());
 beforeEach(async () => {
   vi.useFakeTimers({ now: new Date(2026, 10, 13, 21, 30) });
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   localStorage.clear();
   held.filters = new ModuleFilterStore();
   held.members = (await membersAtAnotherRouter()).useMember;
@@ -57,9 +47,6 @@ beforeEach(async () => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const render = (node: ReactNode) => act(async () => root.render(node));

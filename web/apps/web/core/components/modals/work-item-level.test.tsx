@@ -43,7 +43,6 @@ let element: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   tab = await issueStoreTab();
   commands = new CommandPaletteStore();
   ui.navigate.mockReset();
@@ -64,7 +63,6 @@ afterEach(async () => {
   await act(async () => root.unmount());
   element.remove();
   tab.app.dispose();
-  vi.useRealTimers();
 });
 const view = (key = "commands", identifier: string | undefined = `${tab.project.identifier}-1`) => (
   <WorkItemLevelModals key={key} workItemIdentifier={identifier} />

@@ -34,8 +34,6 @@ import { usePowerKWorkItemContextBasedCommands } from "./commands";
 import { signedIn } from "@/lib/auth/fake-tab";
 
 const route = createContext({ workspaceSlug: "ws", workItem: "A-1" });
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", () => ({ useParams: () => useContext(route) }));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>, host: HTMLDivElement, view: Root;
@@ -124,16 +122,7 @@ async function setup(cycleId: string | null = null, projectRole: 5 | 15 = 15, pr
   tab.nerve.calls.length = 0;
 }
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   // oxlint-disable-next-line no-extend-native -- jsdom has no scrolling, which cmdk asks of the item it selects.
   HTMLElement.prototype.scrollIntoView = vi.fn();
   signedIn("cycle-login");
@@ -141,7 +130,6 @@ beforeEach(async () => {
   await seedAccount(tab.nerve, tab.app.user, accountOf("actor"));
   cache = new Map();
   opened.length = 0;
-  toasts.length = 0;
   host = document.createElement("div");
   document.body.append(host);
   view = createRoot(host);
@@ -151,9 +139,6 @@ afterEach(async () => {
   host.remove();
   tab.app.dispose();
   Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 
 it.each([

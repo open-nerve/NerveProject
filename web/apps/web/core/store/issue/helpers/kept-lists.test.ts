@@ -11,8 +11,6 @@ import { FakeIssueLists } from "../fake-issue-lists";
 import { issueDetailOf, issueStoreTab, listIssue, requestedIssue } from "../fake-issues";
 import type { IssueListBinding } from "./issue-list-binding";
 
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let root: IssueRootStore;
 let nerve: FakeIssueLists;
@@ -34,7 +32,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 /** Reads the n-th list of each store: of another cycle or module, or with another page size, as another layout has. */

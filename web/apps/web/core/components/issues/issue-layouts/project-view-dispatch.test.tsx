@@ -21,8 +21,6 @@ import { HeaderGroupByCard } from "./list/headers/group-by-card";
 import { ProjectIssueQuickActions } from "./quick-action-dropdowns/project-issue";
 
 const bound = vi.hoisted(() => ({ params: {} as Record<string, string>, opened: [] as unknown[] }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,

@@ -27,12 +27,10 @@ const ui = vi.hoisted(() => ({
   close: vi.fn(),
   params: { workspaceSlug: "ws", projectId: "A" as string | undefined },
 }));
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
 vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => tab.app.workspaceRoot }));
 vi.mock("react-router", () => ({ useParams: () => ui.params, useNavigate: () => ui.navigate }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 let tab: Awaited<ReturnType<typeof issueStoreTab>>, root: Root, host: HTMLDivElement, config: SWRConfiguration;
 let projects: Project[];
 const scrollDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView");
@@ -98,15 +96,6 @@ async function becomes(fields: Partial<Project>) {
 }
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   // oxlint-disable-next-line no-extend-native -- jsdom has no scrolling; real cmdk keyboard/scroll behavior is verified in I18 pages.
   HTMLElement.prototype.scrollIntoView = vi.fn();
   ui.open = true;
@@ -133,8 +122,6 @@ afterEach(async () => {
   // oxlint-disable-next-line no-extend-native -- restore the exact pre-test descriptor after the jsdom-only capability stub.
   if (scrollDescriptor) Object.defineProperty(HTMLElement.prototype, "scrollIntoView", scrollDescriptor);
   else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 
 it("projectScopeNamesTheViewsTheStoreHolds, filtered here by name in any case, in nerve's order, reading none", async () => {

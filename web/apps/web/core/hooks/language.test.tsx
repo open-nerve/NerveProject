@@ -24,7 +24,8 @@ import { useRefusedChange } from "@/hooks/use-late-refusal";
 import { useCopyLink } from "./use-copy-link";
 import { useJoinRefusalWarning, useRefusalMessage, useRefusalToast } from "./use-refusal-toast";
 
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
+// the texts are the app's own
+vi.unmock("@nerve/i18n");
 
 beforeAll(async () => {
   await initPromise;
@@ -37,7 +38,6 @@ beforeEach(async () => {
   tab = await issueSelectionTab();
   tab.app.issue.issues.acceptRead(issueDetailOf("x"), tab.app.issue.captureRead());
   Object.defineProperty(navigator, "clipboard", { value: { writeText: async () => {} }, configurable: true });
-  toasts.length = 0;
 });
 afterEach(async () => {
   await tab.close();

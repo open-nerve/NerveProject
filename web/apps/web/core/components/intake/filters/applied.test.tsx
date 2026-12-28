@@ -32,7 +32,6 @@ vi.mock("@/hooks/store/use-label", () => ({
 let host: HTMLDivElement, root: Root;
 const submitted = vi.fn();
 const now = new Date("2026-11-23T20:00:00Z");
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers({ now });
   vi.stubEnv("TZ", "America/Los_Angeles");
@@ -44,9 +43,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.restoreAllMocks();
   vi.unstubAllEnvs();
-  vi.useRealTimers();
 });
 
 const render = (search?: string) =>

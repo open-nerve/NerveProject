@@ -22,7 +22,6 @@ const observed = vi.hoisted(() => ({
   submissions: [] as Promise<unknown>[],
   settledToast: vi.fn(),
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("react-router", async (original) => {
   const { useSyncExternalStore } = await import("react");
   return {
@@ -72,7 +71,6 @@ vi.mock("@/hooks/store/use-project", () => ({
   }),
 }));
 
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let nerve: FakeNerve;
 let api: IssueApiService;
@@ -101,7 +99,6 @@ afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
   tab.app.dispose();
-  vi.useRealTimers();
 });
 const input = () => container.querySelector("input")!;
 async function name(value: string) {

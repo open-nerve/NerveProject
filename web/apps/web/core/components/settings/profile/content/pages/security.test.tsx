@@ -8,7 +8,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { StoreContext } from "@/hooks/store/store-context";
-import { signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { switchAccount } from "@/lib/auth/fake-tab";
 import { FakeNerve, json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
 import { RootStore } from "@/store/root.store";
@@ -18,8 +18,6 @@ import { SecurityProfileSettings } from "./security";
 // sent, and what the page shows of nerve's answer. The form, its fields and the account's store are real, over a fake
 // nerve; the tab's session is fake-tab.ts's.
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 // the page's other section, with reads of its own
 vi.mock("@/components/api-token/token-list", () => ({ ApiTokenList: () => null }));
 
@@ -28,11 +26,8 @@ const SAME = "new_password_must_be_different_from_old_password";
 const MISMATCH = "auth.common.password.errors.match";
 
 let nerve: FakeNerve, app: RootStore, host: HTMLDivElement, root: Root;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(async () => {
   vi.useFakeTimers();
-  signedIn();
-  toasts.length = 0;
   nerve = new FakeNerve();
   app = new RootStore(nerve.client());
   host = document.body.appendChild(document.createElement("div"));
@@ -49,7 +44,6 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   app.dispose();
-  vi.useRealTimers();
 });
 
 type Name = "old_password" | "new_password" | "confirm_password";

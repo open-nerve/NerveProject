@@ -19,8 +19,6 @@ import {
 } from "../fake-issues";
 import { IssueListBinding } from "./issue-list-binding";
 
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-
 const LIST = "/api/v0/projects/A/issues";
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let nerve: FakeIssueLists;
@@ -40,7 +38,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 /** nerve's list of the names, in their order. */

@@ -22,11 +22,7 @@ const ui = vi.hoisted(() => ({
   update: vi.fn(),
   projects: [] as string[],
 }));
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws" }) }));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/components/issues/issue-modal/use-issue-modal", () => ({
   useIssueModal: () => ({
     allowedProjectIds: ui.projects,
@@ -107,18 +103,9 @@ let container: HTMLElement;
 let row: Draft;
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      disconnect() {}
-    }
-  );
   tab = await issueStoreTab();
   ui.projects = [];
   ui.close.mockClear();
-  toasts.length = 0;
   row = {
     ...draftOf("d"),
     project_id: null,
@@ -149,7 +136,6 @@ afterEach(async () => {
   await act(async () => renderer.unmount());
   container.remove();
   tab.app.dispose();
-  vi.useRealTimers();
 });
 const withStore = (node: React.ReactNode) => <StoreContext.Provider value={tab.app}>{node}</StoreContext.Provider>;
 /** Opens the draft, or a new one for null. */

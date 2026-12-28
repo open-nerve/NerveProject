@@ -7,7 +7,7 @@
 // layout a view held; once nerve has made it, the page goes to it. The profile's work items, under the same filters,
 // offer neither Save view nor Update view. The pages, the stores, the dialog, SWR and HTTP are real; the work item's
 // preview is left out, the app's header a frame.
-import { act, createElement, type ReactNode } from "react";
+import { act, type ReactNode } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -25,13 +25,6 @@ import { ME, workspaceViewOf } from "@/store/views/fake-views";
 import { buttonOf, updateButton } from "./fake-view-saving";
 import { workspaceSavingTab } from "./fake-workspace-view-saving";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) =>
-    as ? createElement(as, null, children) : children,
-}));
 vi.mock("@/components/issues/peek-overview", () => ({ IssuePeekOverview: () => null }));
 vi.mock("@/components/core/app-header", () => ({
   AppHeader: (props: { header: ReactNode }) => <header>{props.header}</header>,
@@ -40,7 +33,6 @@ vi.mock("@/components/core/app-header", () => ({
 let page: Awaited<ReturnType<typeof workspaceSavingTab>>;
 beforeEach(() => {
   window.localStorage.clear();
-  toasts.length = 0;
 });
 afterEach(async () => page.close());
 

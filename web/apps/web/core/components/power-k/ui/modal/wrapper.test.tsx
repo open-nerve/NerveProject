@@ -47,15 +47,6 @@ const render = (isOpen: boolean, given: Partial<TPowerKContext> = {}) =>
   );
 beforeEach(() => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   vi.clearAllMocks();
   ui.retainExit = false;
   host = document.createElement("div");
@@ -65,8 +56,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 it("a closed host has no delayed reset capable of erasing the newly opened query", async () => {
   await render(false);

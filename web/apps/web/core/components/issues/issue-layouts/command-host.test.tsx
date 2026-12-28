@@ -32,7 +32,6 @@ vi.mock("@nerve/i18n", async () => {
   const texts: Record<string, ReturnType<typeof of>> = { en: of(), "zh-CN": of() };
   return { useTranslation: () => ({ t: texts[useSyncExternalStore(read, () => page.language)] }) };
 });
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("../archive-issue-modal", () => ({ ArchiveIssueModal: () => <div role="dialog" /> }));
 
 /** What the row has been given, as it was last drawn. */
@@ -60,7 +59,6 @@ const draw = () =>
 beforeEach(async () => {
   tab = await issueSelectionTab();
   page.language = "en";
-  toasts.length = 0;
   await draw();
 });
 afterEach(async () => tab.close());

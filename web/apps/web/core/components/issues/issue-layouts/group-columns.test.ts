@@ -31,7 +31,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 const archivedAt = "2026-10-20T09:00:00Z";

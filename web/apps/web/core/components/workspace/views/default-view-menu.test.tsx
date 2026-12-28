@@ -9,33 +9,19 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { DEFAULT_GLOBAL_VIEWS_LIST } from "@nerve/constants";
 import { choose, menuButton, offered, openMenu } from "@/components/common/fake-quick-actions";
-import { signedIn } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
 import { DefaultViewMenu } from "./default-view-menu";
 
 const held = vi.hoisted(() => ({ copy: vi.fn() }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/utils", async (original) => ({
   ...(await original<typeof import("@nerve/utils")>()),
   copyUrlToClipboard: held.copy,
 }));
 
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  signedIn();
-  toasts.length = 0;
   held.copy.mockReset().mockResolvedValue(undefined);
   host = document.createElement("div");
   document.body.append(host);
@@ -44,9 +30,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const ASSIGNED = DEFAULT_GLOBAL_VIEWS_LIST.find((view) => view.key === "assigned")!;

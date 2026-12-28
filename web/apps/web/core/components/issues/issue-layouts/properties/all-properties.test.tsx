@@ -8,12 +8,10 @@ import { issueOf } from "@/store/issue/fake-issues";
 import { IssueProperties } from "./all-properties";
 
 let identifier: string | undefined;
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/store/use-project", () => ({
   useProject: () => ({ getProjectById: () => (identifier ? { identifier } : undefined) }),
 }));
 vi.mock("@/hooks/store/use-project-state", () => ({ useProjectState: () => ({ getStateById: () => undefined }) }));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("../../issue-detail/use-issue-operations", () => ({ useDetailCommand: () => vi.fn() }));
 vi.mock("@makeplane/propel/components/tooltip", () => ({ Tooltip: ({ children }: PropsWithChildren) => children }));
 vi.mock("@/components/dropdowns/date", () => ({ DateDropdown: () => null }));
@@ -31,7 +29,6 @@ function Location() {
   return <output>{location.pathname + location.hash}</output>;
 }
 beforeEach(() => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   identifier = "WEB";
   rowClick.mockClear();
   rowKey.mockClear();

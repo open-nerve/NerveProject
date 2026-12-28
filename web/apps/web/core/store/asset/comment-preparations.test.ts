@@ -11,9 +11,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 const asset = (id: string) => ({ ...contentAssetOf(id, tab.hosts.new_comment, "attachment"), is_bound: false });
 /** The files of a comment whose form has chosen ids, which end empties, as nerve takes the comment. */

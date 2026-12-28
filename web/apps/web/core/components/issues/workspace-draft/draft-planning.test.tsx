@@ -28,8 +28,6 @@ vi.mock("react-router", async (original) => ({
   useParams: () => ({ workspaceSlug: "ws" }),
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 // The draft's own dialog is the modal's tests' (issue-modal/draft-planning.test.tsx); its rows here, and the name they
 // give a copy.
 vi.mock("@/components/issues/issue-modal/modal", () => ({
@@ -62,7 +60,6 @@ beforeEach(async () => {
     else states?.(call);
   };
   tab.nerve.calls.length = 0;
-  toasts.length = 0;
 });
 afterEach(async () => tab.close());
 

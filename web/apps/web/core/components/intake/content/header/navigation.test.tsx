@@ -16,7 +16,6 @@ import { IntakeNavigation, useIntakeArrowKeys } from "./navigation";
 // intake store's own, as nerve gave it. @nerve/i18n's text is its key.
 
 const held = vi.hoisted(() => ({ where: undefined as { search: string; type: string } | undefined }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/store/use-intake", () => ({ useIntake: () => tab.store }));
 
 function Page() {
@@ -42,7 +41,6 @@ function Page() {
 
 let tab: Awaited<ReturnType<typeof intakeTab>>;
 let host: HTMLDivElement, root: Root;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await intakeTab();
@@ -56,7 +54,6 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 const render = (selected = "i-Two") =>

@@ -3,7 +3,7 @@
 // A project's page while nerve is asked again about one of its work items, or for its list: what is on the page stays
 // where it is, as far as the user has read on, and nerve is asked for no more than may have changed. The page, its
 // loading gate, its rows and the stores are real; nerve's list is FakeIssueLists, whose pages follow from what it holds.
-import { act, createElement, type ReactNode } from "react";
+import { act } from "react";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -22,15 +22,6 @@ vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", projectId: "A" }),
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-// The test environment has no viewport: every row is drawn, nothing scrolls by itself, and only the button asks for
-// the next page.
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) =>
-    as === "tr" ? createElement(as, null, children) : children,
-}));
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
 
 const LIST = "/api/v0/projects/A/issues";
 const DAY = "2026-10-15";
@@ -59,14 +50,6 @@ let hold: boolean;
 beforeEach(async () => {
   tab = await issueSelectionTab();
   tab.app.issue.issueCalendarView.updateCalendarFilters({ activeMonthDate: new Date(`${DAY}T12:00:00`) });
-  vi.stubGlobal(
-    "IntersectionObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   lists = new FakeIssueLists(issues, 3);
   held = [];
   hold = false;

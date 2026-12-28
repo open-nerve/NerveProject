@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Module, Project } from "@nerve/api-client";
 import { clearButton, datesButton, pickDays, takesDays } from "@/components/dropdowns/fake-calendar";
 import type { MemberDropdown } from "@/components/dropdowns/member/dropdown";
-import { lateSettlingsAnswering, signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { lateSettlingsAnswering, switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import { moduleOf, projectOf } from "@/store/project/fake-projects";
@@ -30,8 +30,6 @@ const held = vi.hoisted(() => ({
   /** The props each members' picker was last given: the lead's, the members'. */
   pickers: {} as Record<"lead" | "members", Picker | undefined>,
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-modules", () => ({ useModules: () => held.modules }));
 vi.mock("@/hooks/store/user", () => ({
   useUserPermissions: () => held.permissions,
@@ -55,28 +53,13 @@ vi.mock("@/components/dropdowns/member/dropdown", () => ({
 }));
 vi.mock("./sidebar-links", () => ({ ModuleSidebarLinks: () => null }));
 
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 10, 13, 12) });
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  signedIn();
-  toasts.length = 0;
   held.pickers = { lead: undefined, members: undefined };
   mount();
 });
 afterEach(async () => {
   await unmount();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const ARCHIVED = { status: "completed", archived_at: "2026-11-02T09:00:00Z" } as const;

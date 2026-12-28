@@ -8,8 +8,6 @@ import { SWRConfig, type Cache } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { editorDOM } from "@/components/editor/fake-editor-dom";
 import { DescriptionVersionsRoot } from "./root";
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/rich-text/editor-implementation"));
 vi.mock("@/components/editor/use-editor-mention", () => ({
   useEditorMention: () => ({ openMentions: () => async () => [], mentionScope: "scope" }),
@@ -31,7 +29,6 @@ let reads: ((html: string) => void)[];
 const restored = vi.fn<(html: string) => Promise<void>>(async () => {});
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   editorDOM();
   reads = [];
   restored.mockClear();
@@ -63,9 +60,6 @@ beforeEach(async () => {
 afterEach(async () => {
   await act(async () => root.unmount());
   document.body.replaceChildren();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 const settle = () => act(async () => void (await vi.advanceTimersByTimeAsync(500)));
 const click = async (name: string) => {

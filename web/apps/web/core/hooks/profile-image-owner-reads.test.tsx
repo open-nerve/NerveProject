@@ -102,7 +102,6 @@ function fetchOwner(source: ProfileImageSource): Promise<unknown> {
 }
 const queries = (source: ProfileImageSource) => tab.nerve.calls.filter((call) => call.path === path(source));
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers({ now: Date.parse("2026-11-04T10:00:00Z") });
   tab = await assetTab();
   tab.workspace = { ...tab.workspace, logo_url: "/static/image", logo_url_expires_at: expiry() };
@@ -129,9 +128,6 @@ afterEach(async () => {
   await act(async () => renderer.unmount());
   tab.app.dispose();
   container.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 it.each(["self", "workspace", "project", "member"] as const)(
   "PC3 %s page and image share one owner request",

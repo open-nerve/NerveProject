@@ -4,7 +4,7 @@ import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Cycle } from "@nerve/api-client";
 import { datesButton, pickDays, takesDays } from "@/components/dropdowns/fake-calendar";
-import { lateSettlingsAnswering, signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { lateSettlingsAnswering, switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import { cycleOf, projectOf } from "@/store/project/fake-projects";
@@ -23,8 +23,6 @@ const held = vi.hoisted(() => ({
   cycles: undefined as unknown as ReturnType<typeof sidebarCycles>,
   permissions: undefined as IUserPermissionStore | undefined,
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-cycles", () => ({ useCycles: () => held.cycles }));
 vi.mock("@/hooks/store/user", () => ({
   useUserPermissions: () => held.permissions,
@@ -41,16 +39,12 @@ vi.mock("@/hooks/store/work-item-filters/use-work-item-filters", () => ({
 vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => null }));
 vi.mock("@/components/assets/profile-image", () => ({ ProfileAvatar: () => null }));
 
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 10, 11, 12) });
-  signedIn();
-  toasts.length = 0;
   mount();
 });
 afterEach(async () => {
   await unmount();
-  vi.useRealTimers();
 });
 
 const states = {

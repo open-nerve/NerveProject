@@ -6,7 +6,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Mock } from "vitest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { heldChange, lateSettlings, pageSettled, settledYet, signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { heldChange, lateSettlings, pageSettled, settledYet, switchAccount } from "@/lib/auth/fake-tab";
 import type { KeptForm } from "@/lib/fake-form";
 import { refusal, underFields } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -32,10 +32,8 @@ vi.mock("@/hooks/store/user", () => ({
   useUser: () => ({ data: { display_name: "ada" }, updateCurrentUser: page.updateCurrentUser }),
 }));
 vi.mock("@nerve/propel/button", () => import("@/lib/fake-controls"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/components/assets/profile-image", () => ({ ProfileImage: () => null }));
 vi.mock("@/components/assets/user-image-upload", () => ({ UserImageUpload: () => null }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 /** Renders the step, and submits the names as its form would; settles once the step has. */
 async function named() {
@@ -45,13 +43,11 @@ async function named() {
 }
 
 beforeEach(() => {
-  signedIn();
   page.submit = undefined;
   page.updateCurrentUser.mockReset();
   page.updateCurrentUser.mockResolvedValue(undefined);
   page.setError.mockReset();
   onDone.mockReset();
-  toasts.length = 0;
 });
 
 describe("ProfileSetupStep", () => {

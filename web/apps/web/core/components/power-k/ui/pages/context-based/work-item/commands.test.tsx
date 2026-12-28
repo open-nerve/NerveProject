@@ -23,18 +23,6 @@ import { usePowerKWorkItemContextBasedCommands } from "./commands";
 
 const noop = () => {};
 const route = createContext({ workspaceSlug: "ws", workItem: "A-1" });
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-// jsdom lays nothing out: Headless UI's menus and lists watch their button's box
-vi.stubGlobal(
-  "ResizeObserver",
-  class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  }
-);
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", () => ({ useParams: () => useContext(route) }));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
@@ -101,16 +89,13 @@ async function setup(
   await render();
 }
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   signedIn("commands-login");
   tab = await issueStoreTab();
   await seedAccount(tab.nerve, tab.app.user, accountOf("actor"));
   clipboard = heldChange<void>();
   write = vi.fn(() => clipboard.sent);
   Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: write } });
-  toasts.length = 0;
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -122,8 +107,6 @@ afterEach(async () => {
   tab.app.dispose();
   if (clipboardDescriptor) Object.defineProperty(navigator, "clipboard", clipboardDescriptor);
   else Reflect.deleteProperty(navigator, "clipboard");
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 
 it.each<[string, unknown, IssueUpdate, Partial<Issue>?]>([

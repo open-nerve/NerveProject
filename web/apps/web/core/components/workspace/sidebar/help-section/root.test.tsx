@@ -7,6 +7,9 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { initPromise, setLanguage } from "@nerve/i18n";
 import { HelpMenuRoot } from "./root";
 
+// the texts are the app's own
+vi.unmock("@nerve/i18n");
+
 // The sidebar's help menu (M8 P3b spec §2.9): right after "Documentation", an item "API documentation" opens the API
 // documentation page, /api-docs, in a new tab, as "Documentation" opens the repository: window.open with "_blank" and
 // "noopener,noreferrer", so the page gets no handle on the tab that opened it. The item's name is the locale's own
@@ -26,23 +29,12 @@ vi.mock("@/hooks/store/use-instance", () => ({ useInstance: () => instance }));
 /** GET /instance's answer: a deployer's own source, a template without {commit} (M8 P7c spec R2), not REPOSITORY_URL. */
 const configured = { version: "0.1.0", commit: "unknown", source_url: "https://git.example.com/acme/nerve" };
 
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let host: HTMLDivElement, root: Root;
 beforeAll(async () => {
   await initPromise;
 });
 beforeEach(() => {
   instance.config = configured;
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  // Headless UI's menu watches its button's place, which jsdom cannot measure
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -50,9 +42,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 /** The menu, rendered and opened by its button's Enter: its items. */

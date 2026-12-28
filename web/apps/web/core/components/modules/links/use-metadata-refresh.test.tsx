@@ -24,11 +24,8 @@ import { ModuleLinksList } from "./list";
 
 type StandIn = ReturnType<typeof standIn>;
 const held = vi.hoisted(() => ({ modules: undefined as unknown as StandIn }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-modules", () => ({ useModules: () => held.modules }));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 
 const auth = moduleOf(projectOf("WEB", "id-acme"), "Auth");
 /** A link whose page nerve has not read yet, and one it has. */
@@ -76,7 +73,6 @@ function Page({ listed }: { listed: boolean }) {
 }
 
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 10, 13, 12) });
   signedIn("x");
@@ -88,7 +84,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.useRealTimers();
 });
 
 const tick = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms));

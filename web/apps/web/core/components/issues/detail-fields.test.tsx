@@ -10,7 +10,6 @@ import { issueDetailOf } from "@/store/issue/fake-issues";
 import { detailInputs, Kept } from "./fake-detail-inputs";
 import { IssueTitleInput } from "./title-input";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 let mounted: boolean;
@@ -52,16 +51,7 @@ function Harness() {
   );
 }
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   requests = [];
   persist.mockReset().mockImplementation(() => {
     const held = heldChange<void>();
@@ -79,8 +69,6 @@ afterEach(async () => {
   if (mounted) await act(async () => root.unmount());
   host.remove();
   detail.dispose();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 async function type(value: string) {
   await act(async () => {

@@ -24,7 +24,6 @@ import { sessionIs } from "@/lib/auth/fake-tab";
 
 const held = vi.hoisted(() => ({ store: undefined as unknown }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-webhooks", () => ({ useWebhooks: () => held.store }));
 vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => workspaceOf("acme", { role: 20 }) }));
 vi.mock("@/hooks/store/use-member", () => ({
@@ -87,11 +86,9 @@ let logins = 0;
 let nerve: FakeNerve;
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 let router: ReturnType<typeof createMemoryRouter> | undefined;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.stubEnv("TZ", "UTC");
   vi.useFakeTimers({ now: new Date(2026, 11, 1, 12) });
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   nerve = new FakeNerve();
   const api: ApiClient = nerve.client();
   const acme = workspaceOf("acme", { role: 20 });
@@ -106,8 +103,6 @@ afterEach(async () => {
   host.remove();
   router?.dispose();
   router = undefined;
-  vi.restoreAllMocks();
-  vi.useRealTimers();
   vi.unstubAllEnvs();
 });
 

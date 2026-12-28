@@ -5,7 +5,6 @@ import { track, until } from "@/lib/auth/fake-time";
 import { issueDetailOf, issueStoreTab, requestedIssue, wholeView } from "../fake-issues";
 import { IssueListBinding } from "../helpers/issue-list-binding";
 
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 const parent = { ...issueDetailOf("parent"), sub_issues_count: 8 };
 const child = { ...issueDetailOf("child"), parent_id: "parent" };
@@ -20,8 +19,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 it("a core parent PATCH refreshes both old and new parents without guessing either count", async () => {
   const root = tab.app.issue;

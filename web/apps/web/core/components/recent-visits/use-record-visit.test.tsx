@@ -21,9 +21,6 @@ import { useRecordVisit } from "./use-record-visit";
 // target or in a new session, by that session's stores; and silent whatever stops it, nerve's refusal or a change of
 // session: no toast, nothing in the console, no rejection left unhandled.
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-
 const VISITS = "/api/v0/me/recent-visits";
 
 /** A page's record of its visit of the target. */
@@ -47,9 +44,7 @@ const unhandled = vi.fn();
 const consoles = ["error", "warn", "log", "info", "debug"] as const;
 
 beforeEach(() => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
-  toasts.length = 0;
   unhandled.mockClear();
   process.on("unhandledRejection", unhandled);
   for (const level of consoles) vi.spyOn(console, level);
@@ -61,8 +56,6 @@ afterEach(async () => {
   await act(async () => renderer.unmount());
   host.remove();
   process.off("unhandledRejection", unhandled);
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 
 const render = (app: RootStore, kind: RecentVisitKind, id: string | undefined) =>

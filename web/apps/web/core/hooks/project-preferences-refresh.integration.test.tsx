@@ -18,13 +18,11 @@ const fixture = vi.hoisted(() => ({
   projectId: "A",
   toast: vi.fn(),
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@nerve/propel/toast", () => ({ setToast: fixture.toast, TOAST_TYPE: { ERROR: "error" } }));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", projectId: fixture.projectId }),
 }));
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let container: HTMLDivElement;
 let view: ReturnType<typeof createRoot>;
@@ -96,7 +94,6 @@ afterEach(async () => {
   await act(async () => view.unmount());
   tab.app.dispose();
   container.remove();
-  vi.useRealTimers();
 });
 it("retains a confirmed preference when its new list read fails and retries only that read", async () => {
   const store = tab.app.issue.projectIssuesFilter;

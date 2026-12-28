@@ -18,9 +18,6 @@ import { TabNavigationRoot } from "./tab-navigation-root";
 // bar, the router and the stores are real, over a fake nerve; jsdom lays nothing out, so the widths are the test's:
 // 100 for a tab, room for the bar.
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-
 const acme = workspaceOf("acme");
 const web = projectOf("WEB", acme.id, { intake_view: true });
 /** The bar's widths: a tab's, the gap after it, and "more" with its gap, as the bar reckons it. */
@@ -30,16 +27,8 @@ const widthOf = (tabs: number) => tabs * TAB + (tabs - 1) * GAP;
 
 let app: RootStore, host: HTMLDivElement, root: Root;
 let room: number;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      disconnect() {}
-    }
-  );
   // the bar holds more than one link, a tab its own alone
   vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
     return this.querySelectorAll("a").length > 1 ? room : TAB;
@@ -52,9 +41,6 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   app.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 /** Renders web's tab bar in so much room, hidden being the tabs the caller put under "more". */

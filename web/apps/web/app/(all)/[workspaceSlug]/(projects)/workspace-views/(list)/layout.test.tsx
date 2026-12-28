@@ -11,8 +11,6 @@ import { dialog, settle } from "@/components/common/fake-quick-actions";
 import { workspaceViewPageTab } from "@/components/workspace/views/fake-view-page";
 import Layout from "./layout";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/components/core/app-header", () => ({
   AppHeader: (props: { header: ReactNode }) => <header>{props.header}</header>,
 }));

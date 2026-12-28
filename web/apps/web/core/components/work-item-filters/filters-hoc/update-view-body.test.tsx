@@ -7,8 +7,8 @@
 // left sends the draft as it was before it left (its preferences are kept: discard leaves them), saying nothing; with no
 // draft held, nothing is sent and the failure is said. The pages, the stores, SWR and HTTP are real (fake-view-saving.tsx,
 // fake-workspace-view-saving.tsx); the app's header a frame.
-import { act, createElement, type ReactNode } from "react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { act, type ReactNode } from "react";
+import { afterEach, expect, it, vi } from "vitest";
 import type { View, ViewFilters } from "@nerve/api-client";
 import type { IWorkItemFilterInstance, TUpdateViewOptions } from "@nerve/shared-state";
 import type { TWorkItemFilterExpression } from "@nerve/types";
@@ -25,13 +25,6 @@ import { clickUpdate, updateButton, viewSavingTab } from "./fake-view-saving";
 import { workspaceSavingTab } from "./fake-workspace-view-saving";
 import { useViewUpdate } from "./use-view-update";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) =>
-    as ? createElement(as, null, children) : children,
-}));
 vi.mock("@/components/issues/peek-overview", () => ({ IssuePeekOverview: () => null }));
 vi.mock("@/components/breadcrumbs/common", () => ({ CommonProjectBreadcrumbs: () => <span>the project</span> }));
 vi.mock("@/components/core/app-header", () => ({
@@ -42,9 +35,6 @@ vi.mock("@/components/core/app-header", () => ({
 const URGENT: ViewFilters = { priority: ["urgent"] };
 
 let close: (() => Promise<void>) | undefined;
-beforeEach(() => {
-  toasts.length = 0;
-});
 afterEach(async () => {
   await close?.();
   close = undefined;

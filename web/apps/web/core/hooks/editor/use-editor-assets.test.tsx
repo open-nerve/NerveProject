@@ -10,7 +10,6 @@ import { track, until } from "@/lib/auth/fake-time";
 import { contentAssetOf, contentAssetTab, imageFile } from "@/store/asset/fake-assets";
 import { pickerDOM } from "@/components/assets/fake-image-picker";
 import { useEditorAssets } from "./use-editor-assets";
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 let tab: Awaited<ReturnType<typeof fixture>>;
 const fixture = async () => pickerDOM(await contentAssetTab());
 let images: EditorImages | undefined;
@@ -45,14 +44,10 @@ const start = async () => {
 };
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   tab = await fixture();
 });
 afterEach(async () => {
   await tab.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 it("provides no capability without a current canonical owner", async () => {
   await render(undefined);

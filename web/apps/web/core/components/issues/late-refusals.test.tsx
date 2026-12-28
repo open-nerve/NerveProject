@@ -38,8 +38,9 @@ import { IssueColumn } from "./issue-layouts/spreadsheet/issue-column";
 import { useUpdateCommand } from "./issue-modal/update-command";
 import { RelationIssueListItem } from "./relations/issue-list-item";
 
+// a row comes into view, and goes out of it, when the test says
+vi.unmock("@/components/core/render-if-visible-HOC");
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let host: HTMLDivElement;
@@ -220,19 +221,8 @@ const kinds: [string, ComponentType, number, typeof THERE | typeof NUMBER][] = [
 ];
 
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   signedIn("one");
-  toasts.length = 0;
   tab = await issueStoreTab();
   const { app, nerve, workspace, project } = tab;
   // who may delete another's work item
@@ -265,9 +255,6 @@ afterEach(async () => {
   await act(async () => renderer.unmount());
   host.remove();
   tab.app.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 const render = (Drawn?: ComponentType) =>
   act(async () =>

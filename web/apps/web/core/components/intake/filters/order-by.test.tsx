@@ -17,19 +17,8 @@ import { IntakeOrderBy } from "./order-by";
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 
 let host: HTMLDivElement, root: Root;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  // Headless UI's menu watches its button's place as it closes, which jsdom cannot measure
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -37,9 +26,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const render = () => renderFilterPart(root, <IntakeOrderBy />);

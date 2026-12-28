@@ -11,7 +11,6 @@ import { membershipOf } from "@/store/member/workspace/fake-members";
 import { userOf } from "@/store/member/fake-users";
 import { DescriptionVersionsRoot } from "./root";
 import { EditorMentionsRoot } from "@/components/editor/embeds/mentions/root";
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 // Only open/closed presentation is elided. Host resolution, member facts, capabilities and images are real.
 function Frame({ children }: { children: ReactNode }) {
   return <div>{children}</div>;
@@ -21,14 +20,11 @@ vi.mock("./modal", () => ({ DescriptionVersionsModal: () => null }));
 vi.mock("@nerve/propel/popover", () => ({ Popover: Object.assign(Frame, { Button: Frame, Panel: Frame }) }));
 let tab: Awaited<ReturnType<typeof profilePage>>;
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   tab = await profilePage();
 });
 afterEach(async () => {
   await tab.dispose();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 it("history dropdown and embedded mention use their host workspace even when the surrounding route and member cache name another", async () => {
   const other = workspaceOf("other");

@@ -7,18 +7,13 @@ import { json } from "@/lib/auth/fake-nerve";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
 import { WorkspaceLogo } from "./logo";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 let tab: Awaited<ReturnType<typeof profilePage>>;
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   tab = await profilePage();
 });
 afterEach(async () => {
   await tab.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 it("multiple workspace identities share one directory read and one expiry refresh, each retaining its own proof", async () => {

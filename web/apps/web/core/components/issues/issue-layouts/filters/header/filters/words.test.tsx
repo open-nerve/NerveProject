@@ -11,6 +11,9 @@ import { FilterStartDate } from "./start-date";
 import { FilterState } from "./state";
 import { FilterStateGroup } from "./state-group";
 
+// the texts are the app's own
+vi.unmock("@nerve/i18n");
+
 // The words of the sub-work items' filters, in the texts of both languages: each section's title, the caller among the
 // members, the button that shows the rest, a day of one's own, and a search that finds nothing.
 

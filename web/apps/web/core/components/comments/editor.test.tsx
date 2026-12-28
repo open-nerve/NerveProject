@@ -20,9 +20,6 @@ import type { IntakeSelectionPort } from "../intake/content/selection-port";
 import { IssueDetailRoot } from "../issues/issue-detail/root";
 import { IssuePeekOverview } from "../issues/peek-overview/root";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/use-window-size", () => ({ default: () => [1024, 768] }));
 vi.mock("@/components/editor/lite-text", () => import("@/components/editor/lite-text/editor-implementation"));
 vi.mock("@/components/assets/profile-image", () => ({ ProfileAvatar: () => null }));
@@ -50,7 +47,6 @@ let issues: IssueDetail[];
 let comments: IssueComment[];
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   localStorage.clear();
   editorDOM();
   tab = await fixture();
@@ -75,9 +71,6 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await tab?.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 /** The intake page's selection of the work item, which leaves it for nothing. */

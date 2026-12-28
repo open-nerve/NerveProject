@@ -25,8 +25,6 @@ import { ProjectAuthWrapper } from "./project-wrapper";
 type Tab = Awaited<ReturnType<typeof projectTab>>;
 const held = vi.hoisted(() => ({ tab: undefined as unknown as Tab }));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "acme" }), useNavigate: () => vi.fn() }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => held.tab.projectRoot.project }));
 vi.mock("@/hooks/store/use-workspace", () => import("@/hooks/store/fake-store-hooks"));
 vi.mock("@/hooks/store/use-project-preferences", () => import("@/hooks/store/fake-store-hooks"));
@@ -42,7 +40,6 @@ let renderer: ReturnType<typeof createRoot>;
 let cache: Cache<unknown>;
 
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   emptyStores();
   stores.workspaces = [acme, beta];
@@ -55,7 +52,6 @@ beforeEach(async () => {
 afterEach(async () => {
   await act(async () => renderer.unmount());
   host.remove();
-  vi.useRealTimers();
 });
 
 /** Mounts the wrapper of web, its page a paragraph, as a page of the project mounts it. */

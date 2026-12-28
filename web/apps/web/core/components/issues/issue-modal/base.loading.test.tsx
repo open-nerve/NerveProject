@@ -18,7 +18,6 @@ import { FakeNerve, answered, json, problem, type Call } from "@/lib/auth/fake-n
 import { issueOf } from "@/store/issue/fake-issues";
 import { workspaceOf, loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { projectOf, loadProjects, stateOf } from "@/store/project/fake-projects";
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 const { RootStore } = await import("@/store/root.store");
 const { StoreContext } = await import("@/hooks/store/store-context");
 let app: InstanceType<typeof RootStore>;
@@ -47,14 +46,10 @@ beforeEach(async () => {
 });
 afterEach(() => {
   app.dispose();
-  vi.useRealTimers();
 });
 
 const ui = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn(), close: vi.fn(), draft: vi.fn() }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws", projectId: "p-a" }) }));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/components/issues/issue-modal/use-issue-modal", () => ({
   useIssueModal: () => ({ allowedProjectIds: ["p-a", "p-b"] }),
 }));
@@ -113,7 +108,6 @@ function core(id: string): Issue {
 }
 beforeEach(() => {
   vi.useRealTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.stubGlobal("ResizeObserver", NoResize);
   ui.create.mockReset().mockResolvedValue(issueOf("created", project.id, project.workspace_id));
   ui.update.mockReset();

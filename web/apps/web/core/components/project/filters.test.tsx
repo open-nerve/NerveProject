@@ -12,21 +12,14 @@ import { json } from "@/lib/auth/fake-nerve";
 import { membershipOf } from "@/store/member/workspace/fake-members";
 import HeaderFilters from "./filters";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-
 let tab: Awaited<ReturnType<typeof profilePage>>;
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   tab = await profilePage();
   await act(async () => tab.app.router.setQuery({ workspaceSlug: "ws" }));
 });
 afterEach(async () => {
   await tab.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 /** How many times the page says text. */

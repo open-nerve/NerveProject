@@ -27,15 +27,11 @@ import { useIssuesActions, type IssueActions } from "./use-issues-actions";
 
 const fixture = vi.hoisted(() => ({ params: {} as Record<string, string> }));
 vi.mock("react-router", () => ({ useParams: () => fixture.params }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let renderer: ReturnType<typeof createRoot>;
 let host: HTMLDivElement;
 beforeEach(async () => {
-  vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
   vi.useFakeTimers();
   tab = await issueStoreTab();
   fixture.params = { workspaceSlug: "ws", globalViewId: "assigned" };
@@ -45,8 +41,6 @@ beforeEach(async () => {
 afterEach(async () => {
   await act(async () => renderer.unmount());
   tab.app.dispose();
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
 });
 
 const LIST: [string, string] = ["GET", "/api/v0/workspaces/ws/issues"];

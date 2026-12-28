@@ -22,8 +22,6 @@ const fixture = vi.hoisted(() => ({
   answered: [] as unknown[],
   drawn: undefined as unknown,
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/editor/use-issue-images", async (original) => {
   const real = await original<typeof import("@/hooks/editor/use-issue-images")>();
   return {
@@ -50,7 +48,6 @@ vi.mock("./widgets", () => ({ IntakeWidgets: () => null }));
 
 let tab: Awaited<ReturnType<typeof intakeTab>>;
 let host: HTMLDivElement, root: Root;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(async () => {
   vi.useFakeTimers();
   fixture.answered = [];
@@ -76,7 +73,6 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 const ADMIN = 20 as const;

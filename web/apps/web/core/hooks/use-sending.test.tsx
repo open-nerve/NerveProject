@@ -8,7 +8,6 @@ import { useSending } from "./use-sending";
 
 // One request at a time from a control (useSending), each held until the test settles it.
 
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root;
 let control: ReturnType<typeof useSending>;
 function Control() {

@@ -17,7 +17,6 @@ import { track, until } from "@/lib/auth/fake-time";
 import { IssueListBinding } from "./helpers/issue-list-binding";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();
@@ -25,8 +24,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 const version = (n: number) => `2026-10-28T00:00:00.00000000${n}Z`;
 const accept = (issue: Issue) => tab.app.issue.acceptListIssues([issue], tab.app.issue.captureRead());

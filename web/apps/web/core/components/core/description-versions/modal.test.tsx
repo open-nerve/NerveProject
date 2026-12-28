@@ -8,8 +8,6 @@ import { toasts } from "@/lib/fake-toast";
 import { ApiError } from "@/lib/api-error";
 import { DescriptionVersionsModal } from "./modal";
 vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
 vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => ({ getWorkspaceBySlug: () => ({ id: "ws" }) }) }));
 vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/fake-editor"));
@@ -23,18 +21,7 @@ const clipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, "clipboar
 let clipboard: ReturnType<typeof heldChange<void>>;
 let write: ReturnType<typeof vi.fn<(text: string) => Promise<void>>>;
 beforeEach(() => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  toasts.length = 0;
   clipboard = heldChange<void>();
   write = vi.fn(() => clipboard.sent);
   Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: write } });
@@ -48,8 +35,6 @@ afterEach(async () => {
   clipboard.answer();
   if (clipboardDescriptor) Object.defineProperty(navigator, "clipboard", clipboardDescriptor);
   else Reflect.deleteProperty(navigator, "clipboard");
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 const close = vi.fn();
 function render(html: string | undefined, restore: (html: string) => Promise<unknown>, error?: unknown) {

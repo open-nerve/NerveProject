@@ -7,7 +7,6 @@ import { SessionChangedError } from "@/lib/auth/token-manager";
 import { issueOf, issueDetailOf, issueStoreTab, requestedIssue } from "../fake-issues";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
 
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 const external = projectOf("B", "id-ws", { id: "B" });
 const row: IssueRelation = {
@@ -27,8 +26,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 function directories() {
   tab.nerve.respond = (call) => {

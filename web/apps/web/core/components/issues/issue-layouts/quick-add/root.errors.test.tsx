@@ -10,8 +10,6 @@ import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
 import { QuickAddIssueRoot } from "./root";
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", projectId: "A" }),
@@ -28,11 +26,9 @@ let view: ReturnType<typeof createRoot>;
 let away: HTMLButtonElement;
 let writes: Promise<unknown>[];
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   vi.stubGlobal("ResizeObserver", NoResize);
   tab = await issueStoreTab();
-  toasts.length = 0;
   writes = [];
   host = document.createElement("div");
   document.body.append(host);
@@ -46,8 +42,6 @@ afterEach(async () => {
   tab.app.dispose();
   host.remove();
   away.remove();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 const create: NonNullable<ComponentProps<typeof QuickAddIssueRoot>["quickAddCallback"]> = (project, body) => {
   const result = tab.app.issue.writes.createIssue(tab.app.issue.scope("ws", project!), body);

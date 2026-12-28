@@ -10,6 +10,7 @@ import { accountOf } from "@/store/member/fake-users";
 // stays. The entry, the token manager, its clients, the browser's storage and the stores are real; nerve is a fake behind
 // fetch, and React Router's own start, which would read the server's page, is left out.
 
+vi.unmock("@nerve/i18n");
 vi.unmock("@/lib/auth/api-client");
 vi.mock("react-dom/client", () => ({ hydrateRoot: () => {} }));
 vi.mock("react-router/dom", () => ({ HydratedRouter: () => null }));
@@ -36,8 +37,6 @@ beforeEach(() => {
 });
 afterEach(() => {
   window.localStorage.clear();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 /** The app starts: its entry runs, then the root layout's file, whose stores are there from then on. */

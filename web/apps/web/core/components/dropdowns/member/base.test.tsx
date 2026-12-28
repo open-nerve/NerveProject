@@ -7,7 +7,7 @@
 import { act, type ComponentProps } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it } from "vitest";
 import { FakeNerve } from "@/lib/auth/fake-nerve";
 import { StoreContext } from "@/hooks/store/store-context";
 import { RootStore } from "@/store/root.store";
@@ -16,10 +16,7 @@ import { MemberDropdownBase } from "./base";
 // The button of the member dropdown as a form's field: the one control Tab reaches, and the one its message is about.
 // Whom its list offers is dropdown.test.tsx, where the focus goes as it opens ../phone.test.tsx.
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-
 let app: RootStore, host: HTMLDivElement, root: Root;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   app = new RootStore(new FakeNerve().client());
   host = document.body.appendChild(document.createElement("div"));

@@ -4,7 +4,7 @@
  */
 
 import { readFileSync } from "node:fs";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProjectRole, WorkspaceRole } from "@nerve/api-client";
 import { favoritesOn } from "@/lib/favorites/favorites-gate";
 import { intakeEntryOn } from "@/lib/intake/intake-entry";
@@ -51,9 +51,6 @@ const allowedIn = <Caller>(section: Record<string, Caller[]>, action: string): C
 
 beforeEach(() => {
   vi.useFakeTimers();
-});
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 /** A caller of these roles in acme and in its project web, everything of which is turned on. */

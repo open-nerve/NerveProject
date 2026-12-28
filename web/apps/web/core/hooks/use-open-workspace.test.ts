@@ -4,7 +4,7 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { heldChange, lateSettlings, pageSettled, settledYet, signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { heldChange, lateSettlings, pageSettled, settledYet, switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { useOpenWorkspace } from "./use-open-workspace";
 
@@ -19,7 +19,6 @@ vi.mock("@/hooks/store/user", () => ({ useUserProfile: () => ({ updateUserProfil
 const acme = { id: "id-acme", slug: "acme" };
 
 beforeEach(() => {
-  signedIn();
   page.updateUserProfile.mockReset();
   page.updateUserProfile.mockResolvedValue({});
   page.navigate.mockClear();

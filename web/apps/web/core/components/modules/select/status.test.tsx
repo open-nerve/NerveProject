@@ -13,21 +13,10 @@ import { ModuleStatusSelect } from "./status";
 // the form's other refused fields do (useRefusedFocus). The form here is a bare one around it, with a name field before
 // it that has the focus as it is sent.
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-
 const sent = vi.fn();
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   sent.mockReset();
   host = document.createElement("div");
   document.body.append(host);
@@ -36,8 +25,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 /** A form of the status alone, which starts with the status given (none: no status at all). */

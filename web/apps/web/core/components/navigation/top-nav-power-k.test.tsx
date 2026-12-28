@@ -19,7 +19,6 @@ const ui = vi.hoisted(() => ({
   /** What the box gives the list of the commands. */
   list: undefined as { context: TPowerKContext } | undefined,
 }));
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
 vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => tab.app.workspaceRoot }));
@@ -47,7 +46,6 @@ vi.mock("react-router", async (original) => {
     useNavigate: () => ui.navigate,
   };
 });
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 let tab: Awaited<ReturnType<typeof issueStoreTab>>, root: Root, host: HTMLDivElement, config: SWRConfiguration;
 const scrollDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView");
@@ -71,15 +69,6 @@ const answer = (id: string, project = "A", index = searches().length - 1) =>
   act(async () => searches()[index]!.answer(json(200, { data: [{ ...issueOf(id, project), sequence_id: 9 }] })));
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   // oxlint-disable-next-line no-extend-native -- jsdom lacks scrolling; actual keyboard focus is verified in I18.
   HTMLElement.prototype.scrollIntoView = vi.fn();
   ui.params = { workspaceSlug: "ws", projectId: "A" };
@@ -112,9 +101,6 @@ afterEach(async () => {
   // oxlint-disable-next-line no-extend-native -- restore the original test-environment descriptor.
   if (scrollDescriptor) Object.defineProperty(HTMLElement.prototype, "scrollIntoView", scrollDescriptor);
   else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 
 it("the top search sends its own native query while the modal is closed and keeps server matches", async () => {
@@ -221,7 +207,6 @@ it("the page's search command opens the panel and puts the focus in the box; a f
 it.each(["Escape", "a command picked with the arrow keys"])(
   "the box closed by %s takes back no focus as a dialog opened since closes: the page's keys are the page's",
   async (how) => {
-    vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
     const palette = (isOpen: boolean) =>
       act(async () => {
         root.render(

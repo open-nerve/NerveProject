@@ -12,7 +12,6 @@ import { IssueListBinding } from "./helpers/issue-list-binding";
 import { runInAction } from "mobx";
 import { toJS } from "mobx";
 import { issuePageOf } from "./fake-issues";
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();
@@ -21,7 +20,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
 });
 it.each([false, true])("secondDropUsesFirstConfirmedNeighbors; predecessor rejection=%s", async (reject) => {
   const root = tab.app.issue;

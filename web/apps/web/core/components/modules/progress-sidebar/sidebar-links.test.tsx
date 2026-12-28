@@ -4,7 +4,7 @@ import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Module, ModuleLink, Project } from "@nerve/api-client";
 import { calculateTimeAgo } from "@nerve/utils";
-import { signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import { userOf } from "@/store/member/fake-users";
@@ -29,13 +29,11 @@ const held = vi.hoisted(() => ({
   copy: vi.fn(),
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-modules", () => ({ useModules: () => held.modules }));
 vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => held.permissions }));
 vi.mock("@/hooks/store/use-member", () => ({
   useMember: () => ({ getUserDetails: (id: string) => (id === ann.id ? ann : undefined) }),
 }));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@nerve/utils", async (original) => ({
   ...(await original<typeof import("@nerve/utils")>()),
   copyTextToClipboard: held.copy,
@@ -45,28 +43,13 @@ vi.mock("./sidebar-details", () => ({ ModuleSidebarDetails: () => null }));
 vi.mock("./issue-progress", () => ({ ModuleProgress: () => null }));
 vi.mock("../links/use-metadata-refresh", () => ({ useModuleLinkMetadataRefresh: () => undefined }));
 
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 10, 13, 12) });
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  signedIn();
-  toasts.length = 0;
   held.copy.mockReset().mockResolvedValue(undefined);
   mount();
 });
 afterEach(async () => {
   await unmount();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const ARCHIVED = { status: "completed", archived_at: "2026-11-02T09:00:00Z" } as const;

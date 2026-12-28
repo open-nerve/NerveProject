@@ -5,7 +5,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { SWRConfig, type Cache } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { DescriptionVersionsRoot } from "./root";
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("./dropdown", () => ({
   DescriptionVersionsDropdown: ({
     onVersionClick,
@@ -66,7 +65,6 @@ const readDescription = (version: string) =>
 const versions = ["a", "b"].map((id) => ({ id, ownerId: "actor", lastSavedAt: "2026-10-30T00:00:00Z" }));
 let cache: Cache<string>;
 beforeEach(() => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   reads.length = 0;
   cache = new Map();
   container = document.createElement("div");

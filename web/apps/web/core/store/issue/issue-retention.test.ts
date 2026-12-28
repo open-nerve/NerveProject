@@ -17,7 +17,6 @@ import {
 } from "./fake-issues";
 import { IssueListBinding } from "./helpers/issue-list-binding";
 
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();
@@ -25,7 +24,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
 });
 const root = () => tab.app.issue;
 const accept = (...issues: Issue[]) => root().acceptListIssues(issues, root().captureRead());

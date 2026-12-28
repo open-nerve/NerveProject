@@ -13,7 +13,6 @@ import { pickerTab, waitForPickerDOM } from "./fake-image-picker";
 
 // The dialogs whose content tells them that it is busy: it may crash, and so go, while it is.
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 /** The picker's own buttons crash as they render while content.crashes; those of what stands in for it do not. */
 const content = vi.hoisted(() => ({ crashes: false }));
 vi.mock("@nerve/propel/button", async (original) => {
@@ -69,18 +68,13 @@ function Page({ dialog: Dialog }: { dialog: ComponentType<Turn> }) {
   );
 }
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   vi.spyOn(console, "error").mockImplementation(() => {});
   content.crashes = false;
   tab = await pickerTab();
 });
 afterEach(async () => {
   await tab.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 const dialog = () => document.querySelector('[role="dialog"]');
 /** What stands in for the crashed content offers. */

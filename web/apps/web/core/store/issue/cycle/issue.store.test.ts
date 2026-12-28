@@ -7,7 +7,6 @@ import { answered, json } from "@/lib/auth/fake-nerve";
 import { loadProjects, preferencesOf, projectOf } from "@/store/project/fake-projects";
 import { issueDetailOf, issueOf, issuePageOf, issueStoreTab, requestedIssue } from "../fake-issues";
 
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 const C1 = "019a0000-0000-7000-8000-0000000000c1";
 const C2 = "019a0000-0000-7000-8000-0000000000c2";
 const pageOf = (cycleID: string) => ({ projectID: "A", entityID: cycleID });
@@ -27,7 +26,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 /** A cycle page's preferences as nerve answers them; its defaults are the project page's list defaults. */

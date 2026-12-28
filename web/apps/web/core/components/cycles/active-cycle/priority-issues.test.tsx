@@ -24,9 +24,6 @@ import { cycleOf, stateOf } from "@/store/project/fake-projects";
 import { ActiveCycleStats } from "./cycle-stats";
 import { signedIn } from "@/lib/auth/fake-tab";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-
 const C1 = "019a0000-0000-7000-8000-0000000000c1";
 const PRIORITY = "project_cycles.active_cycle.priority_issue";
 const ASSIGNEES = "project_cycles.active_cycle.assignees";
@@ -54,8 +51,7 @@ async function openTab(project: Partial<Project> = {}) {
   one.nerve.calls.length = 0;
   return one;
 }
-beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+beforeEach(() => {
   vi.useFakeTimers();
   vi.stubGlobal(
     "IntersectionObserver",
@@ -71,7 +67,6 @@ beforeEach(async () => {
     }
   );
   localStorage.clear();
-  toasts.length = 0;
   intersections.clear();
   cache = new Map();
   signedIn("one");
@@ -83,8 +78,6 @@ afterEach(async () => {
   await act(async () => view.unmount());
   host.remove();
   for (const one of opened.splice(0)) one.app.dispose();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const progress = () => progressOf(cycleOf(tab.project, "Now", { id: C1, status: "current" })).live;

@@ -6,7 +6,7 @@
 // picked there changes the page's own preferences, never the project's; its display groups by the page's own options,
 // never by the page's cycle or module. The header at a wider width and the progress sidebar have their own tests
 // (header.test.tsx, page.test.tsx); the stores, the page's work items and HTTP are real.
-import { act, createElement, type ComponentType, type ReactNode } from "react";
+import { act, type ComponentType } from "react";
 import { MemoryRouter, Route, Routes, useParams } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -19,14 +19,6 @@ import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { C1, cyclePreferencesOf, layouts, M1, modulePreferencesOf, planningPageTab } from "./roots/fake-planning-page";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-// jsdom has no viewport geometry; the rows below and HTTP are real.
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) =>
-    as ? createElement(as, null, children) : children,
-}));
 vi.mock("./planning-page-header", () => ({ PlanningPageHeader: () => null }));
 vi.mock("@/components/cycles/progress-sidebar/root", () => ({ CycleDetailsSidebar: () => null }));
 vi.mock("@/components/modules/progress-sidebar/root", () => ({ ModuleDetailsSidebar: () => null }));

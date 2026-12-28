@@ -5,7 +5,6 @@ import { until } from "@/lib/auth/fake-time";
 import { loadProjects, projectOf, stateOf } from "@/store/project/fake-projects";
 import { issuePageOf, issueStoreTab, listIssue, requestedIssue } from "../fake-issues";
 import { IssueListBinding } from "./issue-list-binding";
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();
@@ -13,7 +12,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 // A page waits for its directories, then checks its read again (M6 P7b spec 2.1): a scope that changed meanwhile

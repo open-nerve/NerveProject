@@ -13,7 +13,6 @@ import { IssueDetailHost } from "../detail-host";
 import { IssueDetailWidgetActionButtons } from "./action-buttons";
 import { IssueDetailWidgetModals } from "./issue-detail-widget-modals";
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 // The whole work item's form, whose tests are its own: which work item the new one goes under, and its closing.
 vi.mock("../issue-modal/modal", () => ({
   CreateUpdateIssueModal: ({ data, onClose }: { data: { parent_id: string }; onClose: () => void }) => (

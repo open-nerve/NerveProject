@@ -18,7 +18,6 @@ import ProjectSettingsLayout from "./layout";
 const [acme, beta] = [workspaceOf("acme"), workspaceOf("beta")];
 
 let app: RootStore, host: HTMLDivElement, root: Root, address: string;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(async () => {
   vi.useFakeTimers();
   const nerve = new FakeNerve();
@@ -39,7 +38,6 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   app.dispose();
-  vi.useRealTimers();
 });
 
 function Page() {

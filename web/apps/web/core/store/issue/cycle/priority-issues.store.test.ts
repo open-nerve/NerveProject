@@ -11,7 +11,6 @@ import { answered, json } from "@/lib/auth/fake-nerve";
 import { preferencesOf } from "@/store/project/fake-projects";
 import { issueOf, issuePageOf, issueStoreTab, requestedIssue } from "../fake-issues";
 
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 const C1 = "019a0000-0000-7000-8000-0000000000c1";
 const C2 = "019a0000-0000-7000-8000-0000000000c2";
 const pageOf = (cycleID: string) => ({ projectID: "A", cycleID });
@@ -30,7 +29,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 /** A work item of the cycle, of a priority, made at a time: the tab's order is the newest first. */

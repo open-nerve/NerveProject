@@ -14,8 +14,6 @@ import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { loadProjects } from "@/store/project/fake-projects";
 import { IssueDetailRoot } from "../../issue-detail/root";
 import { IssuePeekOverview } from "../../peek-overview/root";
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", () => ({
   useNavigate: () => vi.fn(),
   Link: ({ children }: { children: ReactNode }) => children,
@@ -24,7 +22,6 @@ vi.mock("@/hooks/store/user", () => ({
   useUserPermissions: () => tab.app.user.permission,
   useUser: () => ({ data: undefined }),
 }));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/use-window-size", () => ({ default: () => [1024, 768] }));
 // Keep the actual main/peek conditional bodies, title, widgets and asset controls; unrelated leaves are inert.
 vi.mock("@/components/editor/rich-text/description-input", () => ({ DescriptionInput: () => null }));
@@ -55,19 +52,8 @@ let page: { data: ReturnType<typeof attachmentOf>[]; next_cursor: string | null 
 const path = "/api/v0/issues/issue-1/attachments";
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   tab = await fixture();
   legacy = watchLegacyFileTraffic(tab);
-  toasts.length = 0;
   page = { data: [attachmentOf("file-a")], next_cursor: null };
   core = (call) => call.answer(json(200, tab.issue));
   tab.nerve.respond = (call) => {
@@ -84,9 +70,6 @@ beforeEach(async () => {
 afterEach(async () => {
   const leaks = legacy.leaks();
   await tab?.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
   expect(leaks).toEqual([]);
 });
 type Kind = "detail" | "peek";

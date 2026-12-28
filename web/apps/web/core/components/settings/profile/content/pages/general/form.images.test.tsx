@@ -9,21 +9,13 @@ import { toasts } from "@/lib/fake-toast";
 import { ProfileSetupStep } from "@/components/onboarding/steps/profile/root";
 import { GeneralProfileSettingsForm } from "./form";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 let tab: Awaited<ReturnType<typeof profilePage>>;
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   tab = await profilePage();
-  toasts.length = 0;
 });
 afterEach(async () => {
   await tab.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 const settings = () => tab.render(<GeneralProfileSettingsForm user={tab.account()} />);
 

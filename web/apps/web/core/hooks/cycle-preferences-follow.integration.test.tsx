@@ -27,13 +27,10 @@ const fixture = vi.hoisted(() => ({
   actions: undefined as IssueActions | undefined,
   follow: undefined as ReturnType<typeof useListPreferencesFollow> | undefined,
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => fixture.params,
 }));
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let view: ReturnType<typeof createRoot>;
 function Probe() {
@@ -60,7 +57,6 @@ beforeEach(async () => {
   tab = await issueStoreTab();
   signedIn("one");
   fixture.params = { workspaceSlug: "ws", projectId: "A", cycleId: C1 };
-  toasts.length = 0;
   const read = await requestedIssue(tab.nerve, () => tab.app.issue.cycleIssuesFilter.fetchFilters("ws", C1), [
     "GET",
     `/api/v0/me/cycles/${C1}/preferences`,
@@ -82,7 +78,6 @@ beforeEach(async () => {
 afterEach(async () => {
   await act(async () => view.unmount());
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 /** The page changes its display filters by its actions, as a layout or its header does; nerve holds the change. */

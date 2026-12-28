@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LogoProps } from "@nerve/api-client";
 import { acme, beta, lab, ops, web } from "@/store/fake-project-lists";
 import { fakeRoot } from "@/store/fake-root";
@@ -49,9 +49,6 @@ async function world() {
 beforeEach(async () => {
   vi.useFakeTimers();
   held.world = await world();
-});
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 /** The icon nerve gives the target now, and the one the favorite was given when it was made. */

@@ -16,7 +16,6 @@ import { afterEach, beforeEach, expect, vi, type Mock } from "vitest";
 import type { Call } from "@/lib/auth/fake-nerve";
 import { FakeNerve } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { toasts } from "@/lib/fake-toast";
 import { StoreContext } from "@/hooks/store/store-context";
 import { RootStore } from "@/store/root.store";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
@@ -46,8 +45,6 @@ const state: CreateModal = vi.hoisted(
     }) as unknown as CreateModal
 );
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", async (importOriginal) => ({
   ...(await importOriginal<typeof import("react-router")>()),
   useNavigate: () => state.navigate,
@@ -125,13 +122,9 @@ export function useCreateModalFixture() {
   beforeEach(async () => {
     errors = vi.spyOn(console, "error");
     vi.useFakeTimers();
-    vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-    vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
     Object.assign(state, { editorLoaded: true, realProperties: false });
     state.navigate.mockReset();
     state.close.mockReset();
-    toasts.length = 0;
     const nerve = new FakeNerve();
     const app = new RootStore(nerve.client());
     Object.assign(state, { app, nerve });
@@ -150,9 +143,6 @@ export function useCreateModalFixture() {
       document.body.replaceChildren();
       createModal.app.dispose();
       const logged = errors.mock.calls.map((call) => String(call[0]));
-      vi.restoreAllMocks();
-      vi.unstubAllGlobals();
-      vi.useRealTimers();
       expect(logged).toEqual([]);
     }
   });

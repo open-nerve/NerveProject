@@ -26,7 +26,6 @@ vi.mock("@/hooks/store/use-member", () => ({
 const removed = vi.fn();
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 beforeEach(() => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   removed.mockReset();
   host = document.createElement("div");
   document.body.append(host);

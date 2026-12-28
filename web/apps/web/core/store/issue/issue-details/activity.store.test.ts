@@ -7,7 +7,6 @@ import { until } from "@/lib/auth/fake-time";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { loadProjects } from "@/store/project/fake-projects";
 import { issueActivityOf, issueCommentOf, issueStoreTab, requestedIssue } from "../fake-issues";
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 const store = () => tab.app.issue.issueDetail.activity;
 const route = "/api/v0/issues/x/activities";
@@ -21,7 +20,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
 });
 async function loaded(data: IssueActivity[] = [row]) {
   const sent = await requestedIssue(tab.nerve, read, ["GET", route]);

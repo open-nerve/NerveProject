@@ -15,7 +15,6 @@ vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 
 let host: HTMLDivElement, root: Root;
 const submitted = vi.fn();
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   submitted.mockClear();
   host = document.createElement("div");

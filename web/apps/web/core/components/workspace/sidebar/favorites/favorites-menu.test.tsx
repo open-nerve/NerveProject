@@ -6,7 +6,6 @@ import { IS_FAVORITE_MENU_OPEN } from "@nerve/constants";
 import { AppSidebar } from "@/app/(all)/[workspaceSlug]/(projects)/sidebar";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
-import { signedIn } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
 import { acme, at, favoriteFolder, favoriteOfTarget } from "@/store/favorites/fake-favorites";
 import {
@@ -48,29 +47,13 @@ vi.mock("@/components/workspace/sidebar/sidebar-menu-items", () => import("./fak
 vi.mock("@/components/workspace/sidebar/projects-list", () => import("./fake-favorites-sidebar"));
 vi.mock("@/components/workspace/sidebar/quick-actions", () => import("./fake-favorites-sidebar"));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  signedIn();
-  toasts.length = 0;
   newTab(15);
 });
 afterEach(async () => {
   await unmount();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 // Later, a folder, holds Sprint (a cycle) and Board (a workspace's view); Web (a project) is at the top, below it.

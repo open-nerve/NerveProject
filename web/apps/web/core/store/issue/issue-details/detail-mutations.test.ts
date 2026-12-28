@@ -9,7 +9,6 @@ import { projectOf, loadProjects } from "@/store/project/fake-projects";
 import { accountOf } from "@/store/member/fake-users";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { issueCommentOf, issueDetailOf, issueLinkOf, issueReactionOf, issueStoreTab } from "../fake-issues";
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 const detail = () => tab.app.issue.issueDetail;
 const commands = {
@@ -90,7 +89,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
 });
 it.each(names)("%s changes no held facts before confirmation or after a native refusal", async (name) => {
   const before = facts();

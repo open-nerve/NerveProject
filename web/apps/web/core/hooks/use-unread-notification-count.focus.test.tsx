@@ -34,7 +34,6 @@ const Counted = observer(function Counted() {
 let nerve: FakeNerve, app: RootStore, host: HTMLDivElement, root: Root;
 /** What nerve counts of the caller's unread notifications in acme, as each read is answered. */
 let unread = countOf(2, 1);
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(async () => {
   vi.useFakeTimers();
   nerve = new FakeNerve();
@@ -69,7 +68,6 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   app.dispose();
-  vi.useRealTimers();
 });
 
 /** The reads of path nerve was asked for so far. */

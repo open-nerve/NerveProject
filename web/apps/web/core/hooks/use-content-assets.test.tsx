@@ -10,7 +10,6 @@ import { contentAssetTab } from "@/store/asset/fake-assets";
 import { pickerDOM } from "@/components/assets/fake-image-picker";
 import { AttachmentPicker } from "@/components/assets/attachments/picker";
 import { useContentUpload, useContentView } from "./use-content-assets";
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 let tab: Awaited<ReturnType<typeof fixture>>;
 const fixture = async () => pickerDOM(await contentAssetTab());
 const saved = vi.fn(async () => {});
@@ -34,16 +33,12 @@ const render = (host: ContentHost | undefined) =>
     )
   );
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   tab = await fixture();
   saved.mockReset();
 });
 afterEach(async () => {
   await tab.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 it("StrictMode and host changes retire the old transfer and only the new host can publish", async () => {
   await render(tab.hosts.draft);

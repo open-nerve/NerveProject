@@ -27,7 +27,6 @@ const held = vi.hoisted(() => ({
   members: undefined as unknown as ReturnType<typeof import("./fake-list-page").standInMembers>,
 }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-views", () => ({ useViews: () => held.views }));
 // the projects as the caller's workspace lists them, its projects fetched
 vi.mock("@/hooks/store/use-project", () => ({
@@ -51,18 +50,8 @@ vi.mock("@/components/core/app-header", () => ({
 }));
 
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date("2026-11-24T12:00:00Z") });
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   held.members = standInMembers();
   host = document.createElement("div");
   document.body.append(host);
@@ -71,9 +60,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 /** The names of the views the list shows, in its order. */

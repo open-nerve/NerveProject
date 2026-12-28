@@ -11,7 +11,6 @@ let renderer: Root;
 let container: HTMLDivElement;
 const source = { kind: "self", image: "avatar" } as const;
 beforeEach(() => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   container = document.createElement("div");
   document.body.append(container);
   renderer = createRoot(container);

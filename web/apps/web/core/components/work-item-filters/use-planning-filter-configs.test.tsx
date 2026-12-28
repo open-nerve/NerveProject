@@ -33,7 +33,6 @@ import { cycleRequests, loadCycles, rowOf } from "@/store/planning/fake-cycles";
 import { loadModules, moduleRequests, moduleRowOf } from "@/store/planning/fake-modules";
 import { cycleOf, loadProjects, moduleOf, preferencesOf } from "@/store/project/fake-projects";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/use-profile-image", () => import("@/lib/fake-profile-image"));
 
 class NoObserver {
@@ -46,10 +45,8 @@ let host: HTMLDivElement;
 let view: ReturnType<typeof createRoot>;
 let changes: TWorkItemFilterExpression[];
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   vi.stubGlobal("ResizeObserver", NoObserver);
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   tab = await issueStoreTab();
   changes = [];
   host = document.createElement("div");
@@ -60,9 +57,6 @@ afterEach(async () => {
   await act(async () => view.unmount());
   host.remove();
   tab.app.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const ARCHIVED = "2026-10-20T09:00:00Z";

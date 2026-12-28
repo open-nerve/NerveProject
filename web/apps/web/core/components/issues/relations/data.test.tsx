@@ -23,9 +23,6 @@ import { IssueDetailRoot } from "../issue-detail/root";
 
 configure({ safeDescriptors: false });
 const binding = vi.hoisted(() => ({ tab: undefined as Awaited<ReturnType<typeof issueStoreTab>> | undefined }));
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-issue-detail", async (original) => ({
   ...(await original<typeof import("@/hooks/store/use-issue-detail")>()),
   useIssueDetail: () => binding.tab!.app.issue.issueDetail,
@@ -39,7 +36,6 @@ vi.mock("../peek-overview", () => ({ IssuePeekOverview: () => null }));
 vi.mock("@/components/empty-state/not-found-state", () => ({
   NotFoundState: () => <div data-empty>Missing issue</div>,
 }));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/components/issues/peek-overview/use-issue-peek-overview-redirection", () => ({
   default: () => ({ handleRedirection: () => {} }),
 }));
@@ -106,7 +102,6 @@ vi.mock("../issue-modal/modal", () => ({
 let renderer: Root;
 let container: HTMLElement;
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   binding.tab = await issueStoreTab();
   const { app, nerve } = binding.tab;
@@ -148,8 +143,6 @@ afterEach(async () => {
   await act(async () => renderer?.unmount());
   container?.remove();
   binding.tab?.app.dispose();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 const save = () => [...container.querySelectorAll("button")].find((button) => button.textContent === "Save")!.click();
 it("submitsOneMutationFromTheRelationEditor", async () => {

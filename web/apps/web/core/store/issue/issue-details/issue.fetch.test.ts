@@ -9,7 +9,6 @@ import { SessionChangedError } from "@/lib/auth/token-manager";
 import { issueOf, issueLinkOf, issueReactionOf, requestedIssue } from "@/store/issue/fake-issues";
 import { workspaceOf, loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { projectOf, loadProject, loadProjects, stateOf } from "@/store/project/fake-projects";
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 const { RootStore } = await import("@/store/root.store");
 let app: InstanceType<typeof RootStore>;
 let nerve: FakeNerve;
@@ -37,7 +36,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   app.dispose();
-  vi.useRealTimers();
 });
 
 const reaction = issueReactionOf("reaction", "R1", "actor");

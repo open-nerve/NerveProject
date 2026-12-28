@@ -30,7 +30,6 @@ vi.mock("@/components/workspace/sidebar/user-menu-root", () => ({ UserMenuRoot: 
 vi.mock("@/components/workspace/sidebar/workspace-menu-root", () => ({ WorkspaceMenuRoot: () => null }));
 
 let host: HTMLDivElement, root: Root;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(async () => {
   vi.useFakeTimers({ now: 1_000_000 });
   handed.length = 0;
@@ -42,7 +41,6 @@ beforeEach(async () => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.useRealTimers();
 });
 
 /** The top navigation on the page at path, a workspace's (/:workspaceSlug/…) or none's ("/"). */

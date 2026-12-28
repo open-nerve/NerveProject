@@ -29,8 +29,6 @@ const dnd = vi.hoisted(() => ({
   drops: new Map<Element, DropRegistration>(),
   drags: new Map<Element, DragRegistration>(),
 }));
-// jsdom has no scroll geometry; this suite exercises producer payloads, not auto scrolling.
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
 class VisibleObserver {
   constructor(private readonly callback: IntersectionObserverCallback) {}
   observe(target: Element) {
@@ -57,8 +55,6 @@ const fixture = vi.hoisted(() => ({
   app: undefined as RootStore | undefined,
   params: { workspaceSlug: "ws", projectId: "A", userId: "actor", profileViewId: "assigned" },
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => fixture.params,
@@ -68,7 +64,6 @@ vi.mock("@/hooks/store/user", () => ({
   useUser: () => ({ data: { id: "actor" } }),
   useUserProfile: () => ({ data: { start_of_the_week: 0 } }),
 }));
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let container: HTMLDivElement;
 let view: ReturnType<typeof createRoot>;
@@ -76,17 +71,8 @@ beforeEach(async () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-10-15T12:00:00Z"));
   vi.stubGlobal("IntersectionObserver", VisibleObserver);
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   dnd.drops.clear();
   dnd.drags.clear();
-  toasts.length = 0;
   tab = await issueStoreTab();
   fixture.app = tab.app;
   fixture.params.projectId = "A";
@@ -99,9 +85,6 @@ afterEach(async () => {
   await act(async () => view.unmount());
   tab.app.dispose();
   container.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 /** Gives the caller these roles in the workspace and in its project A (null: not of it), as nerve lists both. */
 async function callerIs(workspaceRole: WorkspaceRole, projectRole: ProjectRole | null) {

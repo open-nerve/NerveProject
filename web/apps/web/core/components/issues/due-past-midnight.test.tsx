@@ -18,9 +18,6 @@ import { PeekOverviewProperties } from "./peek-overview/properties";
 import { WorkItemPreviewCard } from "./preview-card";
 import { DraftIssueProperties } from "./workspace-draft/draft-issue-properties";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-
 const due = { ...issueDetailOf("x"), target_date: "2026-10-13" };
 const both = { ...due, start_date: "2026-10-01" };
 const dates = { start_date: true, due_date: true };

@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Webhook, WorkspaceMember } from "@nerve/api-client";
-import { heldChange, type HeldChange, signedIn } from "@/lib/auth/fake-tab";
+import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
 import { toasts } from "@/lib/fake-toast";
 import { membershipOf } from "@/store/member/workspace/fake-members";
 import { workspaceOf } from "@/store/workspace/fake-workspaces";
@@ -22,7 +22,6 @@ import { WebhookDetail } from "./webhook-detail";
 const held = vi.hoisted(() => ({ webhook: undefined as unknown, members: {} as Record<string, unknown> }));
 const ui = vi.hoisted(() => ({ update: vi.fn() }));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-webhooks", () => ({ useWebhooks: () => ({ updateWebhook: ui.update }) }));
 vi.mock("@/hooks/store/user", () => ({ useUser: () => ({ data: { id: "u-me" } }) }));
 vi.mock("@/hooks/store/use-member", () => ({
@@ -56,12 +55,8 @@ const NOTE = "workspace_settings.settings.webhooks.takeover.note";
 let sent: HeldChange<Webhook>;
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 let router: ReturnType<typeof createMemoryRouter> | undefined;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 11, 1, 12) });
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  signedIn();
-  toasts.length = 0;
   held.members = { "u-ann": membershipOf("ann"), "u-me": membershipOf("me") } satisfies Record<string, WorkspaceMember>;
   sent = heldChange<Webhook>();
   ui.update.mockReset().mockImplementation(() => sent.sent);
@@ -74,8 +69,6 @@ afterEach(async () => {
   host.remove();
   router?.dispose();
   router = undefined;
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 
 const settle = () => act(async () => vi.advanceTimersByTimeAsync(100));

@@ -3,7 +3,7 @@
  * Copyright (c) 2026-present OpenNerve
  * SPDX-License-Identifier: AGPL-3.0-only
  */
-import { act, type ReactNode } from "react";
+import { act } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -22,13 +22,6 @@ import { ProfileIssuesPage } from "./profile-issues";
 // and members (M7/P6b spec 2.12, R18): the label groups' names and the label filter's options come from it, a label
 // nerve deleted after the read being the only "—".
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children }: { children: ReactNode }) => children,
-}));
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-
 let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
 let router: ReturnType<typeof createMemoryRouter> | undefined;
 const known = "22222222-2222-4222-8222-222222222222";
@@ -42,14 +35,6 @@ const groupNames = () =>
   [...document.querySelectorAll(".line-clamp-1.inline-block.truncate.font-medium")].map((title) => title.textContent);
 beforeEach(async () => {
   localStorage.clear();
-  vi.stubGlobal(
-    "IntersectionObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   tab = await issueSelectionTab();
   await seedAccount(tab.nerve, tab.app.user, accountOf("alice"));
   tab.app.router.setQuery({ workspaceSlug: "ws", userId: "u-bob", profileViewId: "assigned" });

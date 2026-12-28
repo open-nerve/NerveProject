@@ -31,8 +31,6 @@ import {
 import type { IntakeFilters } from "@/lib/intake/filters";
 import { loadProjects, projectOf, stateOf } from "@/store/project/fake-projects";
 
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
-
 // The writes of a work item of an intake (P5a spec 2.4, R3, R28, R33; re-94 S1, m1, m2): each goes through the work
 // item's one queue of M4's writes, in turn with its comments' and the others'; where a content change goes is decided
 // in its turn, by the detail then held. A work item in an intake is written beside write(): no directory of a project
@@ -56,7 +54,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 const held = (fields: Partial<IssueDetail> = {}) => holdDetail(tab, fields);

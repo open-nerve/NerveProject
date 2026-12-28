@@ -22,8 +22,6 @@ vi.mock("react-router", async (original) => ({
   useParams: () => ({ workspaceSlug: "ws", projectId: "A" }),
   useNavigate: () => bound.navigate,
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 // Leave the actual view -> header -> menu -> factory -> operation chain intact; omit unrelated content loads.
 vi.mock("../issue-detail/issue-activity", () => ({ IssueActivity: () => null }));
 // Keep real widget action buttons and their dialogs; unrelated resource sections do not affect the mode controls.
@@ -38,7 +36,6 @@ const archived = (id = "old") => ({ ...issueDetailOf(id), archived_at: "2026-10-
 const writes = () => tab.nerve.calls.filter((call) => call.method === "POST");
 beforeEach(async () => {
   tab = await issueSelectionTab();
-  toasts.length = 0;
   bound.navigate.mockReset();
   for (const id of ["old", "next"]) tab.app.issue.issues.acceptRead(archived(id), tab.app.issue.captureRead());
 });

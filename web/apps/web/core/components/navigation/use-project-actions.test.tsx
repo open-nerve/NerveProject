@@ -16,8 +16,6 @@ import { useProjectActions } from "./use-project-actions";
 const browser = vi.hoisted(() => ({ copyUrlToClipboard: vi.fn() }));
 vi.mock("@nerve/utils", () => ({ copyUrlToClipboard: browser.copyUrlToClipboard }));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "acme" }) }));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 /** web's cycles tab, open. */
 const cycles: TNavigationItem = {
@@ -42,7 +40,6 @@ function copiedFrom(activeItem?: TNavigationItem) {
 beforeEach(() => {
   browser.copyUrlToClipboard.mockReset();
   browser.copyUrlToClipboard.mockResolvedValue(undefined);
-  toasts.length = 0;
 });
 
 describe("the project header's copy of the link", () => {

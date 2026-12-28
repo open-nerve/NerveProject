@@ -12,6 +12,9 @@ import { PowerKSettingsMenu } from "./settings";
 import { PowerKViewsMenu } from "./views";
 import { PowerKWorkspacesMenu } from "./workspaces";
 
+// the texts are the app's own
+vi.unmock("@nerve/i18n");
+
 // A menu of the command palette with no items (P7c spec 2.3, R4) says so by the text of the key its builder is given,
 // in the page's language, and a builder given none by that of power_k.search_menu.no_results. The texts are the
 // locales' own (the real @nerve/i18n, in both languages): a menu that shows a key, or English in Chinese, fails here.

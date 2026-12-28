@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act, type ReactNode, createElement } from "react";
+import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { runInAction } from "mobx";
 import { MemoryRouter } from "react-router";
@@ -26,12 +26,6 @@ vi.mock("@/hooks/store/user", () => ({
   useUserPermissions: () => bound.app!.user.permission,
   useUser: () => ({ data: { id: "actor" } }),
   useUserProfile: () => ({ data: { start_of_the_week: 0 } }),
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as = "div" }: { children: ReactNode; as?: string }) => createElement(as, null, children),
 }));
 // Continuation sentinels never fire on their own here: a later page stays unloaded until a test asks for it.
 class QuietObserver {
@@ -64,11 +58,9 @@ function pageOf(layout: Layout, data: Issue[], next: string | null = null, total
     : { total, data, next_cursor: next };
 }
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   vi.stubGlobal("IntersectionObserver", QuietObserver);
   vi.stubGlobal("ResizeObserver", QuietObserver);
-  toasts.length = 0;
   tab = await issueStoreTab();
   bound.app = tab.app;
   runInAction(() => tab.app.router.setQuery({ workspaceSlug: "ws", projectId: "A", userId: "actor" }));
@@ -80,8 +72,6 @@ afterEach(async () => {
   await act(async () => view.unmount());
   tab.app.dispose();
   host.remove();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 async function render(children: ReactNode) {
   await act(async () =>

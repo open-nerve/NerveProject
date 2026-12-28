@@ -11,20 +11,15 @@ import { bodyImagesTab } from "@/components/issues/fake-body-images";
 import { contentAssetOf } from "@/store/asset/fake-assets";
 import { json } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/components/editor/lite-text", () => import("@/components/editor/lite-text/editor-implementation"));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 
 let tab: Awaited<ReturnType<typeof bodyImagesTab>>;
 let stored: string;
 let revision: number;
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   editorDOM();
   tab = await bodyImagesTab();
-  toasts.length = 0;
   revision = 0;
   const { respond } = tab.nerve;
   tab.nerve.respond = (call) => {
@@ -40,9 +35,6 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await tab?.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const row = () => ({ ...tab.comment, comment_html: stored, updated_at: `2026-10-31T00:00:0${revision}Z` });

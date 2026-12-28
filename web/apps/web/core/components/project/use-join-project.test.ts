@@ -4,7 +4,7 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { heldChange, lateSettlings, signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { heldChange, lateSettlings, switchAccount } from "@/lib/auth/fake-tab";
 import { drawnOnce } from "@/lib/fake-component";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -16,17 +16,13 @@ import { useJoinProject } from "./use-join-project";
 
 const page = vi.hoisted(() => ({ joinProject: vi.fn(), done: vi.fn() }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => ({ joinProject: page.joinProject }) }));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 const web = projectOf("WEB", "w-acme", { member_role: 15 });
 
 beforeEach(() => {
-  signedIn();
   page.joinProject.mockReset();
   page.joinProject.mockResolvedValue(web);
   page.done.mockReset();
-  toasts.length = 0;
 });
 
 describe("useJoinProject", () => {

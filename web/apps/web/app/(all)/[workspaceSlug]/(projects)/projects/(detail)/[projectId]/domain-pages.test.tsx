@@ -24,14 +24,12 @@ import { MODULE_PAGE } from "./modules/(detail)/chrome";
 
 // the route's params, a module's page's naming its module
 const route = vi.hoisted(() => ({ params: { workspaceSlug: "ws", projectId: "p-proj" } as Record<string, string> }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useNavigate: () => vi.fn(),
   useParams: () => route.params,
 }));
 vi.mock("@/components/breadcrumbs/common", () => ({ CommonProjectBreadcrumbs: () => null }));
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.ResizeObserver = class {
   observe() {}
   unobserve() {}
@@ -42,7 +40,6 @@ document.body.append(container);
 const root = createRoot(container);
 afterEach(async () => {
   await act(async () => root.render(null));
-  vi.restoreAllMocks();
   route.params = { workspaceSlug: "ws", projectId: "p-proj" };
 });
 

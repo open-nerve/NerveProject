@@ -8,7 +8,6 @@ import { withheld } from "@/lib/fake-screen-reader";
 import { contentAssetOf, contentAssetTab } from "@/store/asset/fake-assets";
 import { pickerDOM, waitForPickerDOM } from "../fake-image-picker";
 import { DraftPreparations } from "./preparations";
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 let tab: Awaited<ReturnType<typeof fixture>>;
 async function fixture() {
   const mountedTab = await pickerDOM(await contentAssetTab());
@@ -21,17 +20,12 @@ async function fixture() {
   };
 }
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   tab = await fixture();
   await act(async () => tab.renderer.render(<DraftPreparations resource={tab.resource} />));
 });
 afterEach(async () => {
   await tab?.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 async function open(next_cursor: string | null = null) {
   await tab.click("content_files.preparations.open");

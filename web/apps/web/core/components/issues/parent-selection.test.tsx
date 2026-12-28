@@ -10,13 +10,10 @@ import { toasts } from "@/lib/fake-toast";
 import { IssueDetailHost } from "./detail-host";
 import { IssueParentSelectRoot } from "./parent-select-root";
 import { useIssueOperations } from "./issue-detail/use-issue-operations";
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", () => ({
   useParams: () => ({ workspaceSlug: "ws" }),
   Link: ({ children }: PropsWithChildren) => <span>{children}</span>,
 }));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
 vi.mock("@/hooks/store/use-issue-detail", async (original) => ({
   ...(await original<typeof import("@/hooks/store/use-issue-detail")>()),
@@ -42,15 +39,6 @@ function Host() {
 }
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   tab = await issueStoreTab();
   tab.app.issue.issues.acceptRead(issueDetailOf("x"), tab.app.issue.captureRead());
   tab.nerve.respond = (call) => {
@@ -60,7 +48,6 @@ beforeEach(async () => {
     else if (call.path === "/api/v0/issues/next") call.answer(json(200, issueDetailOf("next")));
     else call.answer(json(200, { data: [], next_cursor: null }));
   };
-  toasts.length = 0;
   host = document.createElement("div");
   document.body.append(host);
   renderer = createRoot(host);
@@ -77,7 +64,6 @@ afterEach(async () => {
   await act(async () => renderer.unmount());
   host.remove();
   tab.app.dispose();
-  vi.useRealTimers();
 });
 const select = async () => {
   await act(async () => {

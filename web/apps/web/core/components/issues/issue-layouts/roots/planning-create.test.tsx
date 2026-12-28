@@ -8,8 +8,8 @@
 // sends nothing. Once nerve confirms a work item in the page's cycle or module the page reads its progress again, and
 // not otherwise. An edit shows its work item's own modules, an archived one by its name and caption. The page's header,
 // the app's modals, the form and its fields, the rows, the stores and HTTP are real.
-import { act, createElement, type ReactNode } from "react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { act, type ReactNode } from "react";
+import { afterEach, expect, it, vi } from "vitest";
 import type { Cycle, Issue, Project } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
 import { PlanningPageHeader } from "@/components/issues/issue-layouts/planning-page-header";
@@ -52,14 +52,6 @@ vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => bound.params,
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-// jsdom has no viewport geometry, dialog transitions, editor or font loading; the form and its fields are real.
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) =>
-    as ? createElement(as, null, children) : children,
-}));
 vi.mock("@nerve/propel/emoji-icon-picker", () => ({ Logo: () => null }));
 vi.mock("@nerve/ui", async (original) => ({
   ...(await original<typeof import("@nerve/ui")>()),
@@ -78,9 +70,6 @@ const M2 = "019a0000-0000-7000-8000-0000000000d2";
 const GONE = "019a0000-0000-7000-8000-0000000000d9";
 
 let page: Awaited<ReturnType<typeof planningPageTab>>;
-beforeEach(() => {
-  toasts.length = 0;
-});
 afterEach(async () => page.close());
 
 /** Each page: its route, its header, its preferences. */

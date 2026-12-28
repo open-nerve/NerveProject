@@ -17,7 +17,6 @@ import { issueDetailOf, issueStoreTab } from "../fake-issues";
 // after nerve made it is the work item's own (its read's retry). While a change is queued, out or being read again, it
 // is pending. The stores and HTTP are real.
 
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 const store = () => tab.app.issue.issueDetail.subscription;
 const detail = (subscribed: boolean, changes: Partial<IssueDetail> = {}): IssueDetail => ({
@@ -37,8 +36,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 
 /** The request to path nerve receives once it does. */

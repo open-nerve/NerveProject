@@ -22,8 +22,6 @@ vi.mock("react-router", async (original) => ({
   useNavigate: () => bound.navigate,
   useParams: () => ({ workspaceSlug: "ws", projectId: "A" }),
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
 const close = vi.fn();
 let submissions: string[];
@@ -40,7 +38,6 @@ beforeEach(async () => {
   tab = await issueSelectionTab();
   close.mockReset();
   bound.navigate.mockReset();
-  toasts.length = 0;
   submissions = [];
   for (const id of ["old", "new"]) tab.app.issue.issues.acceptRead(issueDetailOf(id), tab.app.issue.captureRead());
 });

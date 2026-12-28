@@ -18,11 +18,6 @@ import { ProjectHeader } from "./project-header";
 // tab he chose for it, as its row in his sidebar does (openingUrlOf), whatever the project he leaves opens on or has
 // turned on. The select, the sidebar, the router and the stores are real, over a fake nerve.
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-// the sidebar's list has no size here to scroll within
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-
 const acme = workspaceOf("acme");
 const [docs, api, web, shop] = [
   projectOf("DOCS", acme.id, { sort_order: 1000 }),
@@ -35,7 +30,6 @@ const chosen: Record<string, ProjectTab> = { [docs.id]: "cycles", [api.id]: "mod
 
 let nerve: FakeNerve, app: RootStore, host: HTMLDivElement, root: Root;
 let address: string;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 function Page() {
   const { workspaceSlug, projectId } = useParams();
   address = useLocation().pathname;
@@ -50,7 +44,6 @@ function Page() {
 }
 beforeEach(async () => {
   vi.useFakeTimers();
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   nerve = new FakeNerve();
   app = new RootStore(nerve.client());
   await loadWorkspaces(nerve, app.workspaceRoot, [acme]);
@@ -82,8 +75,6 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   app.dispose();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 
 /** Picks the project named in the header's select. */

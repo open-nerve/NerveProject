@@ -8,22 +8,12 @@ import { ViewListHeader } from "./view-list-header";
 
 // The search of a project's views list, in its header: the page's own, and one with the cycles' and the modules' lists.
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ project: { getProjectMemberIds: () => [] } }) }));
 
 const Searched = () => <output>{useViewsPageState().choices.search}</output>;
 
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(async () => {
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -39,7 +29,6 @@ beforeEach(async () => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.unstubAllGlobals();
 });
 
 const field = () => host.querySelector("input");

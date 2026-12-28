@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act, type ReactNode } from "react";
+import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
@@ -16,13 +16,6 @@ import { ProjectLayoutRoot } from "../roots/project-layout-root";
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws", projectId: "A" }),
-}));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-// jsdom has no viewport geometry. Keep real rows, properties, headers, pagination and HTTP.
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children }: { children: ReactNode }) => children,
 }));
 const intersections = new Map<Element, IntersectionObserverCallback>();
 class VisibleObserver {
@@ -54,11 +47,9 @@ const grouped = (): IssueListPage => ({
   ],
 });
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   vi.stubGlobal("IntersectionObserver", VisibleObserver);
   intersections.clear();
-  toasts.length = 0;
   tab = await issueStoreTab();
   await answered(
     tab.nerve,
@@ -81,8 +72,6 @@ afterEach(async () => {
   await act(async () => view.unmount());
   tab.app.dispose();
   host.remove();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 async function mount(page: IssueListPage, groupedView = true, empty = false) {
   const prefs = preferencesOf({ filters: { label_id: [a] } });

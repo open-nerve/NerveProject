@@ -7,8 +7,6 @@ import { CalendarMonthsDropdown, CalendarOptionsDropdown } from ".";
 
 // The names of the calendar's month picker and options, for one who does not see their icons, and the weekends' switch.
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-
 let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
 beforeEach(async () => {
   tab = await issueSelectionTab();

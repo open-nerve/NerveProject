@@ -11,11 +11,8 @@ import { editor, paste } from "../fake-body-images";
 import { draftFilesTab } from "./fake-draft-files";
 
 const m = vi.hoisted(() => ({ projects: [] as string[] }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/rich-text/editor-implementation"));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws" }) }));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/use-issue-layout-store", () => ({ useIssueStoreType: () => EIssuesStoreType.DEFAULT }));
 vi.mock("@/hooks/use-issues-actions", () => ({ useIssuesActions: () => ({}) }));
 vi.mock("@/components/issues/issue-modal/use-issue-modal", () => ({
@@ -47,15 +44,6 @@ let tab: Awaited<ReturnType<typeof draftFilesTab>>;
 let legacy: ReturnType<typeof watchLegacyFileTraffic>;
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   vi.stubGlobal(
     "ClipboardEvent",
     class extends Event {
@@ -68,7 +56,6 @@ beforeEach(async () => {
     getClientRects: { configurable: true, value: () => unlaidOut.getClientRects() },
     getBoundingClientRect: { configurable: true, value: () => unlaidOut.getBoundingClientRect() },
   });
-  toasts.length = 0;
   tab = await draftFilesTab();
   legacy = watchLegacyFileTraffic(tab);
   m.projects = [tab.project.id];
@@ -76,9 +63,6 @@ beforeEach(async () => {
 afterEach(async () => {
   const leaks = legacy.leaks();
   await tab.dispose();
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
   expect(leaks).toEqual([]);
 });
 const image = (id: string) => `<image-component src="${id}"></image-component>`;

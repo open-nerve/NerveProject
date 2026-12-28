@@ -12,7 +12,6 @@ import { membershipOf } from "@/store/member/workspace/fake-members";
 import { userOf } from "@/store/member/fake-users";
 import { ButtonAvatars } from "./avatar";
 import { NameColumn } from "@/components/workspace/settings/member-columns";
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 // Keep native image events visible in jsdom; the authorization/read/store path is real.
 vi.mock("@makeplane/propel/components/avatar", () => ({
   Avatar: ({ src, alt, fallback }: { src?: string; alt?: string; fallback?: string }) => (
@@ -54,7 +53,6 @@ const renders = (workspace: Workspace = tab.workspace, suspended = false) =>
     </Routes>
   );
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   tab = await profilePage();
   elsewhere = workspaceOf("elsewhere");
@@ -82,8 +80,6 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await tab.dispose();
-  vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 it("three consumers reauthorize one current workspace list and ignore another workspace's global avatar", async () => {
   await renders();

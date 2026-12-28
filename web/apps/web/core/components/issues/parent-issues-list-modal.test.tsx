@@ -15,8 +15,6 @@ import {
 } from "@/components/core/modals/fake-issue-selection";
 import { ParentIssuesListModal } from "./parent-issues-list-modal";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws" }) }));
 let tab: Awaited<ReturnType<typeof issueSelectionTab>>;
 let pending: ReturnType<typeof heldChange<void>>;

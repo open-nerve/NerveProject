@@ -10,8 +10,6 @@ import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
 import { CreateProjectForm } from "./root";
 import { projectPage } from "./fake-project-page";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 let tab: Awaited<ReturnType<typeof projectPage>>;
 let next: ReturnType<typeof vi.fn<(id: string) => void>>;
 let close: ReturnType<typeof vi.fn<() => void>>;
@@ -27,27 +25,13 @@ const upload = async () => {
   await waitForPickerDOM(() => !document.querySelector('input[type="file"]'), "cover selected");
 };
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   tab = await projectPage();
   next = vi.fn();
   close = vi.fn();
-  toasts.length = 0;
 });
 afterEach(async () => {
   await tab.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 it.each(["unset", "preset", "clear", "upload"])(

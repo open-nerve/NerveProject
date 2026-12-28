@@ -18,9 +18,6 @@ import { toProjectFilters } from "@/lib/issue-list/issue-filters";
 import { toasts } from "@/lib/fake-toast";
 import { useViewPageRead } from "./use-view-page-read";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-
 let page: Awaited<ReturnType<typeof viewReadTab>>;
 let view: View;
 // one SWR cache for the whole tab, as the app has
@@ -30,7 +27,6 @@ beforeEach(async () => {
   view = page.view("First", { filters: { priority: ["high"] } });
   cache = new Map();
   rendered = [];
-  toasts.length = 0;
   vi.spyOn(console, "error");
 });
 afterEach(async () => page.close());

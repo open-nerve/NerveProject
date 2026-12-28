@@ -8,7 +8,6 @@ import { imageFile } from "@/store/asset/fake-assets";
 import { ProjectCoverPicker } from "./project-cover-picker";
 import { pickerTab } from "./fake-image-picker";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 let tab: Awaited<ReturnType<typeof pickerTab>>;
 let changed: ReturnType<typeof vi.fn<(value: ProjectCoverSelection) => void>>;
 const render = (value: ProjectCoverSelection = {}, disabled = false) =>
@@ -18,16 +17,12 @@ const render = (value: ProjectCoverSelection = {}, disabled = false) =>
 const label = (id: string) => `project_cover.preset ${Number(id.slice(6))}`;
 const preset = (id: string) => document.querySelector<HTMLButtonElement>(`button[aria-label="${label(id)}"]`);
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   tab = await pickerTab();
   changed = vi.fn();
 });
 afterEach(async () => {
   await tab.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 it("renders all presets as named native controls, never choosing on mount or rerender", async () => {

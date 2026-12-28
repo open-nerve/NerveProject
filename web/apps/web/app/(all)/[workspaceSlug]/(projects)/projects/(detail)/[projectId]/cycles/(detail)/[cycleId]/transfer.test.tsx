@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act, createElement, type ComponentProps, type ReactNode } from "react";
+import { act, type ComponentProps } from "react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, expect, it, vi } from "vitest";
@@ -22,15 +22,6 @@ import Page from "./page";
 // An ended cycle's page once its unfinished work items are transferred from its banner: they are no longer the
 // cycle's, so its list, beneath the banner, does not show them, in any layout. Real page, stores and dialog; nerve is
 // the fake, which answers each read as it holds the cycle then.
-
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-// jsdom lays nothing out: every row is drawn as in view, and a drag scrolls nothing.
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children, as }: { children: ReactNode; as?: string }) =>
-    as ? createElement(as, null, children) : children,
-}));
 
 let page: Awaited<ReturnType<typeof planningPageTab>>;
 afterEach(async () => page.close());

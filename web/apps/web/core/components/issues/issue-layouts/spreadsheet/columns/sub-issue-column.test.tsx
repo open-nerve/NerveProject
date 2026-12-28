@@ -17,7 +17,6 @@ function Location() {
   return <output>{location.pathname + location.hash}</output>;
 }
 beforeEach(() => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   identifier = "WEB";
   host = document.createElement("div");
   document.body.append(host);

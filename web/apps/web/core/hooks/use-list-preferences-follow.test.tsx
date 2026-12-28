@@ -37,7 +37,6 @@ vi.mock("@/hooks/store/use-issues", () => {
   };
   return { useIssues: () => ({ issues, issuesFilter }) };
 });
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();
@@ -54,7 +53,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   tab.app.dispose();
-  vi.useRealTimers();
 });
 async function mounted() {
   const root = createRoot(document.createElement("div"));

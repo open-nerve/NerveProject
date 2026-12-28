@@ -32,7 +32,6 @@ let host: HTMLDivElement;
 let renderer: ReturnType<typeof createRoot>;
 
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   tab = await issueStoreTab();
   host = document.createElement("div");
@@ -43,7 +42,6 @@ afterEach(async () => {
   await act(async () => renderer.unmount());
   host.remove();
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 /** A domain as the tests see it: its values as nerve lists them, its project's lists, and the store's names. */

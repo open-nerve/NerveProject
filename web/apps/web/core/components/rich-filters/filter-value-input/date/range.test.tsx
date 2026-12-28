@@ -7,24 +7,13 @@ import { FILTER_FIELD_TYPE, COMPARISON_OPERATOR } from "@nerve/types";
 import type { TDateRangeFilterFieldConfig } from "@nerve/types";
 import { FilterValueInput } from "../root";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/store/user", () => ({ useUserProfile: () => ({ data: { start_of_the_week: 1 } }) }));
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 const changed = vi.fn();
 const config: TDateRangeFilterFieldConfig = { type: FILTER_FIELD_TYPE.DATE_RANGE };
 beforeEach(() => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   vi.setSystemTime(new Date(2026, 9, 30, 12));
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -33,9 +22,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 const render = (value: string[] = [], id = "first", field = config) =>
   act(async () =>

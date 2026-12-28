@@ -25,7 +25,6 @@ vi.mock("@/hooks/store/use-workspace", () => {
 });
 
 let host: HTMLDivElement, root: Root;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   document.title = "";
   host = document.createElement("div");

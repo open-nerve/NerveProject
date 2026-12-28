@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { Mock } from "vitest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { User } from "@nerve/api-client";
-import { heldChange, lateSettlings, signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { heldChange, lateSettlings, switchAccount } from "@/lib/auth/fake-tab";
 import type { KeptForm } from "@/lib/fake-form";
 import { refusal, underFields } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -33,10 +33,8 @@ vi.mock("@/hooks/store/user", () => ({
 vi.mock("@/components/account/deactivate-account-modal", () => ({ DeactivateAccountModal: () => null }));
 vi.mock("@/components/settings/boxed-control-item", () => ({ SettingsBoxedControlItem: () => null }));
 vi.mock("@nerve/propel/button", () => import("@/lib/fake-controls"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/components/assets/profile-image", () => ({ ProfileImage: () => null }));
 vi.mock("@/components/assets/user-image-upload", () => ({ UserImageUpload: () => null }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 const ada: User = {
   id: "u-ada",
@@ -62,12 +60,10 @@ async function renamed() {
 }
 
 beforeEach(() => {
-  signedIn();
   form.submit = undefined;
   form.setError.mockReset();
   form.updateCurrentUser.mockReset();
   form.updateCurrentUser.mockResolvedValue(ada);
-  toasts.length = 0;
 });
 
 describe("GeneralProfileSettingsForm", () => {

@@ -21,8 +21,6 @@ import { IntakeDetail } from "./detail";
 // item detail's sub-work item and relation buttons, which nerve refuses for a work item in the intake. The stores, the
 // content view, the attachments, the links and their modal are real; the detail's other parts are stand-ins.
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/editor/use-issue-images", () => ({ useIssueImages: () => ({ images: undefined }) }));
 vi.mock("@/components/issues/title-input", () => ({ IssueTitleInput: () => null }));
 vi.mock("@/components/editor/rich-text/description-input", () => ({ DescriptionInput: () => null }));
@@ -37,18 +35,8 @@ const LINKS = "/api/v0/issues/i-x/links";
 
 let tab: Awaited<ReturnType<typeof intakeTab>>;
 let host: HTMLDivElement, root: Root;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(async () => {
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   tab = await intakeTab();
   runInAction(() => {
     tab.app.instance.config = {
@@ -75,9 +63,6 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   tab.app.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const ADMIN = 20 as const;

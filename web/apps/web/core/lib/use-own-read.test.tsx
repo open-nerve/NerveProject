@@ -11,7 +11,6 @@ import { useSessionSWR } from "./use-session-swr";
 
 // A read that is each mount's own (useOwnRead), over real SWR, which holds the last answer from one mount to the next.
 
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root;
 let reads: HeldChange<string>[];
 let shown: { data: string | undefined; answered: boolean; settled: boolean };

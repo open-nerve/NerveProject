@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import {
   DATE_AFTER_FILTER_OPTIONS,
   DATE_BEFORE_FILTER_OPTIONS,
@@ -8,6 +8,9 @@ import {
 } from "@nerve/constants";
 import { saidIn } from "@/lib/fake-languages";
 import { AppliedDateFilters } from "./date";
+
+// the texts are the app's own
+vi.unmock("@nerve/i18n");
 
 // How the filters by a date that a list is under are named beside it, in the texts of both languages: a preset by its
 // name in the menu, a day of the calendar as after it or before it. The button that removes each says the same.

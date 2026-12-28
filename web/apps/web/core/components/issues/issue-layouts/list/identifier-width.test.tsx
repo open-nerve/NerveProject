@@ -22,11 +22,7 @@ const ui = vi.hoisted(() => ({
   hidden: new Set<string>(),
   params: { workspaceSlug: "ws", projectId: "A" as string | undefined, userId: undefined as string | undefined },
 }));
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", () => ({ useParams: () => ui.params, useNavigate: () => () => {} }));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 vi.mock("@/hooks/store/use-app-theme", () => ({ useAppTheme: () => ({ sidebarCollapsed: false }) }));
 vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
@@ -80,7 +76,6 @@ let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   ui.kind = EIssuesStoreType.PROJECT;
   ui.hidden.clear();
   ui.params = { workspaceSlug: "ws", projectId: "A", userId: undefined };
@@ -107,7 +102,6 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   tab.app.dispose();
-  vi.useRealTimers();
 });
 const groups = (first: string[], second: string[]): Map<string, Group> =>
   new Map(

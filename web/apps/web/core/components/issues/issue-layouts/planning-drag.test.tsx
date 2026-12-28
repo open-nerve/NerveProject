@@ -6,7 +6,6 @@
 // sends nothing and says nerve's sentence; nerve's own refusal says its reason, the row staying where nerve has it; a
 // cycle page reads its progress again. Hosts, cards, drag hook, stores and HTTP are real; the drag transport is not.
 import { act } from "react";
-import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { observer } from "mobx-react";
 import { MemoryRouter } from "react-router";
@@ -36,16 +35,10 @@ const fixture = vi.hoisted(() => ({
   drops: new Map<Element, Drop>(),
   drags: new Map<Element, Drag>(),
 }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => fixture.params,
 }));
-vi.mock("@/components/core/render-if-visible-HOC", () => ({
-  default: ({ children }: { children: ReactNode }) => children,
-}));
-vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }));
 vi.mock("@atlaskit/pragmatic-drag-and-drop/element/adapter", async (original) => ({
   ...(await original<typeof import("@atlaskit/pragmatic-drag-and-drop/element/adapter")>()),
   dropTargetForElements: (options: Drop) => {
@@ -63,7 +56,6 @@ class VisibleObserver {
   unobserve() {}
   disconnect() {}
 }
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let host: HTMLDivElement;
 let view: ReturnType<typeof createRoot>;
@@ -71,12 +63,10 @@ beforeEach(async () => {
   vi.useFakeTimers();
   vi.stubGlobal("IntersectionObserver", VisibleObserver);
   vi.stubGlobal("ResizeObserver", VisibleObserver);
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   tab = await issueStoreTab();
   fixture.params = { workspaceSlug: "ws", projectId: "A" };
   fixture.drops.clear();
   fixture.drags.clear();
-  toasts.length = 0;
   host = document.createElement("div");
   document.body.append(host);
   view = createRoot(host);
@@ -85,9 +75,6 @@ afterEach(async () => {
   await act(async () => view.unmount());
   tab.app.dispose();
   host.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 /** nerve's moment of each answer to a write, each later than the one before. */

@@ -13,7 +13,6 @@ import { IssuePeekOverview } from "./peek-overview/root";
 import type { IssueView } from "./peek-overview/view";
 import { DetailResourceError } from "./issue-detail-widgets/resource-error";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/store/use-issue-detail", async (original) => ({
   ...(await original<typeof import("@/hooks/store/use-issue-detail")>()),
   useIssueDetail: () => tab.app.issue.issueDetail,
@@ -35,7 +34,6 @@ let host: HTMLDivElement;
 let renderer: ReturnType<typeof createRoot>;
 let cache: Cache<unknown>;
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   tab = await issueStoreTab();
   host = document.createElement("div");
@@ -47,7 +45,6 @@ afterEach(async () => {
   await act(async () => renderer.unmount());
   host.remove();
   tab.app.dispose();
-  vi.useRealTimers();
 });
 const render = (view: ReactNode) =>
   act(async () =>

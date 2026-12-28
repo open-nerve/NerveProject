@@ -26,15 +26,6 @@ const render = (name: string, search: string) =>
   );
 const found = () => [...host.querySelectorAll('[role="option"]')].map((option) => option.textContent);
 beforeEach(() => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   // oxlint-disable-next-line no-extend-native -- jsdom has no scrolling, which cmdk asks of the item it selects.
   HTMLElement.prototype.scrollIntoView = vi.fn();
   host = document.createElement("div");
@@ -45,7 +36,6 @@ afterEach(async () => {
   await act(async () => view.unmount());
   host.remove();
   Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
-  vi.unstubAllGlobals();
 });
 
 it("a row renamed while its list is open is found by its new name, no longer by its old one", async () => {

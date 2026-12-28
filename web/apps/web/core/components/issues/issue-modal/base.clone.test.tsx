@@ -17,10 +17,7 @@ import type { IssueModalMode } from "./mode";
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 const withStore = (node: React.ReactNode) => <StoreContext.Provider value={tab.app}>{node}</StoreContext.Provider>;
 const boundary = vi.hoisted(() => ({ fetch: vi.fn(), create: vi.fn(), update: vi.fn() }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws", projectId: "A" }) }));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 // Observable like the provider's source (the workspace's project directory), so a late arrival re-renders the modal.
 const modal = await vi.hoisted(async () => {
   const { observable } = await import("mobx");
@@ -103,10 +100,8 @@ beforeEach(async () => {
   const projectB = projectOf("B", tab.workspace.id, { id: "B" });
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [tab.project, projectB]);
   vi.useRealTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.stubGlobal("ResizeObserver", NoResize);
   runInAction(() => (modal.allowed = ["A", "B"]));
-  toasts.length = 0;
   boundary.fetch.mockReset().mockResolvedValue({ ...issueOf("source"), description_html: "<p>source</p>" });
   boundary.create.mockReset().mockResolvedValue(issueOf("created"));
   boundary.update.mockReset();

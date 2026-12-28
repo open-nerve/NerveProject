@@ -16,8 +16,6 @@ import { IssueDetailHost } from "./detail-host";
 import { IssueMainContent } from "./issue-detail/main-content";
 import { useIssueOperations } from "./issue-detail/use-issue-operations";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => tab.app.workspaceRoot }));
 vi.mock("@/hooks/store/user", () => ({ useUser: () => ({ data: undefined }) }));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
@@ -55,21 +53,11 @@ function Host() {
 }
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   tab = await issueStoreTab();
   tab.app.issue.issues.acceptRead(issueDetailOf("x"), tab.app.issue.captureRead());
   tab.nerve.respond = (call) => {
     if (call.method === "GET") call.answer(json(200, { data: [], next_cursor: null }));
   };
-  toasts.length = 0;
   host = document.createElement("div");
   document.body.append(host);
   renderer = createRoot(host);
@@ -89,7 +77,6 @@ afterEach(async () => {
   await act(async () => renderer.unmount());
   host.remove();
   tab.app.dispose();
-  vi.useRealTimers();
 });
 const writes = () => tab.nerve.calls.filter((call) => call.method === "PATCH");
 const field = (index: number) => host.querySelectorAll("textarea")[index];

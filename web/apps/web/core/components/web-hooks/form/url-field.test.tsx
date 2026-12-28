@@ -16,16 +16,11 @@ import { WebhookUrlField, useWebhookRefusal, useWebhookUrlRule } from "./url-fie
 // refusals under it (useWebhookRefusal), the field refused taking the focus; nerve settles what it sends when the test
 // says.
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-
 const send = vi.fn();
 let sent: HeldChange<void>;
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 11, 1, 12) });
-  toasts.length = 0;
   sent = heldChange<void>();
   send.mockReset().mockImplementation(() => sent.sent);
   host = document.createElement("div");
@@ -35,7 +30,6 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
-  vi.useRealTimers();
 });
 
 /** A form of a webhook with the URL field alone, as a dialog holds it. */

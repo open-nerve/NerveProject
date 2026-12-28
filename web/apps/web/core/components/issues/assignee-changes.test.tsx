@@ -20,7 +20,6 @@ import { SpreadsheetAssigneeColumn } from "./issue-layouts/spreadsheet/columns/a
 import { PeekOverviewProperties } from "./peek-overview/properties";
 import { RelationIssueProperty } from "./relations/properties";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("react-router", () => ({
   useParams: () => ({ workspaceSlug: "ws" }),
   Link: ({ children }: PropsWithChildren) => children,
@@ -30,7 +29,6 @@ vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app
 vi.mock("@/hooks/store/use-project-state", () => ({ useProjectState: () => tab.app.state }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => ({ getProjectById: () => undefined }) }));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
-vi.mock("@/hooks/use-platform-os", () => ({ usePlatformOS: () => ({ isMobile: false }) }));
 // A list row's change runs as the detail's command does, its refusal its own.
 vi.mock("./issue-detail/use-issue-operations", () => ({
   useDetailCommand: () => (command: () => Promise<void>) => command(),
@@ -62,7 +60,6 @@ let host: HTMLDivElement;
 let renderer: ReturnType<typeof createRoot>;
 
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   drawn = undefined;
   tab = await issueStoreTab();
@@ -80,7 +77,6 @@ afterEach(async () => {
   await act(async () => renderer.unmount());
   host.remove();
   tab.app.dispose();
-  vi.useRealTimers();
 });
 
 /** The work item x as held: the snapshot each caller draws. */

@@ -5,11 +5,13 @@ import { expect, it, vi } from "vitest";
 import { saidIn } from "@/lib/fake-languages";
 import { ProjectOrderByDropdown } from "./order-by";
 
+// the texts are the app's own
+vi.unmock("@nerve/i18n");
+
 it.each([
   { language: "en", says: ["Ascending", "Descending"] },
   { language: "zh-CN", says: ["升序", "降序"] },
 ] as const)("offers the two directions in $language", async ({ language, says }) => {
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
   const offered = await saidIn(
     language,
     <ProjectOrderByDropdown value="created_at" onChange={() => {}} />,

@@ -5,7 +5,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { State } from "@nerve/api-client";
-import { heldChange, lateSettlingsAnswering, pageSettled, signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { heldChange, lateSettlingsAnswering, pageSettled, switchAccount } from "@/lib/auth/fake-tab";
 import { drawnOnce } from "@/lib/fake-component";
 import { refusal, underFields } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -24,8 +24,6 @@ const store = vi.hoisted(() => ({
   markStateAsDefault: vi.fn(),
 }));
 vi.mock("@/hooks/store/use-project-state", () => ({ useProjectState: () => store }));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 const web = projectOf("WEB", "w-acme");
 const review = stateOf(web, "Review", "started", 70000);
@@ -80,14 +78,12 @@ const changes = {
 const { creation, change, move, deletion, newDefault } = changes;
 
 beforeEach(() => {
-  signedIn();
   for (const sent of Object.values(store)) {
     sent.mockReset();
     sent.mockResolvedValue(review);
   }
   setError.mockReset();
   done.mockReset();
-  toasts.length = 0;
 });
 
 describe("useStateChanges", () => {

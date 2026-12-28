@@ -3,7 +3,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { SWRConfig } from "swr";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { EIssuesStoreType, type TListPageType } from "@nerve/types";
 import { signedIn } from "@/lib/auth/fake-tab";
 import { issueOf, issuePageOf, issueStoreTab } from "@/store/issue/fake-issues";
@@ -23,12 +23,10 @@ vi.mock("@/hooks/store/user", () => ({
     getWorkspaceRoleByWorkspaceSlug: () => f.role,
   }),
 }));
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   vi.useFakeTimers();
   f.role = 15;
 });
-afterEach(() => vi.useRealTimers());
 
 type Tab = Awaited<ReturnType<typeof issueStoreTab>>;
 function Layout({ tab, type }: { tab: Tab; type: TListPageType }) {

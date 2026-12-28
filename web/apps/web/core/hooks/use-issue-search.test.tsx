@@ -33,7 +33,6 @@ const answer = (id: string, index = searches().length - 1, project = "A", worksp
     searches()[index]!.answer(json(200, { data: [issueOf(id, project, workspace)] }));
   });
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   tab = await issueStoreTab();
   renderer = createRoot(document.createElement("div"));
@@ -47,7 +46,6 @@ beforeEach(async () => {
 afterEach(async () => {
   await act(async () => renderer.unmount());
   tab.app.dispose();
-  vi.useRealTimers();
 });
 it("invalidatesCandidatesBeforeDebounceFires", async () => {
   await render();

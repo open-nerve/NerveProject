@@ -15,8 +15,6 @@ import type { RootStore } from "@/store/root.store";
 import { IntakeIssueCreateRoot } from "./create-root";
 
 const binding = vi.hoisted(() => ({ app: undefined as RootStore | undefined }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/ui", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@nerve/ui")>()),
   ModalTitle: ({ children }: { children: React.ReactNode }) => <h3>{children}</h3>,
@@ -39,9 +37,7 @@ let root: Root;
 const raw: unknown[] = [];
 const editor = () => host.querySelector<HTMLElement>('.tiptap[contenteditable="true"]');
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
-  vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
   raw.length = 0;
   vi.stubGlobal("fetch", (...args: unknown[]) => {
     raw.push(args);
@@ -63,9 +59,6 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   app.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 async function pasteImage() {
   const file = new File([new Uint8Array([137, 80, 78, 71])], "diagram.png", { type: "image/png" });

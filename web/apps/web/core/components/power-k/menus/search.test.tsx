@@ -22,7 +22,6 @@ import { PowerKMembersMenu } from "./members";
 import { PowerKViewsMenu } from "./views";
 import { PowerKWorkspacesMenu } from "./workspaces";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 // A workspace's logo and a member's avatar load the session's stores as they are imported; the rows here are told by
 // their text.
 vi.mock("@/components/workspace/logo", () => ({ WorkspaceLogo: () => null }));
@@ -105,15 +104,6 @@ const key = (name: string) =>
     host.querySelector("input")!.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true }));
   });
 beforeEach(() => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   // oxlint-disable-next-line no-extend-native -- jsdom has no scrolling, which cmdk asks of the item it selects.
   HTMLElement.prototype.scrollIntoView = vi.fn();
   host = document.createElement("div");
@@ -124,7 +114,6 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
-  vi.unstubAllGlobals();
 });
 
 it.each(menus)(

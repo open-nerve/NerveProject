@@ -11,7 +11,6 @@ import { detailInputs, Kept } from "./fake-detail-inputs";
 import { IssueMainContent } from "./issue-detail/main-content";
 import type { TIssueOperations } from "./issue-detail/use-issue-operations";
 
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 vi.mock("@/hooks/store/use-workspace", () => ({
   useWorkspace: () => ({ getWorkspaceBySlug: () => ({ id: "id-ws" }) }),
 }));
@@ -34,15 +33,6 @@ let detail: Awaited<ReturnType<typeof detailInputs>>;
 const update = vi.fn<TIssueOperations["update"]>();
 beforeEach(async () => {
   vi.useFakeTimers();
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   requests = [];
   update.mockReset().mockImplementation(() => {
     const next = heldChange<IssueDetail>();
@@ -58,7 +48,6 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   detail.dispose();
-  vi.useRealTimers();
 });
 const edit = async (index: number, value: string) =>
   act(async () => {

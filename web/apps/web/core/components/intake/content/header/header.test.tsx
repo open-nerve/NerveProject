@@ -23,8 +23,6 @@ import { useIntakeActions } from "./use-intake-actions";
 // status's primary action; copying the work item's link (the clipboard's write a stand-in the test lets or refuses).
 
 const held = vi.hoisted(() => ({ copy: vi.fn(), actions: undefined as IntakeActions | undefined }));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/utils", async (original) => ({
   ...(await original<typeof import("@nerve/utils")>()),
   copyUrlToClipboard: held.copy,
@@ -42,19 +40,8 @@ vi.mock("@/hooks/store/user", () => ({
 
 let tab: Awaited<ReturnType<typeof intakeTab>>;
 let host: HTMLDivElement, root: Root;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(async () => {
   vi.useFakeTimers();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-  vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([]);
-  toasts.length = 0;
   held.copy.mockReset();
   tab = await intakeTab();
   host = document.createElement("div");
@@ -65,9 +52,6 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   tab.app.dispose();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const ADMIN = 20 as const;

@@ -6,7 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProjectNavigation } from "@nerve/api-client";
 import { emptyStores, stores } from "@/hooks/store/fake-store-hooks";
-import { heldChange, lateSettlings, pageSettled, signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { heldChange, lateSettlings, pageSettled, switchAccount } from "@/lib/auth/fake-tab";
 import { drawnOnce } from "@/lib/fake-component";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
@@ -26,8 +26,6 @@ vi.mock("@/hooks/store/use-project-preferences", async () => {
     useProjectPreferences: () => ({ ...fake.useProjectPreferences(), updateNavigation: preferences.updateNavigation }),
   };
 });
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
-vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n"));
 
 /** The caller's tab bar in Web as nerve last answered it. */
 const held: ProjectNavigation = { default_tab: "cycles", hide_in_more_menu: ["views"] };
@@ -47,11 +45,9 @@ const made = () => {
 };
 
 beforeEach(() => {
-  signedIn();
   emptyStores();
   stores.navigations = { "p-web": held };
   preferences.updateNavigation.mockClear();
-  toasts.length = 0;
 });
 
 describe("useTabPreferences", () => {

@@ -3,7 +3,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { heldChange, lateSettlingsAnswering, pageSettled, signedIn, switchAccount } from "@/lib/auth/fake-tab";
+import { heldChange, lateSettlingsAnswering, pageSettled, switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import { useFollowedChange, useFollowedChanges, useMounted } from "./use-followed-change";
@@ -12,7 +12,6 @@ import { useFollowedChange, useFollowedChanges, useMounted } from "./use-followe
 // out until nerve answers, and followed while the tab is in the session it was sent in and the component, or its page,
 // is there. Row is a component of Page, which outlives it.
 
-vi.mock("@nerve/propel/toast", () => import("@/lib/fake-toast"));
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 
 let root: Root;
@@ -32,10 +31,7 @@ function Page({ row }: { row: boolean }) {
 }
 const show = (row: boolean) => act(async () => root.render(<Page row={row} />));
 
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(async () => {
-  signedIn();
-  toasts.length = 0;
   root = createRoot(document.createElement("div"));
   await show(true);
 });
