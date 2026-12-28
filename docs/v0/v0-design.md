@@ -470,7 +470,7 @@ modules/issue/
 
 加一个模块：
 1. 接口描述 `api/modules/<模块>.yaml`，每条路径列进 `api/openapi.yaml`（`TestRootListsEveryModulePath`、`TestEveryOperationIsTaggedWithItsModule`），`make gen`。
-2. 迁移，与 `server/sqlc.yaml` 里它自己的一项（`TestSQLCSchemaScope`）。软删的表列进模块的 `Purger`（`TestPurgeCatalogCoversTablesAndIncomingKeys`）；挂在项目、工作区、工作项下面的表随它们删除（`TestDeletingAProjectLeavesNoUndeletedRowUnderIt` 等三条照数据库的外键找表）。**没有外键、只存一个 id 的表，没有测试会找到它**：这种表要自己写删除的用例。
+2. 迁移，与 `server/sqlc.yaml` 里它自己的一项（`TestSQLCSchemaScope`）。软删的表列进模块的 `Purger`（`TestPurgeCatalogCoversTablesAndIncomingKeys`）；挂在项目、工作区、工作项下面的表随它们删除（`TestDeletingAProjectLeavesNoUndeletedRowUnderIt` 等三条照数据库的外键找表）。**只存了一个 id、没有做成外键的列（收藏与最近访问的目标就是），没有测试会顺着它找到那些行**：这种列要自己写删除的用例。
 3. 目录 `domain`、`app`、`adapter` 与模块根（架构测试）；适配器的测试经 `apitest.Main` 跑（`TestEveryModuleRunsItsHTTPTestsThroughMain`）。
 4. 动作在模块的 `Actions()`，规则在 `access`（`TestEveryModuleDeclaresItsActionsOrHasNone`、`TestEveryActionHasARuleAndEveryRuleAnAction`），每个操作列进权限矩阵（`TestThePermissionMatrixCoversEveryOperation`）。
 5. 组合根：`modules`、`served` 与 `Provide` 的结果各加一项，都按位置写（编译器）；`Deps` 的字段给全（`TestDepsLiteralsGiveEveryField`）；模块交出来的订阅、任务、清理、事件类型都要有人用（`TestBootstrapTakesWhatEachModuleOffers`），路由与公开操作和契约一样（`TestAPIRoutesAreTheContractsOperations`、`TestPublicOperationsAreTheContractsPublicOperations`）。
