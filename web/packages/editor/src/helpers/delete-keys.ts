@@ -1,6 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { isiOS, isMacOS } from "@tiptap/core";
-import type { Node } from "@tiptap/pm/model";
+import type { Editor } from "@tiptap/core";
+import type { Node, ResolvedPos } from "@tiptap/pm/model";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 
 type Handler = () => boolean;
@@ -26,19 +27,27 @@ export const deleteKeys = (handler: Handler): Record<string, Handler> => ({
   }),
 });
 
+/** The caret, where it is in a text and nothing is selected. */
+export const caretOf = ({ state: { selection } }: Editor) =>
+  selection instanceof TextSelection ? selection.$cursor : null;
+
 /**
- * Where a Backspace that joins nothing goes from the block at `pos`: the end of the last text above it, or what is no text
- * there (an image, a table), selected. Null at the top of the document and of a table's cell.
+ * What is right above the block at `pos`, or right below it: the near end of the next text there, or what is no text there
+ * (an image, a table), selected. Null where the document ends, or a table's cell.
  */
-export const selectionAbove = (doc: Node, pos: number) => {
+export const selectionBeside = (doc: Node, pos: number, side: "above" | "below") => {
+  const isAbove = side === "above";
+  const nextTo = ($at: ResolvedPos) => (isAbove ? $at.nodeBefore : $at.nodeAfter);
   let $pos = doc.resolve(pos);
-  while (!$pos.nodeBefore && $pos.depth > 0 && !$pos.parent.type.spec.isolating) $pos = doc.resolve($pos.before());
-  let above = $pos.nodeBefore;
-  let end = $pos.pos;
-  while (above?.lastChild && !above.isTextblock && !above.type.spec.isolating) {
-    above = above.lastChild;
-    end--;
+  while (!nextTo($pos) && $pos.depth > 0 && !$pos.parent.type.spec.isolating)
+    $pos = doc.resolve(isAbove ? $pos.before() : $pos.after());
+  let beside = nextTo($pos);
+  let edge = $pos.pos;
+  while (beside?.firstChild && !beside.isTextblock && !beside.type.spec.isolating) {
+    beside = isAbove ? beside.lastChild : beside.firstChild;
+    edge += isAbove ? -1 : 1;
   }
-  if (!above) return null;
-  return above.isTextblock ? TextSelection.create(doc, end - 1) : NodeSelection.create(doc, end - above.nodeSize);
+  if (!beside) return null;
+  if (beside.isTextblock) return TextSelection.create(doc, isAbove ? edge - 1 : edge + 1);
+  return NodeSelection.create(doc, isAbove ? edge - beside.nodeSize : edge);
 };

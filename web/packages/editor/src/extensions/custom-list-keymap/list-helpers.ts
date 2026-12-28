@@ -12,15 +12,12 @@ import type { Transaction } from "@tiptap/pm/state";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
 // helpers
-import { selectionAbove } from "@/helpers/delete-keys";
+import { caretOf, selectionBeside } from "@/helpers/delete-keys";
 
 const LISTS = new Set<string>([CORE_EXTENSIONS.BULLET_LIST, CORE_EXTENSIONS.ORDERED_LIST, CORE_EXTENSIONS.TASK_LIST]);
 const ITEMS = new Set<string>([CORE_EXTENSIONS.LIST_ITEM, CORE_EXTENSIONS.TASK_ITEM]);
 const isList = (node: Node | null) => !!node && LISTS.has(node.type.name);
 const isItem = (node: Node) => ITEMS.has(node.type.name);
-
-/** The caret, where it is in a text and nothing is selected. */
-const caretOf = ({ state: { selection } }: Editor) => (selection instanceof TextSelection ? selection.$cursor : null);
 
 /**
  * Joins the next text to the one that ends at `end`, where an item of a list begins or ends between the two. All else that
@@ -51,7 +48,7 @@ const joinNextText = (tr: Transaction, end: number) => {
 /** Joins the text at the caret to the last one above `pos`, or selects what is no text there. */
 const joinToTextAbove = ({ state, view }: Editor, pos: number) => {
   const { tr } = state;
-  const above = selectionAbove(tr.doc, pos);
+  const above = selectionBeside(tr.doc, pos, "above");
   if (!above) return false;
   const { from } = above;
   const joined = above instanceof TextSelection && joinNextText(tr, from);

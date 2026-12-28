@@ -150,6 +150,42 @@ it.each(["table(row(cell(p:|)) row(cell(p:a)))", "table(row(cell(p:|) cell(p:a))
   }
 );
 
+it.each<[before: string, after: string, afterNext: string]>([
+  [
+    "p:a| callout(table(row(cell(p:b) cell(p:c))) p:d)",
+    "p:a callout(*table(row(cell(p:b) cell(p:c))) p:d)",
+    "p:a callout(p:|d)",
+  ],
+  ["p:a| quote(table(row(cell(p:b))) p:c)", "p:a quote(*table(row(cell(p:b))) p:c)", "p:a quote(p:|c)"],
+  ["p:a| callout(quote(table(row(cell(p:b)))))", "p:a callout(quote(*table(row(cell(p:b)))))", "p:a|"],
+  // an empty paragraph goes itself
+  [
+    "p:| callout(table(row(cell(p:a))) p:b)",
+    "callout(table(row(cell(p:|a))) p:b)",
+    "callout(table(row(cell(p:|a))) p:b)",
+  ],
+  // an image is no table: it goes at once
+  ["p:a| image p:b", "p:a| p:b", "p:a|b"],
+  // inside of a text the browser takes the letter
+  [
+    "p:a|b callout(table(row(cell(p:c))))",
+    "p:a|b callout(table(row(cell(p:c))))",
+    "p:a|b callout(table(row(cell(p:c))))",
+  ],
+  // the next cell is no block below
+  [
+    "table(row(cell(p:a|) cell(table(row(cell(p:b))))))",
+    "table(row(cell(p:a|) cell(table(row(cell(p:b))))))",
+    "table(row(cell(p:a|) cell(table(row(cell(p:b))))))",
+  ],
+])("Delete above a block that begins with a table selects the table alone, in %s", (before, after, afterNext) => {
+  open(before);
+  press(editor, "Delete");
+  expect(read()).toBe(after);
+  press(editor, "Delete");
+  expect(read()).toBe(afterNext);
+});
+
 /** Selects the whole of the cell that holds the bar, as a drag over its edge does. */
 function openCell(written: string) {
   open(written);
@@ -200,6 +236,7 @@ const BLOCKS = [
   "quote(p:x p:x)",
   "callout(p:x)",
   "callout(p:x p:x)",
+  "callout(table(row(cell(p:x) cell(p:x))) p:x)",
   "table(row(cell(p:x) cell(p:x)))",
   "table(row(cell(p:x)))",
   "image",
@@ -245,20 +282,11 @@ function contentOf(doc: Node) {
 }
 const said = (content: { what: string }[]) => content.map(({ what }) => what).join(" ");
 
-/** The block that is selected, with the one that is all it holds. */
-const nameOf = (block: Node): string =>
-  block.type.name !== TYPES.table && block.childCount === 1
-    ? `${NAMES[block.type.name]}(${nameOf(block.child(0))})`
-    : NAMES[block.type.name]!;
-
 // What ProseMirror does with a block that no text can be joined to is left to it: an image or a rule right beside the
 // caret goes at once; a table is selected, and what is selected goes with the next press.
-it.each<[Deleting, selects: string[]]>([
-  ["Backspace", ["image", "rule", "table"]],
-  ["Delete", ["callout(table)", "image", "quote(table)", "rule", "table"]],
-])(
+it.each<[Deleting]>([["Backspace"], ["Delete"]])(
   "%s, pressed on wherever two blocks meet, takes away nothing but an image, a rule or a table, and changes no order",
-  (key, selects) => {
+  (key) => {
     const wrong: string[] = [];
     const selected = new Set<string>();
     for (const { before } of carets(key))
@@ -279,14 +307,14 @@ it.each<[Deleting, selects: string[]]>([
           wrong.push(`${before} -> ${read()}`);
         const { selection: after } = editor.state;
         if (after instanceof NodeSelection) {
-          selected.add(nameOf(after.node));
+          selected.add(NAMES[after.node.type.name]!);
           // the block beyond the caret, never the one the caret was in
           if (selection instanceof TextSelection && selection.from > after.from && selection.from < after.to)
             wrong.push(`${before} -> ${read()}, which held the caret`);
         }
       }
     expect(wrong).toEqual([]);
-    expect([...selected].toSorted()).toEqual(selects);
+    expect([...selected].toSorted()).toEqual(["image", "rule", "table"]);
   }
 );
 

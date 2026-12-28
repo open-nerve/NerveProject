@@ -8,7 +8,7 @@ import { ReactNodeViewRenderer } from "@tiptap/react";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
 // helpers
-import { backspaceKeys, selectionAbove } from "@/helpers/delete-keys";
+import { backspaceKeys, selectionBeside } from "@/helpers/delete-keys";
 // local imports
 import { CustomCalloutBlock } from "./block";
 import type { CustomCalloutNodeViewProps } from "./block";
@@ -57,7 +57,7 @@ export const CustomCalloutExtension = CustomCalloutExtensionConfig.extend<
       // one with nothing in it goes
       if (callout.childCount === 1 && !$from.parent.content.size) return false;
       if (this.editor.commands.undoInputRule()) return true;
-      const above = selectionAbove(state.doc, $from.before(-1));
+      const above = selectionBeside(state.doc, $from.before(-1), "above");
       if (above) view.dispatch(state.tr.setSelection(above).scrollIntoView());
       return true;
     });

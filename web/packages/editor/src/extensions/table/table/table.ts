@@ -6,7 +6,7 @@
 
 import type { CommandProps, ParentConfig } from "@tiptap/core";
 import { callOrReturn, getExtensionField, mergeAttributes, Node } from "@tiptap/core";
-import { TextSelection } from "@tiptap/pm/state";
+import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import type { Command } from "@tiptap/pm/state";
 import {
   addColumnAfter,
@@ -22,7 +22,7 @@ import {
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
 // helpers
-import { backspaceKeys, deleteKeys } from "@/helpers/delete-keys";
+import { backspaceKeys, caretOf, deleteKeys, selectionBeside } from "@/helpers/delete-keys";
 // local imports
 import { DEFAULT_COLUMN_WIDTH } from "../column-widths";
 import { TableDragStatePlugin } from "../plugins/drag-state";
@@ -171,6 +171,17 @@ export const Table = Node.create<TableOptions>({
     // prosemirror-tables has the second for the plain keys, and those with Command, alone
     const onDelete = () =>
       handleDeleteKeyOnTable(this.editor) || deleteCellSelection(this.editor.state, this.editor.view.dispatch);
+    // At the end of a text. ProseMirror would select all of the block below, a callout with more in it, where that begins
+    // with a table; an empty paragraph it takes away.
+    const selectTableBelow = () => {
+      const { state, view } = this.editor;
+      const $caret = caretOf(this.editor);
+      if (!$caret?.parentOffset || $caret.parentOffset < $caret.parent.content.size) return false;
+      const below = selectionBeside(state.doc, $caret.after(), "below");
+      if (!(below instanceof NodeSelection) || below.node.type !== this.type) return false;
+      view.dispatch(state.tr.setSelection(below).scrollIntoView());
+      return true;
+    };
     return {
       Tab: () => {
         if (!this.editor.isActive(CORE_EXTENSIONS.TABLE)) return false;
@@ -204,7 +215,7 @@ export const Table = Node.create<TableOptions>({
         return this.editor.commands.goToPreviousCell();
       },
       ...backspaceKeys(onDelete),
-      ...deleteKeys(onDelete),
+      ...deleteKeys(() => onDelete() || selectTableBelow()),
     };
   },
 
