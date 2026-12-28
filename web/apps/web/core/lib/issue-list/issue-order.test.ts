@@ -87,7 +87,7 @@ function fixtureRow(row: Scenario["rows"][number], order: IssueListOrder): Row {
   return { id: issue.id, key, updatedAt: issue.updated_at };
 }
 
-test("ordersAllSharedFixtureScenarios", () => {
+test("orders the work items of every scenario shared with the server as the server does, both ways", () => {
   for (const { name, key } of fixture.name_keys) expect(issueNameKey(name)).toBe(key);
   expect(fixture.scenarios).toHaveLength(13);
   for (const scenario of fixture.scenarios) {
@@ -106,7 +106,7 @@ test("ordersAllSharedFixtureScenarios", () => {
   }
 });
 
-test("preservesRawFixtureIntegerTokens", () => {
+test("the shared scenarios keep the whole numbers that JSON would round", () => {
   const counts = fixture.scenarios.find((scenario) => scenario.order === "sub_issues_count");
   expect(counts?.rows.map((row) => row.key)).toEqual([
     9007199254740992n,
@@ -116,14 +116,14 @@ test("preservesRawFixtureIntegerTokens", () => {
   ]);
 });
 
-test("comparesUnicodeCodePointsWithoutLocaleOrUTF16Order", () => {
+test("names compare by code point, not as a language orders them nor as UTF-16 writes them", () => {
   expect(compareCodePoints("～", "😀")).toBeLessThan(0);
   expect(compareCodePoints("z", "Ä")).toBeLessThan(0);
   expect(compareCodePoints("a", "aa")).toBeLessThan(0);
   expect(compareCodePoints("same", "same")).toBe(0);
 });
 
-test("comparesSameMillisecondVersionsExactly", () => {
+test("versions within one millisecond compare exactly, however many digits and whatever offset they are written with", () => {
   expect(compareIssueTime("2026-10-17T10:00:00.123456Z", "2026-10-17T10:00:00.123457Z")).toBeLessThan(0);
   expect(compareIssueTime("2026-10-17T10:00:00.1Z", "2026-10-17T10:00:00.100000000Z")).toBe(0);
   expect(compareIssueTime("2026-10-17T18:00:00.123456789+08:00", "2026-10-17T10:00:00.123456789Z")).toBe(0);
@@ -131,13 +131,13 @@ test("comparesSameMillisecondVersionsExactly", () => {
 });
 
 test.each(["invalid", "2026-02-30T00:00:00Z", "2026-10-17T10:00:00.1234567890Z", "2026-10-17T24:00:00Z", "2026-10-17"])(
-  "rejectsInvalidVersion %s",
+  "refuses a version that is no exact time: %s",
   (time) => {
     expect(() => compareIssueTime(time, issueOf("a").updated_at)).toThrow();
   }
 );
 
-test("safeIssueCountProducesExactSortKey", () => {
+test("a count up to the greatest exact one is its own sort key", () => {
   const issue: Issue = { ...issueOf("a"), sub_issues_count: Number.MAX_SAFE_INTEGER, link_count: 2 };
   expect(issueSortKey(issue, "sub_issues_count", emptyCatalog)).toBe(9007199254740991n);
   expect(issueSortKey(issue, "-link_count", emptyCatalog)).toBe(2n);
@@ -175,18 +175,23 @@ test("attachment counts use exact integer ordering and directional UUID ties", (
   ).toBeLessThan(0);
 });
 
-test.each([Number.MAX_SAFE_INTEGER + 1, -1, 0.5, Infinity, NaN])("unsafeIssueCountIsRejected %s", (count) => {
-  expect(() => issueSortKey({ ...issueOf("a"), sub_issues_count: count }, "sub_issues_count", emptyCatalog)).toThrow();
-});
+test.each([Number.MAX_SAFE_INTEGER + 1, -1, 0.5, Infinity, NaN])(
+  "refuses a count that is no exact whole number: %s",
+  (count) => {
+    expect(() =>
+      issueSortKey({ ...issueOf("a"), sub_issues_count: count }, "sub_issues_count", emptyCatalog)
+    ).toThrow();
+  }
+);
 
-test("nullKeysStayLastAndEqualIDsFollowDirection", () => {
+test("a work item without the value comes last in a descending order too, and equal ones go by id in the order's direction", () => {
   const a: Row = { id: "a", key: null, updatedAt: issueOf("a").updated_at };
   const b: Row = { ...a, id: "b" };
   expect(compareRows(a, b, "-start_date")).toBeGreaterThan(0);
   expect(compareRows(a, { ...b, key: "2026-01-01" }, "-start_date")).toBeGreaterThan(0);
 });
 
-test("ordersRealIssuePrioritiesByServerRanksInBothDirections", () => {
+test("priorities order by the server's ranks, both ways", () => {
   // Row priority order (M4 §3.16) differs from the priority group display order.
   const samples: { id: string; priority: IssuePriority; rank: number }[] = [
     { id: "00000000-0000-0000-0000-000000000008", priority: "none", rank: 0 },
@@ -226,7 +231,7 @@ test("ordersRealIssuePrioritiesByServerRanksInBothDirections", () => {
     ]);
 });
 
-test("sharedPrioritySamplesRepresentNoneNoneUrgentIssues", () => {
+test("the priorities of the shared scenario are none, none and urgent, as the server's test has them", () => {
   const scenario = fixture.scenarios.find((item) => item.order === "priority")!;
   // These are the actual priorities assigned to the shared samples by the server test.
   const priorities: IssuePriority[] = ["none", "none", "urgent"];

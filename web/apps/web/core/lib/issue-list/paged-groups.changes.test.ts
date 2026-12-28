@@ -1,5 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { expect, test } from "vitest";
+import { describe, expect, it, test } from "vitest";
 import { issuePageOf, listContext, listGroup, listIssue, listRow, pageMeta } from "@/store/issue/fake-issues";
 import { decodePage, mergePages, type PagedGroups } from "./paged-groups";
 import { confirmGroups as confirmWithSources, type ConfirmedIssueChange } from "./paged-groups.changes";
@@ -10,66 +10,72 @@ const confirmGroups = (...args: Parameters<typeof confirmWithSources>) =>
   confirmWithSources(args[0], args[1], args[2], new Set([0]));
 
 const afterTime = "2026-10-28T00:00:00.000001Z";
-// G01–16: frozen old/new membership × row presence × new key inside/outside.
-// The original row wins over frozen membership; complete absence wins over both.
-const cases = [
-  ["G01", true, true, true, true, 5, 5, true],
-  ["G02", true, true, true, false, 5, 5, false],
-  ["G03", true, true, false, true, 5, 6, true],
-  ["G04", true, true, false, false, 5, 6, false],
-  ["G05", true, false, true, true, 4, 4, false],
-  ["G06", true, false, true, false, 4, 4, false],
-  ["G07", true, false, false, true, 4, 5, false],
-  ["G08", true, false, false, false, 4, 5, false],
-  ["G09", false, true, true, true, 5, 5, true],
-  ["G10", false, true, true, false, 5, 5, false],
-  ["G11", false, true, false, true, 6, 6, true],
-  ["G12", false, true, false, false, 6, 6, false],
-  ["G13", false, false, true, true, 4, 4, false],
-  ["G14", false, false, true, false, 4, 4, false],
-  ["G15", false, false, false, true, 5, 5, false],
-  ["G16", false, false, false, false, 5, 5, false],
-] as const;
-for (const [name, old, next, present, inside, unfinishedTotal, completeTotal, visible] of cases) {
-  for (const complete of [false, true])
-    test(`${name} complete=${complete}`, () => {
-      const before = listIssue("x", 4, { state_id: old ? "A" : "B" });
-      const after = listIssue("x", inside ? 6 : 20, { state_id: next ? "A" : "B", updated_at: afterTime });
-      const value: PagedGroups = {
+/**
+ * A group that counts 5, as one of its work items is confirmed: whether it was in the group as the change was sent and
+ * is in it now, whether the list held its row there, whether its new place is within what was read; and what the group
+ * then counts, and whether it shows it, where there is more of it to read and where it was read to its end. The row
+ * that was held goes before what the work item was, and a group read to its end holds all that it counts.
+ */
+const CASES = [
+  { was: true, is: true, held: true, within: true, total: { more: 5, end: 5 }, shown: { more: true, end: true } },
+  { was: true, is: true, held: true, within: false, total: { more: 5, end: 5 }, shown: { more: false, end: true } },
+  { was: true, is: true, held: false, within: true, total: { more: 5, end: 6 }, shown: { more: true, end: true } },
+  { was: true, is: true, held: false, within: false, total: { more: 5, end: 6 }, shown: { more: false, end: true } },
+  { was: true, is: false, held: true, within: true, total: { more: 4, end: 4 }, shown: { more: false, end: false } },
+  { was: true, is: false, held: true, within: false, total: { more: 4, end: 4 }, shown: { more: false, end: false } },
+  { was: true, is: false, held: false, within: true, total: { more: 4, end: 5 }, shown: { more: false, end: false } },
+  { was: true, is: false, held: false, within: false, total: { more: 4, end: 5 }, shown: { more: false, end: false } },
+  { was: false, is: true, held: true, within: true, total: { more: 5, end: 5 }, shown: { more: true, end: true } },
+  { was: false, is: true, held: true, within: false, total: { more: 5, end: 5 }, shown: { more: false, end: true } },
+  { was: false, is: true, held: false, within: true, total: { more: 6, end: 6 }, shown: { more: true, end: true } },
+  { was: false, is: true, held: false, within: false, total: { more: 6, end: 6 }, shown: { more: false, end: true } },
+  { was: false, is: false, held: true, within: true, total: { more: 4, end: 4 }, shown: { more: false, end: false } },
+  { was: false, is: false, held: true, within: false, total: { more: 4, end: 4 }, shown: { more: false, end: false } },
+  { was: false, is: false, held: false, within: true, total: { more: 5, end: 5 }, shown: { more: false, end: false } },
+  { was: false, is: false, held: false, within: false, total: { more: 5, end: 5 }, shown: { more: false, end: false } },
+];
+describe.each([
+  ["of which there is more to read", "more"],
+  ["read to its end", "end"],
+] as const)("a group %s", (_, read) => {
+  const cases = CASES.map((each) => {
+    const { was, is, held, within, total, shown } = each;
+    const item = `${was ? "was" : "was not"} in it and ${is ? "is" : "is not"} now, its row ${held ? "held" : "not held"}`;
+    const counts = `counts ${total[read]} and ${shown[read] ? "shows" : "does not show"} a work item that ${item}`;
+    return [`${counts}, its place ${within ? "within" : "past"} what was read`, each] as const;
+  });
+  it.each(cases)("%s", (_name, { was, is, held, within, total, shown }) => {
+    const before = listIssue("x", 4, { state_id: was ? "A" : "B" });
+    const after = listIssue("x", within ? 6 : 20, { state_id: is ? "A" : "B", updated_at: afterTime });
+    const value: PagedGroups = {
+      total: 9,
+      groups: new Map([
+        ["A", listGroup(5, held ? [listRow("x", 4)] : [], read === "end")],
+        ["B", listGroup(4, [], false, 0)],
+      ]),
+    };
+    const original = structuredClone(value);
+    const result = confirmGroups(
+      value,
+      { id: "x", beforeSnapshot: { kind: "known", issue: before }, after },
+      listContext({ group_by: "state_id" })
+    );
+    const rows = shown[read] ? [listRow("x", within ? 6 : 20, afterTime)] : [];
+    expect(result).toMatchObject({
+      value: {
         total: 9,
         groups: new Map([
-          ["A", listGroup(5, present ? [listRow("x", 4)] : [], complete)],
-          ["B", listGroup(4, [], false, 0)],
+          ["A", { ...original.groups.get("A")!, total: total[read], rows }],
+          ["B", { ...original.groups.get("B")!, total: was === is ? 4 : was ? 5 : 3 }],
         ]),
-      };
-      const original = structuredClone(value);
-      const result = confirmGroups(
-        value,
-        { id: "x", beforeSnapshot: { kind: "known", issue: before }, after },
-        listContext({ group_by: "state_id" })
-      );
-      expect(result).toMatchObject({
-        value: {
-          total: 9,
-          groups: new Map([
-            [
-              "A",
-              {
-                ...original.groups.get("A")!,
-                total: complete ? completeTotal : unfinishedTotal,
-                rows: (complete ? next : visible) ? [listRow("x", inside ? 6 : 20, afterTime)] : [],
-              },
-            ],
-            ["B", { ...original.groups.get("B")!, total: old === next ? 4 : old ? 5 : 3 }],
-          ]),
-        },
-        verifyIds: [],
-      });
-      expect(value).toEqual(original);
+      },
+      verifyIds: [],
     });
-}
+    expect(value).toEqual(original);
+  });
+});
 
-test("I2-8 createsOmittedEmptyGroupAndLaneCell", () => {
+test("a new work item makes the group and the lane it is in, which nerve had left out as empty", () => {
   const after = listIssue("new", 30, { label_ids: ["L"], assignee_ids: ["U"] });
   const result = confirmGroups(
     { total: 0, groups: new Map(), subgroupTotals: new Map() },
@@ -111,7 +117,7 @@ test("I2-8 createsOmittedEmptyGroupAndLaneCell", () => {
   });
 });
 
-test("multivalueCountsOuterGroupsAndSubgroupTotalsIndependently", () => {
+test("a work item in several groups and lanes is counted in and out of each group, lane and cell by itself", () => {
   const context = listContext({ group_by: "label_id", sub_group_by: "assignee_id" });
   const before = listIssue("x", 4, { label_ids: ["L", "M"], assignee_ids: ["U", "V"] });
   const after = { ...before, label_ids: ["M", "N"], assignee_ids: ["V"], updated_at: afterTime };
@@ -180,7 +186,10 @@ test("multivalueCountsOuterGroupsAndSubgroupTotalsIndependently", () => {
   ]);
 });
 
-test.each([false, true])("archiveAndUnarchiveRespectTheListScope archived=%s", (archived) => {
+test.each([
+  ["archived", false],
+  ["taken out of the archive", true],
+])("a work item %s leaves the list it was in, the open ones' or the archive's, and joins the other", (_, archived) => {
   const before = listIssue("x", 4, { archived_at: archived ? afterTime : null });
   const after = { ...before, archived_at: archived ? null : afterTime, updated_at: afterTime };
   for (const queryArchived of [false, true]) {
@@ -200,7 +209,7 @@ test.each([false, true])("archiveAndUnarchiveRespectTheListScope archived=%s", (
   }
 });
 
-test("I2-1 alreadyAnsweredVersionOnlyPlacesAndDoesNotDoubleCount", () => {
+test("a change whose version the list already holds is not counted again", () => {
   const after = listIssue("x", 4, { updated_at: afterTime });
   const value: PagedGroups = { total: 7, groups: new Map([["", listGroup(7, [listRow("x", 4, afterTime)])]]) };
   expect(confirmGroups(value, { id: "x", beforeSnapshot: { kind: "absent" }, after }, listContext())).toMatchObject({
@@ -209,7 +218,7 @@ test("I2-1 alreadyAnsweredVersionOnlyPlacesAndDoesNotDoubleCount", () => {
   });
 });
 
-test("unknownBeforeMarksOnlyPotentiallyAffectedPartsWithoutGuessingCounts", () => {
+test("where nobody knows what a work item was, each group it may have been in is to be read again and none counted anew; where it is known, the groups it was never in stay as they are", () => {
   const value: PagedGroups = {
     total: 9,
     groups: new Map([
@@ -239,17 +248,20 @@ test("unknownBeforeMarksOnlyPotentiallyAffectedPartsWithoutGuessingCounts", () =
   expect(known.groups.get("B")).toEqual(value.groups.get("B"));
 });
 
-test.each([{ mention_id: ["me"] }, { subscriber_id: ["me"] }])("unobservableProjectFilterMarksStale %j", (query) => {
-  const value: PagedGroups = { total: 5, groups: new Map([["", listGroup(5)]]) };
-  const result = confirmGroups(
-    value,
-    { id: "x", beforeSnapshot: { kind: "absent" }, after: listIssue("x", 4) },
-    listContext(query)
-  ).value;
-  expect(result).toMatchObject({ ...value, groups: new Map([["", { ...value.groups.get("")!, stale: true }]]) });
-});
+test.each([{ mention_id: ["me"] }, { subscriber_id: ["me"] }])(
+  "a list asking for %j, which no field of a new work item tells of, is to be read again, its count as it was",
+  (query) => {
+    const value: PagedGroups = { total: 5, groups: new Map([["", listGroup(5)]]) };
+    const result = confirmGroups(
+      value,
+      { id: "x", beforeSnapshot: { kind: "absent" }, after: listIssue("x", 4) },
+      listContext(query)
+    ).value;
+    expect(result).toMatchObject({ ...value, groups: new Map([["", { ...value.groups.get("")!, stale: true }]]) });
+  }
+);
 
-test("I2-9 dropOutsideWindowExtendsDisplayWithoutMovingServerCursor", () => {
+test("a work item dropped past what was read is shown there, and the next page still starts where nerve's last one ended", () => {
   const value: PagedGroups = { total: 5, groups: new Map([["", listGroup(5, [listRow("edge", 10)])]]) };
   const result = confirmGroups(
     value,
@@ -264,7 +276,7 @@ test("I2-9 dropOutsideWindowExtendsDisplayWithoutMovingServerCursor", () => {
   });
 });
 
-test("I2-4 movingLastRowNeverRecomputesDisplayBoundary", () => {
+test("the last row read, moved further down, is shown no more, and what was read still ends where it did", () => {
   const before = listIssue("edge", 10);
   const value: PagedGroups = {
     total: 5,
@@ -282,7 +294,7 @@ test("I2-4 movingLastRowNeverRecomputesDisplayBoundary", () => {
   expect(result.groups.get("")).toEqual({ ...value.groups.get("")!, rows: [listRow("a", 2)] });
 });
 
-test("D-204 confirmationDeletesWithoutAVersionAndSecondConfirmationIsInert", () => {
+test("a deletion, which has no version, takes the work item out once, however often it is confirmed", () => {
   const value: PagedGroups = { total: 1, groups: new Map([["", listGroup(1, [listRow("x", 4)], true)]]) };
   const change: ConfirmedIssueChange = {
     id: "x",
@@ -294,7 +306,7 @@ test("D-204 confirmationDeletesWithoutAVersionAndSecondConfirmationIsInert", () 
   expect(confirmGroups(once, change, listContext()).value).toEqual(once);
 });
 
-test("nullCreatorUsesNoneGroupAndNeverMatchesMeFilter", () => {
+test("a work item whose creator is gone is in the group of none, and is not one of the caller's own", () => {
   const after = listIssue("x", 4, { created_by_id: null });
   const created = confirmGroups(
     { total: 0, groups: new Map() },
@@ -336,7 +348,7 @@ test.each([
   import("@/lib/issue-list/queries").ProjectIssueQuery,
   Partial<import("@nerve/api-client").Issue>,
   boolean,
-][])("rowFilters %j %j", (query, fields, belongs) => {
+][])("a list asking for %j has a new work item of %j: %s", (query, fields, belongs) => {
   const value: PagedGroups = { total: 5, groups: new Map([["", listGroup(5)]]) };
   const result = confirmGroups(
     value,
@@ -349,7 +361,7 @@ test.each([
 });
 
 test.each(["assigned", "created", "subscribed"] as const)(
-  "memberRelationUsesTargetUserAndSubscribedStaysUnknown %s",
+  "a member's %s list has a new work item that its fields say is his, in its projects alone, and is to be read again where they do not say",
   (relation) => {
     const context: import("./paged-groups").ListContext = {
       ...listContext(),
@@ -380,7 +392,7 @@ test.each(["assigned", "created", "subscribed"] as const)(
   }
 );
 
-test("dropIntoFullCalendarCellAndEmptyLaneStaysVisible", () => {
+test("a work item dropped past what was read of a day's lane is shown there, and counted in the lane, the day and the list", () => {
   const context = listContext({ group_by: "target_date", sub_group_by: "priority" });
   const value: PagedGroups = {
     total: 4,
@@ -409,7 +421,7 @@ test("dropIntoFullCalendarCellAndEmptyLaneStaysVisible", () => {
   });
 });
 
-test("ownAfterRowInDestinationDoesNotHideOldMembershipOutsideSourceWindow", () => {
+test("a work item whose row nerve has given in its new group is still counted out of the old one, where it was past what was read", () => {
   const before = listIssue("x", 40, { state_id: "A" });
   const after = { ...before, state_id: "B", sort_order: 4, updated_at: afterTime };
   const value: PagedGroups = {
@@ -427,7 +439,7 @@ test("ownAfterRowInDestinationDoesNotHideOldMembershipOutsideSourceWindow", () =
   expect([result.groups.get("A")?.total, result.groups.get("B")?.total, result.total]).toEqual([4, 5, 9]);
 });
 
-test("memberConfirmationKeepsSameUserWorkspacesIsolated", () => {
+test("a member's list has only the changes of its own workspace, the same user being a member of another", () => {
   const value: PagedGroups = { total: 5, groups: new Map([["", listGroup(5, [listRow("held", 2)])]]) };
   const issue = listIssue("x", 4, { assignee_ids: ["target"], workspace_id: "id-ws" });
   for (const workspaceID of ["id-ws", "other-ws"]) {
@@ -456,114 +468,138 @@ test("memberConfirmationKeepsSameUserWorkspacesIsolated", () => {
   }
 });
 
-test.each([false, true])("I1 partialAfterCreateOnlyProvesItsOwnCounter lane=%s", (lane) => {
-  const context = listContext(lane ? { group_by: "label_id", sub_group_by: "assignee_id" } : { group_by: "state_id" });
-  const issue = listIssue("x", 4, { state_id: "B", label_ids: ["L"], assignee_ids: ["U"], updated_at: afterTime });
-  const value: PagedGroups = lane
-    ? {
-        total: 9,
-        subgroupTotals: new Map([["U", 8]]),
-        groups: new Map([["L", { ...listGroup(5), subgroups: new Map([["U", listGroup(4)]]) }]]),
-      }
-    : {
-        total: 9,
-        groups: new Map([
-          ["A", listGroup(5)],
-          ["B", listGroup(4)],
-        ]),
-      };
-  const raw = decodePage(
-    { ...issuePageOf([issue], "more"), total: 5 },
-    pageMeta(lane ? { group: "L", subgroup: "U" } : { group: "B" }),
-    context
-  );
-  const rawCopy = structuredClone(raw);
-  const merged = mergePages(value, raw, context);
-  expect(merged.total).toBe(9);
-  const change: ConfirmedIssueChange = { id: "x", beforeSnapshot: { kind: "absent" }, after: issue };
-  const confirmed = confirmGroups(merged, change, context);
-  expect(confirmed.value.total).toBe(10);
-  if (lane) {
-    expect([
-      confirmed.value.groups.get("L")?.total,
-      confirmed.value.subgroupTotals?.get("U"),
-      confirmed.value.groups.get("L")?.subgroups?.get("U")?.total,
-    ]).toEqual([6, 9, 5]);
-    expect(confirmed.value.groups.get("L")?.subgroups?.get("U")?.rows).toEqual([listRow("x", 4, afterTime)]);
-  } else {
-    expect([confirmed.value.groups.get("A")?.total, confirmed.value.groups.get("B")?.total]).toEqual([5, 5]);
-    expect(confirmed.value.groups.get("B")?.rows).toEqual([listRow("x", 4, afterTime)]);
-  }
-  expect([...confirmed.value.groups.values()].every((group) => !group.stale)).toBe(true);
-  expect(confirmGroups(confirmed.value, change, context)).toEqual(confirmed);
-  expect(raw).toEqual(rawCopy);
-});
-
-test.each([false, true])("I1 partialAfterDeleteAbsenceOnlyProvesItsOwnCounter lane=%s", (lane) => {
-  const context = listContext(lane ? { group_by: "label_id", sub_group_by: "assignee_id" } : { group_by: "state_id" });
-  const issue = listIssue("x", 4, { state_id: "B", label_ids: ["L"], assignee_ids: ["U"] });
-  const cell = listGroup(1, [listRow("x", 4)], true);
-  const value: PagedGroups = lane
-    ? {
-        total: 1,
-        subgroupTotals: new Map([["U", 1]]),
-        groups: new Map([["L", { ...listGroup(1, [], true), subgroups: new Map([["U", cell]]) }]]),
-      }
-    : { total: 1, groups: new Map([["B", cell]]) };
-  const raw = decodePage(issuePageOf([]), pageMeta(lane ? { group: "L", subgroup: "U" } : { group: "B" }), context);
-  const merged = mergePages(value, raw, context);
-  expect(merged.total).toBe(1);
-  const change: ConfirmedIssueChange = { id: "x", beforeSnapshot: { kind: "known", issue }, after: null };
-  const confirmed = confirmGroups(merged, change, context);
-  expect(confirmed.value.total).toBe(0);
-  if (lane) {
-    expect([
-      confirmed.value.groups.get("L")?.total,
-      confirmed.value.subgroupTotals?.get("U"),
-      confirmed.value.groups.get("L")?.subgroups?.get("U")?.total,
-    ]).toEqual([0, 0, 0]);
-    expect(confirmed.value.groups.get("L")?.subgroups?.get("U")?.rows).toEqual([]);
-  } else expect(confirmed.value.groups.get("B")?.total).toBe(0);
-  expect([...confirmed.value.groups.values()].every((group) => !group.stale)).toBe(true);
-  expect(confirmGroups(confirmed.value, change, context)).toEqual(confirmed);
-});
-
-test.each([false, true])("I1 wholeAfterAnswerAlreadyOwnsSharedCreateAndDeleteCounters lane=%s", (lane) => {
-  const context = listContext(lane ? { group_by: "label_id", sub_group_by: "assignee_id" } : { group_by: "state_id" });
-  const issue = listIssue("x", 4, { state_id: "B", label_ids: ["L"], assignee_ids: ["U"], updated_at: afterTime });
-  const raw = decodePage(
-    lane
+test.each([
+  ["group", false],
+  ["cell", true],
+])(
+  "a %s's page that already has a new work item answers for its own count alone: the others count it, once",
+  (_, lane) => {
+    const context = listContext(
+      lane ? { group_by: "label_id", sub_group_by: "assignee_id" } : { group_by: "state_id" }
+    );
+    const issue = listIssue("x", 4, { state_id: "B", label_ids: ["L"], assignee_ids: ["U"], updated_at: afterTime });
+    const value: PagedGroups = lane
       ? {
-          total: 10,
-          groups: [{ key: "L", total: 6, subgroups: [{ key: "U", total: 5, data: [issue], next_cursor: "more" }] }],
-          subgroup_totals: [{ key: "U", total: 9 }],
+          total: 9,
+          subgroupTotals: new Map([["U", 8]]),
+          groups: new Map([["L", { ...listGroup(5), subgroups: new Map([["U", listGroup(4)]]) }]]),
         }
       : {
-          total: 10,
-          groups: [
-            { key: "A", total: 5, data: [], next_cursor: "more" },
-            { key: "B", total: 5, data: [issue], next_cursor: "more" },
-          ],
-        },
-    pageMeta(),
-    context
-  );
-  expect(confirmGroups(raw, { id: "x", beforeSnapshot: { kind: "absent" }, after: issue }, context)).toMatchObject({
-    value: raw,
-    verifyIds: [],
-  });
-  const empty = decodePage({ total: 0, groups: [], ...(lane ? { subgroup_totals: [] } : {}) }, pageMeta(), context);
-  const confirmed = confirmGroups(
-    empty,
-    { id: "x", beforeSnapshot: { kind: "known", issue }, after: null },
-    context
-  ).value;
-  expect(confirmed.total).toBe(0);
-  expect([...confirmed.groups.values()].every((group) => group.total === 0 && !group.stale)).toBe(true);
-  if (lane) expect(confirmed.subgroupTotals?.get("U")).toBe(0);
-});
+          total: 9,
+          groups: new Map([
+            ["A", listGroup(5)],
+            ["B", listGroup(4)],
+          ]),
+        };
+    const raw = decodePage(
+      { ...issuePageOf([issue], "more"), total: 5 },
+      pageMeta(lane ? { group: "L", subgroup: "U" } : { group: "B" }),
+      context
+    );
+    const rawCopy = structuredClone(raw);
+    const merged = mergePages(value, raw, context);
+    expect(merged.total).toBe(9);
+    const change: ConfirmedIssueChange = { id: "x", beforeSnapshot: { kind: "absent" }, after: issue };
+    const confirmed = confirmGroups(merged, change, context);
+    expect(confirmed.value.total).toBe(10);
+    if (lane) {
+      expect([
+        confirmed.value.groups.get("L")?.total,
+        confirmed.value.subgroupTotals?.get("U"),
+        confirmed.value.groups.get("L")?.subgroups?.get("U")?.total,
+      ]).toEqual([6, 9, 5]);
+      expect(confirmed.value.groups.get("L")?.subgroups?.get("U")?.rows).toEqual([listRow("x", 4, afterTime)]);
+    } else {
+      expect([confirmed.value.groups.get("A")?.total, confirmed.value.groups.get("B")?.total]).toEqual([5, 5]);
+      expect(confirmed.value.groups.get("B")?.rows).toEqual([listRow("x", 4, afterTime)]);
+    }
+    expect([...confirmed.value.groups.values()].every((group) => !group.stale)).toBe(true);
+    expect(confirmGroups(confirmed.value, change, context)).toEqual(confirmed);
+    expect(raw).toEqual(rawCopy);
+  }
+);
 
-test("I1 resetCounterWithUncoveredAfterPositionStaysUncertainWhileSharedCounterAdvances", () => {
+test.each([
+  ["group", false],
+  ["cell", true],
+])(
+  "a %s's page that a deleted work item is gone from answers for its own count alone: the others count it out, once",
+  (_, lane) => {
+    const context = listContext(
+      lane ? { group_by: "label_id", sub_group_by: "assignee_id" } : { group_by: "state_id" }
+    );
+    const issue = listIssue("x", 4, { state_id: "B", label_ids: ["L"], assignee_ids: ["U"] });
+    const cell = listGroup(1, [listRow("x", 4)], true);
+    const value: PagedGroups = lane
+      ? {
+          total: 1,
+          subgroupTotals: new Map([["U", 1]]),
+          groups: new Map([["L", { ...listGroup(1, [], true), subgroups: new Map([["U", cell]]) }]]),
+        }
+      : { total: 1, groups: new Map([["B", cell]]) };
+    const raw = decodePage(issuePageOf([]), pageMeta(lane ? { group: "L", subgroup: "U" } : { group: "B" }), context);
+    const merged = mergePages(value, raw, context);
+    expect(merged.total).toBe(1);
+    const change: ConfirmedIssueChange = { id: "x", beforeSnapshot: { kind: "known", issue }, after: null };
+    const confirmed = confirmGroups(merged, change, context);
+    expect(confirmed.value.total).toBe(0);
+    if (lane) {
+      expect([
+        confirmed.value.groups.get("L")?.total,
+        confirmed.value.subgroupTotals?.get("U"),
+        confirmed.value.groups.get("L")?.subgroups?.get("U")?.total,
+      ]).toEqual([0, 0, 0]);
+      expect(confirmed.value.groups.get("L")?.subgroups?.get("U")?.rows).toEqual([]);
+    } else expect(confirmed.value.groups.get("B")?.total).toBe(0);
+    expect([...confirmed.value.groups.values()].every((group) => !group.stale)).toBe(true);
+    expect(confirmGroups(confirmed.value, change, context)).toEqual(confirmed);
+  }
+);
+
+test.each([
+  ["groups", false],
+  ["groups and lanes", true],
+])(
+  "a read of the whole list in %s that already has a creation or a deletion in it answers for every count",
+  (_, lane) => {
+    const context = listContext(
+      lane ? { group_by: "label_id", sub_group_by: "assignee_id" } : { group_by: "state_id" }
+    );
+    const issue = listIssue("x", 4, { state_id: "B", label_ids: ["L"], assignee_ids: ["U"], updated_at: afterTime });
+    const raw = decodePage(
+      lane
+        ? {
+            total: 10,
+            groups: [{ key: "L", total: 6, subgroups: [{ key: "U", total: 5, data: [issue], next_cursor: "more" }] }],
+            subgroup_totals: [{ key: "U", total: 9 }],
+          }
+        : {
+            total: 10,
+            groups: [
+              { key: "A", total: 5, data: [], next_cursor: "more" },
+              { key: "B", total: 5, data: [issue], next_cursor: "more" },
+            ],
+          },
+      pageMeta(),
+      context
+    );
+    expect(confirmGroups(raw, { id: "x", beforeSnapshot: { kind: "absent" }, after: issue }, context)).toMatchObject({
+      value: raw,
+      verifyIds: [],
+    });
+    const empty = decodePage({ total: 0, groups: [], ...(lane ? { subgroup_totals: [] } : {}) }, pageMeta(), context);
+    const confirmed = confirmGroups(
+      empty,
+      { id: "x", beforeSnapshot: { kind: "known", issue }, after: null },
+      context
+    ).value;
+    expect(confirmed.total).toBe(0);
+    expect([...confirmed.groups.values()].every((group) => group.total === 0 && !group.stale)).toBe(true);
+    if (lane) expect(confirmed.subgroupTotals?.get("U")).toBe(0);
+  }
+);
+
+test("a group's page that does not reach a new work item's place does not tell whether it counts it: the group is to be read again, and the list counts it", () => {
   const context = listContext({ group_by: "state_id" });
   const value: PagedGroups = {
     total: 9,
@@ -593,7 +629,7 @@ test("I1 resetCounterWithUncoveredAfterPositionStaysUncertainWhileSharedCounterA
   expect(result.verifyIds).toEqual([]);
 });
 
-test("I1 counterFactsKeepMultivalueCountsIndependentAcrossLaterConfirmations", () => {
+test("each count of a work item in several groups and lanes goes by the page that brought it, through one change after another", () => {
   const context = listContext({ group_by: "label_id", sub_group_by: "assignee_id" });
   const issue = listIssue("x", 4, { label_ids: ["L", "M"], assignee_ids: ["U", "V"], updated_at: afterTime });
   const value: PagedGroups = {
@@ -677,7 +713,7 @@ test("I1 counterFactsKeepMultivalueCountsIndependentAcrossLaterConfirmations", (
   ).toEqual(Array.from({ length: 9 }, () => [after.updated_at]));
 });
 
-test("I1 resetCounterCannotGuessFromKnownBeforeOutsideItsRange", () => {
+test("a group's page that does not reach a moved work item's new place does not tell whether it counts it, though where it was is known: the group it left counts it out all the same", () => {
   const context = listContext({ group_by: "state_id" });
   const value: PagedGroups = {
     total: 9,
@@ -704,7 +740,7 @@ test("I1 resetCounterCannotGuessFromKnownBeforeOutsideItsRange", () => {
   expect(confirmGroups(result.value, change, context)).toEqual(result);
 });
 
-test("I1 firstCellAnswerCannotPromoteRowsIntoOmittedParentAndLaneCounters", () => {
+test("the first page of a cell answers for the cell alone: its group, its lane and the list count its new work item themselves", () => {
   const context = listContext({ group_by: "label_id", sub_group_by: "assignee_id" });
   const issue = listIssue("x", 4, { label_ids: ["L"], assignee_ids: ["U"], updated_at: afterTime });
   const value: PagedGroups = { total: 0, groups: new Map(), subgroupTotals: new Map() };
