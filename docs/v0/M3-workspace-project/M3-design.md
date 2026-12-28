@@ -472,7 +472,7 @@ M2 决策点 3 要求停用"按 Plane 的本意"拒绝唯一的管理员。Plane
 
   | 列表 | 顺序 | 依据 |
   |---|---|---|
-  | 工作区 | 名称 | Plane `views/workspace/base.py:73` |
+  | 工作区 | 名称（ICU 的根规则 `und-x-icu`，与库的 locale 无关；项目的名称同） | Plane `views/workspace/base.py:73` |
   | 工作区成员、项目成员 | 加入的时间（`created_at`） | Plane 不排序；按加入先后最稳定 |
   | 邀请 | 创建时间，新的在前 | Plane `views/workspace/invite.py:251` |
   | 项目 | 调用者的 `sort_order`（不是成员的排在后面），再按名称 | Plane `views/project/base.py:104` |
