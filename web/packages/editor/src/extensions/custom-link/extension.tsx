@@ -152,11 +152,7 @@ export const CustomLinkExtension = Mark.create<LinkOptions, CustomLinkStorage>({
     const plugins: Plugin[] = [];
 
     if (this.options.autolink) {
-      plugins.push(
-        autolink({
-          type: this.type,
-        })
-      );
+      plugins.push(autolink(this.type, this.editor));
     }
 
     if (this.options.openOnClick) {

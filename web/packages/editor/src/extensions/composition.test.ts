@@ -1,6 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Editor } from "@tiptap/core";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { bare, createEditor, destroyEditors, selectBars, typeText } from "../editor-test-fixture";
 
 afterEach(() => {
@@ -69,6 +69,59 @@ describe.each([
     start(editor);
     expect(editor.state.selection.empty).toBe(true);
     expect(writesIn().closest("a")).toBeNull();
+  });
+});
+
+/** Composes a text, and waits until ProseMirror and its plugins are done with it. */
+const compose = async (editor: Editor, text: string) => {
+  start(editor);
+  // as the browser writes it, in one go
+  const { from, to } = editor.state.selection;
+  editor.view.dispatch(editor.state.tr.insertText(text, from, to));
+  const during = bare(editor.getHTML());
+  editor.view.dom.dispatchEvent(new CompositionEvent("compositionend"));
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  return during;
+};
+
+describe("an address that an input method writes", () => {
+  const ADDRESS = '<a href="https://x.test/a">https://x.test/a</a>';
+
+  it.each([
+    { content: "|", text: "https://x.test/a ", left: `${ADDRESS} ` },
+    { content: "a |b", text: "看 https://x.test/a ", left: `a 看 ${ADDRESS} b` },
+    // it is a link once a space is behind it, as one that is typed
+    { content: "a |", text: "https://x.test/a", left: "a https://x.test/a" },
+    { content: "<code>a|b</code>", text: "https://x.test/a ", left: "<code>ahttps://x.test/a b</code>" },
+  ])("becomes a link when it is done, with the space behind it: $text at $content", async ({ content, text, left }) => {
+    const editor = await open(content);
+    const updated = vi.fn();
+    editor.on("update", ({ editor: { state } }) => updated(state.doc));
+    const before = editor.getHTML();
+    expect(await compose(editor, text)).not.toContain("<a");
+    expect(bare(editor.getHTML())).toBe(`<p>${left}</p>`);
+    // which is told, to be saved
+    expect(updated.mock.lastCall![0]).toBe(editor.state.doc);
+    editor.commands.undo();
+    expect(editor.getHTML()).toBe(before);
+  });
+
+  it("becomes one also when the space comes after it", async () => {
+    const editor = await open("|");
+    await compose(editor, "https://x.test/a");
+    typeText(editor, " ");
+    expect(bare(editor.getHTML())).toBe(`<p>${ADDRESS} </p>`);
+  });
+
+  it("stays as it is while the next text is composed", async () => {
+    const editor = await open("|");
+    start(editor);
+    editor.view.dispatch(editor.state.tr.insertText("https://x.test/a "));
+    editor.view.dom.dispatchEvent(new CompositionEvent("compositionend"));
+    start(editor);
+    const { doc } = editor.state;
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(editor.state.doc).toBe(doc);
   });
 });
 
