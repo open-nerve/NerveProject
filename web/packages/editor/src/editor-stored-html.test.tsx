@@ -124,6 +124,25 @@ const STORED = [
   },
 ];
 
+const LINKED = (image: string) => `<a href="https://x.test/a">${image}</a>`;
+const PICTURE =
+  '<image-component src="asset-1" width="35%" height="auto" alignment="left" status="uploaded"></image-component>';
+
+// Everything in these has to survive as it was stored, too. The link of an image is not one of a text.
+const LINKED_IMAGES = [
+  { name: "an image in a link", html: LINKED(PICTURE) },
+  {
+    name: "the image of another page in a link",
+    html: LINKED('<img src="https://x.test/i.png" alt="i" width="35%" alignment="left">'),
+  },
+  { name: "two images in links beside one that is in none", html: `${LINKED(PICTURE)}${PICTURE}${LINKED(PICTURE)}` },
+  {
+    name: "an image in a link between the parts of its text",
+    html: `<p>${LINKED("a")}</p>${LINKED(PICTURE)}<p>${LINKED("b")}</p>`,
+  },
+  { name: "an image in a link in a quote", html: `<blockquote><p>a</p>${LINKED(PICTURE)}</blockquote>` },
+];
+
 const HIGHLIGHTED_CODE = {
   html: '<p>before</p><pre><code><span class="hljs-a">a</span>\n<span>b</span>\n  <span>c</span></code></pre>',
   opened: "<p>before</p><pre><code>a\nb\n  c</code></pre>",
@@ -331,7 +350,7 @@ const cellStyle = / (?:colspan|rowspan|colwidth|background|style)="[^"]*"/g;
 
 describe.each(Object.keys(entries))("stored HTML opened through %s", (entry) => {
   describe.each([true, false])("editable: %s", (editable) => {
-    it.each(STORED)("keeps $name", async ({ html }) => {
+    it.each([...STORED, ...LINKED_IMAGES])("keeps $name", async ({ html }) => {
       await entries[entry](editable, html);
       expect(bare(editor!.getHTML())).toBe(html);
     });
@@ -392,13 +411,15 @@ describe.each(Object.keys(entries))("stored HTML opened through %s", (entry) => 
     it("opens an API client's image paragraph as the image, with no empty paragraph above it", async () => {
       await entries[entry](
         editable,
-        '<p>a</p>\n<p><img src="https://example.com/x.png"></p>\n<p>\n  <image-component src="asset-1"></image-component> b</p>'
+        '<p>a</p>\n<p><img src="https://example.com/x.png"></p>\n<p>\n  <image-component src="asset-1"></image-component> b</p>' +
+          `<p>\n${LINKED('\n<img src="https://example.com/y.png">\n')}</p>`
       );
       expect(editor!.state.doc.content.content.map((node) => [node.type.name, node.textContent])).toEqual([
         ["paragraph", "a"],
         ["image", ""],
         ["imageComponent", ""],
         ["paragraph", " b"],
+        ["image", ""],
       ]);
     });
 
@@ -433,6 +454,7 @@ const { cases } = JSON.parse(readFileSync("../../../api/testdata/issue-richtext.
 // editor writes them back.
 const DOCUMENTS = [
   ...STORED,
+  ...LINKED_IMAGES,
   ...LAID_OUT,
   ...TASKS,
   ...[...BLOCKS_WITHOUT_A_NODE, ...CHECKBOXES].map(({ html }) => ({ name: html, html })),

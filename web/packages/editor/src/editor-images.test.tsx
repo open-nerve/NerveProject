@@ -396,6 +396,56 @@ it("address renewal and actual image load do not change the document; abort remo
   expect(tab.editor.getHTML()).toBe(before);
 });
 
+const KEPT = "https://x.test/a";
+/** What a click opens on the first such element of the page, which has no layout here. */
+const clickOn = async ({ editor, host }: Awaited<ReturnType<typeof fixture>>, selector: string) => {
+  const opened = vi.spyOn(window, "open").mockReturnValue(null);
+  opened.mockClear();
+  vi.spyOn(editor.view, "posAtCoords").mockReturnValue(null);
+  const target = host.querySelector(selector)!;
+  await act(async () => {
+    for (const type of ["mousedown", "mouseup", "click"])
+      target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true }));
+  });
+  return [...opened.mock.calls];
+};
+// The image itself, and what stands in the place of one that the editor does not load.
+it.each([
+  ["img.image-component", `<image-component src="${SOURCE_IMAGE}"></image-component>`],
+  ["[data-node-view-wrapper] span:not([data-href])", '<img src="https://x.test/i.png">'],
+])("opens the link of an image that is clicked on: %s", async (drawn, image) => {
+  const content = `<a href="${KEPT}">${image}</a>`;
+  const edited = await fixture(content);
+  expect(edited.host.querySelector("a")).toBeNull();
+  expect(await clickOn(edited, drawn)).toEqual([[KEPT, "_blank", "noopener,noreferrer"]]);
+
+  const read = await fixture(content, false);
+  const link = read.host.querySelector("a")!;
+  expect([link.href, link.target, link.rel]).toEqual([KEPT, "_blank", "noopener noreferrer nofollow"]);
+  // which the browser follows
+  expect(await clickOn(read, drawn)).toEqual([]);
+
+  const alone = await fixture(image);
+  expect(await clickOn(alone, drawn)).toEqual([]);
+});
+it("selects the image whose link is clicked on, and opens nothing for its buttons", async () => {
+  const tab = await fixture(`<p>a</p><a href="${KEPT}"><image-component src="${SOURCE_IMAGE}"></image-component></a>`);
+  expect(await clickOn(tab, '[aria-label="Resize image"]')).toEqual([]);
+  await clickOn(tab, "img.image-component");
+  expect((tab.editor.state.selection as NodeSelection).node.attrs.href).toBe(KEPT);
+});
+it("pastes an image with its link, and with none that cannot be stored", async () => {
+  const tab = await fixture();
+  const image = `<image-component src="${SOURCE_IMAGE}"></image-component>`;
+  await act(async () => {
+    imageClipboard(tab.editor, `<a href="${KEPT}">${image}</a><a href="javascript:alert(1)">${image}</a>`);
+  });
+  const { body } = new DOMParser().parseFromString(tab.editor.getHTML(), "text/html");
+  expect(
+    [...body.querySelectorAll("image-component")].map((pasted) => pasted.closest("a")?.getAttribute("href"))
+  ).toEqual([KEPT, undefined]);
+});
+
 it("download failures and cancellation never open a new tab or report success", async () => {
   const tab = await fixture(`<image-component src="${SOURCE_IMAGE}"></image-component>`);
   const opened = vi.spyOn(window, "open");

@@ -7,6 +7,7 @@ import { NodeSelection } from "@tiptap/pm/state";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "@nerve/i18n";
 import { isComposing } from "@nerve/utils";
+import { ImageLink } from "@/extensions/image/image-link";
 import { ensurePixelString, getImageFrameClass, getKnownImageSize } from "../utils";
 import type { TCustomImageSize } from "../types";
 import type { CustomImageNodeViewProps } from "./node-view";
@@ -95,35 +96,37 @@ export function CustomImageBlock({
         className="group/image-component relative inline-block max-w-full"
         style={{ width: size.width, aspectRatio: size.aspectRatio ?? undefined }}
       >
-        <img
-          className="image-component block rounded-md"
-          alt=""
-          src={src}
-          referrerPolicy="no-referrer"
-          style={{ width: size.width, aspectRatio: size.aspectRatio ?? undefined }}
-          onLoad={(event) => {
-            loaded();
-            const img = event.currentTarget;
-            if (!img.naturalWidth || !img.naturalHeight) return;
-            const ratio = img.naturalWidth / img.naturalHeight;
-            const localWidth =
-              width === "35%"
-                ? Math.max(MIN_SIZE, (container.current?.closest(".editor-container")?.clientWidth ?? 0) * 0.35)
-                : parseFloat(size.width);
-            // Intrinsic size only affects this view. Resolving/loading a capability must never save the document.
-            setSize({ width: `${localWidth}px`, height: `${localWidth / ratio}px`, aspectRatio: ratio });
-          }}
-          onError={failed}
-          onMouseDown={(event) => {
-            event.stopPropagation();
-            const pos = getPos();
-            if (editor.isDestroyed || pos === undefined) return;
-            editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, pos)));
-            // The browser's selection follows only in an editor that has the focus. Left without one until the button is
-            // let go of, Chrome puts a caret at the start of the text, which takes the image's place.
-            editor.view.focus();
-          }}
-        />
+        <ImageLink editor={editor} href={node.attrs.href}>
+          <img
+            className="image-component block rounded-md"
+            alt=""
+            src={src}
+            referrerPolicy="no-referrer"
+            style={{ width: size.width, aspectRatio: size.aspectRatio ?? undefined }}
+            onLoad={(event) => {
+              loaded();
+              const img = event.currentTarget;
+              if (!img.naturalWidth || !img.naturalHeight) return;
+              const ratio = img.naturalWidth / img.naturalHeight;
+              const localWidth =
+                width === "35%"
+                  ? Math.max(MIN_SIZE, (container.current?.closest(".editor-container")?.clientWidth ?? 0) * 0.35)
+                  : parseFloat(size.width);
+              // Intrinsic size only affects this view. Resolving/loading a capability must never save the document.
+              setSize({ width: `${localWidth}px`, height: `${localWidth / ratio}px`, aspectRatio: ratio });
+            }}
+            onError={failed}
+            onMouseDown={(event) => {
+              event.stopPropagation();
+              const pos = getPos();
+              if (editor.isDestroyed || pos === undefined) return;
+              editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, pos)));
+              // The browser's selection follows only in an editor that has the focus. Left without one until the button is
+              // let go of, Chrome puts a caret at the start of the text, which takes the image's place.
+              editor.view.focus();
+            }}
+          />
+        </ImageLink>
         <ImageToolbarRoot
           editor={editor}
           alignment={alignment ?? "left"}

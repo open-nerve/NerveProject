@@ -45,6 +45,7 @@ const image = {
   height: size,
   aspectRatio: size,
   alignment: oneOf(IMAGE_ALIGNMENT_OPTIONS.map(({ value }) => value)),
+  href: text,
 };
 
 /**

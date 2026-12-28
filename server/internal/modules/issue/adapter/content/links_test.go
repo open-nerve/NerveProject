@@ -56,7 +56,8 @@ func TestLinksThroughManyBlocks(t *testing.T) {
 		{"items", `<ul>`, `<li>x</li>`, `</ul>`},
 		{"cells", `<table><tbody><tr>`, `<td>x</td>`, `</tr></tbody></table>`},
 		{"texts with rules between", ``, `x<hr>`, ``},
-		{"texts with images between", ``, `x<image-component src="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"></image-component>`, ``},
+		{"images", ``, `<image-component src="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"></image-component>`, ``},
+		{"images of others", ``, `<img src="https://example.test/a.png"/>`, ``},
 		{"texts with empty blocks between", ``, `x<div></div>`, ``},
 		{"non-breaking spaces with rules between", ``, "\u00a0<hr>", ``},
 		{"line breaks with rules between", ``, `<br><hr>`, ``},
@@ -199,9 +200,9 @@ func TestLinksKeepTheirOtherAttributes(t *testing.T) {
 }
 
 // repeats is how many times the editor writes each link of a body again, by
-// its address. It writes a link around each run of content in it that no
-// block and no other link breaks: a text, a line break or a mention, but not
-// white space alone unless a line has just begun.
+// its address. It writes a link around each image in it, and around each run
+// of content that no block and no other link breaks: a text, a line break or a
+// mention, but not white space alone unless a line has just begun.
 func repeats(t *testing.T, body string) map[string]int {
 	t.Helper()
 	root, err := html.Parse(strings.NewReader(body))
@@ -209,6 +210,14 @@ func repeats(t *testing.T, body string) map[string]int {
 		t.Fatal(err)
 	}
 	again, last, line := map[string]int{}, "", false
+	write := func(link string) {
+		if _, before := again[link]; before {
+			again[link]++
+		} else {
+			again[link] = 0
+		}
+		last = link
+	}
 	var read func(node *html.Node, link string)
 	read = func(node *html.Node, link string) {
 		content, block := false, false
@@ -222,19 +231,15 @@ func repeats(t *testing.T, body string) map[string]int {
 			}
 		case node.Data == "br" || node.Data == "mention-component":
 			content = true
-		case node.Data == "image-component":
+		case node.Data == "img" || node.Data == "image-component":
+			write(link)
 			last, line = "", false
 			return // An image has no content to the editor.
 		case separators[node.Data]:
 			block = true
 		}
 		if content && link != last {
-			if _, before := again[link]; before {
-				again[link]++
-			} else {
-				again[link] = 0
-			}
-			last = link
+			write(link)
 		}
 		if block {
 			last, line = "", lines[node.Data]

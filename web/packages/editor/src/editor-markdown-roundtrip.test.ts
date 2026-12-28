@@ -114,6 +114,15 @@ it.each([
   expect(bare(pasted.getHTML())).toBe(bare(expected.getHTML()));
 });
 
+it("copies an image with its link", async () => {
+  const editor = await createEditor({
+    content: '<a href="https://x.test/a"><image-component src="asset-1"></image-component></a>',
+  });
+  expect(getEditorRefHelpers({ editor, getEditorMetaData }).getMarkDown()).toBe(
+    "[![diagram.png](https://files.example/asset-1)](https://x.test/a)\n"
+  );
+});
+
 it("copies a mention within a link as the name alone", () => {
   const markdown = convertHTMLToMarkdown({
     description_html: `<p>see <a href="https://x.test/a">what <mention-component entity_name="user_mention" entity_identifier="${ADA.id}"></mention-component> says</a></p>`,

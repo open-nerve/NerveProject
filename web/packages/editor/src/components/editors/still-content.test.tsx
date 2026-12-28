@@ -98,6 +98,17 @@ it("has the text of a comment without an editor until it is seen, and then in on
   expect(new Set(drawn.map((texts) => texts.join("|")))).toEqual(new Set(["ask @ada, see there"]));
 });
 
+it("has the link of an image, which it does not load", async () => {
+  await show('<a href="https://example.com/a"><img src="https://elsewhere.example/seen.png"></a>');
+  const links = () =>
+    [...host.querySelectorAll("a")].map((link) => [link.href, link.target, link.rel, link.className, link.innerHTML]);
+  expect(host.querySelector("a")?.href).toBe("https://example.com/a");
+  const still = links();
+  await see(true);
+  await isBuilt();
+  expect(links()).toEqual(still);
+});
+
 it("names its tasks as an editor does", async () => {
   await show(`<ul data-type="taskList">${task("Buy milk")}${task("")}</ul>`);
   const names = () => [...host.querySelectorAll("input")].map(({ ariaLabel }) => ariaLabel);

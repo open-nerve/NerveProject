@@ -18,6 +18,7 @@ import { autolink } from "./helpers/autolink";
 import { clickHandler } from "./helpers/clickHandler";
 import { findLinks } from "./helpers/find-links";
 import { pasteHandler } from "./helpers/pasteHandler";
+import { LINK_ATTRIBUTES } from "./link-attributes";
 
 type LinkOptions = {
   /**
@@ -82,16 +83,10 @@ export const CustomLinkExtension = Mark.create<LinkOptions, CustomLinkStorage>({
       linkOnPaste: true,
       autolink: true,
       inclusive: false,
-      HTMLAttributes: {
-        target: "_blank",
-        rel: "noopener noreferrer nofollow",
-        class:
-          "text-accent-secondary underline underline-offset-[3px] hover:text-accent-primary transition-colors cursor-pointer",
-      },
+      HTMLAttributes: LINK_ATTRIBUTES,
     };
   },
 
-  // Its class, rel and target are those of the options, whatever the link that is read says.
   addAttributes() {
     return {
       href: stringAttribute("href"),
