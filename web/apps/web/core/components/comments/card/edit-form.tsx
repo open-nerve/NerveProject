@@ -181,6 +181,7 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
           reason="conflict"
           keepEditing
           resume={input.keep}
+          field={() => formRef.current?.querySelector('[contenteditable="true"]')}
           discard={() => {
             input.end(comment.comment_html);
             setIsEditing(false);
