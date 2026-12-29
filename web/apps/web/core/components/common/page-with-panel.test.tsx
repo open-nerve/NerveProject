@@ -12,9 +12,12 @@ import { PageWithPanel } from "./page-with-panel";
 
 let app: RootStore;
 const close = vi.fn(() => show(false));
+/** Which of the page's the panel is of. */
+let of: string;
 beforeEach(() => {
   vi.useFakeTimers();
   close.mockClear();
+  of = "Sprint";
   app = new RootStore(new FakeNerve().client());
 });
 afterEach(async () => {
@@ -26,8 +29,10 @@ function show(isOpen: boolean) {
   return draw(
     <>
       <button type="button">opener</button>
+      <button type="button">opener of another</button>
       <PageWithPanel
-        label="Sprint"
+        label={of}
+        of={of}
         className="panel"
         close={() => void close()}
         panel={
@@ -64,6 +69,26 @@ it("stands beside the body on a wide window: both are in reach, the focus stays,
   expect([isBodyInert(), scrim(), document.activeElement]).toEqual([false, null, button("opener")]);
   await escape();
   expect(close).not.toHaveBeenCalled();
+});
+
+it.each([
+  { shown: "Sprint", opener: "opener" },
+  { shown: "Another", opener: "opener of another" },
+])("gives the focus back on a wide window too, as it closes with it: of $shown, to its $opener", async (last) => {
+  await open();
+  await act(async () => button(last.opener).focus());
+  of = last.shown;
+  await show(true);
+  await act(async () => button("in the panel").focus());
+  await show(false);
+  expect(document.activeElement).toBe(button(last.opener));
+});
+
+it("leaves the focus where it is, closed from outside it", async () => {
+  await open();
+  await act(async () => inTheBody().focus());
+  await show(false);
+  expect(document.activeElement).toBe(inTheBody());
 });
 
 it.each([

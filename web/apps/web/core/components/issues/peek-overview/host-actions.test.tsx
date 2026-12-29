@@ -169,7 +169,7 @@ it("a late deletion closes a reopened selection of the same work item, which is 
 it("Escape does not dismiss the peek underneath its local confirmation dialog", async () => {
   await render("old", false);
   await act(async () => actions.toggleDeleteIssueModal!(true));
-  await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
+  await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
   expect(tab.app.issue.issueDetail.peekIssue?.issueId).toBe("old");
 });
 it("the peek of a work item not held yet says that it loads while that is read, and then shows it", async () => {
@@ -245,7 +245,7 @@ it.each([false, true])("does not focus an unmounted or hidden trigger (hidden=%s
   if (hidden) trigger.setAttribute("inert", "");
   else trigger.remove();
   const focus = vi.spyOn(trigger, "focus");
-  await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
+  await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
   expect(focus).not.toHaveBeenCalled();
   expect(tab.app.issue.issueDetail.peekIssue).toBeUndefined();
   trigger.remove();

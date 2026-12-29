@@ -17,7 +17,7 @@ import { tabCycle } from "../../fixtures/keys";
 import { deleteButton } from "../../fixtures/locators/controls";
 import { turnModules } from "../../fixtures/module-pages";
 import { namedPerson, registerOnboarded } from "../../fixtures/people";
-import { selectCommand } from "../../fixtures/power-k";
+import { openCommands, selectCommand } from "../../fixtures/power-k";
 import { problem } from "../../fixtures/requests";
 import { chooseByKeyboard } from "../../fixtures/menus";
 import { expect, test } from "../../fixtures/test";
@@ -222,6 +222,47 @@ test("S6 (page): the toast that says a dialog's save failed covers none of its b
       await transitionsEnded(made);
       const box = (await made.boundingBox())!;
       expect([1280 - box.x - box.width, 720 - box.y - box.height].map(Math.round)).toEqual([12, 12]);
+    });
+  }
+});
+
+// The palette has no button at its foot for a toast to cover, and its search is where the toasts come over a dialog.
+test("S6 (page): a toast still there as the command palette opens stays at the page's foot, and covers neither its search nor what that finds", async ({
+  api,
+  signedInPage,
+}, testInfo) => {
+  const user = await namedPerson(api, testInfo, "typist");
+  const slug = slugFor(testInfo);
+  await createWorkspace(api, user.token, { name: "Acme", slug });
+  const project = await createProject(api, user.token, slug, { name: "Web", identifier: "WEB" });
+  await turnCycles(api, user.token, project, true);
+  const page = await signedInPage(user.tokens);
+  await page.goto(`/${slug}/projects/${project.id}/cycles`);
+  const toasts = page.getByRole("region", { name: "Notifications", exact: true }).getByRole("dialog");
+  for (const [width, height] of [
+    [1280, 720],
+    [700, 800],
+    [390, 844],
+  ] as const) {
+    // oxlint-disable-next-line no-await-in-loop -- one window after another
+    await test.step(`${width} wide`, async () => {
+      await page.setViewportSize({ width, height });
+      await page.getByRole("button", { name: /^Add/ }).first().click();
+      await modalDialog(page).getByPlaceholder("Title", { exact: true }).fill(`Made at ${width}`);
+      await page.keyboard.press("Enter");
+      await expect(modalDialog(page)).toHaveCount(0);
+      await expect(toasts).toHaveCount(1);
+      await openCommands(page);
+      await transitionsEnded(modalDialog(page));
+      await transitionsEnded(toasts);
+      const said = (await toasts.boundingBox())!;
+      const panel = modalDialog(page).locator("[cmdk-root]");
+      const shown = (await panel.boundingBox())!;
+      expect(said.y).toBeGreaterThanOrEqual(shown.y + shown.height);
+      expect(Math.round(height - said.y - said.height)).toBe(12);
+      await page.keyboard.press("Escape");
+      await expect(modalDialog(page)).toHaveCount(0);
+      await dismissToasts(page);
     });
   }
 });

@@ -206,3 +206,26 @@ it("says on the page's root that a dialog is open for as long as one is, one ove
   await act(async () => root.render(null));
   expect(isMarked()).toBe(false);
 });
+
+it("does not say it of a dialog that has the toasts stay at the page's foot, but does of one open with it", async () => {
+  const draw = (isOtherOpen: boolean) =>
+    act(async () =>
+      root.render(
+        <>
+          <ModalCore isOpen={isOtherOpen} handleClose={() => undefined}>
+            <button type="button">one</button>
+          </ModalCore>
+          <ModalCore isOpen handleClose={() => undefined} toastsFromTop={false}>
+            <button type="button">two</button>
+          </ModalCore>
+        </>
+      )
+    );
+  await draw(false);
+  expect([document.querySelectorAll('[role="dialog"]').length, isMarked()]).toEqual([1, false]);
+  await draw(true);
+  expect(isMarked()).toBe(true);
+  await draw(false);
+  expect(isMarked()).toBe(false);
+  await act(async () => root.render(null));
+});

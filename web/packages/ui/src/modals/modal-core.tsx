@@ -36,7 +36,7 @@ export function useInsideModal(): boolean {
 const claimedEscapes = new WeakSet<Event>();
 
 let openDialogs = 0;
-/** Says on the page's root that a dialog is open (data-dialog-open), for what is shown over it: a toast covers none of its buttons. */
+/** Says on the page's root that a dialog with buttons is open (data-dialog-open), for what is shown over it: a toast covers none of them. */
 function markOpenDialog() {
   const mark = (change: 1 | -1) => {
     openDialogs += change;
@@ -67,6 +67,11 @@ type Props = Closing & {
   position?: EModalPosition;
   width?: EModalWidth;
   className?: string;
+  /**
+   * Whether toasts come from the page's top while it is open, clear of its buttons. Not for one that has none at its
+   * foot, and at its top what is being typed in.
+   */
+  toastsFromTop?: boolean;
 };
 
 /**
@@ -88,13 +93,14 @@ export function ModalCore(props: Props) {
     position = EModalPosition.CENTER,
     width = EModalWidth.XXL,
     className = "",
+    toastsFromTop = true,
   } = props;
   // Headless UI's Dialog finds the page behind it (its main tree) only once it has mounted, and makes that page inert
   // as it opens: one mounted open would leave the page live (P10's defect ii). So it opens from the render after its
   // first, a caller's dialog mounted only while open too.
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
-  useLayoutEffect(() => (isOpen ? markOpenDialog() : undefined), [isOpen]);
+  useLayoutEffect(() => (isOpen && toastsFromTop ? markOpenDialog() : undefined), [isOpen, toastsFromTop]);
   // the dialog's element (Headless UI's, focusable from script: tabIndex -1), there while it is open
   const [dialog, setDialog] = useState<HTMLElement | null>(null);
   useEffect(() => (dialog ? keepFocusIn(dialog) : undefined), [dialog]);
@@ -112,8 +118,8 @@ export function ModalCore(props: Props) {
       // an input method's composition is the method's (isComposing); and while the dialog has no handleClose (its
       // request is out, or Headless UI is not to close it), Headless UI's close does nothing, and its blur would only
       // take the focus from where it is: a field, or the dialog itself while a disabled button waits to have it back
-      // (keepFocusIn). A caller's own listener may still close the dialog on that Escape (useKeypress, on the document,
-      // reads no defaultPrevented).
+      // (keepFocusIn). A caller's own listener may still close the dialog on that Escape (useKeypress, which reads no
+      // defaultPrevented).
       // It prevents it on the way out, once the controls inside have had it, the lists they open too (React's tree): in
       // the capture phase, it would make Headless UI skip their own handlers, which it does for a prevented event (a
       // select's, which keeps its Escape from the page). It is the dialog element's, not the panel's: the dialog
