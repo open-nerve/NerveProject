@@ -27,9 +27,13 @@ export const suggestionDropdown =
   (): ReturnType<NonNullable<SuggestionOptions<Item, Choice>["render"]>> => {
     let open: { editor: Editor; list: ReactRenderer<CommandListInstance>; stopPlacing?: () => void } | null = null;
 
-    // The focus goes on from the text by a key as well: to the command palette, which the list would lie over.
-    const closeIfLeft = ({ target }: FocusEvent) => {
-      if (open && ![open.editor.view.dom, open.list.element].some((one) => one.contains(target as Node))) close();
+    // The focus goes on from the text by a key as well: to the command palette, which the list would lie over. With the text,
+    // or with what is around it, it is not gone: a dialog has it when nothing has (keepFocusIn), as at a press beside the
+    // rows, and in Safari at one on a row, which has yet to choose: a button gets no focus there.
+    const closeIfLeft = (event: FocusEvent) => {
+      const target = event.target as Node;
+      if (!open || target.contains(open.editor.view.dom)) return;
+      if (![open.editor.view.dom, open.list.element].some((one) => one.contains(target))) close();
     };
 
     const close = () => {

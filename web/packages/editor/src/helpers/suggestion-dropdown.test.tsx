@@ -159,6 +159,15 @@ describe.each(MENUS)("the $name menu", ({ typed, shown, second, nothing, empty }
     await act(async () => menu()!.querySelector("button")!.focus());
     expect(menu(), "the list has it").not.toBeNull();
     await act(async () => editor.view.focus());
+    expect(menu(), "the text has it again").not.toBeNull();
+    // as Alt+F10 gives it to a handle of the table that the text is in
+    const control = editor.view.dom.appendChild(document.createElement("button"));
+    await act(async () => control.focus());
+    expect(menu(), "a control in the text has it").not.toBeNull();
+    // A dialog takes it when nothing has it: a press beside the rows, or in Safari on one of them, gives it to nothing.
+    host.tabIndex = -1;
+    await act(async () => host.focus());
+    expect(menu(), "what is around the text has it").not.toBeNull();
     await act(async () => elsewhere.focus());
     expect(menu()).toBeNull();
     expect(editor.storage.utility.activeDropbarExtensions).toEqual([]);
