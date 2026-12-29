@@ -824,13 +824,17 @@ it("lets the keys of a control go on where they are held with others, or finish 
 });
 
 describe("an Enter that is held down", () => {
+  /** Says whether the browser does something with it as well: in a text, it breaks the line by itself. */
   const enter = async (repeat = false) => {
     const target = document.activeElement as HTMLElement;
+    let isLeft = true;
     await act(async () => {
       const event = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, repeat });
-      if (target.dispatchEvent(event) && target.matches("button")) target.click();
+      isLeft = target.dispatchEvent(event);
+      if (isLeft && target.matches("button")) target.click();
     });
     await act(async () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+    return isLeft;
   };
   const sent = vi.fn<() => void>();
   /** The editor of a comment, where an Enter in the text sends it. */
@@ -889,10 +893,18 @@ describe("an Enter that is held down", () => {
     await enter();
     expect(focused()).toBe("the text");
     const lines = () => editor.view.dom.querySelectorAll("p").length;
-    await enter(true);
+    expect(await enter(true)).toBe(false);
     expect(lines()).toBe(1);
     await enter();
     await enter(true);
     expect(lines()).toBe(3);
+  });
+
+  it("is the only key held down that the text does not take: a Tab goes on through it", async () => {
+    const editor = await open("<p>x</p>");
+    await act(async () => editor.view.focus());
+    const tab = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true, repeat: true });
+    await act(async () => editor.view.dom.dispatchEvent(tab));
+    expect(tab.defaultPrevented).toBe(false);
   });
 });

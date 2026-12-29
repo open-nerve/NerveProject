@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Editor } from "@tiptap/core";
-import { CellSelection } from "@tiptap/pm/tables";
-import { afterEach, describe, expect, it } from "vitest";
+import { CellSelection, tableEditingKey } from "@tiptap/pm/tables";
+import type { EditorView } from "@tiptap/pm/view";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { bare, createEditor, destroyEditors, tableRows } from "../editor-test-fixture";
 
 // The browser has its caret where the user has clicked, or where an arrow key has led, before it says so. A page that was
@@ -38,6 +39,9 @@ const browserGoesTo = (editor: Editor, text: string) => {
 
 const press = ({ view }: Editor, key: string, init: KeyboardEventInit = {}) =>
   view.dom.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init }));
+
+/** On what is around the text, such as a button of the toolbar, which takes the focus from the text as it is pressed. */
+const mouseBeside = (type: string) => document.body.dispatchEvent(new MouseEvent(type, { bubbles: true }));
 
 describe("a key right behind a click", () => {
   it("leaves the table that the caret was in alone, and the text by a Tab", async () => {
@@ -80,10 +84,50 @@ describe("a key right behind a click", () => {
   });
 });
 
-it("a button of the toolbar right behind a click does nothing to what was selected before", async () => {
-  const editor = await focused("<p>first</p><p>end</p>", "first");
-  browserGoesTo(editor, "end");
-  editor.view.dom.lastElementChild!.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
-  editor.commands.toggleBold();
-  expect(bare(editor.getHTML())).toBe("<p>first</p><p>end</p>");
+describe("the mouse on what is around the text", () => {
+  it("is pressed for where a click or an arrow key has led, not for what was selected before", async () => {
+    const editor = await focused("<p>first</p><p>end</p>", "first");
+    browserGoesTo(editor, "end");
+    mouseBeside("mousedown");
+    editor.commands.toggleBold();
+    expect(bare(editor.getHTML())).toBe("<p>first</p><p>end</p>");
+  });
+
+  it("is let go there behind a drag over cells, which stay selected", async () => {
+    const editor = await focused(`${TABLE}<p>end</p>`, "one", "two");
+    const { view } = editor;
+    // jsdom has no layout
+    vi.spyOn(view, "posAtCoords").mockReturnValue(null);
+    view.dom.querySelector("td")!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+    view.dispatch(view.state.tr.setMeta(tableEditingKey, placeOf(editor, "one") - 2));
+    // the browser selects the text that the mouse is over
+    browserGoesTo(editor, "two");
+    mouseBeside("mouseup");
+    expect(tableEditingKey.getState(view.state), "the drag is over").toBeNull();
+    press(editor, "Backspace", { keyCode: 8 });
+    expect(tableRows(editor)).toEqual(["_ _"]);
+  });
+
+  it("tells each of the editors on a page of its own caret alone", async () => {
+    const other = await focused("<p>other</p>", "other");
+    const before = other.state.selection;
+    const editor = await focused("<p>first</p><p>end</p>", "first");
+    browserGoesTo(editor, "end");
+    mouseBeside("mousedown");
+    expect(editor.state.selection.$from.parent.textContent).toBe("end");
+    expect(other.state.selection.eq(before)).toBe(true);
+  });
+
+  it("is nothing to an editor that is gone", async () => {
+    const editor = await focused("<p>first</p>", "first");
+    const { domObserver } = editor.view as EditorView & { domObserver: { flush: () => void } };
+    const look = vi.spyOn(domObserver, "flush");
+    const use = () => ["mousedown", "mouseup"].forEach(mouseBeside);
+    use();
+    expect(look).toHaveBeenCalledTimes(2);
+    editor.destroy();
+    look.mockClear();
+    use();
+    expect(look).not.toHaveBeenCalled();
+  });
 });

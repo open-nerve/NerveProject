@@ -6,6 +6,8 @@ import type { EditorView } from "@tiptap/pm/view";
 /** ProseMirror's own reader of what the browser has done in the editor's elements; it is not in its types. */
 type DOMObserver = { flush: () => void };
 
+const MOUSE = ["mousedown", "mouseup"];
+
 /** Has ProseMirror look where the browser's caret is. It takes nothing from what comes next. */
 const look = (view: EditorView) => {
   (view as EditorView & { domObserver: DOMObserver }).domObserver.flush();
@@ -27,8 +29,20 @@ export const BrowserCaretExtension = Extension.create({
     return [
       new Plugin({
         key: new PluginKey("browserCaret"),
-        // the caret has moved by the time that a button of the mouse is let go
-        props: { handleDOMEvents: { keydown: look, mouseup: look } },
+        props: { handleDOMEvents: { keydown: look } },
+        // At a press and a release of the mouse anywhere on the page, before anything else hears of it. What is pressed takes
+        // the focus next, and ProseMirror reads no caret in a text without the focus. What is let go may have been dragged over
+        // the cells of a table, which are selected as such only for as long as prosemirror-tables says so: until the release.
+        view: (view) => {
+          const { ownerDocument } = view.dom;
+          const lookAtMouse = () => void look(view);
+          for (const type of MOUSE) ownerDocument.addEventListener(type, lookAtMouse, true);
+          return {
+            destroy: () => {
+              for (const type of MOUSE) ownerDocument.removeEventListener(type, lookAtMouse, true);
+            },
+          };
+        },
       }),
     ];
   },

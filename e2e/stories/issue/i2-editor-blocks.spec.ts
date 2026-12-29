@@ -857,7 +857,44 @@ test("C12 (review): what is done behind a click or an arrow key, on a page that 
   await page.keyboard.type("+");
   await expect(lines).toHaveText(["First", "Sam", "+e", "Sam"]);
 
-  // The toolbar of a comment has only the mouse, which is let go in the text before it goes there.
+  // The toolbar of a comment has only the mouse, which takes the focus from the text.
+  const comment = newCommentEditor(page, issue.id);
+  await comment.click();
+  await page.keyboard.type("Before");
+  await page.keyboard.press("Shift+Enter");
+  await page.keyboard.type("Behind");
+  const bold = page.getByRole("button", { name: "Bold", exact: true }).last();
+  await bold.scrollIntoViewIfNeeded();
+  const [text, button] = [(await comment.boundingBox())!, (await bold.boundingBox())!];
+  const strong = comment.locator("strong");
+  for (const [what, act] of [
+    ["a click", click],
+    ["an arrow key", () => [page.keyboard.press("ArrowRight")]],
+  ] as const) {
+    await comment.dblclick({ position: { x: 10, y: 10 } });
+    expect(await page.evaluate(() => String(getSelection()))).toBe("Before");
+    await page.mouse.move(text.x + 20, text.y + text.height - 10);
+    await whileBusy(page, () => [...act(), page.mouse.move(button.x + 8, button.y + 8), ...click()]);
+    // the button gives the focus back
+    await expect(comment).toBeFocused();
+    await page.keyboard.type("+");
+    await expect(comment, what).toContainText("Before");
+    await expect(strong, what).toHaveText("+");
+    await page.keyboard.press("Backspace");
+    await expect(strong).toHaveCount(0);
+  }
+  await expectListPageQuiet(page, watch);
+});
+
+test("C12 (review): the toolbar changes what a drag has selected that is let go outside of the text, on a page that is busy", async ({
+  api,
+  page,
+  browserName,
+}, info) => {
+  test.skip(browserName !== "chromium", "Playwright waits for the page at each move of a drag");
+  const seed = await issueListProject(api, info);
+  const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "A busy page" });
+  const watch = await openIssueDetail(page, seed, issue);
   const comment = newCommentEditor(page, issue.id);
   await comment.click();
   await page.keyboard.type("Before");
@@ -868,13 +905,27 @@ test("C12 (review): what is done behind a click or an arrow key, on a page that 
   const [text, button] = [(await comment.boundingBox())!, (await bold.boundingBox())!];
   await comment.dblclick({ position: { x: 10, y: 10 } });
   expect(await page.evaluate(() => String(getSelection()))).toBe("Before");
-  await page.mouse.move(text.x + 20, text.y + text.height - 10);
-  await whileBusy(page, () => [...click(), page.mouse.move(button.x + 8, button.y + 8), ...click()]);
-  // the button gives the focus back
-  await expect(comment).toBeFocused();
-  await page.keyboard.type("+");
-  await expect(comment).toContainText("Before");
-  await expect(comment.locator("strong")).toHaveText("+");
+
+  const browser = await page.context().newCDPSession(page);
+  const mouse = (type: "mousePressed" | "mouseMoved" | "mouseReleased", x: number, y: number) =>
+    browser.send("Input.dispatchMouseEvent", {
+      type,
+      x,
+      y,
+      button: "left",
+      buttons: type === "mouseReleased" ? 0 : 1,
+      clickCount: 1,
+    });
+  const line = text.y + text.height - 10;
+  const outside = text.x + text.width + 40;
+  await whileBusy(page, () => [
+    mouse("mousePressed", text.x + 1, line),
+    mouse("mouseMoved", outside, line),
+    mouse("mouseReleased", outside, line),
+    mouse("mousePressed", button.x + 8, button.y + 8),
+    mouse("mouseReleased", button.x + 8, button.y + 8),
+  ]);
+  await expect(comment.locator("strong")).toHaveText("Behind");
   await expectListPageQuiet(page, watch);
 });
 
