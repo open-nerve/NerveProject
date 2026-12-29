@@ -110,7 +110,7 @@ function LinkForm(props: FormProps) {
     shouldFocusError: false,
   });
   const formRef = useRefusedFocus<HTMLFormElement>(submitCount);
-  useUnsentForm(isDirty && !busy, { close: onCancel });
+  useUnsentForm(isDirty, { isSending: busy, close: onCancel });
   const underField: LinkUnderField = (field, message) => setError(field, { type: "server", message });
 
   return (

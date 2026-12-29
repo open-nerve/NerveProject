@@ -68,9 +68,10 @@ async function goToInbox(page: Page) {
 }
 /**
  * Goes to a page by the sidebar's link to it: the router can hold a Back only to an entry it made itself. A project's
- * pages are under its row, which opens them. The account's settings have buttons.
+ * pages are under its row, which opens them. The account's settings have buttons. The address moves before the page is
+ * drawn (moveWithinApp): where what comes next is as well on the page left, landed is what the page of path alone shows.
  */
-async function follow(page: Page, path: string) {
+async function follow(page: Page, path: string, landed?: Locator) {
   if (path === "/settings/profile/api-tokens") {
     await press(page, "Personal Access Tokens");
     return expectArrival(page, path);
@@ -82,6 +83,7 @@ async function follow(page: Page, path: string) {
   }
   await page.locator(`a[href="${path}"]:not([aria-expanded]), a[href="${path}/"]:not([aria-expanded])`).first().click();
   await expectArrival(page, new RegExp(`${path}/?$`));
+  if (landed) await expect(landed).toBeVisible();
 }
 /** Opens the command palette over whatever is there, and closes it. */
 async function escapePalette(page: Page) {
@@ -127,7 +129,7 @@ test("I2 (page): a new work item's words are asked about as the page is left, as
   const issues = `/${w.slug}/projects/${w.project.id}/issues`;
   await page.goto(`/${w.slug}/drafts`);
   await expect(issueRow(page, w.draft.id)).toBeVisible();
-  await follow(page, issues);
+  await follow(page, issues, issueRow(page, w.issue.id));
   const dialog = newIssueDialog(page);
   const question = page.getByRole("dialog", { name: "Save this draft?", exact: true });
 
@@ -137,7 +139,9 @@ test("I2 (page): a new work item's words are asked about as the page is left, as
     await goBack(page);
     await expectArrival(page, `/${w.slug}/drafts`);
     await expect(modalDialog(page)).toHaveCount(0);
-    await follow(page, issues);
+    // drawn: a link to the page still drawn takes the place of this entry of the history
+    await expect(issueRow(page, w.draft.id)).toBeVisible();
+    await follow(page, issues, issueRow(page, w.issue.id));
   });
 
   await test.step("Cancel stays, by the palette and by Back, with the words and the focus where they were", async () => {
@@ -169,7 +173,7 @@ test("I2 (page): a new work item's words are asked about as the page is left, as
 
   await test.step("Discarded, by Back, the page is left and nothing is saved", async () => {
     await page.goto(`/${w.slug}/drafts`);
-    await follow(page, issues);
+    await follow(page, issues, issueRow(page, w.issue.id));
     await press(page, "New work item");
     await titleField(dialog).fill("Not kept");
     await goBack(page);
@@ -197,7 +201,7 @@ test("I2 (page): Back pressed twice at once over a new work item's words asks on
   await page.goto(`/${w.slug}/drafts`);
   await follow(page, `/${w.slug}/projects/${w.project.id}/cycles`);
   await follow(page, `/${w.slug}/projects/${w.project.id}/modules`);
-  await follow(page, issues);
+  await follow(page, issues, issueRow(page, w.issue.id));
   const dialog = newIssueDialog(page);
   const question = page.getByRole("dialog", { name: "Save this draft?", exact: true });
   const backTwiceOverWords = async () => {
@@ -216,9 +220,10 @@ test("I2 (page): Back pressed twice at once over a new work item's words asks on
     await expect(question.getByRole("heading")).toBeVisible();
     await question.getByRole("button", { name: "Discard", exact: true }).click();
     await expectArrival(page, `/${w.slug}/projects/${w.project.id}/modules`);
+    await expect(page.getByRole("button", { name: "Add Module", exact: true }).first()).toBeVisible();
   });
   await test.step("Discarded, it is at the page two back, and the next Back goes on from there", async () => {
-    await follow(page, issues);
+    await follow(page, issues, issueRow(page, w.issue.id));
     await backTwiceOverWords();
     await question.getByRole("button", { name: "Discard", exact: true }).click();
     await expectArrival(page, `/${w.slug}/projects/${w.project.id}/cycles`);
@@ -393,7 +398,7 @@ const FORMS: Form[] = [
     at: projectSettings("states"),
     linkedOn: projectSettings(""),
     open: (page) => press(page, "Add a state to Backlog"),
-    field: (page) => page.locator("input#name"),
+    field: (page) => page.locator("#state-name"),
   },
 ];
 for (const { of, at, linkedOn, open, field, put, asks = DISCARD, ways = [goToInbox, goBack] } of FORMS)

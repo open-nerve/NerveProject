@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act, createContext, useContext, StrictMode, type ComponentProps, type ReactNode } from "react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EIssuesStoreType } from "@nerve/types";
+import { WhereaboutsContext } from "@/components/common/dialogs-of-place";
+import { useUnsentForm } from "@/components/common/leave-guard";
 import { draw, host, takeDown } from "@/lib/fake-dom";
 import { loadProjects } from "@/store/project/fake-projects";
 import { CommandPaletteStore } from "@/store/command-palette.store";
@@ -16,7 +19,8 @@ import { WorkItemLevelModals } from "./work-item-level";
 const ui = vi.hoisted(() => ({
   navigate: vi.fn(),
   remove: vi.fn(),
-  params: { workspaceSlug: "ws", projectId: "A" as string | undefined },
+  written: false,
+  params: { workspaceSlug: "ws" } as { workspaceSlug: string; projectId?: string; workItem?: string },
 }));
 vi.mock("react-router", () => ({ useParams: () => useContext(ParamsContext), useNavigate: () => ui.navigate }));
 vi.mock("@/hooks/store/use-command-palette", () => ({ useCommandPalette: () => commands }));
@@ -25,7 +29,7 @@ vi.mock("@/hooks/use-issues-actions", () => ({ useIssuesActions: () => ({ remove
 vi.mock("@/components/issues/issue-modal/modal", () => ({
   CreateUpdateIssueModal: (props: ComponentProps<typeof CreateUpdateIssueModal>) => {
     createProps = props;
-    return props.isOpen ? <span>create</span> : null;
+    return props.isOpen ? <Form /> : null;
   },
 }));
 vi.mock("@/components/issues/delete-issue-modal", () => ({
@@ -34,6 +38,11 @@ vi.mock("@/components/issues/delete-issue-modal", () => ({
     return props.isOpen ? <span>delete</span> : null;
   },
 }));
+/** The new work item's form, in which something is written where the test says so. */
+function Form() {
+  useUnsentForm(ui.written);
+  return <span>create</span>;
+}
 const ParamsContext = createContext(ui.params);
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let commands: CommandPaletteStore;
@@ -45,7 +54,8 @@ beforeEach(async () => {
   commands = new CommandPaletteStore();
   ui.navigate.mockReset();
   ui.remove.mockReset();
-  ui.params = { workspaceSlug: "ws", projectId: "A" };
+  ui.written = false;
+  ui.params = { workspaceSlug: "ws", projectId: "A", workItem: `${tab.project.identifier}-1` };
   tab.nerve.respond = (call) => {
     if (call.method === "GET" && call.path === "/api/v0/issues/old") call.answer(json(200, issueDetailOf("old")));
   };
@@ -58,8 +68,12 @@ afterEach(async () => {
   await takeDown();
   tab.app.dispose();
 });
-const view = (key = "commands", identifier: string | undefined = `${tab.project.identifier}-1`) => (
-  <WorkItemLevelModals key={key} workItemIdentifier={identifier} />
+const IN_PROJECTS = { isSettings: false, isOnTheWay: false };
+const IN_SETTINGS = { isSettings: true, isOnTheWay: false };
+const view = (key = "commands", isSettings = false) => (
+  <WhereaboutsContext.Provider key={key} value={isSettings ? IN_SETTINGS : IN_PROJECTS}>
+    <WorkItemLevelModals />
+  </WhereaboutsContext.Provider>
 );
 const render = async (children: ReactNode) =>
   draw(<ParamsContext.Provider value={ui.params}>{children}</ParamsContext.Provider>, tab.app);
@@ -75,6 +89,50 @@ it("closesOwnedModalsOnScopeChange and clears allowed projects", async () => {
   expect(commands.isCreateIssueModalOpen).toBe(false);
   expect(commands.isDeleteIssueModalOpen).toBe(false);
   expect(commands.createWorkItemAllowedProjectIds).toBeUndefined();
+});
+it("closes a new work item with nothing in it as the user goes from no project's page to the settings", async () => {
+  ui.params = { workspaceSlug: "ws" };
+  await render(view());
+  await act(async () => commands.toggleCreateIssueModal(true));
+  await render(view());
+  expect(commands.isCreateIssueModalOpen).toBe(true);
+  await render(view("commands", true));
+  expect(commands.isCreateIssueModalOpen).toBe(false);
+});
+describe("a new work item written in as the user arrives at another page", () => {
+  const permission = async (role: 5 | 20) => {
+    const projects = [{ ...tab.project, member_role: role }];
+    const read = await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, projects);
+    expect(read.error).toBeUndefined();
+  };
+  beforeEach(async () => {
+    ui.written = true;
+    await render(view());
+    await act(async () => {
+      commands.toggleCreateIssueModal(true, EIssuesStoreType.CYCLE, ["A"]);
+      commands.toggleDeleteIssueModal(true);
+    });
+    ui.params = { workspaceSlug: "ws", projectId: "B" };
+    await render(view());
+  });
+  it("stays as it was opened, while the deletion of the page's closes; and closes by its own", async () => {
+    expect([commands.isCreateIssueModalOpen, commands.isDeleteIssueModalOpen]).toEqual([true, false]);
+    expect(createProps).toMatchObject({ allowedProjectIds: ["A"], isProjectFixed: true });
+    await act(async () => createProps.onClose());
+    expect(commands.isCreateIssueModalOpen).toBe(false);
+  });
+  it("closes once the user's permission in the project it was opened in is another", async () => {
+    await act(async () => permission(5));
+    expect(commands.isCreateIssueModalOpen).toBe(false);
+  });
+  it("closes with the workspace, and a late close of it is not the next one's", async () => {
+    const oldClose = createProps.onClose;
+    await render(view("another workspace's"));
+    expect(commands.isCreateIssueModalOpen).toBe(false);
+    await act(async () => commands.toggleCreateIssueModal(true));
+    await act(async () => oldClose());
+    expect(commands.isCreateIssueModalOpen).toBe(true);
+  });
 });
 it("keepsTheNewOwnersModalWhenTheOldHostUnmounts", async () => {
   await render(<>{view("old")}</>);
@@ -116,8 +174,8 @@ it("doesNotFinishAnOldHostsActionInTheNewScope", async () => {
   expect(commands.isCreateIssueModalOpen).toBe(true);
 });
 it("keeps workspace creation available without a project under StrictMode", async () => {
-  ui.params = { ...ui.params, projectId: undefined };
-  await render(<StrictMode>{view("workspace", undefined)}</StrictMode>);
+  ui.params = { workspaceSlug: "ws" };
+  await render(<StrictMode>{view("workspace")}</StrictMode>);
   await act(async () => commands.toggleCreateIssueModal(true));
   expect(host.textContent).toContain("create");
   await render(null);
@@ -164,7 +222,7 @@ it("a route ABA does not let the first same-issue close callback dismiss the new
 });
 
 it("a confirmed deletion on the numbered route navigates even after its canonical entity disappears", async () => {
-  ui.params = { workspaceSlug: "ws", projectId: undefined };
+  ui.params = { workspaceSlug: "ws", workItem: `${tab.project.identifier}-1` };
   await render(view());
   await act(async () => commands.toggleDeleteIssueModal(true));
   ui.remove.mockImplementation((project: string, id: string) =>

@@ -8,6 +8,7 @@ import { Outlet } from "react-router";
 import { AuthenticationWrapper } from "@/layouts/wrappers/authentication-wrapper";
 import { WorkspaceContentWrapper } from "@/components/workspace/content-wrapper";
 import { GlobalModals } from "@/components/modals/global";
+import { WorkspaceDialogs } from "@/components/modals/workspace-dialogs";
 import { RegionErrorBoundary } from "@/components/common/region-error-boundary";
 import { WorkspaceAuthWrapper } from "@/layouts/auth-layout/workspace-wrapper";
 import type { Route } from "./+types/layout";
@@ -22,6 +23,9 @@ export default function WorkspaceLayout({ params }: Route.ComponentProps) {
         <WorkspaceContentWrapper key={params.workspaceSlug}>
           <RegionErrorBoundary>
             <GlobalModals />
+          </RegionErrorBoundary>
+          <RegionErrorBoundary>
+            <WorkspaceDialogs workspaceSlug={params.workspaceSlug} />
           </RegionErrorBoundary>
           <Outlet />
         </WorkspaceContentWrapper>

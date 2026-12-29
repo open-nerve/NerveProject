@@ -176,7 +176,7 @@ test("F5 (page): images whose addresses run out while nerve is busy leave the pa
     }
   );
   await page.goto(`/${workspace.slug}/settings/projects/${project.id}`);
-  const name = page.locator("#name");
+  const name = page.locator("#project-name");
   await expect(name).toHaveValue(project.name);
   // the reader's avatar, the workspace's logo and the project's cover
   await expect(page.locator(storedImage)).toHaveCount(3);

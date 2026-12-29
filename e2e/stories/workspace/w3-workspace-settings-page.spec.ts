@@ -37,13 +37,13 @@ test("W3, H18 (page): the admin changes the workspace's settings and deletes it"
   const page = await signedInPage(admin);
   const watch = await watchPage(page);
   await page.goto(`/${slug}/settings`);
-  await expect(page.locator("#name")).toHaveValue("Acme");
+  await expect(page.locator("#workspace-name")).toHaveValue("Acme");
   await test.step("Sent empty, the name's rule fails: the name takes the focus, its message its description", async () => {
-    await page.locator("#name").fill("");
+    await page.locator("#workspace-name").fill("");
     await page.getByRole("button", { name: "Update workspace" }).click();
-    await expect(page.locator("#name")).toBeFocused();
-    await expect(page.locator("#name")).toHaveAccessibleDescription("This field is required");
-    await page.locator("#name").fill("Acme, Inc.");
+    await expect(page.locator("#workspace-name")).toBeFocused();
+    await expect(page.locator("#workspace-name")).toHaveAccessibleDescription("This field is required");
+    await page.locator("#workspace-name").fill("Acme, Inc.");
     await page.getByRole("button", { name: "Select organization size" }).click();
     await page.getByRole("option", { name: "11-50" }).click();
   });
@@ -65,7 +65,7 @@ test("W3, H18 (page): the admin changes the workspace's settings and deletes it"
       { name: "Acme, Inc.", organization_size: "11-50", timezone: "Asia/Shanghai", written_by_them: true },
     ]);
     await page.reload();
-    await expect(page.locator("#name")).toHaveValue("Acme, Inc.");
+    await expect(page.locator("#workspace-name")).toHaveValue("Acme, Inc.");
     await expect(page.getByRole("button", { name: "11-50" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Beijing" })).toBeVisible();
   });
@@ -74,8 +74,8 @@ test("W3, H18 (page): the admin changes the workspace's settings and deletes it"
     const theMember = await anotherBrowser(browser, baseURL ?? "", member);
     const memberWatch = await watchPage(theMember.page);
     await theMember.page.goto(`/${slug}/settings`);
-    await expect(theMember.page.locator("#name")).toHaveValue("Acme, Inc.");
-    await expect(theMember.page.locator("#name")).toBeDisabled();
+    await expect(theMember.page.locator("#workspace-name")).toHaveValue("Acme, Inc.");
+    await expect(theMember.page.locator("#workspace-name")).toBeDisabled();
     await expect(theMember.page.getByRole("button", { name: "Update workspace" })).toHaveCount(0);
     await expect(deleteButton(theMember.page)).toHaveCount(0);
     expect([memberWatch.apiFailures, memberWatch.oldApiRequests, memberWatch.pageErrors]).toEqual([[], [], []]);
@@ -91,7 +91,7 @@ test("W3, H18 (page): the admin changes the workspace's settings and deletes it"
     await changeRole(api, member.access_token, slug, adminId, 15);
     const update = page.getByRole("button", { name: "Update workspace" });
     await expect(update).toBeDisabled();
-    await page.locator("#name").fill("Acme Limited");
+    await page.locator("#workspace-name").fill("Acme Limited");
     const refused = await sentTo(page, "PATCH", `/api/v0/workspaces/${slug}`, () => update.click());
     expect([refused.answer.status(), refused.body]).toEqual([403, { name: "Acme Limited" }]);
     await expect(page.getByText("Your role does not allow this.")).toBeVisible();
@@ -139,7 +139,7 @@ test("W3 (page): a deletion nerve made before another tab signed another account
   const watch = await watchPage(tabA);
   const recorded = recordApi(tabA);
   await tabA.goto(`/${slug}/settings`);
-  await expect(tabA.locator("#name")).toHaveValue("Doomed");
+  await expect(tabA.locator("#workspace-name")).toHaveValue("Doomed");
   await readsSettled(recorded);
 
   // X deletes Doomed: nerve deletes it at once, and its answer waits (holdAnswer: route.fetch, later route.fulfill).

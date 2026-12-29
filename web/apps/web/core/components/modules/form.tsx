@@ -94,7 +94,7 @@ export function ModuleForm(props: Props) {
     setValue,
   } = useForm<ModuleFormValues>({ defaultValues: initial, shouldFocusError: false });
   const formRef = useRefusedFocus<HTMLFormElement>(submitCount);
-  useUnsentForm(isDirty && !busy, { close: onCancel });
+  useUnsentForm(isDirty, { isSending: busy, close: onCancel });
   // the project whose members the lead and the members are picked among
   const chosenProjectId = useWatch({ control, name: "project_id" });
   const datesMessageId = useId();

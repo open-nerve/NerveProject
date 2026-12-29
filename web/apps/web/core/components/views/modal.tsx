@@ -4,8 +4,9 @@
  * See the LICENSE file for details.
  */
 
+import { useLayoutEffect, useRef } from "react";
 import { observer } from "mobx-react";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 // nerve imports
 import type { ViewCreate, ViewUpdate } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
@@ -77,7 +78,8 @@ type Props = {
  * backdrop, Cancel); else each does at once, through its handleClose (ModalCore), and an Escape the icon picker or an
  * input method takes is theirs. Its follow-ups are those of the session and the page it was sent from
  * (useFollowedChange): once the dialog has gone with its page (its host's, ViewActionsHost, ProjectLevelModals or the
- * filters' HOC), nerve's late answer reaches the store alone. Closed, the dialog gives the focus back to what opened it.
+ * filters' HOC), nerve's late answer reaches the store alone; one that has outlasted the page (DialogsOfPlace) closes
+ * and says so, and leaves the user where he has gone. Closed, the dialog gives the focus back to what opened it.
  */
 export const CreateUpdateViewModal = observer(function CreateUpdateViewModal(props: Props) {
   const { isOpen, handleClose, workspaceSlug, container, viewId, content = NEW_CONTENT[container.kind] } = props;
@@ -89,11 +91,18 @@ export const CreateUpdateViewModal = observer(function CreateUpdateViewModal(pro
   const { getViewById, create, update } = useViews();
   const showRefusal = useFormRefusal(FIELDS);
   const { busy, send } = useFollowedChange();
+  // the page behind the dialog, read as nerve answers
+  const { pathname } = useLocation();
+  const behind = useRef(pathname);
+  useLayoutEffect(() => {
+    behind.current = pathname;
+  }, [pathname]);
   // derived values
   const editing = viewId !== undefined;
   const view = editing ? getViewById(viewId) : undefined;
 
   const submit = async (values: ViewFormValues, initial: ViewFormValues, underField: ViewUnderField) => {
+    const sentFrom = behind.current;
     await send(
       () =>
         viewId === undefined
@@ -107,7 +116,7 @@ export const CreateUpdateViewModal = observer(function CreateUpdateViewModal(pro
             message: t(editing ? SAYS[container.kind].update : SAYS[container.kind].create),
           });
           handleClose();
-          if (!editing) return navigate(viewPath(workspaceSlug, container, answer.id));
+          if (!editing && behind.current === sentFrom) return navigate(viewPath(workspaceSlug, container, answer.id));
         },
         failed: (error) => showRefusal(error, underField),
       }

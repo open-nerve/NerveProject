@@ -74,8 +74,8 @@ test("F16 (page): Back and Forward across workspace and project retire a pending
     { path: `/${beta.slug}/settings/projects/${betaProject.id}`, name: betaProject.name },
     { path: `/${image.workspace.slug}/settings/projects/${neighbor.id}`, name: neighbor.name },
   ]) {
-    await moveWithinApp(page, entry.path, () => expect(page.locator("#name")).toHaveValue(entry.name));
-    await moveWithinApp(page, current, () => expect(page.locator("#name")).toHaveValue(image.project.name));
+    await moveWithinApp(page, entry.path, () => expect(page.locator("#project-name")).toHaveValue(entry.name));
+    await moveWithinApp(page, current, () => expect(page.locator("#project-name")).toHaveValue(image.project.name));
     await page.getByRole("button", { name: "Change cover", exact: true }).click();
     await page.getByRole("button", { name: "Upload image", exact: true }).click();
     await image.select();
@@ -84,10 +84,10 @@ test("F16 (page): Back and Forward across workspace and project retire a pending
       await page.getByRole("button", { name: "Upload and save", exact: true }).click();
       await held.wait();
       await page.goBack();
-      await expect(page.locator("#name")).toHaveValue(entry.name);
+      await expect(page.locator("#project-name")).toHaveValue(entry.name);
       await expect(modalDialog(page)).toHaveCount(0);
       await page.goForward();
-      await expect(page.locator("#name")).toHaveValue(image.project.name);
+      await expect(page.locator("#project-name")).toHaveValue(image.project.name);
       await expect(modalDialog(page)).toHaveCount(0);
       await held.release();
       await page.getByRole("button", { name: "Change cover", exact: true }).click();

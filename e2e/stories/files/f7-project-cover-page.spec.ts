@@ -51,7 +51,7 @@ pageFileStory(
     await image.persisted(id);
     expect(await storedCount(db, "projects", { workspace_id: image.workspace.id, identifier: "IMAGE" })).toBe(1);
     await page.goto(`${baseURL}/${slug}/settings/projects/${project.id}`);
-    await page.locator("#name").fill("Edited image project");
+    await page.locator("#project-name").fill("Edited image project");
     await page.getByRole("button", { name: "Change cover", exact: true }).click();
     await page.getByRole("button", { name: "Upload image", exact: true }).click();
     await image.select(redPixel);
@@ -59,7 +59,7 @@ pageFileStory(
     await expect(modalDialog(page)).toHaveCount(0);
     const replacement = await image.transfer(1, "PROJECT_COVER", { kind: "project", id: project.id }, redPixel);
     expect(image.calls("PATCH", updatePath)).toHaveLength(0);
-    await expect(page.locator("#name")).toHaveValue("Edited image project");
+    await expect(page.locator("#project-name")).toHaveValue("Edited image project");
     expect(
       (
         await answerTo(page, "PATCH", updatePath, () =>

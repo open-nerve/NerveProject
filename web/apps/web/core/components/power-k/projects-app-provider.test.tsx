@@ -31,24 +31,6 @@ vi.mock("./config/registered-commands", () => ({ RegisteredCommands: () => null 
 vi.mock("./global-shortcuts", () => ({ GlobalShortcutsProvider: () => <span data-shortcuts /> }));
 vi.mock("./ui/modal/commands-list", () => ({ ProjectsAppPowerKCommandsList: () => null }));
 vi.mock("./ui/modal/wrapper", () => ({ ProjectsAppPowerKModalWrapper: () => <span data-palette /> }));
-// The project's dialogs' host says when it mounts, and for which project, and when it unmounts.
-const hosts = vi.hoisted((): string[] => []);
-vi.mock("@/components/modals/project-level", async () => {
-  const { useLayoutEffect, useState } = await import("react");
-  return {
-    ProjectLevelModals: ({ projectId }: { projectId: string }) => {
-      const [mountedFor] = useState(projectId);
-      useLayoutEffect(() => {
-        hosts.push(`mounted for ${mountedFor}`);
-        return () => void hosts.push(`unmounted from ${mountedFor}`);
-      }, [mountedFor]);
-      return <span data-project />;
-    },
-  };
-});
-vi.mock("@/components/modals/workspace-level", () => ({ WorkspaceLevelModals: () => <span data-workspace /> }));
-vi.mock("@/components/modals/work-item-level", () => ({ WorkItemLevelModals: () => <span data-work-item /> }));
-
 beforeEach(() => {
   vi.clearAllMocks();
 });
@@ -61,13 +43,12 @@ const render = (params: Params, powerK?: PowerKStore) =>
     </PowerKContext.Provider>
   );
 
-it("personal settings keeps its palette and shortcuts without mounting work-item forms", async () => {
+it("personal settings has its palette and shortcuts, of no workspace, and closes the palette as it goes", async () => {
   await render({});
   expect(host.querySelector("[data-shortcuts]")).not.toBeNull();
   expect(host.querySelector("[data-palette]")).not.toBeNull();
-  expect(host.querySelector("[data-work-item]")).toBeNull();
-  expect(host.querySelector("[data-project]")).toBeNull();
-  expect(host.querySelector("[data-workspace]")).toBeNull();
+  await draw(null);
+  expect(ui.toggle).toHaveBeenLastCalledWith(false);
 });
 
 it.each([
@@ -93,22 +74,4 @@ it.each([
   expect(powerK.isPowerKModalOpen).toBe(false);
   await render(first, powerK);
   expect(powerK.isPowerKModalOpen).toBe(false);
-});
-it("workspace and project routes retain their command hosts and retire them on returning to personal settings", async () => {
-  await render({ workspaceSlug: "ws" });
-  expect(host.querySelector("[data-work-item]")).not.toBeNull();
-  expect(host.querySelector("[data-workspace]")).not.toBeNull();
-  await render({ workspaceSlug: "ws", projectId: "project" });
-  expect(host.querySelector("[data-project]")).not.toBeNull();
-  await render({});
-  expect(host.querySelector("[data-work-item]")).toBeNull();
-  await draw(null);
-  expect(ui.toggle).toHaveBeenLastCalledWith(false);
-});
-it("mounts the project's dialogs' host anew for each project, the host before closing what it renders as it goes", async () => {
-  await render({ workspaceSlug: "ws", projectId: "A" });
-  hosts.length = 0;
-  await render({ workspaceSlug: "ws", projectId: "A" });
-  await render({ workspaceSlug: "ws", projectId: "B" });
-  expect(hosts).toEqual(["unmounted from A", "mounted for B"]);
 });

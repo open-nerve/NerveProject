@@ -91,7 +91,7 @@ it("sends the fields changed since it opened alone, so that another admin's chan
   // saved, it starts anew from nerve's answer: the name is no change of the next
   expect(button("common.update_project").disabled).toBe(true);
   toasts.length = 0;
-  await type(document.querySelector<HTMLTextAreaElement>("#description"), "What it is for");
+  await type(document.querySelector<HTMLTextAreaElement>("#project-description"), "What it is for");
   await click("common.update_project");
   await saved();
   expect(tab.writes()[1]?.body).toEqual({ description: "What it is for" });
@@ -109,8 +109,8 @@ it("shows another admin's change as the store has it, a field changed here as it
   tab.nerve.respond = undefined;
   await act(async () => loadProject(tab.nerve, tab.app.projectRoot.project, theirs));
   tab.nerve.respond = tab.answer;
-  expect(document.querySelector<HTMLInputElement>("#name")?.value).toBe("Mine");
-  expect(document.querySelector<HTMLTextAreaElement>("#description")?.value).toBe("Theirs too");
+  expect(document.querySelector<HTMLInputElement>("#project-name")?.value).toBe("Mine");
+  expect(document.querySelector<HTMLTextAreaElement>("#project-description")?.value).toBe("Theirs too");
   await click("common.update_project");
   await saved();
   expect(tab.writes().map((call) => call.body)).toEqual([{ name: "Mine" }]);
@@ -130,7 +130,7 @@ it("another admin's change that comes while a save is out waits for its end: the
   await act(async () => save!.answer(json(200, { ...theirs, name: "Mine" })));
   await saved();
   expect(tab.writes()).toHaveLength(1);
-  expect(document.querySelector<HTMLTextAreaElement>("#description")?.value).toBe("Theirs too");
+  expect(document.querySelector<HTMLTextAreaElement>("#project-description")?.value).toBe("Theirs too");
   expect(button("common.update_project").disabled).toBe(true);
 });
 
@@ -252,7 +252,7 @@ it("double submit before validation finishes sends one PATCH, keeping all cover 
   if (!form) throw new Error("form absent");
   await act(async () => {
     // Enter, in a field
-    document.querySelector<HTMLInputElement>("#name")?.focus();
+    document.querySelector<HTMLInputElement>("#project-name")?.focus();
     form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
   });

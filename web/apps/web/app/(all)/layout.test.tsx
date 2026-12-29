@@ -28,6 +28,9 @@ vi.mock("@/components/workspace/content-wrapper", () => ({
   ),
 }));
 vi.mock("@/components/modals/global", () => ({ GlobalModals: () => <Mounted what="dialogs" /> }));
+vi.mock("@/components/modals/workspace-dialogs", () => ({
+  WorkspaceDialogs: ({ workspaceSlug }: { workspaceSlug: string }) => <Mounted what={`${workspaceSlug}'s commands'`} />,
+}));
 
 let mounts = 0;
 /** Says which mount of it this is. */
@@ -49,7 +52,16 @@ beforeEach(() => {
     [
       {
         element: <AppLayout />,
-        children: [{ path: "/:workspaceSlug", element: <Workspace />, children: [{ path: "*", element: <Page /> }] }],
+        children: [
+          {
+            path: "/:workspaceSlug",
+            element: <Workspace />,
+            children: [
+              { path: "settings", element: <Mounted what="settings" /> },
+              { path: "*", element: <Page /> },
+            ],
+          },
+        ],
       },
     ],
     { initialEntries: ["/acme/drafts"] }
@@ -62,11 +74,13 @@ const shown = () => [...host.querySelectorAll("p")].map((one) => one.textContent
 it("mounts the frame, the dialogs and the page of a workspace afresh as the user goes to another, not within one", async () => {
   await renderIn(session());
   const first = shown();
-  expect(first).toHaveLength(3);
+  expect(first).toHaveLength(4);
   await act(async () => router.navigate("/acme/projects"));
   expect(shown()).toEqual(first);
+  await act(async () => router.navigate("/acme/settings"));
+  expect(shown().slice(0, 3), "the settings' layout is another than its projects'").toEqual(first.slice(0, 3));
   await act(async () => router.navigate("/beta/projects"));
-  expect(shown()).toHaveLength(3);
+  expect(shown()).toHaveLength(4);
   expect(shown().filter((one) => first.includes(one))).toEqual([]);
   await act(async () => router.navigate(-1));
   expect(

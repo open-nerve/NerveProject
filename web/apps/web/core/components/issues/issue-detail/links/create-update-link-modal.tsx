@@ -112,7 +112,7 @@ function LinkForm({
   const onClose = () => {
     if (!isOut()) finishClose();
   };
-  useUnsentForm(isModalOpen && isDirty && !isSubmitting, { close: finishClose });
+  useUnsentForm(isModalOpen && isDirty, { isSending: isSubmitting, close: finishClose });
 
   const handleFormSubmit = async (formData: TIssueLinkCreateFormFieldOptions) => {
     const current = capture();

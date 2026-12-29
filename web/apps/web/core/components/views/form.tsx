@@ -69,7 +69,7 @@ export function ViewForm(props: Props) {
     setError,
   } = useForm<ViewFormValues>({ defaultValues: initial, shouldFocusError: false });
   const formRef = useRefusedFocus<HTMLFormElement>(submitCount);
-  useUnsentForm(isDirty && !busy, { close: onCancel });
+  useUnsentForm(isDirty, { isSending: busy, close: onCancel });
   const underField: ViewUnderField = (field, message) => setError(field, { type: "server", message });
   const nameRule = useNameRule();
 

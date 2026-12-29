@@ -35,7 +35,7 @@ beforeEach(async () => {
 const UPDATE = "workspace_settings.settings.general.update_workspace";
 const NONE_YET = "workspace_settings.settings.general.errors.company_size.select_a_range";
 const SIZE = "workspace_creation.form.organization_size.sizes.11_50";
-const nameField = () => host.querySelector<HTMLInputElement>("#name")!;
+const nameField = () => host.querySelector<HTMLInputElement>("#workspace-name")!;
 const rename = (name: string) => {
   nameField().focus();
   return type(nameField(), name);

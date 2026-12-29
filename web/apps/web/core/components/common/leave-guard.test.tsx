@@ -81,6 +81,10 @@ const back = async () => {
   await act(async () => window.history.back());
   await settle(400);
 };
+const forward = async () => {
+  await act(async () => window.history.forward());
+  await settle(400);
+};
 
 it("asks once for the page and the peek above it, by one blocker", async () => {
   await navigate("/ws/next");
@@ -299,6 +303,40 @@ it("stays on the page where the input is let go before the router has undone the
     "/ws/here",
     "/ws/here",
   ]);
+});
+describe("a question open as the page of a navigation begun before it arrives, which has the router forget what it held", () => {
+  beforeEach(async () => {
+    await letGo(page);
+    await letGo(peek);
+    await act(async () => void router.navigate("/ws/here/slow"));
+    await act(async () => runInAction(() => Object.assign(page, { held: true })));
+  });
+  const arrive = async () => {
+    await act(async () => slow.answer(null));
+    await settle(400);
+    expect([leaveQuestion() === undefined, router.state.location.pathname]).toEqual([false, "/ws/here/slow"]);
+  };
+  const at = () => [router.state.location.pathname, window.location.pathname];
+  it.each([
+    { by: "a link", go: () => navigate("/ws/next"), to: "/ws/next", next: back, at: "/ws/here/slow" },
+    { by: "Back", go: back, to: "/ws/before", next: forward, at: "/ws/here" },
+  ])("leaving is where it was asked about, by $by", async (way) => {
+    await way.go();
+    await arrive();
+    await answerLeave("discard");
+    expect(at()).toEqual([way.to, way.to]);
+    await letGo(page);
+    await way.next();
+    expect(at()).toEqual([way.at, way.at]);
+  });
+  it("staying is at the page that arrived, and the next navigation is asked about", async () => {
+    await navigate("/ws/next");
+    await arrive();
+    await answerLeave("common.cancel");
+    expect(at()).toEqual(["/ws/here/slow", "/ws/here/slow"]);
+    await navigate("/ws/next");
+    expect(leaveQuestion()).toBeDefined();
+  });
 });
 it("registers no blocker while nothing is held: the router would warn of an entry it did not make", async () => {
   await letGo(page);

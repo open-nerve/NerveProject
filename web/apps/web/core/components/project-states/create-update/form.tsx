@@ -61,7 +61,7 @@ export function StateForm(props: TStateForm) {
   } = useForm<TStateFormData>({ defaultValues: data, shouldFocusError: false });
   // the first field refused takes the focus once its message shows (useRefusedFocus), not react-hook-form's before
   const formRef = useRefusedFocus<HTMLDivElement>(submitCount);
-  useUnsentForm(isDirty && !isSubmitting);
+  useUnsentForm(isDirty, { isSending: isSubmitting });
 
   // the name has the focus once the form shows
   useEffect(() => {
@@ -104,7 +104,7 @@ export function StateForm(props: TStateForm) {
               <InputGroup size="2xl">
                 <Input
                   size="2xl"
-                  id="name"
+                  id="state-name"
                   type="text"
                   name="name"
                   placeholder={t("name")}
@@ -135,7 +135,7 @@ export function StateForm(props: TStateForm) {
                   surface="field"
                   autoResize
                   maxRows={8}
-                  id="description"
+                  id="state-description"
                   name="description"
                   placeholder={t("project_settings.states.description_placeholder")}
                   value={value ?? ""}
