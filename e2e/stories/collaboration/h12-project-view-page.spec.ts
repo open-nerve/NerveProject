@@ -198,6 +198,7 @@ test("H12 (page): the header of a view's page gives the crumbs to the project's 
     await crumbsAlone();
     await page.getByRole("button", { name: "View other views", exact: true }).click();
     await expectArrival(page, viewsPath(w.slug, w.web.id));
+    await expect(pageMain(page).getByRole("button", { name: "Add view", exact: true })).toBeVisible();
     await readsSettled(recorded);
   });
   await test.step("Ops' view, under Web: not Web's, so not found either", async () => {
