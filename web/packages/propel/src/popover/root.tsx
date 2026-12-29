@@ -15,6 +15,7 @@ interface PopoverContentProps extends React.ComponentProps<typeof BasePopover.Po
   sideOffset?: BasePopover.Positioner.Props["sideOffset"];
   side?: TSide;
   containerRef?: React.RefObject<HTMLElement | null>;
+  /** Where the panel lies among what floats: on the level of the menus and dialogs unless told, the last opened on top. */
   positionerClassName?: string;
 }
 
@@ -27,7 +28,7 @@ const PopoverContent = memo(function PopoverContent({
   align = "center",
   sideOffset = 8,
   containerRef,
-  positionerClassName,
+  positionerClassName = "z-30",
   ...props
 }: PopoverContentProps) {
   // side and align calculations

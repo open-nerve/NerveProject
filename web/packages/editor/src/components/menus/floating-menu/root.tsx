@@ -42,20 +42,8 @@ export function FloatingMenuRoot(props: Props) {
       {context.open && (
         <FloatingPortal>
           {/* Backdrop */}
-          <FloatingOverlay
-            style={{
-              zIndex: 99,
-            }}
-            lockScroll
-          />
-          <div
-            ref={refs.setFloating}
-            {...getFloatingProps()}
-            style={{
-              ...floatingStyles,
-              zIndex: 100,
-            }}
-          >
+          <FloatingOverlay className="z-30" lockScroll />
+          <div ref={refs.setFloating} {...getFloatingProps()} className="z-30" style={floatingStyles}>
             {children}
           </div>
         </FloatingPortal>

@@ -93,6 +93,16 @@ describe("the mouse on what is around the text", () => {
     expect(bare(editor.getHTML())).toBe("<p>first</p><p>end</p>");
   });
 
+  it("is heard of before what it is pressed on, which may keep it from the page", async () => {
+    const editor = await focused("<p>first</p><p>end</p>", "first");
+    browserGoesTo(editor, "end");
+    const button = document.body.appendChild(document.createElement("button"));
+    button.addEventListener("mousedown", (event) => event.stopPropagation());
+    button.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    button.remove();
+    expect(editor.state.selection.$from.parent.textContent).toBe("end");
+  });
+
   it("is let go there behind a drag over cells, which stay selected", async () => {
     const editor = await focused(`${TABLE}<p>end</p>`, "one", "two");
     const { view } = editor;

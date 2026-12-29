@@ -30,10 +30,13 @@ test("C12 (review): editor suggestions keep composition keys and leave another f
   await expect(editor).toHaveText("/head");
   const title = issueTitle(page);
   await title.focus();
+  await expect(slash).toHaveCount(0);
   await title.press("Enter");
   await expect(editor).toHaveText("/head");
   await expect(editor.locator("h1,h2,h3")).toHaveCount(0);
-  await editor.focus();
+  await editor.fill("");
+  await editor.fill("/head");
+  await expect(slash).toBeVisible();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await expect(slash).toHaveCount(0);

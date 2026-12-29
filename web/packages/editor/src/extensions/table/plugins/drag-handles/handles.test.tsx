@@ -91,6 +91,23 @@ describe("with merged cells in the first row and column", () => {
   });
 });
 
+it("closes its menu at an Escape, but not at one that is pressed in what lies over it, as the command palette", async () => {
+  await show(table(row(td("a|"), td("b"))));
+  await act(async () => handles("row")[0]!.click());
+  const palette = document.body.appendChild(document.createElement("input"));
+  const menu = document.querySelector('[role="dialog"]')!;
+  // as does the dialog that the text is in, while that may not be closed
+  menu.addEventListener("keydown", (event) => event.preventDefault());
+  const escape = (target: Element) =>
+    act(async () =>
+      target.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }))
+    );
+  await escape(palette);
+  expect(menu.isConnected).toBe(true);
+  await escape(menu);
+  expect(menu.isConnected).toBe(false);
+});
+
 it("has a handle for a row that is added, and none for one that is deleted", async () => {
   await show(table(row(td("a|"), td("b")), row(td("c"), td("d"))));
   await act(async () => editor.commands.addRowAfter());

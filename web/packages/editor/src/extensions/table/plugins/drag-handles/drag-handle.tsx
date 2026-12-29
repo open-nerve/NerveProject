@@ -131,6 +131,10 @@ export function TableDragHandle(props: TableDragHandleProps) {
     if (!isDropdownOpen) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || isComposing(event)) return;
+      // One that is pressed in something else is not the menu's: the command palette may lie over it.
+      const target = event.target as Node;
+      const own = [refs.floating.current, refs.domReference.current, editor.view.dom];
+      if (target !== document.body && !own.some((one) => one?.contains(target))) return;
       context.onOpenChange(false);
       const trigger = refs.domReference.current;
       if (trigger instanceof HTMLElement) trigger.focus();
@@ -139,7 +143,7 @@ export function TableDragHandle(props: TableDragHandleProps) {
     };
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [isDropdownOpen, context, refs.domReference]);
+  }, [isDropdownOpen, context, editor, refs]);
 
   const handleChoose = (action: TableAction) => {
     const handle = refs.domReference.current;
@@ -254,22 +258,14 @@ export function TableDragHandle(props: TableDragHandleProps) {
       {isDropdownOpen && (
         <FloatingPortal>
           {/* Backdrop */}
-          <FloatingOverlay
-            style={{
-              zIndex: 99,
-            }}
-            lockScroll
-          />
+          <FloatingOverlay className="z-30" lockScroll />
           <FloatingFocusManager context={context} returnFocus={false}>
             <div
               aria-label={t(label)}
-              className="max-h-[90vh] w-[12rem] overflow-y-auto rounded-md border-[0.5px] border-strong bg-surface-1 px-2 py-2.5 shadow-raised-200"
+              className="z-30 max-h-[90vh] w-[12rem] overflow-y-auto rounded-md border-[0.5px] border-strong bg-surface-1 px-2 py-2.5 shadow-raised-200"
               ref={refs.setFloating}
               {...getFloatingProps()}
-              style={{
-                ...floatingStyles,
-                zIndex: 100,
-              }}
+              style={floatingStyles}
             >
               <TableAxisOptions axis={axis} onChoose={handleChoose} />
             </div>
