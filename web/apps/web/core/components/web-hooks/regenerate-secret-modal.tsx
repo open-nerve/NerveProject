@@ -12,7 +12,7 @@ import { EModalPosition, EModalWidth, ModalTitle } from "@nerve/ui";
 import { SecretModal } from "@/components/common/secret-modal";
 // hooks
 import { useWebhooks } from "@/hooks/store/use-webhooks";
-import useKeypress from "@/hooks/use-keypress";
+import { useDialogEscape } from "@/hooks/use-dialog-escape";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
 import { useSecretOnce } from "@/hooks/use-secret-once";
 // local imports
@@ -53,7 +53,7 @@ function RegenerateSecretDialog(props: DialogProps) {
   const tookOver = useTakeoverNotice();
   const toastRefusal = useRefusalToast();
   const { secret, busy, ask, leave } = useSecretOnce<string>(onClose);
-  useKeypress("Escape", leave);
+  useDialogEscape(leave);
 
   const regenerate = () =>
     ask(() => regenerateSecret(webhook.id), {

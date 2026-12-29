@@ -328,6 +328,8 @@ it("an edit in conflict with the comment written elsewhere is not sent by Enter 
   await settle();
   expect(sent("PATCH")).toEqual([]);
   await click("content_files.input.keep_editing");
+  await settle();
+  expect(document.activeElement, "the choice, gone, leaves the focus in what it kept").toBe(editing());
   await enter(editing()!);
   await act(async () => until(() => sent("PATCH").length === 1, "the edit kept"));
   expect((sent("PATCH")[0]!.body as IssueCommentUpdate).comment_html).toContain("Mine ");

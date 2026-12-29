@@ -17,6 +17,8 @@ import { Button } from "@nerve/propel/button";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import { AlertModalCore, ModalTitle } from "@nerve/ui";
 import { isEmptyHtmlString } from "@nerve/utils";
+// components
+import { useUnsentForm } from "@/components/common/leave-guard";
 // hooks
 import { useEditorReady } from "@/hooks/editor/use-editor-ready";
 import { useIntake } from "@/hooks/store/use-intake";
@@ -129,6 +131,7 @@ export const IntakeIssueCreateRoot = observer(function IntakeIssueCreateRoot(pro
     else handleModalClose();
   };
   useImperativeHandle(closeRef, () => ({ requestClose }));
+  const leaving = useUnsentForm(isChanged(formData) && !formSubmitting, { asksItself: true });
 
   const refuseName = (message?: string) => {
     if (message !== undefined) setNameRefusal(message);
@@ -233,16 +236,20 @@ export const IntakeIssueCreateRoot = observer(function IntakeIssueCreateRoot(pro
         </form>
       </div>
       <AlertModalCore
-        isOpen={discarding}
+        isOpen={discarding || !!leaving}
         variant="danger"
         title={t("intake_issue.modals.discard.title")}
         content={t("intake_issue.modals.discard.content")}
         primaryButtonText={{ loading: t("discard"), default: t("discard") }}
         secondaryButtonText={t("common.cancel")}
         isSubmitting={false}
-        handleClose={() => setDiscarding(false)}
+        handleClose={() => {
+          setDiscarding(false);
+          leaving?.stay();
+        }}
         handleSubmit={() => {
           setDiscarding(false);
+          leaving?.leave();
           handleModalClose();
         }}
       />

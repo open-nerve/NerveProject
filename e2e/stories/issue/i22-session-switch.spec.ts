@@ -171,7 +171,8 @@ test("I22 (page): Back across workspace, project and issue ends creation, deleti
     await moveWithinApp(page, entry.current, expectCurrentPage);
     if (entry.kind === "create") {
       await addIssueButton(page).click();
-      await titleField(newIssueDialog(page)).fill("Retired unsaved input");
+      // empty: what is written in it is asked about first (i2-leaving-dialogs.spec.ts)
+      await expect(titleField(newIssueDialog(page))).toBeVisible();
     } else if (entry.kind === "peek") {
       await issueRow(page, item.id).click();
       await expect(closePeekButton(page)).toBeVisible();

@@ -16,6 +16,7 @@ import { Button } from "@nerve/propel/button";
 import { ModalTitle } from "@nerve/ui";
 import { getDate, renderFormattedPayloadDate } from "@nerve/utils";
 // components
+import { useUnsentForm } from "@/components/common/leave-guard";
 import { DateRangeDropdown } from "@/components/dropdowns/date-range";
 import { MemberDropdown } from "@/components/dropdowns/member/dropdown";
 import { ProjectDropdown } from "@/components/dropdowns/project/dropdown";
@@ -86,13 +87,14 @@ export function ModuleForm(props: Props) {
   }));
   // form data
   const {
-    formState: { errors, submitCount },
+    formState: { errors, submitCount, isDirty },
     handleSubmit,
     control,
     setError,
     setValue,
   } = useForm<ModuleFormValues>({ defaultValues: initial, shouldFocusError: false });
   const formRef = useRefusedFocus<HTMLFormElement>(submitCount);
+  useUnsentForm(isDirty && !busy, { close: onCancel });
   // the project whose members the lead and the members are picked among
   const chosenProjectId = useWatch({ control, name: "project_id" });
   const datesMessageId = useId();

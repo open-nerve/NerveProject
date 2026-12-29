@@ -17,6 +17,7 @@ import type { TIssueOperations } from "./issue-detail/use-issue-operations";
 import { fieldErrorKeys } from "@/lib/error-messages";
 import { useRefusedFocus } from "@/lib/refused-focus";
 import { useIssueDetailText } from "@/hooks/issue-detail/use-issue-detail-input";
+import { useHandsFocus } from "@/hooks/use-hands-focus";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 
 type IssueTitleInputProps = {
@@ -76,6 +77,8 @@ const IssueTitleInputContent = observer(function IssueTitleInputContent(props: I
   const currentFailure = failure?.error instanceof SessionChangedError ? undefined : failure;
   const fieldError = titleError(title) ?? fieldErrorKeys(currentFailure?.error).name;
   const fieldRef = useRefusedFocus<HTMLDivElement>(currentFailure);
+  const field = () => fieldRef.current?.querySelector("textarea");
+  const retryButton = useHandsFocus(field);
   const length = Array.from(title).length;
 
   if (disabled)
@@ -129,16 +132,16 @@ const IssueTitleInputContent = observer(function IssueTitleInputContent(props: I
           /255
         </div>
       </div>
-      {paused && <PreservedInput reason={paused} resume={resume} discard={discard} />}
+      {paused && <PreservedInput reason={paused} resume={resume} discard={discard} field={field} />}
       {fieldError ? (
         currentFailure &&
         !paused && (
-          <button type="button" onClick={retry}>
+          <button type="button" ref={retryButton} onClick={retry}>
             {t("common.retry")}
           </button>
         )
       ) : (
-        <AutosaveError failure={failure} retry={paused ? undefined : retry} />
+        <AutosaveError failure={failure} retry={paused ? undefined : retry} field={field} />
       )}
     </div>
   );

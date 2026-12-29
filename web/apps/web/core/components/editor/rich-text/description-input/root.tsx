@@ -161,7 +161,7 @@ const DescriptionInputContent = observer(function DescriptionInputContent(props:
   const unfinished = hasUnfinishedImage(localDescription, initialValue ?? "");
   const recover = async () => {
     // An image still transferring is reported as unfinished below and verified once it finishes.
-    if (verifying || unfinished) return;
+    if (unfinished) return;
     const html = localDescription;
     const live = () => current.current.active && current.current.images === images && current.current.html === html;
     setVerifying(true);
@@ -186,13 +186,16 @@ const DescriptionInputContent = observer(function DescriptionInputContent(props:
     [replaceWith]
   );
 
+  const body = useRef<HTMLDivElement>(null);
+  const field = () => body.current?.querySelector('[contenteditable="true"]');
+
   if (!workspaceDetails) return null;
 
   return (
     <>
       {/* Verification blocks input without rebuilding the editor, which would end its image transfers. */}
       <OutOfReach when={verifying}>
-        <div className="contents" {...composition}>
+        <div className="contents" ref={body} {...composition}>
           <RichTextEditor
             key={entityId}
             editable={!disabled && !replacing}
@@ -216,12 +219,16 @@ const DescriptionInputContent = observer(function DescriptionInputContent(props:
       {unfinished && !disabled && <p role="status">{t("content_files.image.unfinished")}</p>}
       {imageFailure && <p role="alert">{t("content_files.image.unavailable")}</p>}
       {paused && !disabled && (
-        <OutOfReach when={verifying}>
-          <PreservedInput reason={paused} resume={() => void recover()} discard={discard} />
-        </OutOfReach>
+        <PreservedInput
+          reason={paused}
+          resume={() => void recover()}
+          discard={discard}
+          isBusy={verifying}
+          field={field}
+        />
       )}
       {unsaved && disabled && <p role="status">{t("content_files.input.read_only")}</p>}
-      <AutosaveError failure={failure} retry={paused ? undefined : retry} />
+      <AutosaveError failure={failure} retry={paused ? undefined : retry} field={field} />
     </>
   );
 });

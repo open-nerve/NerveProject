@@ -1,5 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { act, type ReactNode } from "react";
+import { act, type ComponentType, type ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import type { User, UserUpdate } from "@nerve/api-client";
@@ -39,12 +39,13 @@ export async function profilePage() {
   };
   tab.nerve.respond = answer;
   const config = { provider: () => new Map(), revalidateOnMount: true };
-  const render = (children: ReactNode) =>
+  /** Draws children on a page of a router: a page under the guard of what is left (GuardedPage), given that. */
+  const render = (children: ReactNode, Page: ComponentType<{ children: ReactNode }> = MemoryRouter) =>
     act(async () =>
       tab.renderer.render(
         <SWRConfig value={config}>
           <StoreContext.Provider value={tab.app}>
-            <MemoryRouter>{children}</MemoryRouter>
+            <Page>{children}</Page>
           </StoreContext.Provider>
         </SWRConfig>
       )

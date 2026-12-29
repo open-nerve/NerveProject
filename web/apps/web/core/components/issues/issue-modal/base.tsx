@@ -30,12 +30,11 @@ import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 import { useIssuesActions } from "@/hooks/use-issues-actions";
 // services
 // local imports
-import { DraftIssueLayout } from "./draft-issue-layout";
+import { DraftIssueLayout, type DraftIssueProps } from "./draft-issue-layout";
 import { useDescriptionRead } from "./description-read";
 import { useCreateCommand, useCreateStart } from "./create-command";
 import { useUpdateCommand } from "./update-command";
 import { usePublishCommand } from "./publish-command";
-import type { IssueFormProps } from "./form";
 import type { IssuesModalProps } from "./modal";
 import { issueModalUse } from "./mode";
 
@@ -244,6 +243,7 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     if (!inSession()) return true;
     if (!createMore || options?.closeAfterSave) {
       // This is the confirmed command's close, not a user dismissal of a pending form.
+      options?.onClosing?.();
       finishClose();
     } else issueTitleRef.current?.focus();
     return true;
@@ -262,7 +262,9 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
   )
     return null;
 
-  const commonIssueModalProps: IssueFormProps = {
+  const dialog: DraftIssueProps = {
+    isOpen,
+    isBusy: isOut,
     editorRef,
     issueTitleRef: issueTitleRef,
     use,
@@ -297,5 +299,5 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     planningRefusals: start.planningRefusals,
   };
 
-  return <DraftIssueLayout {...commonIssueModalProps} isOpen={isOpen} isBusy={isOut} />;
+  return <DraftIssueLayout {...dialog} />;
 });

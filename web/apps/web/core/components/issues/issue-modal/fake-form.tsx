@@ -185,6 +185,8 @@ function Form({ overrides }: { overrides: Partial<IssueFormProps> }) {
     <IssueFormRoot
       issueTitleRef={title}
       editorRef={editor}
+      handleRef={null}
+      onChanged={() => {}}
       isCreateMoreToggleEnabled={false}
       onCreateMoreToggleChange={() => {}}
       onClose={close}

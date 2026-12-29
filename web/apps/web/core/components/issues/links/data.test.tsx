@@ -32,6 +32,7 @@ vi.mock("@makeplane/propel/components/input", () => ({
   }) => <input {...props} />,
 }));
 vi.mock("@nerve/ui", () => ({
+  useOwnDialog: () => undefined,
   ModalTitle: ({ children }: React.PropsWithChildren) => <h2>{children}</h2>,
   ModalCore: ({ children, isOpen }: React.PropsWithChildren<{ isOpen: boolean }>) =>
     isOpen ? <div role="dialog">{children}</div> : null,
