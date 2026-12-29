@@ -259,8 +259,10 @@ const entryNow = () => (window.history.state as { idx?: number } | null)?.idx;
  * input's becoming held, two commits with useBlocker's own: a navigation begun before them is not asked about.
  *
  * The router undoes a Back that it holds by going forward, and takes the next move of the history for that. A second
- * Back that comes first is taken for it, and has the browser drop the router's own: the address is then further than
- * the entry asked about, the page as it was. So either answer sees to the address where the router would not.
+ * Back that comes first has the browser drop the router's own, and is taken for it: the address is then further than
+ * the entry asked about, the page as it was. One that would leave the document, and is called off as the browser asks
+ * about that, is no move: the address is still at the entry asked about, and the router waits for its own. So either
+ * answer, which comes long after the router's move would have, sees to the address where the router would not.
  */
 function PageBlocker({ guard }: { guard: LeaveGuard }) {
   const navigate = useNavigate();
@@ -282,10 +284,10 @@ function PageBlocker({ guard }: { guard: LeaveGuard }) {
   useLayoutEffect(() => {
     here.current = { from, entry: entryNow() };
   }, [from]);
-  /** Has the address be the page's own again; at the entry asked about still, the router's undoing is on its way. */
+  /** Has the address be the page's own again, if it is not: the router's undoing, where that was dropped. */
   const stayHere = useCallback(() => {
     const [now, own] = [entryNow(), here.current.entry];
-    if (now !== undefined && own !== undefined && now !== own && now !== asked.current) window.history.go(own - now);
+    if (now !== undefined && own !== undefined && now !== own) window.history.go(own - now);
   }, []);
   /** Shows the page of the address where that is further than the entry asked about, and says whether it was. */
   const leaveToAddress = useCallback(() => {
@@ -308,13 +310,16 @@ function PageBlocker({ guard }: { guard: LeaveGuard }) {
       stayHere();
     };
     const leave = () => {
-      if (!leaveToAddress()) blocker.proceed();
+      if (leaveToAddress()) return;
+      if (entryNow() === asked.current) stayHere();
+      blocker.proceed();
     };
     guard.ask({ leaving, leave, stay });
   }, [blocker, guard, stayHere, leaveToAddress]);
   useEffect(
     () => () => {
-      if (guard.withdraw()) stayHere();
+      // it may come at once: at the entry asked about still, the router's undoing is on its way
+      if (guard.withdraw() && entryNow() !== asked.current) stayHere();
     },
     [guard, stayHere]
   );

@@ -100,6 +100,17 @@ async function listRead(page: Page, projectId: string, act: () => Promise<void>)
   await read;
 }
 const goBack = (page: Page) => page.evaluate(() => window.history.back());
+/**
+ * Presses Back twice at once, a moment after the last key as a person does: the page holds a navigation from the second
+ * commit after the first one.
+ */
+async function goBackTwice(page: Page) {
+  await page.waitForTimeout(200);
+  await page.evaluate(() => {
+    window.history.back();
+    window.history.back();
+  });
+}
 const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).first().click();
 /** Picks a command of the menu of a row. */
 async function chooseOf(page: Page, id: string, command: string) {
@@ -192,10 +203,7 @@ test("I2 (page): Back pressed twice at once over a new work item's words asks on
   const backTwiceOverWords = async () => {
     await press(page, "New work item");
     await titleField(dialog).fill(WORDS);
-    await page.evaluate(() => {
-      window.history.back();
-      window.history.back();
-    });
+    await goBackTwice(page);
     await expect(question.getByRole("heading")).toBeVisible();
   };
   await backTwiceOverWords();
@@ -217,6 +225,49 @@ test("I2 (page): Back pressed twice at once over a new work item's words asks on
     await expect(page.getByRole("button", { name: "Add cycle", exact: true }).first()).toBeVisible();
     await goBack(page);
     await expectArrival(page, `/${w.slug}/drafts`);
+  });
+});
+
+test("I2 (page): come from another site and one page on, Back pressed twice at once over a work item half written: staying and leaving are where they say", async ({
+  api,
+  signedInPage,
+}, info) => {
+  const w = await leavingWorld(api, info);
+  const page = await signedInPage(w.user.tokens);
+  // the second Back is out of the application: the browser asks about that one itself
+  page.on("dialog", (dialog) => void dialog.dismiss());
+  const issues = `/${w.slug}/projects/${w.project.id}/issues`;
+  const field = page.locator('input[name="name"]');
+  const question = page.getByRole("dialog", { name: DISCARD, exact: true });
+  const backTwiceOverWords = async () => {
+    await quickAddButton(page).click();
+    await field.fill(WORDS);
+    await goBackTwice(page);
+    await expect(question.getByRole("heading")).toBeVisible();
+  };
+  await page.goto(`/${w.slug}/drafts/`);
+  await follow(page, issues);
+  await backTwiceOverWords();
+  await test.step("Cancelled, it is at the page's own address, and the next Back is asked about as ever", async () => {
+    await cancelButton(question).click();
+    await expect(question).toHaveCount(0);
+    await expectArrival(page, issues);
+    await expect(field).toHaveValue(WORDS);
+    await goBack(page);
+    await expect(question.getByRole("heading")).toBeVisible();
+    await cancelButton(question).click();
+    await expectArrival(page, issues);
+    await field.press("Escape");
+  });
+  await test.step("Discarded, it is at the page before, from where a link and a Back go as ever", async () => {
+    await backTwiceOverWords();
+    await question.getByRole("button", { name: "Discard", exact: true }).click();
+    await expectArrival(page, `/${w.slug}/drafts/`);
+    await expect(issueRow(page, w.draft.id)).toBeVisible();
+    await follow(page, issues);
+    await goBack(page);
+    await expectArrival(page, `/${w.slug}/drafts/`);
+    await expect(issueRow(page, w.draft.id)).toBeVisible();
   });
 });
 

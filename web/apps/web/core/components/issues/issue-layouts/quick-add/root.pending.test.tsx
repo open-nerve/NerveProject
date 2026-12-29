@@ -4,11 +4,11 @@
 import type { Issue, IssueCreate } from "@nerve/api-client";
 import { act, useState, type ReactNode } from "react";
 import type { FieldValues, UseFormProps } from "react-hook-form";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useNavigate } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { EIssueLayoutTypes } from "@nerve/types";
-import { isHeld } from "@/components/common/fake-held-input";
+import { answerLeave, GuardedPage, isHeld, leaveQuestion } from "@/components/common/fake-held-input";
 import { all, button, click, draw, escape, host, takeDown, type } from "@/lib/fake-dom";
 import { type FakeNerve, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -77,14 +77,15 @@ vi.mock("@/hooks/store/use-project", () => ({
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 let nerve: FakeNerve;
 let api: IssueApiService;
+let workspace: ReturnType<typeof workspaceOf>;
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
   nerve = tab.nerve;
-  const ws = workspaceOf("ws", { id: projectA.workspace_id });
+  workspace = workspaceOf("ws", { id: projectA.workspace_id });
   const other = workspaceOf("other", { id: projectB.workspace_id });
-  await loadWorkspaces(nerve, tab.app.workspaceRoot, [ws, other]);
-  await loadProjects(nerve, tab.app.projectRoot.project, ws, [projectA]);
+  await loadWorkspaces(nerve, tab.app.workspaceRoot, [workspace, other]);
+  await loadProjects(nerve, tab.app.projectRoot.project, workspace, [projectA]);
   await loadProjects(nerve, tab.app.projectRoot.project, other, [projectB]);
   nerve.calls.length = 0;
   api = new IssueApiService(nerve.client());
@@ -259,8 +260,11 @@ describe("a row drawn anew by its list, which was read again, is in another layo
     );
   }
   let show: (rows: ReactNode) => Promise<void>;
+  let goTo: (path: string) => Promise<void>;
   function List({ first }: { first: ReactNode }) {
     const [rows, setRows] = useState(first);
+    const navigate = useNavigate();
+    goTo = (path) => act(async () => void navigate(path));
     show = (next) => act(async () => setRows(next));
     return (
       <KeptTitles>
@@ -307,6 +311,47 @@ describe("a row drawn anew by its list, which was read again, is in another layo
     expect(fields()).toEqual(["First"]);
     await show(<Row key="3" group="b" />);
     expect([fields(), isHeld()]).toEqual([[], true]);
+  });
+  it.each([
+    ["on another page, a cycle's of the same project say", () => goTo("/ws/projects/A/cycles/next")],
+    [
+      "once the caller's permission in the project is another",
+      () =>
+        act(async () => {
+          for (const projects of [[], [projectA]])
+            // oxlint-disable-next-line no-await-in-loop -- one after another
+            await loadProjects(nerve, tab.app.projectRoot.project, workspace, projects);
+        }),
+    ],
+  ])("the title is kept no more %s", async (_, change) => {
+    await list(<Row key="1" />);
+    await click("issue.new");
+    await name("First");
+    await show(null);
+    expect(isHeld()).toBe(true);
+    await change();
+    expect(isHeld()).toBe(false);
+    await show(<Row key="2" />);
+    expect([fields(), button("issue.new")]).toEqual([[], expect.anything()]);
+  });
+  it("the question about leaving stays open as its row goes and is drawn anew: the title is held all along", async () => {
+    await draw(
+      <GuardedPage at="/ws/projects/A/issues">
+        <List first={<Row key="1" />} />
+      </GuardedPage>,
+      tab.app
+    );
+    await click("issue.new");
+    await name("First");
+    await goTo("/ws/projects");
+    const question = leaveQuestion();
+    expect(question).toBeDefined();
+    await show(null);
+    expect(leaveQuestion(), "without its row").toBe(question);
+    await show(<Row key="2" />);
+    expect(leaveQuestion(), "in another").toBe(question);
+    await answerLeave("common.cancel");
+    expect([fields(), isHeld()]).toEqual([["First"], true]);
   });
   it("nothing is kept of an empty row, nor of one on its way to nerve", async () => {
     await list(<Row key="1" />);

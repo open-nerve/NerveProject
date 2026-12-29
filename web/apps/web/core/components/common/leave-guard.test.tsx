@@ -248,6 +248,34 @@ describe("Back twice at once: the second comes before the router's undoing of th
     expect([leaveQuestion(), ...at()]).toEqual([undefined, "/ws/here", "/ws/here"]);
   });
 });
+describe("a Back whose undoing the browser dropped, as a second one was to leave the document and was called off", () => {
+  beforeEach(async () => {
+    const [first, second] = [page, peek];
+    await letGo(first);
+    await letGo(second);
+    for (const to of ["/ws/first", "/ws/next", "/ws/here"]) {
+      // oxlint-disable-next-line no-await-in-loop -- one after another
+      await navigate(to);
+    }
+    await act(async () => runInAction(() => Object.assign(first, { held: true })));
+    vi.spyOn(window.history, "go").mockImplementationOnce(() => {});
+    await back();
+    expect(window.location.pathname, "the address is at the entry asked about").toBe("/ws/next");
+  });
+  const at = () => [router.state.location.pathname, window.location.pathname];
+  it("staying is at the page's own address, and the next Back is asked about as ever", async () => {
+    await answerLeave("common.cancel");
+    expect(at()).toEqual(["/ws/here", "/ws/here"]);
+    await back();
+    expect([leaveQuestion() === undefined, ...at()]).toEqual([false, "/ws/here", "/ws/here"]);
+  });
+  it("leaving is to the entry asked about, from where the next Back goes on", async () => {
+    await answerLeave("discard");
+    expect(at()).toEqual(["/ws/next", "/ws/next"]);
+    await back();
+    expect(at()).toEqual(["/ws/first", "/ws/first"]);
+  });
+});
 it("stays on the page where the input is let go before the router has undone the Back, with an entry ahead of it", async () => {
   const [first, second] = [page, peek];
   await letGo(second);
