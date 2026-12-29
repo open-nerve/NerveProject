@@ -80,6 +80,9 @@ export function placesOf(rule, setting, plugins, files, folder = ROOT) {
   }
 }
 
+/** Whether a file is one whose exceptions are counted: tools/ has none, but for those its tests quote. */
+export const isCounted = (file) => /^(?:web|e2e)\/.*\.[cm]?[jt]sx?$/.test(file);
+
 /** How many exceptions the comments of a text make without saying why. */
 export const unexplainedIn = (text) =>
   text.match(/(?:\/\/|\/\*)[ \t]*(?:oxlint|eslint)-disable(?!.*[ \t]--[ \t]+(?!\*\/)\S)/g)?.length ?? 0;
@@ -94,9 +97,9 @@ export function judgeUnexplained(now, cap) {
 function main() {
   const { overrides, plugins, rules } = JSON.parse(fs.readFileSync(path.join(ROOT, ".oxlintrc.json"), "utf8"));
   const problems = judge(overrides, LEFT, gitFiles(), (rule, files) => placesOf(rule, rules[rule], plugins, files));
-  // tools/ has none, but for those its tests quote
-  const sources = gitFiles().filter((file) => /^(?:web|e2e)\/.*\.[jt]sx?$/.test(file));
-  const unexplained = sources.map((file) => unexplainedIn(fs.readFileSync(path.join(ROOT, file), "utf8")));
+  const unexplained = gitFiles()
+    .filter(isCounted)
+    .map((file) => unexplainedIn(fs.readFileSync(path.join(ROOT, file), "utf8")));
   problems.push(
     ...judgeUnexplained(
       unexplained.reduce((sum, count) => sum + count, 0),

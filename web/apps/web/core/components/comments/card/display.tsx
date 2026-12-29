@@ -30,6 +30,7 @@ import { EmojiReactionPicker } from "@nerve/propel/emoji-reaction";
 import { ReactionOutline } from "@makeplane/propel/icons";
 import { useMember } from "@/hooks/store/use-member";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
+import { useHandsFocus } from "@/hooks/use-hands-focus";
 import { useHashTarget } from "@/hooks/use-hash-target";
 
 export type TCommentCardDisplayProps = {
@@ -63,6 +64,12 @@ export const CommentCardDisplay = observer(function CommentCardDisplay(props: TC
   useReadOnlyContent(editorRef, comment.comment_html);
   // states
   const [highlightClassName, setHighlightClassName] = useState("");
+  // However an edit ends, its form goes, and the focus, if it is in it still, to the menu the edit was begun in. The page
+  // stays where the user has scrolled it to.
+  const card = useRef<HTMLDivElement>(null);
+  const edit = useHandsFocus(() => card.current?.querySelector('button[aria-haspopup="menu"]'), {
+    preventScroll: true,
+  });
   // state
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const { sends } = useIssueDetail().rootIssueStore;
@@ -115,7 +122,7 @@ export const CommentCardDisplay = observer(function CommentCardDisplay(props: TC
   );
 
   return (
-    <div className="relative flex flex-col gap-2">
+    <div ref={card} className="relative flex flex-col gap-2">
       <div className="relative mb-3 flex w-full items-center gap-2">
         <ProfileAvatar
           alt={displayName}
@@ -149,15 +156,17 @@ export const CommentCardDisplay = observer(function CommentCardDisplay(props: TC
         )}
       </div>
       {!disabled && isEditing && setIsEditing ? (
-        <CommentCardEditForm
-          activityOperations={activityOperations}
-          comment={comment}
-          isEditing={isEditing}
-          setIsEditing={setIsEditing}
-          projectId={projectId}
-          workspaceId={workspaceId}
-          workspaceSlug={workspaceSlug}
-        />
+        <div ref={edit} className="contents">
+          <CommentCardEditForm
+            activityOperations={activityOperations}
+            comment={comment}
+            isEditing={isEditing}
+            setIsEditing={setIsEditing}
+            projectId={projectId}
+            workspaceId={workspaceId}
+            workspaceSlug={workspaceSlug}
+          />
+        </div>
       ) : (
         <>
           <LiteTextEditor

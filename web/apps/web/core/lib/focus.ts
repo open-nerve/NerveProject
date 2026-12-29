@@ -38,9 +38,9 @@ export function controlOf(element: HTMLElement): HTMLElement | null {
  * Hands the focus that from has on to what to gives, once React has drawn; not once the user has gone from there, to
  * another control, or to none while from is there still. An element that is no stop of the keyboard's is given it too,
  * and is none after that either. What to gives only later, as a row drawn once it comes into sight, is waited for some
- * frames.
+ * frames. A stop is scrolled to, unless options say otherwise.
  */
-export function handFocus(from: Element, to: () => Element | null | undefined): void {
+export function handFocus(from: Element, to: () => Element | null | undefined, options?: FocusOptions): void {
   const land = (frames: number) => {
     if (from.isConnected ? document.activeElement !== from : !isFocusLost()) return;
     const next = to();
@@ -53,7 +53,7 @@ export function handFocus(from: Element, to: () => Element | null | undefined): 
       next.tabIndex = -1;
       next.addEventListener("blur", () => next.removeAttribute("tabindex"), { once: true });
     }
-    next.focus({ preventScroll: !isStop });
+    next.focus({ preventScroll: !isStop, ...options });
   };
   queueMicrotask(() => land(20));
 }

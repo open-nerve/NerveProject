@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { judge, judgeUnexplained, placesOf, unexplainedIn } from "./oxlint-files.mjs";
+import { isCounted, judge, judgeUnexplained, placesOf, unexplainedIn } from "./oxlint-files.mjs";
 import { testSamples } from "./samples.mjs";
 
 const RULE = "typescript/no-non-null-assertion";
@@ -76,6 +76,8 @@ test("the places in files that a rule has something against", (t) => {
 });
 
 test("the exceptions by the code that do not say why", () => {
+  const files = ["web/a.ts", "web/b.test.tsx", "web/c.mjs", "e2e/d.cjs", "web/e.json", "tools/f.mjs"];
+  assert.deepEqual(files.filter(isCounted), files.slice(0, 4));
   for (const [text, count] of [
     ["// oxlint-disable-next-line no-shadow\nlet a; // eslint-disable-line no-shadow", 2],
     ["{/* oxlint-disable-next-line no-shadow */}\n/* oxlint-disable no-shadow -- */", 2],

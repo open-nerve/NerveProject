@@ -26,7 +26,6 @@ import { CommentInputFeedback } from "../input-feedback";
 import { PreservedInput } from "@/components/editor/use-confirmed-autosave";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useAwaitedFiles, useIssueDetailForm } from "@/hooks/issue-detail/use-issue-detail-input";
-import { handFocus } from "@/lib/focus";
 import { useRefusedFocus } from "@/lib/refused-focus";
 import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { useTranslation } from "@nerve/i18n";
@@ -87,14 +86,12 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
     setValueAfterCommit(editorRef, html);
   }, [html, getValues, setValue]);
 
+  const save = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
-    const form = formRef.current;
-    // However the edit ends, the form goes, and the focus in it, which it hands to the menu the edit was begun in.
-    return () => {
-      const menu = () => document.querySelector(`#comment-${comment.id} button[aria-haspopup="menu"]`);
-      if (form) handFocus(form, menu);
-    };
-  }, [formRef, comment.id]);
+    // Sent from the editor, which is inert meanwhile and would drop the focus: it stays in the form, by which the card
+    // knows, as the edit ends, whether the user has gone from it.
+    if (isSubmitting && formRef.current?.contains(document.activeElement)) save.current?.focus({ preventScroll: true });
+  }, [isSubmitting, formRef]);
 
   const isEmpty = isCommentEmpty(commentHTML);
   const isDisabled =
@@ -200,6 +197,7 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
       <div className="flex gap-2 self-end">
         {!isEmpty && (
           <PlainButton
+            ref={save}
             aria-label={t("save")}
             onClick={handleSubmit(onEnter)}
             loading={isSubmitting}
