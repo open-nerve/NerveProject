@@ -15,7 +15,7 @@ import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import { cn } from "@nerve/utils";
 // hooks
 import { useFavorites } from "@/hooks/store/use-favorites";
-import useKeypress from "@/hooks/use-keypress";
+import { useOwnEscape } from "@/hooks/use-own-escape";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
 // lib
 import { problemCode } from "@/lib/api-error";
@@ -79,7 +79,7 @@ export function FavoriteFolderForm({ workspace, folder, onClose }: Props) {
   }, [pending]);
 
   // Escape cancels the line while nothing is out
-  useKeypress("Escape", () => {
+  useOwnEscape(() => {
     if (!pending) onClose(true);
   });
   // so does a click outside it

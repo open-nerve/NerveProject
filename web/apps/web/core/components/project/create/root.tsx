@@ -12,7 +12,7 @@ import { CoverImage } from "@/components/common/cover-image";
 import { useUnsentForm } from "@/components/common/leave-guard";
 import { useWorkspace } from "@/hooks/store/use-workspace";
 import { useProfileUpload } from "@/hooks/use-profile-upload";
-import { useDialogEscape } from "@/hooks/use-dialog-escape";
+import { useOwnEscape } from "@/hooks/use-own-escape";
 import { usePlatformOS } from "@/hooks/use-platform-os";
 import { projectCoverURL } from "@/helpers/project-covers";
 import { useRefusedFocus } from "@/lib/refused-focus";
@@ -136,7 +136,7 @@ const ProjectCreationFields = observer(function ProjectCreationFields({
     if (!pending.current && !coverPending.current && !busy) abandon();
   };
   useUnsentForm(isDirty && !creating, { close: abandon });
-  useDialogEscape(() => {
+  useOwnEscape(() => {
     if (pending.current || coverPending.current || busy) return;
     if (coverOpen) {
       upload?.cancel();

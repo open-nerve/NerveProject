@@ -16,6 +16,7 @@ import { useForm } from "react-hook-form";
 import { useTranslation } from "@nerve/i18n";
 import { AddOutline } from "@makeplane/propel/icons";
 import { setToast, TOAST_TYPE } from "@nerve/propel/toast";
+import { useUnsentForm } from "@/components/common/leave-guard";
 import { followInSession, sessionGuard } from "@/lib/in-session";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useProjectState } from "@/hooks/store/use-project-state";
@@ -150,7 +151,7 @@ const QuickAddIssueScope = observer(function QuickAddIssueScope(
     handleSubmit,
     register,
     setError,
-    formState: { errors, submitCount },
+    formState: { errors, submitCount, isDirty },
   } = useForm<QuickAddValues>({ defaultValues, shouldFocusError: false });
   const formRef = useRefusedFocus<HTMLFormElement>(submitCount);
 
@@ -172,6 +173,8 @@ const QuickAddIssueScope = observer(function QuickAddIssueScope(
       setIsOpen(nextOpen);
     }
   };
+
+  useUnsentForm(isOpen && isDirty && !pending, { close: () => handleIsOpen(false) });
 
   const onSubmitHandler = async (formData: QuickAddValues) => {
     const sameScope = capture();
@@ -231,6 +234,7 @@ const QuickAddIssueScope = observer(function QuickAddIssueScope(
             ref={formRef}
             error={errors.name?.message}
             pending={pending}
+            isWritten={isDirty}
             register={register}
             onSubmit={handleSubmit(onSubmitHandler)}
             onClose={() => handleIsOpen(false)}

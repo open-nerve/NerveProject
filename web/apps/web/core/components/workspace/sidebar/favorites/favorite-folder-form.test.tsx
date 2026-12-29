@@ -147,6 +147,12 @@ it("says another refusal in a toast, the field kept and in use", async () => {
 
 it("is cancelled by Escape, and by a click outside, while nothing is out", async () => {
   await shownFor();
+  // the command palette's own, open over it
+  const palette = document.body.appendChild(document.createElement("div"));
+  palette.setAttribute("role", "dialog");
+  await key("Escape", {}, palette);
+  palette.remove();
+  expect(onClose).not.toHaveBeenCalled();
   await key("Escape", {}, document.body);
   expect(onClose).toHaveBeenCalledTimes(1);
   await clickOutside();

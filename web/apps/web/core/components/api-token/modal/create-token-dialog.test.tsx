@@ -146,6 +146,28 @@ it("downloads the token in the page's words, its expiry the day it is where the 
   ]);
 });
 
+/** Whether something in it would be lost with the page: the browser asks before a reload. */
+const isHeld = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+it.each([
+  ["a name", () => type(label(), created.label)],
+  ["a switch turned on, and nothing typed", () => press(dialog()!.querySelector<HTMLElement>('[role="switch"]'))],
+])("%s is held until the token is made, or the dialog closed", async (_what, put) => {
+  await draw(<Page />);
+  await open();
+  expect(isHeld()).toBe(false);
+  await put();
+  expect(isHeld()).toBe(true);
+  await press("cancel", dialog());
+  expect(isHeld()).toBe(false);
+});
+it("what was sent is held no more, and what was refused is again", async () => {
+  await sentOne();
+  expect(isHeld()).toBe(false);
+  await act(async () => sent.refuse(refusal(503, "server_busy")));
+  await settle();
+  expect([title(), isHeld()]).toEqual([FORM, true]);
+});
+
 it("closes by its buttons alone: Escape and the backdrop leave the form and the token, Close takes the token away", async () => {
   await draw(<Page />);
   await open();

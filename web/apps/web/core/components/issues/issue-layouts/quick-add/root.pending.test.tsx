@@ -7,7 +7,7 @@ import type { FieldValues, UseFormProps } from "react-hook-form";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { EIssueLayoutTypes } from "@nerve/types";
-import { draw, host, takeDown, type } from "@/lib/fake-dom";
+import { click, draw, host, takeDown, type } from "@/lib/fake-dom";
 import { type FakeNerve, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { IssueApiService } from "@/services/issue/issue-api.service";
@@ -190,6 +190,30 @@ it.each(Object.values(EIssueLayoutTypes))(
     expect(host.querySelector('[role="status"]')).toBeNull();
   }
 );
+
+/** Whether what is in it would be lost with the page: the browser asks before a reload. */
+const isHeld = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+it("a press beside it closes an empty row, and leaves one that is written in, which the page holds until it is made", async () => {
+  const beside = () =>
+    act(async () => void document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })));
+  const field = () => host.querySelector("input");
+  await draw(<QuickAddIssueRoot layout={EIssueLayoutTypes.LIST} quickAddCallback={createHTTP()} />, tab.app);
+  await click("issue.new");
+  expect(isHeld()).toBe(false);
+  await beside();
+  expect(field()).toBeNull();
+  await click("issue.new");
+  await name("First");
+  await beside();
+  expect([field()?.value, isHeld()]).toEqual(["First", true]);
+  await act(async () => submit());
+  await requestCount(1);
+  expect(isHeld(), "it is on its way").toBe(false);
+  await answer(0, "R1");
+  expect([field()?.value, isHeld()]).toEqual(["", false]);
+  await beside();
+  expect(field()).toBeNull();
+});
 
 it.each(["reject", "undefined"])("%s retains input for retry", async (failure) => {
   const create = createHTTP();
