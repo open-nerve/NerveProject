@@ -155,6 +155,38 @@ test("I2 (page): a new work item's words are asked about as the page is left, as
   });
 });
 
+test("I2 (page): Back pressed twice at once over a new work item's words asks once, and staying is at the page's own address", async ({
+  api,
+  signedInPage,
+}, info) => {
+  const w = await leavingWorld(api, info);
+  const page = await signedInPage(w.user.tokens);
+  const issues = `/${w.slug}/projects/${w.project.id}/issues`;
+  await page.goto(`/${w.slug}/drafts`);
+  await follow(page, `/${w.slug}/projects/${w.project.id}/cycles`);
+  await follow(page, `/${w.slug}/projects/${w.project.id}/modules`);
+  await follow(page, issues);
+  const dialog = newIssueDialog(page);
+  await press(page, "New work item");
+  await titleField(dialog).fill(WORDS);
+  await page.evaluate(() => {
+    window.history.back();
+    window.history.back();
+  });
+  const question = page.getByRole("dialog", { name: "Save this draft?", exact: true });
+  await expect(question.getByRole("heading")).toBeVisible();
+  await cancelButton(question).click();
+  await expect(question).toHaveCount(0);
+  await expectArrival(page, issues);
+  await expect(titleField(dialog)).toHaveValue(WORDS);
+  await test.step("The next Back is asked about as ever, and goes to the page before", async () => {
+    await goBack(page);
+    await expect(question.getByRole("heading")).toBeVisible();
+    await question.getByRole("button", { name: "Discard", exact: true }).click();
+    await expectArrival(page, `/${w.slug}/projects/${w.project.id}/modules`);
+  });
+});
+
 test("I2 (page): a person mentioned in the description of a new work item is a way out of it, asked about too, by the pointer and by Enter", async ({
   api,
   signedInPage,

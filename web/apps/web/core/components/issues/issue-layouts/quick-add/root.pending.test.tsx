@@ -7,6 +7,7 @@ import type { FieldValues, UseFormProps } from "react-hook-form";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { EIssueLayoutTypes } from "@nerve/types";
+import { isHeld } from "@/components/common/fake-held-input";
 import { click, draw, host, takeDown, type } from "@/lib/fake-dom";
 import { type FakeNerve, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -191,8 +192,6 @@ it.each(Object.values(EIssueLayoutTypes))(
   }
 );
 
-/** Whether what is in it would be lost with the page: the browser asks before a reload. */
-const isHeld = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
 it("a press beside it closes an empty row, and leaves one that is written in, which the page holds until it is made", async () => {
   const beside = () =>
     act(async () => void document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })));

@@ -52,8 +52,6 @@ type Asked = {
   stay?: () => void;
   /** What is left; none, and it is the session: the question then stays until its answer, though the input be saved. */
   leaving?: Leaving;
-  /** The view that asks it; none, and it is the guard's to ask. */
-  by?: View;
   /** What had the focus. */
   from: Element | null;
 };
@@ -78,6 +76,7 @@ class LeaveGuard {
     makeObservable(this, {
       question: observable.ref,
       answered: observable.ref,
+      asking: computed,
       holding: computed,
       saving: computed,
     });
@@ -105,28 +104,33 @@ class LeaveGuard {
       );
   };
   /** A leaving takes the place of what is asked already, and of a sign-out that waits: that one is given up. */
-  ask(asked: Omit<Asked, "from" | "by">): void {
+  ask(asked: Omit<Asked, "from">): void {
     const from = this.question ? this.question.from : document.activeElement;
     if (asked.leaving) this.end();
-    this.put({ ...asked, from }, this.losing(asked.leaving));
-  }
-  /** Puts the question about the input of views: one that asks itself comes first, being open over the others. */
-  private put(asked: Asked, views: View[]): void {
     runInAction(() => {
-      this.question = { ...asked, by: views.find(({ asksItself }) => asksItself) };
+      this.question = { ...asked, from };
     });
+  }
+  /**
+   * The view that asks the question; none, and it is the guard's to ask. One that asks itself comes first, being open
+   * over the others, for as long as it holds something: once it does not, or is gone, the question is about the others.
+   */
+  get asking(): View | undefined {
+    return this.question && this.losing(this.question.leaving).find(({ asksItself }) => asksItself);
   }
   /** The answers of the view, while the question is its own to ask. */
   answersOf(view: View): LeaveAnswers | undefined {
-    if (this.question?.by !== view) return undefined;
+    if (this.asking !== view) return undefined;
     return { leave: () => this.settled(view), stay: this.stay };
   }
-  /** The input of a view is settled: what else would be lost is asked about next, and with nothing else he leaves. */
+  /**
+   * The input of a view is settled, as the view closes: what else would be lost is asked about next, and with nothing
+   * else he leaves.
+   */
   private settled(view: View): void {
     const { question } = this;
     if (!question) return;
-    const others = this.losing(question.leaving).filter((other) => other !== view);
-    if (others.length) return this.put(question, others);
+    if (this.losing(question.leaving).some((other) => other !== view)) return;
     this.answer();
     question.leave();
   }
@@ -150,9 +154,14 @@ class LeaveGuard {
       if (question?.from instanceof HTMLElement) question.from.focus();
     });
   };
-  /** What a question was about is no longer held: that leaving is given up, and asked about anew the next time. */
-  withdraw(): void {
-    if (this.question?.leaving) this.answer();
+  /**
+   * What a question was about is no longer held: that leaving, which it returns, is given up, and asked about anew the
+   * next time.
+   */
+  withdraw(): Leaving | undefined {
+    const leaving = this.question?.leaving;
+    if (leaving) this.answer();
+    return leaving;
   }
   answer(follow?: () => void): void {
     runInAction(() => {
@@ -219,7 +228,7 @@ export function LeaveGuardProvider({ session, children }: { session: unknown; ch
 }
 
 const Asking = observer(function Asking({ guard }: { guard: LeaveGuard }) {
-  const { holding, question, answered } = guard;
+  const { asking, holding, question, answered } = guard;
   // A microtask after the commit that takes the dialog away, as Headless UI has given the focus back by then: what
   // the answer leads to finds the page as if nothing had been asked, and its own focus holds.
   useEffect(() => {
@@ -228,10 +237,24 @@ const Asking = observer(function Asking({ guard }: { guard: LeaveGuard }) {
   return (
     <>
       {holding && <PageBlocker guard={guard} />}
-      {question && !question.by && <LeaveQuestion guard={guard} />}
+      {question && !asking && <LeaveQuestion guard={guard} />}
     </>
   );
 });
+
+/** What the router keeps with each entry of the browser's history that it made: its index and its location's key. */
+const entryNow = () => (window.history.state ?? {}) as { idx?: number; key?: string };
+/**
+ * Has the address be the page's own again, at the entry of index own, as the leaving to a location is given up. The
+ * router undoes a Back that it holds by going forward, and takes the next move of the history for that: a second Back
+ * that came first leaves the address two entries back, the page as it was. While the address is still at the location
+ * itself, the router's undoing is on its way.
+ */
+function goBackTo(own: number | undefined, to: Location): void {
+  const { idx, key } = entryNow();
+  if (own === undefined || idx === undefined || idx === own || key === to.key) return;
+  window.history.go(own - idx);
+}
 
 /**
  * The blocker is there only while input is held: with one registered, the router warns of every Back or Forward to an
@@ -246,16 +269,26 @@ function PageBlocker({ guard }: { guard: LeaveGuard }) {
   const blocker = useBlocker(blocks);
   const from = useLocation();
   // the page left is the one it is asked on
-  const here = useRef(from);
+  const here = useRef({ from, entry: entryNow().idx });
   useLayoutEffect(() => {
-    here.current = from;
+    here.current = { from, entry: entryNow().idx };
   }, [from]);
   useEffect(() => {
     if (blocker.state !== "blocked") return;
-    const leaving = { kind: "page", from: here.current, to: blocker.location } as const;
-    guard.ask({ leaving, leave: blocker.proceed, stay: blocker.reset });
+    const leaving = { kind: "page", from: here.current.from, to: blocker.location } as const;
+    const stay = () => {
+      blocker.reset();
+      goBackTo(here.current.entry, leaving.to);
+    };
+    guard.ask({ leaving, leave: blocker.proceed, stay });
   }, [blocker, guard]);
-  useEffect(() => () => guard.withdraw(), [guard]);
+  useEffect(
+    () => () => {
+      const leaving = guard.withdraw();
+      if (leaving?.kind === "page") goBackTo(here.current.entry, leaving.to);
+    },
+    [guard]
+  );
   return null;
 }
 
@@ -316,10 +349,10 @@ export function useLeaveConfirmation(input: KeptInput, endsWith: (leaving: Leavi
 }
 
 /**
- * As useLeaveConfirmation, for a form, which knows as it is drawn whether it holds something not sent: a page's, or that
- * of the dialog it is in, while that is open. A dialog may outlast the page it was opened on, so close closes it with
- * what is discarded. A form that asksItself, as it does before it is closed, is given the answers of its question while
- * that is to be asked; it is an observer.
+ * As useLeaveConfirmation, for a form, which knows as it is drawn whether it holds something not sent: a page's, or
+ * that of the dialog it is in, while that is open; so too for a secret that shows this once and is not copied yet. A
+ * dialog may outlast the page it was opened on, so close closes it with what is discarded. A form that asksItself, as it does
+ * before it is closed, is given the answers of its question while that is to be asked; it is an observer.
  */
 export function useUnsentForm(
   held: boolean,
