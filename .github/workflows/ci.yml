@@ -118,11 +118,12 @@ jobs:
     # 安装浏览器一步在运行器上偶尔停滞数分钟到二十多分钟
     timeout-minutes: 35
     # 故事分片并行（Playwright 的 --shard，按条数平分；s3-fixture 是 chromium、firefox 的依赖，每片各跑一遍）
+    # 三片是负责人 2026-12-29 定的：分两片时，慢的一片在慢的运行器上用到 28 分钟
     strategy:
-      # 一片失败不取消另一片，两片的结果都看得到
+      # 一片失败不取消别的，每一片的结果都看得到
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     env:
       # 写进 bin/nerve 的版本号，与默认值不同，S3 由此确认 make build 的注入生效
       VERSION: 0.0.0-ci.${{ github.run_number }}

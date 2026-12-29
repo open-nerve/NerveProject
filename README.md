@@ -141,7 +141,7 @@ make          # 查看所有命令
   cd e2e && pnpm exec playwright install chromium firefox
   ```
 
-- **运行**：`make e2e`。它先执行 `make build`（没有改动时约 1 秒），再运行全部故事；`make e2e E2E_SHARD=1/2` 只跑两片中的第一片（Playwright 的 `--shard`，持续集成的 e2e 任务分两片并行，每片各跑一遍 `s3-fixture` 的依赖）。需要 Docker：测试用 testcontainers 启动一个 Postgres 容器，运行结束后自动删除。
+- **运行**：`make e2e`。它先执行 `make build`（没有改动时约 1 秒），再运行全部故事；`make e2e E2E_SHARD=1/3` 只跑三片中的第一片（Playwright 的 `--shard`，持续集成的 e2e 任务分三片并行，每片各跑一遍 `s3-fixture` 的依赖）。需要 Docker：测试用 testcontainers 启动一个 Postgres 容器，运行结束后自动删除。
 - **按住点击再跑一遍**（平常不跑）：改了会展开、弹出或晚到的界面，或持续集成上有“点了没反应”的偶发红，就跑 `make e2e-held STORIES="stories/issue"`：每次点击按住 250 毫秒，按着时被挪走的控件会让故事红（怎么看、怎么跳过一处，写在 `Makefile` 这一条上）。
 - **慢机器上再跑一遍**（平常不跑）：新写或改了故事，推上去之前跑 `make e2e-slow STORIES="stories/issue"`：每一页的处理器降到七分之一。持续集成的机器比写故事的慢，页面还没跟上就往下做的（地址已变、旧的一页还在时按键）在这里就红，不用等它在那里偶发。
 - **本机的 Docker**：e2e 的 Postgres、S3 与回收器的主机端口，Docker 超时与重跑的做法，见上文“开发环境”的“本机的测试容器与 Docker”一条。
