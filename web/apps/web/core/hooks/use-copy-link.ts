@@ -18,7 +18,8 @@ import { sessionGuard } from "@/lib/in-session";
  */
 function useCopy(
   write: (text: string) => Promise<void>,
-  titleKey: string
+  titleKey: string,
+  onCopied?: () => void
 ): (text: string, copied: string) => Promise<void> {
   const { t } = useTranslation();
   return useCallback(
@@ -28,6 +29,7 @@ function useCopy(
         await write(text);
         if (!inSession()) return;
         setToast({ type: TOAST_TYPE.SUCCESS, title: t(titleKey), message: copied });
+        onCopied?.();
       } catch {
         if (!inSession()) return;
         // the browser did not let the page write the clipboard
@@ -38,7 +40,7 @@ function useCopy(
         });
       }
     },
-    [write, titleKey, t]
+    [write, titleKey, t, onCopied]
   );
 }
 
@@ -47,9 +49,9 @@ export function useCopyLink(): (link: string, copied: string) => Promise<void> {
   return useCopy(copyUrlToClipboard, "common.link_copied");
 }
 
-/** Copies a text as it is (a token, say), as useCopy does, under "Success". */
-export function useCopyText(): (text: string, copied: string) => Promise<void> {
-  return useCopy(copyTextToClipboard, "toast.success");
+/** Copies a text as it is (a token, say), as useCopy does, under "Success"; onCopied hears that it is copied. */
+export function useCopyText(onCopied?: () => void): (text: string, copied: string) => Promise<void> {
+  return useCopy(copyTextToClipboard, "toast.success", onCopied);
 }
 
 /** Copies the link of a project of the address's workspace, its work items' page, as useCopyLink. */

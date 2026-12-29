@@ -3,6 +3,7 @@
 import { act, useState } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ApiTokenCreated } from "@nerve/api-client";
+import { isHeld } from "@/components/common/fake-held-input";
 import { button, dialog, draw, escape, find, host, press, settle, type } from "@/lib/fake-dom";
 import { heldChange, type HeldChange, lateSettlingsAnswering, switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
@@ -127,6 +128,14 @@ it("shows the token once nerve created it: named, focused, downloaded, copied wi
   expect(JSON.stringify(toasts)).not.toContain(SECRET);
 });
 
+it("holds the token until it is copied: the browser asks before a reload", async () => {
+  await sentOne();
+  await answer();
+  expect(isHeld()).toBe(true);
+  await press(SECRET, dialog());
+  expect(isHeld()).toBe(false);
+});
+
 it("downloads the token in the page's words, its expiry the day it is where the browser is", async () => {
   vi.stubEnv("TZ", "America/Los_Angeles");
   await sentOne();
@@ -146,8 +155,6 @@ it("downloads the token in the page's words, its expiry the day it is where the 
   ]);
 });
 
-/** Whether something in it would be lost with the page: the browser asks before a reload. */
-const isHeld = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
 it.each([
   ["a name", () => type(label(), created.label)],
   ["a switch turned on, and nothing typed", () => press(dialog()!.querySelector<HTMLElement>('[role="switch"]'))],

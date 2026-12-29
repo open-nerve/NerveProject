@@ -374,6 +374,10 @@
   "leaving": "离开中",
   "removing": "移除中",
   "leave": "离开",
+  "shown_once": {
+    "title": "密钥只显示这一次",
+    "content": "你还没有在这里复制它。离开之后再也看不到，只能换一个新的。"
+  },
   "refresh": "刷新",
   "re_generating": "重新生成中",
   "re_generate_key": "重新生成密钥",

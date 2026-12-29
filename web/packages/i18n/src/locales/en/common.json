@@ -374,6 +374,10 @@
   "leaving": "Leaving",
   "removing": "Removing",
   "leave": "Leave",
+  "shown_once": {
+    "title": "This key shows only this once",
+    "content": "You have not copied it here. Once you leave, it cannot be seen again, and only a new one can take its place."
+  },
   "refresh": "Refresh",
   "re_generating": "Re-generating",
   "re_generate_key": "Re-generate key",

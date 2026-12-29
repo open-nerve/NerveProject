@@ -414,3 +414,68 @@ test("I2 (page): a work item half written in a list is lost by nothing but its o
     await expectArrival(page, new RegExp(`/${w.slug}/projects/?$`));
   });
 });
+
+const SECRETS = [
+  {
+    of: "a new webhook",
+    at: (w: World) => `/${w.slug}/settings/webhooks`,
+    from: (w: World) => `/${w.slug}/settings`,
+    make: async (page: Page, w: World) => {
+      await press(page, "Add webhook");
+      await modalDialog(page).getByRole("textbox", { name: "Payload URL" }).fill(`http://127.0.0.1:9/${w.slug}/new`);
+      await modalDialog(page).getByRole("button", { name: "Create", exact: true }).click();
+    },
+    copy: /^nrv_whs_.*Copy$/,
+  },
+  {
+    of: "a webhook given another one",
+    at: (w: World) => `/${w.slug}/settings/webhooks/${w.webhook.id}`,
+    from: (w: World) => `/${w.slug}/settings/webhooks`,
+    make: async (page: Page) => {
+      await press(page, "Regenerate secret");
+      await modalDialog(page).getByRole("button", { name: "Regenerate", exact: true }).click();
+    },
+    copy: /^nrv_whs_.*Copy$/,
+  },
+  {
+    of: "a new access token",
+    at: () => "/settings/profile/api-tokens",
+    from: () => "/settings/profile/general",
+    make: async (page: Page) => {
+      await press(page, "Add access token");
+      await modalDialog(page).locator('input[type="text"]').first().fill("deploy");
+      await modalDialog(page).getByRole("switch").click();
+      await press(page, "Generate token");
+    },
+    copy: /^nrv_pat_/,
+  },
+];
+for (const { of, at, from, make, copy } of SECRETS)
+  test(`I2 (page): the secret of ${of}, shown this once, is asked about before the page is left, until it is copied`, async ({
+    api,
+    browserName,
+    signedInPage,
+  }, info) => {
+    const w = await leavingWorld(api, info);
+    const page = await signedInPage(w.user.tokens);
+    if (browserName === "chromium") await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.goto(from(w));
+    await follow(page, at(w));
+    await make(page, w);
+    const secret = modalDialog(page).getByRole("button", { name: copy });
+    await expect(secret).toBeVisible();
+    const question = page.getByRole("dialog", { name: "This key shows only this once", exact: true });
+    await goBack(page);
+    await expect(question.getByRole("heading")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(question).toHaveCount(0);
+    await expectArrival(page, at(w));
+    await expect(secret).toBeVisible();
+    await test.step("Copied, it is asked about no more", async () => {
+      await secret.click();
+      await expect(page.getByText(/copied to clipboard/)).toBeVisible();
+      await goBack(page);
+      await expectArrival(page, new RegExp(`${from(w)}/?$`));
+      await expect(modalDialog(page)).toHaveCount(0);
+    });
+  });
