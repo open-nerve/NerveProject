@@ -263,6 +263,9 @@ const entryNow = () => (window.history.state as { idx?: number } | null)?.idx;
  * the entry asked about, the page as it was. One that would leave the document, and is called off as the browser asks
  * about that, is no move: the address is still at the entry asked about, and the router waits for its own. So either
  * answer, which comes long after the router's move would have, sees to the address where the router would not.
+ *
+ * The page of a navigation begun earlier may arrive while the question is open. The router then holds the one asked
+ * about no more, and the answer sees to it.
  */
 function PageBlocker({ guard }: { guard: LeaveGuard }) {
   const navigate = useNavigate();
@@ -289,33 +292,47 @@ function PageBlocker({ guard }: { guard: LeaveGuard }) {
     const [now, own] = [entryNow(), here.current.entry];
     if (now !== undefined && own !== undefined && now !== own) window.history.go(own - now);
   }, []);
+  /** Goes on without asking, by go, until what it gives has settled. */
+  const goOn = useCallback((go: () => void | Promise<void>) => {
+    isLeaving.current = true;
+    void Promise.resolve(go()).finally(() => {
+      isLeaving.current = false;
+    });
+  }, []);
   /** Shows the page of the address where that is further than the entry asked about, and says whether it was. */
   const leaveToAddress = useCallback(() => {
     const [now, own, to] = [entryNow(), here.current.entry, asked.current];
     if (now === undefined || own === undefined || to === undefined || (now - to) * (to - own) <= 0) return false;
     const { pathname, search, hash } = window.location;
-    isLeaving.current = true;
-    void Promise.resolve(
-      navigate({ pathname, search, hash }, { replace: true, state: (window.history.state as { usr?: unknown }).usr })
-    ).finally(() => {
-      isLeaving.current = false;
-    });
+    const { usr } = window.history.state as { usr?: unknown };
+    goOn(() => navigate({ pathname, search, hash }, { replace: true, state: usr }));
     return true;
-  }, [navigate]);
+  }, [navigate, goOn]);
+  /** Goes where it was asked about from the page that has arrived since: the router holds that navigation no more. */
+  const leaveArrived = useCallback(
+    (to: Location) => {
+      const [now, entry] = [entryNow(), asked.current];
+      if (now === undefined || entry === undefined) goOn(() => navigate(to, { state: to.state }));
+      else goOn(() => navigate(entry - now));
+    },
+    [navigate, goOn]
+  );
   useEffect(() => {
     if (blocker.state !== "blocked") return;
-    const leaving = { kind: "page", from: here.current.from, to: blocker.location } as const;
+    const { from: left } = here.current;
+    const to = blocker.location;
     const stay = () => {
       blocker.reset();
       stayHere();
     };
     const leave = () => {
+      if (here.current.from !== left) return leaveArrived(to);
       if (leaveToAddress()) return;
       if (entryNow() === asked.current) stayHere();
       blocker.proceed();
     };
-    guard.ask({ leaving, leave, stay });
-  }, [blocker, guard, stayHere, leaveToAddress]);
+    guard.ask({ leaving: { kind: "page", from: left, to }, leave, stay });
+  }, [blocker, guard, stayHere, leaveToAddress, leaveArrived]);
   useEffect(
     () => () => {
       // it may come at once: at the entry asked about still, the router's undoing is on its way
