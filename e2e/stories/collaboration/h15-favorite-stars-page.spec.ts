@@ -55,7 +55,11 @@ async function workspaceViews(page: Page, slug: string): Promise<void> {
     .and(page.locator(`a[href="${all}"]`))
     .click();
   await expectArrival(page, all);
-  await pageMain(page).getByRole("link", { name: "Views", exact: true }).click();
+  // the address is this page's before the page is there: the crumb of the one that leaves, a project's, has the same name
+  await pageMain(page)
+    .getByRole("link", { name: "Views", exact: true })
+    .and(page.locator(`a[href="${workspaceViewsPath(slug)}"]`))
+    .click();
   await expectArrival(page, workspaceViewsPath(slug));
 }
 
