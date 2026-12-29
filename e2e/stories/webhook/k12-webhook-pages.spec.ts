@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { createWorkspace, inviteAndAccept, slugFor } from "../../fixtures/api";
 import { secretSealedOf, webhookRowOf, webhooksOf } from "../../fixtures/assert/webhook";
-import { accountId, emailFor, shownNameOf } from "../../fixtures/auth";
+import { accountId, bearer, emailFor, shownNameOf } from "../../fixtures/auth";
 import {
   expectQuietConsole,
   failedLoads,
@@ -22,7 +22,7 @@ import { tabTo } from "../../fixtures/intake-focus";
 import { tabKey } from "../../fixtures/keys";
 import { cancelButton, saveButton } from "../../fixtures/locators/controls";
 import { anotherBrowser, registerOnboarded } from "../../fixtures/people";
-import { answerTo, bodiesSentTo, sentTo } from "../../fixtures/requests";
+import { answerTo, bodiesSentTo, sentHeld, sentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 import { dismissToasts, toast } from "../../fixtures/toasts";
 import { createWebhook } from "../../fixtures/webhook";
@@ -342,4 +342,63 @@ test("K6, K12 (page): a second admin's page says whose the webhook is before he 
   await expectEnded(page, watch);
   await expectEnded(her.page, herWatch);
   await her.close();
+});
+
+// alice's page follows what bob changes of the webhook, but for the kind she has turned on; what she turns on while her
+// save is out stays on as nerve answers, still to be saved, and each save sends hers alone.
+test("K12 (page): a webhook's form follows another admin's changes and keeps the caller's, those made during a save as well", async ({
+  api,
+  db,
+  signedInPage,
+  webhookReceiver,
+}, testInfo) => {
+  const bobEmail = emailFor(testInfo, "bob");
+  const alice = await registerOnboarded(api, emailFor(testInfo, "alice"));
+  const bob = await registerOnboarded(api, bobEmail);
+  const slug = slugFor(testInfo);
+  await createWorkspace(api, alice.access_token, { name: "Acme", slug });
+  await inviteAndAccept(api, alice.access_token, slug, { email: bobEmail, token: bob.access_token }, 20);
+  const hook = await createWebhook(api, alice.access_token, slug, { url: webhookReceiver.url("/hers"), issue: true });
+  const path = `/api/v0/webhooks/${hook.id}`;
+  const page = await signedInPage(alice);
+  const watch = await watchPage(page);
+  await page.goto(`/${slug}/settings/webhooks/${hook.id}`);
+  const url = page.getByRole("textbox", { name: "Payload URL" });
+  const kind = (name: string) => page.getByRole("switch", { name, exact: true });
+  await expect(url).toHaveValue(hook.url);
+
+  await kind("Cycles").click();
+  const his = { url: webhookReceiver.url("/his"), project: true, issue: false };
+  const changed = await api.PATCH("/api/v0/webhooks/{webhook_id}", {
+    params: { path: { webhook_id: hook.id } },
+    body: his,
+    headers: bearer(bob.access_token),
+  });
+  expect(changed.response.status).toBe(200);
+  // The network goes away and comes back: the page reads the webhook again, but for a read of the last two seconds.
+  await expect(async () => {
+    await page.context().setOffline(true);
+    await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(false);
+    await page.context().setOffline(false);
+    await expect(page.getByText(his.url, { exact: true }), "his URL, in the page's heading").toBeVisible({
+      timeout: 1000,
+    });
+  }).toPass({ timeout: 15_000 });
+  await expect.soft(url, "his URL").toHaveValue(his.url);
+  await expect.soft(kind("Projects"), "the kind he turned on").toBeChecked();
+  await expect.soft(kind("Work items"), "the one he turned off").not.toBeChecked();
+  await expect.soft(kind("Cycles"), "hers").toBeChecked();
+
+  const saving = await sentHeld(page, "PATCH", path, () => saveButton(page).click());
+  expect.soft(saving.body, "her save: hers alone").toEqual({ cycle: true });
+  await kind("Modules").click();
+  expect((await saving.release()).status()).toBe(200);
+  await expect.soft(toast(page, tookOver), "saved").toBeVisible();
+  await expect.soft(kind("Modules"), "turned on meanwhile").toBeChecked();
+  const again = await sentTo(page, "PATCH", path, () => saveButton(page).click());
+  expect.soft([again.answer.status(), again.body], "her next save").toEqual([200, { module: true }]);
+  await expect.soft(saveButton(page), "nothing more to save").toBeDisabled();
+  const { project, issue, cycle, module, url: kept } = await webhookRowOf(db, hook.id);
+  expect.soft({ project, issue, cycle, module, url: kept }, "nerve's").toEqual({ ...his, cycle: true, module: true });
+  await expectEnded(page, watch);
 });

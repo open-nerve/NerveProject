@@ -182,7 +182,10 @@ paths:
         confirmed answers asset.not_uploaded. Every request makes a new file:
         one sent again because its answer was lost makes a second. One that
         answers a problem leaves none, except outcome_unknown: the new file may
-        be there, whole. An archived project refuses it
+        be there, whole. Should nerve fail to delete what the failed one began,
+        a pending file is left, and holds the publishing of its draft back
+        (publishDraft), until the caller deletes it or nerve's next cleanup
+        does, hourly by default. An archived project refuses it
         (project.archived), and so does an archived work item
         (issue.archived). For a work item still in its project's intake, only
         the project's admins and the one who submitted it may copy one to it

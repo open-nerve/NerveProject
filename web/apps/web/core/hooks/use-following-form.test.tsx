@@ -9,12 +9,18 @@ import { useFollowingForm } from "./use-following-form";
 
 type Settings = { name: string; zone: string };
 let changeElsewhere: (settings: Settings) => void;
+/** nerve has taken what the form shows, and answers settings, which the store has then. */
+let saved: (settings: Settings) => void;
 
 /** The settings' form, whose name nerve refuses as it is sent. */
 function Form() {
   const [held, setHeld] = useState<Settings>({ name: "Acme", zone: "UTC" });
   changeElsewhere = setHeld;
-  const { form } = useFollowingForm(held);
+  const { form, follow } = useFollowingForm(held);
+  saved = (settings) => {
+    setHeld(settings);
+    follow(settings, form.getValues());
+  };
   const refuse = form.handleSubmit(() => form.setError("name", { type: "server", message: "refused" }));
   return (
     <form onSubmit={(event) => void refuse(event)}>
@@ -39,4 +45,26 @@ it("keeps the reason under a field refused as the store changes another, until t
   expect(shown()).toEqual(["Taken", "Asia/Shanghai", "refused"]);
   await type(field("name"), "Free");
   expect(shown()).toEqual(["Free", "Asia/Shanghai", ""]);
+});
+
+it("keeps what was typed here when the store came to the very same, as it changes again; put back by hand, it follows", async () => {
+  await draw(<Form />);
+  await type(field("name"), "Same");
+  await act(async () => changeElsewhere({ name: "Same", zone: "UTC" }));
+  await act(async () => changeElsewhere({ name: "Same", zone: "Asia/Shanghai" }));
+  await act(async () => changeElsewhere({ name: "Other", zone: "Asia/Shanghai" }));
+  expect(shown()).toEqual(["Same", "Asia/Shanghai", ""]);
+  await type(field("name"), "Other");
+  await act(async () => changeElsewhere({ name: "Another", zone: "UTC" }));
+  expect(shown()).toEqual(["Another", "UTC", ""]);
+});
+
+it("follows again once saved, what was typed to the very same as well", async () => {
+  await draw(<Form />);
+  await type(field("name"), "Same");
+  await act(async () => changeElsewhere({ name: "Same", zone: "UTC" }));
+  await type(field("zone"), "Asia/Shanghai");
+  await act(async () => saved({ name: "Same", zone: "Asia/Shanghai" }));
+  await act(async () => changeElsewhere({ name: "Other", zone: "Europe/Paris" }));
+  expect(shown()).toEqual(["Other", "Europe/Paris", ""]);
 });
