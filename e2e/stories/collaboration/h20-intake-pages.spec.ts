@@ -239,6 +239,11 @@ test("H20 (page): alice snoozes work items from the header's menu by the keyboar
   // On a narrow screen, Dark pressed, the list hidden: snoozed from the narrow header's menu, Rest selected, the
   // focus on its detail, which the screen shows, not on its row, which it does not.
   await narrowOn(page, dark);
+  const middles = [listToggle(page), optionsOf(page)].map(async (one) => {
+    const at = await one.boundingBox();
+    return at && Math.round(at.y + at.height / 2);
+  });
+  expect(new Set(await Promise.all(middles)).size, "the header's buttons are in one line").toBe(1);
   await openAndCancel(page, "narrow", "Snooze", "Snooze work item", cancel);
   await fromMenu(page, "narrow", "Snooze");
   await sentLocked(

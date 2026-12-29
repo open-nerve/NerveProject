@@ -16,6 +16,7 @@ import { useCommandPalette } from "@/hooks/store/use-command-palette";
 import { useUserPermissions } from "@/hooks/store/user";
 import { useWorkItemFilterInstance } from "@/hooks/store/work-item-filters/use-work-item-filter-instance";
 import { DraftBusyContext } from "../draft-busy";
+import { NoMatchEmptyState } from "./no-match";
 
 /**
  * A list page of the project's work items with none to show, by the store type and id of the page's work item filter:
@@ -35,30 +36,15 @@ export const ProjectListEmptyState = observer(function ProjectListEmptyState(pro
   // store hooks
   const { toggleCreateIssueModal } = useCommandPalette();
   const busy = useContext(DraftBusyContext);
-  const { can, getProjectRoleByWorkspaceSlugAndProjectId } = useUserPermissions();
+  const { can } = useUserPermissions();
   // derived values
   const projectWorkItemFilter = useWorkItemFilterInstance(storeType, filterId);
-  const canReadProject =
-    !!workspaceSlug && !!projectId && getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId) !== undefined;
-
   const canPerformEmptyStateActions = !!workspaceSlug && !!projectId && can("issue.create", workspaceSlug, projectId);
 
   return (
     <div className="relative h-full w-full overflow-y-auto">
       {projectWorkItemFilter?.hasActiveFilters ? (
-        <EmptyStateDetailed
-          assetKey="search"
-          title={t("common_empty_state.search.title")}
-          description={t("common_empty_state.search.description")}
-          actions={[
-            {
-              label: t("project_issues.empty_state.issues_empty_filter.secondary_button.text"),
-              onClick: projectWorkItemFilter?.clearFilters,
-              disabled: !canReadProject || !projectWorkItemFilter || busy,
-              variant: "secondary",
-            },
-          ]}
-        />
+        <NoMatchEmptyState onClear={projectWorkItemFilter.clearFilters} disabled={busy} />
       ) : (
         <EmptyStateDetailed
           assetKey="work-item"

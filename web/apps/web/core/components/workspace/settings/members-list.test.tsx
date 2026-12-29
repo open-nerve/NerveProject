@@ -2,8 +2,9 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
+import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { click, dialog, draw, host, settle, takeDown } from "@/lib/fake-dom";
+import { backOnline, click, dialog, draw, host, settle, takeDown } from "@/lib/fake-dom";
 import { FakeNerve, answered, json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
 import { accountOf } from "@/store/member/fake-users";
@@ -24,11 +25,9 @@ vi.mock("@/components/ui/loader/settings/members", () => ({ MembersSettingsLoade
 const [acme, beta] = [workspaceOf("acme", { role: 20 }), workspaceOf("beta", { role: 20 })];
 
 let nerve: FakeNerve, app: RootStore;
-let logins = 0;
 beforeEach(async () => {
   vi.useFakeTimers();
-  // SWR keeps a login's answers: a login of its own for each test
-  sessionIs({ status: "signed-in", loginId: `login-${++logins}` });
+  sessionIs({ status: "signed-in", loginId: "login-1" });
   nerve = new FakeNerve();
   app = new RootStore(nerve.client());
   await loadWorkspaces(nerve, app.workspaceRoot, [acme, beta]);
@@ -58,15 +57,17 @@ const Elsewhere = () => <p>at {useLocation().pathname}</p>;
 /** Shows the list of beta, or of another, as a link from acme's does: the router store is not told yet. */
 async function show(searchQuery = "", slug = beta.slug, isAdmin = true) {
   await draw(
-    <MemoryRouter key={slug} initialEntries={[`/${slug}/settings/members`]}>
-      <Routes>
-        <Route
-          path="/:workspaceSlug/settings/members"
-          element={<WorkspaceMembersList searchQuery={searchQuery} isAdmin={isAdmin} />}
-        />
-        <Route path="*" element={<Elsewhere />} />
-      </Routes>
-    </MemoryRouter>,
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <MemoryRouter key={slug} initialEntries={[`/${slug}/settings/members`]}>
+        <Routes>
+          <Route
+            path="/:workspaceSlug/settings/members"
+            element={<WorkspaceMembersList searchQuery={searchQuery} isAdmin={isAdmin} />}
+          />
+          <Route path="*" element={<Elsewhere />} />
+        </Routes>
+      </MemoryRouter>
+    </SWRConfig>,
     app
   );
 }
@@ -125,6 +126,27 @@ it.each([{ held: false }, { held: true }])(
     await act(async () => nerve.to("/api/v0/workspaces/beta/invitations").at(-1)?.answer(problem(403, "forbidden")));
     expect([named(), host.querySelector('[role="alert"]')?.textContent]).toEqual([["bob"], "errors.forbidden"]);
     expect(host.textContent, "by their title").toContain(`${INVITES}errors.forbidden`);
+  }
+);
+
+it.each([{ held: [] }, { held: ["eve"] }])(
+  "says by their title, once, that the invitations could not be read again, with $held listed",
+  async ({ held }) => {
+    await loadWorkspaceMembers(nerve, app.memberRoot, beta, [membershipOf("bob", {}, "beta")]);
+    await show();
+    const reads = () => nerve.to("/api/v0/workspaces/beta/invitations");
+    const answer = (sent: ReturnType<typeof json>) => act(async () => reads().at(-1)?.answer(sent));
+    await answer(json(200, { data: held.map((name) => invitationOf(name, {}, "beta")) }));
+    expect(host.textContent?.split(INVITES)).toHaveLength(held.length + 1);
+    await backOnline();
+    await settle();
+    expect(reads()).toHaveLength(2);
+    await answer(problem(503, "server_busy"));
+    expect([named(), host.querySelector('[role="alert"]')?.textContent]).toEqual([
+      ["bob", ...held],
+      expect.stringContaining("common.reread_failed"),
+    ]);
+    expect(host.textContent?.split(INVITES)).toHaveLength(2);
   }
 );
 

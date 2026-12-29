@@ -462,7 +462,10 @@ test("I19 (page): the header of a member's work items has its controls in sight,
   const crumb = page.getByText(`${LONG_NAME} Work`, { exact: true });
   await expectInSight(page, path, crumb, displayButton(page), [1280, 900]);
   await expectInSight(page, path, crumb, page.getByRole("button", { name: "Toggle details", exact: true }), [480, 390]);
-  await expectInSight(page, path, page.getByRole("link", { name: "Subscribed", exact: true }), undefined, [1280, 768]);
+  const tab = page.getByRole("link", { name: "Subscribed", exact: true });
+  await expectInSight(page, path, tab, undefined, [1280, 768]);
+  // beside the card on a window this narrow the crumb has no room left at all
+  await expectInSight(page, path, tab, displayButton(page), [768]);
 });
 
 // A label selected from a visible detail remains a real restriction after a cold profile reload, its option still

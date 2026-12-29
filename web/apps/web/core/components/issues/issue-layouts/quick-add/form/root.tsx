@@ -31,13 +31,14 @@ export type TQuickAddIssueFormRoot = {
   projectId: string;
   ref: RefObject<HTMLFormElement | null>;
   error: string | undefined;
+  pending: boolean;
   register: UseFormRegister<Pick<Issue, "name">>;
   onSubmit: FormEventHandler<HTMLFormElement>;
   onClose: () => void;
 };
 
 export const QuickAddIssueFormRoot = observer(function QuickAddIssueFormRoot(props: TQuickAddIssueFormRoot) {
-  const { isOpen, layout, projectId, ref, error, register, onSubmit, onClose } = props;
+  const { isOpen, layout, projectId, ref, error, pending, register, onSubmit, onClose } = props;
   // store hooks
   const { getProjectById } = useProject();
   // derived values
@@ -69,6 +70,7 @@ export const QuickAddIssueFormRoot = observer(function QuickAddIssueFormRoot(pro
       isOpen={isOpen}
       projectDetail={projectDetail}
       error={error}
+      pending={pending}
       register={register}
       onSubmit={onSubmit}
     />

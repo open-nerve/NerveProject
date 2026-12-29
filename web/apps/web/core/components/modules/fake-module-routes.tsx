@@ -34,7 +34,7 @@ function ModulePage() {
     <>
       <PlanningPageWorkItems type={EIssuesStoreType.MODULE} />
       <aside aria-label="sidebar">
-        <ModuleDetailsSidebar handleClose={() => undefined} workspaceSlug="ws" projectId="A" moduleId={M1} />
+        <ModuleDetailsSidebar workspaceSlug="ws" projectId="A" moduleId={M1} />
       </aside>
     </>
   );

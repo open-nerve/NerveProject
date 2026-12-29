@@ -130,7 +130,8 @@ test("I7 (page): chosen-state quick add describes refusal before focus, keeps pe
   const before = attempts();
   const held = await sentHeld(page, "POST", post, () => name.press("Enter"));
   expect(held.body).toMatchObject({ name: "  Quick add  ", state_id: states.Todo });
-  await expect(name).toBeDisabled();
+  await expect(name).not.toBeEditable();
+  await expect(name).toBeFocused();
   await expect(name).toHaveValue("  Quick add  ");
   expect(await sentWithin(page, "POST", post, () => page.keyboard.press("Enter"))).toBe(false);
   expect(attempts()).toBe(before + 1);

@@ -10,9 +10,9 @@ import { toasts } from "@/lib/fake-toast";
 import { WebhookEditForm } from "./webhook-edit-form";
 
 // A webhook's form on its page (M8 P4 spec 2.5, R1) as a person uses it: its URL (one rule, T4's field) and its five
-// kinds of events, as the webhook was when the form opened; it sends the fields that differ from those alone, never an
-// empty change, which Save is not even pressable for. Refused, nerve's reason about the URL is under it. The store is
-// a stand-in whose change nerve settles when the test says (fake-tab.ts).
+// kinds of events, as the webhook is, but for those he has changed: it sends these alone, never an empty change, which
+// Save is not even pressable for. Refused, nerve's reason about the URL is under it. The store is a stand-in whose change
+// nerve settles when the test says (fake-tab.ts), and which then has the answer, as the store has, before the form.
 
 const ui = vi.hoisted(() => ({ update: vi.fn() }));
 vi.mock("@/hooks/store/use-webhooks", () => ({ useWebhooks: () => ({ updateWebhook: ui.update }) }));
@@ -50,8 +50,18 @@ const kind = (name: string) =>
   host.querySelector<HTMLElement>(
     `[role="switch"][aria-label="workspace_settings.settings.webhooks.events.${name}.label"]`
   )!;
+/** The kinds that are on. */
+const on = () =>
+  ["project", "issue", "cycle", "module", "issue_comment"].filter(
+    (name) => kind(name).getAttribute("aria-checked") === "true"
+  );
 async function render(webhook = hook) {
   await draw(<WebhookEditForm webhook={webhook} />);
+  await settle();
+}
+async function answer(saved: Webhook) {
+  await draw(<WebhookEditForm webhook={saved} />);
+  await act(async () => sent.answer(saved));
   await settle();
 }
 const fill = (value: string) => type(url(), value);
@@ -92,8 +102,7 @@ it("opens again with nerve's answer once saved, and says so; the next change is 
   await press(save());
   // nerve keeps a URL as it normalizes it
   const saved = { ...hook, url: "http://127.0.0.1:9/MOVED", updated_at: "2026-12-01T04:00:00Z" };
-  await act(async () => sent.answer(saved));
-  await settle();
+  await answer(saved);
   expect(toasts).toEqual([
     { type: "success", title: "toast.success", message: "workspace_settings.settings.webhooks.detail.saved" },
   ]);
@@ -102,6 +111,33 @@ it("opens again with nerve's answer once saved, and says so; the next change is 
   await press(kind("issue_comment"));
   await press(save());
   expect(ui.update.mock.calls[1]).toEqual([hook.id, { issue_comment: true }]);
+});
+
+it("keeps what is changed while the save is out, still to be saved: another field, and the one sent, typed on", async () => {
+  await render();
+  await fill("http://127.0.0.1:9/moved");
+  await press(kind("issue"));
+  await press(save());
+  await fill("http://127.0.0.1:9/moved-again");
+  await press(kind("cycle"));
+  await answer({ ...hook, url: "http://127.0.0.1:9/moved", issue: true });
+  expect([url().value, on(), save().disabled]).toEqual([
+    "http://127.0.0.1:9/moved-again",
+    ["project", "issue", "cycle"],
+    false,
+  ]);
+  sent = heldChange<Webhook>();
+  await press(save());
+  expect(ui.update.mock.calls[1]).toEqual([hook.id, { url: "http://127.0.0.1:9/moved-again", cycle: true }]);
+});
+
+it("shows what another admin changes in the fields left alone, and sends none of it back", async () => {
+  await render();
+  await press(kind("cycle"));
+  await render({ ...hook, url: "http://127.0.0.1:9/hers", project: false, issue: true });
+  expect([url().value, on()]).toEqual(["http://127.0.0.1:9/hers", ["issue", "cycle"]]);
+  await press(save());
+  expect(ui.update.mock.calls).toEqual([[hook.id, { cycle: true }]]);
 });
 
 it.each([

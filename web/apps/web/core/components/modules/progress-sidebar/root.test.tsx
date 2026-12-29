@@ -122,13 +122,13 @@ const rows = () => [...(page.host?.querySelectorAll('[role="tabpanel"] li') ?? [
 
 async function shown(module: Module, progress?: Progress) {
   held.modules = sidebarModules(module, { progress });
-  await renderSidebar({ moduleId: module.id, projectId: web.id, handleClose: () => undefined });
+  await renderSidebar({ moduleId: module.id, projectId: web.id });
 }
 
 it("waits for the store to give the module", async () => {
   held.modules = sidebarModules(auth);
   held.modules.show({ module: undefined });
-  await renderSidebar({ moduleId: auth.id, projectId: web.id, handleClose: () => undefined });
+  await renderSidebar({ moduleId: auth.id, projectId: web.id });
   expect(text()).not.toContain("Auth");
   expect(page.host?.querySelector("dt")).toBeNull();
 });

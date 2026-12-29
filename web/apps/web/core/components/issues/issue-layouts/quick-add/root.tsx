@@ -7,7 +7,7 @@
 import type { Issue, IssueCreate } from "@nerve/api-client";
 
 import type { FC, FormEventHandler } from "react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 import type { UseFormRegister } from "react-hook-form";
@@ -67,6 +67,8 @@ export type TQuickAddIssueForm = {
   isOpen: boolean;
   projectDetail: Project;
   error: string | undefined;
+  /** Whether nerve is making the work item: its name is read only then, and keeps the focus. */
+  pending: boolean;
   register: UseFormRegister<QuickAddValues>;
   onSubmit: FormEventHandler<HTMLFormElement>;
 };
@@ -142,7 +144,6 @@ const QuickAddIssueScope = observer(function QuickAddIssueScope(
   const capture = usePermissionScope(workspaceSlug, projectId, JSON.stringify([isOpen, prePopulatedData]));
   const underName = useFormRefusal(["name"]);
   const refusedCreation = useRefusedByTitle("issue");
-  const focusAfterSuccess = useRef<(() => boolean) | null>(null);
   // form info
   const {
     reset,
@@ -152,14 +153,6 @@ const QuickAddIssueScope = observer(function QuickAddIssueScope(
     formState: { errors, submitCount },
   } = useForm<QuickAddValues>({ defaultValues, shouldFocusError: false });
   const formRef = useRefusedFocus<HTMLFormElement>(submitCount);
-  useLayoutEffect(() => {
-    if (pending || !focusAfterSuccess.current) return;
-    const current = focusAfterSuccess.current;
-    focusAfterSuccess.current = null;
-    queueMicrotask(() => {
-      if (current()) formRef.current?.querySelector<HTMLInputElement>('input[name="name"]')?.focus();
-    });
-  }, [pending, submitCount, formRef]);
 
   useEffect(() => {
     if (isQuickAddOpen !== undefined) {
@@ -220,7 +213,6 @@ const QuickAddIssueScope = observer(function QuickAddIssueScope(
               actionItems: <CreateIssueToastActionItems workspaceSlug={workspaceSlug} issueId={issue.id} />,
             });
             reset(defaultValues);
-            focusAfterSuccess.current = current;
           },
           failed: refused,
         }
@@ -231,19 +223,20 @@ const QuickAddIssueScope = observer(function QuickAddIssueScope(
   return (
     <div className={cn(containerClassName, errors.name?.message ? `border-danger-strong bg-danger-subtle` : ``)}>
       {isOpen ? (
-        <fieldset disabled={pending}>
+        <>
           <QuickAddIssueFormRoot
             isOpen={isOpen}
             layout={layout}
             projectId={projectId}
             ref={formRef}
             error={errors.name?.message}
+            pending={pending}
             register={register}
             onSubmit={handleSubmit(onSubmitHandler)}
             onClose={() => handleIsOpen(false)}
           />
           {pending && <div role="status">{t("issue.adding")}</div>}
-        </fieldset>
+        </>
       ) : (
         <>
           {QuickAddButton && <QuickAddButton onClick={() => handleIsOpen(true)} />}

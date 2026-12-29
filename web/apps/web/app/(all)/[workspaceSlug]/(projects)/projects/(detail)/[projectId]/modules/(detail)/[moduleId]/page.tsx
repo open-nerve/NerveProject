@@ -8,6 +8,7 @@ import { observer } from "mobx-react";
 // nerve imports
 import { EIssuesStoreType } from "@nerve/types";
 // components
+import { PanelClose } from "@/components/common/panel-close";
 import { PlanningPageBody } from "@/components/issues/issue-layouts/planning-page-body";
 import { PlanningPageLayoutRoot } from "@/components/issues/issue-layouts/roots/planning-page-layout-root";
 import { ModuleDetailsSidebar } from "@/components/modules/progress-sidebar/root";
@@ -51,12 +52,10 @@ function ModuleDetailPage({ params }: Route.ComponentProps) {
       entity={held?.project_id === projectId ? held : undefined}
       reads={[read, progress, links]}
       sidebar={(close) => (
-        <ModuleDetailsSidebar
-          handleClose={close}
-          moduleId={moduleId}
-          projectId={projectId}
-          workspaceSlug={workspaceSlug}
-        />
+        <>
+          <PanelClose of="module" onClose={close} />
+          <ModuleDetailsSidebar moduleId={moduleId} projectId={projectId} workspaceSlug={workspaceSlug} />
+        </>
       )}
     >
       <div className="h-full w-full overflow-hidden">

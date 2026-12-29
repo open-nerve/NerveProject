@@ -46,7 +46,7 @@ function CyclePage() {
     <>
       <PlanningPageWorkItems type={EIssuesStoreType.CYCLE} />
       <aside aria-label="sidebar">
-        <CycleDetailsSidebar handleClose={() => undefined} workspaceSlug="ws" projectId="A" cycleId={C1} />
+        <CycleDetailsSidebar workspaceSlug="ws" projectId="A" cycleId={C1} />
       </aside>
     </>
   );

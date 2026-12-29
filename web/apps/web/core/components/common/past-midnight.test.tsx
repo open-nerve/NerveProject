@@ -91,7 +91,7 @@ it.each([
   ],
   [
     "a cycle's days",
-    () => <CycleSidebarHeader cycle={cycle} workspaceSlug="ws" projectId="A" handleClose={nothing} />,
+    () => <CycleSidebarHeader cycle={cycle} workspaceSlug="ws" projectId="A" />,
     "2026-10-12",
     "2026-10-13",
   ],

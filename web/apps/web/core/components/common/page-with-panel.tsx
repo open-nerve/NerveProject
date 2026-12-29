@@ -68,7 +68,8 @@ export const PageWithPanel = observer(function PageWithPanel(props: Props) {
           role="region"
           aria-label={label}
           tabIndex={-1}
-          className={cn("outline-none", className)}
+          // room at its top, where PanelClose stays: a control that Tab scrolls to is not under that
+          className={cn("scroll-pt-12 outline-none", className)}
           style={style}
         >
           {panel}

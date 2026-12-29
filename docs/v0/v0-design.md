@@ -669,7 +669,7 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
 ### 7.6 前端代码质量要求（长期有效）
 - **不保留**死代码、兼容代码、没有用处的开关，也不保留"以后可能会用"的代码。
 - **TypeScript 类型检查、oxlint、knip 长期作为持续集成的门禁**，不只在 M1 执行，防止死代码重新长回来。oxfmt 的格式检查和前端构建也是持续集成的门禁（M0/P5 加入）。删掉的功能由关键词守卫看住，防止重新长回来（M1 加入，见 [M1 设计](M1-frontend-trim/M1-design.md) 7.4；M8 起只认确切的名字与地址，不认普通词）。
-- **oxlint 的警告采用"只降不升"的基线**：Plane 现有代码带着上万条警告（它自己也是按每个包的警告上限来管理的）。警告数超过基线，持续集成就失败；警告减少后，同一个提交里就把基线调低。M1 会重新测出基线，并制定逐步清零的计划。
+- **oxlint 没有警告这一级**：开着的规则都是错误，违反一条持续集成就失败；某一处确有理由的，写在那一行上（见[检查与守卫](../checks.md)）。Plane 的代码带来的上万条警告从 M1 起按"只降不升"的上限逐步清掉，M8 清完，上限随之去掉。
 - 新写的代码遵循 7.2 的职责划分，和 Plane 现有的写法保持一致（MobX store、`observer` 组件）。
 
 ### 7.7 stores 按会话分代（长期有效，M2 起）
@@ -786,7 +786,7 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
 | 接口契约测试 | 请求和响应是否与 `api/dist/openapi.yaml` 一致 | `platform/httpserver/apitest`（只被测试导入）用 kin-openapi 校验；每个测试对自己的响应调用 `CheckResponse`（M0/P3） |
 | 架构测试 | 依赖方向、模块边界 | 仓库内的架构测试（随 `go test` 运行）；depguard 检查禁用的库 |
 | 前端单元测试 | 工具函数、store 的对账与次序、令牌管理器；组件与页面在每一种应答之下的样子 | vitest；组件挂在 jsdom 里，接真的 store，只替边界，见下面“前端的单元测试” |
-| 前端静态检查 | 类型错误、lint 警告、未使用的代码 | TypeScript 类型检查和 knip 必须为零；oxlint 警告不得超过基线（只降不升） |
+| 前端静态检查 | 类型错误、lint 警告、未使用的代码 | TypeScript 类型检查、oxlint 和 knip 都必须为零 |
 | **端到端测试** | 每个领域的主线用户故事 | 见 8.2 |
 
 **后端各层看什么**（长期有效）。一条规则只在一层穷举；别的层只证明自己那一层加上去的东西，规则改了，只有穷举它的那一层和走主路径的用例跟着改。
@@ -866,7 +866,7 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
 - 用例的名字是一句话，说规则是什么，不是函数名。
 - 只有编译器说得出的规则（某种调用不许写）放在 `*.types.test.ts`，用 `@ts-expect-error`，由类型检查判定，不另写一条恒真的断言。
 - 样板各有一份：组件看 `core/components/project/delete-project-modal.test.tsx`，拖动看 `core/components/project-states/state-item.test.tsx`，整页看 `core/components/intake/fake-intake-page.tsx` 与用它的测试：显式地装上，用的就是上面那套词，结束时核没有 `console.error`。
-- 早先的写法（逐个替 store 的 hook、`fake-controls`、手写字段的工厂、拿类名当证据）还在一些文件里，不成批重写，动到哪个改哪个，新的不照它们抄。拿类名当证据的今天是：`cursor-progress`（正在存）、`cursor-grab`、`bg-accent-primary`（放下的线与选中的行）、`highlight`、筛选条的底色、通知那一行的 `pr-17`，以及按 `.tiptap` 找富文本编辑器。
+- 早先的写法（逐个替 store 的 hook、手写字段的工厂、拿类名当证据）还在一些文件里，不成批重写，动到哪个改哪个，新的不照它们抄。拿类名当证据的今天是：`cursor-progress`（正在存）、`cursor-grab`、`bg-accent-primary`（放下的线与选中的行）、`highlight`、筛选条的底色、通知那一行的 `pr-17`，以及按 `.tiptap` 找富文本编辑器。
 
 M4/P7安全与异步证据见[行为矩阵](M4-issue-core/reviews/P7-issue-links-behavior-matrix.md)和[变异矩阵](M4-issue-core/reviews/P7-issue-links-mutation-matrix.md)：独立官方地址清单/首尾、IPv4嵌入/本机地址、全部DNS候选在dial前检查、固定IP/Host/SNI/证书及每跳重检，拒绝目标零dial；本机真实页面/图标、5秒共享预算、1MiB/64KiB解压后限额、charset与日志脱敏。真实PG/原事务InsertTx/worker、精确linkID+URL任务完成、标题/URL/删除交错和运行角色均有断言。I10是API故事，页面接入仍归P11/P14；没有以blocked结果外推零socket，也没有声称实际注入DB故障观察了River三次重试。启动后网卡/NAT/LB与普通公网端口边界由部署出站策略覆盖。
 
@@ -913,7 +913,7 @@ M4/P7安全与异步证据见[行为矩阵](M4-issue-core/reviews/P7-issue-links
   - 完成一个 M，要求本 M 的所有故事通过，**并且之前所有 M 的故事也都通过**。
 
 ### 8.3 持续集成
-生成物一致性检查、golangci-lint（含 depguard）、Go 测试（含 Postgres 和架构测试）、TypeScript 类型检查、oxlint（按基线）、oxfmt 的格式检查、前端构建（M0/P5 加入）、knip（M0 只出报告，M1 起作为门禁）、vitest（M1/P1 接入）、关键词守卫（M1 加入）、Playwright 端到端测试（M0/P6 加入骨架和冒烟故事）。
+生成物一致性检查、golangci-lint（含 depguard）、Go 测试（含 Postgres 和架构测试）、TypeScript 类型检查、oxlint、oxfmt 的格式检查、前端构建（M0/P5 加入）、knip（M0 只出报告，M1 起作为门禁）、vitest（M1/P1 接入）、关键词守卫（M1 加入）、Playwright 端到端测试（M0/P6 加入骨架和冒烟故事）。
 
 ---
 
@@ -948,7 +948,7 @@ M0 和 M1 可以同时进行。M2 之后按顺序推进。
 - 本 M 范围内的所有功能都能用 PAT 通过接口完整操作。
 - 本 M 涉及的表由本 M 的迁移创建，以 Plane 表结构快照为起点；与 Plane 的差异已登记。
 - `api/` 中的接口描述随本 M 一起扩展，先写接口描述，再写代码。
-- 架构测试、depguard 和前端静态检查（类型检查、knip 为零，oxlint 不超过基线）全部通过。
+- 架构测试、depguard 和前端静态检查（类型检查、oxlint、knip 为零）全部通过。
 - 本 M 不再留有 `open` 的 handoff。
 - [差异清单](plane-diff.md)和[前端改动清单](frontend-changes.md)已同步更新。
 

@@ -2,8 +2,8 @@
 // - a pattern of "files" that names no file: one renamed out of its list would be held to other rules;
 // - a rule turned off for a pattern of files, but for those of tests (TESTS): it is turned off for a file by its name;
 // - a rule that is off for more or fewer such files than LEFT says, or for more or fewer places in them. LEFT is what
-//   there was when the rule was turned on for all files. Its numbers are only ever lowered, like the caps of
-//   tools/lint-cap.mjs: a file or a place that is there no more takes them down in the same commit.
+//   there was when the rule was turned on for all files. Its numbers are only ever lowered: a file or a place that is
+//   there no more takes them down in the same commit.
 // A line's own oxlint-disable comment is not counted: it stands by the code, with its reason.
 // usage: node tools/oxlint-files.mjs   (from anywhere)
 import { spawnSync } from "node:child_process";

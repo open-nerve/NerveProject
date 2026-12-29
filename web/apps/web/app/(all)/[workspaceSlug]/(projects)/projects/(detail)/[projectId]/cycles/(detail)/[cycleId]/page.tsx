@@ -8,6 +8,7 @@ import { observer } from "mobx-react";
 // nerve imports
 import { EIssuesStoreType } from "@nerve/types";
 // components
+import { PanelClose } from "@/components/common/panel-close";
 import { PeekOnEntry } from "@/components/cycles/peek-on-entry";
 import { CycleDetailsSidebar } from "@/components/cycles/progress-sidebar/root";
 import { TransferIssues } from "@/components/cycles/transfer-issues";
@@ -66,12 +67,10 @@ function CycleDetailPage({ params }: Route.ComponentProps) {
       entity={cycle}
       reads={[read, progress, list, archive]}
       sidebar={(close) => (
-        <CycleDetailsSidebar
-          handleClose={close}
-          cycleId={cycleId}
-          projectId={projectId}
-          workspaceSlug={workspaceSlug}
-        />
+        <>
+          <PanelClose of="cycle" onClose={close} />
+          <CycleDetailsSidebar cycleId={cycleId} projectId={projectId} workspaceSlug={workspaceSlug} />
+        </>
       )}
     >
       <div className="flex h-full w-full flex-col overflow-hidden">

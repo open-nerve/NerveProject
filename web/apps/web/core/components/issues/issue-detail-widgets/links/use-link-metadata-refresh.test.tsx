@@ -3,7 +3,7 @@
 import { act } from "react";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import type { IssueLink } from "@nerve/api-client";
-import { button, settle } from "@/lib/fake-dom";
+import { button, click, settle } from "@/lib/fake-dom";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { issueDetailOf, issueLinkOf } from "@/store/issue/fake-issues";
@@ -76,7 +76,12 @@ it("ends the window within thirty seconds despite repeated empty responses; expl
   expect(document.body.textContent).toContain("links.metadata.expired");
   await settle(31000);
   expect(reads()).toHaveLength(count);
-  await act(async () => button("common.retry").click());
+  const retry = button("common.retry");
+  await click(retry);
+  // it goes with the message, and hands the focus to the links
+  expect(retry.isConnected).toBe(false);
+  expect(document.activeElement?.contains(document.querySelector("a"))).toBe(true);
+  expect(document.activeElement).not.toBe(document.body);
   await settle(1000);
   expect(reads().length).toBeGreaterThan(count);
   expect(tab.nerve.calls.every((call) => call.method === "GET")).toBe(true);

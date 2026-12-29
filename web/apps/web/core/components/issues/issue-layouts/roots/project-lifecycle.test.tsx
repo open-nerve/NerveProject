@@ -7,7 +7,7 @@ import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Issue } from "@nerve/api-client";
 import { EIssueFilterType } from "@nerve/constants";
-import { dialog } from "@/lib/fake-dom";
+import { click, dialog } from "@/lib/fake-dom";
 import { issueOf, issueDetailOf } from "@/store/issue/fake-issues";
 import { preferencesOf, stateOf, loadProjects } from "@/store/project/fake-projects";
 import { json, problem } from "@/lib/auth/fake-nerve";
@@ -303,11 +303,10 @@ it.each([5, 15] as const)(
     )!;
     expect(clear).toBeDefined();
     expect(clear.disabled).toBe(false);
-    await act(async () => {
-      clear.click();
-      // The list is read again in the button's place, and the focus goes with it: not what is told here.
-      clear.blur();
-    });
+    await click(clear);
+    // it goes, and the list it stood in has the focus from then on
+    const frame = document.querySelector("[data-issue-list]")!;
+    expect(document.activeElement).toBe(frame);
     const writes = () => tab.nerve.calls.filter((call) => call.method !== "GET");
     await act(async () => until(() => writes().length === 1, "clear personal filters"));
     expect(writes()[0]).toMatchObject({
@@ -327,6 +326,7 @@ it.each([5, 15] as const)(
     expect(create).toBeDefined();
     expect(create.disabled).toBe(role === 5);
     expect(writes()).toHaveLength(1);
+    expect(document.activeElement).toBe(frame);
   }
 );
 
