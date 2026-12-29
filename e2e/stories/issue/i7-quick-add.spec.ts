@@ -1,10 +1,11 @@
 import { createProject, createWorkspace, readProjectPreferences, slugFor } from "../../fixtures/api";
 import { createdFor, expectIssueCreated, expectIssuePage, madeBy } from "../../fixtures/assert/issue";
 import { createIssue, issueCreated, listIssues, updateIssue } from "../../fixtures/issues";
+import { tabKey } from "../../fixtures/keys";
 import { issueTitle } from "../../fixtures/locators/issue-detail";
-import { listGroup } from "../../fixtures/locators/issue-list";
+import { addIssueButton, listGroup } from "../../fixtures/locators/issue-list";
 import { newAccount } from "../../fixtures/people";
-import { sentHeld } from "../../fixtures/requests";
+import { answerTo, sentHeld } from "../../fixtures/requests";
 import { stateIds } from "../../fixtures/states";
 import { expect, test } from "../../fixtures/test";
 
@@ -15,7 +16,7 @@ import {
   expectListOrder,
   expectListPageQuiet,
 } from "../../fixtures/issue-list-page";
-import { recordFocuses } from "../../fixtures/browser";
+import { expectOutlinesWhole, recordFocuses } from "../../fixtures/browser";
 import { sentWithin } from "../../fixtures/dialogs";
 
 test("I7 (API): quick-add uses ordinary creation in the chosen state, after that state's greatest position plus 10000; blank names are refused", async ({
@@ -157,4 +158,40 @@ test("I7 (page): chosen-state quick add describes refusal before focus, keeps pe
         ? ["Failed to load resource: the server responded with a status of 422 (Unprocessable Entity)"]
         : [],
   });
+});
+
+test("I7 (page): the keyboard alone adds a work item to a day of the calendar, whose button shows as it has the focus and while its menu is open", async ({
+  api,
+  browserName,
+  page,
+}, info) => {
+  await page.clock.setFixedTime(new Date("2026-12-31T12:00:00Z"));
+  const seed = await issueListProject(api, info);
+  const { member, project } = seed;
+  const prefs = await readProjectPreferences(api, member.token, project.id);
+  await saveListPreferences(api, seed, {
+    display_filters: {
+      ...prefs.display_filters,
+      layout: "calendar",
+      calendar: { layout: "week", show_weekends: true },
+    },
+  });
+  const { watch } = await openIssueList(page, seed);
+  const add = addIssueButton(page.locator('button[aria-label="2026-12-30"]').locator(".."));
+  const around = add.locator("xpath=ancestor::div[@data-main-menu]/..");
+  await expect(around).toHaveCSS("opacity", "0");
+  await add.focus();
+  await expect(around).toHaveCSS("opacity", "1");
+  await expectOutlinesWhole(page, tabKey(browserName), add);
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitem", { name: "Add work item", exact: true })).toHaveAttribute("data-focus");
+  await expect(around).toHaveCSS("opacity", "1");
+  await page.keyboard.press("Enter");
+  const name = issueTitle(page);
+  await expect(name).toBeFocused();
+  await name.fill("By the keyboard");
+  const post = `/api/v0/projects/${project.id}/issues`;
+  const made = await answerTo(page, "POST", post, () => page.keyboard.press("Enter"));
+  expect(await made.json()).toMatchObject({ name: "By the keyboard", target_date: "2026-12-30" });
+  await expectListPageQuiet(page, watch);
 });

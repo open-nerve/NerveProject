@@ -737,7 +737,7 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
 | `@nerve/propel/*`（源码在 `web/packages/propel`，底下是 Base UI） | 按钮 `button` 与 `icon-button`、消息 `toast`、空状态 `empty-state`、表情与图标的选择、日历、图表、卡片 `card`、滚动区、页签；开合由外面管的浮层 `popover`；状态、优先级、迭代、模块的图标 |
 | `@makeplane/propel`（npm，锁定 0.3.0） | 图标；表单的字段 `field`、`input`、`text-area`、`switch`、`checkbox`；提示 `tooltip`；`pill`（按钮）、`avatar`、`banner`、`collapsible`、两种进度 |
 
-- **菜单、右键菜单、选择框、弹窗只用 `@nerve/ui` 的**：输入法、弹窗里的 Escape、焦点的归还，修正与测试都在这一份上。npm 的 `@makeplane/propel` 里与上面两套同类的组件（它也有按钮、菜单、弹窗、选择框……）不用；应用不直接拿 Headless UI 的 `Menu`、`Listbox`、`Popover`、`Dialog`。`Combobox`、`Disclosure`、`Tab`、`Transition` 没有包装，直接用。
+- **菜单、右键菜单、选择框、弹窗只用 `@nerve/ui` 的**：输入法、弹窗里的 Escape、焦点的归还，修正与测试都在这一份上。npm 的 `@makeplane/propel` 里与上面两套同类的组件（它也有按钮、菜单、弹窗、选择框……）不用；应用不直接拿 Headless UI 的 `Menu`、`Listbox`、`Popover`、`Dialog`。`Combobox`、`Disclosure`、`Tab`、`Transition` 没有包装，直接用。菜单里一项占一行，不横着滚。里面会开菜单的东西停下来时不能还带着位移：`translate-x-0` 也算，写 `translate-none`，不然菜单按它而不按窗口定位，离开自己的按钮。有一项伸出菜单，或菜单离开了按钮，任何一条端到端故事都不过（`e2e/fixtures/document-faults.ts`）。
 - **一样东西的命令菜单**（工作项、草稿、迭代、模块、视图的行，按钮连同右键）用 `components/common/quick-actions-menu.tsx`；按钮是图标、按名字念的（迭代、模块、视图）用同一文件的 `ItemOptionsMenu`。命令的字与图标从 `components/common/menu-commands.ts` 取，不在菜单里另写。
 - **按下之后在等的按钮传 `loading`，不传 `disabled`**：`loading` 时变灰、按不动，也不再提交它的表单（在字段里按 Enter 也不行），焦点还在它上面。原生的 `disabled` 会让浏览器把焦点挪到整页，再启用也不还，只给现在还不能按的。这一条只写在 `@nerve/propel` 的 `PlainButton`（`button/plain-button.tsx`）：`Button` 与 `IconButton` 由它画出，自己有样子的按钮直接用它。等完了、没有别的可按而停用的（保存过、还没有再改的表单），它把焦点还给按它之前有焦点的那一栏；那一栏不在了，给表单里第一个接得住的，再不然给所在的弹窗；页面自己给了焦点的照页面的，触屏上不还（会弹出键盘）。`CustomMenu`、`CustomSelect` 等的时候传 `busy`，键盘也打不开。测试里谁在有焦点的时候被原生停用，那条测试就红（8.1 节的环境）。
 - **按下去自己就不见的按钮把焦点交出去**：用 `core/hooks/use-hands-focus.ts` 的 `useHandsFocus`，给它接着该有焦点的那一个。丢了焦点，用键盘的人要从页面最上面重来。按下之后还要等一会儿的，等的时候按钮留着、再按不动。
@@ -745,6 +745,7 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
 - **浮在页面上面的都在弹窗那一层**（`z-30`）：菜单、选择框、日期、名片、编辑器的列表与菜单都是，后开的在上，不另写更高的数。从弹窗里再开的弹窗例外：它排在挂在 `body` 上、还开着的列表与菜单底下，所以列表在焦点离开时要自己收起。`@nerve/propel/popover` 的面板默认就在这一层。在上面的只有提示（`z-50`）与消息。
 - **一次 Escape 只关最上面的一层**：页面自己要听的键（收起侧栏、面板、速览）用 `hooks/use-keypress.tsx` 的 `useKeypress`，它听在 `window` 上。React 的根与 Base UI 的浮层都听在 `document` 上，同在那里的话，日历、菜单、提示关了自己也拦不住页面再关一层；现在它们拦下的，页面就听不到。不另在 `document` 上听 Escape。
 - **能打字的表单接上 `useUnsentForm`**（`components/common/leave-guard.tsx`），换页、后退、退出登录、刷新之前才会先问。只显示这一次的密钥、令牌同样，用 `components/common/shown-once-question.tsx`，复制过就不再问。自己听 Escape 来关掉的表单（点外面不关的弹窗）用 `core/hooks/use-own-escape.ts` 的 `useOwnEscape`，不直接用 `useKeypress`：命令面板与弹窗不把自己的 Escape 拦下，那样连开在它上面的面板里按的也会听去。列表里的行内新建只听按在自己那一行里的。它写了一半的标题在列表重画、换布局、收起分组时由列表记着（`issue-layouts/quick-add/kept-titles.tsx`），那一行再画出来时还在。
+- **平时藏着、指针指着一行才显出来的控件，键盘走到时也要显出来**：外面一层写 `opacity-0 group-hover:opacity-100 focus-within:opacity-100`，里面的菜单开着时也要显着的，再加 `has-[[aria-expanded=true]]:opacity-100`。藏着时不该占地方的用 `sr-only`，不用 `hidden`：`hidden` 的 Tab 走不到。只给指针用的（拖动的把手、与标题做同一件事的箭头）写 `tabIndex={-1}`，并在那里说为什么。只有指针看得见的 Tab 站，任何一条端到端故事都不过（`e2e/fixtures/document-faults.ts`）。
 - **指针从消息上面划过，消息才停下来等人看**；消息自己来到不动的指针底下，不算，照样按时走。
 - **提示用 npm 的 `Tooltip`**。`@nerve/propel/tooltip` 的样子不同，只剩组件包与编辑器已有的几处在用，要退场，不加新的。
 - **`cn` 只从 `@nerve/utils` 拿**，别处不再转出。

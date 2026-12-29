@@ -16,12 +16,22 @@ type Watched = Window & { documentFaults?: () => string[] };
  *   (the app's row-link.tsx). An element that only scripts give the focus (tabindex -1) is no control by that.
  * - A row's link (row-link.tsx) whose layer is not its row's, as something between the two is positioned: the rest of
  *   the row then does nothing. Or a control of the row under that layer: a press on it opens the work item instead.
+ * - A Tab stop that shows as the pointer comes over what is around it (group-hover), and not as the keyboard comes to
+ *   it: whoever tabs there sees nothing. One that is hidden is no stop at all, so its own focus cannot show it. What is
+ *   the pointer's alone is no Tab stop (tabindex -1), and says so where it is written.
+ * - An open menu that scrolls sideways, or an item of one that reaches out of it: what is there is cut off, and nothing
+ *   says that there is more.
+ * - A menu or a panel that Popper places by the window (fixed), and that stands elsewhere, away from its button: what is
+ *   translated, even by 0, holds what is fixed in it as the window would, and Popper does not know. It takes three
+ *   looks in a row that find it as far away: what is around it may be coming in still, and Popper places it anew a
+ *   moment after the window changes its size.
  *
- * What it does not see: a fault that is there for less than a quarter of a second, or on nothing that a story opens; a
- * thing that acts by a click handler alone, no control by its element or its role, as is the title in the breadcrumbs'
- * button (navigation-search-dropdown.tsx says why); a control in a menu's item, an option, a tab, a summary or a label;
- * and a layer kept from its row by an element that is not positioned but holds it all the same, by a transform or by
- * containment, say.
+ * What it does not see: a fault that is there for less than a quarter of a second, or of a menu or a panel, which it
+ * looks at in each frame, for less than that; one on nothing that a story opens; a thing that acts by a click handler
+ * alone, no control by its element or its role, as is the title in the breadcrumbs' button
+ * (navigation-search-dropdown.tsx says why); a control in a menu's item, an option, a tab, a summary or a label; a layer
+ * kept from its row by an element that is not positioned but holds it all the same, by a transform or by containment,
+ * say; and what the pointer shows by anything but Tailwind's group-hover, as the editor's own style sheet.
  */
 export async function watchForFaults(context: BrowserContext): Promise<() => Promise<string[]>> {
   const found = new Set<string>();
@@ -47,7 +57,58 @@ export async function watchForFaults(context: BrowserContext): Promise<() => Pro
     const positioned = (element: Element) => getComputedStyle(element).position !== "static";
     const comesAfter = (first: Element, other: Element) =>
       (first.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    // by Tailwind's names of its classes: an element that is taken away, or only out of sight, until its group is
+    // hovered, and that no focus shows; one that is taken away has no focus of its own
+    const ways = [
+      {
+        hidden: /(?:^|[\s:])(?:hidden|invisible)(?!\S)/,
+        pointer: /(?:^|[\s:])group-hover(?:\/[\w-]+)?:(?:(?:inline-)?(?:flex|block|grid)|inline|visible)(?!\S)/,
+        keyboard: /group-[^\s:]*focus\S*:(?:(?:inline-)?(?:flex|block|grid)|inline|visible)(?!\S)/,
+      },
+      {
+        hidden: /(?:^|[\s:])(?:opacity-0|sr-only)(?!\S)/,
+        pointer: /(?:^|[\s:])group-hover(?:\/[\w-]+)?:(?:opacity-[1-9]\d*|not-sr-only)(?!\S)/,
+        keyboard: /focus\S*:(?:opacity-[1-9]\d*|not-sr-only)(?!\S)/,
+      },
+    ];
+    const unlessHovered = /not-group-hover(?:\/[\w-]+)?:(?!\S*focus)\S*(?:hidden|invisible|opacity-0|sr-only)(?!\S)/;
+    const showsToPointerAlone = (classes: string) =>
+      unlessHovered.test(classes) ||
+      ways.some((way) => way.hidden.test(classes) && way.pointer.test(classes) && !way.keyboard.test(classes));
     /* oxlint-enable unicorn/consistent-function-scoping */
+    // how far from its button each panel stood at the last look, and how many looks in a row have found it there
+    const strayed = new Map<Element, { x: number; y: number; looks: number }>();
+    const popupFaults = () => {
+      const page = `on ${window.location.pathname}`;
+      const faults = new Set<string>();
+      document.querySelectorAll("[role=menu]").forEach((menu) => {
+        const { left, right } = menu.getBoundingClientRect();
+        menu.querySelectorAll("[role=menuitem]").forEach((item) => {
+          const box = item.getBoundingClientRect();
+          if (box.left < left - 1 || box.right > right + 1) faults.add(`${said(item)} reaches out of its menu ${page}`);
+        });
+        [menu, ...Array.from(menu.querySelectorAll("*"))].forEach((part) => {
+          if (part.scrollWidth > part.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(part).overflowX))
+            faults.add(`${said(menu)} scrolls sideways ${page}`);
+        });
+      });
+      document.querySelectorAll<HTMLElement>("[data-popper-placement]").forEach((panel) => {
+        const { position, opacity, transform } = getComputedStyle(panel);
+        const { e, f } = new DOMMatrixReadOnly(transform);
+        const { left, right, top, bottom } = panel.getBoundingClientRect();
+        const x = (panel.style.right === "0px" ? right - document.documentElement.clientWidth : left) - e;
+        const y = (panel.style.bottom === "0px" ? bottom - document.documentElement.clientHeight : top) - f;
+        const last = strayed.get(panel);
+        const isStill = last !== undefined && Math.abs(last.x - x) < 0.5 && Math.abs(last.y - y) < 0.5;
+        const looks = isStill ? last.looks + 1 : 1;
+        strayed.set(panel, { x, y, looks });
+        // one not shown stands nowhere; one that fades moves by itself, as it comes in, or stays where it was, as it goes
+        const isShown = position === "fixed" && opacity === "1" && right > left;
+        if (isShown && Math.max(Math.abs(x), Math.abs(y)) > 2 && looks >= 3)
+          faults.add(`${said(panel)} stands away from its button ${page}`);
+      });
+      return [...faults];
+    };
     watched.documentFaults = () => {
       const page = `on ${window.location.pathname}`;
       const seen = new Set<string>();
@@ -74,13 +135,31 @@ export async function watchForFaults(context: BrowserContext): Promise<() => Pro
             faults.add(`${said(control)} lies under ${said(link)} ${page}`);
         });
       });
-      return [...faults];
+      document.querySelectorAll('[class*="group-hover"]').forEach((element) => {
+        if (!showsToPointerAlone(element.getAttribute("class") ?? "")) return;
+        const report = (one: Element) => {
+          if (one.matches(controls) && (one as HTMLElement).tabIndex >= 0)
+            faults.add(`${said(one)} shows to the pointer alone ${page}`);
+        };
+        report(element);
+        element.querySelectorAll(controls).forEach(report);
+      });
+      return [...faults, ...popupFaults()];
     };
-    setInterval(() => {
-      const faults = watched.documentFaults?.() ?? [];
+    const told = new Set<string>();
+    const tell = (faults: string[]) => {
+      const fresh = faults.filter((one) => !told.has(one));
+      for (const one of fresh) told.add(one);
       // the page may be left before it has reported
-      if (faults.length > 0) watched.reportFaults(faults).catch(() => undefined);
-    }, 250);
+      if (fresh.length > 0) watched.reportFaults(fresh).catch(() => undefined);
+    };
+    setInterval(() => tell(watched.documentFaults?.() ?? []), 250);
+    // a menu is chosen from and gone sooner than that
+    const eachFrame = () => {
+      tell(popupFaults());
+      requestAnimationFrame(eachFrame);
+    };
+    requestAnimationFrame(eachFrame);
   });
   return async () => {
     for (const page of context.pages())

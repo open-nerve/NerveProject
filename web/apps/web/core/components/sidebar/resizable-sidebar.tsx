@@ -95,7 +95,9 @@ export function ResizableSidebar({
         className={cn(
           "h-full border-r border-subtle bg-surface-1",
           !isResizing && "transition-all duration-300 ease-in-out",
-          isCollapsed ? "w-0 translate-x-[-100%] opacity-0" : "translate-x-0 opacity-100",
+          // open, not translated at all: even by 0, it would hold its menus, which are fixed, as the window does, and they
+          // would open away from their buttons
+          isCollapsed ? "w-0 translate-x-[-100%] opacity-0" : "translate-none opacity-100",
           // above the scrim, which comes before it and is of the same z (_sidebar.tsx)
           isOverPage ? "absolute z-[28]" : "z-20",
           className

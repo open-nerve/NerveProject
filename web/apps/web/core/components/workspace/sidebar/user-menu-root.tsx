@@ -63,7 +63,7 @@ export const UserMenuRoot = observer(function UserMenuRoot() {
           className="block h-29 w-full rounded-lg bg-layer-2 object-cover"
         />
         <div className="absolute inset-0 bg-layer-1/50" />
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2">
+        <div className="absolute inset-x-2 top-1/2 -translate-y-1/2">
           <div className="flex flex-col items-center gap-y-2">
             <div>
               <ProfileAvatar
@@ -73,11 +73,11 @@ export const UserMenuRoot = observer(function UserMenuRoot() {
                 size="xl"
               />
             </div>
-            <div className="text-center">
-              <p className="text-body-sm-medium">
+            <div className="max-w-full text-center">
+              <p className="truncate text-body-sm-medium">
                 {currentUser?.first_name} {currentUser?.last_name}
               </p>
-              <p className="text-caption-md-regular">{currentUser?.email}</p>
+              <p className="truncate text-caption-md-regular">{currentUser?.email}</p>
             </div>
           </div>
         </div>
