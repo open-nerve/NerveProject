@@ -5,6 +5,7 @@
  */
 
 import { isComposing } from "@nerve/utils";
+import { isInOverlay } from "@/lib/focus";
 import type { IPowerKCommandRegistry } from "./registry";
 import type { TPowerKCommandConfig, TPowerKContext } from "./types";
 
@@ -61,14 +62,6 @@ function isTypingInInput(target: EventTarget | null): boolean {
   // "", "true" and "plaintext-only" all edit; an element that says nothing is as the one around it
   const editing = element.closest?.("[contenteditable]")?.getAttribute("contenteditable");
   return editing != null && editing.toLowerCase() !== "false";
-}
-
-/**
- * Whether the event's target is in an open dialog, menu or list. Escape, which closes that one, and the keys that type a
- * character are its own (a menu goes to the item so named): the page behind it takes none of them.
- */
-export function isInOverlay(target: EventTarget | null): boolean {
-  return target instanceof Element && target.closest('[role="dialog"], [role="menu"], [role="listbox"]') !== null;
 }
 
 /**

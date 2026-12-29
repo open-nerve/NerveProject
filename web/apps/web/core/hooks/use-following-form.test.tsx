@@ -59,12 +59,23 @@ it("keeps what was typed here when the store came to the very same, as it change
   expect(shown()).toEqual(["Another", "UTC", ""]);
 });
 
-it("follows again once saved, what was typed to the very same as well", async () => {
+it("keeps what was typed here to the very same and so not sent, whatever the answer to a save of another field brings", async () => {
   await draw(<Form />);
   await type(field("name"), "Same");
   await act(async () => changeElsewhere({ name: "Same", zone: "UTC" }));
   await type(field("zone"), "Asia/Shanghai");
-  await act(async () => saved({ name: "Same", zone: "Asia/Shanghai" }));
-  await act(async () => changeElsewhere({ name: "Other", zone: "Europe/Paris" }));
-  expect(shown()).toEqual(["Other", "Europe/Paris", ""]);
+  await act(async () => saved({ name: "Other", zone: "Asia/Shanghai" }));
+  expect(shown()).toEqual(["Same", "Asia/Shanghai", ""]);
+  await act(async () => changeElsewhere({ name: "Another", zone: "Europe/Paris" }));
+  expect(shown()).toEqual(["Same", "Europe/Paris", ""]);
+});
+
+it("follows again in a field once that is saved, one typed to the very same before as well", async () => {
+  await draw(<Form />);
+  await type(field("name"), "Same");
+  await act(async () => changeElsewhere({ name: "Same", zone: "UTC" }));
+  await type(field("name"), "Mine");
+  await act(async () => saved({ name: "Mine", zone: "UTC" }));
+  await act(async () => changeElsewhere({ name: "Other", zone: "UTC" }));
+  expect(shown()).toEqual(["Other", "UTC", ""]);
 });

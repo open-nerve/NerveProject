@@ -50,7 +50,8 @@ export const IssueLinksCollapsibleContent = observer(function IssueLinksCollapsi
           <PlainButton
             loading={refresh.busy}
             onClick={(event) => {
-              // it goes with the message as it is pressed
+              // No RetryRead: no read has failed here. It begins another wait for the titles, and goes with the message
+              // as it is pressed, not once nerve has answered.
               handFocus(event.currentTarget, () => links.current);
               void refresh.retry();
             }}

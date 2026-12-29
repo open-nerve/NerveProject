@@ -80,8 +80,7 @@ export function useFollowedDraft({ methods, stored, editorRef }: FollowedDraftIn
       base.standOn(now, [field]);
     }
     if (!isAsked && (isMovedElsewhere || latest.project_id === home.project_id)) setHome(pick(latest, OF_PROJECT));
-    // What the draft is now is all that it follows.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- what the draft is now is all that it follows
   }, [draft]);
 
   return {
