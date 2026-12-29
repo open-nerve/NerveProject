@@ -14,6 +14,7 @@ import { createModule } from "../../fixtures/modules";
 import { modulePath, turnModules } from "../../fixtures/module-pages";
 import { namedPerson, registerOnboarded } from "../../fixtures/people";
 import { cycleListWorld } from "../../fixtures/planning-list-pages";
+import { LONG_NAME } from "../../fixtures/page-header";
 import { dayFromToday } from "../../fixtures/days";
 import { expect, test } from "../../fixtures/test";
 
@@ -468,4 +469,56 @@ test("S8 (page): a menu of the sidebar's opens at its button, on a wide window a
   await button.focus();
   await page.keyboard.press("Enter");
   await expect(() => expectPopupBesideButton(page.getByRole("menu"), button)).toPass();
+});
+
+test("S8 (page): the top bar of a narrow window, a phone's too, has every control of its own in the window and in reach, and so are its menus and its search", async ({
+  api,
+  signedInPage,
+}, testInfo) => {
+  const tokens = await registerOnboarded(api, emailFor(testInfo));
+  const slug = slugFor(testInfo);
+  await createWorkspace(api, tokens.access_token, { name: LONG_NAME, slug });
+  const page = await signedInPage(tokens);
+  await page.goto(`/${slug}/projects`);
+  const search = page.getByPlaceholder("Search commands...", { exact: true });
+  const bar = search.locator("xpath=ancestor::div[.//*[@aria-label='Open workspace switcher']][1]");
+  const controls = bar.locator("a[href], button, input");
+  /** Expects each control whole in the window, one beside another, and the pointer to reach it. */
+  const inReach = async () => {
+    await expect(controls).toHaveCount(5);
+    let before = 0;
+    for (const control of await controls.all()) {
+      await expect(control).toBeInViewport({ ratio: 1 });
+      await control.click({ trial: true });
+      const box = (await control.boundingBox())!;
+      expect(box.x, "beside the one before it").toBeGreaterThanOrEqual(before);
+      before = box.x + box.width;
+    }
+  };
+  await expect(bar).toContainText(LONG_NAME);
+  for (const width of [320, 360, 390, 430, 481, 600, 767]) {
+    await test.step(`${width} wide`, async () => {
+      await page.setViewportSize({ width, height: 800 });
+      await inReach();
+      for (const menu of await bar.locator("button").all()) {
+        await menu.click();
+        await expect(page.getByRole("menu")).toBeInViewport({ ratio: 1 });
+        await page.keyboard.press("Escape");
+        await expect(page.getByRole("menu")).toHaveCount(0);
+      }
+      await search.click();
+      const found = page.getByRole("option");
+      await expect(found.first()).toBeInViewport({ ratio: 1 });
+      await search.pressSequentially("members");
+      await expect(found).toHaveCount(1);
+      await expect(found).toBeInViewport({ ratio: 1 });
+      await expect(search).toBeInViewport({ ratio: 1 });
+      expect((await search.boundingBox())!.width, "room for what is typed").toBeGreaterThan(200);
+      await expect(page.getByRole("button", { name: "Clear search", exact: true })).toBeInViewport({ ratio: 1 });
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Escape");
+      await expect(found).toHaveCount(0);
+      await inReach();
+    });
+  }
 });

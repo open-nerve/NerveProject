@@ -22,7 +22,8 @@ import { TopNavPowerK } from "./top-nav-power-k";
  * The bar above every page of a workspace: its menu, the search, the inbox, the help and the caller's menu. The inbox
  * link fetches the caller's unread notifications in the route's workspace (useUnreadNotificationCount, P4 spec R5) and
  * shows a dot while either tab has one (data-unread-dot): nerve's all counts every one but the mentions, so the two
- * are added; the link's name says how many.
+ * are added; the link's name says how many. On a narrow window the search gives way first, and on a phone's it is an
+ * icon until it opens over the bar (TopNavPowerK), and the workspace's name is cut short: the rest is all in the window.
  */
 export const TopNavigationRoot = observer(function TopNavigationRoot() {
   // router
@@ -37,17 +38,17 @@ export const TopNavigationRoot = observer(function TopNavigationRoot() {
   return (
     // above a narrow window's open sidebar and its scrim (_sidebar.tsx, z-[28]): its controls are in reach all the while,
     // and its menus and its search drop over the sidebar
-    <div className="z-[29] flex min-h-10 w-full items-center bg-canvas px-3.5 transition-all duration-300">
+    <div className="z-[29] flex min-h-10 w-full items-center bg-canvas px-3.5 transition-all duration-300 max-md:relative">
       {/* Workspace Menu */}
-      <div className="flex-1 shrink-0">
+      <div className="flex-1 shrink-0 max-[480px]:min-w-0 max-[480px]:shrink">
         <WorkspaceMenuRoot />
       </div>
       {/* Power K Search */}
-      <div className="shrink-0">
+      <div className="shrink-0 max-md:min-w-0 max-md:shrink max-md:px-1">
         <TopNavPowerK />
       </div>
       {/* Additional Actions */}
-      <div className="flex flex-1 shrink-0 items-center justify-end gap-1">
+      <div className="flex flex-1 shrink-0 items-center justify-end gap-1 max-[480px]:flex-none">
         <Tooltip label={inboxLabel} side="bottom">
           <AppSidebarItem
             variant="link"

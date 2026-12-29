@@ -191,6 +191,17 @@ it("the page's search command opens the panel and puts the focus in the box; a f
   expect(tab.app.powerK.openTopNavSearch).toBeNull();
 });
 
+it("a press on the box opens the panel where the box has the focus already, as Tab gave it, too", async () => {
+  await act(async () => input().focus());
+  expect(host.querySelector("[cmdk-list]")).toBeNull();
+  await act(async () => void input().dispatchEvent(new MouseEvent("mousedown", { bubbles: true })));
+  expect(host.querySelector("[cmdk-list]")).not.toBeNull();
+  // and the press is over with: the focus given back later opens nothing
+  await key("Escape", {}, input());
+  await act(async () => input().focus());
+  expect(host.querySelector("[cmdk-list]")).toBeNull();
+});
+
 it.each(["Escape", "a command picked with the arrow keys"])(
   "the box closed by %s takes back no focus as a dialog opened since closes: the page's keys are the page's",
   async (how) => {

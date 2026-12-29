@@ -2,7 +2,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 // A page's body with a panel at its right: beside it on a wide window; on a narrow one over it, the body then out of
 // reach and the focus the panel's until it closes, by Escape or a press beside it.
-import { act } from "react";
+import { act, Fragment, StrictMode } from "react";
 import { runInAction } from "mobx";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { button, click, draw, escape, host, takeDown } from "@/lib/fake-dom";
@@ -14,10 +14,12 @@ let app: RootStore;
 const close = vi.fn(() => show(false));
 /** Which of the page's the panel is of. */
 let of: string;
+let isStrict: boolean;
 beforeEach(() => {
   vi.useFakeTimers();
   close.mockClear();
   of = "Sprint";
+  isStrict = false;
   app = new RootStore(new FakeNerve().client());
 });
 afterEach(async () => {
@@ -26,8 +28,9 @@ afterEach(async () => {
 });
 const narrow = (isNarrow: boolean) => runInAction(() => app.theme.setWindowNarrow(isNarrow));
 function show(isOpen: boolean) {
+  const Mode = isStrict ? StrictMode : Fragment;
   return draw(
-    <>
+    <Mode>
       <button type="button">opener</button>
       <button type="button">opener of another</button>
       <PageWithPanel
@@ -48,7 +51,7 @@ function show(isOpen: boolean) {
       >
         <button type="button">in the body</button>
       </PageWithPanel>
-    </>,
+    </Mode>,
     app
   );
 }
@@ -83,6 +86,31 @@ it.each([
   await show(false);
   expect(document.activeElement).toBe(button(last.opener));
 });
+
+it.each([
+  { drawn: "", strict: false },
+  { drawn: ", drawn twice in StrictMode", strict: true },
+])(
+  "gives the focus back to nothing that had it as the page came with the panel open$drawn, and to its opener after that",
+  async ({ strict }) => {
+    const link = document.body.appendChild(document.createElement("button"));
+    try {
+      link.focus();
+      isStrict = strict;
+      await show(true);
+      expect(document.activeElement).toBe(link);
+      await act(async () => button("in the panel").focus());
+      await show(false);
+      expect(document.activeElement).toBe(document.body);
+      await open();
+      await act(async () => button("in the panel").focus());
+      await show(false);
+      expect(document.activeElement).toBe(button("opener"));
+    } finally {
+      link.remove();
+    }
+  }
+);
 
 it("leaves the focus where it is, closed from outside it", async () => {
   await open();
