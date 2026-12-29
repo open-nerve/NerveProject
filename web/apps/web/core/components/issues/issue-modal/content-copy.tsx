@@ -99,9 +99,8 @@ export class ContentCopy {
     try {
       for (const source of contentImageIDs(html)) {
         if (this.copies.has(source)) continue;
-        // One at a time in document order, so a refusal leaves a known prefix that the retry continues from.
         try {
-          // oxlint-disable-next-line no-await-in-loop
+          // oxlint-disable-next-line no-await-in-loop -- in document order: the retry goes on from where one is refused
           const copy = await this.root.asset.duplicateImage(view, source, view.signal);
           this.copies.set(source, copy.id);
         } catch (error) {

@@ -787,7 +787,7 @@ ProseMirror 接不上时会选中旁边的整块，再按一下，连里面的�
 - **读失败的一条规则**（`core/components/common/read-gate.tsx` 的 `ReadGate`、`FirstRead`，给不给重试只由 `core/lib/page-read.ts` 的 `failureOf` 定）：手里没有数据时，在骨架的地方说原因并给重试；手里有的留着，上面说一行；nerve 拒绝时手里的收走，说原因，不给重试。外壳替每一页读的目录由两个包装层经 `core/hooks/use-shell-reads.tsx` 交给页面，工作项列表页由 `IssueListFrame` 说，列表自己被拒绝由布局在行的位置说（`IssueLayoutHOC`）。下拉框、命令面板、挑工作项的弹窗、侧栏同一条规则。重试由 `RetryRead` 画：看得出正在重读、试过几次，焦点不丢。取代 `PreferencesRereadFailure`、`IssueListRetry`、`useStaleParts` 与各处自己的“读不到”文案。守卫：关键词规则 `read-result-dropped`、`shell-reads-failed.test.tsx`。
 - **列表的下一页**（`core/hooks/use-next-page.ts`、`core/lib/focus.ts`）：读着的时候按钮在等（`PlainButton` 的 `loading`，再按不发），读到了焦点到新来的第一条；焦点已经不在按钮上就不动。各处的“加载更多”共用。
 - **应用起来之前的失败**（`app/unstarted.tsx`）：预先画在 `index.html` 里、藏着，旁边的内联脚本听到脚本没取到或没跑起来就露出来，中英两句一起；应用起来之后收掉。
-- **设置页只发改过的字段**（`core/lib/changed-fields.ts`）：项目、工作区、视图、Webhook 的表单与“更新视图”共用。项目、工作区、Webhook 的表单里，没动过的字段跟着仓库（`core/hooks/use-following-form.ts`），动过的留着：保存途中改的，答复回来之后仍算没保存；打的字恰好与别人随后存的相同，也算动过，到自己保存为止。Webhook 的五种事件各算一个字段。视图的弹窗开着的时间短，不跟着仓库，只与打开时的值比。“新建视图”只发名字、说明、图标，显示与属性由 nerve 给；工作区的另发表格的显示（`DEFAULT_VIEW_DISPLAY`）。
+- **设置页只发改过的字段**（`core/lib/changed-fields.ts`）：项目、工作区、视图、Webhook 的表单与“更新视图”共用。项目、工作区、Webhook 的表单里，没动过的字段跟着仓库（`core/hooks/use-following-form.ts`），动过的留着：保存途中改的，答复回来之后仍算没保存；打的字恰好与别人随后存的相同，也算动过，到这一栏自己发出去为止。Webhook 的五种事件各算一个字段。视图的弹窗开着的时间短，不跟着仓库，只与打开时的值比。“新建视图”只发名字、说明、图标，显示与属性由 nerve 给；工作区的另发表格的显示（`DEFAULT_VIEW_DISPLAY`）。
 
 草稿、详情与会话：
 
@@ -810,7 +810,7 @@ ProseMirror 接不上时会选中旁边的整块，再按一下，连里面的�
 按钮与测试：
 
 - **按下之后在等的按钮不丢焦点**（`@nerve/propel` 的 `PlainButton`，`Button` 与 `IconButton` 由它画出）：`loading` 说 `aria-disabled`，按了不起作用，不再是原生的 `disabled`；等完了、没有别的可按而停用时，焦点还给按它之前的那一栏。变灰的样式挂在变体 `off` 上。`CustomMenu`、`CustomSelect` 等的时候传 `busy`。测试里有焦点的控件被原生停用就红。
-- **一按就不见的按钮把焦点交出去**（`core/lib/focus.ts` 的 `handFocus`）：四种列表页的“没有匹配的结果”收成一个组件（`issue-layouts/empty-states/no-match.tsx`），“清除所有筛选条件”把焦点交给列表的外框；工作项链接的“重试”交给链接列表。归档页的按钮与另外三处同名。
+- **一按就不见的按钮把焦点交出去**（`core/lib/focus.ts` 的 `handFocus`）：四种列表页的“没有匹配的结果”收成一个组件（`issue-layouts/empty-states/no-match.tsx`），“清除所有筛选条件”把焦点交给列表的外框；工作项链接的“重试”交给链接列表。归档页的按钮与另外三处同名。评论编辑的表单收走时，焦点交给那条评论的菜单按钮。
 - **行内新建**等着时标题只读，不停用，焦点留着；做成之后不抢焦点。
 - 收藏、视图、周期、模块的 store 的容器收成私有，读只经公开的读法。图表的图例不再收点击；`PopoverMenu` 的 `keyExtractor` 只收条目。
 - **一页一个主区**（`core/components/common/page-main.tsx`），守卫 `main-landmark`。

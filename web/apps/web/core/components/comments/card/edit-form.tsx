@@ -26,6 +26,7 @@ import { CommentInputFeedback } from "../input-feedback";
 import { PreservedInput } from "@/components/editor/use-confirmed-autosave";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useAwaitedFiles, useIssueDetailForm } from "@/hooks/issue-detail/use-issue-detail-input";
+import { handFocus } from "@/lib/focus";
 import { useRefusedFocus } from "@/lib/refused-focus";
 import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { useTranslation } from "@nerve/i18n";
@@ -85,6 +86,15 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
     setValue("comment_html", html);
     setValueAfterCommit(editorRef, html);
   }, [html, getValues, setValue]);
+
+  useLayoutEffect(() => {
+    const form = formRef.current;
+    // However the edit ends, the form goes, and the focus in it, which it hands to the menu the edit was begun in.
+    return () => {
+      const menu = () => document.querySelector(`#comment-${comment.id} button[aria-haspopup="menu"]`);
+      if (form) handFocus(form, menu);
+    };
+  }, [formRef, comment.id]);
 
   const isEmpty = isCommentEmpty(commentHTML);
   const isDisabled =

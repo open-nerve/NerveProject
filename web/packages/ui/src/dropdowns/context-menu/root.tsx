@@ -5,7 +5,7 @@
  */
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import ReactDOM from "react-dom";
-import { cn, isComposing } from "@nerve/utils";
+import { cn, isComposing, isOutOfReach } from "@nerve/utils";
 import { usePlatformOS } from "../../hooks/use-platform-os";
 import { ContextMenuItem } from "./item";
 
@@ -52,8 +52,7 @@ function ContextMenuWithoutPortal({ parentRef, items, panelClassName, longPress 
   const { isMobile } = usePlatformOS();
   const handleClose = useCallback(() => {
     setIsOpen(false);
-    if (returnFocus.current?.isConnected && !returnFocus.current.closest('[inert], [aria-hidden="true"]'))
-      returnFocus.current.focus();
+    if (returnFocus.current?.isConnected && !isOutOfReach(returnFocus.current)) returnFocus.current.focus();
   }, []);
   useEffect(() => {
     const parent = parentRef.current,

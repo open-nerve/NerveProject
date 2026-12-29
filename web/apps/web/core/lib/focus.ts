@@ -1,10 +1,18 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+import { isOutOfReach } from "@nerve/utils";
 
 /** Whether nothing has the focus: the document's body has it. */
 export const isFocusLost = () => document.activeElement === null || document.activeElement === document.body;
 
 /** Whether what has the focus is out of reach: a browser takes the focus from there only at its next frame. */
-export const isFocusStranded = () => isFocusLost() || !!document.activeElement?.closest("[inert]");
+export const isFocusStranded = () => isFocusLost() || isOutOfReach(document.activeElement ?? document.body);
+
+/**
+ * Whether the event's target is in an open dialog, menu or list. Escape, which closes that one, and the keys that type a
+ * character are its own (a menu goes to the item so named): the page behind it takes none of them.
+ */
+export const isInOverlay = (target: EventTarget | null) =>
+  target instanceof Element && target.closest('[role="dialog"], [role="menu"], [role="listbox"]') !== null;
 
 /**
  * The control that element, having had the focus, gives it back to: element itself; for anything in a menu (its panel,
