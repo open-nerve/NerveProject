@@ -135,7 +135,7 @@ const ProjectCreationFields = observer(function ProjectCreationFields({
   const handleClose = () => {
     if (!pending.current && !coverPending.current && !busy) abandon();
   };
-  useUnsentForm(isDirty && !creating, { close: abandon });
+  useUnsentForm(isDirty, { isSending: creating, close: abandon });
   useOwnEscape(() => {
     if (pending.current || coverPending.current || busy) return;
     if (coverOpen) {

@@ -12,13 +12,13 @@ import { EmptyStateDetailed } from "@nerve/propel/empty-state";
 // components
 import { ListLayout } from "@/components/core/list";
 // hooks
+import { useCommandPalette } from "@/hooks/store/use-command-palette";
 import { useFavorites } from "@/hooks/store/use-favorites";
 import { useWorkspace } from "@/hooks/store/use-workspace";
 import { useUserPermissions } from "@/hooks/store/user";
 // lib
 import { startOfToday } from "@/lib/today";
 // local imports
-import { useViewsPage } from "./views-page";
 import { useViewsPageState } from "./page-state";
 import { ViewListItem } from "./view-list-item";
 import { viewsShown } from "./view-list-order";
@@ -32,8 +32,8 @@ type Props = {
 
 /**
  * The views of the project of projectId, at its page's address (its route's params, M3 handoff §4), as nerve lists them
- * (P6a spec 2.3, R4): none, how to make the first, by the page's dialog of a new view (ViewActionsHost), which only
- * those who may create a view may (canCreateView); else the views the page's search and filters keep, and, while
+ * (P6a spec 2.3, R4): none, how to make the first, by the commands' dialog of a new view (ProjectLevelModals), which
+ * only those who may create a view may (canCreateView); else the views the page's search and filters keep, and, while
  * its favorites filter is on, the caller's favorites alone in the workspace of the page's address (M7/P7 spec 2.6), in
  * the order chosen (useViewsPageState, viewsShown), or, keeping none, that none matches.
  */
@@ -42,7 +42,7 @@ export const ProjectViewsList = observer(function ProjectViewsList(props: Props)
   // nerve hooks
   const { t } = useTranslation();
   // store hooks
-  const { openCreate } = useViewsPage();
+  const { toggleCreateViewModal } = useCommandPalette();
   const { canCreateView } = useUserPermissions();
   const { getWorkspaceBySlug } = useWorkspace();
   const { favoriteOf } = useFavorites();
@@ -59,7 +59,7 @@ export const ProjectViewsList = observer(function ProjectViewsList(props: Props)
         actions={[
           {
             label: t("project_empty_state.views.cta_primary"),
-            onClick: openCreate,
+            onClick: () => toggleCreateViewModal(true),
             disabled: !creatable,
             variant: "primary",
           },

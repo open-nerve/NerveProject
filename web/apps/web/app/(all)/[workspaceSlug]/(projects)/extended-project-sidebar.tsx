@@ -14,12 +14,12 @@ import { AddOutline, SearchOutline } from "@makeplane/propel/icons";
 import { Tooltip } from "@makeplane/propel/components/tooltip";
 import { projectMatches } from "@nerve/utils";
 // components
-import { CreateProjectModal } from "@/components/project/create-project-modal";
 import { scrollsAsProjectsDrag } from "@/components/workspace/sidebar/project-drag-scroll";
 import { SidebarProjectsListItem } from "@/components/workspace/sidebar/projects-list-item";
 import { useProjectDrop } from "@/components/workspace/sidebar/use-project-drop";
 // hooks
 import { useAppTheme } from "@/hooks/store/use-app-theme";
+import { useCommandPalette } from "@/hooks/store/use-command-palette";
 import { useProject } from "@/hooks/store/use-project";
 import { useUserPermissions } from "@/hooks/store/user";
 import { useCopyProjectLink } from "@/hooks/use-copy-link";
@@ -30,8 +30,6 @@ export const ExtendedProjectSidebar = observer(function ExtendedProjectSidebar()
   const extendedProjectSidebarRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>("");
-  // states
-  const [isProjectModalOpen, setIsProjectModalOpen] = useState(false);
   // routers
   const { workspaceSlug } = useParams();
   // store hooks
@@ -40,6 +38,7 @@ export const ExtendedProjectSidebar = observer(function ExtendedProjectSidebar()
   const { getProjectById, joinedProjectIds: joinedProjects } = useProject();
   const handleOnProjectDrop = useProjectDrop();
   const { canCreateProject } = useUserPermissions();
+  const { toggleCreateProjectModal } = useCommandPalette();
 
   // filter projects based on search query
   const filteredProjects = joinedProjects.filter((projectId) => {
@@ -59,82 +58,71 @@ export const ExtendedProjectSidebar = observer(function ExtendedProjectSidebar()
 
   const copyProjectLink = useCopyProjectLink();
   return (
-    <>
-      {workspaceSlug && (
-        <CreateProjectModal
-          isOpen={isProjectModalOpen}
-          onClose={() => setIsProjectModalOpen(false)}
-          workspaceSlug={workspaceSlug}
-        />
-      )}
-      <ExtendedSidebarWrapper
-        isExtendedSidebarOpened={!!isExtendedProjectSidebarOpened}
-        extendedSidebarRef={extendedProjectSidebarRef}
-        handleClose={handleClose}
-        id="extended-project-sidebar"
-        toggleId="extended-project-sidebar-toggle"
-        className="px-0"
-      >
-        <div className="sticky top-4 flex w-full flex-col gap-1 px-4">
-          <div className="flex items-center justify-between">
-            <span className="py-1.5 text-13 font-semibold text-tertiary">{t("projects")}</span>
-            {isAuthorizedUser && (
-              <Tooltip label={t("create_project")}>
-                <button
-                  type="button"
-                  aria-label={t("create_project")}
-                  className="flex-shrink-0 rounded-sm p-0.5 text-tertiary transition-colors hover:bg-layer-1 hover:text-secondary"
-                  onClick={() => {
-                    setIsProjectModalOpen(true);
-                  }}
-                >
-                  <AddOutline className="size-3" />
-                </button>
-              </Tooltip>
-            )}
-          </div>
-          <div className="ml-auto flex w-full items-center gap-1.5 rounded-md border border-subtle bg-surface-1 px-2.5 py-1 focus-within:border-accent-strong focus-within:ring-2 focus-within:ring-accent-strong/20">
-            <SearchOutline className="h-3.5 w-3.5 text-placeholder" />
-            <input
-              className="w-full max-w-[234px] border-none bg-transparent text-13 outline-none placeholder:text-placeholder"
-              placeholder={t("search")}
-              value={searchQuery}
-              ref={searchInputRef}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-          </div>
+    <ExtendedSidebarWrapper
+      isExtendedSidebarOpened={!!isExtendedProjectSidebarOpened}
+      extendedSidebarRef={extendedProjectSidebarRef}
+      handleClose={handleClose}
+      id="extended-project-sidebar"
+      toggleId="extended-project-sidebar-toggle"
+      className="px-0"
+    >
+      <div className="sticky top-4 flex w-full flex-col gap-1 px-4">
+        <div className="flex items-center justify-between">
+          <span className="py-1.5 text-13 font-semibold text-tertiary">{t("projects")}</span>
+          {isAuthorizedUser && (
+            <Tooltip label={t("create_project")}>
+              <button
+                type="button"
+                aria-label={t("create_project")}
+                className="flex-shrink-0 rounded-sm p-0.5 text-tertiary transition-colors hover:bg-layer-1 hover:text-secondary"
+                onClick={() => toggleCreateProjectModal(true)}
+              >
+                <AddOutline className="size-3" />
+              </button>
+            </Tooltip>
+          )}
         </div>
-        {filteredProjects.length === 0 ? (
-          <div className="mt-4 flex flex-col items-center p-10">
-            <EmptyStateCompact
-              title={t("common_empty_state.search.title")}
-              description={t("common_empty_state.search.description")}
-              assetKey="search"
-              assetClassName="size-20"
-              align="center"
-            />
-          </div>
-        ) : (
-          <div
-            ref={scrollsAsProjectsDrag}
-            className="vertical-scrollbar mt-4 scrollbar-sm flex flex-grow flex-col gap-0.5 overflow-x-hidden overflow-y-auto pr-2 pl-9"
-          >
-            {workspaceSlug &&
-              filteredProjects.map((projectId, index) => (
-                <SidebarProjectsListItem
-                  key={projectId}
-                  workspaceSlug={workspaceSlug}
-                  projectId={projectId}
-                  handleCopyText={() => void copyProjectLink(projectId)}
-                  projectListType="JOINED"
-                  isLastChild={index === filteredProjects.length - 1}
-                  handleOnProjectDrop={handleOnProjectDrop}
-                  renderInExtendedSidebar
-                />
-              ))}
-          </div>
-        )}
-      </ExtendedSidebarWrapper>
-    </>
+        <div className="ml-auto flex w-full items-center gap-1.5 rounded-md border border-subtle bg-surface-1 px-2.5 py-1 focus-within:border-accent-strong focus-within:ring-2 focus-within:ring-accent-strong/20">
+          <SearchOutline className="h-3.5 w-3.5 text-placeholder" />
+          <input
+            className="w-full max-w-[234px] border-none bg-transparent text-13 outline-none placeholder:text-placeholder"
+            placeholder={t("search")}
+            value={searchQuery}
+            ref={searchInputRef}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+        </div>
+      </div>
+      {filteredProjects.length === 0 ? (
+        <div className="mt-4 flex flex-col items-center p-10">
+          <EmptyStateCompact
+            title={t("common_empty_state.search.title")}
+            description={t("common_empty_state.search.description")}
+            assetKey="search"
+            assetClassName="size-20"
+            align="center"
+          />
+        </div>
+      ) : (
+        <div
+          ref={scrollsAsProjectsDrag}
+          className="vertical-scrollbar mt-4 scrollbar-sm flex flex-grow flex-col gap-0.5 overflow-x-hidden overflow-y-auto pr-2 pl-9"
+        >
+          {workspaceSlug &&
+            filteredProjects.map((projectId, index) => (
+              <SidebarProjectsListItem
+                key={projectId}
+                workspaceSlug={workspaceSlug}
+                projectId={projectId}
+                handleCopyText={() => void copyProjectLink(projectId)}
+                projectListType="JOINED"
+                isLastChild={index === filteredProjects.length - 1}
+                handleOnProjectDrop={handleOnProjectDrop}
+                renderInExtendedSidebar
+              />
+            ))}
+        </div>
+      )}
+    </ExtendedSidebarWrapper>
   );
 });

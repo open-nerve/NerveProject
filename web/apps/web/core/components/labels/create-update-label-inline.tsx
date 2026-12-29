@@ -56,7 +56,7 @@ export const CreateUpdateLabelInline = observer(function CreateUpdateLabelInline
   });
   // the first field refused takes the focus once its message shows (useRefusedFocus), not react-hook-form's before
   const formRef = useRefusedFocus<HTMLDivElement>(submitCount);
-  useUnsentForm(isDirty && !isSubmitting);
+  useUnsentForm(isDirty, { isSending: isSubmitting });
 
   const { t } = useTranslation();
   const { create, update } = useLabelChanges();

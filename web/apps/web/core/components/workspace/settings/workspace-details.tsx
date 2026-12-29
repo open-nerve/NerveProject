@@ -198,7 +198,7 @@ const WorkspaceDetailsForm = observer(function WorkspaceDetailsForm({ workspace 
                     <InputGroup size="2xl">
                       <Input
                         size="2xl"
-                        id="name"
+                        id="workspace-name"
                         name="name"
                         type="text"
                         value={value}

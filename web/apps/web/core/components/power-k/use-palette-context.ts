@@ -7,8 +7,8 @@
 import { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 // hooks
-import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { usePowerK } from "@/hooks/store/use-power-k";
+import { useNumberedWorkItem } from "@/hooks/use-numbered-work-item";
 // lib
 import type { TPowerKContext, TPowerKPageCommand } from "@/lib/power-k/types";
 
@@ -26,12 +26,8 @@ export function usePaletteContext(closePalette: () => void): TPowerKContext {
   const [shouldShowContextBasedActions, setShouldShowContextBasedActions] = useState(true);
   // store hooks
   const { activeContext } = usePowerK();
-  const {
-    issue: { getIssueById, getIssueIdByIdentifier },
-  } = useIssueDetail();
   // derived values
-  const workItemId = params.workItem ? getIssueIdByIdentifier(params.workItem) : undefined;
-  const workItem = workItemId ? getIssueById(workItemId) : undefined;
+  const workItem = useNumberedWorkItem(params.workItem);
   const projectId = params.projectId ?? workItem?.project_id ?? undefined;
 
   return useMemo(

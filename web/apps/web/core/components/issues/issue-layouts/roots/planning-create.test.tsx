@@ -98,7 +98,7 @@ async function opened(kind: PlanningPageStoreType, fields: Parameters<typeof pla
 const around = (kind: PlanningPageStoreType) => (
   <>
     <div data-header>{pages[kind].header}</div>
-    <WorkItemLevelModals workItemIdentifier={undefined} />
+    <WorkItemLevelModals />
   </>
 );
 /** Shows the page of type, its one work item (the page's, or row) listed, in the list. */

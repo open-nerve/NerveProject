@@ -131,7 +131,7 @@ export const IntakeIssueCreateRoot = observer(function IntakeIssueCreateRoot(pro
     else handleModalClose();
   };
   useImperativeHandle(closeRef, () => ({ requestClose }));
-  const leaving = useUnsentForm(isChanged(formData) && !formSubmitting, { asksItself: true });
+  const leaving = useUnsentForm(isChanged(formData), { isSending: formSubmitting, asksItself: true });
 
   const refuseName = (message?: string) => {
     if (message !== undefined) setNameRefusal(message);

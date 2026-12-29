@@ -7,16 +7,12 @@
 import { useLayoutEffect } from "react";
 import { observer } from "mobx-react";
 // components
+import { DialogsOfPlace } from "@/components/common/dialogs-of-place";
 import { CreateProjectModal } from "@/components/project/create-project-modal";
 // hooks
 import { useCommandPalette } from "@/hooks/store/use-command-palette";
 
-export type TWorkspaceLevelModalsProps = {
-  workspaceSlug: string;
-};
-
-export const WorkspaceLevelModals = observer(function WorkspaceLevelModals(props: TWorkspaceLevelModalsProps) {
-  const { workspaceSlug } = props;
+const WorkspaceCreateDialogs = observer(function WorkspaceCreateDialogs({ workspaceSlug }: { workspaceSlug: string }) {
   // store hooks
   const { isCreateProjectModalOpen, toggleCreateProjectModal } = useCommandPalette();
   // The open flags of the dialogs this host renders (the project's creation, isCreateProjectModalOpen) are the command
@@ -26,12 +22,20 @@ export const WorkspaceLevelModals = observer(function WorkspaceLevelModals(props
   useLayoutEffect(() => () => toggleCreateProjectModal(false), [toggleCreateProjectModal]);
 
   return (
-    <>
-      <CreateProjectModal
-        isOpen={isCreateProjectModalOpen}
-        onClose={() => toggleCreateProjectModal(false)}
-        workspaceSlug={workspaceSlug}
-      />
-    </>
+    <CreateProjectModal
+      isOpen={isCreateProjectModalOpen}
+      onClose={() => toggleCreateProjectModal(false)}
+      workspaceSlug={workspaceSlug}
+    />
+  );
+});
+
+/** The dialogs of the workspace that the commands open: a new project's. */
+export const WorkspaceLevelModals = observer(function WorkspaceLevelModals(props: { workspaceSlug: string }) {
+  const { isCreateProjectModalOpen } = useCommandPalette();
+  return (
+    <DialogsOfPlace place={undefined} isOpen={isCreateProjectModalOpen}>
+      {() => <WorkspaceCreateDialogs {...props} />}
+    </DialogsOfPlace>
   );
 });

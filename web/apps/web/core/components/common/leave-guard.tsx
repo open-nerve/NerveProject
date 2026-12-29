@@ -28,6 +28,8 @@ import {
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
 import { AlertModalCore, useOwnDialog } from "@nerve/ui";
+// local imports
+import { useFormOfHost } from "./dialogs-of-place";
 
 /** What the user leaves: the page, by a navigation; the peek open; the notification previewed. */
 export type Leaving = { kind: "page"; from: Location; to: Location } | { kind: "peek" } | { kind: "preview" };
@@ -263,6 +265,9 @@ const entryNow = () => (window.history.state as { idx?: number } | null)?.idx;
  * the entry asked about, the page as it was. One that would leave the document, and is called off as the browser asks
  * about that, is no move: the address is still at the entry asked about, and the router waits for its own. So either
  * answer, which comes long after the router's move would have, sees to the address where the router would not.
+ *
+ * The page of a navigation begun earlier may arrive while the question is open. The router then holds the one asked
+ * about no more, and the answer sees to it.
  */
 function PageBlocker({ guard }: { guard: LeaveGuard }) {
   const navigate = useNavigate();
@@ -289,33 +294,47 @@ function PageBlocker({ guard }: { guard: LeaveGuard }) {
     const [now, own] = [entryNow(), here.current.entry];
     if (now !== undefined && own !== undefined && now !== own) window.history.go(own - now);
   }, []);
+  /** Goes on without asking, by go, until what it gives has settled. */
+  const goOn = useCallback((go: () => void | Promise<void>) => {
+    isLeaving.current = true;
+    void Promise.resolve(go()).finally(() => {
+      isLeaving.current = false;
+    });
+  }, []);
   /** Shows the page of the address where that is further than the entry asked about, and says whether it was. */
   const leaveToAddress = useCallback(() => {
     const [now, own, to] = [entryNow(), here.current.entry, asked.current];
     if (now === undefined || own === undefined || to === undefined || (now - to) * (to - own) <= 0) return false;
     const { pathname, search, hash } = window.location;
-    isLeaving.current = true;
-    void Promise.resolve(
-      navigate({ pathname, search, hash }, { replace: true, state: (window.history.state as { usr?: unknown }).usr })
-    ).finally(() => {
-      isLeaving.current = false;
-    });
+    const { usr } = window.history.state as { usr?: unknown };
+    goOn(() => navigate({ pathname, search, hash }, { replace: true, state: usr }));
     return true;
-  }, [navigate]);
+  }, [navigate, goOn]);
+  /** Goes where it was asked about from the page that has arrived since: the router holds that navigation no more. */
+  const leaveArrived = useCallback(
+    (to: Location) => {
+      const [now, entry] = [entryNow(), asked.current];
+      if (now === undefined || entry === undefined) goOn(() => navigate(to, { state: to.state }));
+      else goOn(() => navigate(entry - now));
+    },
+    [navigate, goOn]
+  );
   useEffect(() => {
     if (blocker.state !== "blocked") return;
-    const leaving = { kind: "page", from: here.current.from, to: blocker.location } as const;
+    const { from: left } = here.current;
+    const to = blocker.location;
     const stay = () => {
       blocker.reset();
       stayHere();
     };
     const leave = () => {
+      if (here.current.from !== left) return leaveArrived(to);
       if (leaveToAddress()) return;
       if (entryNow() === asked.current) stayHere();
       blocker.proceed();
     };
-    guard.ask({ leaving, leave, stay });
-  }, [blocker, guard, stayHere, leaveToAddress]);
+    guard.ask({ leaving: { kind: "page", from: left, to }, leave, stay });
+  }, [blocker, guard, stayHere, leaveToAddress, leaveArrived]);
   useEffect(
     () => () => {
       // it may come at once: at the entry asked about still, the router's undoing is on its way
@@ -383,19 +402,28 @@ export function useLeaveConfirmation(input: KeptInput, endsWith: (leaving: Leavi
 }
 
 /**
- * As useLeaveConfirmation, for a form, which knows as it is drawn whether it holds something not sent: a page's, or
- * that of the dialog it is in, while that is open; so too for a secret that shows this once and is not copied yet. A
- * dialog may outlast the page it was opened on, so close closes it with what is discarded. A form that asksItself, as
- * it does before it is closed, is given the answers of its question while that is to be asked; it is an observer.
+ * As useLeaveConfirmation, for a form, which knows as it is drawn whether something is written in it that nerve does not
+ * have, by the user's typing or picking: a page's form, or that of the dialog it is in, while that is open; so too for a
+ * secret that shows this once and is not copied yet. While it isSending that, no leaving loses it. A dialog may outlast
+ * the page it was opened on (DialogsOfPlace), so close closes it with what is discarded. A form that asksItself, as it
+ * does before it is closed, is given the answers of its question while that is to be asked; it is an observer.
  */
 export function useUnsentForm(
-  held: boolean,
-  { close, asksItself }: Pick<View, "close" | "asksItself"> = {}
+  written: boolean,
+  { isSending = false, close, asksItself }: Pick<View, "close" | "asksItself"> & { isSending?: boolean } = {}
 ): LeaveAnswers | undefined {
   const guard = useContext(LeaveGuardContext);
   const isOpen = useOwnDialog()?.isOpen ?? true;
-  const [input] = useState(() => observable({ saving: false, held: false }));
-  useLayoutEffect(() => runInAction(() => void (input.held = held && isOpen)), [input, held, isOpen]);
+  const [input] = useState(() => observable({ saving: false, held: false, written: false }));
+  useLayoutEffect(
+    () =>
+      runInAction(() => {
+        input.written = written && isOpen;
+        input.held = input.written && !isSending;
+      }),
+    [input, written, isOpen, isSending]
+  );
+  useFormOfHost(input);
   const closing = useRef(close);
   useLayoutEffect(() => {
     closing.current = close;

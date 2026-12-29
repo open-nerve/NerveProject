@@ -229,7 +229,6 @@
         "web/apps/web/core/components/issues/issue-layouts/group-columns.tsx",
         "web/apps/web/core/components/issues/issue-modal/create-command.tsx",
         "web/apps/web/core/components/issues/issue-modal/update-command.tsx",
-        "web/apps/web/core/components/modals/work-item-level.tsx",
         "web/apps/web/core/hooks/editor/editor-assets.ts",
         "web/apps/web/core/hooks/editor/image-queue.ts",
         "web/apps/web/core/hooks/use-issue-list-mount.ts",

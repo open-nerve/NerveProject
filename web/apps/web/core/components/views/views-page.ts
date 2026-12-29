@@ -12,7 +12,7 @@ export type ViewDialog = "edit" | "delete";
 
 /** What a page of a container's views has of its host (ViewActionsHost): its header, its list and its views' rows. */
 export type ViewsPage = {
-  /** Opens the page's dialog of a new view ("Add view", the empty list's New). */
+  /** Opens the page's dialog of a new view, on a workspace's pages: a project's is the commands' (ProjectLevelModals). */
   openCreate: () => void;
   /** Opens the page's dialog of the view. */
   openDialog: (dialog: ViewDialog, view: View) => void;

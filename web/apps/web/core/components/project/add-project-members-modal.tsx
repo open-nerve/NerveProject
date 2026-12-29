@@ -71,7 +71,7 @@ export const AddProjectMembersModal = observer(function AddProjectMembersModal(p
   } = useForm<FormValues>({ defaultValues, shouldFocusError: false });
   // the first field refused takes the focus once its message shows (useRefusedFocus), not react-hook-form's before
   const formRef = useRefusedFocus<HTMLFormElement>(submitCount);
-  useUnsentForm(isOpen && isDirty && !isSubmitting, { close: onClose });
+  useUnsentForm(isOpen && isDirty, { isSending: isSubmitting, close: onClose });
   const { fields, append, remove } = useFieldArray({
     control,
     name: "members",

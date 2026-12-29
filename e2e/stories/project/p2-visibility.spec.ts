@@ -173,7 +173,7 @@ test("P2 (page): a member joins a public project at its address", async ({ api, 
   expect(await enabledWithin(joining)).toBe(false);
   await expect(joining).toBeFocused();
   expect((await release()).status()).toBe(200);
-  await expect(page.locator("#name")).toHaveValue("Web");
+  await expect(page.locator("#project-name")).toHaveValue("Web");
   expect(watch.apiRequests.filter((request) => request === `POST /api/v0/projects/${web.id}/join`)).toHaveLength(1);
   await expect.poll(() => membersReads(web.id).filter((read) => !watch.apiRequests.includes(read))).toEqual([]);
   await expectMember(db, web.id, memberEmail, { role: 15, is_active: true, sort_order: 65535, by: memberEmail });

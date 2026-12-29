@@ -118,7 +118,7 @@ test("H17 (page): alice's page records her visits of projects and work items, on
   await test.step("Web's settings, its archived work items, outside its layout, and Old's page, archived: none", async () => {
     const settings = `/${slug}/settings/projects/${web.id}`;
     const zones = await answerTo(page, "GET", "/api/v0/timezones", () =>
-      moveWithinApp(page, settings, () => expect(page.locator("#name")).toHaveValue(web.name))
+      moveWithinApp(page, settings, () => expect(page.locator("#project-name")).toHaveValue(web.name))
     );
     expect(zones.status()).toBe(200);
     const archives = `/${slug}/projects/${web.id}/archives/issues`;
