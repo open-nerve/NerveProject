@@ -130,6 +130,12 @@ test("I2 (page): a new work item's words are asked about as the page is left, as
     await expect(modalDialog(page)).toHaveCount(0);
     const listed = await draftsListed(api, w.user.token, w.slug);
     expect("page" in listed && listed.page.data).toHaveLength(2);
+    await page.goForward();
+    await expectArrival(page, issues);
+    await expect(issueRow(page, w.issue.id)).toBeVisible();
+    await expect(modalDialog(page), "Forward does not bring it back").toHaveCount(0);
+    await press(page, "New work item");
+    await expect(titleField(dialog)).toHaveValue("");
   });
 });
 
