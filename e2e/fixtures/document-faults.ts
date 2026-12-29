@@ -25,6 +25,8 @@ type Watched = Window & { documentFaults?: () => string[] };
  *   translated, even by 0, holds what is fixed in it as the window would, and Popper does not know. It takes three
  *   looks in a row that find it as far away: what is around it may be coming in still, and Popper places it anew a
  *   moment after the window changes its size.
+ * - A menu or a panel that a transition brings to where Popper or Floating UI places it: it comes sliding in from
+ *   elsewhere, and a press on it that begins meanwhile ends on what has slid under the pointer.
  *
  * What it does not see: a fault that is there for less than a quarter of a second, or of a menu or a panel, which it
  * looks at in each frame, for less than that; one on nothing that a story opens; a thing that acts by a click handler
@@ -106,6 +108,23 @@ export async function watchForFaults(context: BrowserContext): Promise<() => Pro
         const isShown = position === "fixed" && opacity === "1" && right > left;
         if (isShown && Math.max(Math.abs(x), Math.abs(y)) > 2 && looks >= 3)
           faults.add(`${said(panel)} stands away from its button ${page}`);
+      });
+      document.getAnimations().forEach((animation) => {
+        if (!(animation instanceof CSSTransition) || !(animation.effect instanceof KeyframeEffect)) return;
+        const { target, pseudoElement } = animation.effect;
+        const { transitionProperty: by } = animation;
+        if (!(target instanceof HTMLElement) || pseudoElement) return;
+        // Popper and Floating UI write all of where a panel stands on it, its position too. The editor's bar over a
+        // selection glides as that moves, on purpose: Tippy, which draws it, has it do so only once it has opened
+        const isPlaced = /absolute|fixed/.test(target.style.position) && !target.matches("[data-tippy-root]");
+        // a scale is of the transform as well, of the distance that it moves the panel by
+        const placedBy = /^(?:transform|top|right|bottom|left)$/.test(by)
+          ? by
+          : by === "scale"
+            ? "transform"
+            : undefined;
+        if (isPlaced && placedBy && target.style.getPropertyValue(placedBy) !== "")
+          faults.add(`${said(target)} takes its time to where it is placed ${page}`);
       });
       return [...faults];
     };

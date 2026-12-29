@@ -59,6 +59,8 @@ export function BlockMenu(props: Props) {
     middleware: [offset({ crossAxis: -10 }), flip(), shift()],
     whileElementsMounted: autoUpdate,
     placement: "left-start",
+    // placed by left and top: the scale it grows by would scale a transform's distance as well
+    transform: false,
   });
 
   const dismiss = useDismiss(context, { escapeKey: false });
@@ -205,7 +207,7 @@ export function BlockMenu(props: Props) {
           }}
           className={cn(
             "z-30 max-h-60 min-w-[7rem] overflow-y-scroll rounded-lg border border-subtle bg-surface-1 p-1.5 shadow-raised-200",
-            "origin-top-right transform transition-all duration-300",
+            "origin-top-right transition-[opacity,scale] duration-300",
             isAnimatedIn ? "scale-100 opacity-100" : "scale-75 opacity-0"
           )}
           {...getFloatingProps({
