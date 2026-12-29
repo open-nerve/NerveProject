@@ -17,6 +17,7 @@ import { Button } from "@nerve/propel/button";
 import { ModalTitle } from "@nerve/ui";
 import { getDate, renderFormattedPayloadDate } from "@nerve/utils";
 // components
+import { useUnsentForm } from "@/components/common/leave-guard";
 import { DateRangeDropdown } from "@/components/dropdowns/date-range";
 import { ProjectDropdown } from "@/components/dropdowns/project/dropdown";
 import { useNameRule } from "@/components/planning/use-name-rule";
@@ -74,12 +75,13 @@ export const CycleForm = observer(function CycleForm(props: Props) {
   }));
   // form data
   const {
-    formState: { errors, submitCount },
+    formState: { errors, submitCount, isDirty },
     handleSubmit,
     control,
     setError,
   } = useForm<CycleFormValues>({ defaultValues: initial, shouldFocusError: false });
   const formRef = useRefusedFocus<HTMLFormElement>(submitCount);
+  useUnsentForm(isDirty && !busy, { close: onCancel });
   const datesMessageId = useId();
   const today = startOfToday();
   // nerve refuses one day at a time (one given alone, or an end before the start): the range shows that one

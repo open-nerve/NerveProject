@@ -2,6 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import { expectArrival } from "../../fixtures/addresses";
 import { cyclesPath } from "../../fixtures/cycle-pages";
+import { dayFromToday } from "../../fixtures/days";
 import { deferred } from "../../fixtures/deferred";
 import { tabKey } from "../../fixtures/keys";
 import { retryButton } from "../../fixtures/locators/controls";
@@ -83,6 +84,53 @@ test("G19 (page): a press on the Close of a module's preview, begun as it is rea
   const made = await w.module("Now");
   const page = await signedInPage(w.mem.tokens);
   await closesWhateverComes(page, modulesPath(w.slug, w.web.id), "modules", made.id);
+});
+
+/**
+ * Previews the one of name in the list at path by its row's "More details", twice, from the keyboard alone, the pointer
+ * nowhere near: by the button again, and by the preview's Close.
+ */
+async function hasTheFocusAgain(page: Page, path: string, name: string): Promise<void> {
+  await page.goto(path);
+  const options = page.getByRole("button", { name: `${name} options`, exact: true });
+  const row = options.locator("xpath=ancestor::*[count(.//button) >= 3][1]");
+  const more = row.getByRole("button", { name: "More details", exact: true });
+  const preview = page.getByRole("region", { name, exact: true });
+  const close = preview.getByRole("button", { name: "Close", exact: true });
+  for (const closes of [more, close]) {
+    await more.focus();
+    await expect(more).toBeInViewport();
+    expect((await more.boundingBox())!.height).toBeGreaterThan(10);
+    await page.keyboard.press("Enter");
+    await expect(close).toBeVisible();
+    await expect(more).toBeFocused();
+    await closes.focus();
+    await page.keyboard.press("Enter");
+    await expect(preview).toHaveCount(0);
+    await expect(more).toBeFocused();
+  }
+}
+
+test("G19 (page): on a wide window the button that previews a cycle keeps the focus as the preview opens beside the list, and has it again as that closes", async ({
+  api,
+  signedInPage,
+}, testInfo) => {
+  const w = await cycleListWorld(api, testInfo);
+  await w.cycle("Now", { start_date: dayFromToday(-7), end_date: dayFromToday(7) });
+  await w.cycle("Later", { start_date: dayFromToday(10), end_date: dayFromToday(20) });
+  const page = await signedInPage(w.mem.tokens);
+  await hasTheFocusAgain(page, cyclesPath(w.slug, w.web.id), "Now");
+  await hasTheFocusAgain(page, cyclesPath(w.slug, w.web.id), "Later");
+});
+
+test("G19 (page): on a wide window the button that previews a module keeps the focus as the preview opens beside the list, and has it again as that closes", async ({
+  api,
+  signedInPage,
+}, testInfo) => {
+  const w = await moduleListWorld(api, testInfo);
+  await w.module("Now");
+  const page = await signedInPage(w.mem.tokens);
+  await hasTheFocusAgain(page, modulesPath(w.slug, w.web.id), "Now");
 });
 
 // Close stays at the preview's top as the rest scrolls: Shift+Tab, which scrolls up to each control, leaves none of them

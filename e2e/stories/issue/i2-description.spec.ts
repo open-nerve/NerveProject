@@ -21,6 +21,7 @@ import {
   type Issue,
   type IssueUpdate,
 } from "../../fixtures/issues";
+import { failedLoads } from "../../fixtures/browser";
 import { instantKey } from "../../fixtures/instant";
 import { retryButton, saveButton } from "../../fixtures/locators/controls";
 import { editable, editorImages } from "../../fixtures/locators/editor";
@@ -28,7 +29,7 @@ import { descriptionEditor, issueTitle, newCommentEditor } from "../../fixtures/
 import { newIssueDialog, titleField } from "../../fixtures/locators/issue-dialog";
 import { addIssueButton } from "../../fixtures/locators/issue-list";
 import { newAccount } from "../../fixtures/people";
-import { answerTo, bodiesSentTo, busyOnce, sentTo } from "../../fixtures/requests";
+import { answerTo, bodiesSentTo, busyOnce, problem, sentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 import type { Database } from "../../fixtures/db";
 import { openIssueDetail, pastAutosave } from "../../fixtures/issue-detail-page";
@@ -626,3 +627,86 @@ for (const property of ["href", "checked"] as const) {
     expect((await descriptionVersion(api, admin.token, latest.id)).description_html).toBe(changed.description_html);
   });
 }
+
+/** Whether the caret is after the last character of the field or the paragraph it is in; run in the page. */
+const caretAtEnd = () => {
+  const at = document.activeElement;
+  if (at instanceof HTMLTextAreaElement) return at.selectionStart === at.value.length;
+  const { anchorNode, anchorOffset } = getSelection()!;
+  return anchorOffset > 0 && anchorOffset === anchorNode?.textContent?.length;
+};
+
+for (const { of, field, stored } of [
+  { of: "title", field: (page: Page) => issueTitle(page), stored: (name: string): IssueUpdate => ({ name }) },
+  {
+    of: "description",
+    field: (page: Page, id: string) => descriptionEditor(page, id),
+    stored: (words: string): IssueUpdate => ({ description_html: `<p>${words}</p>` }),
+  },
+])
+  test(`I2 (page): the buttons under a ${of} that is not saved, gone as they are pressed, leave the focus in it: retry, keep and take the latest`, async ({
+    api,
+    browserName,
+    page,
+  }, info) => {
+    const seed = await issueListProject(api, info);
+    const { token } = seed.member;
+    const issue = await createIssue(api, token, seed.project.id, { name: "Stored", description_html: "<p>Stored</p>" });
+    const path = `/api/v0/issues/${issue.id}`;
+    const watch = await openIssueDetail(page, seed, issue);
+    const edited = field(page, issue.id);
+    /** It has the focus, its caret after the last character, where it was: an editor puts it there a moment later. */
+    const goesOn = async () => {
+      await expect(edited).toBeFocused();
+      await expect.poll(() => page.evaluate(caretAtEnd)).toBe(true);
+    };
+    /** Types where nerve is busy for the save of it alone. */
+    const typedInVain = async (words: string) => {
+      await page.route(
+        (url) => url.pathname === path,
+        (route) => route.fulfill(problem(503, "Service Unavailable", "server_busy")),
+        { times: 1 }
+      );
+      await edited.click();
+      await page.keyboard.press("ControlOrMeta+End");
+      await sentTo(page, "PATCH", path, () => page.keyboard.type(words));
+      await expect(retryButton(page)).toBeVisible();
+    };
+    /** Another writes it meanwhile, which the page hears of with the answer to a change of something else. */
+    const writtenElsewhere = async (words: string, priority: "High" | "Low") => {
+      await updateIssue(api, token, issue.id, stored(words));
+      await page
+        .getByRole("button", { name: /^Priority/ })
+        .first()
+        .click();
+      await page.getByRole("option", { name: priority, exact: true }).click();
+    };
+
+    await test.step("Retry", async () => {
+      await typedInVain(" one");
+      await answerTo(page, "PATCH", path, () => retryButton(page).press("Enter"));
+      await expect(retryButton(page)).toHaveCount(0);
+      await goesOn();
+    });
+    await test.step("What was typed is kept, and typing goes on in it", async () => {
+      await typedInVain(" two");
+      await writtenElsewhere("Theirs", "High");
+      const keep = page.getByRole("button", { name: "Save my changes", exact: true });
+      await answerTo(page, "PATCH", path, () => keep.press("Enter"));
+      await expect(keep).toHaveCount(0);
+      await goesOn();
+      await answerTo(page, "PATCH", path, () => page.keyboard.type(" three"));
+      await expect(edited).toHaveText("Stored one two three");
+    });
+    await test.step("The latest is taken", async () => {
+      await typedInVain(" four");
+      await writtenElsewhere("Theirs again", "Low");
+      const take = page.getByRole("button", { name: "Use latest saved content", exact: true });
+      await take.press("Enter");
+      await expect(take).toHaveCount(0);
+      await expect(edited).toBeFocused();
+      await expect(edited).toHaveText("Theirs again");
+    });
+    const failures = Array.from({ length: 3 }, () => `503 PATCH ${path}`);
+    await expectListPageQuiet(page, watch, { failures, errors: failedLoads(browserName, 503, 503, 503) });
+  });

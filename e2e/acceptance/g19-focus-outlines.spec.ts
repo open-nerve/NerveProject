@@ -183,6 +183,8 @@ test("G19 (acceptance): the focus outlines of the cycles list are whole, wide an
     sectionToggle(page, "Upcoming cycle"),
     sectionToggle(page, "Completed cycle"),
     nextLink.first(),
+    // out of sight until it has the focus, or the pointer is over the row
+    cycleSection(page, "Upcoming cycle").getByRole("button", { name: "More details", exact: true }),
     button(page, "Next options")
   );
 
@@ -217,8 +219,8 @@ test("G19 (acceptance): the focus outlines of a cycle's page are whole, wide and
   await expectOutlinesWhole(page, key, button(page, "Add existing work item"));
 });
 
-// Web's modules list and Alpha's page, wide and at 390 x 844, and Beta's, empty: Alpha's row's link and days, the
-// breadcrumbs' Modules, the page's header, group, rows, filter, grouping, its sidebar's link, Add link, days and tab,
+// Web's modules list and Alpha's page, wide and at 390 x 844, and Beta's, empty: Alpha's row's link, details and days,
+// the breadcrumbs' Modules, the page's header, group, rows, filter, grouping, its sidebar's link, Add link, days and tab,
 // and its small screen's row show their focus outlines whole, and so does the empty page's Add existing work item.
 test("G19 (acceptance): the focus outlines of the modules' pages are whole, wide and on a phone", async ({
   api,
@@ -232,7 +234,8 @@ test("G19 (acceptance): the focus outlines of the modules' pages are whole, wide
   const alphaRow = moduleRow(page, w.alpha.id, "Alpha");
   const alphaLink = alphaRow.locator(`a[href="${modulePath(w.slug, w.web.id, w.alpha.id)}"]`).first();
   await expect(alphaLink).toBeVisible();
-  await expectOutlinesWhole(page, key, alphaLink, datesButton(alphaRow), crumb(page, "Modules"));
+  const more = alphaRow.getByRole("button", { name: "More details", exact: true });
+  await expectOutlinesWhole(page, key, alphaLink, more, datesButton(alphaRow), crumb(page, "Modules"));
 
   // Alpha's page, its sidebar closed, then open.
   await alphaLink.click();

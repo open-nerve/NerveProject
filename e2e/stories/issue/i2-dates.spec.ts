@@ -1,10 +1,16 @@
+import type { Locator, Page } from "@playwright/test";
+
+import { issueFields } from "../../fixtures/assert/issue";
 import { storedRows } from "../../fixtures/assert/stored";
+import { expectOutlinesWhole } from "../../fixtures/browser";
 import { openIssueDetail } from "../../fixtures/issue-detail-page";
 import { expectListPageQuiet, issueListProject } from "../../fixtures/issue-list-page";
 import { type Issue, createIssue } from "../../fixtures/issues";
-import { cancelButton } from "../../fixtures/locators/controls";
+import { tabKey } from "../../fixtures/keys";
+import { cancelButton, datesButton } from "../../fixtures/locators/controls";
 import { issueTitle } from "../../fixtures/locators/issue-detail";
 import { issueRow } from "../../fixtures/locators/issue-list";
+import { peekView } from "../../fixtures/locators/issue-peek";
 import { answerTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 
@@ -88,7 +94,7 @@ test.describe("New York date boundaries", () => {
       });
       const watch = await openIssueDetail(page, seed, issue);
       const property = page.getByText("Due date", { exact: true }).locator("../..");
-      const control = property.getByRole("button");
+      const control = datesButton(property, "Add due date");
       await expect(control).toContainText(date.startsWith("0001") ? "0001" : "0099");
       // The shared calendar deliberately offers only +/-30 years. Preserve an API-supplied
       // historic date while editing another field; do not pretend its calendar can choose year 1.
@@ -129,4 +135,51 @@ test.describe("New York date boundaries", () => {
       await expectListPageQuiet(page, watch);
     });
   }
+});
+
+/**
+ * Clears the dates of label in within from the keyboard alone: their Clear, out of sight beside them however far within
+ * has scrolled, shows as Tab comes to it, with its focus outline.
+ */
+async function clearsFromTheKeyboard(page: Page, within: Locator, label: string, key: string): Promise<void> {
+  const days = datesButton(within, label);
+  const clear = within.getByRole("button", { name: `Clear date: ${label}`, exact: true });
+  await days.focus();
+  const shown = (await days.boundingBox())!;
+  const hidden = (await clear.boundingBox())!;
+  expect(hidden.width).toBe(1);
+  expect(hidden.y).toBeGreaterThan(shown.y);
+  expect(hidden.y).toBeLessThan(shown.y + shown.height);
+  await page.keyboard.press(key);
+  await expect(clear).toBeFocused();
+  expect((await clear.boundingBox())!.width).toBeGreaterThan(10);
+  await expectOutlinesWhole(page, key, clear);
+  await page.keyboard.press("Enter");
+  await expect(clear).toHaveCount(0);
+  await expect(days).toBeFocused();
+}
+
+test("I2 (page): the keyboard alone clears a work item's dates, in its detail and in its peek", async ({
+  api,
+  browserName,
+  db,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const issue = await createIssue(api, seed.member.token, seed.project.id, {
+    name: "Dated",
+    start_date: "2026-11-05",
+    target_date: "2026-11-20",
+  });
+  const stored = async () => (await issueFields(db, issue.id)).map((row) => [row.start_date, row.target_date]);
+  const key = tabKey(browserName);
+  await page.setViewportSize({ width: 1280, height: 300 });
+  const watch = await openIssueDetail(page, seed, issue);
+  await clearsFromTheKeyboard(page, page.getByRole("main"), "Add due date", key);
+  await expect.poll(stored).toEqual([["2026-11-05", null]]);
+  await page.goto(seed.path);
+  await issueRow(page, issue.id).click();
+  await clearsFromTheKeyboard(page, peekView(page), "Add start date", key);
+  await expect.poll(stored).toEqual([[null, null]]);
+  await expectListPageQuiet(page, watch);
 });

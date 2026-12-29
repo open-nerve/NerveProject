@@ -49,6 +49,8 @@ import { useParentIssue } from "./use-parent-issue";
 export type IssueFormHandle = {
   /** The form as a draft would keep it; undefined while the user changed nothing, or has neither title nor description. */
   unsaved: () => IssueFormData | undefined;
+  /** Whether the user changed anything of what the form started from. */
+  isEdited: () => boolean;
 };
 
 export interface IssueFormProps {
@@ -61,7 +63,9 @@ export interface IssueFormProps {
   onRetryDescription: () => Promise<unknown>;
   issueTitleRef: React.MutableRefObject<HTMLInputElement | null>;
   editorRef: React.RefObject<EditorRefApi | null>;
-  handleRef?: React.Ref<IssueFormHandle>;
+  handleRef: React.Ref<IssueFormHandle>;
+  /** Told as the form is there, and as what it holds changes: its handle reads it then. */
+  onChanged: () => void;
   isCreateMoreToggleEnabled: boolean;
   onCreateMoreToggleChange: (value: boolean) => void;
   onClose: () => void;
@@ -102,6 +106,7 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
     issueTitleRef,
     editorRef,
     handleRef,
+    onChanged,
     onClose,
     onSubmit,
     pending,
@@ -144,6 +149,7 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
     resetField,
     clearErrors,
     register,
+    subscribe,
   } = methods;
   const formRef = useRefusedFocus<HTMLFormElement>(formState.submitCount + draftSubmitCount);
   const submission = useFormSubmission({
@@ -208,15 +214,22 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [planningLoading, refused]);
 
+  // Read from the form's control, not from what it last drew.
+  const isEdited = () => ISSUE_FORM_FIELDS.some((field) => getFieldState(field).isDirty);
   useImperativeHandle(handleRef, () => ({
+    isEdited,
     unsaved: () => {
-      // Read from the form's control, not from what it last drew.
-      const edited = ISSUE_FORM_FIELDS.some((field) => getFieldState(field).isDirty);
+      const edited = isEdited();
       const values = getValues();
       const written = !!values.name || (!!values.description_html && values.description_html !== "<p></p>");
       return edited && written ? submissionData(values) : undefined;
     },
   }));
+
+  useEffect(() => {
+    onChanged();
+    return subscribe({ formState: { values: true, dirtyFields: true }, callback: onChanged });
+  }, [subscribe, onChanged]);
 
   const loadDescription = (html: string) => {
     // A loaded description becomes the field's baseline, preserving all other dirty fields, unless the user edited it.

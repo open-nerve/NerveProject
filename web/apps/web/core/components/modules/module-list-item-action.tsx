@@ -60,7 +60,11 @@ export const ModuleListItemAction = observer(function ModuleListItemAction(props
         type="button"
         onClick={handlePeek}
         aria-label={t("project_module.more_details")}
-        className={cn("z-[1] flex-shrink-0", isMobile ? "flex" : "hidden group-hover:flex")}
+        // out of sight, never gone: it is the keyboard's to reach, and keeps the focus as the preview opens
+        className={cn(
+          "z-[1] flex flex-shrink-0",
+          !isMobile && "sr-only group-hover:not-sr-only focus-visible:not-sr-only"
+        )}
       >
         <InfoOutline className="h-4 w-4 text-placeholder" aria-hidden="true" />
       </button>

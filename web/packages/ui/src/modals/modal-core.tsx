@@ -6,7 +6,7 @@
 
 // oxlint-disable-next-line no-restricted-imports -- what wraps it
 import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from "@headlessui/react";
-import React, { useEffect, useLayoutEffect, useState } from "react";
+import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { cn, isComposing } from "@nerve/utils";
 // components
 import { ErrorBoundary } from "../error-boundary";
@@ -36,7 +36,7 @@ export function useInsideModal(): boolean {
 const claimedEscapes = new WeakSet<Event>();
 
 let openDialogs = 0;
-/** Says on the page's root that a dialog is open (data-dialog-open), for what is shown over it: a toast covers none of its buttons. */
+/** Says on the page's root that a dialog with buttons is open (data-dialog-open), for what is shown over it: a toast covers none of them. */
 function markOpenDialog() {
   const mark = (change: 1 | -1) => {
     openDialogs += change;
@@ -45,6 +45,16 @@ function markOpenDialog() {
   mark(1);
   return () => mark(-1);
 }
+
+type OwnDialog = {
+  /** Whether it is open: closed, it still shows what is in it while it fades out. */
+  isOpen: boolean;
+  /** Its element, there while it is open. */
+  element: HTMLElement | null;
+};
+const OwnDialogContext = createContext<OwnDialog | undefined>(undefined);
+/** The dialog that the caller is drawn in; none, outside of any. */
+export const useOwnDialog = () => useContext(OwnDialogContext);
 
 /** How a dialog closes. Each says how it does once its content has crashed too: it would hold the page behind it. */
 type Closing =
@@ -67,6 +77,11 @@ type Props = Closing & {
   position?: EModalPosition;
   width?: EModalWidth;
   className?: string;
+  /**
+   * Whether toasts come from the page's top while it is open, clear of its buttons. Not for one that has none at its
+   * foot, and at its top what is being typed in.
+   */
+  toastsFromTop?: boolean;
 };
 
 /**
@@ -88,16 +103,18 @@ export function ModalCore(props: Props) {
     position = EModalPosition.CENTER,
     width = EModalWidth.XXL,
     className = "",
+    toastsFromTop = true,
   } = props;
   // Headless UI's Dialog finds the page behind it (its main tree) only once it has mounted, and makes that page inert
   // as it opens: one mounted open would leave the page live (P10's defect ii). So it opens from the render after its
   // first, a caller's dialog mounted only while open too.
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
-  useLayoutEffect(() => (isOpen ? markOpenDialog() : undefined), [isOpen]);
+  useLayoutEffect(() => (isOpen && toastsFromTop ? markOpenDialog() : undefined), [isOpen, toastsFromTop]);
   // the dialog's element (Headless UI's, focusable from script: tabIndex -1), there while it is open
   const [dialog, setDialog] = useState<HTMLElement | null>(null);
   useEffect(() => (dialog ? keepFocusIn(dialog) : undefined), [dialog]);
+  const own = useMemo(() => ({ isOpen, element: dialog }), [isOpen, dialog]);
   const [crashed, setCrashed] = useState(false);
   const close = (crashed && dismiss) || handleClose;
 
@@ -112,8 +129,8 @@ export function ModalCore(props: Props) {
       // an input method's composition is the method's (isComposing); and while the dialog has no handleClose (its
       // request is out, or Headless UI is not to close it), Headless UI's close does nothing, and its blur would only
       // take the focus from where it is: a field, or the dialog itself while a disabled button waits to have it back
-      // (keepFocusIn). A caller's own listener may still close the dialog on that Escape (useKeypress, on the document,
-      // reads no defaultPrevented).
+      // (keepFocusIn). A caller's own listener may still close the dialog on that Escape (useKeypress, which reads no
+      // defaultPrevented).
       // It prevents it on the way out, once the controls inside have had it, the lists they open too (React's tree): in
       // the capture phase, it would make Headless UI skip their own handlers, which it does for a prevented event (a
       // select's, which keeps its Escape from the page). It is the dialog element's, not the panel's: the dialog
@@ -144,14 +161,16 @@ export function ModalCore(props: Props) {
             )}
           >
             <InsideModal.Provider value={true}>
-              {/* with a ground of its own: some dialogs' panels have none */}
-              <ErrorBoundary
-                onCrash={setCrashed}
-                onClose={dismiss ?? handleClose}
-                className="rounded-lg bg-surface-1 py-10"
-              >
-                {children}
-              </ErrorBoundary>
+              <OwnDialogContext.Provider value={own}>
+                {/* with a ground of its own: some dialogs' panels have none */}
+                <ErrorBoundary
+                  onCrash={setCrashed}
+                  onClose={dismiss ?? handleClose}
+                  className="rounded-lg bg-surface-1 py-10"
+                >
+                  {children}
+                </ErrorBoundary>
+              </OwnDialogContext.Provider>
             </InsideModal.Provider>
           </DialogPanel>
         </div>

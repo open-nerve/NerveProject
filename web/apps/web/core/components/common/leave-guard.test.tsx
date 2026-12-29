@@ -183,6 +183,16 @@ it.each([
   expect([before.value, leaveQuestion()]).toEqual([false, undefined]);
   expect(await leaveSession()).toBe(true);
 });
+it("a sign-out asked about stays asked until its answer, though the input be saved meanwhile", async () => {
+  const signedOut = track(leaveSession());
+  await settle(400);
+  await letGo(page);
+  await letGo(peek);
+  await settle(400);
+  expect([leaveQuestion() === undefined, signedOut.settled]).toEqual([false, false]);
+  await answerLeave("discard");
+  expect(signedOut.value).toBe(true);
+});
 it("asks again after a refusal, and gives up the question with the input", async () => {
   await back();
   await answerLeave("common.cancel");

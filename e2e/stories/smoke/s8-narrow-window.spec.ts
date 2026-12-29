@@ -23,6 +23,31 @@ import { expect, test } from "../../fixtures/test";
 const NARROW = { width: 700, height: 800 };
 const WIDE = { width: 1280, height: 800 };
 
+/** Opens the calendar of the days in panel, by the keyboard and by the pointer, and closes it alone by Escape. */
+async function closesItsCalendarAlone(page: Page, panel: Locator) {
+  const days = panel.getByRole("button", { name: /^Date range/ });
+  const calendar = page.getByRole("dialog", { name: "Date range", exact: true });
+  for (const open of [
+    async () => {
+      await days.focus();
+      await page.keyboard.press("Enter");
+    },
+    () => days.click(),
+    // Safari gives a button that is pressed no focus
+    async () => {
+      await days.click();
+      await days.evaluate((button: HTMLElement) => button.blur());
+    },
+  ]) {
+    await open();
+    await expect(calendar).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(calendar).toHaveCount(0);
+    await expect(panel).toBeVisible();
+  }
+  await panel.focus();
+}
+
 const outOfReach = (part: Locator) => part.evaluate((element) => element.closest("[inert]") !== null);
 
 test("S8 (page): on a narrow window the sidebar over the page takes the focus, and the page under it has none until it closes", async ({
@@ -116,6 +141,7 @@ test("S8 (page): on a narrow window a cycle's and a module's progress, and the p
       expect(await outOfReach(row)).toBe(true);
       await page.keyboard.press(tabKey(browserName));
       await expect(panel.getByRole("button", { name: "Close", exact: true })).toBeFocused();
+      await closesItsCalendarAlone(page, panel);
       await page.keyboard.press("Escape");
       await expect(panel).toHaveCount(0);
       await expect(details).toBeFocused();
@@ -155,6 +181,7 @@ test("S8 (page): on a narrow window a cycle's and a module's progress, and the p
     const panel = page.getByRole("region", { name: "Sprint", exact: true });
     await expect(panel).toBeFocused();
     expect(await covered()).toBe(true);
+    await closesItsCalendarAlone(page, panel);
     await page.keyboard.press("Escape");
     await expect(panel).toHaveCount(0);
     expect(await covered()).toBe(false);

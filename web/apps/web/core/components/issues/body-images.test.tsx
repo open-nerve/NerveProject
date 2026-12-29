@@ -324,12 +324,19 @@ it("verifying preserved input blocks the same editor while it waits, and a refus
   expect(reads.map((call) => call.path)).toContain(`/api/v0/assets/${id}`);
   expect(tab.editor()).toBe(field);
   expect(field.closest("[inert]")).not.toBeNull();
+  const save = button("content_files.input.save");
+  expect(save, "it keeps the focus while it waits").toBe(document.activeElement);
+  await click("content_files.input.latest");
+  await click("content_files.input.save");
+  expect(reads, "and neither button does anything meanwhile").toHaveLength(1);
+  expect(field.querySelector(".node-imageComponent")).not.toBeNull();
   await act(async () => {
     for (const call of reads.splice(0)) call.answer(problem(404, "asset.not_found"));
   });
   await waitForPickerDOM(() => document.body.textContent!.includes("content_files.image.unavailable"), "refused image");
   expect(tab.editor()).toBe(field);
   expect(field.closest("[inert]")).toBeNull();
+  expect(document.activeElement, "and after").toBe(save);
   expect(field.querySelector(".node-imageComponent [role=alert]")?.textContent).toContain("errors.asset_not_found");
   expect(tab.patches()).toHaveLength(1);
 });

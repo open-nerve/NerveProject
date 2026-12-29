@@ -17,6 +17,7 @@ import { useProject } from "@/hooks/store/use-project";
 import { useShellReads } from "@/hooks/use-shell-reads";
 // lib
 import { problemCode } from "@/lib/api-error";
+import { focusIfStranded } from "@/lib/focus";
 import type { PageRead } from "@/lib/page-read";
 // local imports
 import type { PlanningPageChrome } from "./planning-page-chrome";
@@ -49,6 +50,11 @@ export const PlanningPageBody = observer(function PlanningPageBody(props: Props)
   const { getProjectById } = useProject();
   const { isOpen, toggle } = usePlanningSidebar(chrome);
   const { toggleNarrowPanel } = useAppTheme();
+  // a page that came with its sidebar open has nothing that opened it, for PageWithPanel to give the focus back to
+  const close = () => {
+    toggle();
+    focusIfStranded("[data-panel-toggle]");
+  };
   // what lies over this page on a narrow window goes with it
   useEffect(() => () => toggleNarrowPanel(false), [toggleNarrowPanel]);
   // The project's list, which its wrapper reads too: the line over the page's work items says that it could not be read
@@ -93,9 +99,9 @@ export const PlanningPageBody = observer(function PlanningPageBody(props: Props)
             <PageHead title={project ? `${project.name} - ${name}` : undefined} />
             <div className="min-h-0 w-full flex-1">
               <PageWithPanel
-                panel={isOpen && sidebar(toggle)}
+                panel={isOpen && sidebar(close)}
                 label={name}
-                close={toggle}
+                close={close}
                 className={cn(
                   "vertical-scrollbar absolute right-0 z-13 scrollbar-sm flex h-full flex-shrink-0 flex-col gap-3.5 overflow-y-auto border-l border-subtle bg-surface-1 shadow-raised-200 duration-300",
                   shape.className
