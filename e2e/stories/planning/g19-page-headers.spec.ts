@@ -1,7 +1,8 @@
 import type { Page } from "@playwright/test";
 
 import { itemMenu } from "../../fixtures/cycle-pages";
-import { modulesPath } from "../../fixtures/module-pages";
+import { modulePath, modulesPath, turnModules } from "../../fixtures/module-pages";
+import { createModule } from "../../fixtures/modules";
 import { LONG_NAME, expectInSight } from "../../fixtures/page-header";
 import { cycleListWorld, moduleListWorld } from "../../fixtures/planning-list-pages";
 import { holdAnswer } from "../../fixtures/requests";
@@ -65,6 +66,36 @@ test("G19 (page): a module's page's sidebar toggle takes a press that began befo
   const made = await w.module(LONG_NAME);
   const page = await signedInPage(w.mem.tokens);
   await pressedAsItComes(page, w.path(made.id), [`/api/v0/modules/${made.id}`, `/api/v0/projects/${w.web.id}/modules`]);
+});
+
+// A page loaded with its sidebar open has nothing that opened it, to which its Close could give the focus back: the
+// header's toggle, which opens it again, has it then.
+test("G19 (page): the Close of the sidebar a cycle's or a module's page came with gives the focus to the header's toggle", async ({
+  api,
+  signedInPage,
+}, testInfo) => {
+  const w = await cycleListWorld(api, testInfo);
+  await turnModules(api, w.token, w.web, true);
+  const cycle = await w.cycle("Sprint");
+  const made = await createModule(api, w.token, w.web.id, { name: "Beta" });
+  const page = await signedInPage(w.mem.tokens);
+  for (const [name, path] of [
+    ["Sprint", w.path(cycle.id)],
+    ["Beta", modulePath(w.slug, w.web.id, made.id)],
+  ] as const) {
+    await page.goto(path);
+    const toggle = page.getByRole("button", { name: "Toggle details", exact: true });
+    const sidebar = page.getByRole("region", { name, exact: true });
+    const close = sidebar.getByRole("button", { name: "Close", exact: true });
+    await close.click();
+    await expect(sidebar).toHaveCount(0);
+    await expect(toggle).toBeFocused();
+    await page.keyboard.press("Enter");
+    await close.focus();
+    await page.keyboard.press("Enter");
+    await expect(sidebar).toHaveCount(0);
+    await expect(toggle).toBeFocused();
+  }
 });
 
 // The order's button says its order where there is room for it, and is its icon alone elsewhere: the longest leaves Add

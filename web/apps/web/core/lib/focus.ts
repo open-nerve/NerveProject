@@ -8,6 +8,16 @@ export const isFocusLost = () => document.activeElement === null || document.act
 export const isFocusStranded = () => isFocusLost() || isOutOfReach(document.activeElement ?? document.body);
 
 /**
+ * Gives the focus to the control that selector finds, at the next frame: once what had it has closed, or is out of
+ * reach. A control that has taken it by then keeps it.
+ */
+export function focusIfStranded(selector: string): void {
+  requestAnimationFrame(() => {
+    if (isFocusStranded()) document.querySelector<HTMLElement>(selector)?.focus();
+  });
+}
+
+/**
  * Whether the event's target is in an open dialog, menu or list. Escape, which closes that one, and the keys that type a
  * character are its own (a menu goes to the item so named): the page behind it takes none of them.
  */

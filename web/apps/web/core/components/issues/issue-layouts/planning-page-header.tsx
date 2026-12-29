@@ -120,6 +120,7 @@ export const PlanningPageHeader = observer(function PlanningPageHeader(
           icon={RightSidePaneOutline}
           aria-label={t("aria_labels.toggle_details")}
           aria-pressed={sidebar.isOpen}
+          data-panel-toggle=""
           onClick={sidebar.toggle}
           className={cn({ "bg-accent-subtle text-accent-primary": sidebar.isOpen })}
         />
