@@ -313,7 +313,8 @@ export function useConfirmedAutosave<T>({
    * input method composes, the value is how a word is spelled ("ni hao" for "你好"), which its user may take long to
    * choose: that is no title, and is not sent. What stood before it is, after a longer debounce: some keyboards compose
    * every word until the next begins (Android's), and the last one keeps no more than itself waiting. The end of the
-   * body sends the spelling too (flushes), and so does a page that is hidden once it has stood as it is for as long.
+   * body sends the spelling too (flushes). So does a page out of sight, where nobody chooses and which may not come back,
+   * once the spelling has stood as it is for as long, whether that began in sight or not.
    */
   const schedule = useCallback(
     function schedule() {
@@ -322,7 +323,7 @@ export function useConfirmedAutosave<T>({
       owner.timer = setTimeout(
         () => {
           const composing = composed();
-          if (!composing) return send();
+          if (!composing || document.visibilityState === "hidden") return send();
           composing.still = owner.revision;
           sendBefore(composing);
           schedule();
