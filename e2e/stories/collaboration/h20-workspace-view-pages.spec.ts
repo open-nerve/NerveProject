@@ -156,8 +156,8 @@ test("H20 (page): late answers of Acme's views change nothing on the page then s
     await expect(removeFilterButtons(pageMain(page))).toHaveCount(0);
   });
 
-  await test.step("Low, Hot's draft's, and Add view's dialog open, a name typed; Back to Cold", async () => {
-    // No dialog, Cold's own words and list. Forward: Hot read anew, once, nerve's words, no dialog, nothing to
+  await test.step("Low, Hot's draft's, and Add view's dialog open, a name typed; Back, the name discarded, to Cold", async () => {
+    // Back asks about the name first. No dialog, Cold's own words and list. Forward: Hot read anew, once, nerve's words, no dialog, nothing to
     // update.
     await addCondition(page, "Priority");
     await answerTo(page, "GET", issues, () => page.getByRole("option", { name: "Low", exact: true }).click());
@@ -168,9 +168,9 @@ test("H20 (page): late answers of Acme's views change nothing on the page then s
     await expect(modalDialog(page)).toHaveAccessibleName("Create View");
     await titleField(modalDialog(page)).fill("Unsaved");
     await readsSettled(recorded);
-    await answerTo(page, "GET", issues, async () => {
-      await page.goBack();
-    });
+    await page.goBack();
+    const question = page.getByRole("dialog", { name: "Discard unsaved changes?" });
+    await answerTo(page, "GET", issues, () => question.getByRole("button", { name: "Discard", exact: true }).click());
     await expect(switcher(page, "Cold")).toBeVisible();
     await expect(modalDialog(page)).toHaveCount(0);
     await expect.poll(() => shownItems(page)).toEqual(["Typo"]);
