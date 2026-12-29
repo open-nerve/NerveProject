@@ -5,7 +5,8 @@ import { MemoryRouter, useLocation, type Location } from "react-router";
 import { SWRConfig } from "swr";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { ModuleListItem } from "@nerve/api-client";
-import { button, draw, host } from "@/lib/fake-dom";
+import { EmptyStores } from "@/hooks/store/fake-stores";
+import { backOnline, button, draw, host, settle } from "@/lib/fake-dom";
 import { refusal } from "@/lib/fake-refusal";
 import { listedModules } from "./fake-module-lists";
 import { ModulePeekOverview } from "./module-peek-overview";
@@ -30,12 +31,8 @@ vi.mock("@/hooks/use-planning-reads", () => ({
   },
 }));
 vi.mock("./progress-sidebar/root", () => ({
-  ModuleDetailsSidebar: (props: { moduleId: string; projectId: string; handleClose: () => void }) => (
-    <aside aria-label={`${props.moduleId} of ${props.projectId}`}>
-      <button type="button" onClick={props.handleClose}>
-        close
-      </button>
-    </aside>
+  ModuleDetailsSidebar: (props: { moduleId: string; projectId: string }) => (
+    <aside aria-label={`${props.moduleId} of ${props.projectId}`} />
   ),
 }));
 
@@ -50,12 +47,16 @@ beforeEach(() => {
 
 async function previewing(search: string) {
   await draw(
-    <SWRConfig value={{ provider: () => new Map() }}>
-      <MemoryRouter initialEntries={[`/acme/projects/p-web/modules${search}`]}>
-        <ModulePeekOverview workspaceSlug="acme" projectId="p-web" />
-        <Where />
-      </MemoryRouter>
-    </SWRConfig>
+    <EmptyStores>
+      <SWRConfig value={{ provider: () => new Map() }}>
+        <MemoryRouter initialEntries={[`/acme/projects/p-web/modules${search}`]}>
+          <ModulePeekOverview workspaceSlug="acme" projectId="p-web">
+            The list
+          </ModulePeekOverview>
+          <Where />
+        </MemoryRouter>
+      </SWRConfig>
+    </EmptyStores>
   );
 }
 const sidebar = () => host.querySelector("aside")?.getAttribute("aria-label");
@@ -71,20 +72,42 @@ it("reads and shows nothing for a caller who does not read the project's modules
   held.readable = false;
   await previewing("?peekModule=m-auth");
   expect(held.modules.asked()).toEqual([]);
-  expect(host.innerHTML).toBe("");
+  expect(host.textContent).toBe("The list");
 });
 
 it("reads and shows nothing without a module to preview", async () => {
   await previewing("");
   expect(held.modules.asked()).toEqual([]);
-  expect(host.innerHTML).toBe("");
+  expect(host.textContent).toBe("The list");
 });
 
-it("closes by the sidebar's close, the address keeping the rest of its query", async () => {
+it("closes by its Close, the address keeping the rest of its query", async () => {
   await previewing("?layout=list&peekModule=m-auth");
   await act(async () => button("close").click());
   expect(location?.search).toBe("?layout=list");
   expect(sidebar()).toBeUndefined();
+});
+
+it("has one Close all along, first in it: as it reads, with its sidebar, with why there is none, and read again", async () => {
+  await previewing("?peekModule=m-auth");
+  const close = button("close");
+  const isStill = () => {
+    expect(button("close")).toBe(close);
+    expect(host.querySelector('[role="region"]')?.querySelector("button, aside, [role=alert]")).toBe(close);
+  };
+  held.modules.show("modules", "p-web", [{ id: "m-auth", project_id: "p-web" } as ModuleListItem]);
+  await held.modules.answer("module", { project_id: "p-web" });
+  await held.modules.answer("links", []);
+  isStill();
+  await held.modules.refuse("progress", refusal(503, "server_busy"));
+  expect([sidebar(), host.querySelector('[role="alert"]') === null]).toEqual([undefined, false]);
+  isStill();
+  await act(async () => button("common.retry").click());
+  await held.modules.answer("progress", {});
+  expect(sidebar()).toBe("m-auth of p-web");
+  isStill();
+  await act(async () => close.click());
+  expect([location?.search, sidebar()]).toEqual(["", undefined]);
 });
 
 it.each(["module", "progress", "links"])(
@@ -107,13 +130,34 @@ it.each(["module", "progress", "links"])(
   }
 );
 
+it.each([
+  {
+    gone: "deleted meanwhile",
+    error: refusal(404, "planning.module_not_found"),
+    says: "project_module.not_found.title",
+  },
+  { gone: "the caller's no more", error: refusal(403, "forbidden"), says: "errors.forbidden" },
+])("takes the sidebar away once nerve says that the module is $gone, with no retry", async (row) => {
+  vi.useFakeTimers();
+  held.modules.show("modules", "p-web", [{ id: "m-auth", project_id: "p-web" } as ModuleListItem]);
+  await previewing("?peekModule=m-auth");
+  await held.modules.answer("module", { project_id: "p-web" });
+  await held.modules.answer("progress", {});
+  await held.modules.answer("links", []);
+  await backOnline();
+  await settle();
+  expect([held.modules.asked().length, sidebar()]).toEqual([6, "m-auth of p-web"]);
+  await held.modules.refuse("module", row.error);
+  expect([sidebar(), host.querySelector('[role="alert"]')?.textContent]).toEqual([undefined, row.says]);
+});
+
 it("closes while it says nerve does not find the module", async () => {
   await previewing("?peekModule=m-gone");
   await held.modules.refuse("module", refusal(404, "planning.module_not_found"));
-  expect(host.querySelector('[role="alert"]')?.textContent).toContain("errors.planning_module_not_found");
+  expect(host.querySelector('[role="alert"]')?.textContent).toBe("project_module.not_found.title");
   await act(async () => button("close").click());
   expect(location?.search).toBe("");
-  expect(host.innerHTML).toBe("");
+  expect(host.textContent).toBe("The list");
 });
 
 it("says there is no such module of the project's, for one of another project, and closes", async () => {

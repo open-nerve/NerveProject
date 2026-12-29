@@ -1,6 +1,8 @@
 package webui
 
 import (
+	"crypto/sha256"
+	"fmt"
 	"io/fs"
 	"net/http"
 	"path"
@@ -22,7 +24,8 @@ const (
 // Handler serves the single-page app in files (GET and HEAD only):
 //
 //   - a file: served as is; files under assets/ are cached for good, others
-//     (index.html, files copied from public/) are revalidated on every use;
+//     (index.html, files copied from public/) are revalidated on every use,
+//     by their ETag, 304 while they are the same;
 //   - a missing path under assets/: 404, so a chunk of an older build fails
 //     as a missing file instead of turning into HTML;
 //   - any other path: index.html, and the client-side router renders the page.
@@ -41,13 +44,41 @@ func Handler(files fs.FS, options Options) (http.Handler, error) {
 	if err != nil {
 		return &handler{files: files}, nil //nolint:nilerr // without index.html every request answers 404 with a hint
 	}
-	return &handler{files: files, built: true, csp: contentSecurityPolicy(index, options.StorageOrigin)}, nil
+	tags, err := entityTags(files)
+	if err != nil {
+		return nil, err
+	}
+	return &handler{files: files, built: true, csp: contentSecurityPolicy(index, options.StorageOrigin), tags: tags}, nil
 }
 
 type handler struct {
 	files fs.FS
 	built bool
-	csp   string // the pages' Content-Security-Policy, once built
+	csp   string            // the pages' Content-Security-Policy, once built
+	tags  map[string]string // the ETag of each file that is revalidated, by its name
+}
+
+// entityTags are the ETags of the files outside assets/, each of its
+// content: embedded files have no modification time a browser could ask by.
+func entityTags(files fs.FS) (map[string]string, error) {
+	tags := map[string]string{}
+	err := fs.WalkDir(files, ".", func(name string, entry fs.DirEntry, err error) error {
+		switch {
+		case err != nil:
+			return err
+		case name == assetsDir:
+			return fs.SkipDir
+		case !entry.Type().IsRegular():
+			return nil
+		}
+		content, err := fs.ReadFile(files, name)
+		tags[name] = fmt.Sprintf(`"%x"`, sha256.Sum256(content))
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("read the web files for their ETags: %w", err)
+	}
+	return tags, nil
 }
 
 func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -90,10 +121,13 @@ func (h *handler) serveFile(w http.ResponseWriter, r *http.Request, name string)
 		cache = cacheImmutable
 	}
 	w.Header().Set("Cache-Control", cache)
+	if tag, ok := h.tags[name]; ok {
+		w.Header().Set("ETag", tag)
+	}
 	if path.Ext(name) == ".html" {
 		w.Header().Set("Content-Security-Policy", h.csp)
 	}
 	// ServeFileFS sets Content-Type from the extension (sniffing the content
-	// otherwise), answers HEAD and Range, and redirects /index.html to ./.
+	// otherwise), answers HEAD, Range and If-None-Match, and redirects /index.html to ./.
 	http.ServeFileFS(w, r, h.files, name) //nolint:gosec // an fs.FS takes no path out of itself
 }

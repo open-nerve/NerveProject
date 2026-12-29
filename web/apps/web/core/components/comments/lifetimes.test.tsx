@@ -2,7 +2,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { click } from "@/lib/fake-dom";
+import { button, click } from "@/lib/fake-dom";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { json, problem, refusedField } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -24,15 +24,16 @@ afterEach(async () => {
 });
 async function openFiles(card: HTMLElement) {
   const trigger = [...card.querySelectorAll<HTMLButtonElement>("button")].find(
-    (button) => button.textContent === "content_files.title"
+    (one) => one.textContent === "content_files.title"
   )!;
   await act(async () => trigger.click());
 }
 const commentCard = () => document.getElementById(`comment-${tab.comment.id}`)!;
 /** The comment's editor while it is edited; the one that shows the comment is read-only. */
 const editing = () => commentCard()?.querySelector<HTMLTextAreaElement>("textarea:not([readonly])");
+const menuButton = () => commentCard().querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!;
 async function startEdit() {
-  await act(async () => commentCard().querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!.click());
+  await act(async () => menuButton().click());
   await waitForPickerDOM(() => !!document.querySelector('[role="menuitem"]'), "comment menu");
   await act(async () =>
     [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
@@ -40,10 +41,12 @@ async function startEdit() {
       .click()
   );
   await waitForPickerDOM(() => !!editing(), "edit form");
+  // as the real editor does by itself
+  editing()!.focus();
 }
 async function issueUpload() {
   const trigger = [...document.querySelectorAll<HTMLButtonElement>("button")].find(
-    (button) => button.textContent === `content_files.title${tab.issue.attachment_count}`
+    (one) => one.textContent === `content_files.title${tab.issue.attachment_count}`
   )!;
   await act(async () => trigger.click());
   await waitForPickerDOM(() => document.querySelectorAll('input[type="file"]').length === 2, "issue picker");
@@ -98,6 +101,7 @@ it.each(["saved", "cancelled", "refused, then cancelled"] as const)(
     }
     if (ended !== "saved") await click("common.cancel", commentCard());
     await waitForPickerDOM(() => !!commentCard() && !editing(), "the edit ended");
+    expect(document.activeElement, "the menu it began in").toBe(menuButton());
     tab.nerve.calls.length = 0;
     // Its author changes it in another tab, and this page reads the comments again.
     tab.control.comments = () => [answered("<p>changed elsewhere</p>", "2026-10-30T02:00:00Z")];
@@ -110,6 +114,24 @@ it.each(["saved", "cancelled", "refused, then cancelled"] as const)(
     await tab.enter(editing()!);
     await act(async () => until(() => tab.nerve.to(path).length === 1, "second edit"));
     expect(tab.nerve.to(path)[0]!.body).toEqual({ comment_html: "<p>changed elsewhere, then here</p>" });
+  }
+);
+it.each(["to a new comment", "to no control"])(
+  "an edit saved once its user has gone from it %s leaves the focus there",
+  async (gone) => {
+    const path = `/api/v0/issue-comments/${tab.comment.id}`;
+    await tab.render();
+    await startEdit();
+    await tab.fill("<p>my edit</p>", editing()!);
+    await tab.enter(editing()!);
+    await act(async () => until(() => tab.nerve.to(path).length === 1, "edit"));
+    expect(document.activeElement, "out of the editor, which is inert").toBe(button("save", commentCard()));
+    if (gone === "to a new comment") tab.text()!.focus();
+    else button("save", commentCard()).blur();
+    const left = document.activeElement;
+    await act(async () => tab.nerve.to(path)[0]!.answer(json(200, { ...tab.comment, comment_html: "<p>my edit</p>" })));
+    await waitForPickerDOM(() => !editing(), "the edit ended");
+    expect(document.activeElement).toBe(left);
   }
 );
 it("choosing Edit again during an edit keeps its input, also through a re-read, and one that failed and remounts the form", async () => {

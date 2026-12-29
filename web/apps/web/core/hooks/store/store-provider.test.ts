@@ -207,7 +207,7 @@ describe("store-provider", () => {
       issuePageOf([issueOf("x")]),
       "X list"
     );
-    const originalPage = structuredClone(x.issue.projectIssues.currentList!.reconciled.value);
+    const originalPage = structuredClone(x.issue.projectIssues.currentList!.value);
     const first = await requestedIssue(
       nerve,
       () => x.issue.projectIssues.updateIssue("ws", "A", "x", { name: "first" }),
@@ -222,7 +222,7 @@ describe("store-provider", () => {
     const oldToken = x.issue.captureRead();
     await follow(Y);
     const y = context.snapshot();
-    expect(x.issue.active).toBe(false);
+    expect(x.session.active).toBe(false);
     expect(y.issue.isReadCurrent(oldToken, ["A"])).toBe(false);
     first.call.answer(json(200, { ...issueDetailOf("x"), name: "late success" }));
     reading.call.answer(json(200, issuePageOf([{ ...issueOf("x"), name: "late read" }])));
@@ -233,7 +233,7 @@ describe("store-provider", () => {
     expect(x.issue.issues.held("x")?.name).toBe("x");
     expect(x.issue.issues.getIssueById("x")).toBeUndefined();
     expect(x.issue.projectIssues.getIssueIds()).toEqual([]);
-    expect(x.issue.projectIssues.currentList!.reconciled.value).toEqual(originalPage);
+    expect(x.issue.projectIssues.currentList!.value).toEqual(originalPage);
     expect(y.issue.issues.getIssueById("x")).toBeUndefined();
     expect(y.issue.projectIssues.groups).toBeUndefined();
     const creating = track(

@@ -8,7 +8,7 @@
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EIssuesStoreType } from "@nerve/types";
-import { button, find } from "@/lib/fake-dom";
+import { button, click, find } from "@/lib/fake-dom";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { C1, planningPageTab, cyclePreferencesOf, layouts, type Layout } from "./fake-planning-page";
@@ -50,7 +50,7 @@ function shown(): Layout | undefined {
   if (document.querySelector("table")) return "spreadsheet";
   if (document.querySelector("button[aria-pressed]")) return "calendar";
   if (document.querySelector(".horizontal-scrollbar")) return "kanban";
-  if (document.querySelector('a[data-issue-id="first"]')) return "list";
+  if (document.querySelector('[data-issue-id="first"]')) return "list";
   return undefined;
 }
 
@@ -104,7 +104,8 @@ it("clears its filters from its empty state, and once nerve confirms reads the c
   await page.show(cyclePreferencesOf(layouts.list.display, { priority: ["high"] }), layouts.list.page(false));
   expect(page.lists()[0]!.query).toMatchObject({ cycle_id: C1, priority: "high", limit: "50" });
   expect(text()).toContain("common_empty_state.search.title");
-  await act(async () => button("project_issues.empty_state.issues_empty_filter.secondary_button.text").click());
+  await click("project_issues.empty_state.issues_empty_filter.secondary_button.text");
+  expect(document.activeElement).toBe(document.querySelector("[data-issue-list]"));
   await until(() => page.preferences().length === 2, "the change of the page's filters");
   expect(page.preferences()[1]).toMatchObject({ method: "PATCH", body: { filters: {} } });
   expect(page.lists()).toHaveLength(1);

@@ -16,6 +16,7 @@ import { observer } from "mobx-react";
 import { DRAG_ALLOWED_GROUPS } from "@nerve/constants";
 // i18n
 import { useTranslation } from "@nerve/i18n";
+import { PlainButton } from "@nerve/propel/button";
 //types
 import type { IGroupByColumn, TIssueGroupByOptions, TIssueOrderByOptions } from "@nerve/types";
 import { EIssueLayoutTypes } from "@nerve/types";
@@ -32,7 +33,10 @@ import { KanbanIssueBlockLoader } from "@/components/ui/loader/layouts/kanban-la
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useIntersectionObserver } from "@/hooks/use-intersection-observer";
 import { useIssuesStore } from "@/hooks/use-issue-layout-store";
+import { useNextPage } from "@/hooks/use-next-page";
 import { useJoinRefusalWarning } from "@/hooks/use-refusal-toast";
+// lib
+import { toFirstNew } from "@/lib/focus";
 // local imports
 import { GroupDragOverlay } from "../group-drag-overlay";
 import { KanbanQuickAddIssueButton, QuickAddIssueRoot, useGroupQuickAddPrefill } from "../quick-add";
@@ -102,6 +106,11 @@ export const KanbanGroup = observer(function KanbanGroup(props: IKanbanGroup) {
   }, [loadMoreIssues, groupId, sub_group_id]);
 
   const isPaginating = getIssueLoader(groupId, sub_group_id) === "pagination";
+  const nextPage = useNextPage({
+    reading: isPaginating,
+    load: loadMoreIssuesInThisGroup,
+    onward: toFirstNew(() => columnRef.current?.querySelectorAll('[id^="issue_"]'), "[data-row-link]"),
+  });
 
   useIntersectionObserver(
     containerRef,
@@ -181,19 +190,8 @@ export const KanbanGroup = observer(function KanbanGroup(props: IKanbanGroup) {
 
   const nextCursor = getPaginationData(groupId, sub_group_id)?.nextCursor;
 
-  const loadMore = (
-    <button
-      type="button"
-      disabled={isPaginating}
-      aria-busy={isPaginating}
-      className="sticky bottom-0 w-full cursor-pointer p-3 text-13 font-medium text-accent-primary hover:text-accent-secondary hover:underline disabled:cursor-wait"
-      onClick={loadMoreIssuesInThisGroup}
-    >
-      {t("common.load_more")} &darr;
-    </button>
-  );
-
   const shouldLoadMore = nextCursor === undefined ? issueIds?.length < groupIssueCount : !!nextCursor;
+  const canQuickAdd = enableQuickIssueCreate && !disableIssueCreation && !refusal;
   const canOverlayBeVisible = orderBy !== "sort_order";
   const shouldOverlayBeVisible = isDraggingOverColumn && canOverlayBeVisible;
   const canDragIssuesInCurrentGrouping =
@@ -235,22 +233,32 @@ export const KanbanGroup = observer(function KanbanGroup(props: IKanbanGroup) {
         />
       </OrderedRows>
 
-      {shouldLoadMore && (
-        <>
-          {loadMore}
-          {!isSubGroup && !failed && <KanbanIssueBlockLoader ref={setIntersectionElement} />}
-        </>
-      )}
+      {shouldLoadMore && !isSubGroup && !failed && <KanbanIssueBlockLoader ref={setIntersectionElement} />}
 
-      {enableQuickIssueCreate && !disableIssueCreation && !refusal && (
-        <div className="sticky bottom-0 w-full bg-surface-2 py-0.5">
-          <QuickAddIssueRoot
-            scopeKey={JSON.stringify([group_by, groupId, sub_group_by, sub_group_id])}
-            layout={EIssueLayoutTypes.KANBAN}
-            QuickAddButton={KanbanQuickAddIssueButton}
-            prePopulatedData={prefill}
-            quickAddCallback={quickAddCallback}
-          />
+      {(shouldLoadMore || canQuickAdd) && (
+        // one foot for both: each held to the bottom on its own, the second would cover the first
+        <div className="sticky bottom-0 w-full bg-surface-2">
+          {shouldLoadMore && (
+            <PlainButton
+              {...nextPage}
+              aria-busy={isPaginating}
+              className="w-full cursor-pointer p-3 text-13 font-medium text-accent-primary hover:text-accent-secondary hover:underline off:cursor-wait"
+            >
+              {t("common.load_more")} &darr;
+            </PlainButton>
+          )}
+          {canQuickAdd && (
+            <div className="py-0.5">
+              <QuickAddIssueRoot
+                // without lanes, as the list's group: what was written in the one is there in the other
+                scopeKey={JSON.stringify([group_by, groupId, ...(sub_group_by ? [sub_group_by, sub_group_id] : [])])}
+                layout={EIssueLayoutTypes.KANBAN}
+                QuickAddButton={KanbanQuickAddIssueButton}
+                prePopulatedData={prefill}
+                quickAddCallback={quickAddCallback}
+              />
+            </div>
+          )}
         </div>
       )}
     </div>

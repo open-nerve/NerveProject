@@ -89,7 +89,7 @@ class NoResize {
   disconnect() {}
 }
 /** The work items nerve refuses to give. */
-let refused: Set<string>;
+let failing: Set<string>;
 let native: Mock<(call: Call) => void>;
 let sourceHasHtml: boolean;
 let sourceHtml: string;
@@ -107,13 +107,13 @@ beforeEach(() => {
   ui.update.mockReset();
   ui.close.mockReset();
   ui.draft.mockReset().mockResolvedValue(undefined);
-  refused = new Set();
+  failing = new Set();
   sourceHasHtml = true;
   sourceHtml = "<p>source</p>";
   native = vi.fn((call: Call) => {
     if (call.method !== "GET" || !call.path.startsWith("/api/v0/issues/")) return;
     const id = call.path.split("/").at(-1)!;
-    if (refused.has(id)) call.answer(problem(403, "resource-refused"));
+    if (failing.has(id)) call.answer(problem(503, "server_busy"));
     else if (id === "parent")
       call.answer(
         json(200, {
@@ -152,10 +152,16 @@ function retry() {
   expect(retryButton).toBeDefined();
   return retryButton!;
 }
-it("a refused read shows a retryable error in Base/Form, preserving input and blocking fake-empty submit", async () => {
-  refused.add("source");
+it("says why nerve refused the description, without a retry, and takes no submit", async () => {
+  native.mockImplementation((call) => call.answer(problem(403, "forbidden")));
   await render();
-  expect(host.querySelector("[role=alert]")).not.toBeNull();
+  expect(host.querySelector("[role=alert]")?.textContent).toBe("errors.forbidden ");
+  expect(host.querySelector<HTMLButtonElement>("button[type=submit]")!.disabled).toBe(true);
+});
+it("says why the description could not be read, with a retry, preserving input and blocking fake-empty submit", async () => {
+  failing.add("source");
+  await render();
+  expect(host.querySelector("[role=alert]")?.textContent).toBe("errors.server_busy common.retry");
   expect(host.querySelector("textarea[aria-label=description]")).toBeNull();
   expect(host.querySelector<HTMLButtonElement>("button[type=submit]")!.disabled).toBe(true);
   const draftSave = [...host.querySelectorAll<HTMLButtonElement>("button")].find(
@@ -169,7 +175,7 @@ it("a refused read shows a retryable error in Base/Form, preserving input and bl
   await submit();
   expect(ui.create).not.toHaveBeenCalled();
   expect(ui.update).not.toHaveBeenCalled();
-  refused.clear();
+  failing.clear();
   await act(async () => retry().click());
   expect(host.querySelector("[role=alert]")).toBeNull();
   expect(host.querySelector<HTMLInputElement>("input[name=name]")!.value).toBe("Keep my title");
@@ -187,11 +193,11 @@ it("reads the work item alone, neither what belongs to it nor what it is under",
   expect(reads()).toEqual(["/api/v0/issues/source"]);
   expect(host.querySelector<HTMLTextAreaElement>("textarea[aria-label=description]")!.value).toBe("<p>source</p>");
 });
-it.each(["given", "refused", "on its way"])(
+it.each(["given", "failed", "on its way"])(
   "names the parent the tab does not hold by its own read: %s",
   async (read) => {
     const fallback = native.getMockImplementation()!;
-    if (read === "refused") refused.add("parent");
+    if (read === "failed") failing.add("parent");
     if (read === "on its way")
       native.mockImplementation((call) => {
         if (call.path !== "/api/v0/issues/parent") fallback(call);
@@ -271,7 +277,7 @@ it.each(["<p>source</p>", ""])(
   "retry synchronizes real source HTML into the wrapper draft payload (%s)",
   async (html) => {
     sourceHtml = html;
-    refused.add("source");
+    failing.add("source");
     await render("source");
     await title("Keep for retry");
     const discard = [...host.querySelectorAll("button")].find((button) => button.textContent === "discard")!;
@@ -281,7 +287,7 @@ it.each(["<p>source</p>", ""])(
     expect(ui.draft).not.toHaveBeenCalled();
     const cancel = [...host.querySelectorAll("button")].find((button) => button.textContent === "cancel")!;
     await act(async () => cancel.click());
-    refused.clear();
+    failing.clear();
     await act(async () => retry().click());
     expect(host.querySelector<HTMLInputElement>("input[name=name]")!.value).toBe("Keep for retry");
     const discardAfterRetry = [...host.querySelectorAll("button")].find((button) => button.textContent === "discard")!;
@@ -318,7 +324,7 @@ it.each(["closed", "source", "unmounted"])(
     expect(toasts).toEqual([]);
   }
 );
-it("does not report an ordinary creation refusal from a previous source", async () => {
+it("says the creation from a previous source refused by its title alone, and leaves the form of the next as it is", async () => {
   toasts.length = 0;
   const pending = heldChange<Issue>();
   ui.create.mockImplementation(() => pending.sent);
@@ -326,6 +332,7 @@ it("does not report an ordinary creation refusal from a previous source", async 
   await submit();
   await render("another");
   await act(async () => pending.refuse(new ApiError(403, { status: 403, code: "forbidden", title: "Forbidden" })));
-  expect(toasts).toEqual([]);
+  const saidByTitle = { type: "error", title: "content_files.input.not_saved.issue", message: "errors.forbidden" };
+  expect(toasts).toEqual([saidByTitle]);
   expect(ui.close).not.toHaveBeenCalled();
 });

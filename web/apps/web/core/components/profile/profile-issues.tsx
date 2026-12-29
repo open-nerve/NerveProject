@@ -8,12 +8,11 @@ import { observer } from "mobx-react";
 import { useParams } from "react-router";
 import { useSessionSWR } from "@/lib/use-session-swr";
 import { useUserPermissions } from "@/hooks/store/user";
-import { useTranslation } from "@nerve/i18n";
-import { errorMessageKey } from "@/lib/error-messages";
 // nerve imports
 import { ISSUE_STORE_TO_FILTERS_MAP } from "@nerve/constants";
 import { EIssuesStoreType, type TProfileViews } from "@nerve/types";
 // components
+import { FirstRead } from "@/components/common/read-gate";
 import { IssueListLayout } from "@/components/issues/issue-layouts/issue-list-layout";
 import { IssueListFrame } from "@/components/issues/issue-layouts/list-frame";
 import { IssuePeekOverview } from "@/components/issues/peek-overview";
@@ -42,16 +41,13 @@ export const ProfileIssuesPage = observer(function ProfileIssuesPage(props: Prop
   // derived values
 
   const allowed = mayReadList(EIssuesStoreType.PROFILE, useUserPermissions(), { workspaceSlug, userId });
-  const { t } = useTranslation();
-  const { error } = useSessionSWR(allowed ? ["PROFILE_ISSUE_FILTERS", workspaceSlug, userId] : null, (slug, user) =>
+  const preferences = useSessionSWR(allowed ? ["PROFILE_ISSUE_FILTERS", workspaceSlug, userId] : null, (slug, user) =>
     fetchFilters(slug, user)
   );
   // the label groups' names and the label filter's options come from the workspace's catalog (M7/P6b spec 2.12)
-  useWorkspaceLabelCatalog(workspaceSlug ?? "", allowed);
-  if (error) return <div role="alert">{t(errorMessageKey(error))}</div>;
-  if (!allowed) return null;
-
-  if (!workspaceSlug || !userId) return null;
+  const labels = useWorkspaceLabelCatalog(workspaceSlug ?? "", allowed);
+  if (!allowed || !workspaceSlug || !userId) return null;
+  if (!issueFilters) return <FirstRead reads={[preferences]} />;
 
   return (
     <IssuesStoreContext.Provider value={EIssuesStoreType.PROFILE}>
@@ -67,8 +63,8 @@ export const ProfileIssuesPage = observer(function ProfileIssuesPage(props: Prop
           <>
             <div className="flex h-full w-full flex-col">
               {profileWorkItemsFilter && <FiltersRow filter={profileWorkItemsFilter} />}
-              <IssueListFrame>
-                <IssueListLayout held={issueFilters?.displayFilters?.layout} viewId={type} />
+              <IssueListFrame reads={[preferences, labels]}>
+                <IssueListLayout held={issueFilters.displayFilters?.layout} viewId={type} />
               </IssueListFrame>
             </div>
             {/* peek overview */}

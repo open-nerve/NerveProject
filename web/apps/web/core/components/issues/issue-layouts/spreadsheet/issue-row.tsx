@@ -6,7 +6,7 @@
 
 import type { Issue } from "@nerve/api-client";
 
-import type { Dispatch, MouseEvent, MutableRefObject, SetStateAction } from "react";
+import type { Dispatch, MutableRefObject, SetStateAction } from "react";
 import { useRef } from "react";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
@@ -16,9 +16,10 @@ import { ChevronRightOutline, MoreHorizontalOutline } from "@makeplane/propel/ic
 import { Tooltip } from "@makeplane/propel/components/tooltip";
 import type { SpreadsheetProperty } from "@nerve/constants";
 // ui
-import { ControlLink, Row } from "@nerve/ui";
+import { Row } from "@nerve/ui";
 import { cn, generateWorkItemLink } from "@nerve/utils";
 // components
+import { RowLink } from "@/components/common/row-link";
 import RenderIfVisible from "@/components/core/render-if-visible-HOC";
 import { IssueIdentifier } from "@/components/issues/issue-detail/issue-identifier";
 // hooks
@@ -27,7 +28,6 @@ import { useProject } from "@/hooks/store/use-project";
 import useIssuePeekOverviewRedirection from "@/components/issues/peek-overview/use-issue-peek-overview-redirection";
 import { usePlatformOS } from "@/hooks/use-platform-os";
 // local components
-import { isIssueNew } from "../utils";
 import { IssueColumn } from "./issue-column";
 import { useRowExpansion } from "../row-expansion";
 import { useTranslation } from "@nerve/i18n";
@@ -45,7 +45,9 @@ interface Props {
   shouldRenderByDefault?: boolean;
 }
 
-export const SpreadsheetIssueRow = observer(function SpreadsheetIssueRow(props: Props) {
+// The function has a name of its own: by the const's, the rows inside would be it and not its observer, and never drawn
+// again as what is under them is read.
+export const SpreadsheetIssueRow = observer(function SpreadsheetRowWithChildren(props: Props) {
   const {
     issueId,
     nestingLevel,
@@ -60,7 +62,7 @@ export const SpreadsheetIssueRow = observer(function SpreadsheetIssueRow(props: 
   const [isExpanded, setExpanded] = useRowExpansion(JSON.stringify([issueId, nestingLevel]));
   // store hooks
   const {
-    issue: { getIssueById },
+    issue: { getIssueById, isMadeLast },
     subIssues: subIssuesStore,
   } = useIssueDetail();
 
@@ -86,7 +88,7 @@ export const SpreadsheetIssueRow = observer(function SpreadsheetIssueRow(props: 
         classNames="bg-surface-1 transition-[background-color]"
         verticalOffset={100}
         shouldRecordHeights={false}
-        defaultValue={shouldRenderByDefault || isIssueNew(issue)}
+        defaultValue={shouldRenderByDefault || isMadeLast(issueId)}
       >
         <IssueRowDetails
           issueId={issueId}
@@ -165,11 +167,9 @@ const IssueRowDetails = observer(function IssueRowDetails(props: IssueRowDetails
   const customActionButton = <MoreHorizontalOutline className="h-3.5 w-3.5" />;
   if (!issueDetail) return null;
 
-  const handleToggleExpand = (e: MouseEvent<HTMLButtonElement>) => {
-    e.stopPropagation();
-    e.preventDefault();
+  const handleToggleExpand = (trigger: HTMLButtonElement) => {
     if (nestingLevel >= 3) {
-      handleIssuePeekOverview(issueDetail, e.currentTarget);
+      handleIssuePeekOverview(issueDetail, trigger);
     } else {
       if (!isExpanded && workspaceSlug && issueDetail.project_id)
         void subIssuesStore
@@ -200,93 +200,88 @@ const IssueRowDetails = observer(function IssueRowDetails(props: IssueRowDetails
         tabIndex={0}
         className="group/list-block relative left-0 z-10 max-w-lg bg-surface-1 md:sticky"
       >
-        <ControlLink
-          href={workItemLink}
-          onClick={(event) => handleIssuePeekOverview(issueDetail, event.currentTarget)}
-          className="outline-none"
+        <Row
+          data-linked-row
+          className={cn(
+            "group clickable relative flex h-11 w-full items-center border-r-[0.5px] border-subtle-1 bg-transparent text-13",
+            {
+              "border-b-[0.5px]": !getIsIssuePeeked(issueDetail.id),
+              "border border-accent-strong hover:border-accent-strong":
+                getIsIssuePeeked(issueDetail.id) && nestingLevel === peekIssue?.nestingLevel,
+              "shadow-[8px_22px_22px_10px_rgba(0,0,0,0.05)]": isScrolled.current,
+            }
+          )}
         >
-          <Row
-            className={cn(
-              "group clickable z-10 flex h-11 w-full cursor-pointer items-center border-r-[0.5px] border-subtle-1 bg-transparent text-13 after:absolute",
-              {
-                "border-b-[0.5px]": !getIsIssuePeeked(issueDetail.id),
-                "border border-accent-strong hover:border-accent-strong":
-                  getIsIssuePeeked(issueDetail.id) && nestingLevel === peekIssue?.nestingLevel,
-                "shadow-[8px_22px_22px_10px_rgba(0,0,0,0.05)]": isScrolled.current,
-              }
-            )}
-          >
-            {/* Identifier section - conditionally rendered */}
-            {displayProperties.key && (
-              <div className="flex h-full min-w-24 flex-shrink-0 items-center">
-                <div className="relative flex cursor-pointer items-center text-11 hover:text-primary">
-                  {issueDetail.project_id && (
-                    <IssueIdentifier
-                      issueId={issueDetail.id}
-                      projectId={issueDetail.project_id}
-                      size="xs"
-                      variant="tertiary"
-                      displayProperties={displayProperties}
-                    />
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* Workitem section */}
-            <div
-              className={cn("flex flex-grow items-center gap-0.5 py-2", {
-                "min-w-[360px]": !displayProperties.key,
-                "min-w-60": displayProperties.key,
-              })}
-            >
-              {/* sub issues indentation */}
-              {nestingLevel !== 0 && <div style={{ width: subIssueIndentation }} />}
-
-              {/* sub-issues chevron */}
-              <div className="grid size-4 place-items-center">
-                {subIssuesCount > 0 && (
-                  <button
-                    type="button"
-                    className="grid size-4 place-items-center rounded-xs text-placeholder hover:text-tertiary"
-                    aria-expanded={isExpanded}
-                    aria-label={`${t("common.sub_work_items")}: ${issueDetail.name}`}
-                    onClick={handleToggleExpand}
-                  >
-                    <ChevronRightOutline
-                      className={cn("size-4", {
-                        "rotate-90": isExpanded,
-                      })}
-                    />
-                  </button>
+          {/* Identifier section - conditionally rendered */}
+          {displayProperties.key && (
+            <div className="flex h-full min-w-24 flex-shrink-0 items-center">
+              <div className="flex items-center text-11">
+                {issueDetail.project_id && (
+                  <IssueIdentifier
+                    issueId={issueDetail.id}
+                    projectId={issueDetail.project_id}
+                    size="xs"
+                    variant="tertiary"
+                    displayProperties={displayProperties}
+                  />
                 )}
               </div>
+            </div>
+          )}
 
-              <div className="my-auto flex h-full w-full items-center justify-between gap-2 truncate">
-                <div className="line-clamp-1 w-full text-14 text-primary">
-                  <div className="w-full overflow-hidden">
-                    <Tooltip label={issueDetail.name} layout="stacked" disabled={isMobile}>
-                      <div
-                        className="h-full w-full cursor-pointer truncate pr-4 text-left text-13 text-primary focus:outline-none"
-                        tabIndex={-1}
-                      >
-                        {issueDetail.name}
-                      </div>
-                    </Tooltip>
-                  </div>
-                </div>
-                <div className="rounded-sm p-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:bg-layer-1 has-[[aria-expanded=true]]:opacity-100">
-                  {quickActions({
-                    issue: issueDetail,
-                    parentRef: cellRef,
-                    customActionButton,
-                    portalElement: portalElement.current,
-                  })}
-                </div>
+          {/* Workitem section */}
+          <div
+            className={cn("flex flex-grow items-center gap-0.5 py-2", {
+              "min-w-[360px]": !displayProperties.key,
+              "min-w-60": displayProperties.key,
+            })}
+          >
+            {/* sub issues indentation */}
+            {nestingLevel !== 0 && <div style={{ width: subIssueIndentation }} />}
+
+            {/* where the chevron stands, which comes after the link */}
+            <div className="grid size-4 place-items-center">{subIssuesCount > 0 && <span className="size-4" />}</div>
+
+            <div className="my-auto flex h-full w-full items-center justify-between gap-2 truncate">
+              <div className="line-clamp-1 w-full text-14 text-primary">
+                <RowLink
+                  href={workItemLink}
+                  onClick={(event) => handleIssuePeekOverview(issueDetail, event.currentTarget)}
+                  className="block w-full overflow-hidden"
+                >
+                  <Tooltip label={issueDetail.name} layout="stacked" disabled={isMobile}>
+                    <div className="relative h-full w-full truncate pr-4 text-left text-13 text-primary">
+                      {issueDetail.name}
+                    </div>
+                  </Tooltip>
+                </RowLink>
+              </div>
+              {subIssuesCount > 0 && (
+                <button
+                  type="button"
+                  className="absolute -ml-4.5 grid size-4 place-items-center rounded-xs text-placeholder hover:text-tertiary"
+                  aria-expanded={isExpanded}
+                  aria-label={`${t("common.sub_work_items")}: ${issueDetail.name}`}
+                  onClick={(event) => handleToggleExpand(event.currentTarget)}
+                >
+                  <ChevronRightOutline
+                    className={cn("size-4", {
+                      "rotate-90": isExpanded,
+                    })}
+                  />
+                </button>
+              )}
+              <div className="rounded-sm p-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:bg-layer-1 has-[[aria-expanded=true]]:opacity-100">
+                {quickActions({
+                  issue: issueDetail,
+                  parentRef: cellRef,
+                  customActionButton,
+                  portalElement: portalElement.current,
+                })}
               </div>
             </div>
-          </Row>
-        </ControlLink>
+          </div>
+        </Row>
         {isExpanded && workspaceSlug && (
           <>
             {subIssuesStore.getLoading(issueId) && !subIssuesStore.subIssuesByIssueId(issueId) && (

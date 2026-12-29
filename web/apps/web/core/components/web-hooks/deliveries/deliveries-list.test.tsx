@@ -4,7 +4,7 @@ import { act, type ComponentType } from "react";
 import { createMemoryRouter, RouterProvider, useParams } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ApiClient, Webhook, WebhookDelivery } from "@nerve/api-client";
-import { button, draw, find, host, press, settle, takeDown } from "@/lib/fake-dom";
+import { backOnline, button, draw, find, host, press, settle, takeDown } from "@/lib/fake-dom";
 import DetailPage from "@/app/(all)/[workspaceSlug]/(settings)/settings/(workspace)/webhooks/[webhookId]/page";
 import Page from "@/app/(all)/[workspaceSlug]/(settings)/settings/(workspace)/webhooks/[webhookId]/deliveries/page";
 import { FakeNerve, json, problem } from "@/lib/auth/fake-nerve";
@@ -73,6 +73,7 @@ const deliveryOf = (n: number, fields: Partial<WebhookDelivery> = {}): WebhookDe
   request_truncated: false,
   response_status: 200,
   error_kind: null,
+  given_up_after: null,
   response_body: "ok",
   duration_ms: 10 + n,
   created_at: `2026-11-30T10:0${n}:00Z`,
@@ -172,6 +173,7 @@ it("lists the first page, the newest first, and the older records after it; once
   await answer(logReads, json(200, { data: [deliveryOf(0)], next_cursor: null }), 1);
   expect(rows().map((row) => row[2])).toEqual([`${D}.attempt 2`, `${D}.attempt 1`, `${D}.attempt 0`]);
   expect(find("button", `${D}.older`)).toBeUndefined();
+  expect(document.activeElement, "the first that came").toBe(toggles()[2]);
 });
 
 it.each([
@@ -191,7 +193,7 @@ it("never reads a page twice: pressed again while a page is out, it asks once th
     older.click();
   });
   await settle();
-  expect([logReads().map((call) => call.query), older.disabled]).toEqual([[{}, { cursor: "c-1" }], true]);
+  expect([logReads().map((call) => call.query), older.ariaDisabled]).toEqual([[{}, { cursor: "c-1" }], "true"]);
   await answer(logReads, json(200, { data: [deliveryOf(2)], next_cursor: "c-2" }), 1);
   await answer(logReads, json(200, { data: [deliveryOf(1)], next_cursor: null }), 2);
   expect(logReads().map((call) => call.query)).toEqual([{}, { cursor: "c-1" }, { cursor: "c-2" }]);
@@ -228,7 +230,7 @@ it("opens a row by its button to the request and the answer: URL, five headers, 
   expect([toggle!.type, toggle!.getAttribute("aria-expanded"), region().hidden]).toEqual(["button", "false", true]);
   await press(toggle);
   expect([toggle!.getAttribute("aria-expanded"), region().hidden]).toEqual(["true", false]);
-  const headers = deliveryOf(1).request_headers;
+  const headers = deliveryOf(1).request_headers!;
   for (const text of [hook.url, ...Object.entries(headers).flat(), body, `${D}.truncated`, "<i>fine</i>"])
     expect(region().textContent).toContain(text);
   expect(region().querySelector("b, i")).toBeNull();
@@ -250,16 +252,55 @@ it.each([
   expect(host.textContent).toContain(`${D}.no_response`);
 });
 
-it("reads the first page again on Refresh; why nerve could not read the log, with a retry", async () => {
+it("says that nerve gave a delivery up, after how many tries, for good; opened, why, and no request that was not sent", async () => {
+  const given = deliveryOf(3, {
+    request_headers: null,
+    request_body: "",
+    response_status: null,
+    error_kind: "internal",
+    given_up_after: 10,
+    response_body: null,
+    duration_ms: 0,
+  });
+  await shown({ data: [given, deliveryOf(1)], next_cursor: null });
+  expect(rows()[0]).toEqual([at(3), "issue.updated", `${D}.given_up 10`, `${D}.failed.internal`, ""]);
+  const [toggle] = toggles();
+  await press(toggle);
+  const region = document.getElementById(toggle!.getAttribute("aria-controls")!)!;
+  expect([...region.children].map((line) => [line.tagName, line.textContent])).toEqual([
+    ["P", hook.url],
+    ["P", `${D}.given_up_why ${given.delivery_id}`],
+  ]);
+});
+
+it("reads the first page again on Refresh; the rows held stay, with why nerve could not, and a retry", async () => {
   await shown({ data: [deliveryOf(1)], next_cursor: "c-1" });
   await press(`${D}.refresh`);
   await answer(logReads, problem(503, "server_busy"), 1);
-  expect(host.querySelector('[role="alert"]')?.textContent).toContain("errors.");
+  expect(host.querySelector('[role="alert"]')?.textContent).toBe("common.reread_failederrors.server_busycommon.retry");
+  expect(rows()).toHaveLength(1);
   expect(logReads().map((call) => call.query)).toEqual([{}, {}]);
   await press("common.retry");
   await answer(logReads, json(200, { data: [deliveryOf(2), deliveryOf(1)], next_cursor: null }), 2);
   expect([host.querySelector('[role="alert"]'), rows().length]).toEqual([null, 2]);
 });
+
+it.each([
+  ["though it gives the log", json(200, { data: [deliveryOf(1)], next_cursor: null })],
+  ["nor the log", problem(503, "server_busy")],
+])(
+  "keeps the rows as nerve does not give the webhook itself again, %s, and says so once, over them",
+  async (_, log) => {
+    await shown({ data: [deliveryOf(1)], next_cursor: null });
+    await backOnline();
+    await answer(logReads, log, 1);
+    await answer(reads, problem(503, "server_busy"), 1);
+    expect([rows().length, [...host.querySelectorAll('[role="alert"]')].map((line) => line.textContent)]).toEqual([
+      1,
+      ["common.reread_failederrors.server_busycommon.retry"],
+    ]);
+  }
+);
 
 it("is reached from the webhook's page by a link, and leads back to it", async () => {
   await render(`/acme/settings/webhooks/${hook.id}`);

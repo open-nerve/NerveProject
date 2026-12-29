@@ -24,7 +24,7 @@ import {
   modalDialog,
   shownWithin,
 } from "../../fixtures/dialogs";
-import { cancelButton } from "../../fixtures/locators/controls";
+import { cancelButton, datesButton } from "../../fixtures/locators/controls";
 import { APP, FAVORITES, PROJECT, PROJECT_CYCLES, PROJECT_MEMBER, WORKSPACE, valued } from "../../fixtures/mounts";
 import { seenBy } from "../../fixtures/people";
 import { answerTo, recordApi, sentHeld, sentTo } from "../../fixtures/requests";
@@ -100,7 +100,7 @@ test("G8 (page): mem archives ended cycles and restores them from the archive", 
     const archive = archivedCyclesPath(slug, web.id);
     await page.goto(archive);
     await expect(page.getByText("No archived cycles yet", { exact: true })).toBeVisible();
-    await expect(page.getByRole("main").last().locator(".animate-pulse")).toHaveCount(0);
+    await expect(page.getByRole("main").locator(".animate-pulse")).toHaveCount(0);
     const expected = [
       ...APP,
       ...WORKSPACE,
@@ -182,7 +182,7 @@ test("G8 (page): mem archives ended cycles and restores them from the archive", 
     return refusal;
   });
 
-  const listedThere = () => linkedCycles(page.getByRole("main").last());
+  const listedThere = () => linkedCycles(page.getByRole("main"));
   await test.step("The archive lists Q2, archived last, then Q1", async () => {
     // Q1's row previews it, read as nerve has it, ended; closed, the address has no preview again.
     await dismissToasts(page);
@@ -193,7 +193,7 @@ test("G8 (page): mem archives ended cycles and restores them from the archive", 
     const previewed = page.getByRole("heading", { name: "Q1", exact: true });
     await expect(previewed).toBeVisible();
     await expect(previewed.locator("xpath=..")).toContainText("Completed");
-    await expect(page.getByRole("button", { name: "Date range", exact: true })).toBeDisabled();
+    await expect(datesButton(page)).toBeDisabled();
     await page.getByRole("button", { name: "Close", exact: true }).click();
     await expectArrival(page, archive);
   });
@@ -244,7 +244,7 @@ test("G8 (page): mem archives ended cycles and restores them from the archive", 
       await expect.poll(() => linkedCycles(cycleSection(other, "Completed cycle"))).toEqual([q1.id]);
       expect(await menuEntries(other, "Q1")).toEqual(["Open in new tab", "Copy link"]);
       await moveWithinApp(other, archive, () =>
-        expect.poll(() => linkedCycles(other.getByRole("main").last())).toEqual([q2.id])
+        expect.poll(() => linkedCycles(other.getByRole("main"))).toEqual([q2.id])
       );
       expect(await menuEntries(other, "Q2")).toEqual(["Open in new tab", "Copy link"]);
     };

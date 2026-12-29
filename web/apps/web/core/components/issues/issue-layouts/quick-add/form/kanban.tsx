@@ -10,7 +10,7 @@ import { QuickAddNameField } from "./name-field";
 import type { TQuickAddIssueForm } from "../root";
 
 export const KanbanQuickAddIssueForm = observer(function KanbanQuickAddIssueForm(props: TQuickAddIssueForm) {
-  const { ref, projectDetail, register, error, onSubmit } = props;
+  const { ref, projectDetail, register, error, pending, onSubmit } = props;
   const { t } = useTranslation();
   return (
     <div className="m-1 overflow-hidden rounded-sm bg-layer-2 shadow-raised-200">
@@ -20,6 +20,7 @@ export const KanbanQuickAddIssueForm = observer(function KanbanQuickAddIssueForm
           <QuickAddNameField
             register={register}
             error={error}
+            pending={pending}
             className="w-full rounded-md bg-transparent px-2 py-1.5 pl-0 text-13 leading-5 font-medium text-secondary outline-none"
           />
         </div>

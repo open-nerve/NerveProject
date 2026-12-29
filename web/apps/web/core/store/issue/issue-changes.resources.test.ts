@@ -113,7 +113,7 @@ it.each(resources)("retirement during %s post-write evidence stops legacy follow
       .answer(kind === "deleteSubIssue" ? noContent() : json(200, issueDetailOf("child")));
   await until(() => tab.nerve.to("/api/v0/issues/x").length === 1, "post-write GET");
   const activity = tab.app.issue.issueDetail.activity.fetchActivities;
-  tab.app.issue.retire();
+  tab.app.dispose();
   tab.nerve.calls.at(-1)!.answer(json(200, issueDetailOf("x")));
   await until(() => write.settled, "retired resource");
   expect(activity).not.toHaveBeenCalled();

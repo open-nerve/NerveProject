@@ -7,6 +7,7 @@ import { MemoryRouter, Route, Routes, useParams } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Module, Project } from "@nerve/api-client";
+import { EmptyStores } from "@/hooks/store/fake-stores";
 import { button, settle } from "@/lib/fake-dom";
 import { heldChange, type HeldChange } from "@/lib/auth/fake-tab";
 import { UnansweredError } from "@/lib/api-error";
@@ -68,16 +69,10 @@ vi.mock("@/components/core/app-header", () => ({
   AppHeader: (props: { header: never }) => <header>{props.header}</header>,
 }));
 vi.mock("@/components/modules/progress-sidebar/root", () => ({
-  ModuleDetailsSidebar: (props: { moduleId: string; handleClose: () => void }) => {
+  ModuleDetailsSidebar: (props: { moduleId: string }) => {
     // one entry each time a sidebar mounts, none as it renders again
     useState(() => held.sidebars.push(props.moduleId));
-    return (
-      <aside aria-label={props.moduleId}>
-        <button type="button" onClick={props.handleClose}>
-          close
-        </button>
-      </aside>
-    );
+    return <aside aria-label={props.moduleId} />;
   },
 }));
 vi.mock("@/components/issues/issue-layouts/roots/planning-page-layout-root", () => ({
@@ -195,19 +190,21 @@ async function opened(
   held.modules = pageModules(unlisted ? [alpha, beta] : [...new Set([alpha, beta, module])]);
   await act(async () =>
     root.render(
-      <SWRConfig value={{ provider: () => new Map() }}>
-        <MemoryRouter initialEntries={[`/${acme.slug}/projects/${web.id}/modules/${module.id}`]}>
-          <Routes>
-            <Route
-              path=":workspaceSlug/projects/:projectId/modules/:moduleId"
-              element={<RouteOf Component={routeOf(Layout)} />}
-            >
-              <Route index element={<RouteOf Component={routeOf(Page)} />} />
-            </Route>
-            <Route path=":workspaceSlug/projects/:projectId/modules" element={<p>the list</p>} />
-          </Routes>
-        </MemoryRouter>
-      </SWRConfig>
+      <EmptyStores>
+        <SWRConfig value={{ provider: () => new Map() }}>
+          <MemoryRouter initialEntries={[`/${acme.slug}/projects/${web.id}/modules/${module.id}`]}>
+            <Routes>
+              <Route
+                path=":workspaceSlug/projects/:projectId/modules/:moduleId"
+                element={<RouteOf Component={routeOf(Layout)} />}
+              >
+                <Route index element={<RouteOf Component={routeOf(Page)} />} />
+              </Route>
+              <Route path=":workspaceSlug/projects/:projectId/modules" element={<p>the list</p>} />
+            </Routes>
+          </MemoryRouter>
+        </SWRConfig>
+      </EmptyStores>
     )
   );
   await settle();
@@ -361,7 +358,7 @@ it("shows in its body the module's work items, by the module's store type, then 
   expect(aside && workItems?.compareDocumentPosition(aside)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 });
 
-it("hides and shows its sidebar by the header's toggle, and hides it by the sidebar's close", async () => {
+it("hides and shows its sidebar by the header's toggle, and hides it by its Close", async () => {
   const { alpha } = await opened(its.member, "Alpha");
   expect(sidebar()).toBe(alpha.id);
   await act(async () => button("aria_labels.toggle_details").click());

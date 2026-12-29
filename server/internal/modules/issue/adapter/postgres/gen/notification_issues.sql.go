@@ -7,6 +7,7 @@ package gen
 
 import (
 	"context"
+	"time"
 
 	"uuid"
 )
@@ -123,16 +124,22 @@ func (q *Queries) ProjectIssuesRemain(ctx context.Context, projectID uuid.UUID) 
 const subscriberIDs = `-- name: SubscriberIDs :many
 SELECT subscriber_id
 FROM issue_subscribers
-WHERE issue_id = $1 AND deleted_at IS NULL
+WHERE issue_id = $1 AND deleted_at IS NULL AND created_at <= $2::timestamptz
 ORDER BY subscriber_id
 `
 
-// The accounts of the work item's undeleted subscribers' rows, in id order (M7 P1b spec 2.4, 2.6): those the fan-out of
-// an event of it notifies, the ones the write itself subscribed too. Each once: the partial unique key on (issue_id,
+type SubscriberIDsParams struct {
+	IssueID uuid.UUID
+	At      time.Time
+}
+
+// The accounts of the work item's undeleted subscribers' rows made at the moment `at` or before it, in id order (M7 P1b
+// spec 2.4, 2.6): those the fan-out of an event of that moment notifies. The ones the write itself subscribed are among
+// them, their rows of its moment; one who subscribed after it, while the fan-out waited, is not. Each once: the partial unique key on (issue_id,
 // subscriber_id) holds one undeleted row of an account, and serves the read in this order. A plain read of what is
 // committed, in the fan-out's transaction after its FOR SHARE of the work item's row (ShareIssue): no lock of its own.
-func (q *Queries) SubscriberIDs(ctx context.Context, issueID uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, subscriberIDs, issueID)
+func (q *Queries) SubscriberIDs(ctx context.Context, arg SubscriberIDsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, subscriberIDs, arg.IssueID, arg.At)
 	if err != nil {
 		return nil, err
 	}

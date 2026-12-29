@@ -7,7 +7,7 @@ import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IntakeIssuePage } from "@nerve/api-client";
 import type { EmptyStateDetailed } from "@nerve/propel/empty-state";
-import { button, draw, host, settle, takeDown } from "@/lib/fake-dom";
+import { button, draw, host, press, settle, takeDown } from "@/lib/fake-dom";
 import type { Call } from "@/lib/auth/fake-nerve";
 import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -215,6 +215,17 @@ describe("IntakeSidebar's list", () => {
     expect(rowNames()).toEqual(["WEB-1 One"]);
   });
 
+  it("keeps the rows as nerve fails to give them again, and says so above them", async () => {
+    await render();
+    await answer(await listRead(0), pageOf([one, two]));
+    await act(async () => vi.advanceTimersByTimeAsync(5_000));
+    await act(async () => void window.dispatchEvent(new Event("online")));
+    (await listRead(1)).answer(problem(503, "server_busy"));
+    await settle();
+    expect(rowNames()).toEqual(["WEB-1 One", "WEB-2 Two"]);
+    expect(failure()?.textContent).toContain("common.reread_failed");
+  });
+
   it("says each tab's own empty state, and that no work item matches filters of the tab's own", async () => {
     await render();
     await answer(await listRead(0), pageOf([]));
@@ -292,13 +303,25 @@ describe("IntakeSidebar's list", () => {
     expect([placeholder(), toasts]).toEqual([null, []]);
     expect(rowNames()).toEqual(["WEB-1 One"]);
     // the end has been in view all along: the browser says nothing of it
-    await act(async () => button("common.retry").click());
+    await press("common.retry");
     const again = await listRead(2);
     expect(again.query).toMatchObject({ cursor: "c-1" });
-    expect(failure()).toBeNull();
-    expect(placeholder()).not.toBeNull();
+    expect(failure()?.textContent).toContain("common.reading_again");
     await answer(again, pageOf([two], null, 2));
+    expect(failure()).toBeNull();
+    // a screen reader says the first that came, and the keyboard goes on from it
+    expect(document.activeElement).toBe(rows()[1]);
     expect(rowNames()).toEqual(["WEB-1 One", "WEB-2 Two"]);
+  });
+
+  it("says at its end why nerve refuses the next page, with no retry", async () => {
+    await render();
+    await answer(await listRead(0), pageOf([one], "c-1", 2));
+    await scrolledToEnd();
+    (await listRead(1)).answer(problem(403, "forbidden"));
+    await settle();
+    expect(failure()?.textContent).toBe("errors.forbidden");
+    expect(rowNames()).toEqual(["WEB-1 One"]);
   });
 
   it("reads the next page again too as its end comes back into view after nerve could not", async () => {

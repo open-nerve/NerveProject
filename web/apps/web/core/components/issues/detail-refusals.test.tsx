@@ -70,22 +70,31 @@ const choices = [
     view: () => <LabelDropdown projectId="A" value={[]} onChange={noop} label="labels" />,
   },
 ];
+/** Opens the dropdown, whose directory's read nerve answers with a problem of status and code; the read's endpoint. */
+async function opened({ path, view }: (typeof choices)[number], status: number, code: string) {
+  const endpoint = path === "workspace-members" ? "/api/v0/workspaces/ws/members" : `/api/v0/projects/A/${path}`;
+  await draw(view(), tab.app);
+  await act(async () => {
+    host.querySelector<HTMLButtonElement>("button")!.click();
+    await until(() => tab.nerve.calls.length === 1, "directory GET");
+  });
+  expect(tab.nerve.calls.map((call) => [call.method, call.path])).toEqual([["GET", endpoint]]);
+  await act(async () => {
+    tab.nerve.calls[0]!.answer(problem(status, code));
+    await vi.advanceTimersByTimeAsync(20);
+  });
+  expect(document.body.textContent).not.toContain("common.loading");
+  return endpoint;
+}
+it.each(choices)("$name shows a current directory refusal and ends loading, with no retry", async (choice) => {
+  await opened(choice, 403, "forbidden");
+  expect(document.body.querySelector('[role="alert"]')?.textContent?.trim()).toBe("errors.forbidden");
+});
 it.each(choices)(
-  "$name shows a current directory refusal, ends loading and retries only GET",
-  async ({ path, view }) => {
-    const endpoint = path === "workspace-members" ? "/api/v0/workspaces/ws/members" : `/api/v0/projects/A/${path}`;
-    await draw(view(), tab.app);
-    await act(async () => {
-      host.querySelector<HTMLButtonElement>("button")!.click();
-      await until(() => tab.nerve.calls.length === 1, "directory GET");
-    });
-    expect(tab.nerve.calls.map((call) => [call.method, call.path])).toEqual([["GET", endpoint]]);
-    await act(async () => {
-      tab.nerve.calls[0]!.answer(problem(403, "forbidden"));
-      await vi.advanceTimersByTimeAsync(20);
-    });
-    expect(document.body.querySelector('[role="alert"]')?.textContent).toContain("errors.forbidden");
-    expect(document.body.textContent).not.toContain("common.loading");
+  "$name says why its directory could not be read, ends loading and retries only GET",
+  async (choice) => {
+    const endpoint = await opened(choice, 503, "server_busy");
+    expect(document.body.querySelector('[role="alert"]')?.textContent).toContain("errors.server_busy");
     await act(async () => {
       [...document.body.querySelectorAll("button")].find((button) => button.textContent === "common.retry")!.click();
       await until(() => tab.nerve.calls.length === 2, "retry GET");

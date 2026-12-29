@@ -13,11 +13,13 @@ import type { TCreateFilterConfigParams, IFilterIconConfig, TCreateFilterConfig 
 import { createFilterConfig, getMultiSelectConfig, createOperatorConfigEntry } from "../../../rich-filters";
 
 /**
- * Label filter specific params
+ * Label filter specific params: the labels it offers, each by its label (its name unless getOptionLabel says), after
+ * the additional options (None).
  */
 type TCreateLabelFilterParams = TCreateFilterConfigParams &
   IFilterIconConfig<string> & {
     labels: Label[];
+    getOptionLabel?: (label: Label) => string;
     additionalOptions?: IFilterOption<string>[];
   };
 
@@ -31,7 +33,7 @@ const getLabelMultiSelectConfig = (params: TCreateLabelFilterParams, singleValue
     {
       items: params.labels,
       getId: (label) => label.id,
-      getLabel: (label) => label.name,
+      getLabel: (label) => params.getOptionLabel?.(label) ?? label.name,
       getValue: (label) => label.id,
       getIconData: (label) => label.color,
     },

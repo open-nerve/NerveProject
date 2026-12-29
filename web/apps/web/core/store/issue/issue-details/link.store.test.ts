@@ -136,7 +136,7 @@ it("shares the core issue queue and rechecks scope after waiting", async () => {
   const writing = track(operation("create"));
   await vi.advanceTimersByTimeAsync(10);
   expect(tab.nerve.calls).toHaveLength(0);
-  root.retire();
+  tab.app.dispose();
   gate.answer();
   await holding;
   await until(() => writing.settled, "retired queued link write");

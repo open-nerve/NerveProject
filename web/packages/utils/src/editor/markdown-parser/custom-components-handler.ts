@@ -20,11 +20,15 @@ export const parseCustomComponents = (args: TArgs): Record<string, Handle> => {
   const getFileAssetDetails = (id: string) => metaData.file_assets.find((asset) => asset.id === id);
 
   return {
-    "image-component": (_state, node) => {
+    "image-component": (_state, node, parent) => {
       const properties = node.properties || {};
       const src = String(properties.src ?? "");
       const fileAssetDetails = getFileAssetDetails(src);
-      if (!src || !fileAssetDetails) return createTextNode("");
+      if (!src || !fileAssetDetails) {
+        // a link without a text would be there for nobody
+        const isInLink = parent?.type === "element" && parent.tagName === "a";
+        return createTextNode(isInLink ? String(properties.alt || parent.properties.href) : "");
+      }
       return { type: "image", alt: fileAssetDetails.name, url: fileAssetDetails.url };
     },
     img: (_state, node) => {

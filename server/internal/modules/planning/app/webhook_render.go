@@ -41,7 +41,8 @@ func NewWebhookRender(d WebhookRenderDeps) *WebhookRender { return &WebhookRende
 
 // RenderedCycle is a cycle as WebhookRender answers it: Seen; the cycle as
 // the read API shows it, for shared.RenderVisible; its project, for
-// shared.RenderGone; nothing else, for shared.RenderHidden.
+// shared.RenderGone; nothing else, for shared.RenderHidden, nor with an error
+// (shared.Rendering).
 type RenderedCycle struct {
 	Seen      shared.RenderSeen
 	Cycle     domain.ReadCycle
@@ -65,22 +66,22 @@ func (u *WebhookRender) Cycle(ctx context.Context, reader, id uuid.UUID) (Render
 	c, found, err := u.d.Objects.GetCycle(ctx, id)
 	switch {
 	case err != nil:
-		return RenderedCycle{}, err
+		return RenderedCycle{Seen: seen}, err
 	case !found:
-		return RenderedCycle{}, fmt.Errorf("cycle %s read undeleted, then not there: not in one snapshot", id)
+		return RenderedCycle{Seen: seen}, fmt.Errorf("cycle %s read undeleted, then not there: not in one snapshot", id)
 	}
 	f, found, err := u.d.Facts.Facts(ctx, c.ProjectID)
 	switch {
 	case err != nil:
-		return RenderedCycle{}, err
+		return RenderedCycle{Seen: seen}, err
 	case !found:
-		return RenderedCycle{}, fmt.Errorf("project %s of cycle %s read visible, then not there: not in one snapshot", c.ProjectID, id)
+		return RenderedCycle{Seen: seen}, fmt.Errorf("project %s of cycle %s read visible, then not there: not in one snapshot", c.ProjectID, id)
 	}
 	out, err := readCycle(c, f.Timezone, u.d.Clock.Now())
 	if err != nil {
-		return RenderedCycle{}, err
+		return RenderedCycle{Seen: seen}, err
 	}
-	return RenderedCycle{Seen: shared.RenderVisible, Cycle: out}, nil
+	return RenderedCycle{Seen: seen, Cycle: out}, nil
 }
 
 // Module renders the module id for reader (judge): visible, as getModule
@@ -93,11 +94,11 @@ func (u *WebhookRender) Module(ctx context.Context, reader, id uuid.UUID) (Rende
 	m, found, err := u.d.Objects.GetModule(ctx, id)
 	switch {
 	case err != nil:
-		return RenderedModule{}, err
+		return RenderedModule{Seen: seen}, err
 	case !found:
-		return RenderedModule{}, fmt.Errorf("module %s read undeleted, then not there: not in one snapshot", id)
+		return RenderedModule{Seen: seen}, fmt.Errorf("module %s read undeleted, then not there: not in one snapshot", id)
 	}
-	return RenderedModule{Seen: shared.RenderVisible, Module: m}, nil
+	return RenderedModule{Seen: seen, Module: m}, nil
 }
 
 // judge reads the row of id through read and decides action on it for

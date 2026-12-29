@@ -5,6 +5,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyStores, stores } from "@/hooks/store/fake-store-hooks";
+import { drawnOnce } from "@/lib/fake-component";
 import { fetchHanded, handed } from "@/lib/fake-session-swr";
 import { workspaceOf } from "@/store/workspace/fake-workspaces";
 
@@ -23,14 +24,14 @@ beforeEach(() => {
 
 describe("useWorkspaceMembersFetch", () => {
   it("fetches the members of a workspace of the caller's, keyed by its id, from its slug's address", async () => {
-    useWorkspaceMembersFetch(workspaceOf("acme"));
+    drawnOnce(() => useWorkspaceMembersFetch(workspaceOf("acme")));
     expect(handed.map(([fetch]) => fetch)).toEqual([["WORKSPACE_MEMBERS", "id-acme", "acme"]]);
     await fetchHanded();
     expect(stores.fetched).toEqual(["the members of acme (id-acme)"]);
   });
 
   it("fetches nothing without a workspace of the caller's", () => {
-    useWorkspaceMembersFetch(null);
+    drawnOnce(() => useWorkspaceMembersFetch(null));
     expect(handed.map(([fetch]) => fetch)).toEqual([null]);
   });
 });

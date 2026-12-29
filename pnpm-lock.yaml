@@ -299,6 +299,7 @@ overrides:
 
 patchedDependencies:
   '@headlessui/react@2.2.10': 81acc01277f4f6c9287330a9848ad8799caa3a1a0b2cff620479cdde82344fbc
+  cmdk@1.1.1: 00189654dc92f2a2ce74c2788177c7eb00b499d2b459217829d32c200615f7ec
   prosemirror-codemark@0.4.2: 5ac87877c32930638653b1f89c162db590c3f2f4bb1e6fc20376a762d1353e64
   react-color@2.19.3: 311b81530f5338988f8b57718f24870a7550637159d8360d69f668cba2f2033f
 
@@ -419,7 +420,7 @@ importers:
         version: 8.5.3(react-router@8.5.3(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(typescript@5.8.3)
       cmdk:
         specifier: 'catalog:'
-        version: 1.1.1(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+        version: 1.1.1(patch_hash=00189654dc92f2a2ce74c2788177c7eb00b499d2b459217829d32c200615f7ec)(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       date-fns:
         specifier: 'catalog:'
         version: 4.1.0
@@ -7082,7 +7083,7 @@ snapshots:
 
   clsx@2.1.1: {}
 
-  cmdk@1.1.1(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.8(react@19.2.8))(react@19.2.8):
+  cmdk@1.1.1(patch_hash=00189654dc92f2a2ce74c2788177c7eb00b499d2b459217829d32c200615f7ec)(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.8(react@19.2.8))(react@19.2.8):
     dependencies:
       '@radix-ui/react-compose-refs': 1.1.2(@types/react@19.2.17)(react@19.2.8)
       '@radix-ui/react-dialog': 1.1.15(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)

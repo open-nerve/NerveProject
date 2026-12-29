@@ -265,7 +265,7 @@ M2 设计 3.5 的全局顺序和 M3 设计 3.6 的六条约定照旧。M4 的表
     - 测试：看不到项目的账户、看得到而不能写的账户发出的写不取行锁、不写；加关联指向一个看不到的项目时不锁它（交错 21 的关联的一例：自己的测试 `TestARelationLocksNoProjectItDoesNotReach`，与取锁形状的测试的 `createIssueRelations`、`deleteIssueRelation` 两行并列）。
   - **写闸门：一个热的项目不能耗尽连接池**（对抗性评审 I3，架构问题 11；A、B 两个方案都要）：每个工作项的写在等项目 N 时持着一个池里的连接。连接池是 10 个（`database.max_conns`；M8 起默认 24），`authenticated` 的额度让一个凭证一次突发 200 个请求；SP1 量到 200 个写在同一个项目上排队时，别的项目上无关的读也要等约 875 ms（池的等待者先来先得，读排在被锁挡住的写后面）。
     - 做法：进程内按项目的信号量（`platform/gate`，带 `context` 的按键的信号量，约 100 行），`issue` 经它声明的端口 `WriteGate` 使用（`Enter(ctx, projectIDs) (release, error)`）；P1b 一次一个项目（`Enter(ctx, projectID) (leave, error)`），P3 加多个（P1b spec 第 3 节第 10 条）。每个工作项的写在**取连接之前**进入它的项目的闸门，每个项目在一个进程里至多 K 个写同时在数据库里（`issue.write_gate.per_project`，默认 2：一个持 N 在写，一个已在等 N，提交之后不必再等调度）；其余的在进程里等，不持连接。关联的写按项目 `id` 升序进入它到达的每个项目的闸门（加关联：工作项自己的和到达的对方的，至多 21 个；删除关联：两端的）。
-    - 等的上限：至多等 `issue.write_gate.max_wait`（默认 2 秒，与 `auth.password.max_wait` 同一种写法），一个项目的等待者至多 `issue.write_gate.max_queue` 个（默认 64），超过或请求的期限先到，就答 503 `server_busy`（`Retry-After: 1`，`shared.ServerBusy`，M2 已有）。另有一道兜底：每个接口请求的事务（2026-12-25 起不只是工作项一侧的写）开始时 `SET LOCAL lock_timeout`（`database.lock_timeout`，默认 5 秒），等锁超过它（SQLSTATE `55P03`）同样答 503 `server_busy`。这一句由平台发：`platform/postgres` 的 `TxManager` 加一个选项 `LockTimeout(d)`，`BEGIN` 之后发 `SET LOCAL`，模块的 SQL 里没有 `SET`（`TestModulesRunSQLOnlyThroughSQLC` 不许模块在 `gen` 之外发语句，聚焦复核 M6）；`55P03` 换成 503 只在 `bootstrap/gate.go` 一处，挨着闸门的 503（6.1）。没有选 sqlc 的 `SELECT set_config('lock_timeout', $1, true)`：那要每个写用例自己记得先调它，选项让给 `issue` 的写用例的 `TxManager` 一律带上。
+    - 等的上限：至多等 `issue.write_gate.max_wait`（默认 2 秒，与 `auth.password.max_wait` 同一种写法），一个项目的等待者至多 `issue.write_gate.max_queue` 个（默认 64），超过或请求的期限先到，就答 503 `server_busy`（`Retry-After: 1`，`shared.ServerBusy`，M2 已有）。另有一道兜底：每个接口请求的事务（2026-12-25 起不只是工作项一侧的写）开始时 `SET LOCAL lock_timeout`（`database.lock_timeout`，默认 5 秒），等锁超过它（SQLSTATE `55P03`）同样答 503 `server_busy`；它管的是每一次等，几次等加起来先到了请求的期限时，答复也一样（2026-12-28 起，v0 设计 4.2）。这一句由平台发：`platform/postgres` 的 `TxManager` 加一个选项 `LockTimeout(d)`，`BEGIN` 之后发 `SET LOCAL`，模块的 SQL 里没有 `SET`（`TestModulesRunSQLOnlyThroughSQLC` 不许模块在 `gen` 之外发语句，聚焦复核 M6）；`55P03` 换成 503 只在 `bootstrap/gate.go` 一处，挨着闸门的 503（6.1）。没有选 sqlc 的 `SELECT set_config('lock_timeout', $1, true)`：那要每个写用例自己记得先调它，选项让给 `issue` 的写用例的 `TxManager` 一律带上。
     - 闸门不改变加锁的顺序：它不是数据库的锁，持着它的请求从不在持数据库的锁或连接时再等别的闸门（多个闸门在开始事务之前按 `id` 升序一次取齐），不走闸门的写（M3 的项目管理类的写、删除项目和工作区、后台的任务）不等闸门，所以闸门与数据库的锁之间不会成环。
     - 范围：v0 是单个进程（M2 设计 3.15），K 是每个进程的；多个进程时每个进程各 K 个；闸门限的是每个项目的份额（11.11），连接池的大小与 K、同时热的项目数一起由 M8 的部署交接写明（13.2）。闸门只管工作项一侧的写（含发布草稿）；草稿的保存持工作区 S、项目 S，不等 N，不进闸门。
     - 测试：交错 20 经真实的连接池跑：200 个写在同一个项目上，另一个项目上的读的耗时不超过一个上限（SP1 的回归）；闸门满时 503 带 `Retry-After`；`lock_timeout` 的兜底。
@@ -291,7 +291,7 @@ M2 设计 3.5 的全局顺序和 M3 设计 3.6 的六条约定照旧。M4 的表
 - **删除标签摘下 `issue_labels` 不需要按 `id` 先锁**（M3 交接第 4 节）：那里说 `issue_labels` 的写若不持项目或工作区的 `FOR NO KEY UPDATE`，就落在约定五的例外里。B 之下每个写活的项目的 `issue_labels` 的事务都持这个项目的 N（工作项的写、删除标签），删除项目、工作区之后的任务只写已删除的项目的行（3.6），`DetachLabel` 在项目 N 之下按谓词批量写到的行没有别的写能同时写到，所以不加按 `id` 的预锁，约定五的论证照旧。
 - **草稿的写持工作区 S，有项目时再持项目 S**：草稿属于工作区（`issue_draft.write` 是工作区级的操作），先锁父行（工作区 S，M3 约定二"往父行下面加行、改下面的行"），无额外锁重读草稿/旧项目的存在性后再判定工作区权限；草稿带项目时再以 `FOR SHARE` 锁住它的项目（改项目时新旧两个，`id` 升序），确认旧项目未删除，然后锁草稿行（`FOR UPDATE`）、重读拥有者、删除状态及项目是否变化；通过这些资源检查后，显式指定的非空项目才另核同工作区与调用者可见性（3.15）。省略项目的修改或删除不因调用者退出旧项目而拒绝；保存目标与搜索目录的区别见P8 spec。
   - 为什么要项目 S：删除项目软删除这个项目的草稿（3.6，P9 起由任务写下删除请求的时刻）。草稿的写若不持项目的锁，删除读时刻之后草稿的写可以写下较晚的 `updated_at`，随后被写下较早的 `deleted_at`。持项目 S 时，删除项目（N）等它提交之后才读时刻；删除提交之后，已有草稿关联的旧项目已删除时，按3.15的资源存在性规则回答404 `issue.draft_not_found`；保存时显式指定的新 `project_id` 不合法则是422 `project_id/not_allowed`。两者不混用，发布与删除项目的交错仍满足第16项的404。
-  - 重读时草稿的项目已不是读时的那个（另一个标签页改了它）：409 `issue.draft_changed`，调用者重试。
+  - 重读时草稿的项目已不是读时的那个（另一个标签页改了它）：409 `issue.draft_changed`，调用者重试。2026-12-28 起，修改时带了 `base_updated_at` 而草稿的 `updated_at` 已不是它，也是这个 409，什么都不改。
 - **发布草稿**：读草稿（不加锁，得到项目）→ 预检 → 项目的写闸门 → 工作区 S → 无额外锁重读资源存在性 → 判定 `issue_draft.write` → 项目 N → 判定 `issue.create` → 草稿行 `FOR UPDATE` → 重读（已删除 404 `issue.draft_not_found`；项目变了 409 `issue.draft_changed`）→ 拒绝归档项目 → 与创建相同的检查和写入 → 软删除草稿。与 M3 的项目级的写同一个形状（工作区 S → 项目 N）。
 - **不取项目锁的后台写**：
   - 链接的抓取（3.11）：一条带守卫的 `UPDATE issue_links SET metadata = $m WHERE id = $id AND url = $url AND deleted_at IS NULL`，只写 `metadata`，不写 `updated_at`、`updated_by_id`。不持别的锁，与任何事务都不会成环；链接已删除或地址已改时写 0 行。项目已删除、任务还没软删除这个链接时，写回照样写下 `metadata`：这一列没有时刻，不破坏一个改变一个时刻，链接随后被任务删除。
@@ -314,7 +314,7 @@ M2 设计 3.5 的全局顺序和 M3 设计 3.6 的六条约定照旧。M4 的表
   | 发评论 | 读工作项 → 项目 N → 判定 `issue_comment.create`（访客规则）→ 项目已归档 409 → 工作项已归档 409 → 时刻 → 插入评论 → 工作项的 `updated_at` → 关注（评论者、被提及的有效成员）→ 事件 |
   | 改、删评论 | 读评论（得到工作项、项目）→ 项目 N → 判定 `issue_comment.write`（访客规则）→ 改别人的 403 `issue.not_author`；删别人的而不是项目管理员 403 `issue.not_author`（决策点 8）→ 项目已归档 409 → 工作项已归档 409 → 时刻 → 写（删除连带评论的表情）→ 工作项的 `updated_at` →（改）关注被新提及的成员 → 事件 |
   | 加、去表情（工作项、评论） | 读工作项或评论 → 项目 N → 判定 `issue_reaction.write`（访客规则）→ 项目已归档 409 → 工作项已归档 409 →（加）已有 409 `issue.reaction_exists`；（去）没有 404 `issue.reaction_not_found` → 时刻 → 写 →（工作项的表情）工作项的 `updated_at` → 事件 |
-  | 存草稿、改草稿、删草稿 | （改、删）读草稿 → 工作区 S → 判定 `issue_draft.write` →（带项目时）项目 S（新旧两个，`id` 升序）→（改、删）草稿行 `FOR UPDATE`（不是自己的、已删除 404；项目变了 409 `issue.draft_changed`）→ 检查（3.15）→ 时刻 → 写 |
+  | 存草稿、改草稿、删草稿 | （改、删）读草稿 → 工作区 S → 判定 `issue_draft.write` →（带项目时）项目 S（新旧两个，`id` 升序）→（改、删）草稿行 `FOR UPDATE`（不是自己的、已删除 404；项目变了，或改草稿时说的那一版已不是现在这一版，409 `issue.draft_changed`）→ 检查（3.15）→ 时刻 → 写 |
   | 发布草稿 | 见上 |
   | 改项目的显示设置（M3，加三列） | 工作区 S → 项目 S → 判定 → 改（M3 照旧，3.17） |
   | 删除状态（M3，加一步） | 工作区 S → 项目 N → 重读状态 → 判定 → `IssueCascade.StateInUse`（不加锁的读，项目 N 之下稳定）→ 在用 409 `project.state_in_use` → 守卫的写 → 数它原来的组（M3 照旧） |
@@ -398,7 +398,7 @@ M2 设计 3.5 的全局顺序和 M3 设计 3.6 的六条约定照旧。M4 的表
     - 加粗、链接这些关上时，里面还开着的块浏览器要连同内容往外搬：全篇合计至多搬 10 万个元素，再多的、和里面开着八个以上块的，结束标签去掉。
     - 同时开着的格式标签（`a b code em i s small strike strong tt u`）至多 8 个、同名至多 3 个：HTML 会在后面每个块里把没闭合的重建一遍。
     - 表格里、不在格子里的空白，会重新打开没关的格式标签时，前面写一个 `<wbr>`：Firefox 遇到这种空白不重新打开，不写的话，它开着的元素会比数的多。平常的正文里不会出现。
-    - 链接：开始标签的长度乘以它之后还穿过的块数，超过 64 KiB 就去掉它的地址（标签留着，编辑器把没有地址的当普通文字）：编辑器在每个块里重写一遍地址。写在一个段落里的不限长。文字色与底色的值超过 64 个字符的去掉，道理相同。
+    - 链接：开始标签的长度乘以它之后还穿过的块数，超过 64 KiB 就去掉它的地址（标签留着，编辑器把没有地址的当普通文字）：编辑器在每个块里重写一遍地址，图片也是一块（2026-12-28 起它留着自己的链接）。写在一个段落里的不限长。文字色与底色的值超过 64 个字符的去掉，道理相同。
     - 表格：一格至多跨 100 列、65534 行，一行至多 1000 列，一篇里的表格总共至多缺 10 万格，缺格或有合并单元格的表至多 5000 行；超过的断成两张。放不下的、会压住上面垂下来的格子的合并单元格，只占自己那一格。编辑器一打开就照最宽的一行铺满整张表，一改就补上每个空位。
     - 编辑器用 React 画的节点（`img`、`image-component`、`pre`、`mention-component`、标注块 `div[data-block-type="callout-component"]`）合计至多 2000 个（2026-12-26 起），之后的去掉标签，留下里面的文字。每多画一个，编辑器都要把已有的过一遍：一万个图片打开要 8 秒，每点一下 11 秒。哪几种写在 `content/widgets.go` 一处，编辑器再有用 React 画的节点，也加在那里。
     - 服务端管存下来的内容：不论谁写的，打开它的人不会因此卡死。动手改的那一刻由编辑器管：表格要自动修的地方超过 300 步或 1 万格就不修，留着原样（`extensions/table/plugins/table-editing.ts`）；还没存的内容，例如粘贴进来的，也只有这一道。
@@ -557,7 +557,7 @@ M2 设计 3.5 的全局顺序和 M3 设计 3.6 的六条约定照旧。M4 的表
 ### 3.15 草稿（总体设计 5.4）
 - **表**：`draft_issues(id, workspace_id, project_id, payload, created_by_id, updated_by_id, created_at, updated_at, deleted_at)`（4.13）。Plane 是一张与工作项同形的表加四张关联表（R1 第 14 节），差异清单已登记"一张表 + payload"。
 - **`payload`** 使用创建工作项的九个字段和类型，但均可省略、出现时不可null（`IssueDraftPayload`，5.2；标题可为空串），不是要求完整 `IssueCreate`。`project_id` 单独存列且nullable，不在载荷里；不接受 `sort_order`。
-- **保存**（创建、修改）：`{project_id, payload}`。创建要求payload对象；PATCH省略保留、给出则整替换（`{}`清空），payload null400；project省略保留、null清空。JSONB等值是noop，不推进审计。载荷只检查封闭结构（`bodyshape`，未知字段400）及 `name`、`description_html`、`priority` 的NUL可存性（422 `payload.<字段>/invalid_format`），不清洗或丢弃字符；优先级须是五个词之一，不是就 422（2026-12-25 起，原来也留到发布时）；标题长度和状态/标签/负责人/父项引用等语义留发布检查，不产生issue事件或创建副作用。显式非空项目必须是同工作区、经 `project.read` 可见且未删除的项目（允许归档），否则422 `project_id/not_allowed`；旧关联项目已删除则草稿404。T2–T4真实API/DB验证，见[P8 review](reviews/P8-drafts-search-review.md)。
+- **保存**（创建、修改）：`{project_id, payload}`。创建要求payload对象；PATCH省略保留、给出则整替换（`{}`清空），payload null400；PATCH可带`base_updated_at`（2026-12-28 起），草稿在那一版之后又存过就409 `issue.draft_changed`；project省略保留、null清空。JSONB等值是noop，不推进审计。载荷只检查封闭结构（`bodyshape`，未知字段400）及 `name`、`description_html`、`priority` 的NUL可存性（422 `payload.<字段>/invalid_format`），不丢弃字符；描述与工作项的走同一道清洗（2026-12-28 起，原来留到发布时，存着的旧草稿到下一次保存或发布时才清洗）；优先级须是五个词之一，不是就 422（2026-12-25 起，原来也留到发布时）；标题长度和状态/标签/负责人/父项引用等语义留发布检查，不产生issue事件或创建副作用。显式非空项目必须是同工作区、经 `project.read` 可见且未删除的项目（允许归档），否则422 `project_id/not_allowed`；旧关联项目已删除则草稿404。T2–T4真实API/DB验证，见[P8 review](reviews/P8-drafts-search-review.md)。
 - **只属于创建者**：列表、读、改、删、发布都只对自己的草稿；有效工作区管理员/成员访问别人的草稿为404 `issue.draft_not_found`，工作区访客对活的可达草稿先按工作区权限给403。Plane各路由装饰器与函数owner谓词不同，实际对照见差异清单P8附录，不从destroy本体推断全部权限行为。
 - **列表**：`GET /workspaces/{slug}/drafts`，自己的草稿，最新的在前（`created_at` 降序、`id` 降序），游标分页，带 `total`。草稿的每个读（列表、取、改、删、发布）只认 `project_id` 为空或属于这个工作区未删除的项目的草稿（项目的目录经 `DraftProjects.UndeletedIDs` 不加锁地读出）：项目已删除而删除的任务还没软删除它时，它与已删除的同样不存在（3.6）。
 - **发布**：`POST /drafts/{draft_id}/publish`，没有请求体，用存着的载荷：P8在该路由单独拒绝任何非零字节请求体（含空白/未知长度体，400），不改全局bodyshape。
@@ -785,7 +785,7 @@ M2 设计 3.5 的全局顺序和 M3 设计 3.6 的六条约定照旧。M4 的表
   - 最外层的 `total`、泳道的 `subgroupTotals` 在直接确认时同样按"修改前在不在、修改后在不在"加减；部分应答的重做只补这次被回答并重置的计数，未回答的共享总数不重复加减。
   - 看板上最常见的一步（I6、总体设计 8.2：把卡片拖进一个没有载入完的列）因此是确知的：不重取整个看板，已载入的页和滚动的位置都留着。
 - **删除的读代际**：deleteIssue 的成功应答是 204，after 为无，不能比较 after.updated_at；只有答了 204 的那一个 id 使用本会话确认删除墓碑，已知后代隐藏、由删除之后发出的读决定还在不在（2026-12-25 起），未知子树不猜 id 和精确减数。成功确认先推进本项目读取水位并 invalidate 相关列表在外读，再标 stale/写已知墓碑，随后才允许新水位刷新；所有 list/详情/getIssue 回查在写 canonical、合页或清 stale 前核发出时的会话/项目令牌。多项目 profile 若覆盖失效项目则整页丢弃并保持 stale，不能裁行后复用旧 total；其它独立项目保持。拒绝、SessionChanged、普通404不创建墓碑或推进删除水位，并发再次删除会使中间刷新同样失效。
-- **权限读取水位（P10B-S1 A）**：同一登录内，已观察到失权后恢复相同角色，旧读仍失效。`IssueRootStore` 唯一拥有按工作区及项目记录的权限水位和观察生命周期；观察其所属 `WorkspaceRootStore.workspaces`、`ProjectStore` 对已知/在外读取范围给出的有效角色变化，在目录权威结果被接受或确认的成员变化生效时记录，不在 computed getter 写入，也不以目录对象引用变化充当权限变化。新注册范围先建立当前权限基线；未知、未加载或非成员不得发受限读。普通重取给出相同有效权限不推进水位。若需 MobX 观察器，它只跟踪权限证据，不恢复 router/user/catalog 副本 autorun，且由 `retire()` 幂等释放。工作区失权覆盖其项目和成员列表；项目失权或收窄影响该项目及覆盖它的成员列表，非相关工作区/项目不动。访客项目读仍由服务器决定可见内容，不推导 own-only；归档及成员列表只允许 admin/member。
+- **权限读取水位（P10B-S1 A）**：同一登录内，已观察到失权后恢复相同角色，旧读仍失效。`IssueRootStore` 唯一拥有按工作区及项目记录的权限水位和观察生命周期（2026-12-28 起由会话的 `SessionStore` 拥有，即 `RootStore.session`，工作项的根从它那里听到变化；水位与观察器还是这一份）；观察其所属 `WorkspaceRootStore.workspaces`、`ProjectStore` 对已知/在外读取范围给出的有效角色变化，在目录权威结果被接受或确认的成员变化生效时记录，不在 computed getter 写入，也不以目录对象引用变化充当权限变化。新注册范围先建立当前权限基线；未知、未加载或非成员不得发受限读。普通重取给出相同有效权限不推进水位。若需 MobX 观察器，它只跟踪权限证据，不恢复 router/user/catalog 副本 autorun，且由 `retire()` 幂等释放。工作区失权覆盖其项目和成员列表；项目失权或收窄影响该项目及覆盖它的成员列表，非相关工作区/项目不动。访客项目读仍由服务器决定可见内容，不推导 own-only；归档及成员列表只允许 admin/member。
   - **M5/P6 PC1（负责人 2026-11-04 批准方案 A）**：P6 资料封面沿同一 IssueRootStore 失效入口。PermissionReads 的项目签名覆盖 ProjectStore 规范 getter 当前可见且工作区匹配的项目，包括 member_role=null、没有工作项角色的合法可见项目；只保存可比较元数据，不复制实体、目录或新增观察器。当前可见但无角色与目录缺席必须是不同事实，缺席接受时推进相应项目及覆盖范围水位；随后恢复不能让旧读重新有效，无变化目录和无关范围不推进。有效工作项角色仍由 UserPermissionStore 独立给出，非成员仍不得发受限工作项请求；签名存在不是授权证明。ProjectStore R06 的事实选择、服务器可见规则及架构守卫不变。联合回归在 P6 T2/T3/T12 证明，批准不代替验收；详见[PC1决策](../M5-files/reviews/P6-public-project-lifetime-decision.md)。
   - **M5/P6 PC2（负责人2026-11-04批准A）：** 工作区普通资料与logo更新在调用时捕获当前workspace UUID及权限有效期，排队后发送、异步成功/失败、规范缓存发布和旧读上的确认重放均不得越过原有效期。WorkspaceRootStore声明小的工作区写有效性接口，由RootStore接到既有IssueRootStore/PermissionReads；范围只含本工作区身份/成员权限及root生命期，不含无关项目变化，不增观察器/权限缓存，不依赖asset控件。已观察到权限变化后即使恢复同角色，旧结果仍过时。未知工作区不发写；过时的成功/失败返回undefined，普通有效范围内的拒绝仍原样抛出，调用页面不对undefined提示成功。已发送写可能服务端成功，不自动重发。有效范围的已确认写仍与旧读调和，但重放须尊重原始目录回答的工作区UUID/role：不能先覆掉新角色再等观察器发现变化。通用Reconciled、既有授权角色与服务端协议不变；移除/同slug新UUID、20→15/5→20、旧读/新写、排队/退休/迟到拒绝及无关范围联合回归。见[PC2决策](../M5-files/reviews/P6-workspace-write-lifetime-decision.md)。
   - **M4 收尾 R06（负责人 2026-11-01 批准方案 A）**：ProjectStore 是项目目录和详情的事实拥有者。成功的完整项目目录按工作区 ID 与归档类别给出存在及缺席事实；比旧记录更新、覆盖同一归档类别的目录已不含该项目时，旧详情或旧列表副本不能继续证明当前可见性。其他工作区与另一归档类别不据此删除；缺席不等于永久删除。目录失败不撤销已有事实，无变化目录不触发工作项权限身份变化。新的有效详情、完整目录或缺席后发起的写入所返回的完整项目答复可以恢复可见性；缺席之前发出的迟到详情不能越过该缺席重新建立权限，先恢复再到达的旧答也不能覆盖新事实。已确认创建/加入/归档/恢复和普通修改继续按现有协调重放，但失效旧来源不能复活撤销的可见性。读取与写入交错、两份目录和新旧详情的比较在 ProjectStore 内解决，不增加第二项目缓存或新端点。IssueRootStore 沿现有 getter 观察项目事实并独占工作项权限失效；删除水位与架构守卫不变。联合回归覆盖旧详情、缺席、迟到/拒绝、恢复、归档切换、无变化目录、公共项目非成员和无关范围。
@@ -1201,7 +1201,7 @@ issue_comments
 | `GET /api/v0/workspaces/{slug}/drafts` | `listDrafts` | 查询：`limit`、`cursor` | 200 `DraftPage` | 404 `workspace.not_found`；403 F |
 | `POST /api/v0/workspaces/{slug}/drafts` | `createDraft` | `DraftCreate {project_id?, payload}` | 201 `Draft` | 404；403 F；422 V（`project_id`，以及载荷的NUL存储边界） |
 | `GET /api/v0/drafts/{draft_id}` | `getDraft` | — | 200 `Draft` | 404 `issue.draft_not_found`；403 F |
-| `PATCH /api/v0/drafts/{draft_id}` | `updateDraft` | `DraftUpdate {project_id?, payload?}` | 200 `Draft` | 404 `issue.draft_not_found`；403 F；422 V；409 `issue.draft_changed` |
+| `PATCH /api/v0/drafts/{draft_id}` | `updateDraft` | `DraftUpdate {project_id?, payload?, base_updated_at?}` | 200 `Draft` | 404 `issue.draft_not_found`；403 F；422 V；409 `issue.draft_changed` |
 | `DELETE /api/v0/drafts/{draft_id}` | `deleteDraft` | — | 204 | 404 `issue.draft_not_found`；403 F；409 `issue.draft_changed` |
 | `POST /api/v0/drafts/{draft_id}/publish` | `publishDraft` | — | 201 `IssueDetail` | 404 `issue.draft_not_found`；404 `project.not_found`；403 F；400（载荷的结构，与 `createIssue` 相同）；422 V；409 `issue.draft_changed`；409 `project.archived` |
 | `GET /api/v0/workspaces/{slug}/members/{user_id}/issues` | `listMemberIssues` | 查询：`relation`、3.16 的筛选（个人主页的那些）、`group_by`、`group_key`、`order_by`、`limit`、`cursor` | 200 `IssuePage` | 404 `workspace.not_found`；404 `workspace.member_not_found`；403 F；422 V |
@@ -1254,7 +1254,7 @@ issue_comments
 | `issue.reaction_not_found` | 404 | 去掉一个调用者没有加过的表情 |
 | `issue.description_version_not_found` | 404 | 版本不存在，或它的工作项看不到 |
 | `issue.draft_not_found` | 404 | 草稿不存在、已删除、已发布，或不是调用者的 |
-| `issue.draft_changed` | 409 | 草稿的项目在等锁期间被另一个请求改了，重试（3.5） |
+| `issue.draft_changed` | 409 | 草稿的项目在等锁期间被另一个请求改了，重试；或草稿在 `base_updated_at` 那一版之后又存过，读新的再改（3.5） |
 | `project.state_in_use` | 409 | 删除有工作项用着的状态（3.6；Plane 400） |
 
 - 取值不合规一律 422 `validation_failed`，字段错误的码取自封闭集合（总体设计 3.5），M4 不新增字段错误码：负责人不合格是 `assignee_ids[i]` 的 `not_allowed`，重复是 `duplicate`；成环的父工作项是 `parent_id` 的 `not_allowed`；空评论是 `comment_html` 的 `required`；草稿没有项目是 `project_id` 的 `required`；列表的查询参数不合格是参数名的 `not_allowed`。
@@ -2801,4 +2801,4 @@ P7/P9历史子证据保持原范围；以上十八项现由最终收尾验收及
 **R39 / 限定复审新增 N2：** R34 的已证明 `scope.empty` 不仅在 fetch/acceptConfirmed 隔离，也在 binding 的 prepareCatalog 边界跳过无关目录准备；业务写成功仍确认到 canonical，确定空列表不等待目录或接收其拒绝。普通 binding 即使当前 total=0 也不属于逻辑必空，仍准备确认所需目录并保留拒绝/owner/权限守卫。同存的 empty 与普通列表须隔离失败，空↔非空及权限恢复合同保持。此局部裁定由主控依用户授权作出；权限方案 A 才是用户明确批准。N2 已由 2e1264aa 局部修复并经限定复核 Approved；完整 F 与准确候选 CI 已通过，最终文稿 HEAD 自身 CI 由主控另核，准确回执见阶段 review。
 
 
-**M5/P6 PC3协作补充（负责人批准A）：** 图片与宿主共享读取完成，仍由现有IssueRootStore/PermissionReads提供单调权限事实。工作区图标可用身份水位的窄查询，不把无关项目变化或不影响图标可见性的角色变化当作目录撤权；成员图片和项目图片仍各核其原权限/可见性水位。没有第二个观察器或新的授权角色，见[M5/P6协议](../M5-files/specs/P6-image-lifecycle.md#pc3共享宿主读取与完成证明负责人批准a)。
+**M5/P6 PC3协作补充（负责人批准A）：** 图片与宿主共享读取完成，仍由现有PermissionReads提供单调权限事实（2026-12-28 起它的持有者是会话的`SessionStore`，不再是IssueRootStore）。工作区图标可用身份水位的窄查询，不把无关项目变化或不影响图标可见性的角色变化当作目录撤权；成员图片和项目图片仍各核其原权限/可见性水位。没有第二个观察器或新的授权角色，见[M5/P6协议](../M5-files/specs/P6-image-lifecycle.md#pc3共享宿主读取与完成证明负责人批准a)。

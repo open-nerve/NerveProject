@@ -5,7 +5,8 @@ import { MemoryRouter, useLocation, type Location } from "react-router";
 import { SWRConfig } from "swr";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { CycleListItem } from "@nerve/api-client";
-import { button, draw, host } from "@/lib/fake-dom";
+import { EmptyStores } from "@/hooks/store/fake-stores";
+import { backOnline, button, draw, host, settle } from "@/lib/fake-dom";
 import { refusal } from "@/lib/fake-refusal";
 import { listedCycles } from "./fake-cycle-lists";
 import { CyclePeekOverview } from "./cycle-peek-overview";
@@ -18,12 +19,8 @@ import { CyclePeekOverview } from "./cycle-peek-overview";
 const held = vi.hoisted(() => ({ cycles: undefined as unknown as ReturnType<typeof listedCycles> }));
 vi.mock("@/hooks/store/use-cycles", () => ({ useCycles: () => held.cycles }));
 vi.mock("./progress-sidebar/root", () => ({
-  CycleDetailsSidebar: (props: { cycleId: string; projectId: string; handleClose: () => void }) => (
-    <aside aria-label={`${props.cycleId} of ${props.projectId}`}>
-      <button type="button" onClick={props.handleClose}>
-        close
-      </button>
-    </aside>
+  CycleDetailsSidebar: (props: { cycleId: string; projectId: string }) => (
+    <aside aria-label={`${props.cycleId} of ${props.projectId}`} />
   ),
 }));
 
@@ -38,12 +35,16 @@ beforeEach(() => {
 
 async function previewing(search: string) {
   await draw(
-    <SWRConfig value={{ provider: () => new Map() }}>
-      <MemoryRouter initialEntries={[`/acme/projects/p-web/cycles${search}`]}>
-        <CyclePeekOverview workspaceSlug="acme" projectId="p-web" />
-        <Where />
-      </MemoryRouter>
-    </SWRConfig>
+    <EmptyStores>
+      <SWRConfig value={{ provider: () => new Map() }}>
+        <MemoryRouter initialEntries={[`/acme/projects/p-web/cycles${search}`]}>
+          <CyclePeekOverview workspaceSlug="acme" projectId="p-web">
+            The list
+          </CyclePeekOverview>
+          <Where />
+        </MemoryRouter>
+      </SWRConfig>
+    </EmptyStores>
   );
 }
 const sidebar = () => host.querySelector("aside")?.getAttribute("aria-label");
@@ -57,14 +58,35 @@ it("reads the cycle it previews and its progress by the session's store, and sho
 it("reads and shows nothing without a cycle to preview", async () => {
   await previewing("");
   expect(held.cycles.asked()).toEqual([]);
-  expect(host.innerHTML).toBe("");
+  expect(host.textContent).toBe("The list");
 });
 
-it("closes by the sidebar's close, the address keeping the rest of its query", async () => {
+it("closes by its Close, the address keeping the rest of its query", async () => {
   await previewing("?layout=list&peekCycle=cold");
   await act(async () => button("close").click());
   expect(location?.search).toBe("?layout=list");
   expect(sidebar()).toBeUndefined();
+});
+
+it("has one Close all along, first in it: as it reads, with its sidebar, with why there is none, and read again", async () => {
+  await previewing("?peekCycle=cold");
+  const close = button("close");
+  const isStill = () => {
+    expect(button("close")).toBe(close);
+    expect(host.querySelector('[role="region"]')?.querySelector("button, aside, [role=alert]")).toBe(close);
+  };
+  held.cycles.show("cycles", "p-web", [{ id: "cold", project_id: "p-web" } as CycleListItem]);
+  await held.cycles.answer("cycle", {});
+  isStill();
+  await held.cycles.refuse("progress", refusal(503, "server_busy"));
+  expect([sidebar(), host.querySelector('[role="alert"]') === null]).toEqual([undefined, false]);
+  isStill();
+  await act(async () => button("common.retry").click());
+  await held.cycles.answer("progress", {});
+  expect(sidebar()).toBe("cold of p-web");
+  isStill();
+  await act(async () => close.click());
+  expect([location?.search, sidebar()]).toEqual(["", undefined]);
 });
 
 it.each(["cycle", "progress"])(
@@ -82,13 +104,47 @@ it.each(["cycle", "progress"])(
   }
 );
 
+/** The preview of a cycle the store has, read, then asked for again as the browser is back online. */
+async function askedAgain() {
+  vi.useFakeTimers();
+  held.cycles.show("cycles", "p-web", [{ id: "cold", project_id: "p-web" } as CycleListItem]);
+  await previewing("?peekCycle=cold");
+  await held.cycles.answer("cycle", {});
+  await held.cycles.answer("progress", {});
+  await backOnline();
+  await settle();
+  expect(held.cycles.asked()).toHaveLength(4);
+}
+
+it("keeps the sidebar as nerve fails to give the cycle again, and says so above it", async () => {
+  await askedAgain();
+  await held.cycles.refuse("cycle", refusal(503, "server_busy"));
+  expect(sidebar()).toBe("cold of p-web");
+  expect(host.querySelector('[role="alert"]')?.textContent).toContain("common.reread_failed");
+});
+
+it.each([
+  {
+    gone: "deleted meanwhile",
+    error: refusal(404, "planning.cycle_not_found"),
+    says: "project_cycles.not_found.title",
+  },
+  { gone: "the caller's no more", error: refusal(403, "forbidden"), says: "errors.forbidden" },
+])("takes the sidebar away once nerve says that the cycle is $gone, with no retry, and closes", async (row) => {
+  await askedAgain();
+  await held.cycles.refuse("cycle", row.error);
+  expect([sidebar(), host.querySelector('[role="alert"]')?.textContent]).toEqual([undefined, row.says]);
+  await act(async () => button("close").click());
+  expect([location?.search, host.querySelector('[role="alert"]')]).toEqual(["", null]);
+});
+
 it("closes while it says nerve does not find the cycle", async () => {
   await previewing("?peekCycle=gone");
   await held.cycles.refuse("cycle", refusal(404, "planning.cycle_not_found"));
-  expect(host.querySelector('[role="alert"]')?.textContent).toContain("errors.planning_cycle_not_found");
+  expect(host.querySelector('[role="alert"]')?.textContent).toBe("project_cycles.not_found.title");
   await act(async () => button("close").click());
   expect(location?.search).toBe("");
-  expect(host.innerHTML).toBe("");
+  expect(host.textContent).toBe("The list");
 });
 
 it("says there is no such cycle of the project's, for one of another project, and closes", async () => {

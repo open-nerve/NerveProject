@@ -11,11 +11,16 @@ import { createPortal } from "react-dom";
 // nerve imports
 import type { EditorRefApi } from "@nerve/editor";
 import { useIssueSaveStatus } from "@/components/issues/use-issue-save-status";
+import { useTranslation } from "@nerve/i18n";
+import { ArrowNarrowRightOutline } from "@makeplane/propel/icons";
+import { Tooltip } from "@makeplane/propel/components/tooltip";
 import { ErrorBoundary } from "@nerve/ui";
 import { cn } from "@nerve/utils";
 // hooks
+import { BESIDE_EMBED_CLOSE } from "@/components/common/embed-close";
 import { useLeave } from "@/components/common/leave-guard";
 import { usePermissionScope } from "@/hooks/use-permission-scope";
+import { usePlatformOS } from "@/hooks/use-platform-os";
 import { useIssueDetail, useIssueDetailModals } from "@/hooks/store/use-issue-detail";
 import useKeypress from "@/hooks/use-keypress";
 import usePeekOverviewOutsideClickDetector from "@/hooks/use-peek-overview-outside-click";
@@ -23,11 +28,11 @@ import usePeekOverviewOutsideClickDetector from "@/hooks/use-peek-overview-outsi
 import type { TIssueOperations } from "../issue-detail/use-issue-operations";
 import { IssueActivity } from "../issue-detail/issue-activity";
 import { IssueDetailWidgets } from "../issue-detail-widgets";
-import { IssuePeekOverviewError } from "./error";
+import { DetailResourceError } from "../issue-detail-widgets/resource-error";
 import type { TPeekModes } from "./header";
 import { IssuePeekOverviewHeader } from "./header";
 import { PeekOverviewIssueDetails } from "./issue-detail";
-import { IssuePeekOverviewLoader } from "./loader";
+import { IssuePeekOverviewHeaderLoader, IssuePeekOverviewLoader } from "./loader";
 import { PeekOverviewProperties } from "./properties";
 import { restoreIssuePeekFocus } from "./selection";
 
@@ -68,6 +73,8 @@ export const IssueView = observer(function IssueView(props: IIssueView) {
   // ref
   const issuePeekOverviewRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<EditorRefApi>(null);
+  const { t } = useTranslation();
+  const { isMobile } = usePlatformOS();
   // store hooks
   const detail = useIssueDetail();
   const capture = usePermissionScope(workspaceSlug, projectId, issueId);
@@ -90,6 +97,7 @@ export const IssueView = observer(function IssueView(props: IIssueView) {
     (missing ? new ApiError(404, { status: 404, code: "issue.not_found", title: "Not found" }) : undefined);
   const visibleError = ownerError ?? error;
   const loading = isLoading || (!issue && verification.isUnsettled(issueId) && !ownerError);
+  const isShown = !loading && !visibleError && !!issue;
   const retryRead = ownerError ? () => detail.rootIssueStore.issues.refreshAuthoritative(issueId) : retry;
   // remove peek id
   const closePeek = (returnFocus: boolean, key?: KeyboardEvent) =>
@@ -191,70 +199,80 @@ export const IssueView = observer(function IssueView(props: IIssueView) {
               "0px 4px 8px 0px rgba(0, 0, 0, 0.12), 0px 6px 12px 0px rgba(16, 24, 40, 0.12), 0px 1px 16px 0px rgba(16, 24, 40, 0.12)",
           }}
         >
+          <div
+            className={cn("flex items-center gap-4", embedIssue ? `min-h-[52px] pr-4 ${BESIDE_EMBED_CLOSE}` : "p-4", {
+              "border-b border-subtle": isShown && peekMode === "full-screen",
+            })}
+          >
+            {/* One button through all the peek comes to: a press begun as the work item is read ends on it still. The
+              page that embeds the peek has its own (EmbedClose). */}
+            {!embedIssue && (
+              <Tooltip label={t("common.close_peek_view")} disabled={isMobile}>
+                <button type="button" aria-label={t("common.close_peek_view")} onClick={removeRoutePeekId}>
+                  <ArrowNarrowRightOutline className="h-4 w-4 text-tertiary hover:text-secondary" />
+                </button>
+              </Tooltip>
+            )}
+            {isShown ? (
+              <ErrorBoundary key={issueId}>
+                <IssuePeekOverviewHeader
+                  peekMode={peekMode}
+                  setPeekMode={(value) => setPeekMode(value)}
+                  removeRoutePeekId={removeRoutePeekId}
+                  toggleDeleteIssueModal={toggleDeleteIssueModal}
+                  toggleArchiveIssueModal={toggleArchiveIssueModal}
+                  toggleEditIssueModal={toggleEditIssueModal}
+                  issueOperations={issueOperations}
+                  issueId={issueId}
+                  workspaceSlug={workspaceSlug}
+                  projectId={projectId}
+                  isSubmitting={isSubmitting}
+                  disabled={disabled}
+                  embedIssue={embedIssue}
+                />
+              </ErrorBoundary>
+            ) : (
+              loading && !visibleError && <IssuePeekOverviewHeaderLoader />
+            )}
+          </div>
           {visibleError ? (
-            <div className="relative h-screen w-full overflow-hidden">
-              <IssuePeekOverviewError
-                removeRoutePeekId={removeRoutePeekId}
-                error={visibleError}
-                retry={retryRead}
-                workspaceSlug={workspaceSlug}
-                projectId={projectId}
-                issueId={issueId}
-              />
+            <div className="h-full w-full overflow-hidden">
+              <DetailResourceError error={visibleError} retry={retryRead} {...at} />
             </div>
           ) : (
-            loading && <IssuePeekOverviewLoader removeRoutePeekId={removeRoutePeekId} />
+            loading && <IssuePeekOverviewLoader />
           )}
-          {!loading && !visibleError && issue && (
-            <ErrorBoundary key={issueId}>
-              {/* header */}
-              <IssuePeekOverviewHeader
-                peekMode={peekMode}
-                setPeekMode={(value) => setPeekMode(value)}
-                removeRoutePeekId={removeRoutePeekId}
-                toggleDeleteIssueModal={toggleDeleteIssueModal}
-                toggleArchiveIssueModal={toggleArchiveIssueModal}
-                toggleEditIssueModal={toggleEditIssueModal}
-                issueOperations={issueOperations}
-                issueId={issueId}
-                workspaceSlug={workspaceSlug}
-                projectId={projectId}
-                isSubmitting={isSubmitting}
-                disabled={disabled}
-                embedIssue={embedIssue}
-              />
-              {/* content, a crash of which leaves the header, with its close */}
-              <div className="vertical-scrollbar relative scrollbar-md h-full w-full overflow-hidden overflow-y-auto">
-                <ErrorBoundary>
-                  {peekMode === "full-screen" ? (
-                    <div className="vertical-scrollbar flex h-full w-full overflow-auto">
-                      <div className="relative h-full w-full space-y-6 overflow-auto p-4 py-5">
-                        <div className="space-y-3">
-                          {body}
-                          {widgets}
-                          {activity}
-                        </div>
-                      </div>
-                      <div
-                        className={cn(
-                          "vertical-scrollbar scrollbar-sm h-full !w-[400px] flex-shrink-0 overflow-hidden border-l border-subtle p-4 py-5",
-                          { "pointer-events-none": archived }
-                        )}
-                      >
-                        {properties}
+          {isShown && (
+            <div className="vertical-scrollbar relative scrollbar-md h-full w-full overflow-hidden overflow-y-auto">
+              <ErrorBoundary key={issueId}>
+                {peekMode === "full-screen" ? (
+                  <div className="vertical-scrollbar flex h-full w-full overflow-auto">
+                    <div className="relative h-full w-full space-y-6 overflow-auto p-4 py-5">
+                      <div className="space-y-3">
+                        {body}
+                        {widgets}
+                        {activity}
                       </div>
                     </div>
-                  ) : (
-                    <div className="relative flex flex-col gap-3 space-y-3 px-8 py-5">
-                      {body}
-                      {widgets}
+                    <div
+                      className={cn(
+                        "vertical-scrollbar scrollbar-sm h-full !w-[400px] flex-shrink-0 overflow-hidden border-l border-subtle p-4 py-5",
+                        { "pointer-events-none": archived }
+                      )}
+                    >
                       {properties}
-                      {activity}
                     </div>
-                  )}
-                </ErrorBoundary>
-              </div>
-            </ErrorBoundary>
+                  </div>
+                ) : (
+                  <div className="relative flex flex-col gap-3 space-y-3 px-8 py-5">
+                    {body}
+                    {widgets}
+                    {properties}
+                    {activity}
+                  </div>
+                )}
+              </ErrorBoundary>
+            </div>
           )}
         </div>
       )}

@@ -18,7 +18,8 @@ import { Button } from "@nerve/propel/button";
 import { AddOutline, ChevronDownOutline, CloseOutline } from "@makeplane/propel/icons";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import { CustomSelect, CustomSearchSelect, EModalPosition, EModalWidth, ModalCore, ModalTitle } from "@nerve/ui";
-// helpers
+// components
+import { useUnsentForm } from "@/components/common/leave-guard";
 // hooks
 import { useMember } from "@/hooks/store/use-member";
 import { useEmptiedOnceClosed } from "@/hooks/use-emptied-once-closed";
@@ -61,7 +62,7 @@ export const AddProjectMembersModal = observer(function AddProjectMembersModal(p
   } = useMember();
   // form info
   const {
-    formState: { errors, isSubmitting, submitCount },
+    formState: { errors, isSubmitting, submitCount, isDirty },
     watch,
     setValue,
     reset,
@@ -70,6 +71,7 @@ export const AddProjectMembersModal = observer(function AddProjectMembersModal(p
   } = useForm<FormValues>({ defaultValues, shouldFocusError: false });
   // the first field refused takes the focus once its message shows (useRefusedFocus), not react-hook-form's before
   const formRef = useRefusedFocus<HTMLFormElement>(submitCount);
+  useUnsentForm(isOpen && isDirty && !isSubmitting, { close: onClose });
   const { fields, append, remove } = useFieldArray({
     control,
     name: "members",

@@ -5,7 +5,7 @@ import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { DraftCreate, DraftUpdate, DuplicateAssetRequest, IssueCreate } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
-import { click, allNamed } from "@/lib/fake-dom";
+import { allNamed, button, click, type } from "@/lib/fake-dom";
 import { StoreContext } from "@/hooks/store/store-context";
 import { contentAssetOf } from "@/store/asset/fake-assets";
 import { cycleRequests, rowOf } from "@/store/planning/fake-cycles";
@@ -15,7 +15,7 @@ import { json, problem, type Call } from "@/lib/auth/fake-nerve";
 import { toasts } from "@/lib/fake-toast";
 import { contentImageIDs } from "@/hooks/editor/verify-images";
 import { editor } from "../fake-body-images";
-import { DraftIssueBlock } from "../workspace-draft/draft-issue-block";
+import { DraftRow } from "../workspace-draft/fake-draft-row";
 import { CreateUpdateIssueModalBase } from "./base";
 import type { IssuesModalProps } from "./modal";
 import type { IssueModalMode } from "./mode";
@@ -24,6 +24,7 @@ import { draftFilesTab } from "./fake-draft-files";
 type Tab = Awaited<ReturnType<typeof draftFilesTab>>;
 const m = vi.hoisted(() => ({ projects: [] as string[], tab: undefined as unknown }));
 vi.mock("@/components/editor/rich-text/editor", () => import("@/components/editor/rich-text/editor-implementation"));
+vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
 vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "ws" }) }));
 vi.mock("@/hooks/use-issue-layout-store", () => ({ useIssueStoreType: () => EIssuesStoreType.PROJECT }));
 vi.mock("@/hooks/use-issues-actions", () => ({
@@ -110,7 +111,7 @@ async function copyDraft() {
   await act(async () =>
     tab.renderer.render(
       <StoreContext.Provider value={tab.app}>
-        <DraftIssueBlock workspaceSlug="ws" issueId={source.id} />
+        <DraftRow draftId={source.id} />
       </StoreContext.Provider>
     )
   );
@@ -226,7 +227,7 @@ it.each(["retry", "close"] as const)(
     tab.control.duplicate = (call, source) => {
       if (source.id !== s2 || refused) return duplicate(call, source);
       refused = true;
-      call.answer(problem(404, "asset.not_found"));
+      call.answer(problem(503, "server_busy"));
     };
     await copyIssue();
     await tab.submit();
@@ -254,6 +255,78 @@ it.each(["retry", "close"] as const)(
   }
 );
 
+// No retry would find a file that is gone, or that is not the person's to read: the rest is saved, and he is told.
+it.each([
+  { copied: "a work item", status: 404, code: "asset.not_found" },
+  { copied: "a work item", status: 409, code: "asset.object_missing" },
+  { copied: "a draft", status: 404, code: "asset.not_found" },
+  { copied: "a draft", status: 409, code: "asset.object_missing" },
+])("a copy of $copied is made without an image whose file is gone ($code), and says which", async (row) => {
+  const { duplicate } = tab.control;
+  tab.control.duplicate = (call, source) =>
+    source.id === s1 ? call.answer(problem(row.status, row.code)) : duplicate(call, source);
+  const source = row.copied === "a draft" ? await copyDraft() : (await copyIssue(), undefined);
+  await tab.submit();
+  await tab.waitFor(() => toasts.length === 1, "said");
+
+  expect(toasts.map(({ type: kind, message }) => [kind, message])).toEqual([
+    ["warning", "content_files.copy.saved_without_images 1 1 2"],
+  ]);
+  const made = source ? tab.drafts().find((draft) => draft.id !== source.id)!.payload : tab.issues[0]!;
+  expect(made.description_html).toMatch(/^<p>First<\/p><p>Second<\/p><image-component [^>]*><\/image-component>$/);
+  expect(contentImageIDs(made.description_html!)).toEqual(created().copies);
+  expect([creates().length, duplicates().length, publishes().length]).toEqual([1, 2, source ? 0 : 1]);
+  expect(text()).not.toContain("content_files.copy.kept");
+});
+
+// Its images' files went with the draft.
+it.each([
+  { gone: "all of its images", kept: [], left: "<p>First</p><p>Second</p>", places: "1 and 2" },
+  { gone: "one of its images", kept: [s1], left: undefined, places: "2" },
+])("the form of a draft deleted elsewhere is saved as a new one without $gone, and says which", async (row) => {
+  const draft = await tab.seed({ payload: { name: "Source", description_html: body } }, [s1, s2]);
+  await tab.openDraft(draft.id);
+  await tab.waitFor(() => !!editor(), "draft editor");
+  tab.deleteElsewhere(draft.id, row.kept);
+  await type(document.querySelector('input[name="name"]'), "Typed since");
+  await tab.submit();
+  await tab.waitFor(() => text().includes("content_files.draft.gone"), "gone draft");
+  await tab.submit();
+  await tab.waitFor(() => tab.close.mock.calls.length === 1, "saved as a new draft");
+
+  expect(tab.drafts()).toHaveLength(1);
+  const { name, description_html: html } = tab.drafts()[0]!.payload;
+  expect(name).toBe("Typed since");
+  if (row.left) expect(html).toBe(row.left);
+  else expect(contentImageIDs(html!)).toEqual(created().copies);
+  expect(duplicates()).toHaveLength(2);
+  // how many, which, of how many
+  const said = `content_files.copy.saved_without_images ${2 - row.kept.length} ${row.places} 2`;
+  expect(toasts.map(({ type: kind, message }) => [kind, message])).toEqual([["warning", said]]);
+});
+
+it("the form of a draft deleted elsewhere keeps its new draft when an image's copy fails otherwise, and goes on with it", async () => {
+  const draft = await tab.seed({ payload: { name: "Source", description_html: body } }, [s1, s2]);
+  await tab.openDraft(draft.id);
+  await tab.waitFor(() => !!editor(), "draft editor");
+  tab.deleteElsewhere(draft.id, [s1, s2]);
+  await type(document.querySelector('input[name="name"]'), "Typed since");
+  await tab.submit();
+  await tab.waitFor(() => text().includes("content_files.draft.gone"), "gone draft");
+  const { duplicate } = tab.control;
+  tab.control.duplicate = (call) => call.answer(problem(503, "server_busy"));
+  await tab.submit();
+  await tab.waitFor(() => text().includes("content_files.copy.kept"), "kept draft");
+  // what is said of the form is true: it is in a draft by now
+  expect(text()).not.toContain("content_files.draft.gone");
+  tab.control.duplicate = duplicate;
+  await tab.submit();
+  await tab.waitFor(() => tab.close.mock.calls.length === 1, "saved as a new draft");
+  expect(creates()).toHaveLength(1);
+  expect(contentImageIDs(tab.drafts()[0]!.payload.description_html!)).toHaveLength(2);
+  expect(toasts.at(-1)!.message).toBe("draft_created");
+});
+
 it("an unconfirmed draft creation is checked against the drafts before the user allows another attempt", async () => {
   let lost = true;
   const create = tab.control.create;
@@ -269,8 +342,16 @@ it("an unconfirmed draft creation is checked against the drafts before the user 
   await act(async () => vi.advanceTimersByTimeAsync(100));
   expect(creates()).toHaveLength(1);
   const reads = tab.calls("GET", "/api/v0/workspaces/ws/drafts").length;
-  await click("content_files.copy.verify");
+  const { hold } = tab.control;
+  tab.control.hold = (call) => call.method === "GET" && call.path === "/api/v0/workspaces/ws/drafts";
+  const verify = button("content_files.copy.verify");
+  await act(async () => verify.click());
+  // it takes no other press while the drafts are read, and is not disabled, which would cost it the focus
+  expect([verify.disabled, verify.getAttribute("aria-disabled")]).toEqual([false, "true"]);
+  await act(async () => verify.click());
   await tab.waitFor(() => tab.calls("GET", "/api/v0/workspaces/ws/drafts").length === reads + 1, "drafts read");
+  tab.control.hold = hold;
+  await act(async () => tab.held[0]!.answer(json(200, { data: [], total: 0, next_cursor: null })));
   await click("content_files.copy.allow_retry");
   await tab.submit();
   await tab.waitFor(() => tab.issues.length === 1, "published after the check");
@@ -340,6 +421,43 @@ it.each(["unchecked", "already published"] as const)(
   }
 );
 
+// Refused, the copy says where its draft is kept: the user may go on there, and then come back to the form.
+it.each(["draft.keep_mine", "copy.use_draft"] as const)(
+  "a copy whose draft was changed among the drafts since is not saved over that until the user says so (%s)",
+  async (answer) => {
+    let refused = false;
+    const publish = tab.control.publish;
+    tab.control.publish = (call, draft) => {
+      if (refused) return publish(call, draft);
+      refused = true;
+      call.answer(problem(409, "project.archived"));
+    };
+    await copyIssue();
+    await tab.submit();
+    await tab.waitFor(() => text().includes("content_files.copy.kept"), "refused publish");
+    const { target } = created();
+    const kept = () => tab.drafts().find((row) => row.id === target)!;
+    await act(async () => vi.advanceTimersByTimeAsync(100));
+    const elsewhere = { payload: { ...kept().payload, name: "Renamed elsewhere", priority: "high" } };
+    tab.control.update({ body: elsewhere, answer: () => {} } as unknown as Call, kept());
+    await tab.submit();
+    await tab.waitFor(() => text().includes("content_files.copy.conflict"), "the conflict");
+    expect(kept().payload).toEqual(elsewhere.payload);
+    expect(publishes()).toHaveLength(1);
+    await click(`content_files.${answer}`);
+    if (answer === "copy.use_draft") {
+      expect(tab.close).toHaveBeenCalledTimes(1);
+      expect(toasts.map((toast) => toast.message)).toContain("content_files.copy.kept_closed");
+      expect(kept().payload).toEqual(elsewhere.payload);
+      return;
+    }
+    await tab.submit();
+    await tab.waitFor(() => tab.issues.length === 1, "published once kept");
+    expect(tab.issues[0]!.name).toBe("Copy");
+    expect(creates()).toHaveLength(1);
+  }
+);
+
 it("a copy without images keeps the direct work item creation and makes no draft", async () => {
   await copyIssue("<p>Only text</p>");
   await tab.submit();
@@ -353,7 +471,7 @@ const createMore = () => click(document.querySelector<HTMLElement>('[role="switc
 /** What a reader sees of a description: its text, and which images it refers to. */
 const seenIn = (html: string) => ({
   text: new DOMParser().parseFromString(html, "text/html").body.textContent,
-  images: contentImageIDs(html).ids,
+  images: contentImageIDs(html),
 });
 /** The description's editor itself, as TipTap leaves it on its element: its document is what it shows. */
 const tiptap = () =>

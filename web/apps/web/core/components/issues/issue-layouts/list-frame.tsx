@@ -4,23 +4,54 @@ import { observer } from "mobx-react";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
 import { cn } from "@nerve/utils";
+// components
+import { ReadGate } from "@/components/common/read-gate";
 // hooks
 import { useIssuesStore } from "@/hooks/use-issue-layout-store";
+import { listReads } from "@/hooks/use-issue-list-refresh";
+import { useShellReads } from "@/hooks/use-shell-reads";
+// lib
+import { failureOf, type PageRead } from "@/lib/page-read";
+
+type Props = {
+  /** The page's own reads besides the list's: its preferences', the labels' its filters offer. */
+  reads?: readonly PageRead[];
+  children: ReactNode;
+};
 
 /**
- * What a page of work items scrolls its layout in, by the store type around it. A line along its top says that the list
- * it shows is read again, however far it is scrolled, its rows staying in use: it is never marked as busy (aria-busy),
- * which has a screen reader such as JAWS leave out all that it holds. What there is to see of a first read, or of a next
- * page, the layout draws itself (IssueLayoutHOC).
+ * What a page of work items scrolls its layout in, by the store type around it. It is shown by all that the page reads
+ * (ReadGate): its list, but while that has no rows, or is refused, which the layout says in their place
+ * (IssueLayoutHOC), as it is the layout that has the list read and must stay for that; its own other reads (reads); and
+ * those of the shell's directories around it (useShellReads), whose members, states, labels, cycles and modules its
+ * rows name and its filters offer. As one fails, the list stays as it was, or lacks what the read was to give, under
+ * the one line that says so, which stands above what scrolls; as nerve refuses one, the list goes. A line along its top
+ * says that the list it shows is read again, however far it is scrolled, its rows staying in use: it is never marked as
+ * busy (aria-busy), which has a screen reader such as JAWS leave out all that it holds. What there is to see of a next
+ * page, the layout draws itself. It is marked (data-issue-list) for what in it goes as it is pressed, whose focus it is
+ * given (NoMatchEmptyState).
  */
-export const IssueListFrame = observer(function IssueListFrame({ children }: { children: ReactNode }) {
+export const IssueListFrame = observer(function IssueListFrame({ reads = [], children }: Props) {
   const { issues } = useIssuesStore();
+  const list = listReads(issues.currentList);
+  const own = issues.total === undefined || failureOf(list)?.denied ? [] : list;
   const reading = issues.getIssueLoader() === "mutation";
   return (
-    <div className="relative h-full w-full overflow-auto bg-surface-1">
-      {reading && <ReadingLine />}
-      {children}
-    </div>
+    <ReadGate reads={[...own, ...reads, ...Object.values(useShellReads())]} held={children}>
+      {(layout) => (
+        <div
+          data-issue-list
+          className={cn(
+            "relative h-full w-full overflow-auto bg-surface-1 outline-none",
+            // the layout would cover an outline of its own
+            "focus-visible:after:pointer-events-none focus-visible:after:absolute focus-visible:after:inset-0 focus-visible:after:z-20 focus-visible:after:border focus-visible:after:border-accent-strong"
+          )}
+        >
+          {reading && <ReadingLine />}
+          {layout}
+        </div>
+      )}
+    </ReadGate>
   );
 });
 

@@ -44,14 +44,13 @@ export const ArchivedModulesView = observer(function ArchivedModulesView(props: 
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="flex h-full w-full justify-between">
+      <ModulePeekOverview projectId={projectId} workspaceSlug={workspaceSlug}>
         <div className="vertical-scrollbar scrollbar-lg flex h-full w-full flex-col overflow-y-auto">
           {rows.map((row) => (
             <ModuleListItem key={row.id} moduleId={row.id} workspaceSlug={workspaceSlug} projectId={projectId} />
           ))}
         </div>
-        <ModulePeekOverview projectId={projectId} workspaceSlug={workspaceSlug} />
-      </div>
+      </ModulePeekOverview>
     </div>
   );
 });

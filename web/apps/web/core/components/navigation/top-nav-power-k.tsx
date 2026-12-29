@@ -21,7 +21,11 @@ import { usePowerK } from "@/hooks/store/use-power-k";
 import { useParams } from "react-router";
 import { useExpandableSearch } from "@/hooks/use-expandable-search";
 
-/** The top navigation's search box: the commands' host (usePaletteHost) in a panel that opens under it. */
+/**
+ * The top navigation's search box: the commands' host (usePaletteHost) in a panel that opens under it. On a narrow
+ * window it opens over the whole of the bar, which it is then placed by; on a phone's it is an icon until then, the
+ * input over it unseen, so that a press on it and Tab find there what they find on a wide one.
+ */
 export const TopNavPowerK = observer(() => {
   // router
   const { workspaceSlug, projectId, workItem } = useParams();
@@ -45,7 +49,7 @@ export const TopNavPowerK = observer(() => {
     setIsWorkspaceLevel,
     handleKeyDown: handleHostKey,
     shouldFilter,
-  } = usePaletteHost({ context, isOpen, onClose: closePanel, escapeEmptiesFirst: false });
+  } = usePaletteHost({ context, isOpen, onClose: closePanel });
   const { searchTerm, setSearchTerm } = list;
 
   useLayoutEffect(() => () => closePanel(), [workspaceSlug, projectId, workItem, closePanel]);
@@ -76,23 +80,28 @@ export const TopNavPowerK = observer(() => {
   };
 
   return (
-    // marked while open, as Headless UI marks its menus: the top navigation rises by it (top-navigation-root.tsx). The
-    // field cannot say it itself: aria-expanded is a combobox's, not a text field's
-    <div ref={containerRef} tabIndex={-1} className="relative outline-none" data-open={isOpen || undefined}>
+    <div ref={containerRef} tabIndex={-1} className="relative outline-none max-md:static">
       <div
-        className={cn("relative z-30 flex w-[364px] items-center transition-all duration-300 ease-in-out", {
-          "w-[554px]": isOpen,
-        })}
+        className={cn(
+          "relative z-30 flex w-[364px] items-center transition-all duration-300 ease-in-out max-md:max-w-full max-md:transition-none",
+          isOpen
+            ? "w-[554px] max-md:absolute max-md:inset-x-4.5 max-md:top-1.5 max-md:w-auto"
+            : "max-[480px]:size-8 max-[480px]:rounded-md max-[480px]:focus-within:outline-2 max-[480px]:focus-within:outline-accent-strong"
+        )}
       >
         <div
           className={cn(
             "flex h-7 w-full items-center rounded-lg border border-subtle-1 bg-layer-2 p-2 transition-colors duration-200",
-            {
-              "bg-layer-1": isOpen,
-            }
+            isOpen
+              ? "bg-layer-1"
+              : "max-[480px]:h-full max-[480px]:justify-center max-[480px]:rounded-md max-[480px]:border-0 max-[480px]:bg-transparent max-[480px]:p-0 max-[480px]:hover:bg-layer-transparent-hover"
           )}
         >
-          <SearchOutline className="mr-2 size-3.5 shrink-0 text-placeholder" />
+          <SearchOutline
+            className={cn("mr-2 size-3.5 shrink-0 text-placeholder", {
+              "max-[480px]:mr-0 max-[480px]:size-5 max-[480px]:text-icon-tertiary": !isOpen,
+            })}
+          />
           <input
             ref={inputRef}
             type="text"
@@ -106,7 +115,10 @@ export const TopNavPowerK = observer(() => {
             onKeyDown={handleKeyDown}
             placeholder={t("power_k.search_commands")}
             aria-label={t("power_k.search_commands")}
-            className="placeholder-text-placeholder min-w-0 flex-1 bg-transparent text-13 text-primary outline-none"
+            className={cn(
+              "placeholder-text-placeholder min-w-0 flex-1 bg-transparent text-13 text-primary outline-none",
+              { "max-[480px]:absolute max-[480px]:inset-0 max-[480px]:cursor-pointer max-[480px]:opacity-0": !isOpen }
+            )}
           />
           {searchTerm && (
             <button
@@ -124,7 +136,7 @@ export const TopNavPowerK = observer(() => {
         className={cn(
           "shadow-lg absolute -top-[6px] left-1/2 z-20 flex -translate-x-1/2 flex-col overflow-hidden rounded-md border border-subtle bg-surface-1 px-0 pt-10 transition-all duration-300 ease-in-out",
           {
-            "max-h-[80vh] w-[574px] opacity-100": isOpen,
+            "max-h-[80vh] w-[574px] opacity-100 max-md:top-0 max-md:w-[calc(100%-1rem)]": isOpen,
             "h-0 w-0 opacity-0": !isOpen,
           }
         )}

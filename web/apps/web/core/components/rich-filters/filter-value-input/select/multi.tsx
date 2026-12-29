@@ -53,7 +53,7 @@ export const MultiSelectFilterValueInput = observer(function MultiSelectFilterVa
         customButton={<SelectedOptionsDisplay<string> selectedValue={condition.value} options={options} />}
         defaultOpen={getFilterValueLength(condition.value) === 0}
       />
-      {error !== undefined && <FilterOptionsError retry={retry} disabled={isDisabled} />}
+      {error !== undefined && <FilterOptionsError error={error} retry={retry} disabled={isDisabled} />}
     </>
   );
 });

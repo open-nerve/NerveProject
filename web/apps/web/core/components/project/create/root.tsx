@@ -9,9 +9,10 @@ import { observer } from "mobx-react";
 import { FormProvider, useForm } from "react-hook-form";
 import { useTranslation } from "@nerve/i18n";
 import { CoverImage } from "@/components/common/cover-image";
+import { useUnsentForm } from "@/components/common/leave-guard";
 import { useWorkspace } from "@/hooks/store/use-workspace";
 import { useProfileUpload } from "@/hooks/use-profile-upload";
-import useKeypress from "@/hooks/use-keypress";
+import { useOwnEscape } from "@/hooks/use-own-escape";
 import { usePlatformOS } from "@/hooks/use-platform-os";
 import { projectCoverURL } from "@/helpers/project-covers";
 import { useRefusedFocus } from "@/lib/refused-focus";
@@ -74,7 +75,7 @@ const ProjectCreationFields = observer(function ProjectCreationFields({
     setValue,
     getValues,
     watch,
-    formState: { isSubmitting, submitCount, errors },
+    formState: { isSubmitting, submitCount, errors, isDirty },
   } = methods;
   const { isMobile } = usePlatformOS();
   const formRef = useRefusedFocus<HTMLFormElement>(submitCount);
@@ -124,15 +125,18 @@ const ProjectCreationFields = observer(function ProjectCreationFields({
       }
     });
   };
-  const handleClose = () => {
-    if (pending.current || coverPending.current || busy) return;
-    if (life.current.mounted) {
-      life.current.mounted = false;
-      upload?.dispose();
-      onClose();
-    }
+  /** Closes it with all that it holds, a cover on its way too. */
+  const abandon = () => {
+    if (!life.current.mounted) return;
+    life.current.mounted = false;
+    upload?.dispose();
+    onClose();
   };
-  useKeypress("Escape", () => {
+  const handleClose = () => {
+    if (!pending.current && !coverPending.current && !busy) abandon();
+  };
+  useUnsentForm(isDirty && !creating, { close: abandon });
+  useOwnEscape(() => {
     if (pending.current || coverPending.current || busy) return;
     if (coverOpen) {
       upload?.cancel();

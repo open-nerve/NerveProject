@@ -10,6 +10,7 @@ import type { WorkspaceInvitation, WorkspaceInvitationsCreate } from "@nerve/api
 import { useTranslation } from "@nerve/i18n";
 import { EModalWidth, EModalPosition, ModalCore } from "@nerve/ui";
 // components
+import { useUnsentForm } from "@/components/common/leave-guard";
 import { InvitationModalActions } from "@/components/workspace/invite-modal/actions";
 import { InvitationFields } from "@/components/workspace/invite-modal/fields";
 import { InvitationForm } from "@/components/workspace/invite-modal/form";
@@ -38,6 +39,7 @@ export const SendWorkspaceInvitationModal = observer(function SendWorkspaceInvit
     });
 
   useEmptiedOnceClosed(isOpen, clear);
+  useUnsentForm(isOpen && formState.isDirty && !formState.isSubmitting, { close: onClose });
 
   return (
     <ModalCore isOpen={isOpen} dismiss={onClose} position={EModalPosition.TOP} width={EModalWidth.XXL}>

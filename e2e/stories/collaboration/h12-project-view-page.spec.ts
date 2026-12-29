@@ -2,12 +2,13 @@ import { randomUUID } from "node:crypto";
 
 import { expectArrival, moveWithinApp } from "../../fixtures/addresses";
 import { expectQuietConsole, failedLoads, watchPage } from "../../fixtures/browser";
-import { menuEntries } from "../../fixtures/cycle-pages";
+import { itemMenu, menuEntries } from "../../fixtures/cycle-pages";
 import { addCondition } from "../../fixtures/issue-filters-page";
 import { createIssue } from "../../fixtures/issues";
 import { retryButton } from "../../fixtures/locators/controls";
 import { displayButton, removeFilterButtons } from "../../fixtures/locators/list-controls";
 import { APP, FAVORITES, PROJECT, PROJECT_MEMBER, VISIT, WORKSPACE, valued } from "../../fixtures/mounts";
+import { LONG_NAME, expectInSight } from "../../fixtures/page-header";
 import { seenBy } from "../../fixtures/people";
 import { shownItems } from "../../fixtures/planning-list-pages";
 import { answerTo, holdAnswer, readsSettled, recordApi, sentHeld } from "../../fixtures/requests";
@@ -30,7 +31,7 @@ import {
   viewsPath,
   viewsRead,
 } from "../../fixtures/view-pages";
-import { savedQuery, viewCalls, viewDefaults } from "../../fixtures/views";
+import { savedQuery, viewCalls } from "../../fixtures/views";
 
 // H12's page version, a project's view's page (M7 design 3.7; P6a spec 2.2, 2.6, 2.7, 2.11; R2, R6, R9, R10, R29):
 // opened, it reads the view once, its own read whatever SWR keeps, and then the project's work items under the view's
@@ -197,6 +198,7 @@ test("H12 (page): the header of a view's page gives the crumbs to the project's 
     await crumbsAlone();
     await page.getByRole("button", { name: "View other views", exact: true }).click();
     await expectArrival(page, viewsPath(w.slug, w.web.id));
+    await expect(pageMain(page).getByRole("button", { name: "Add view", exact: true })).toBeVisible();
     await readsSettled(recorded);
   });
   await test.step("Ops' view, under Web: not Web's, so not found either", async () => {
@@ -253,11 +255,23 @@ test("H12 (page): the header of a view's page gives the crumbs to the project's 
   });
 });
 
+// The view's name, as long as it is, is cut short in its crumb: the header keeps the view's options in the page.
+test("H12 (page): the header of a view's page has the view's options in sight at any width, its name long", async ({
+  api,
+  signedInPage,
+}, testInfo) => {
+  const w = await viewWorld(api, testInfo);
+  const view = await w.view(w.alice, { name: LONG_NAME });
+  const page = await signedInPage(w.alice.tokens);
+  await expectInSight(page, viewPath(w.slug, w.web.id, view.id), itemMenu(page, LONG_NAME));
+  expect(await menuEntries(page, LONG_NAME)).toContain("Edit");
+});
+
 // Alice's view Mine: her urgent condition is the draft's, offering Update view; its answer held, the button says
 // Confirming and the conditions, Add filter, Clear all, Save view, the layouts and the display stop; let through, it
 // says so and goes, the controls back, nerve's view the page's words and display, as nerve reads it back; bob, a
 // member, is offered neither Update view nor Edit; her Backlog condition, Web's views turned off meanwhile, is
-// refused: said why, the controls back, the draft and Update view kept.
+// refused: said why, the controls back, the draft and Update view kept, which has the focus again.
 test("H12 (page): alice changes the filters of her view and saves them by Update view, which waits for nerve", async ({
   api,
   baseURL,
@@ -298,11 +312,8 @@ test("H12 (page): alice changes the filters of her view and saves them by Update
   await expect(rowButton(page, "Update view")).toHaveCount(0);
   await expect(rowButton(page, "Confirming")).toHaveCount(0);
   await expectDraftControls(page, true, 1);
-  const body = {
-    filters: { priority: ["urgent"] },
-    display_filters: viewDefaults.display_filters,
-    display_properties: viewDefaults.display_properties,
-  };
+  // What the page changed of the view, and no more.
+  const body = { filters: { priority: ["urgent"] } };
   expect(saved.body).toEqual(body);
   const updated = await answer.json();
   expect(updated).toEqual({ ...mine, ...body, updated_at: updated.updated_at });
@@ -328,14 +339,15 @@ test("H12 (page): alice changes the filters of her view and saves them by Update
   await expect(rowButton(page, "Update view")).toBeVisible();
   await readsSettled(recorded);
   await turnViews(api, w.alice.token, w.web, false);
-  const refused = await sentHeld(page, "PATCH", change, () => rowButton(page, "Update view").click());
+  await rowButton(page, "Update view").focus();
+  const refused = await sentHeld(page, "PATCH", change, () => page.keyboard.press("Enter"));
   await expectDraftControls(page, false, 2);
   expect((await refused.release()).status()).toBe(409);
   await expect(toast(page, "Views are turned off in this project. Turn them on to change them.")).toBeVisible();
   await expectDraftControls(page, true, 2);
-  await expect(rowButton(page, "Update view")).toBeVisible();
+  await expect(rowButton(page, "Update view")).toBeFocused();
   await expect.poll(() => shownItems(page)).toEqual(["Crash"]);
-  expect(refused.body).toEqual({ ...body, filters: { priority: ["urgent"], state_id: [states.Backlog] } });
+  expect(refused.body).toEqual({ filters: { priority: ["urgent"], state_id: [states.Backlog] } });
   expect(await viewCalls(api).read(w.alice.token, mine.id)).toEqual({ status: 200, view: updated });
 
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[`409 PATCH ${change}`], [], []]);

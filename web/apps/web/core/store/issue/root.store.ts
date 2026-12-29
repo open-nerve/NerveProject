@@ -4,14 +4,16 @@
  * See the LICENSE file for details.
  */
 
-import { computed, makeObservable, observable, runInAction } from "mobx";
+import { computed, makeObservable } from "mobx";
 // types
 import type { ApiClient, MemberUser, State, Label, Issue, ProjectIssueFilters } from "@nerve/api-client";
 import { EIssuesStoreType } from "@nerve/types";
 // store
 import type { IIssueDetail } from "@/store/issue/issue-details/root.store";
 import { IssueDetail } from "@/store/issue/issue-details/root.store";
+import type { OwnRole } from "@/store/permission-reads";
 import type { RootStore } from "@/store/root.store";
+import type { SessionStore } from "@/store/session.store";
 // issues data store
 import { ArchivedIssuesFilter, ArchivedIssues } from "./archived";
 import type { IIssueStore } from "./issue.store";
@@ -51,8 +53,7 @@ import { toCycleFilters, toModuleFilters } from "@/lib/issue-list/issue-filters"
 import type { PagePart } from "@/lib/issue-list/paged-groups.refs";
 import type { IssueListBinding } from "./helpers/issue-list-binding";
 import { ListCatalog } from "./helpers/issue-list-catalog";
-import { PermissionReads } from "./permission-reads";
-import { DetailResource, type DetailRegistration } from "./issue-details/resource";
+import type { HeldResource } from "./issue-details/resource";
 import { IssueRetention } from "./issue-retention";
 import { IssueSearch } from "./issue-search";
 import { IssueDetailService } from "@/services/issue/issue-detail.service";
@@ -65,7 +66,7 @@ import { IntakeService } from "@/services/issue/intake.service";
 
 export type IIssueRootStore = IssueRootStore;
 export type IssueWriteScope = Readonly<{ workspaceSlug: string; projectID: string; workspaceID: string }>;
-export type IssueReadToken = Readonly<{ owner: symbol; serial: number; permission: number; member: boolean }>;
+export type IssueReadToken = Readonly<{ owner: symbol; serial: number; permission: number; member: OwnRole }>;
 /** What a page of a list was read of: a part of the list, or the whole of it (null). */
 export type ListPageRead = Readonly<{ list: IssueListBinding; part: PagePart | null }>;
 
@@ -138,7 +139,14 @@ export class IssueRootStore {
   intake: IIntakeStore;
 
   readonly owner = Symbol("issue-root");
-  active = true;
+  private readonly session: SessionStore;
+  /** The session's own answers (SessionStore), for what is of the work items, which has this store alone. */
+  get active(): boolean {
+    return this.session.active;
+  }
+  get permissionReads(): SessionStore["permissionReads"] {
+    return this.session.permissionReads;
+  }
   readonly api: IssueApiService;
   readonly detailApi: IssueDetailService;
   readonly commentApi: IssueCommentService;
@@ -156,8 +164,7 @@ export class IssueRootStore {
   readonly verification = new IssueVerification(this);
   private readonly deletions = new Map<string, { serial: number; workspaceID: string }>();
   private readonly lists = new Set<IssueListBinding>();
-  private readonly resources = new Set<DetailRegistration>();
-  readonly permissionReads: PermissionReads;
+  private readonly resources = new Set<HeldResource>();
   /** The states, labels, members, cycles and modules by which the lists of this generation place their rows. */
   readonly listCatalog: ListCatalog;
   /** The user's changes of this generation that nerve has yet to answer. */
@@ -185,7 +192,6 @@ export class IssueRootStore {
     this.searchApi = new IssueSearchService(api);
     this.intakeApi = new IntakeService(api);
     makeObservable(this, {
-      active: observable,
       currentUserId: computed,
       workspaceSlug: computed,
       stateMap: computed,
@@ -194,7 +200,8 @@ export class IssueRootStore {
     });
 
     this.rootStore = rootStore;
-    this.permissionReads = new PermissionReads(rootStore, (workspaceID, projectID, memberOnly) => {
+    this.session = rootStore.session;
+    this.session.watchPermissions((workspaceID, projectID, memberOnly) => {
       for (const resource of this.resources)
         if (resource.affects(workspaceID, projectID, memberOnly)) resource.invalidate();
       for (const list of this.lists)
@@ -244,15 +251,10 @@ export class IssueRootStore {
     this.intake = new IntakeStore(this);
   }
   assertActive(): void {
-    if (!this.active) throw new SessionChangedError();
+    this.session.assertActive();
   }
-  retire(): void {
-    if (!this.active) return;
-    this.permissionReads.retire();
+  dispose(): void {
     this.issueCalendarView.dispose();
-    runInAction(() => {
-      this.active = false;
-    });
     for (const resource of this.resources) resource.dispose();
   }
   /** From now on the list is told of every write and every read that may concern it, until it is taken off again. */
@@ -268,22 +270,22 @@ export class IssueRootStore {
     return new IssueSearch(this, workspace, query);
   }
   /** What hangs on the work items (their comments, links, relations and so on), by work item. */
-  resourcesByIssue(): Map<string, DetailResource<unknown>[]> {
-    const found = new Map<string, DetailResource<unknown>[]>();
+  resourcesByIssue(): Map<string, HeldResource[]> {
+    const found = new Map<string, HeldResource[]>();
     for (const resource of this.resources) {
-      const issueID = resource instanceof DetailResource ? resource.scope.issueID : undefined;
-      if (issueID) found.set(issueID, [...(found.get(issueID) ?? []), resource as DetailResource<unknown>]);
+      const { issueID } = resource.scope;
+      if (issueID) found.set(issueID, [...(found.get(issueID) ?? []), resource]);
     }
     return found;
   }
-  registerResource(resource: DetailRegistration): () => void {
+  registerResource(resource: HeldResource): () => void {
     this.assertActive();
     this.resources.add(resource);
     return () => {
       this.resources.delete(resource);
     };
   }
-  captureRead(member = false): IssueReadToken {
+  captureRead(member: OwnRole = false): IssueReadToken {
     this.assertActive();
     return Object.freeze({
       owner: this.owner,
@@ -291,11 +293,6 @@ export class IssueRootStore {
       permission: this.permissionReads.capture(),
       member,
     });
-  }
-  /** A workspace owner's write uses the same permission history, without project or issue deletion watermarks. */
-  captureWorkspaceWrite(workspaceID: string): () => boolean {
-    const permission = this.permissionReads.capture();
-    return () => this.active && this.permissionReads.currentWorkspace(permission, workspaceID);
   }
   /** Whether the session and the caller's permissions are still those the token was taken under. */
   isPermitted(token: IssueReadToken, projectIDs: string[], workspaceID?: string): boolean {

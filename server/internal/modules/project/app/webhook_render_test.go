@@ -154,17 +154,18 @@ func TestADeletedProjectIsGoneForWhoReadItBeforeItsDeletion(t *testing.T) {
 
 // A failing read or decision is the render's error, which the delivery retries, never an answer; and so is a project
 // that the full read does not find after the row read it undeleted, which one read-only snapshot never shows (M8 P2c
-// spec R6, re-106 m6).
+// spec R6, re-106 m6). With the error goes whether he had been judged to read it by then: only of such a delivery is
+// he told that it failed (M8 design 3.7).
 func TestAWebhookRenderOfAProjectFailsRatherThanGuess(t *testing.T) {
 	for _, c := range []struct {
-		name, fail       string
-		deleted, missing bool
+		name, fail                 string
+		deleted, missing, unjudged bool
 	}{
-		{name: "row", fail: "WebhookProjectRow"},
-		{name: "decision", fail: "Authorize"},
+		{name: "row", fail: "WebhookProjectRow", unjudged: true},
+		{name: "decision", fail: "Authorize", unjudged: true},
 		{name: "full read", fail: "GetProject"},
 		{name: "gone between the reads", missing: true},
-		{name: "deleted's decision", fail: "Authorize", deleted: true},
+		{name: "deleted's decision", fail: "Authorize", deleted: true, unjudged: true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			p := &renderPorts{row: &app.WebhookRow{WorkspaceID: renderAcme, Deleted: c.deleted, MemberAtDeletion: true}, fail: c.fail,
@@ -173,8 +174,8 @@ func TestAWebhookRenderOfAProjectFailsRatherThanGuess(t *testing.T) {
 				p.project = &domain.Project{ID: renderWeb}
 			}
 			got, err := p.render().Project(context.Background(), renderOwner, renderWeb)
-			if err == nil || got.Seen != shared.RenderHidden {
-				t.Fatalf("Project = %+v, %v; want an error", got, err)
+			if err == nil || (got.Seen == shared.RenderHidden) != c.unjudged {
+				t.Fatalf("Project = %+v, %v; want an error, hidden %t", got, err, c.unjudged)
 			}
 		})
 	}

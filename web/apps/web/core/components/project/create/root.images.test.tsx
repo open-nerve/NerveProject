@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
+import { useNavigate } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { answerLeave, GuardedPage, leaveQuestion } from "@/components/common/fake-held-input";
 import { button, click } from "@/lib/fake-dom";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { problem, type Call } from "@/lib/auth/fake-nerve";
@@ -14,8 +16,13 @@ import { projectPage } from "./fake-project-page";
 let tab: Awaited<ReturnType<typeof projectPage>>;
 let next: ReturnType<typeof vi.fn<(id: string) => void>>;
 let close: ReturnType<typeof vi.fn<() => void>>;
+/** The form in its dialog (create-project-modal.tsx), which keeps the focus of its fields. */
 const render = (slug = tab.workspace.slug) =>
-  tab.render(<CreateProjectForm workspaceSlug={slug} onClose={close} handleNextStep={next} />);
+  tab.render(
+    <div role="dialog">
+      <CreateProjectForm workspaceSlug={slug} onClose={close} handleNextStep={next} />
+    </div>
+  );
 const openUpload = async () => {
   await click("image_upload.change_cover");
   await click("project_cover.upload");
@@ -187,6 +194,32 @@ it("upload busy blocks submit and Escape; selecting a preset cancels it before a
   await waitForPickerDOM(() => next.mock.calls.length === 1, "preset creation");
   expect(tab.creations()[0]?.body).toMatchObject({ cover_builtin_id: "cover-02" });
   expect(tab.nerve.calls.filter((c) => c.path.endsWith("/complete"))).toHaveLength(0);
+});
+
+it("discarded as the page is left, it closes though its cover is still on its way, which goes no further", async () => {
+  let navigate: ReturnType<typeof useNavigate>;
+  function Elsewhere() {
+    navigate = useNavigate();
+    return null;
+  }
+  await tab.render(
+    <>
+      <CreateProjectForm workspaceSlug={tab.workspace.slug} onClose={close} handleNextStep={next} />
+      <Elsewhere />
+    </>,
+    ({ children }) => <GuardedPage at="/ws/projects">{children}</GuardedPage>
+  );
+  await tab.name();
+  await openUpload();
+  await tab.select();
+  await click("image_upload.upload_save");
+  await act(async () => until(() => tab.puts.length === 1, "held PUT"));
+  await act(async () => void navigate("/ws/drafts"));
+  await waitForPickerDOM(() => !!leaveQuestion(), "the question");
+  expect(close).not.toHaveBeenCalled();
+  await answerLeave("discard");
+  expect(close).toHaveBeenCalled();
+  expect(tab.puts[0]?.signal?.aborted).toBe(true);
 });
 
 it.each(["network", "unrecognized response"])(

@@ -6,11 +6,15 @@ import type { Draft, DraftCreate, IssueDetail } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 import { joinUrlPath } from "@nerve/utils";
-import { isRefusal } from "@/lib/api-error";
+import { isRefusal, problemCode } from "@/lib/api-error";
+import { DraftBase, wholeDraft } from "@/lib/draft-input";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
 import { contentImageIDs, withContentImages, withoutContentImages } from "@/hooks/editor/verify-images";
 import type { RootStore } from "@/store/root.store";
+
+/** nerve's refusals to copy an image whose file is not there, or is not the person's to read. */
+const FILE_GONE = new Set<string | undefined>(["asset.not_found", "asset.object_missing"]);
 
 /** The outcome of the previous attempt is unconfirmed; nothing is sent until the user has checked. */
 export class CopyUnconfirmedError extends Error {
@@ -32,6 +36,8 @@ export class ContentCopy {
   /** An unconfirmed publish whose target is no longer a draft: it most likely became a work item. */
   published = false;
   private readonly copies = new Map<string, string>();
+  /** What the saves of the target stand on: kept after a refusal, it may be changed among the drafts before the retry. */
+  private base: DraftBase | undefined = undefined;
   constructor(
     private readonly root: RootStore,
     private readonly slug: string
@@ -44,12 +50,13 @@ export class ContentCopy {
     });
   }
   static needed(html: string | undefined): boolean {
-    return contentImageIDs(html ?? "").ids.length > 0;
+    return contentImageIDs(html ?? "").length > 0;
   }
   get blocked(): boolean {
     return this.published || (this.unknown !== undefined && !this.checked);
   }
-  async run(input: DraftCreate, publish: boolean): Promise<Draft | IssueDetail> {
+  /** Makes the copy, and says which images it has to do without. */
+  async run(input: DraftCreate, publish: boolean): Promise<{ made: Draft | IssueDetail; lost: string[] }> {
     if (this.blocked) throw new CopyUnconfirmedError();
     const drafts = this.root.issue.workspaceDraftIssues;
     const html = input.payload.description_html ?? "";
@@ -68,15 +75,21 @@ export class ContentCopy {
     runInAction(() => {
       this.target = target;
     });
-    await this.copyImages(target, html);
-    const saved = { ...input, payload: { ...input.payload, description_html: withContentImages(html, this.copies) } };
-    const result = publish
-      ? await this.attempt("publish", () => drafts.moveIssue(this.slug, target.id, saved))
-      : await drafts.updateIssue(this.slug, target.id, saved);
+    const base = (this.base ??= new DraftBase(target));
+    const lost = await this.copyImages(target, html);
+    const description_html = withContentImages(withoutContentImages(html, lost), this.copies);
+    const saved = { ...input, payload: { ...input.payload, description_html } };
+    const made = publish
+      ? await this.attempt("publish", () =>
+          drafts.moveIssue(this.slug, target.id, base.input(wholeDraft(saved)), base.standOn)
+        )
+      : await drafts.updateIssue(this.slug, target.id, base.input(wholeDraft(saved)));
     this.reset();
-    return result;
+    return { made, lost };
   }
-  private async copyImages(target: Draft, html: string): Promise<void> {
+  /** Copies the images that are not copied yet, and returns those that no retry would copy. */
+  private async copyImages(target: Draft, html: string): Promise<string[]> {
+    const lost: string[] = [];
     const view = this.root.asset.openContent({
       kind: "draft",
       workspaceID: target.workspace_id,
@@ -84,13 +97,18 @@ export class ContentCopy {
       draftID: target.id,
     });
     try {
-      for (const source of contentImageIDs(html).ids) {
+      for (const source of contentImageIDs(html)) {
         if (this.copies.has(source)) continue;
-        // One at a time in document order, so a refusal leaves a known prefix that the retry continues from.
-        // oxlint-disable-next-line no-await-in-loop
-        const copy = await this.root.asset.duplicateImage(view, source, view.signal);
-        this.copies.set(source, copy.id);
+        try {
+          // oxlint-disable-next-line no-await-in-loop -- in document order: the retry goes on from where one is refused
+          const copy = await this.root.asset.duplicateImage(view, source, view.signal);
+          this.copies.set(source, copy.id);
+        } catch (error) {
+          if (!FILE_GONE.has(problemCode(error))) throw error;
+          lost.push(source);
+        }
       }
+      return lost;
     } finally {
       // The save and publish that follow must not find this lifetime still open.
       view.dispose();
@@ -126,6 +144,7 @@ export class ContentCopy {
   }
   private reset(): void {
     this.copies.clear();
+    this.base = undefined;
     runInAction(() => {
       this.target = undefined;
       this.unknown = undefined;
@@ -168,7 +187,7 @@ export const CopyNotice = observer(function CopyNotice({ copy, slug }: { copy: C
             <Button
               type="button"
               variant="secondary"
-              disabled={checking}
+              loading={checking}
               onClick={() => {
                 setChecking(true);
                 copy

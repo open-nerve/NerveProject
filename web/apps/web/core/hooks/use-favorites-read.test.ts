@@ -3,8 +3,16 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { emptyStores, stores } from "@/hooks/store/fake-store-hooks";
+import { drawnOnce } from "@/lib/fake-component";
 import { fetchHanded, handed, response } from "@/lib/fake-session-swr";
-import { acme, favoriteFolder, favoriteOfTarget, favoritesTab, listOf } from "@/store/favorites/fake-favorites";
+import {
+  acme,
+  favoriteFolder,
+  favoriteOfTarget,
+  favoritesTab,
+  listOf,
+  shownFavorites,
+} from "@/store/favorites/fake-favorites";
 import { workspaceOf } from "@/store/workspace/fake-workspaces";
 import { useFavoritesRead } from "./use-favorites-read";
 
@@ -12,8 +20,9 @@ import { useFavoritesRead } from "./use-favorites-read";
 // route's slug, the caller's role there by the slug; its admins and members read them, keyed by the workspace's id and
 // its slug (the store holds them by the id, nerve names the workspace by the slug); its guests, one with no role there
 // and a workspace the caller's list does not hold read nothing, and are given nothing. What it gives: the workspace,
-// the tree the store holds, the read's error and its retry. The hooks run as plain functions (fake-store-hooks.ts,
-// fake-session-swr.ts); the store is a real favorites store over a fake nerve. A real SWR's mount is the sidebar's test.
+// the tree the store holds, the read's error and its retry. The hook runs in a component drawn once, with
+// fake-store-hooks.ts and fake-session-swr.ts; the store is a real favorites store over a fake nerve. A real SWR's
+// mount is the sidebar's test.
 
 const tab = vi.hoisted(() => ({ current: undefined as unknown as ReturnType<typeof favoritesTab> }));
 vi.mock("@/lib/use-session-swr", () => import("@/lib/fake-session-swr"));
@@ -37,6 +46,8 @@ beforeEach(() => {
 });
 
 const [ADMIN, MEMBER, GUEST] = [20, 15, 5] as const;
+/** What the sidebar's read gives on a page of the workspace the route names, or of none. */
+const favoritesRead = (workspaceSlug: string | undefined) => drawnOnce(() => useFavoritesRead(workspaceSlug));
 
 it.each([
   ["an admin", ADMIN],
@@ -45,7 +56,7 @@ it.each([
   "%s reads the route's workspace's favorites, keyed by its id and its slug, into the store",
   async (_who, role) => {
     stores.workspaces = [workspaceOf("acme", { role }), workspaceOf("beta", { role: ADMIN })];
-    const read = useFavoritesRead("acme");
+    const read = favoritesRead("acme");
     expect(handed.map(([fetch]) => fetch)).toEqual([["FAVORITES", acme.id, "acme"]]);
     expect(read?.workspace).toEqual({ id: acme.id, slug: "acme" });
     expect(read?.tree).toBeUndefined();
@@ -58,8 +69,8 @@ it.each([
     const web = favoriteOfTarget("project", "p-web", "p-web", { sequence: 75535 });
     nerve.calls[0]!.answer(json(200, { data: [later, web] }));
     await fetched;
-    expect(store.lists.get(acme.id)).toEqual([later, web]);
-    expect(useFavoritesRead("acme")?.tree).toEqual(store.getFavoriteTree(acme.id));
+    expect(shownFavorites(store)).toEqual([web, later]);
+    expect(favoritesRead("acme")?.tree).toEqual(store.getFavoriteTree(acme.id));
   }
 );
 
@@ -69,13 +80,13 @@ it.each([
   ["one whose workspaces are not fetched yet", undefined],
 ])("%s reads nothing and is given nothing", (_who, workspaces) => {
   stores.workspaces = workspaces;
-  expect(useFavoritesRead("acme")).toBeUndefined();
+  expect(favoritesRead("acme")).toBeUndefined();
   expect(handed.map(([fetch]) => fetch)).toEqual([null]);
 });
 
 it("reads nothing on a page of no workspace", () => {
   stores.workspaces = [workspaceOf("acme", { role: ADMIN })];
-  expect(useFavoritesRead(undefined)).toBeUndefined();
+  expect(favoritesRead(undefined)).toBeUndefined();
   expect(handed.map(([fetch]) => fetch)).toEqual([null]);
 });
 
@@ -84,7 +95,7 @@ it("gives the read's error, and its retry, which reads again", () => {
   const mutate = vi.fn();
   const refused = new Error("refused");
   response.current = { error: refused, mutate };
-  const read = useFavoritesRead("acme");
+  const read = favoritesRead("acme");
   expect(read?.error).toBe(refused);
   read?.retry();
   expect(mutate).toHaveBeenCalledTimes(1);

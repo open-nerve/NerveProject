@@ -16,7 +16,7 @@ import { storedRows } from "../../fixtures/assert/stored";
 import { shownNameOf } from "../../fixtures/auth";
 import { modalDialog, pageBehindHidden } from "../../fixtures/dialogs";
 import { createIssue, issueCreated } from "../../fixtures/issues";
-import { saveButton } from "../../fixtures/locators/controls";
+import { datesButton, saveButton } from "../../fixtures/locators/controls";
 import { editable } from "../../fixtures/locators/editor";
 import { dialogDescription, newIssueDialog, titleField } from "../../fixtures/locators/issue-dialog";
 import { addIssueButton, issueRow } from "../../fixtures/locators/issue-list";
@@ -105,7 +105,7 @@ test("I1 (page): c opens a named form; field refusals retain it, native controls
     ["Start date", 10],
     ["Due date", 20],
   ] as const) {
-    await form.getByRole("button", { name: label, exact: true }).click();
+    await datesButton(form, label).click();
     const calendar = page.getByRole("dialog", { name: label, exact: true });
     await calendar.getByRole("combobox", { name: "Choose the Year" }).selectOption(String(year));
     await calendar.getByRole("combobox", { name: "Choose the Month" }).selectOption("10");
@@ -396,7 +396,7 @@ test("C4: creation owns dismissal, nested draft confirmation owns its Escape and
   await transitionsEnded(outer);
   expect(await pageBehindHidden(page)).toBe(true);
 
-  const date = outer.getByRole("button", { name: "Start date", exact: true });
+  const date = datesButton(outer, "Start date");
   await date.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog", { name: "Start date", exact: true })).toBeVisible();

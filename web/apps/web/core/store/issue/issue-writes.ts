@@ -107,7 +107,12 @@ export class IssueWrites {
     scope: Pick<IssueWriteScope, "workspaceSlug" | "workspaceID">,
     send: () => Promise<IssueDetailAnswer>
   ): Promise<IssueDetailAnswer> {
-    return this.confirmation.write(undefined, scope, send).then((answer) => answer!);
+    const sent = async () => {
+      const answer = await send();
+      this.root.issues.madeLast = answer.id;
+      return answer;
+    };
+    return this.confirmation.write(undefined, scope, sent).then((answer) => answer!);
   }
   /** Sends a change of the work item, made in its turn of what it is then held as. */
   updateIssue(

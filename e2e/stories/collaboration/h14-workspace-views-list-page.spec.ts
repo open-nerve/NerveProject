@@ -28,7 +28,7 @@ import {
 // nerve lets him (spec 2.7's matrix): Add view to the admins and members; a view's Edit to its owner, its Delete to its
 // owner and the workspace's admins, its link and a new tab to those who see it; a default view's link and a new tab
 // to anyone. The search is the page's own, whatever its case. Add view makes a view of the workspace's own, of no
-// project, in the spreadsheet (WORKSPACE_VIEW_CONTENT); Edit sends what changed alone; a deletion from the view's own
+// project, in the spreadsheet as the default views; Edit sends what changed alone; a deletion from the view's own
 // page goes to the list, never through "does not exist". The API version is h14-workspace-views.spec.ts.
 
 /** The four default views, by their names, as the list shows them first. */
@@ -171,13 +171,18 @@ test("H14 (page): bob's Add view creates a view of Acme's own, its name asked fo
   await refused("   ", "Title is required");
   await refused("x".repeat(256), "Title should be less than 255 characters");
 
-  // Plan: sent, the dialog closes and says so, its page opens. Its body: who it is, the table's display and every
-  // property, no filters (WORKSPACE_VIEW_CONTENT); the view Acme's own, of no project, bob's.
+  // Plan: sent, the dialog closes and says so, its page opens. Its body: who it is and the table's display; its
+  // properties are nerve's defaults, every one, and it has no filters; the view Acme's own, of no project, bob's.
   await name.fill("Plan");
   await dialog.getByRole("textbox", { name: "Description", exact: true }).fill("Next quarter's");
   const sent = await sentTo(page, "POST", views, () => create.click());
   expect(sent.answer.status()).toBe(201);
-  expect(sent.body).toEqual({ name: "Plan", description: "Next quarter's", logo_props: {}, ...workspaceViewContent });
+  expect(sent.body).toEqual({
+    name: "Plan",
+    description: "Next quarter's",
+    logo_props: {},
+    display_filters: workspaceViewContent.display_filters,
+  });
   const made = (await sent.answer.json()) as typeof board;
   await expect(dialog).toHaveCount(0);
   await expect(toast(page, "View created successfully.")).toBeVisible();

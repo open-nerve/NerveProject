@@ -35,7 +35,7 @@ export const RelationsCollapsible = observer(function RelationsCollapsible(props
       open={isCollapsibleOpen}
       onOpenChange={() => toggleOpenWidget("relations")}
       trigger={<RelationsCollapsibleTitle issueId={issueId} />}
-      trailing={isCollapsibleOpen && !disabled ? <RelationActionButton issueId={issueId} /> : undefined}
+      trailing={isCollapsibleOpen && !disabled ? <RelationActionButton /> : undefined}
     >
       <RelationsCollapsibleContent
         workspaceSlug={workspaceSlug}

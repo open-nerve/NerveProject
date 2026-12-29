@@ -3,11 +3,8 @@
 import type { IssueDetail } from "@nerve/api-client";
 import { DEFAULT_WORK_ITEM_FORM_VALUES } from "@nerve/constants";
 import type { IssueSetChanges } from "@nerve/types";
+import { IN_A_PROJECT, PROJECT_FIELDS } from "@/lib/project-fields";
 
-/** The fields the form offers nothing for until it has a project. */
-const IN_A_PROJECT = ["state_id", "parent_id", "cycle_id", "module_ids"] as const;
-/** The fields that name something of the work item's project, which nerve refuses in any other. */
-export const PROJECT_FIELDS = [...IN_A_PROJECT, "assignee_ids", "label_ids"] as const;
 /** The fields that say the same in any project. */
 export const OWN_FIELDS = ["project_id", "name", "description_html", "priority", "start_date", "target_date"] as const;
 /**
@@ -53,6 +50,8 @@ export type IssueDescriptionLoadState = "loading" | "ready" | "error";
 /** What the form says of a submission beside its values, for its command; never part of a draft's payload. */
 export type IssueFormSubmitOptions = {
   closeAfterSave?: boolean;
+  /** Called once nerve has it, as the dialog is about to close: the leaving it was saved for goes on. */
+  onClosing?: () => void;
   /** A work item's edit's sets: what the user has put in each and taken out since the form's start (P7a 2.6, R3). */
   sets?: IssueSetChanges;
   onRefused?: (error: unknown) => void;

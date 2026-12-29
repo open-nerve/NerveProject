@@ -21,6 +21,7 @@ import {
   type Issue,
   type IssueUpdate,
 } from "../../fixtures/issues";
+import { failedLoads } from "../../fixtures/browser";
 import { instantKey } from "../../fixtures/instant";
 import { retryButton, saveButton } from "../../fixtures/locators/controls";
 import { editable, editorImages } from "../../fixtures/locators/editor";
@@ -28,7 +29,7 @@ import { descriptionEditor, issueTitle, newCommentEditor } from "../../fixtures/
 import { newIssueDialog, titleField } from "../../fixtures/locators/issue-dialog";
 import { addIssueButton } from "../../fixtures/locators/issue-list";
 import { newAccount } from "../../fixtures/people";
-import { answerTo, bodiesSentTo } from "../../fixtures/requests";
+import { answerTo, bodiesSentTo, busyOnce, problem, sentTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 import type { Database } from "../../fixtures/db";
 import { openIssueDetail, pastAutosave } from "../../fixtures/issue-detail-page";
@@ -493,9 +494,9 @@ test("I2 (page): nothing is saved while the user of an input method looks for th
   await expectListPageQuiet(page, watch);
 });
 
-// A word of a description that is still being spelled ten seconds after its last letter is saved as it is seen, no
-// sooner, and again as it is picked: the second time in the place of the first, in the history and in the activity.
-test("I2 (page): a word still being spelled ten seconds after its last letter is saved as it is seen", async ({
+// A word of a description that is still being spelled is not saved, however long it stands: after ten seconds what was
+// there before it is, and the word as it is picked, in the place of that in the history and in the activity.
+test("I2 (page): a word still being spelled is not saved until it is picked, what was before it is", async ({
   api,
   db,
   page,
@@ -522,20 +523,22 @@ test("I2 (page): a word still being spelled ten seconds after its last letter is
   expect(versions).toEqual([[expect.any(String), "Start"]]);
   await description.click();
   await page.keyboard.press("End");
+  await page.keyboard.type(" over");
   const pick = await spellIn(description, "nihao");
   // two seconds less than the ten, as a busy machine is late to say that the last letter shows
   await savesNothing(page, path, 8000);
   expect((await answerTo(page, "PATCH", path, async () => {})).status()).toBe(200);
-  const spelled = await recorded();
-  expect(spelled).toEqual({
-    versions: [versions[0], [expect.any(String), "Startnihao"]],
+  const before = await recorded();
+  expect(before).toEqual({
+    versions: [versions[0], [expect.any(String), "Start over"]],
     changes: [expect.any(String)],
   });
 
+  await savesNothing(page, path, 8000);
   expect((await answerTo(page, "PATCH", path, () => pick("你好"))).status()).toBe(200);
   expect(await recorded()).toEqual({
-    versions: [versions[0], [spelled.versions[1]![0], "Start你好"]],
-    changes: spelled.changes,
+    versions: [versions[0], [before.versions[1]![0], "Start over你好"]],
+    changes: before.changes,
   });
   expect(JSON.stringify(await descriptionAuditRows(db, issue.id))).not.toContain("nihao");
   await expectListPageQuiet(page, watch);
@@ -574,6 +577,26 @@ test("I2 (API): ordinary title/description writes audit in order and repeated sa
   expect((await descriptionVersion(api, admin.token, version.id)).description_html).toBe("<p>Third</p>");
 });
 
+test("I2 (page): who can be mentioned could not be read: once the retry has read them, Enter, in the editor still, mentions the first", async ({
+  api,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "Mentions" });
+  const watch = await openIssueDetail(page, seed, issue);
+  const editor = descriptionEditor(page, issue.id);
+  await editor.click();
+  const failure = await busyOnce(page, `/api/v0/workspaces/${seed.slug}/members`);
+  await page.keyboard.type("@");
+  await expect(page.getByRole("alert")).toContainText("The server is busy. Please try again later.");
+  await retryButton(page).click();
+  await expect(page.locator('[id^="mention-item-"]').first()).toBeVisible();
+  await expect(editor).toBeFocused();
+  const saved = await sentTo(page, "PATCH", `/api/v0/issues/${issue.id}`, () => page.keyboard.press("Enter"));
+  expect(saved.body).toEqual({ description_html: expect.stringContaining('entity_name="user_mention"') });
+  expect([watch.apiFailures, watch.pageErrors]).toEqual([[failure], []]);
+});
+
 for (const property of ["href", "checked"] as const) {
   test(`I2 (API): a change of ${property} alone, the text the same, is recorded like any other`, async ({
     api,
@@ -604,3 +627,86 @@ for (const property of ["href", "checked"] as const) {
     expect((await descriptionVersion(api, admin.token, latest.id)).description_html).toBe(changed.description_html);
   });
 }
+
+/** Whether the caret is after the last character of the field or the paragraph it is in; run in the page. */
+const caretAtEnd = () => {
+  const at = document.activeElement;
+  if (at instanceof HTMLTextAreaElement) return at.selectionStart === at.value.length;
+  const { anchorNode, anchorOffset } = getSelection()!;
+  return anchorOffset > 0 && anchorOffset === anchorNode?.textContent?.length;
+};
+
+for (const { of, field, stored } of [
+  { of: "title", field: (page: Page) => issueTitle(page), stored: (name: string): IssueUpdate => ({ name }) },
+  {
+    of: "description",
+    field: (page: Page, id: string) => descriptionEditor(page, id),
+    stored: (words: string): IssueUpdate => ({ description_html: `<p>${words}</p>` }),
+  },
+])
+  test(`I2 (page): the buttons under a ${of} that is not saved, gone as they are pressed, leave the focus in it: retry, keep and take the latest`, async ({
+    api,
+    browserName,
+    page,
+  }, info) => {
+    const seed = await issueListProject(api, info);
+    const { token } = seed.member;
+    const issue = await createIssue(api, token, seed.project.id, { name: "Stored", description_html: "<p>Stored</p>" });
+    const path = `/api/v0/issues/${issue.id}`;
+    const watch = await openIssueDetail(page, seed, issue);
+    const edited = field(page, issue.id);
+    /** It has the focus, its caret after the last character, where it was: an editor puts it there a moment later. */
+    const goesOn = async () => {
+      await expect(edited).toBeFocused();
+      await expect.poll(() => page.evaluate(caretAtEnd)).toBe(true);
+    };
+    /** Types where nerve is busy for the save of it alone. */
+    const typedInVain = async (words: string) => {
+      await page.route(
+        (url) => url.pathname === path,
+        (route) => route.fulfill(problem(503, "Service Unavailable", "server_busy")),
+        { times: 1 }
+      );
+      await edited.click();
+      await page.keyboard.press("ControlOrMeta+End");
+      await sentTo(page, "PATCH", path, () => page.keyboard.type(words));
+      await expect(retryButton(page)).toBeVisible();
+    };
+    /** Another writes it meanwhile, which the page hears of with the answer to a change of something else. */
+    const writtenElsewhere = async (words: string, priority: "High" | "Low") => {
+      await updateIssue(api, token, issue.id, stored(words));
+      await page
+        .getByRole("button", { name: /^Priority/ })
+        .first()
+        .click();
+      await page.getByRole("option", { name: priority, exact: true }).click();
+    };
+
+    await test.step("Retry", async () => {
+      await typedInVain(" one");
+      await answerTo(page, "PATCH", path, () => retryButton(page).press("Enter"));
+      await expect(retryButton(page)).toHaveCount(0);
+      await goesOn();
+    });
+    await test.step("What was typed is kept, and typing goes on in it", async () => {
+      await typedInVain(" two");
+      await writtenElsewhere("Theirs", "High");
+      const keep = page.getByRole("button", { name: "Save my changes", exact: true });
+      await answerTo(page, "PATCH", path, () => keep.press("Enter"));
+      await expect(keep).toHaveCount(0);
+      await goesOn();
+      await answerTo(page, "PATCH", path, () => page.keyboard.type(" three"));
+      await expect(edited).toHaveText("Stored one two three");
+    });
+    await test.step("The latest is taken", async () => {
+      await typedInVain(" four");
+      await writtenElsewhere("Theirs again", "Low");
+      const take = page.getByRole("button", { name: "Use latest saved content", exact: true });
+      await take.press("Enter");
+      await expect(take).toHaveCount(0);
+      await expect(edited).toBeFocused();
+      await expect(edited).toHaveText("Theirs again");
+    });
+    const failures = Array.from({ length: 3 }, () => `503 PATCH ${path}`);
+    await expectListPageQuiet(page, watch, { failures, errors: failedLoads(browserName, 503, 503, 503) });
+  });

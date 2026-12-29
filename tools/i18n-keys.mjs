@@ -10,7 +10,7 @@
 //   by which core/lib/permissions.ts names what a caller may do);
 // - a template's start before its first ${…} (`greeting.${period}`): a prefix with keys under it.
 // A key built otherwise (t(variable), a template that starts with ${…}) is not seen. The sources: web/apps/web's app
-// and core, the constants, editor, propel and types packages; tests and their fakes aside. The keys are en's: check:sync
+// and core, the constants, editor, propel, types and ui packages; tests and their fakes aside. The keys are en's: check:sync
 // keeps zh-CN's the same.
 // usage: node tools/i18n-keys.mjs   (from anywhere)
 import fs from "node:fs";
@@ -29,6 +29,7 @@ const SOURCES = [
   "web/packages/editor/src",
   "web/packages/propel/src",
   "web/packages/types/src",
+  "web/packages/ui/src",
 ];
 
 /** A locale's keys (dotted), the prefixes with keys under them, and the patterns of its reads. */

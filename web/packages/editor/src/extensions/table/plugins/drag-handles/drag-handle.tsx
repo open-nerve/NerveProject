@@ -26,12 +26,15 @@ import { cn, isComposing } from "@nerve/utils";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
 // extensions
+import { CONTROL_TAB_INDEX } from "@/extensions/block-controls";
 import { findTable, isCellSelection, selectColumn, selectRow } from "@/extensions/table/table/utilities/helpers";
 import type { Axis } from "@/extensions/table/table/utilities/helpers";
 // local imports
 import { inWholeTable } from "../table-editing";
 import { getMove, moveSelected } from "./actions";
+import { endWithCaret } from "./caret";
 import { TableAxisOptions } from "./dropdown";
+import type { TableAction } from "./dropdown";
 import { getDragMarker, getDropMarker, hideMarker, showDragMarker, showDropMarker } from "./marker-utils";
 import { constructDragPreview, getDropLine, getEdges, getTableSize, selectByHandle, showCellContent } from "./utils";
 
@@ -73,6 +76,9 @@ export function TableDragHandle(props: TableDragHandleProps) {
     mousemove?: (e: MouseEvent) => void;
   }>({});
 
+  // whether the user was in the text when the menu opened
+  const hadCaretRef = useRef(false);
+
   // Cleanup window event listeners on unmount
   useEffect(() => {
     const listenersRef = activeListenersRef.current;
@@ -100,7 +106,10 @@ export function TableDragHandle(props: TableDragHandleProps) {
     open: isDropdownOpen,
     onOpenChange: (open) => {
       setIsDropdownOpen(open);
-      if (open) selectByHandle(editor, select, index);
+      if (!open) return;
+      const { dom } = editor.view;
+      hadCaretRef.current = dom.contains(dom.ownerDocument.activeElement);
+      selectByHandle(editor, select, index);
     },
     whileElementsMounted: autoUpdate,
   });
@@ -122,6 +131,11 @@ export function TableDragHandle(props: TableDragHandleProps) {
     if (!isDropdownOpen) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || isComposing(event)) return;
+      // One that is pressed in something else is not the menu's: the command palette may lie over it. The text is nothing
+      // else, nor is what is around it: a dialog has the focus once the palette is closed, and would close itself.
+      const target = event.target as Node;
+      const own = [refs.floating.current, refs.domReference.current, editor.view.dom];
+      if (!target.contains(editor.view.dom) && !own.some((one) => one?.contains(target))) return;
       context.onOpenChange(false);
       const trigger = refs.domReference.current;
       if (trigger instanceof HTMLElement) trigger.focus();
@@ -130,7 +144,14 @@ export function TableDragHandle(props: TableDragHandleProps) {
     };
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [isDropdownOpen, context, refs.domReference]);
+  }, [isDropdownOpen, context, editor, refs]);
+
+  const handleChoose = (action: TableAction) => {
+    const handle = refs.domReference.current;
+    if (handle instanceof HTMLElement) endWithCaret(editor, handle, hadCaretRef.current);
+    action(editor);
+    context.onOpenChange(false);
+  };
 
   const handleMouseDown = useCallback(
     (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -221,6 +242,7 @@ export function TableDragHandle(props: TableDragHandleProps) {
           {...getReferenceProps()}
           aria-label={t(label)}
           type="button"
+          tabIndex={CONTROL_TAB_INDEX}
           onMouseDown={handleMouseDown}
           className={cn(
             "rounded-sm border border-strong-1 bg-layer-1 transition-all duration-200 focus-visible:!opacity-100 focus-visible:outline-2 focus-visible:outline-accent-strong",
@@ -237,24 +259,16 @@ export function TableDragHandle(props: TableDragHandleProps) {
       {isDropdownOpen && (
         <FloatingPortal>
           {/* Backdrop */}
-          <FloatingOverlay
-            style={{
-              zIndex: 99,
-            }}
-            lockScroll
-          />
+          <FloatingOverlay className="z-30" lockScroll />
           <FloatingFocusManager context={context} returnFocus={false}>
             <div
               aria-label={t(label)}
-              className="max-h-[90vh] w-[12rem] overflow-y-auto rounded-md border-[0.5px] border-strong bg-surface-1 px-2 py-2.5 shadow-raised-200"
+              className="z-30 max-h-[90vh] w-[12rem] overflow-y-auto rounded-md border-[0.5px] border-strong bg-surface-1 px-2 py-2.5 shadow-raised-200"
               ref={refs.setFloating}
               {...getFloatingProps()}
-              style={{
-                ...floatingStyles,
-                zIndex: 100,
-              }}
+              style={floatingStyles}
             >
-              <TableAxisOptions axis={axis} editor={editor} onClose={() => context.onOpenChange(false)} />
+              <TableAxisOptions axis={axis} onChoose={handleChoose} />
             </div>
           </FloatingFocusManager>
         </FloatingPortal>

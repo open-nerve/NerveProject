@@ -5,19 +5,22 @@ import type { Page } from "@playwright/test";
 
 import { expectArrival, moveWithinApp } from "../../fixtures/addresses";
 import { expectQuietConsole, failedLoads, watchPage } from "../../fixtures/browser";
-import { menuEntries } from "../../fixtures/cycle-pages";
+import { itemMenu, menuEntries } from "../../fixtures/cycle-pages";
 import { focusInDialog, modalDialog } from "../../fixtures/dialogs";
 import { noteFocus } from "../../fixtures/intake-create";
+import { tabTo } from "../../fixtures/intake-focus";
 import { addCondition } from "../../fixtures/issue-filters-page";
 import { createIssue } from "../../fixtures/issues";
+import { tabKey } from "../../fixtures/keys";
 import { retryButton } from "../../fixtures/locators/controls";
 import { titleField } from "../../fixtures/locators/issue-dialog";
 import { removeFilterButtons } from "../../fixtures/locators/list-controls";
 import { offered } from "../../fixtures/menus";
 import { APP, FAVORITES, WORKSPACE, valued } from "../../fixtures/mounts";
+import { LONG_NAME, expectInSight } from "../../fixtures/page-header";
 import { seenBy } from "../../fixtures/people";
 import { shownItems } from "../../fixtures/planning-list-pages";
-import { answerTo, bodiesSent, readsSettled, recordApi, sentHeld } from "../../fixtures/requests";
+import { answerTo, bodiesSent, busyOnce, readsSettled, recordApi, sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 import { dismissToasts, toast } from "../../fixtures/toasts";
 import { expectQueryHolds, pageMain, rowButton, turnViews, viewRead } from "../../fixtures/view-pages";
@@ -34,6 +37,7 @@ import {
   workspaceViewsPath,
   workspaceViewsRead,
   workspaceViewWorld,
+  workspaceViewsWorld,
 } from "../../fixtures/workspace-view-pages";
 
 // H13's page version, a saved workspace view's page (M7 design 2, 3.7; M7/P6b spec 2.7–2.9, 2.15; R8, R10, R11, R29,
@@ -46,15 +50,6 @@ import {
 // The default views are h13-workspace-list-page.spec.ts's.
 
 type View = components["schemas"]["View"];
-
-/** The words a story's change of a view's page saves, in nerve's words: its filters and its display as given. */
-function saved(filters: View["filters"], order = "-created_at") {
-  return {
-    filters,
-    display_filters: { ...workspaceViewContent.display_filters, order_by: order },
-    display_properties: workspaceViewContent.display_properties,
-  };
-}
 
 /** What a workspace view's page says of a view that does not exist to its viewer (R29). */
 function notFound(page: Page) {
@@ -120,19 +115,29 @@ test("H13 (page): alice's view Hot, opened anew, reads the app's start and then 
       return { page, watch, recorded };
     });
   await test.step("The switcher reads Acme's own views once it opens, and only then", async () => {
-    // And offers them after the four default views.
+    // And offers them after the four default views; nerve busy at first, it says so, and Retry by Tab and Enter reads
+    // them, the focus back in its search, from which Escape closes it.
     const switched = recordApi(page);
+    await busyOnce(page, `/api/v0/workspaces/${w.slug}/views`);
     await switcher(page, "Hot").click();
+    const list = page.getByRole("listbox");
+    await expect(list.getByRole("alert")).toContainText("The server is busy. Please try again later.");
+    expect(await offered(page)).toEqual(["All work items", "Assigned", "Created", "Subscribed", "Hot"]);
+    await tabTo(page, tabKey(browserName), retryButton(list), 2);
+    await page.keyboard.press("Enter");
+    await expect(list.getByRole("alert")).toHaveCount(0);
+    await expect(list.getByRole("combobox")).toBeFocused();
     await readsSettled(switched);
     expect(await offered(page)).toEqual(["All work items", "Assigned", "Created", "Subscribed", "Hot"]);
     await page.keyboard.press("Escape");
-    expect(switched().requests).toEqual([workspaceViewsRead(w.slug)]);
+    await expect(list).toHaveCount(0);
+    expect(switched().requests).toEqual([workspaceViewsRead(w.slug), workspaceViewsRead(w.slug)]);
   });
 
   const updating =
     await test.step("Bug and the order by priority: the draft's, the list read under them, nothing sent", async () => {
       // Update view offered.
-      await choose(page, w.slug, "Label", "Bug");
+      await choose(page, w.slug, "Label", "Bug · Web");
       await answerTo(page, "GET", issues, () => orderBy(page, "Priority", "Urgent None"));
       await expect.poll(() => shownItems(page)).toEqual(["Crash"]);
       await expect(rowButton(page, "Update view")).toBeVisible();
@@ -151,7 +156,11 @@ test("H13 (page): alice's view Hot, opened anew, reads the app's start and then 
     await expect(toast(page, "View updated successfully.")).toBeVisible();
     await expect(rowButton(page, "Update view")).toHaveCount(0);
     await expectPageControls(page, true, 2);
-    const body = saved({ priority: ["urgent"], label_id: [w.bug.id] }, "-priority");
+    // What the page changed of the view, and no more.
+    const body = {
+      filters: { priority: ["urgent"], label_id: [w.bug.id] },
+      display_filters: { ...workspaceViewContent.display_filters, order_by: "-priority" },
+    };
     expect(update.body).toEqual(body);
     const updated = (await answer.json()) as View;
     expect(updated).toEqual({ ...hot, ...body, updated_at: updated.updated_at });
@@ -185,9 +194,13 @@ test("H13 (page): alice's view Hot, opened anew, reads the app's start and then 
     await expectPageControls(page, true, 1);
     await expect(rowButton(page, "Update view")).toBeVisible();
     await expect.poll(() => shownItems(page)).toEqual(["Crash", "Outage"]);
-    expect(refused.body).toEqual(saved({ priority: ["urgent"] }, "-priority"));
-    expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[`404 PATCH ${change}`], [], []]);
-    await expectQuietConsole(page, watch, { errors: failedLoads(browserName, 404) });
+    expect(refused.body).toEqual({ filters: { priority: ["urgent"] } });
+    expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([
+      [`503 GET /api/v0/workspaces/${w.slug}/views`, `404 PATCH ${change}`],
+      [],
+      [],
+    ]);
+    await expectQuietConsole(page, watch, { errors: failedLoads(browserName, 503, 404) });
   });
 });
 
@@ -221,7 +234,6 @@ test("H13 (page): bob's view Plain, made through the API in the list layout, is 
   expect(patches[0]).toEqual({
     filters: { priority: ["urgent"] },
     display_filters: { ...plain.display_filters, order_by: "-priority" },
-    display_properties: plain.display_properties,
   });
   await expect(toast(page, "View updated successfully.")).toBeVisible();
   await dismissToasts(page);
@@ -254,7 +266,8 @@ test("H13 (page): bob's view Plain, made through the API in the list layout, is 
       name: "Mine urgent",
       description: "",
       logo_props: {},
-      ...saved({ priority: ["urgent"], assignee_id: ["me"] }),
+      filters: { priority: ["urgent"], assignee_id: ["me"] },
+      ...workspaceViewContent,
     },
   ]);
   await expect(toast(page, "View created successfully.")).toBeVisible();
@@ -267,6 +280,28 @@ test("H13 (page): bob's view Plain, made through the API in the list layout, is 
 
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
   await expectQuietConsole(page, watch);
+});
+
+// The view's name, as long as it is, is cut short in its crumb: the header keeps the view's options in the page, as it
+// does a default view's; on a phone, whose Add view says Add alone, a short name is there whole.
+test("H13 (page): the header of a view's page has the view's options in sight at any width, its name long", async ({
+  api,
+  signedInPage,
+}, testInfo) => {
+  const w = await workspaceViewsWorld(api, testInfo);
+  const view = await w.view(w.alice, { name: LONG_NAME });
+  const page = await signedInPage(w.alice.tokens);
+  await expectInSight(page, workspaceViewPath(w.slug, "all-issues"), itemMenu(page, "All work items"));
+  await expectInSight(page, workspaceViewPath(w.slug, view.id), itemMenu(page, LONG_NAME));
+  expect(await menuEntries(page, LONG_NAME)).toContain("Edit");
+
+  const hot = await w.view(w.alice, { name: "Hot" });
+  const add = pageMain(page).getByRole("button", { name: "Add", exact: true });
+  await expectInSight(page, workspaceViewPath(w.slug, hot.id), itemMenu(page, "Hot"), add, [390]);
+  const name = pageMain(page).getByText("Hot", { exact: true });
+  expect(await name.evaluate(({ scrollWidth, clientWidth }) => clientWidth > 0 && scrollWidth <= clientWidth)).toBe(
+    true
+  );
 });
 
 // A view nerve does not have and Web's project view, at a workspace view's address, do not exist, and Go to views goes

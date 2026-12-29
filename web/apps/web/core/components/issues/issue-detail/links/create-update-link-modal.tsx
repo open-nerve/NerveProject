@@ -14,6 +14,7 @@ import { Input, InputGroup } from "@makeplane/propel/components/input";
 import { useTranslation } from "@nerve/i18n";
 // nerve types
 import { Button } from "@nerve/propel/button";
+import { useUnsentForm } from "@/components/common/leave-guard";
 import { followInSession } from "@/lib/in-session";
 import { useFormRefusal } from "@/hooks/use-form-refusal";
 import { useRefusedFocus } from "@/lib/refused-focus";
@@ -81,7 +82,7 @@ function LinkForm({
   const title = preloadedData?.title ?? "";
   // react hook form
   const {
-    formState: { errors, submitCount },
+    formState: { errors, submitCount, isDirty },
     getValues,
     handleSubmit,
     control,
@@ -111,6 +112,7 @@ function LinkForm({
   const onClose = () => {
     if (!isOut()) finishClose();
   };
+  useUnsentForm(isModalOpen && isDirty && !isSubmitting, { close: finishClose });
 
   const handleFormSubmit = async (formData: TIssueLinkCreateFormFieldOptions) => {
     const current = capture();

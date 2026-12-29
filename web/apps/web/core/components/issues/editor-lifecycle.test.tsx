@@ -16,7 +16,10 @@ import { IssueDetailHost } from "./detail-host";
 import { IssueMainContent } from "./issue-detail/main-content";
 import { useIssueOperations } from "./issue-detail/use-issue-operations";
 
-vi.mock("@/hooks/store/user", () => ({ useUser: () => ({ data: undefined }) }));
+vi.mock("@/hooks/store/user", async (original) => ({
+  ...(await original<typeof import("@/hooks/store/user")>()),
+  useUser: () => ({ data: undefined }),
+}));
 vi.mock("@/hooks/store/use-member", () => ({ useMember: () => ({ getUserDetails: () => undefined }) }));
 vi.mock("./issue-detail/issue-identifier", () => ({ IssueIdentifier: () => null }));
 vi.mock("./issue-detail/issue-activity", () => ({ IssueActivity: () => null }));

@@ -48,15 +48,6 @@ const DEFAULTS = ["All work items", "Assigned", "Created", "Subscribed"];
 /** A toast on page: the page said something. */
 const anyToast = (page: Page) => page.getByLabel("Notifications", { exact: true }).getByRole("dialog");
 
-/** The words Update view saves of a view of Acme's own, in nerve's words: its filters and its order as given. */
-function saved(filters: Record<string, string[]>, order = "-created_at") {
-  return {
-    filters,
-    display_filters: { ...workspaceViewContent.display_filters, order_by: order },
-    display_properties: workspaceViewContent.display_properties,
-  };
-}
-
 /**
  * Opens the view named to from the header of the page of the view named from by the keyboard (its switcher's
  * CustomSearchSelect): Enter on its button opens its list, its search focused; to typed, ArrowDown makes its option the
@@ -165,8 +156,8 @@ test("H20 (page): late answers of Acme's views change nothing on the page then s
     await expect(removeFilterButtons(pageMain(page))).toHaveCount(0);
   });
 
-  await test.step("Low, Hot's draft's, and Add view's dialog open, a name typed; Back to Cold", async () => {
-    // No dialog, Cold's own words and list. Forward: Hot read anew, once, nerve's words, no dialog, nothing to
+  await test.step("Low, Hot's draft's, and Add view's dialog open, a name typed; Back, the name discarded, to Cold", async () => {
+    // Back asks about the name first. No dialog, Cold's own words and list. Forward: Hot read anew, once, nerve's words, no dialog, nothing to
     // update.
     await addCondition(page, "Priority");
     await answerTo(page, "GET", issues, () => page.getByRole("option", { name: "Low", exact: true }).click());
@@ -177,9 +168,9 @@ test("H20 (page): late answers of Acme's views change nothing on the page then s
     await expect(modalDialog(page)).toHaveAccessibleName("Create View");
     await titleField(modalDialog(page)).fill("Unsaved");
     await readsSettled(recorded);
-    await answerTo(page, "GET", issues, async () => {
-      await page.goBack();
-    });
+    await page.goBack();
+    const question = page.getByRole("dialog", { name: "Discard unsaved changes?" });
+    await answerTo(page, "GET", issues, () => question.getByRole("button", { name: "Discard", exact: true }).click());
     await expect(switcher(page, "Cold")).toBeVisible();
     await expect(modalDialog(page)).toHaveCount(0);
     await expect.poll(() => shownItems(page)).toEqual(["Typo"]);
@@ -270,7 +261,7 @@ test("H20 (page): alice's Update view, answered after Back came to another view,
   expect((await update.release()).status()).toBe(200);
   expect(await shownWithin(anyToast(page))).toBe(false);
   await expectArrival(page, workspaceViewPath(w.slug, keep.id));
-  expect(update.body).toEqual(saved({ priority: ["urgent"] }));
+  expect(update.body).toEqual({ filters: { priority: ["urgent"] } });
   const forward = recordApi(page);
   await answerTo(page, "GET", issues, async () => {
     await page.goForward();
@@ -426,7 +417,9 @@ test("H20 (page): alice works Acme's views and a view's page by the keyboard", a
     await expect(button).toHaveCount(0);
     await expectLanded(addFilterButton(pageMain(page)));
     await noteFocus(page, testInfo, "Update view saved by Enter");
-    expect(sent.body).toEqual(saved({ priority: ["low"] }, "-priority"));
+    expect(sent.body).toEqual({
+      display_filters: { ...workspaceViewContent.display_filters, order_by: "-priority" },
+    });
     expect(await viewCalls(api).read(w.alice.token, cold.id)).toEqual({ status: 200, view: await sent.answer.json() });
     expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
     await expectQuietConsole(page, watch);

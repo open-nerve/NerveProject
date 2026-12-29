@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Project } from "@nerve/api-client";
 import { emptyStores, stores } from "@/hooks/store/fake-store-hooks";
 import type { ApiError } from "@/lib/api-error";
+import { drawnOnce } from "@/lib/fake-component";
 import { refusal } from "@/lib/fake-refusal";
 import { fetchHanded, handed, response } from "@/lib/fake-session-swr";
 import { projectOf } from "@/store/project/fake-projects";
@@ -52,11 +53,18 @@ beforeEach(() => {
   stores.address = "acme";
 });
 
+/** The member's own reads, which the pages inside say failed (the test below has what is in them). */
+const READS = expect.any(Object);
+
 describe("useProjectFetch", () => {
   it("fetches the project and, for a member, his tab bar in it, its labels, its members, its states, its cycles and its modules", async () => {
     stores.projects = [member];
     response.current = { data: member };
-    expect(useProjectFetch("acme", member.id)).toEqual({ kind: "member", project: member });
+    expect(drawnOnce(() => useProjectFetch("acme", member.id))).toEqual({
+      kind: "member",
+      project: member,
+      reads: READS,
+    });
     expect(handed.map(([fetch]) => fetch)).toEqual([
       ["PROJECT", "p-web"],
       ["PROJECT_PREFERENCES", "p-web"],
@@ -78,6 +86,16 @@ describe("useProjectFetch", () => {
     ]);
   });
 
+  it("gives the pages inside each of a member's own reads, for them to say one failed: none is dropped", () => {
+    stores.projects = [member];
+    response.current = { data: member, error: unreachable, mutate: () => Promise.resolve() };
+    const access = drawnOnce(() => useProjectFetch("acme", member.id));
+    const reads = access.kind === "member" ? Object.values(access.reads) : [];
+    // each fetch but the project's, which decides the access
+    expect(reads).toHaveLength(handed.length - 1);
+    for (const read of reads) expect(read).toEqual({ error: unreachable, mutate: expect.any(Function) });
+  });
+
   it.each<{ when: string; projects: Project[]; data?: Project; error?: ApiError }>([
     { when: "he sees it and is no member", projects: [seen], data: seen },
     { when: "nerve has not read it yet, though its workspace's list has it", projects: [member] },
@@ -88,7 +106,7 @@ describe("useProjectFetch", () => {
   ])("fetches the project alone when $when", ({ projects, data, error }) => {
     stores.projects = projects;
     response.current = { data, error };
-    useProjectFetch("acme", member.id);
+    drawnOnce(() => useProjectFetch("acme", member.id));
     expect(handed.map(([fetch]) => fetch)).toEqual([["PROJECT", "p-web"], null, null, null, null, null, null]);
   });
 
@@ -101,7 +119,7 @@ describe("useProjectFetch", () => {
   ])("fetches the project's cycles when $when, the project not archived and its cycles turned on", ({ project }) => {
     stores.projects = [project];
     response.current = { data: project };
-    useProjectFetch("acme", project.id);
+    drawnOnce(() => useProjectFetch("acme", project.id));
     expect(cyclesFetch()).toEqual(["PROJECT_CYCLES", "p-web"]);
   });
 
@@ -112,7 +130,7 @@ describe("useProjectFetch", () => {
   ])("does not fetch the project's cycles when $when", ({ project }) => {
     stores.projects = [project];
     response.current = { data: project };
-    useProjectFetch("acme", project.id);
+    drawnOnce(() => useProjectFetch("acme", project.id));
     expect(cyclesFetch()).toBeNull();
   });
 
@@ -125,7 +143,7 @@ describe("useProjectFetch", () => {
   ])("fetches the project's modules when $when, the project not archived and its modules turned on", ({ project }) => {
     stores.projects = [project];
     response.current = { data: project };
-    useProjectFetch("acme", project.id);
+    drawnOnce(() => useProjectFetch("acme", project.id));
     expect(modulesFetch()).toEqual(["PROJECT_MODULES", "p-web"]);
   });
 
@@ -137,7 +155,7 @@ describe("useProjectFetch", () => {
   ])("does not fetch the project's modules when $when", ({ project, data }) => {
     stores.projects = [project];
     response.current = { data };
-    useProjectFetch("acme", project.id);
+    drawnOnce(() => useProjectFetch("acme", project.id));
     expect(modulesFetch()).toBeNull();
   });
 
@@ -159,7 +177,7 @@ describe("useProjectFetch", () => {
       projects: [member],
       data: member,
       error: unreachable,
-      shows: { kind: "member", project: member },
+      shows: { kind: "member", project: member, reads: READS },
     },
     {
       when: "nerve cannot read it again and the store has it no more",
@@ -202,7 +220,7 @@ describe("useProjectFetch", () => {
       when: "he has just joined: the store's role, nerve's answer to the join, wins over SWR's read from before it",
       projects: [member],
       data: seen,
-      shows: { kind: "member", project: member },
+      shows: { kind: "member", project: member, reads: READS },
     },
     {
       when: "the store no longer gives it: the store wins over nerve's answer having it",
@@ -248,12 +266,22 @@ describe("useProjectFetch", () => {
       shows: { kind: "loading" },
     },
     { when: "he sees it, no member", projects: [seen], data: seen, shows: { kind: "not-member", project: seen } },
-    { when: "he is its guest", projects: [guest], data: guest, shows: { kind: "member", project: guest } },
-    { when: "he is its member", projects: [member], data: member, shows: { kind: "member", project: member } },
+    {
+      when: "he is its guest",
+      projects: [guest],
+      data: guest,
+      shows: { kind: "member", project: guest, reads: READS },
+    },
+    {
+      when: "he is its member",
+      projects: [member],
+      data: member,
+      shows: { kind: "member", project: member, reads: READS },
+    },
   ])("shows the wrapper what to render when $when", ({ projects, data, error, shows }) => {
     stores.projects = projects;
     response.current = { data, error };
-    expect(useProjectFetch("acme", member.id)).toEqual(shows);
+    expect(drawnOnce(() => useProjectFetch("acme", member.id))).toEqual(shows);
   });
 
   it("decides by the address, not by the stores' current workspace, a render behind it: another's project is not found", () => {
@@ -261,14 +289,14 @@ describe("useProjectFetch", () => {
     stores.address = "beta";
     stores.projects = [elsewhere];
     response.current = { data: elsewhere };
-    expect(useProjectFetch("acme", elsewhere.id)).toEqual({ kind: "not-found" });
+    expect(drawnOnce(() => useProjectFetch("acme", elsewhere.id))).toEqual({ kind: "not-found" });
     expect(handed.map(([fetch]) => fetch)).toEqual([["PROJECT", "p-web"], null, null, null, null, null, null]);
   });
 
   it("reads the project again when the page's retry asks", () => {
     const mutate = vi.fn(() => Promise.resolve(undefined));
     response.current = { error: unreachable, mutate };
-    const access = useProjectFetch("acme", member.id);
+    const access = drawnOnce(() => useProjectFetch("acme", member.id));
     if (access.kind === "unavailable") access.retry();
     expect(mutate).toHaveBeenCalledOnce();
   });

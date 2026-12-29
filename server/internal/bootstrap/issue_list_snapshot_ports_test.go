@@ -168,7 +168,7 @@ func (s snapshotListRows) List(ctx context.Context, in issueapp.ListRead) ([]iss
 }
 
 func snapshotListUseCases(w issueWorld, p *listSnapshotProbe) (*issueapp.ListIssues, *issueapp.ListMemberIssues) {
-	projects, workspaces := project.Provide(w.pool, nil), workspace.Provide(w.pool, nil)
+	projects, workspaces := project.Provide(w.pool), workspace.Provide(w.pool)
 	dirs := snapshotListProjects{newIssueProjects(projects), p}
 	store := snapshotListRows{issuepg.New(w.pool), p}
 	auth := snapshotListAuth{authorizerOn(w.pool), p}

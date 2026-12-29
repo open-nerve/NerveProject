@@ -27,6 +27,7 @@ export function EmojiPicker(props: TCustomEmojiPicker) {
     label,
     onChange,
     searchDisabled = false,
+    tabIndex,
     iconType = "lucide",
   } = props;
   const { t } = useTranslation();
@@ -78,7 +79,12 @@ export function EmojiPicker(props: TCustomEmojiPicker) {
 
   return (
     <Popover open={isOpen} onOpenChange={handleToggle}>
-      <Popover.Button className={cn("outline-none", buttonClassName)} disabled={disabled} aria-label={ariaLabel}>
+      <Popover.Button
+        className={cn("outline-none", buttonClassName)}
+        disabled={disabled}
+        tabIndex={tabIndex}
+        aria-label={ariaLabel}
+      >
         {label}
       </Popover.Button>
       <Popover.Panel
@@ -91,7 +97,8 @@ export function EmojiPicker(props: TCustomEmojiPicker) {
         onClick={(e) => e.stopPropagation()}
         onFocus={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
-          if (e.key === "Tab") {
+          // the list of emojis listens on the document for the arrows and Enter (frimousse)
+          if (e.key === "Tab" || e.key === "Enter" || e.key.startsWith("Arrow")) {
             return;
           }
           if (e.key === "Escape") {

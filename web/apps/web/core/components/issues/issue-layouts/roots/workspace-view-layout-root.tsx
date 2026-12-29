@@ -43,7 +43,7 @@ export const WorkspaceViewLayoutRoot = observer(function WorkspaceViewLayoutRoot
   const { isUpdating } = useViews();
   // hooks
   const { updateFilterExpression } = useListPreferences(EIssuesStoreType.GLOBAL);
-  useWorkspaceLabelCatalog(workspaceSlug, true);
+  const labels = useWorkspaceLabelCatalog(workspaceSlug, true);
   // derived values
   const page = workspacePageId(workspaceSlug, globalViewId);
   const workItemFilters = issuesFilter.getIssueFilters(page);
@@ -67,7 +67,7 @@ export const WorkspaceViewLayoutRoot = observer(function WorkspaceViewLayoutRoot
           <DraftBusyContext.Provider value={busy}>
             <div className="relative flex h-full w-full flex-col overflow-hidden">
               {pageFilter && <FiltersRow filter={pageFilter} disabled={busy} />}
-              <IssueListFrame>
+              <IssueListFrame reads={[labels]}>
                 <IssueListLayout held={workItemFilters.displayFilters?.layout} />
               </IssueListFrame>
               <IssuePeekOverview hostScope={JSON.stringify(["workspace-view", workspaceSlug, globalViewId])} />

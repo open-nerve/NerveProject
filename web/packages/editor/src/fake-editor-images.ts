@@ -66,7 +66,7 @@ export function fakeEditorImages(): {
       upload: vi.fn((id, file, op) => transfer(id, op, undefined, file)),
       duplicate: vi.fn((id, source, op) => transfer(id, op, source)),
       retryUpload: vi.fn((id, op) => transfer(id, op)),
-      cancel: vi.fn(),
+      release: vi.fn(),
     },
   };
   return {

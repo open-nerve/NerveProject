@@ -25,6 +25,7 @@ afterEach(async () => {
 /** A filter of a view's page, its configs ready, holding a condition; Update view waits for the test. */
 function filterOf(id: string) {
   let release: (() => void) | undefined;
+  const onViewUpdate = vi.fn(() => new Promise<void>((resolve) => (release = resolve)));
   const filter: IWorkItemFilterInstance = tab.app.workItemFilters.getOrCreateFilter({
     entityType: EIssuesStoreType.PROJECT_VIEW,
     entityId: id,
@@ -34,29 +35,31 @@ function filterOf(id: string) {
       saveViewOptions: { onViewSave: () => {} },
       updateViewOptions: {
         hasAdditionalChanges: true,
-        onViewUpdate: () => new Promise<void>((resolve) => (release = resolve)),
+        onViewUpdate,
       },
     },
   });
   filter.configManager.setAreConfigsReady(true);
   filter.toggleVisibility(true);
-  return { filter, release: () => release?.() };
+  return { filter, onViewUpdate, release: () => release?.() };
 }
 const buttons = () => [...host.querySelectorAll("button")].map((control) => control.textContent?.trim());
 
 it("says Clear all, Save view and Update view in the page's language, and Confirming while the update is out", async () => {
-  const { filter, release } = filterOf("v-some");
+  const { filter, onViewUpdate, release } = filterOf("v-some");
   await draw(<FiltersRow filter={filter} />);
   await act(async () => vi.advanceTimersByTimeAsync(500));
   expect(buttons()).toEqual(
     expect.arrayContaining(["common.clear_all", "common.filter_options.save_view", "common.filter_options.update_view"])
   );
   await act(async () => button("common.filter_options.update_view").click());
-  expect(button("common.filter_options.confirming").disabled).toBe(true);
+  await act(async () => button("common.filter_options.confirming").click());
+  expect(onViewUpdate).toHaveBeenCalledOnce();
   await act(async () => release());
   await act(async () => vi.advanceTimersByTimeAsync(500));
   // the update done, the display still the page's change (hasAdditionalChanges): Update view again
-  expect(button("common.filter_options.update_view").disabled).toBe(false);
+  await act(async () => button("common.filter_options.update_view").click());
+  expect(onViewUpdate).toHaveBeenCalledTimes(2);
 });
 
 it.each([

@@ -17,6 +17,8 @@ import { FilterDisplayProperties } from "@/components/issues/issue-layouts/filte
 import { json } from "@/lib/auth/fake-nerve";
 import { issueOf, issuePageOf, requestedIssue } from "@/store/issue/fake-issues";
 import { issueStoreTab } from "@/store/issue/fake-issue-tab";
+import { accountOf } from "@/store/member/fake-users";
+import { seedAccount } from "@/store/user/fake-account";
 import { workspacePageId } from "@/lib/views/page-id";
 import { workspaceViewOf } from "@/store/views/fake-views";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
@@ -32,11 +34,14 @@ let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 beforeEach(async () => {
   vi.useFakeTimers();
   tab = await issueStoreTab();
+  // a default view's display is kept by account
+  await seedAccount(tab.nerve, tab.app.user, accountOf("actor"));
   fixture.params = { workspaceSlug: "ws", globalViewId: "assigned" };
 });
 afterEach(async () => {
   await takeDown();
   tab.app.dispose();
+  window.localStorage.clear();
 });
 
 const LIST: [string, string] = ["GET", "/api/v0/workspaces/ws/issues"];

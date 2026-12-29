@@ -8,7 +8,7 @@
 
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { isComposing } from "@nerve/utils";
+import { isComposing, isOutOfReach } from "@nerve/utils";
 import { StoreContext } from "@/hooks/store/store-context";
 import type { RootStore } from "@/store/root.store";
 import { afterEach, beforeEach, vi } from "vitest";
@@ -48,6 +48,12 @@ export const takeDown = async () => {
 /** Moves the fake time on, so that what the page does next is done: a transition, a menu's opening, an answer's effect. */
 export const settle = async (ms = 100) => {
   await act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+};
+
+/** The network comes back, long enough after what was read before for SWR to read it all again. */
+export const backOnline = async () => {
+  await settle(5_000);
+  await act(async () => void window.dispatchEvent(new Event("online")));
 };
 
 /** What a role is written as in the markup; any other is looked for by its attribute. */
@@ -98,7 +104,7 @@ export const all = <R extends Role>(role: R, within: Within = document): Element
   [
     ...(within?.querySelectorAll<ElementOf<R>>((ROLES as Partial<Record<Role, string>>)[role] ?? `[role="${role}"]`) ??
       []),
-  ].filter((element) => !element.closest('[inert], [aria-hidden="true"]'));
+  ].filter((element) => !isOutOfReach(element));
 
 /** The names of what has role in within. */
 export const names = (role: Role, within?: Within) => all(role, within).map(nameOf);
@@ -135,12 +141,12 @@ function targetOf(target: Target, within: Within): HTMLElement {
   return target;
 }
 
-/** A click and no more: the focus stays where it was, as in a browser that gives a button none, and no time passes. */
+/** A click and no more: no time passes. A button takes the focus by it, as any press gives it (fake-lost-focus.ts). */
 export const click = async (target: Target, within: Within = document) => {
   await act(async () => targetOf(target, within).click());
 };
 
-/** Presses it as a person does, and lets what that begins be done: it has the focus, then the click. */
+/** Presses it as a person does, and lets what that begins be done: it has the focus, a button or not, then the click. */
 export async function press(target: Target, within: Within = document) {
   await act(async () => {
     const pressed = targetOf(target, within);
@@ -148,6 +154,19 @@ export async function press(target: Target, within: Within = document) {
     pressed.click();
   });
   await settle();
+}
+
+/**
+ * The pointer comes onto it and rests there, long enough for a tooltip to open: a mouse's events as a browser gives
+ * them, the pointer's and then the mouse's, on the element alone and up from it.
+ */
+export async function rest(target: Element | null | undefined) {
+  await act(async () => {
+    if (!target) throw new Error("There is nothing there to rest on");
+    for (const type of ["pointerover", "pointerenter", "mouseover", "mouseenter", "mousemove"])
+      target.dispatchEvent(new MouseEvent(type, { bubbles: !type.endsWith("enter") }));
+  });
+  await settle(1_000);
 }
 
 /**

@@ -13,6 +13,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning"
 	postgresadapter "github.com/open-nerve/NerveProject/server/internal/modules/planning/adapter/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
+	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/internal/platform/purge/purgetest"
 	"github.com/open-nerve/NerveProject/server/internal/platform/rowdeletion"
 )
@@ -81,13 +82,14 @@ func TestProjectDeletionParentsFirst(t *testing.T) {
 
 // Each table's step soft-deletes, a batch at a time after its cursor and in id order, at most its limit of the
 // project's undeleted rows, archived modules too, at the batch's moment and by its actor; a row deleted before keeps
-// its own deletion, the other project's rows are untouched.
+// its own deletion, the other project's rows are untouched. It is so whatever plan the planner picks, one that rescans
+// here (pgtest.Rescanning, M7-M8-05); the rows lie in id order, as a batch takes them.
 func TestDeleteProjectPlanningRows(t *testing.T) {
 	for n, step := range postgresadapter.New(nil).ProjectDeletion() {
 		table := step.Table
 		t.Run(table, func(t *testing.T) {
-			s, pool := newStore(t)
-			step := s.ProjectDeletion()[n]
+			_, pool := newStore(t)
+			step := postgresadapter.New(pgtest.Rescanning(t, pool)).ProjectDeletion()[n]
 			ctx := context.Background()
 			w := newWorld(t, pool)
 			live := sortedIDs(3)
@@ -131,7 +133,7 @@ func TestPurgePlanningTables(t *testing.T) {
 		t.Run(table, func(t *testing.T) {
 			_, pool := newStore(t)
 			w := newWorld(t, pool)
-			purgetest.Table{Name: table, Pool: pool, Tx: postgres.NewTxManager(pool, time.Second), Purger: planning.Provide(pool, nil).Purger, Now: now,
+			purgetest.Table{Name: table, Pool: pool, Tx: postgres.NewTxManager(pool, time.Second), Purger: planning.Provide(pool).Purger, Now: now,
 				Insert: func(n int, deleted *time.Time) { planningRow(t, pool, w, table, w.web, purgetest.ID(n), deleted) }}.Check(t)
 		})
 	}
@@ -143,7 +145,7 @@ func TestPurgePlanningTables(t *testing.T) {
 func TestModulePurgeChildrenFirst(t *testing.T) {
 	_, pool := newStore(t)
 	w := newWorld(t, pool)
-	purger := planning.Provide(pool, nil).Purger
+	purger := planning.Provide(pool).Purger
 	cutoff, old := now.Add(-60*24*time.Hour), now.Add(-61*24*time.Hour)
 	module := uuid.NewV7()
 	exec(t, pool, `INSERT INTO modules (id, workspace_id, project_id, name, deleted_at) VALUES ($1, $2, $3, 'Gone', $4)`, module, w.workspace, w.web, old)

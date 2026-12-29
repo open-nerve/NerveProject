@@ -6,6 +6,7 @@
 
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
+import { PreferencesOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@nerve/i18n";
 import { EIssuesStoreType } from "@nerve/types";
 // components
@@ -30,7 +31,11 @@ export const ProfileIssuesFilter = observer(function ProfileIssuesFilter() {
     <div className="relative flex items-center justify-end gap-2">
       <LayoutSelection layouts={LAYOUTS} onChange={changeLayout} selectedLayout={layout} />
       {userId && <WorkItemFiltersToggle entityType={EIssuesStoreType.PROFILE} entityId={userId} />}
-      <FiltersDropdown title={t("common.display")} placement="bottom-end">
+      <FiltersDropdown
+        miniIcon={<PreferencesOutline className="size-3.5" />}
+        title={t("common.display")}
+        placement="bottom-end"
+      >
         <DisplayFiltersSelection {...display} />
       </FiltersDropdown>
     </div>

@@ -8,6 +8,7 @@ import { useState } from "react";
 import { observer } from "mobx-react";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
+import { PlainButton } from "@nerve/propel/button";
 import { cn } from "@nerve/utils";
 // local imports
 import { useStateChanges } from "../use-state-changes";
@@ -35,13 +36,13 @@ export const StateMarksAsDefault = observer(function StateMarksAsDefault(props: 
   };
 
   return (
-    <button
-      type="button"
+    <PlainButton
       className={cn(
         "text-11 whitespace-nowrap transition-colors",
         isDefault ? "text-tertiary" : "text-secondary hover:text-primary"
       )}
-      disabled={isDefault || isLoading}
+      loading={isLoading}
+      disabled={isDefault}
       onClick={handleMarkAsDefault}
       // every state but the default offers this, so it says which state, after the words it shows (the default's and
       // the one being marked are one each, named by their words alone)
@@ -56,6 +57,6 @@ export const StateMarksAsDefault = observer(function StateMarksAsDefault(props: 
             ? "project_settings.states.default.is_default"
             : "project_settings.states.default.mark"
       )}
-    </button>
+    </PlainButton>
   );
 });

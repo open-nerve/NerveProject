@@ -1,145 +1,122 @@
 // @vitest-environment jsdom
-/**
- * Copyright (c) 2026-present OpenNerve
- * SPDX-License-Identifier: AGPL-3.0-only
- */
-
+/** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { heldChange, lateSettlings, switchAccount } from "@/lib/auth/fake-tab";
-import { emptyShown, chooseIn, shown, submitModalForm } from "@/lib/fake-controls";
+import type { WorkspaceInvitation } from "@nerve/api-client";
+import { heldChange, type HeldChange, lateSettlingsAnswering, switchAccount } from "@/lib/auth/fake-tab";
+import { all, dialog, draw, get, pick, press, settle, type } from "@/lib/fake-dom";
 import { refusal } from "@/lib/fake-refusal";
 import { toasts } from "@/lib/fake-toast";
 import { SendWorkspaceInvitationModal } from "./invite-modal";
 
-// What the invitation form sends, and what it does with nerve's answer (M3 design 2 W4, 7.1): the modal renders on
-// the server, with stand-ins for its inputs, selects and buttons (fake-controls.ts), which keep the props they were
-// given; the test types an address and picks a role as a person would, and submits the form. Its session is
-// fake-tab.ts's.
+// What the invitation form sends, and what it does with nerve's answer (M3 design 2 W4, 7.1): the modal, its inputs and
+// its lists are real; the test types an address, picks a role and sends as a person would, and settles the invitations.
 
-const page = vi.hoisted(() => ({ invite: vi.fn(), onClose: vi.fn() }));
-vi.mock("@nerve/ui", () => import("@/lib/fake-controls"));
-vi.mock("@makeplane/propel/components/input", () => import("@/lib/fake-controls"));
-vi.mock("@nerve/propel/button", () => import("@/lib/fake-controls"));
-
-/** Renders the form, types email in its one row, picks the role labelled role (its name's key), and submits it. */
-async function invite(email: string, role: string) {
-  renderToStaticMarkup(<SendWorkspaceInvitationModal isOpen onClose={page.onClose} invite={page.invite} />);
-  const [address] = shown.inputs;
-  const [roles] = shown.selects;
-  if (!address || !roles) throw new Error("the form showed no row");
-  address.onChange({ target: { value: email } });
-  chooseIn(roles, role);
-  await submitModalForm();
-}
-
-beforeEach(() => {
-  page.invite.mockReset();
-  page.invite.mockResolvedValue([]);
-  page.onClose.mockClear();
-  emptyShown();
+const page = { invite: vi.fn(), onClose: vi.fn() };
+let sent: HeldChange<WorkspaceInvitation[]>;
+const show = async (isOpen = true) => {
+  await draw(<SendWorkspaceInvitationModal isOpen={isOpen} onClose={page.onClose} invite={page.invite} />);
+  await settle(1_000);
+};
+beforeEach(async () => {
+  vi.useFakeTimers();
+  sent = heldChange();
+  page.invite.mockReset().mockImplementation(() => sent.sent);
+  page.onClose.mockReset();
+  await show();
 });
+
+const WORDS = "workspace_settings.settings.members";
+const address = () => get("textbox", `${WORDS}.modal.placeholder`) as HTMLInputElement;
+const GUEST = "role_details.guest.title";
+const MEMBER = "role_details.member.title";
+/** Types email in the one row, picks its role by the name's key, and sends the form. */
+async function invite(email: string, role: string) {
+  await type(address(), email);
+  await press(all("button", dialog()).find((button) => button.textContent?.startsWith("role_details.")));
+  await pick(role);
+  await press(`${WORDS}.modal.button`);
+}
+const settled = async (settling: () => void) => {
+  await act(async () => settling());
+  await settle();
+};
+/** What is said under the address. */
+const saidUnder = () =>
+  (address().getAttribute("aria-describedby") ?? "")
+    .split(" ")
+    .map((id) => document.getElementById(id)?.textContent ?? "")
+    .join("");
 
 describe("SendWorkspaceInvitationModal", () => {
   it("empties once it has gone, and never what is typed into it once it is open again", async () => {
-    vi.useFakeTimers();
-    const root = createRoot(document.createElement("div"));
-    const show = (isOpen: boolean) =>
-      act(async () =>
-        root.render(<SendWorkspaceInvitationModal isOpen={isOpen} onClose={page.onClose} invite={page.invite} />)
-      );
-    // the one row's address as it was rendered last
-    const address = () => shown.inputs.at(-1) as { value?: string; onChange: (event: object) => void };
-    const enter = (text: string) => act(async () => address().onChange({ target: { value: text } }));
-    const cancel = () =>
-      act(async () =>
-        shown.buttons.findLast((button) => button.children === "cancel")?.onClick?.({ preventDefault: () => {} })
-      );
-    await show(true);
-    await enter("d");
-    await cancel();
-    expect(page.onClose).toHaveBeenCalledTimes(1);
+    await type(address(), "d");
+    await press("cancel");
+    expect(page.onClose).toHaveBeenCalledOnce();
     await show(false);
-    await act(async () => vi.advanceTimersByTimeAsync(100));
-    await show(true);
-    await enter("dave@example.com");
-    await act(async () => vi.advanceTimersByTimeAsync(1_000));
+    await show();
+    await type(address(), "dave@example.com");
+    await settle(1_000);
     expect(address().value).toBe("dave@example.com");
-    await cancel();
+    await press("cancel");
     await show(false);
-    await act(async () => vi.advanceTimersByTimeAsync(1_000));
-    await show(true);
+    await show();
     expect(address().value).toBe("");
-    await act(async () => root.unmount());
-    vi.useRealTimers();
   });
 
   it("sends its rows as nerve's WorkspaceInvitationsCreate, each role a number; then closes, and says so", async () => {
-    await invite("dave@example.com", "role_details.guest.title");
+    await invite("dave@example.com", GUEST);
+    await press(`${WORDS}.modal.button_loading`);
     expect(page.invite.mock.calls).toEqual([[{ invitations: [{ email: "dave@example.com", role: 5 }] }]]);
-    expect(page.onClose).toHaveBeenCalledTimes(1);
+    expect(page.onClose).not.toHaveBeenCalled();
+    await settled(() => sent.answer([]));
+    expect(page.onClose).toHaveBeenCalledOnce();
     expect(toasts).toEqual([
-      {
-        type: "success",
-        title: "toast.success",
-        message: "workspace_settings.settings.members.invitations_sent_successfully",
-      },
+      { type: "success", title: "toast.success", message: `${WORDS}.invitations_sent_successfully` },
     ]);
-  });
-
-  it("sends nothing for an address that is none", async () => {
-    await invite("dave", "role_details.member.title");
-    expect([page.invite.mock.calls, page.onClose.mock.calls, toasts]).toEqual([[], [], []]);
   });
 
   // the address is checked by rule P, the pages' and nerve's one rule (M8 P5 spec §2.6), and sent trimmed as nerve
   // trims it
   it("sends an address with an apostrophe, trimmed of the ASCII white space around it", async () => {
-    await invite(" o'brien@example.com\t", "role_details.member.title");
+    await invite(" o'brien@example.com\t", MEMBER);
     expect(page.invite.mock.calls).toEqual([[{ invitations: [{ email: "o'brien@example.com", role: 15 }] }]]);
   });
 
-  it("sends nothing for an address with a Unicode domain, and says under it that it is invalid", async () => {
-    const host = document.createElement("div");
-    const root = createRoot(host);
-    await act(async () =>
-      root.render(<SendWorkspaceInvitationModal isOpen onClose={page.onClose} invite={page.invite} />)
-    );
-    await act(async () => shown.inputs.at(-1)?.onChange({ target: { value: "ab@bücher.de" } }));
-    await act(submitModalForm);
-    expect([page.invite.mock.calls, page.onClose.mock.calls, toasts]).toEqual([[], [], []]);
-    expect(host.textContent).toContain("workspace_settings.settings.members.modal.errors.invalid");
-    await act(async () => root.unmount());
-  });
+  it.each(["dave", "ab@bücher.de"])(
+    "sends nothing for %s, no address nerve takes, and says so under it",
+    async (none) => {
+      await invite(none, MEMBER);
+      expect([page.invite.mock.calls, page.onClose.mock.calls, toasts]).toEqual([[], [], []]);
+      expect([saidUnder(), document.activeElement]).toEqual([`${WORDS}.modal.errors.invalid`, address()]);
+    }
+  );
 
-  // the message the form then shows under the row is W4's to check: the render does not show what is set after it
-  it("stays open, with no toast, when nerve refuses a row", async () => {
-    page.invite.mockRejectedValueOnce(
-      refusal(422, "validation_failed", [{ field: "invitations[0].email", code: "duplicate" }])
+  it("stays open when nerve refuses a row, says why under it, and has no toast", async () => {
+    await invite("dave@example.com", MEMBER);
+    await settled(() =>
+      sent.refuse(refusal(422, "validation_failed", [{ field: "invitations[0].email", code: "duplicate" }]))
     );
-    await invite("dave@example.com", "role_details.member.title");
     expect([page.onClose.mock.calls, toasts]).toEqual([[], []]);
+    expect(saidUnder()).not.toBe("");
+    expect(document.activeElement).toBe(address());
   });
 
   it("stays open, and shows nerve's reason, when it refuses the invitations", async () => {
-    page.invite.mockRejectedValueOnce(refusal(403, "forbidden"));
-    await invite("dave@example.com", "role_details.member.title");
-    expect(page.onClose.mock.calls).toEqual([]);
+    await invite("dave@example.com", MEMBER);
+    await settled(() => sent.refuse(refusal(403, "forbidden")));
+    expect(page.onClose).not.toHaveBeenCalled();
     expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.forbidden" }]);
   });
 
-  it.each(lateSettlings)(
+  it.each(lateSettlingsAnswering<WorkspaceInvitation[]>([]))(
     "neither closes nor speaks when the invitations' answer $settles after another tab moved this one to another account",
-    async ({ settle }) => {
-      const sent = heldChange<undefined>();
-      page.invite.mockReturnValueOnce(sent.sent);
-      const submitted = invite("dave@example.com", "role_details.member.title");
-      await vi.waitFor(() => expect(page.invite).toHaveBeenCalledTimes(1));
-      switchAccount();
-      settle(sent);
-      await submitted;
+    async ({ settle: settling }) => {
+      await invite("dave@example.com", MEMBER);
+      await settled(() => {
+        switchAccount();
+        settling(sent);
+      });
       expect([page.onClose.mock.calls, toasts]).toEqual([[], []]);
     }
   );

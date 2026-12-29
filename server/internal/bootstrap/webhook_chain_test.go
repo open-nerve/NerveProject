@@ -374,3 +374,56 @@ func TestWebhookAPoisonRowLetsTheChainMoveOn(t *testing.T) {
 		t.Errorf("sent %d requests; want the good row's alone", len(got))
 	}
 }
+
+// A delivery that a step of nerve's own fails on for the tenth time is given up, and its webhook's owner sees so
+// (M8 design 3.7, M8 P2d spec R12): the pending row alice's rename left, nine errors on it already, cannot be
+// rendered, a table its rendering reads being away; it is gone, nothing sent, and alice's log of the webhook has a
+// row of it that says nerve gave it up and after how many tries, as the contract has it. The table back, the next
+// delivery goes out: the chain went on.
+func TestWebhookADeliveryNerveCannotMakeIsInTheLog(t *testing.T) {
+	t.Parallel()
+	w := newIssueWorld(t)
+	item := w.newWorkItem(t)
+	r := newReceiver(t, answers(http.StatusOK, ""))
+	hook := w.hookTo(t, "acme", `"issue":true`, r)
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := w.pool.Exec(pgtest.Soon(t), sql, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec("ALTER TABLE issue_labels RENAME TO issue_labels_away")
+	now := time.Now()
+	id := insertPending(t, w.pool, hook.ID, item, w.ids["alice"], "issue.updated", now, now)
+	exec("UPDATE webhook_deliveries SET errors = 9 WHERE id = $1", id)
+	startChain(t, w.pool, hook.ID)
+	awaitCompleted(t, w.pool, hook.ID)
+	exec("ALTER TABLE issue_labels_away RENAME TO issue_labels")
+
+	var page struct {
+		Data []struct {
+			DeliveryID     uuid.UUID         `json:"delivery_id"`
+			EventType      string            `json:"event_type"`
+			Attempt        int               `json:"attempt"`
+			RequestURL     string            `json:"request_url"`
+			RequestHeaders map[string]string `json:"request_headers"`
+			RequestBody    string            `json:"request_body"`
+			ErrorKind      *string           `json:"error_kind"`
+			GivenUpAfter   *int              `json:"given_up_after"`
+		} `json:"data"`
+	}
+	decodeAnswer(t, w.send(t, "alice", http.MethodGet, hookPath(hook.ID)+"/deliveries", "", http.StatusOK), &page)
+	if len(page.Data) != 1 || len(r.requests()) != 0 {
+		t.Fatalf("logged %+v, sent %d; want one row, nothing sent", page.Data, len(r.requests()))
+	}
+	if got := page.Data[0]; got.DeliveryID != id || got.EventType != "issue.updated" || got.Attempt != 1 || got.RequestURL != hook.URL ||
+		got.RequestHeaders != nil || got.RequestBody != "" || got.ErrorKind == nil || *got.ErrorKind != "internal" || got.GivenUpAfter == nil ||
+		*got.GivenUpAfter != 10 {
+		t.Errorf("logged %+v; want the delivery given up after 10 tries, no headers and no body", got)
+	}
+
+	w.send(t, "alice", http.MethodPatch, "/api/v0/issues/"+item.String(), `{"name":"After"}`, http.StatusOK)
+	if next := r.await(t, 1)[0]; next.Header.Get("X-Nerve-Delivery") == id.String() {
+		t.Error("the delivery given up was sent; want the next write's")
+	}
+}

@@ -32,8 +32,8 @@ export type IntakeList = {
  * fetches the filters they name (filtersOf), never those of the render that made it. Its gate: the route names a
  * workspace of the caller's and the project's intake is one he is offered (intakeEntryOn: turned on, and a role of his
  * in it, an archived project's too); none otherwise. SWR reads it as the page mounts and as the key changes, however
- * soon after its last read of that key (no deduping interval: a confirmation joins no list, R31, which only this read
- * shows), and again as the browser reconnects, which is a refresh: the first page in place of every page held.
+ * soon after its last read of that key (no deduping interval: a confirmation joins no list, R31, nor does a submission
+ * read a list not shown again, which only this read shows), and again as the browser reconnects, which is a refresh: the first page in place of every page held.
  */
 export function useIntakeList(projectId: string, filters: IntakeFilters): IntakeList {
   const workspace = useRouteWorkspace();

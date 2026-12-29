@@ -44,7 +44,6 @@ export function EditorWrapper(props: Props) {
     autofocus,
     placeholder,
     showPlaceholderOnEmpty,
-    tabIndex,
   } = props;
 
   const editor = useEditor({
@@ -65,7 +64,6 @@ export function EditorWrapper(props: Props) {
     autofocus,
     placeholder,
     showPlaceholderOnEmpty,
-    tabIndex,
   });
 
   const editorContainerClassName = getEditorClassNames({
@@ -85,7 +83,7 @@ export function EditorWrapper(props: Props) {
     >
       {children?.(editor)}
       <div className="flex flex-col">
-        <EditorContentWrapper editor={editor} id={id} tabIndex={tabIndex} />
+        <EditorContentWrapper editor={editor} id={id} />
       </div>
     </EditorContainer>
   );

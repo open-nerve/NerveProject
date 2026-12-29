@@ -16,7 +16,7 @@ import { useIssues } from "@/hooks/store/use-issues";
 import { usePageIssueFilters } from "@/hooks/store/use-page-issue-filters";
 import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 import { useIssuesActions } from "@/hooks/use-issues-actions";
-import { useIssueListRefresh, IssueListRetry } from "@/hooks/use-issue-list-refresh";
+import { useIssueListRefresh } from "@/hooks/use-issue-list-refresh";
 import { useIssueListMount } from "@/hooks/use-issue-list-mount";
 // local imports
 import { IssueLayoutHOC } from "../issue-layout-HOC";
@@ -37,7 +37,7 @@ export const BaseSpreadsheetRoot = observer(function BaseSpreadsheetRoot(props: 
 
   useIssueListMount(storeType, issues.rootIssueStore, selectIssues, { limit: 100 });
 
-  const staleRefresh = useIssueListRefresh(issues.currentList, [{ group: "" }]);
+  useIssueListRefresh(issues.currentList, [{ group: "" }]);
   const issueIds = issues.getIssueIds() ?? [];
   const nextCursor = issues.getPaginationData(undefined)?.nextCursor;
 
@@ -55,7 +55,6 @@ export const BaseSpreadsheetRoot = observer(function BaseSpreadsheetRoot(props: 
   return (
     <RowCapabilitiesProvider QuickActions={QuickActions} canEditProperties={canEditProperties}>
       <RowExpansionProvider>
-        <IssueListRetry {...staleRefresh} />
         <IssueLayoutHOC layout={EIssueLayoutTypes.SPREADSHEET}>
           <SpreadsheetView
             displayFilters={filters?.displayFilters ?? {}}

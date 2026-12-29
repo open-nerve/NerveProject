@@ -17,6 +17,7 @@ import { Tooltip } from "@nerve/propel/tooltip";
 import { cn, isComposing } from "@nerve/utils";
 import { busyButtonProps } from "./busy-button";
 import { fieldButtonProps } from "./field-button";
+import { StayWithButton } from "./stay-with-button";
 import type { ICustomSearchSelectProps } from "./helper";
 
 /**
@@ -82,7 +83,7 @@ export function CustomSearchSelect<T extends string | number>(props: ICustomSear
     search?.focus({ preventScroll: true });
   }, []);
 
-  const { styles, attributes } = usePopper(referenceElement, popperElement, {
+  const { styles, attributes, update } = usePopper(referenceElement, popperElement, {
     placement: placement ?? "bottom-start",
     modifiers: popperModifiers,
   });
@@ -152,6 +153,7 @@ export function CustomSearchSelect<T extends string | number>(props: ICustomSear
               {!noChevron && !disabled && <ChevronDownOutline className="h-3 w-3 flex-shrink-0" aria-hidden="true" />}
             </Popover.Button>
           )}
+          {open && <StayWithButton button={referenceElement} panel={popperElement} update={update} close={close} />}
           {open && (
             <WhileOpen
               onOpen={onOpen}

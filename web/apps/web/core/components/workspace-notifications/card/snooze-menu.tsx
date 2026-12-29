@@ -10,6 +10,7 @@ import type { Notification } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
 import { getIconButtonStyling } from "@nerve/propel/icon-button";
 import { CustomMenu } from "@nerve/ui";
+import { cn } from "@nerve/utils";
 // lib
 import { isSnoozed } from "@/lib/notification/filters";
 // local imports
@@ -20,8 +21,8 @@ type Props = {
   notification: Notification;
   /** The menu's name, its button's: the action and its row. */
   label: string;
-  /** Whether the menu is out of use, while a change of the card is out. */
-  disabled: boolean;
+  /** Whether a change of the card is out: the menu opens for none meanwhile, and its button keeps the focus. */
+  busy: boolean;
   /** Sends the snooze: till, a moment, or null to end it; done, the toast's key that says nerve made it. */
   onSnooze: (till: string | null, done: string) => void;
   /** Opens the dialog of a time of one's own (snooze-modal.tsx), which the card holds. */
@@ -36,14 +37,17 @@ type Props = {
  * (presetMoment); last, custom, which opens the card's dialog of a time of one's own.
  */
 export const NotificationSnoozeMenu = observer(function NotificationSnoozeMenu(props: Props) {
-  const { notification, label, disabled, onSnooze, onCustom } = props;
+  const { notification, label, busy, onSnooze, onCustom } = props;
   const { t } = useTranslation();
   return (
     <CustomMenu
       customButton={<ClockOutline className="size-3.5" />}
-      customButtonClassName={getIconButtonStyling("ghost", "sm")}
+      // busy, it is drawn as the card's other actions are while they wait
+      customButtonClassName={cn(getIconButtonStyling("ghost", "sm"), {
+        "text-disabled hover:bg-layer-transparent focus:bg-layer-transparent active:bg-layer-transparent": busy,
+      })}
       ariaLabel={label}
-      disabled={disabled}
+      busy={busy}
       placement="bottom-end"
     >
       {isSnoozed(notification) && (

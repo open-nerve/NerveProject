@@ -11,20 +11,21 @@ import { useWorkspace } from "@/hooks/store/use-workspace";
 import { useUserPermissions } from "@/hooks/store/user";
 // lib
 import { problemCode } from "@/lib/api-error";
+import type { PageRead } from "@/lib/page-read";
 import { OWN_READ, useOwnRead } from "@/lib/use-own-read";
 import { useSessionSWR } from "@/lib/use-session-swr";
 import { viewEntryOn } from "@/lib/views/views-entry";
 import { NoViewDraftError } from "@/lib/views/no-view-draft-error";
 
 /**
- * Where a view's page is with its own read of the view: reading it; nerve finds no such view; why nerve could not read
- * it, with a retry; read: the page's draft seeded, or none for a view deleted meanwhile, which ViewVisit shows as
+ * Where a view's page is with its own read of the view: reading it; nerve finds no such view; the read that failed, for
+ * the page to say (FirstRead); read: the page's draft seeded, or none for a view deleted meanwhile, which ViewVisit shows as
  * not found unless its own page sent the deletion and is leaving.
  */
 export type ViewPageRead =
   | { state: "reading" }
   | { state: "not-found" }
-  | { state: "failed"; error: unknown; retry: () => void }
+  | { state: "failed"; read: PageRead }
   | { state: "read" };
 
 /** The pages of a view: a project's view's, and a workspace's own view's (M7/P6b spec 2.8). */
@@ -57,12 +58,12 @@ export function useViewPageRead(storeType: ViewPageStoreType, workspaceSlug: str
   useEffect(() => () => issuesFilter.discard(viewId), [issuesFilter, viewId]);
 
   if (!settled) return { state: "reading" };
-  const { error, mutate } = read;
+  const { error } = read;
   if (error === undefined) return { state: "read" };
   const code = problemCode(error);
   if (code === "navigation.view_not_found" || (storeType === EIssuesStoreType.GLOBAL && code === "forbidden"))
     return { state: "not-found" };
-  return { state: "failed", error, retry: () => void mutate() };
+  return { state: "failed", read };
 }
 
 /**

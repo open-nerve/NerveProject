@@ -12,6 +12,8 @@ import { Underline } from "@tiptap/extension-underline";
 import type { IEditorProps } from "@/types";
 // local imports
 import { AttributeTypesExtension } from "./attribute-types";
+import { BlockControlsExtension } from "./block-controls";
+import { BrowserCaretExtension } from "./browser-caret";
 import { CustomCalloutExtension } from "./callout";
 import { CustomCodeBlockExtension } from "./code";
 import { CustomCodeInlineExtension } from "./code-inline";
@@ -30,6 +32,7 @@ import { LineBreakExtension } from "./line-breaks";
 import { MarkdownPasteExtension } from "./markdown-paste";
 import { CustomMentionExtension } from "./mentions";
 import { PanelMarksExtension } from "./panel-marks";
+import { PastedItemsExtension } from "./pasted-items";
 import { CustomPlaceholderExtension } from "./placeholder";
 import { CustomQuoteExtension } from "./quote";
 import { CustomStarterKitExtension } from "./starter-kit";
@@ -42,7 +45,7 @@ import { UtilityExtension } from "./utility";
 
 type TArguments = Pick<
   IEditorProps,
-  "disabledExtensions" | "images" | "getEditorMetaData" | "mentionHandler" | "showPlaceholderOnEmpty" | "tabIndex"
+  "disabledExtensions" | "images" | "getEditorMetaData" | "mentionHandler" | "showPlaceholderOnEmpty"
 > & {
   enableHistory: boolean;
   editable: boolean;
@@ -58,7 +61,6 @@ export const CoreEditorExtensions = (args: TArguments): Extensions => {
     mentionHandler,
     placeholder,
     showPlaceholderOnEmpty,
-    tabIndex,
     editable,
   } = args;
 
@@ -70,7 +72,7 @@ export const CoreEditorExtensions = (args: TArguments): Extensions => {
     CustomQuoteExtension,
     CustomHorizontalRule,
     CustomKeymap,
-    ListKeymap({ tabIndex }),
+    ListKeymap,
     CustomLinkExtension,
     CustomTypographyExtension,
     Underline,
@@ -93,6 +95,9 @@ export const CoreEditorExtensions = (args: TArguments): Extensions => {
     LineBreakExtension,
     CompositionExtension,
     PanelMarksExtension,
+    BrowserCaretExtension,
+    PastedItemsExtension,
+    BlockControlsExtension,
     MarkdownPasteExtension.configure({
       // in pasted plain text, <T> or <project-id> is text; as a tag the schema would drop it
       html: false,

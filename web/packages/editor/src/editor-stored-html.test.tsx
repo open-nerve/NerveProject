@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { EditorContent } from "@tiptap/react";
-import { Editor } from "@tiptap/core";
+import { Editor, getHTMLFromFragment } from "@tiptap/core";
+import { Fragment } from "@tiptap/pm/model";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { Selection } from "@tiptap/pm/state";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -20,7 +21,7 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 const mentionHandler = { getMentionedEntityDetails: () => undefined, renderComponent: () => null };
 const noExtensionsDisabled: never[] = [];
-const onChange = vi.fn<(json: object, html: string) => void>();
+const onChange = vi.fn<(html: string) => void>();
 
 let root: Root | undefined;
 let editor: Editor | null = null;
@@ -124,6 +125,25 @@ const STORED = [
   },
 ];
 
+const LINKED = (image: string) => `<a href="https://x.test/a">${image}</a>`;
+const PICTURE =
+  '<image-component src="asset-1" width="35%" height="auto" alignment="left" status="uploaded"></image-component>';
+
+// Everything in these has to survive as it was stored, too. The link of an image is not one of a text.
+const LINKED_IMAGES = [
+  { name: "an image in a link", html: LINKED(PICTURE) },
+  {
+    name: "the image of another page in a link",
+    html: LINKED('<img src="https://x.test/i.png" alt="i" width="35%" alignment="left">'),
+  },
+  { name: "two images in links beside one that is in none", html: `${LINKED(PICTURE)}${PICTURE}${LINKED(PICTURE)}` },
+  {
+    name: "an image in a link between the parts of its text",
+    html: `<p>${LINKED("a")}</p>${LINKED(PICTURE)}<p>${LINKED("b")}</p>`,
+  },
+  { name: "an image in a link in a quote", html: `<blockquote><p>a</p>${LINKED(PICTURE)}</blockquote>` },
+];
+
 const HIGHLIGHTED_CODE = {
   html: '<p>before</p><pre><code><span class="hljs-a">a</span>\n<span>b</span>\n  <span>c</span></code></pre>',
   opened: "<p>before</p><pre><code>a\nb\n  c</code></pre>",
@@ -197,14 +217,46 @@ const BLOCKS_WITHOUT_A_NODE = [
   },
 ];
 
-// A checkbox outside a task has no node here. Where it starts a line, the space after it only sets it off.
+// A checkbox outside a task has no node here: it is a character of its text.
 const CHECKBOXES = [
-  { html: '<p>a<input type="checkbox"> b</p>', opened: "<p>a b</p>" },
-  { html: `<p>${MENTION}<input type="checkbox"> b</p>`, opened: `<p>${MENTION} b</p>` },
-  { html: '<p><input type="checkbox"> b <input type="checkbox"> c</p>', opened: "<p>b  c</p>" },
-  { html: '<p>\n  <input type="checkbox">\n  b</p>', opened: "<p>b</p>" },
-  { html: '<p>a<br><input type="checkbox"> b</p>', opened: "<p>a<br>b</p>" },
-  { html: '<p><input type="checkbox">\u00a0b</p>', opened: "<p>&nbsp;b</p>" },
+  { html: '<p>a<input type="checkbox"> b</p>', opened: "<p>a☐ b</p>" },
+  { html: `<p>${MENTION}<input type="checkbox" checked> b</p>`, opened: `<p>${MENTION}☑ b</p>` },
+  { html: '<p><input type="checkbox"> b <input type="checkbox"> c</p>', opened: "<p>☐ b ☐ c</p>" },
+  { html: '<p>\n  <input type="checkbox">\n  b</p>', opened: "<p>☐ b</p>" },
+  { html: '<p>a<br><input type="checkbox"> b</p>', opened: "<p>a<br>☐ b</p>" },
+  { html: '<p><input type="checkbox">\u00a0b</p>', opened: "<p>☐&nbsp;b</p>" },
+  { html: '<pre><code><input type="checkbox"> b</code></pre>', opened: "<pre><code>☐ b</code></pre>" },
+  { html: '<p>a <input type="radio"> b</p>', opened: "<p>a  b</p>" },
+];
+
+// An item starts with a paragraph here. One that starts with another block gets an empty one, and the list goes on.
+const ITEMS_WITHOUT_TEXT = [
+  {
+    html: '<ol start="3"><li>a</li><li><pre><code>x</code></pre>t</li><li>b</li></ol>',
+    opened: '<ol start="3"><li><p>a</p></li><li><p></p><pre><code>x</code></pre><p>t</p></li><li><p>b</p></li></ol>',
+  },
+  {
+    html: "<ul><li>\n  <div><blockquote>q</blockquote></div>\n</li><li>b</li></ul>",
+    opened: "<ul><li><p></p><blockquote><p>q</p></blockquote></li><li><p>b</p></li></ul>",
+  },
+  // the paragraph that others put an image in is none
+  {
+    html: '<ul><li><p><img src="a"></p></li><li>b</li></ul>',
+    opened: '<ul><li><p></p><img src="a" width="35%" alignment="left"></li><li><p>b</p></li></ul>',
+  },
+  // these have their text, or their paragraph, already
+  {
+    html: "<ul><li>a<pre><code>x</code></pre></li></ul>",
+    opened: "<ul><li><p>a</p><pre><code>x</code></pre></li></ul>",
+  },
+  {
+    html: `<ul><li>${MENTION}<pre><code>x</code></pre></li></ul>`,
+    opened: `<ul><li><p>${MENTION}</p><pre><code>x</code></pre></li></ul>`,
+  },
+  {
+    html: "<ul><li><p></p><pre><code>x</code></pre></li><li></li></ul>",
+    opened: "<ul><li><p></p><pre><code>x</code></pre></li><li><p></p></li></ul>",
+  },
 ];
 
 type Outline = (string | Outline)[];
@@ -329,9 +381,34 @@ const TASKS: { name: string; html: string; opened: Outline }[] = [
 
 const cellStyle = / (?:colspan|rowspan|colwidth|background|style)="[^"]*"/g;
 
+// What is compared with what was opened is each block with the one in its place: one more behind them has none.
+it.each([
+  { into: "doc", content: "<p>a</p>" },
+  { into: "bulletList", content: "<ul><li><p>a</p></li></ul>" },
+  { into: "orderedList", content: "<ol><li><p>a</p></li></ol>" },
+  { into: "taskList", content: `<ul><li>${DONE}a</li></ul>` },
+  { into: "listItem", content: "<ul><li><p>a</p></li></ul>" },
+  { into: "blockquote", content: "<blockquote><p>a</p></blockquote>" },
+  { into: "calloutComponent", content: '<div data-block-type="callout-component"><p>a</p></div>' },
+  { into: "tableCell", content: "<table><tbody><tr><td><p>a</p></td></tr></tbody></table>" },
+  { into: "table", content: "<table><tbody><tr><td><p>a</p></td></tr></tbody></table>" },
+])("one more at the end of a $into is a change", async ({ into, content }) => {
+  const opened = await createEditor({ content });
+  const { doc, tr } = opened.state;
+  let parent = doc;
+  let end = doc.content.size;
+  doc.descendants((node, pos) => {
+    if (node.type.name === into) [parent, end] = [node, pos + node.nodeSize - 1];
+  });
+  expect([parent.type.name, getDocumentHTML(opened)]).toEqual([into, content]);
+  opened.view.dispatch(tr.insert(end, parent.lastChild!.copy(parent.lastChild!.content)));
+  expect(opened.state.doc.eq(doc)).toBe(false);
+  expect(getDocumentHTML(opened)).toBe(opened.getHTML());
+});
+
 describe.each(Object.keys(entries))("stored HTML opened through %s", (entry) => {
   describe.each([true, false])("editable: %s", (editable) => {
-    it.each(STORED)("keeps $name", async ({ html }) => {
+    it.each([...STORED, ...LINKED_IMAGES])("keeps $name", async ({ html }) => {
       await entries[entry](editable, html);
       expect(bare(editor!.getHTML())).toBe(html);
     });
@@ -392,14 +469,42 @@ describe.each(Object.keys(entries))("stored HTML opened through %s", (entry) => 
     it("opens an API client's image paragraph as the image, with no empty paragraph above it", async () => {
       await entries[entry](
         editable,
-        '<p>a</p>\n<p><img src="https://example.com/x.png"></p>\n<p>\n  <image-component src="asset-1"></image-component> b</p>'
+        '<p>a</p>\n<p><img src="https://example.com/x.png"></p>\n<p>\n  <image-component src="asset-1"></image-component> b</p>' +
+          `<p>\n${LINKED('\n<img src="https://example.com/y.png">\n')}</p>`
       );
       expect(editor!.state.doc.content.content.map((node) => [node.type.name, node.textContent])).toEqual([
         ["paragraph", "a"],
         ["image", ""],
         ["imageComponent", ""],
         ["paragraph", " b"],
+        ["image", ""],
       ]);
+    });
+
+    it.each(ITEMS_WITHOUT_TEXT)("keeps the items of $html in one list", async ({ html, opened }) => {
+      await entries[entry](editable, html);
+      expect(bare(editor!.getHTML())).toBe(opened);
+    });
+
+    it("keeps any block that an item starts with in that item, of a plain list and of tasks", async () => {
+      await entries[entry](editable, "");
+      const { nodes } = editor!.schema;
+      const blocks = Object.values(nodes).filter((type) => type.isInGroup("block") && type !== nodes.paragraph);
+      expect(blocks.length).toBeGreaterThan(9);
+      for (const type of blocks) {
+        // neither a table without a cell nor an image without a source is read as one
+        const cells = type === nodes.table ? nodes.tableRow!.create(null, nodes.tableCell!.createAndFill()) : null;
+        const html = getHTMLFromFragment(Fragment.from(type.createAndFill({ src: "a" }, cells)), editor!.schema);
+        for (const checkbox of ["", DONE]) {
+          // oxlint-disable-next-line no-await-in-loop -- one after the other
+          await act(async () =>
+            ref.current!.setEditorValue(`<ol><li>${checkbox}${html}</li><li>${checkbox}b</li></ol>`)
+          );
+          const list = editor!.state.doc.firstChild!;
+          expect([editor!.state.doc.childCount, list.childCount], type.name).toEqual([1, 2]);
+          expect(list.firstChild!.content.content.map((node) => node.type.name)).toEqual(["paragraph", type.name]);
+        }
+      }
     });
 
     it.each(TASKS)(
@@ -414,9 +519,9 @@ describe.each(Object.keys(entries))("stored HTML opened through %s", (entry) => 
     );
 
     it.each([
-      { html: `<ul><li>a ${DONE} b</li></ul>`, opened: "<ul><li><p>a  b</p></li></ul>" },
-      { html: `<ul><li>${MENTION}${DONE} b</li></ul>`, opened: `<ul><li><p>${MENTION} b</p></li></ul>` },
-      { html: `<ul><li>a<br>${DONE} b</li></ul>`, opened: "<ul><li><p>a<br>b</p></li></ul>" },
+      { html: `<ul><li>a ${DONE} b</li></ul>`, opened: "<ul><li><p>a ☑ b</p></li></ul>" },
+      { html: `<ul><li>${MENTION}${DONE} b</li></ul>`, opened: `<ul><li><p>${MENTION}☑ b</p></li></ul>` },
+      { html: `<ul><li>a<br>${DONE} b</li></ul>`, opened: "<ul><li><p>a<br>☑ b</p></li></ul>" },
     ])("makes no task of an item whose checkbox is not at its start: $html", async ({ html, opened }) => {
       await entries[entry](editable, html);
       expect(bare(editor!.getHTML())).toBe(opened);
@@ -433,6 +538,7 @@ const { cases } = JSON.parse(readFileSync("../../../api/testdata/issue-richtext.
 // editor writes them back.
 const DOCUMENTS = [
   ...STORED,
+  ...LINKED_IMAGES,
   ...LAID_OUT,
   ...TASKS,
   ...[...BLOCKS_WITHOUT_A_NODE, ...CHECKBOXES].map(({ html }) => ({ name: html, html })),
@@ -467,7 +573,7 @@ const typeText = (text: string) =>
   });
 
 /** The HTML the host was last told. */
-const told = () => onChange.mock.lastCall?.[1];
+const told = () => onChange.mock.lastCall?.[0];
 
 // The editor writes the same document in other words: with its classes, a task as an item of a task list, what an image or
 // a callout leaves out, and a link that looks and opens as its own do.
@@ -595,7 +701,7 @@ it("tells the host about replaced content only when asked to, and clears to an e
   expect(editor!.getText()).toBe("quiet");
   expect(onChange).not.toHaveBeenCalled();
   await act(async () => ref.current!.setEditorValue("<p>told</p>", true));
-  expect(onChange.mock.calls.map(([, html]) => html)).toEqual(["<p>told</p>"]);
+  expect(onChange.mock.calls.map(([html]) => html)).toEqual(["<p>told</p>"]);
   await act(async () => ref.current!.clearEditor());
   expect(bare(editor!.getHTML())).toBe("<p></p>");
   expect(onChange).toHaveBeenCalledTimes(1);

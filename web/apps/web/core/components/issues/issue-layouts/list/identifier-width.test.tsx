@@ -298,19 +298,22 @@ it("registers rows again under StrictMode without stale cleanup affecting the ac
   expect(widths()).toEqual([35]);
 });
 
-it("expanded child reads show a refusal and retry the GET without mutating counts", async () => {
+it("expanded child reads say why they failed and retry the GET without mutating counts, until nerve refuses them", async () => {
   await render(["parent"]);
+  let answer = problem(503, "server_busy");
   tab.nerve.respond = (call) => {
-    if (call.path === "/api/v0/issues/parent/sub-issues") call.answer(problem(403, "forbidden"));
+    if (call.path === "/api/v0/issues/parent/sub-issues") call.answer(answer.clone());
   };
   await act(async () => host.querySelector<HTMLButtonElement>("button")!.click());
-  await act(async () => until(() => !!tab.app.issue.issueDetail.subIssues.getError("parent"), "children refused"));
-  expect(host.querySelector('[role="alert"]')?.textContent).toContain("errors.forbidden");
+  await act(async () => until(() => !!tab.app.issue.issueDetail.subIssues.getError("parent"), "children failed"));
+  expect(host.querySelector('[role="alert"]')?.textContent).toContain("errors.server_busy");
   expect(tab.app.issue.issues.getIssueById("parent")?.sub_issues_count).toBe(1);
   const before = tab.nerve.calls.length;
+  answer = problem(403, "forbidden");
   await act(async () => host.querySelector<HTMLButtonElement>('[role="alert"] button')!.click());
   await act(async () => until(() => tab.nerve.calls.length > before, "retry GET"));
   expect(tab.nerve.calls.slice(before).map((call) => [call.method, call.path])).toEqual([
     ["GET", "/api/v0/issues/parent/sub-issues"],
   ]);
+  expect(host.querySelector('[role="alert"]')?.textContent?.trim()).toBe("errors.forbidden");
 });

@@ -104,7 +104,7 @@ export const DeleteAttachmentDialog = observer(function DeleteAttachmentDialog({
             {t(gone ? "close" : "cancel")}
           </Button>
           {!gone && uncertain && verify && (
-            <Button type="button" variant="secondary" disabled={busy} onClick={() => ask(true)}>
+            <Button type="button" variant="secondary" loading={busy} onClick={() => ask(true)}>
               {t("content_files.verify")}
             </Button>
           )}
@@ -112,7 +112,8 @@ export const DeleteAttachmentDialog = observer(function DeleteAttachmentDialog({
             <Button
               type="button"
               variant="error-fill"
-              disabled={busy || (uncertain && !verified)}
+              loading={busy}
+              disabled={uncertain && !verified}
               onClick={() => ask(false)}
             >
               {t(discard ? "content_files.confirm_discard" : "content_files.confirm_delete")}

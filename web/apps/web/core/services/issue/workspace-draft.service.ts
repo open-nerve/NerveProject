@@ -18,11 +18,15 @@ export class WorkspaceDraftService {
       })
     );
   }
+  async get(id: string): Promise<Draft> {
+    return unwrap(await this.api.GET("/api/v0/drafts/{draft_id}", { params: { path: { draft_id: id } } }));
+  }
   async update(id: string, input: DraftUpdate): Promise<Draft> {
     return unwrap(
       await this.api.PATCH("/api/v0/drafts/{draft_id}", {
         params: { path: { draft_id: id } },
         body: {
+          base_updated_at: input.base_updated_at,
           project_id: input.project_id,
           payload: input.payload === undefined ? undefined : draftPayload(input.payload),
         },

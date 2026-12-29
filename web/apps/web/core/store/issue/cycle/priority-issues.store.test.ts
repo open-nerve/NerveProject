@@ -180,7 +180,7 @@ it("writes nothing of an answer that comes once the root has retired", async () 
     "GET",
     "/api/v0/projects/A/issues",
   ]);
-  app.issue.retire();
+  app.dispose();
   read.call.answer(json(200, issuePageOf([b, a])));
   await expect(read.promise, "no failure either").resolves.toBeUndefined();
   expect(shown()).toBeUndefined();

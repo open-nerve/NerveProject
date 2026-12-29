@@ -113,28 +113,33 @@ type (
 // Provided are the adapters bootstrap builds before wiring the modules.
 type Provided struct {
 	Purger            *purge.Purger
-	IssueTargets      IssueTargets
 	IssueDirectory    IssueDirectory
 	NavigationTargets NavigationTargets
+	store             *postgresadapter.Store
 }
 
-// Provide builds, over pool, planning's purge; its issue targets, which read a
-// project's facts through projects, project's Projects converted; its
-// issue directory; and its navigation targets (M7 P3c spec 2.5). None but the
-// issue targets uses projects.
-func Provide(pool *pgxpool.Pool, projects app.FactsReader) Provided {
+// Provide builds, over pool, planning's purge; its issue directory; and its
+// navigation targets (M7 P3c spec 2.5).
+func Provide(pool *pgxpool.Pool) Provided {
 	store := postgresadapter.New(pool)
 	return Provided{
 		Purger:            store.Purger(),
-		IssueTargets:      app.NewIssueTargets(projects, store),
 		IssueDirectory:    app.NewIssueDirectory(store),
 		NavigationTargets: store,
+		store:             store,
 	}
+}
+
+// NewIssueTargets are planning's IssueTargets over p, which read a project's
+// facts through projects, project's Projects converted.
+func NewIssueTargets(p Provided, projects app.FactsReader) IssueTargets {
+	return app.NewIssueTargets(projects, p.store)
 }
 
 // Deps are what the module needs.
 type Deps struct {
-	Pool *pgxpool.Pool
+	// Ports are Provide's.
+	Ports Provided
 	// Tx are the transactions of the module's writes, each of which waits
 	// for a lock at most database.lock_timeout and answers server_busy past
 	// it (bootstrap/transactions.go).
@@ -199,7 +204,7 @@ type Module struct {
 
 // New builds the module from d.
 func New(d Deps) *Module {
-	store := postgresadapter.New(d.Pool)
+	store := d.Ports.store
 	locks := app.NewLocks(d.Projects, store, d.Authorizer, d.WriteGate, d.Tx)
 	reads := app.NewReads(d.Projects, store, d.Authorizer, d.ReadTx)
 	links := app.ModuleLinkDeps{Locks: locks, Links: store, Crawls: riveradapter.NewLinkCrawls(d.LinkCrawls), Clock: d.Clock}

@@ -270,6 +270,9 @@ type DraftPage struct {
 
 // DraftUpdate A field left out keeps its value; a project_id of null clears it; payload replaces the whole payload.
 type DraftUpdate struct {
+	// BaseUpdatedAt The updated_at of the draft as it was read for this change. Without it, the change is made whatever has been saved since.
+	BaseUpdatedAt *time.Time `json:"base_updated_at,omitempty"`
+
 	// Payload What a draft holds of the work item it may become: createIssue's fields, each optional. Saving checks the form of a value alone, that a state_id is a UUID, say, or a priority one of the five; that the state is one of the project's is checked when the draft is published.
 	Payload   *IssueDraftPayload           `json:"payload,omitempty"`
 	ProjectID nullable.Nullable[uuid.UUID] `json:"project_id,omitempty"`
@@ -658,7 +661,7 @@ type IssueDraftPayload struct {
 	AssigneeIds *[]uuid.UUID `json:"assignee_ids,omitempty"`
 	CycleID     *uuid.UUID   `json:"cycle_id,omitempty"`
 
-	// DescriptionHTML Rich text HTML, kept as it was sent; no NUL. Publishing the draft cleans it, and takes at most 500000 characters.
+	// DescriptionHTML Rich text HTML, sanitized before it is stored; no NUL. Publishing the draft takes at most 500000 characters.
 	DescriptionHTML *string      `json:"description_html,omitempty"`
 	LabelIds        *[]uuid.UUID `json:"label_ids,omitempty"`
 	ModuleIds       *[]uuid.UUID `json:"module_ids,omitempty"`
@@ -754,18 +757,24 @@ type IssueListTotal struct {
 	Total int64  `json:"total"`
 }
 
-// IssuePage Work items as the lists answer them. One flat page has total, data and next_cursor; that of one group or lane (group_key), whose total is of that group or lane, also list_total. With group_by there are total and groups instead; with sub_group_by too, also subgroup_totals, each lane's total over all the groups. A property the answer does not have is left out.
+// IssuePage Work items as the lists answer them. One flat page has total, data and next_cursor; that of one group (group_key), whose total is of that group, also list_total; that of one lane of a group (sub_group_key), whose total is of that lane there, also list_total, group_total and subgroup_total. With group_by there are total and groups instead; with sub_group_by too, also subgroup_totals, each lane's total over all the groups. A property the answer does not have is left out.
 type IssuePage struct {
-	Data   *[]Issue          `json:"data,omitempty"`
-	Groups *[]IssueListGroup `json:"groups,omitempty"`
+	Data *[]Issue `json:"data,omitempty"`
+
+	// GroupTotal How many work items the page's group has, each counted once however many of its lanes it is in.
+	GroupTotal *int64            `json:"group_total,omitempty"`
+	Groups     *[]IssueListGroup `json:"groups,omitempty"`
 
 	// ListTotal How many work items the whole list has, each counted once however many groups it is in.
 	ListTotal *int64 `json:"list_total,omitempty"`
 
 	// NextCursor The cursor of the next page; null on the last page.
-	NextCursor     nullable.Nullable[externalRef0.NextCursor] `json:"next_cursor,omitempty"`
-	SubgroupTotals *[]IssueListTotal                          `json:"subgroup_totals,omitempty"`
-	Total          int64                                      `json:"total"`
+	NextCursor nullable.Nullable[externalRef0.NextCursor] `json:"next_cursor,omitempty"`
+
+	// SubgroupTotal How many work items the page's lane has over all the groups, each counted once however many of them it is in.
+	SubgroupTotal  *int64            `json:"subgroup_total,omitempty"`
+	SubgroupTotals *[]IssueListTotal `json:"subgroup_totals,omitempty"`
+	Total          int64             `json:"total"`
 }
 
 // IssueReaction defines model for IssueReaction.

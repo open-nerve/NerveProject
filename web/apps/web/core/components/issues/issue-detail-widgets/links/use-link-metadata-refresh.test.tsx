@@ -3,7 +3,7 @@
 import { act } from "react";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import type { IssueLink } from "@nerve/api-client";
-import { button, settle } from "@/lib/fake-dom";
+import { button, click, settle } from "@/lib/fake-dom";
 import { json, noContent, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { issueDetailOf, issueLinkOf } from "@/store/issue/fake-issues";
@@ -76,7 +76,12 @@ it("ends the window within thirty seconds despite repeated empty responses; expl
   expect(document.body.textContent).toContain("links.metadata.expired");
   await settle(31000);
   expect(reads()).toHaveLength(count);
-  await act(async () => button("common.retry").click());
+  const retry = button("common.retry");
+  await click(retry);
+  // it goes with the message, and hands the focus to the links
+  expect(retry.isConnected).toBe(false);
+  expect(document.activeElement?.contains(document.querySelector("a"))).toBe(true);
+  expect(document.activeElement).not.toBe(document.body);
   await settle(1000);
   expect(reads().length).toBeGreaterThan(count);
   expect(tab.nerve.calls.every((call) => call.method === "GET")).toBe(true);
@@ -85,6 +90,15 @@ it("ends the window within thirty seconds despite repeated empty responses; expl
     .slice(0, count)
     .map((call) => call.at);
   expect(times.slice(1).every((at, i) => at - times[i]! >= 1000)).toBe(true);
+});
+it("offers Retry out of use while the window's last read is still out", async () => {
+  await loaded();
+  await settle(31000);
+  expect(reads()).toHaveLength(1);
+  const retry = button("common.retry");
+  expect(retry.getAttribute("aria-disabled")).toBe("true");
+  await act(async () => reads()[0]!.answer(json(200, { data: [pendingLink] })));
+  expect(retry.hasAttribute("aria-disabled")).toBe(false);
 });
 it("stops automatic reads after a refusal, preserves the link and retries the read explicitly", async () => {
   await loaded();

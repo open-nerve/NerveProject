@@ -4,9 +4,10 @@ import { useTranslation } from "@nerve/i18n";
 import { projectMatches } from "@nerve/utils";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useIssueSearch } from "@/hooks/use-issue-search";
-import { useRefusalMessage } from "@/hooks/use-refusal-toast";
+import { failureOf } from "@/lib/page-read";
 import { useSessionSWR } from "@/lib/use-session-swr";
 import type { TPowerKContext } from "@/lib/power-k/types";
+import { PowerKReadFailure } from "../../menus/read-failure";
 import { PowerKModalNoSearchResultsCommand } from "./no-results-command";
 import { PowerKModalSearchResults } from "./search-results";
 import { usePlanningSearch } from "./use-planning-search";
@@ -24,7 +25,6 @@ export const PowerKModalSearchMenu = observer(function PowerKModalSearchMenu(pro
   const { context, isWorkspaceLevel, searchTerm, updateSearchTerm, isOpen } = props;
   const { rootIssueStore: root } = useIssueDetail();
   const { t } = useTranslation();
-  const refusalMessage = useRefusalMessage();
   const { workspaceSlug, projectId } = context.params;
   const workspace = root.rootStore.workspaceRoot.getWorkspaceBySlug(workspaceSlug ?? "");
   const directory = root.rootStore.projectRoot.project;
@@ -68,23 +68,13 @@ export const PowerKModalSearchMenu = observer(function PowerKModalSearchMenu(pro
     return issue && project && project.workspace_id === workspace.id ? [{ issue, project }] : [];
   });
   const incomplete = issues.length !== search.ids.length;
-  const error =
-    search.error ?? catalog.error ?? (incomplete ? new Error("Search directory is unavailable") : undefined);
-  if (error)
-    return (
-      <div role="alert" className="p-4 text-13 text-secondary">
-        <p>{refusalMessage(error)}</p>
-        <button
-          className="mt-2 underline"
-          onClick={() => {
-            if (search.error || incomplete) search.retry();
-            if (catalog.error) void catalog.mutate().catch(() => undefined);
-          }}
-        >
-          {t("common.retry")}
-        </button>
-      </div>
-    );
+  const searchAgain = async () => search.retry();
+  const failure = failureOf([
+    { error: search.error, mutate: searchAgain },
+    catalog,
+    { error: incomplete ? new Error("Search directory is unavailable") : undefined, mutate: searchAgain },
+  ]);
+  if (failure) return <PowerKReadFailure failure={failure} />;
   if (search.loading || catalog.data === undefined)
     return (
       <div role="status" className="p-4 text-13 text-secondary">

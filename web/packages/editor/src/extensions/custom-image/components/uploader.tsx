@@ -5,6 +5,7 @@
  */
 import { useRef } from "react";
 import { useTranslation } from "@nerve/i18n";
+import { CONTROL_TAB_INDEX } from "@/extensions/block-controls";
 import { ACCEPTED_IMAGE_MIME_TYPES } from "@/constants/config";
 import { imageInputError, validateImages } from "../input";
 import { insertFilesSafely } from "@/plugins/drop";
@@ -52,12 +53,12 @@ export function CustomImageUploader({ editor, extension, getPos, transfer, avail
       {transfer.failed && transfer.copied && <p>{t("editor.image.copy_unknown")}</p>}
       {canWrite && (
         <div className="flex gap-2">
-          <button type="button" onClick={() => input.current?.click()}>
+          <button type="button" tabIndex={CONTROL_TAB_INDEX} onClick={() => input.current?.click()}>
             {t("editor.image.select")}
           </button>
           <input
             ref={input}
-            className="sr-only"
+            hidden
             aria-label={t("editor.image.select")}
             type="file"
             accept={ACCEPTED_IMAGE_MIME_TYPES.join(",")}
@@ -67,14 +68,14 @@ export function CustomImageUploader({ editor, extension, getPos, transfer, avail
               event.target.value = "";
             }}
           />
-          {transfer.phase && (
-            <button type="button" onClick={transfer.cancel}>
-              {t("common.cancel")}
+          {transfer.failed && (
+            <button type="button" tabIndex={CONTROL_TAB_INDEX} onClick={transfer.retry}>
+              {t("common.retry")}
             </button>
           )}
-          {transfer.failed && (
-            <button type="button" onClick={transfer.retry}>
-              {t("common.retry")}
+          {(transfer.phase || transfer.failed) && (
+            <button type="button" tabIndex={CONTROL_TAB_INDEX} onClick={transfer.cancel}>
+              {t("common.cancel")}
             </button>
           )}
         </div>

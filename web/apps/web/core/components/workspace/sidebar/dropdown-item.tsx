@@ -4,10 +4,11 @@
  * See the LICENSE file for details.
  */
 
+import type { ComponentType } from "react";
 import { observer } from "mobx-react";
 import { useParams, Link } from "react-router";
 import { SettingsOutline, TickOutline, UserPlusOutline } from "@makeplane/propel/icons";
-// oxlint-disable-next-line no-restricted-imports -- an entry of the workspaces' menu, with links inside it
+// oxlint-disable-next-line no-restricted-imports -- an entry of the workspaces' menu, with items side by side
 import { Menu } from "@headlessui/react";
 // nerve imports
 import { ROLE_DETAILS, WORKSPACE_SETTINGS } from "@nerve/constants";
@@ -23,37 +24,62 @@ type TProps = {
   activeWorkspace: Workspace | null;
   handleItemClick: () => void;
   handleWorkspaceNavigation: (workspace: Workspace) => void;
-  handleClose: () => void;
 };
+
+/**
+ * An item of the menu within the current workspace's entry, beside the one that opens the workspace. The pointer raises
+ * it, which is too little for the arrows to be seen by: as they mark it, it has the ring of the menu's button.
+ */
+function EntryAction({
+  to,
+  Icon,
+  children,
+}: {
+  to: string;
+  Icon: ComponentType<{ className: string }>;
+  children: string;
+}) {
+  return (
+    <Menu.Item
+      as={Link}
+      to={to}
+      className="relative flex gap-1.5 rounded-md border border-strong bg-layer-2 px-2.5 py-1.5 text-secondary transition-colors data-focus:shadow-raised-100 data-focus:not-hover:outline-1 data-focus:not-hover:-outline-offset-1 data-focus:not-hover:outline-accent-strong data-focus:not-hover:outline-solid"
+    >
+      <Icon className="my-auto h-4 w-4 flex-shrink-0" />
+      <span className="my-auto text-13 font-medium whitespace-nowrap">{children}</span>
+    </Menu.Item>
+  );
+}
+
 const SidebarDropdownItem = observer(function SidebarDropdownItem(props: TProps) {
-  const { workspace, activeWorkspace, handleItemClick, handleWorkspaceNavigation, handleClose } = props;
+  const { workspace, activeWorkspace, handleItemClick, handleWorkspaceNavigation } = props;
   // router
   const { workspaceSlug } = useParams();
   // hooks
   const { t } = useTranslation();
 
   return (
-    <Link
-      key={workspace.id}
-      to={`/${workspace.slug}`}
-      onClick={() => {
-        handleWorkspaceNavigation(workspace);
-        handleItemClick();
-      }}
-      className="w-full"
-      id={workspace.id}
+    // The entry shows as the menu marks it, by the arrows as by the pointer (Headless UI's data-focus): a step darker
+    // than it rests, the current workspace's too. Its link takes the clicks of all of it (::before) but its actions'.
+    <div
+      className={cn("relative w-full px-4 py-2", {
+        "bg-layer-transparent-active has-data-focus:bg-layer-transparent-selected":
+          workspace.id === activeWorkspace?.id,
+        "has-data-focus:bg-layer-transparent-hover": workspace.id !== activeWorkspace?.id,
+      })}
     >
-      {/* the entry shows as the menu marks it, by the arrows as by the pointer (Headless UI's data-focus): a step
-          darker than it rests, the current workspace's too */}
       <Menu.Item
-        as="div"
-        className={cn("px-4 py-2", {
-          "bg-layer-transparent-active data-focus:bg-layer-transparent-selected": workspace.id === activeWorkspace?.id,
-          "data-focus:bg-layer-transparent-hover": workspace.id !== activeWorkspace?.id,
-        })}
+        as={Link}
+        to={`/${workspace.slug}`}
+        onClick={() => {
+          handleWorkspaceNavigation(workspace);
+          handleItemClick();
+        }}
+        className="block before:absolute before:inset-0"
+        id={workspace.id}
       >
         <div className="flex items-center justify-between gap-1 rounded-sm p-1 text-13 text-primary">
-          <div className="relative flex w-[80%] items-center justify-start gap-2.5">
+          <div className="flex w-[80%] items-center justify-start gap-2.5">
             <WorkspaceLogo
               source={{ kind: "workspace", workspaceID: workspace.id }}
               name={workspace.name}
@@ -78,42 +104,22 @@ const SidebarDropdownItem = observer(function SidebarDropdownItem(props: TProps)
             </span>
           ) : null}
         </div>
-        {workspace.id === activeWorkspace?.id && (
-          <>
-            <div className="mt-2 mb-1 flex gap-2">
-              {isOpenTo(WORKSPACE_SETTINGS.general, workspace.role) && (
-                <Link
-                  to={`/${workspace.slug}/settings`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleClose();
-                  }}
-                  className="flex gap-1.5 rounded-md border border-strong bg-layer-2 px-2.5 py-1.5 text-secondary transition-colors hover:border-strong hover:text-secondary hover:shadow-raised-100"
-                >
-                  <SettingsOutline className="my-auto h-4 w-4 flex-shrink-0" />
-                  <span className="my-auto text-13 font-medium whitespace-nowrap">{t("settings")}</span>
-                </Link>
-              )}
-              {allows("workspace_invitation.create", workspace.role) && (
-                <Link
-                  to={`/${workspace.slug}/settings/members`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleClose();
-                  }}
-                  className="flex gap-1.5 rounded-md border border-strong bg-layer-2 px-2.5 py-1.5 text-secondary transition-colors hover:border-strong hover:text-secondary hover:shadow-raised-100"
-                >
-                  <UserPlusOutline className="my-auto h-4 w-4 flex-shrink-0" />
-                  <span className="my-auto text-13 font-medium whitespace-nowrap">
-                    {t("workspace_settings.settings.members.invite_members")}
-                  </span>
-                </Link>
-              )}
-            </div>
-          </>
-        )}
       </Menu.Item>
-    </Link>
+      {workspace.id === activeWorkspace?.id && (
+        <div className="mt-2 mb-1 flex gap-2">
+          {isOpenTo(WORKSPACE_SETTINGS.general, workspace.role) && (
+            <EntryAction to={`/${workspace.slug}/settings`} Icon={SettingsOutline}>
+              {t("settings")}
+            </EntryAction>
+          )}
+          {allows("workspace_invitation.create", workspace.role) && (
+            <EntryAction to={`/${workspace.slug}/settings/members`} Icon={UserPlusOutline}>
+              {t("workspace_settings.settings.members.invite_members")}
+            </EntryAction>
+          )}
+        </div>
+      )}
+    </div>
   );
 });
 

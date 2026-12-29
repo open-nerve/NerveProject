@@ -21,11 +21,15 @@ import {
 } from "@tiptap/pm/tables";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
+// extensions
+import { isTabForList } from "@/extensions/custom-list-keymap/list-helpers";
 // helpers
 import { backspaceKeys, caretOf, deleteKeys, selectionBeside } from "@/helpers/delete-keys";
 // local imports
 import { DEFAULT_COLUMN_WIDTH } from "../column-widths";
+import { ClickBesidePlugin } from "../plugins/click-beside";
 import { TableDragStatePlugin } from "../plugins/drag-state";
+import { TableCaretPlugin } from "../plugins/drag-handles/caret";
 import { TableColumnDragHandlePlugin, TableRowDragHandlePlugin } from "../plugins/drag-handles/plugin";
 import { TableInsertPlugin } from "../plugins/insert-handlers/plugin";
 import { inWholeTable, TableEditingPlugin } from "../plugins/table-editing";
@@ -186,7 +190,7 @@ export const Table = Node.create<TableOptions>({
       Tab: () => {
         if (!this.editor.isActive(CORE_EXTENSIONS.TABLE)) return false;
 
-        if (this.editor.isActive(CORE_EXTENSIONS.LIST_ITEM) || this.editor.isActive(CORE_EXTENSIONS.TASK_ITEM)) {
+        if (isTabForList(this.editor.state.selection.$from)) {
           return false;
         }
 
@@ -234,9 +238,11 @@ export const Table = Node.create<TableOptions>({
       TableEditingPlugin(this.editor, {
         allowTableNodeSelection: this.options.allowTableNodeSelection,
       }),
+      ClickBesidePlugin(),
       TableDragStatePlugin,
       TableInsertPlugin(this.editor),
       TableColumnDragHandlePlugin(this.editor),
+      TableCaretPlugin(),
       TableRowDragHandlePlugin(this.editor),
     ];
 

@@ -17,6 +17,7 @@ import { Button } from "@nerve/propel/button";
 import { EmojiIconPickerTypes, EmojiPicker, Logo } from "@nerve/propel/emoji-icon-picker";
 import { ModalTitle } from "@nerve/ui";
 // components
+import { useUnsentForm } from "@/components/common/leave-guard";
 import { useNameRule } from "@/components/planning/use-name-rule";
 import { logoPropsOf } from "@/components/project/logo-props";
 // lib
@@ -62,12 +63,13 @@ export function ViewForm(props: Props) {
   }));
   // form data
   const {
-    formState: { errors, submitCount },
+    formState: { errors, submitCount, isDirty },
     handleSubmit,
     control,
     setError,
   } = useForm<ViewFormValues>({ defaultValues: initial, shouldFocusError: false });
   const formRef = useRefusedFocus<HTMLFormElement>(submitCount);
+  useUnsentForm(isDirty && !busy, { close: onCancel });
   const underField: ViewUnderField = (field, message) => setError(field, { type: "server", message });
   const nameRule = useNameRule();
 

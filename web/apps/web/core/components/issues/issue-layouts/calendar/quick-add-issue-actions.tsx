@@ -14,7 +14,6 @@ import { useTranslation } from "@nerve/i18n";
 import { AddOutline } from "@makeplane/propel/icons";
 import { EIssueLayoutTypes } from "@nerve/types";
 import { CustomMenu } from "@nerve/ui";
-import { cn } from "@nerve/utils";
 // local imports
 import { useAddExistingRequest } from "../command-host";
 import { QuickAddIssueRoot } from "../quick-add";
@@ -33,7 +32,6 @@ export const CalendarQuickAddIssueActions = observer(function CalendarQuickAddIs
   const { projectId } = useParams();
   // states
   const [isOpen, setIsOpen] = useState(false);
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
   const requestAddExisting = useAddExistingRequest();
   const day = prePopulatedData?.target_date;
 
@@ -68,18 +66,10 @@ export const CalendarQuickAddIssueActions = observer(function CalendarQuickAddIs
         prePopulatedData={prePopulatedData}
         quickAddCallback={quickAddCallback}
         customQuickAddButton={
-          <div
-            className={cn(
-              "overflow-hidden rounded-sm bg-layer-transparent hover:bg-layer-transparent-hover md:opacity-0 md:group-hover:opacity-100",
-              {
-                block: isMenuOpen,
-              }
-            )}
-          >
+          // on a phone's list of one day it always shows, and on a wide screen that nothing hovers, a tablet's
+          <div className="overflow-hidden rounded-sm bg-layer-transparent hover:bg-layer-transparent-hover md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100 md:has-[[aria-expanded=true]]:opacity-100 [@media(hover:none)]:opacity-100">
             <CustomMenu
               placement="bottom-start"
-              menuButtonOnClick={() => setIsMenuOpen(true)}
-              onMenuClose={() => setIsMenuOpen(false)}
               className="w-full"
               customButtonClassName="w-full"
               customButton={

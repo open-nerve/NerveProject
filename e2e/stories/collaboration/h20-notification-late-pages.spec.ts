@@ -1,3 +1,5 @@
+import type { Locator } from "@playwright/test";
+
 import { moveToWorkspace, moveWithinApp } from "../../fixtures/addresses";
 import {
   addProjectMembers,
@@ -11,7 +13,11 @@ import { notificationStates } from "../../fixtures/assert/notification";
 import { anotherTabSignsIn } from "../../fixtures/auth";
 import { expectQuietConsole, refuseClipboardWrites, watchPage } from "../../fixtures/browser";
 import { shownWithin } from "../../fixtures/dialogs";
-import { createIssue, issueSubscribed, updateIssue } from "../../fixtures/issues";
+import { deferred } from "../../fixtures/deferred";
+import { submitIntakeIssue } from "../../fixtures/intake";
+import { cardButton, embedClose, peekInPreview, previewOf } from "../../fixtures/intake-embed";
+import { intakeWorld } from "../../fixtures/intake-pages";
+import { createIssue, issueSubscribed, updateIssue, type Issue } from "../../fixtures/issues";
 import { issueRow } from "../../fixtures/locators/issue-list";
 import { closePeekButton } from "../../fixtures/locators/issue-peek";
 import {
@@ -25,7 +31,7 @@ import {
   unreadReach,
 } from "../../fixtures/notification-pages";
 import { notificationsSent } from "../../fixtures/notifications";
-import { holdAnswer, sentHeld } from "../../fixtures/requests";
+import { holdAnswer, problem, sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 import { dismissToasts, toast } from "../../fixtures/toasts";
 
@@ -86,7 +92,7 @@ test("H20 (page): late answers of the notifications page change nothing on the p
       return { beta, l1, l2 };
     });
 
-  const { page, watch, cards, more, peekClose } =
+  const { page, watch, cards, more } =
     await test.step("From Web's list to the notifications page; L100's card opened, its peek shown, nerve's answer to its read held", async () => {
       // Back to Web's list, then the answer let through: nothing said, no peek; Forward: nothing selected, no peek.
       const page = await signedInPage(bob.tokens);
@@ -97,28 +103,26 @@ test("H20 (page): late answers of the notifications page change nothing on the p
       await moveWithinApp(page, notificationsPath(slug), cards.first());
       const more = page.getByRole("button", { name: "Load more", exact: true });
       await expect(cards).toHaveCount(100);
-      const peekClose = closePeekButton(page);
-      return { page, watch, cards, more, peekClose };
+      return { page, watch, cards, more };
     });
   const l1Card =
     await test.step("L98's peek opened and closed first, its modules loaded before any route", async () => {
       // WebKit fetches again what it preloaded once a route is installed, and reports it unused (g11, i13)
       await cardSaying(page, "Alice added the label L98").getByRole("button").first().click();
-      await peekClose.click();
-      await expect(peekClose).toHaveCount(0);
+      await embedClose(page).click();
+      await expectNothingSelected(page);
       const l1Card = cardSaying(page, "Alice added the label L100");
       const opened = await sentHeld(page, "PATCH", `/api/v0/notifications/${l1}`, () =>
         l1Card.getByRole("button").first().click()
       );
-      await expect(peekClose).toBeVisible();
+      await expect(peekInPreview(page)).toBeVisible();
       await page.goBack();
       await expect(issueRow(page, fix.id)).toBeVisible();
       expect((await opened.release()).status()).toBe(200);
       expect(await shownWithin(page.getByLabel("Notifications", { exact: true }).getByRole("dialog"))).toBe(false);
-      await expect(peekClose).toHaveCount(0);
+      await expect(closePeekButton(page)).toHaveCount(0);
       await page.goForward();
       await expect(cards).toHaveCount(100);
-      await expect(peekClose).toHaveCount(0);
       await expectNothingSelected(page);
       expect(await notificationStates(db, [l1])).toEqual([
         { read: true, archived: false, snoozed: false, by_receiver: true },
@@ -140,7 +144,7 @@ test("H20 (page): late answers of the notifications page change nothing on the p
     await page.getByRole("button", { name: "Copy link", exact: true }).click();
     await expect(toast(page, "Something went wrong. Please try again.")).toBeVisible();
     expect(await shownWithin(toast(page, "Work item link copied to clipboard"))).toBe(false);
-    await peekClose.click();
+    await embedClose(page).click();
     await dismissToasts(page);
   });
 
@@ -204,4 +208,60 @@ test("H20 (page): late answers of the notifications page change nothing on the p
     expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
     await expectQuietConsole(page, watch);
   });
+});
+
+/** The address of the preview's read of issue. */
+const readOf = (issue: Issue) => `/api/v0/issues/${issue.id}`;
+
+// The preview has one Close through all that it comes to: a press begun on it as the work item is read, and ended once
+// the preview shows what came of that, closes the preview.
+test("H20 (page): a press on the preview's Close, begun as the work item is read, closes it whatever is shown by its end", async ({
+  api,
+  signedInPage,
+}, testInfo) => {
+  const { alice, bob, slug, web } = await intakeWorld(api, testInfo);
+  const forBob = { assignee_ids: [bob.id] };
+  const fix = await createIssue(api, alice.token, web.id, { name: "Fix", ...forBob });
+  const crash = await submitIntakeIssue(api, alice.token, web.id, { name: "Crash on save", ...forBob });
+  const busy = await createIssue(api, alice.token, web.id, { name: "Rate limit", ...forBob });
+  await notificationsSent(api, bob.token, slug, 6);
+  const page = await signedInPage(bob.tokens);
+  const watch = await watchPage(page);
+  await page.goto(notificationsPath(slug));
+  const preview = previewOf(page);
+
+  /** Opens issue's notification, nerve's answer held, and presses Close: the button goes up once shown is there. */
+  const closesOn = async (issue: Issue, release: () => unknown, shown: Locator) => {
+    await cardButton(page, "Alice assigned Bob", issue).click();
+    const at = await embedClose(page).boundingBox();
+    if (!at) throw new Error("the preview has no Close");
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+    await page.mouse.down();
+    await release();
+    await expect(shown).toBeVisible();
+    await page.mouse.up();
+    await expectNothingSelected(page);
+  };
+  await test.step("by then the work item", async () => {
+    const release = await holdAnswer(page, "GET", readOf(fix));
+    await closesOn(fix, release, preview.getByRole("button", { name: "Copy link", exact: true }));
+  });
+  await test.step("by then its intake's detail", async () => {
+    const release = await holdAnswer(page, "GET", readOf(crash));
+    await closesOn(crash, release, preview.getByRole("button", { name: "Copy work item link", exact: true }));
+  });
+  await test.step("by then why nerve did not give it", async () => {
+    const released = deferred();
+    await page.route(
+      (url) => url.pathname === readOf(busy),
+      async (route) => {
+        await released.promise;
+        await route.fulfill(problem(503, "Service Unavailable", "server_busy"));
+      },
+      { times: 1 }
+    );
+    await closesOn(busy, released.resolve, preview.getByRole("alert"));
+  });
+
+  expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[`503 GET ${readOf(busy)}`], [], []]);
 });

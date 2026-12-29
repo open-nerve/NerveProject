@@ -66,7 +66,6 @@ describe("ViewStore, the reads", () => {
     const listed = await loadViews(nerve, store, webViews);
     expect(nerve.calls[0]?.query).toEqual({});
     expect(listed.value).toEqual(webViews);
-    expect(store.lists.get(web.id)).toEqual(webViews);
     expect(store.getProjectViews(web.id)).toEqual(webViews);
     expect(store.getViewById(mine.id)).toEqual(mine);
     expect(store.getProjectViews(ops.id)).toBeUndefined();
@@ -74,7 +73,6 @@ describe("ViewStore, the reads", () => {
     // a view of a project whose views the store has not listed: its read alone has it
     const read = await loadView(nerve, store, infra);
     expect(read.value).toEqual(infra);
-    expect(store.details.get(infra.id)).toEqual(infra);
     expect(store.getViewById(infra.id)).toEqual(infra);
     expect(store.getProjectViews(ops.id)).toBeUndefined();
 
@@ -86,18 +84,16 @@ describe("ViewStore, the reads", () => {
   it("shows a view as nerve last answered it, its read or its list's row, in its project's views too", async () => {
     const { nerve, store } = await listTab(ViewStore);
     await loadViews(nerve, store, [bugs, mine]);
-    // another tab renames it, and its read, answered after the list, shows the name; the list keeps its answer
+    // another tab renames it, and its read, answered after the list, shows the name
     const renamed: View = { ...bugs, name: "Urgent", updated_at: "2026-11-10T09:00:00Z" };
     await loadView(nerve, store, renamed);
     expect(store.getViewById(bugs.id)).toEqual(renamed);
     expect(store.getProjectViews(web.id)).toEqual([renamed, mine]);
-    expect(store.lists.get(web.id)).toEqual([bugs, mine]);
     // the list, answered after the read, shows the view as it has it
     const relisted: View = { ...bugs, name: "Urgent bugs", updated_at: "2026-11-10T10:00:00Z" };
     await loadViews(nerve, store, [relisted, mine]);
     expect(store.getViewById(bugs.id)).toEqual(relisted);
     expect(store.getProjectViews(web.id)).toEqual([relisted, mine]);
-    expect(store.details.get(bugs.id)).toEqual(renamed);
   });
 
   it("answers nothing of a project the caller no longer has, or never had: its views and their reads", async () => {

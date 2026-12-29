@@ -5,9 +5,11 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Project, Workspace } from "@nerve/api-client";
+import { drawnOnce } from "@/lib/fake-component";
 import { fetchHanded, handed } from "@/lib/fake-session-swr";
 import { acme, intakeIssueOf, listPath, loadList, open, pageOf, snoozedToo } from "@/store/issue/intake/fake-intake";
 import { intakeTab } from "@/store/issue/intake/fake-intake-tab";
+import type { IntakeFilters } from "@/lib/intake/filters";
 import { filterKey } from "@/lib/intake/filters";
 import { loadArchivedProjects, loadProjects, projectOf } from "@/store/project/fake-projects";
 
@@ -25,9 +27,12 @@ vi.mock("@/hooks/use-route-workspace", () => ({ useRouteWorkspace: () => held.wo
 vi.mock("@/hooks/store/use-intake", () => ({ useIntake: () => tab.store }));
 vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
 vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => tab.app.user.permission }));
-vi.mock("@/hooks/store/use-issue-detail", () => ({ useIssueDetail: () => tab.app.issue.issueDetail }));
+vi.mock("@/hooks/store/use-session", () => ({ useSession: () => tab.app.session }));
+vi.mock("@/hooks/store/use-workspace", () => ({ useWorkspace: () => tab.app.workspaceRoot }));
 
 const { useIntakeList } = await import("./use-intake-list");
+/** What the intake page of WEB gives of the list the filters select. */
+const webList = (filters: IntakeFilters) => drawnOnce(() => useIntakeList("p-web", filters));
 
 let tab: Awaited<ReturnType<typeof intakeTab>>;
 beforeEach(async () => {
@@ -52,24 +57,24 @@ async function webIs(fields: Partial<Project> = {}) {
 }
 /** The fetch the hook handed useSessionSWR as it ran last, and its configuration. */
 const last = () => handed.at(-1)!;
-const identity = () => tab.app.issue.permissionReads.identity(acme.id, ["p-web"], true);
+const identity = () => tab.app.session.permissionReads.identity(acme.id, ["p-web"], true);
 
 describe("useIntakeList", () => {
   it("reads the list keyed by the caller's permissions, the route's workspace, the project and the filters", async () => {
     await webIs();
-    useIntakeList("p-web", open);
+    webList(open);
     expect(last()[0]).toEqual(["INTAKE_ISSUES", identity(), acme.id, "acme", "p-web", filterKey(open)]);
     // read again however soon the filters return: a confirmation joins no list, which only this read shows (R31);
     // the stand-in keeps every argument the hook gave, its configuration the third
     expect((last() as unknown[])[2]).toEqual({ dedupingInterval: 0 });
-    useIntakeList("p-web", snoozedToo);
+    webList(snoozedToo);
     expect(last()[0]).toEqual(["INTAKE_ISSUES", identity(), acme.id, "acme", "p-web", filterKey(snoozedToo)]);
   });
 
   it("fetches the filters the key names, never those of the render that made the fetcher", async () => {
     await webIs();
     const fetchList = vi.spyOn(tab.store, "fetchList").mockResolvedValue(undefined);
-    useIntakeList("p-web", open);
+    webList(open);
     const [fetch, fetcher] = last();
     const [, ...args] = fetch!;
     // SWR calls the fetcher with the key's strings: here a key of other filters than the render's
@@ -80,16 +85,16 @@ describe("useIntakeList", () => {
   it("gives the list as the store holds it, the pages read so far as one", async () => {
     await webIs();
     await loadList(tab.nerve, tab.store, "p-web", open, pageOf([intakeIssueOf("one")], null, 1));
-    expect(useIntakeList("p-web", open).page).toEqual(pageOf([intakeIssueOf("one")], null, 1));
-    expect(useIntakeList("p-web", snoozedToo).page).toBeUndefined();
+    expect(webList(open).page).toEqual(pageOf([intakeIssueOf("one")], null, 1));
+    expect(webList(snoozedToo).page).toBeUndefined();
   });
 
   it("reads for a guest of the project, and in an archived project, whose intake is read as ever (R21)", async () => {
     await webIs({ member_role: GUEST });
-    useIntakeList("p-web", open);
+    webList(open);
     expect(last()[0]).not.toBeNull();
     await webIs({ archived_at: "2026-11-01T00:00:00Z" });
-    useIntakeList("p-web", open);
+    webList(open);
     expect(last()[0]).not.toBeNull();
   });
 
@@ -100,7 +105,7 @@ describe("useIntakeList", () => {
   ])("reads nothing while %s", async (_, fields, workspace) => {
     await webIs(fields);
     held.workspace = workspace;
-    const { page } = useIntakeList("p-web", open);
+    const { page } = webList(open);
     expect(handed.map(([fetch]) => fetch)).toEqual([null]);
     expect(page).toBeUndefined();
     await fetchHanded();

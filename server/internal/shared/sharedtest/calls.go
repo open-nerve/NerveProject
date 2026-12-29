@@ -159,3 +159,20 @@ func listed(calls []string) string {
 	}
 	return ":\n  " + strings.Join(calls, "\n  ")
 }
+
+// WantAll checks that each of facts holds of got, and names those that do not
+// before what got is: for a test of so many at once that one condition of them
+// all would leave the reader to find which failed.
+func WantAll(t testing.TB, got any, facts map[string]bool) {
+	t.Helper()
+	var wrong []string
+	for fact, holds := range facts {
+		if !holds {
+			wrong = append(wrong, fact)
+		}
+	}
+	if len(wrong) > 0 {
+		slices.Sort(wrong)
+		t.Errorf("does not hold: %s; of %+v", strings.Join(wrong, "; "), got)
+	}
+}

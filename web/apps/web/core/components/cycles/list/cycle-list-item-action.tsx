@@ -78,10 +78,11 @@ export const CycleListItemAction = observer(function CycleListItemAction(props: 
       <button
         type="button"
         onClick={handlePeek}
-        className={cn("z-[1] flex-shrink-0 gap-1 text-11 text-accent-secondary", {
-          flex: isMobile || (isActive && !isPeekOpen),
-          "hidden group-hover:flex": !(isMobile || (isActive && !isPeekOpen)),
-        })}
+        // out of sight, never gone: it is the keyboard's to reach, and keeps the focus as the preview opens
+        className={cn(
+          "z-[1] flex flex-shrink-0 gap-1 text-11 text-accent-secondary",
+          !(isMobile || (isActive && !isPeekOpen)) && "sr-only group-hover:not-sr-only focus-visible:not-sr-only"
+        )}
       >
         <ShowOutline className="my-auto h-4 w-4 text-accent-secondary" aria-hidden="true" />
         <span>{t("project_cycles.more_details")}</span>

@@ -25,7 +25,7 @@ const ReadyEditor = forwardRef(function ReadyEditor(props: Props, ref) {
     return () => handleEditorReady?.(false);
   }, [handleEditorReady]);
   return (
-    <button onClick={() => props.onChange?.({}, "<p>Typed</p>")}>
+    <button onClick={() => props.onChange?.("<p>Typed</p>")}>
       {props.id}:{props.initialValue}
     </button>
   );
@@ -94,7 +94,7 @@ for (const kind of ["rich", "lite"] as const) {
     expect(ref.current?.isEditorReadyToDiscard()).toBe(true);
     expect(ready).toHaveBeenCalledExactlyOnceWith(true);
     await act(async () => host.querySelector("button")!.click());
-    expect(changed).toHaveBeenCalledExactlyOnceWith({}, "<p>Typed</p>");
+    expect(changed).toHaveBeenCalledExactlyOnceWith("<p>Typed</p>");
     await draw(null);
     expect(ref.current).toBeNull();
     expect(ready).toHaveBeenLastCalledWith(false);

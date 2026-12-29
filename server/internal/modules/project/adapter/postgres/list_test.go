@@ -2,6 +2,7 @@ package postgresadapter_test
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"testing"
 	"uuid"
@@ -126,5 +127,31 @@ func TestListProjects(t *testing.T) {
 	if err != nil || len(list) != 6 || list[0].MemberRole == nil || *list[0].MemberRole != shared.RoleMember || list[0].SortOrder == nil ||
 		*list[0].SortOrder != -5 || !slices.Equal(list[0].MemberIDs, []uuid.UUID{alice}) || list[3].MemberRole != nil || list[3].SortOrder != nil {
 		t.Errorf("ListProjects() = %+v, %v; want mid with her role and place, apple without", list, err)
+	}
+}
+
+// The projects without a place in the user's sidebar are by name as a reader
+// looks one up, any case and a letter with marks beside its own, in a
+// database of any locale: the names are of the "C" order here, as those of a
+// database initialized with C.UTF-8 are.
+func TestListProjectsOrdersNamesAlikeInAnyLocale(t *testing.T) {
+	s, pool := newStore(t)
+	exec(t, pool, `ALTER TABLE projects ALTER COLUMN name TYPE varchar(255) COLLATE "C"`)
+	alice := newAccount(t, pool, "alice@corp.com")
+	acme := newWorkspace(t, pool, "acme")
+	want := []string{"9 lives", "acme", "Acme", "Ärger", "Beta", "zeta", "项目"}
+	for n, name := range []string{"zeta", "Beta", "项目", "Ärger", "Acme", "9 lives", "acme"} {
+		newProject(t, s, acme, name, fmt.Sprintf("P%d", n), alice)
+	}
+	list, err := s.ListProjects(context.Background(), acme, alice, domain.Visibility{All: true}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, p := range list {
+		got = append(got, p.Name)
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("the projects by name %q, want %q", got, want)
 	}
 }

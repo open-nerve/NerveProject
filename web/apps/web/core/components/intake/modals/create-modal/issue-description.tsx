@@ -39,12 +39,9 @@ export const IntakeIssueDescription = observer(function IntakeIssueDescription(p
       workspaceId={workspaceId}
       projectId={projectId}
       dragDropEnabled={false}
-      onChange={(_description, html) => onChange(html)}
+      onChange={onChange}
       placeholder={(isFocused, isEmpty) => t(getDescriptionPlaceholderI18n(isFocused, isEmpty))}
       containerClassName={containerClassName}
-      // A field of the form: its wrapper is no Tab stop of its own (-1; the editor itself is the description's stop),
-      // and the editor lets Tab and Shift+Tab move on outside lists (list-keymap.ts), where it would swallow them
-      tabIndex={-1}
     />
   );
 });

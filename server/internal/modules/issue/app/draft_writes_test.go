@@ -1,10 +1,12 @@
 package app_test
 
 import (
+	"encoding/json"
 	"errors"
 	"reflect"
 	"slices"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
@@ -20,9 +22,13 @@ func TestDraftCRUD(t *testing.T) {
 	t.Run("create nil skips P D and stamps actor time", func(t *testing.T) {
 		w := newDraftWorld()
 		d, err := w.create().Execute(as(alice), "acme", domain.NewDraft{Payload: []byte(`{}`)})
-		if err != nil || d.ID == (uuid.UUID{}) || d.WorkspaceID != acme || d.CreatedByID != alice || !d.CreatedAt.Equal(clockNow) || d.ProjectID != nil || string(d.Payload) != "{}" {
-			t.Fatalf("draft=%+v err=%v", d, err)
+		if err != nil {
+			t.Fatal(err)
 		}
+		sharedtest.WantAll(t, d, map[string]bool{
+			"an id": d.ID != uuid.UUID{}, "of acme": d.WorkspaceID == acme, "alice's": d.CreatedByID == alice, "created at the write's moment": d.CreatedAt.Equal(clockNow),
+			"of no project": d.ProjectID == nil, "its payload as given": string(d.Payload) == "{}",
+		})
 		want := []string{line("WorkspaceBySlug", "acme", "outside tx"), line("Authorize", alice, domain.ActionDraftWrite, acme, uuid.UUID{}, "outside tx"), "Begin", line("ShareWorkspace", acme), line("Authorize", alice, domain.ActionDraftWrite, acme, uuid.UUID{}), "Now", "InsertDraft"}
 		sharedtest.WantWrites(t, w.log.calls, want...)
 		sharedtest.WantNone(t, w.log.calls, "ShareMany", "LockDraft")
@@ -42,6 +48,49 @@ func TestDraftCRUD(t *testing.T) {
 			t.Fatalf("draft=%+v err=%v", d, err)
 		}
 	})
+	t.Run("a change made on the draft there is goes through", func(t *testing.T) {
+		w := newDraftWorld()
+		base := w.s.row.UpdatedAt.In(time.FixedZone("elsewhere", 3600))
+		d, err := w.update().Execute(as(alice), w.s.row.ID, domain.DraftPatch{Base: &base, SetPayload: true, Payload: []byte(`{}`)})
+		if err != nil || string(d.Payload) != "{}" {
+			t.Fatalf("draft=%+v err=%v", d, err)
+		}
+	})
+	t.Run("a change made on a draft saved again while it waited is refused", func(t *testing.T) {
+		w := newDraftWorld()
+		base := w.s.row.UpdatedAt
+		w.s.waited = func() { w.s.row.UpdatedAt = base.Add(time.Microsecond) }
+		for _, patch := range []domain.DraftPatch{
+			{Base: &base, SetPayload: true, Payload: []byte(`{}`)},
+			{Base: &base, SetProject: true},
+		} {
+			d, err := w.update().Execute(as(alice), w.s.row.ID, patch)
+			if !errors.Is(err, domain.ErrDraftChanged) || !reflect.DeepEqual(d, domain.Draft{}) {
+				t.Fatalf("draft=%+v err=%v", d, err)
+			}
+		}
+		sharedtest.WantNone(t, w.log.calls, "UpdateDraft")
+	})
+	for _, op := range []string{"create", "update"} {
+		t.Run("a description is cleaned, and nothing else, on "+op, func(t *testing.T) {
+			w := newDraftWorld()
+			raw := []byte(`{"name":"<b>as typed</b>","description_html":"<p onclick=\"x()\">kept</p><script>gone()</script>","label_ids":[]}`)
+			var d domain.Draft
+			var err error
+			if op == "create" {
+				d, err = w.create().Execute(as(alice), "acme", domain.NewDraft{Payload: raw})
+			} else {
+				d, err = w.update().Execute(as(alice), w.s.row.ID, domain.DraftPatch{SetPayload: true, Payload: raw})
+			}
+			var got map[string]any
+			if err != nil || json.Unmarshal(d.Payload, &got) != nil {
+				t.Fatalf("draft=%+v err=%v", d, err)
+			}
+			if want := map[string]any{"name": "<b>as typed</b>", "description_html": "<p>kept</p>", "label_ids": []any{}}; !reflect.DeepEqual(got, want) {
+				t.Fatalf("payload=%v, want %v", got, want)
+			}
+		})
+	}
 	t.Run("delete has no gate and stamps time", func(t *testing.T) {
 		w := newDraftWorld()
 		err := w.delete().Execute(as(alice), w.s.row.ID)

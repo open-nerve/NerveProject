@@ -6,7 +6,7 @@
  */
 
 import { pick } from "lodash-es";
-import { BLANK, ISSUE_FORM_FIELDS, OWN_FIELDS, PROJECT_FIELDS, fieldsLeft } from "./types";
+import { BLANK, ISSUE_FORM_FIELDS, OWN_FIELDS, fieldsLeft } from "./types";
 import type {
   IssueFormCommand,
   IssueFormData,
@@ -22,13 +22,13 @@ import { FormProvider, useForm } from "react-hook-form";
 import type { EditorRefApi } from "@nerve/editor";
 // i18n
 import { useTranslation } from "@nerve/i18n";
-import { Button } from "@nerve/propel/button";
 // hooks
 import { ModalTitle } from "@nerve/ui";
 import type { PlanningListRefusal } from "@/hooks/use-planning-names";
 import { useRefusedFocus } from "@/lib/refused-focus";
 import type { PlanningDomain } from "@/lib/planning-switch";
 // components
+import { DirectoryReadError } from "@/components/common/directory-read-error";
 import {
   IssueDefaultProperties,
   IssueDescriptionEditor,
@@ -36,7 +36,9 @@ import {
   IssueProjectSelect,
   IssueFormTitleInput,
 } from "@/components/issues/issue-modal/components";
+import { DraftConflictNotice, DraftGoneNotice } from "./draft-notices";
 import { DraftFiles, type DraftContent } from "./draft-files";
+import type { StoredDraft } from "./followed-draft";
 import { useFormSubmission } from "./form-submission";
 import { IssueFormFooter } from "./form-footer";
 import type { IssueModalUse } from "./mode";
@@ -47,6 +49,8 @@ import { useParentIssue } from "./use-parent-issue";
 export type IssueFormHandle = {
   /** The form as a draft would keep it; undefined while the user changed nothing, or has neither title nor description. */
   unsaved: () => IssueFormData | undefined;
+  /** Whether the user changed anything of what the form started from. */
+  isEdited: () => boolean;
 };
 
 export interface IssueFormProps {
@@ -54,10 +58,14 @@ export interface IssueFormProps {
   data?: IssueFormData;
   canSaveDraft?: boolean;
   descriptionLoadState?: IssueDescriptionLoadState;
-  onRetryDescription?: () => void;
+  /** Why the description could not be read, while it could not, and the read again. */
+  descriptionError?: unknown;
+  onRetryDescription: () => Promise<unknown>;
   issueTitleRef: React.MutableRefObject<HTMLInputElement | null>;
   editorRef: React.RefObject<EditorRefApi | null>;
-  handleRef?: React.Ref<IssueFormHandle>;
+  handleRef: React.Ref<IssueFormHandle>;
+  /** Told as the form is there, and as what it holds changes: its handle reads it then. */
+  onChanged: () => void;
   isCreateMoreToggleEnabled: boolean;
   onCreateMoreToggleChange: (value: boolean) => void;
   onClose: () => void;
@@ -70,11 +78,19 @@ export interface IssueFormProps {
   /** A stored draft's files and images; a form without it creates no file request. */
   content?: DraftContent;
   publishBlocked?: boolean;
+  /** The stored draft the form edits, as nerve has it by now. */
+  stored?: StoredDraft;
+  /** nerve has that draft no longer: the form is to be of a new one. */
+  onGone: () => void;
+  /** Whether the form is of a draft that was published or deleted elsewhere. */
+  isGone?: boolean;
+  /** Gives the form up for the draft a copy is kept in, which was changed elsewhere since. */
+  onLeaveCopy: () => void;
   /** The state of a command that outlives one submission, such as a kept copy. */
   notice?: React.ReactNode;
   /** Whether the modal waits for the lists of the project the form opened with (P7a spec 2.6, re-72 F7). */
   planningLoading?: boolean;
-  /** Each of those lists nerve refused, which its field says, with a retry. */
+  /** Each of those lists that could not be read: its field says why, with a retry where nerve did not refuse it. */
   planningRefusals?: Partial<Record<PlanningDomain, PlanningListRefusal>>;
 }
 
@@ -85,10 +101,12 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
     data,
     canSaveDraft = false,
     descriptionLoadState = "ready",
+    descriptionError,
     onRetryDescription,
     issueTitleRef,
     editorRef,
     handleRef,
+    onChanged,
     onClose,
     onSubmit,
     pending,
@@ -99,6 +117,10 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
     onCreateMoreToggleChange,
     content,
     publishBlocked = false,
+    stored,
+    onGone,
+    isGone = false,
+    onLeaveCopy,
     notice,
     planningLoading = false,
     planningRefusals,
@@ -127,11 +149,14 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
     resetField,
     clearErrors,
     register,
+    subscribe,
   } = methods;
   const formRef = useRefusedFocus<HTMLFormElement>(formState.submitCount + draftSubmitCount);
-  const { leftProject, submissionData, handleFormSubmit, handleMoveToProjects } = useFormSubmission({
+  const submission = useFormSubmission({
     methods,
     use,
+    stored,
+    onGone,
     data,
     descriptionLoadState,
     editorRef,
@@ -140,6 +165,7 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
     onPublish,
     pending,
   });
+  const { leftProject, backHome, submissionData, handleFormSubmit, handleMoveToProjects } = submission;
 
   const projectId = watch("project_id");
   // The lists of the project the form opened with, while it holds that project (the fields' and the save's).
@@ -148,18 +174,18 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
   // On a change of its project a new work item's form starts over but for a few fields, still edited against what it
   // opened with; a draft's empties those that name something of the project it leaves (fieldsLeft), as edits, which its
   // save sends (P7a spec 2.8, R6): kept, they would have nerve refuse to publish it, and the new project's lists do not
-  // show them to be taken out. Back where it was opened, in its project or in none, they are again what it was opened
-  // with: no edits, which its save leaves as they are stored (re-73 M2), unless the form has sent them before
-  // (useFormSubmission).
+  // show them to be taken out. Back where it was opened, in its project or in none, they are again what it held there
+  // (useFollowedDraft): no edits, which its save leaves as they are stored (re-73 M2), unless its own save has stored
+  // others meanwhile.
   const previousProject = useRef(projectId);
   useEffect(() => {
     const previous = previousProject.current;
+    if (previous === projectId) return;
     previousProject.current = projectId;
     if (isDraft && leftProject()) {
       for (const field of fieldsLeft(previous)) setValue(field, BLANK[field], { shouldDirty: true });
-    } else if (isDraft) {
-      for (const field of PROJECT_FIELDS) resetField(field, { defaultValue: data?.[field] });
-    } else if (isDirty)
+    } else if (isDraft) backHome();
+    else if (isDirty)
       reset(
         { ...BLANK, ...pick(getValues(), OWN_FIELDS), project_id: projectId ?? undefined },
         { keepDefaultValues: true }
@@ -188,21 +214,31 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [planningLoading, refused]);
 
+  // Read from the form's control, not from what it last drew.
+  const isEdited = () => ISSUE_FORM_FIELDS.some((field) => getFieldState(field).isDirty);
   useImperativeHandle(handleRef, () => ({
+    isEdited,
     unsaved: () => {
-      // Read from the form's control, not from what it last drew.
-      const edited = ISSUE_FORM_FIELDS.some((field) => getFieldState(field).isDirty);
+      const edited = isEdited();
       const values = getValues();
       const written = !!values.name || (!!values.description_html && values.description_html !== "<p></p>");
       return edited && written ? submissionData(values) : undefined;
     },
   }));
 
+  useEffect(() => {
+    onChanged();
+    return subscribe({ formState: { values: true, dirtyFields: true }, callback: onChanged });
+  }, [subscribe, onChanged]);
+
   const loadDescription = (html: string) => {
     // A loaded description becomes the field's baseline, preserving all other dirty fields, unless the user edited it.
     if (!getFieldState("description_html").isDirty) resetField("description_html", { defaultValue: html });
   };
-  const editDescription = (html: string) => setValue("description_html", html, { shouldDirty: true });
+  const editDescription = (html: string) => {
+    setValue("description_html", html, { shouldDirty: true });
+    if (getFieldState("description_html").error) clearErrors("description_html");
+  };
 
   const parentId = watch("parent_id") ?? null;
   const parent = useParentIssue(workspaceSlug, projectId, parentId);
@@ -240,11 +276,9 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
             <div className="space-y-3 bg-surface-1 pb-4">
               <div className="px-5">
                 {descriptionLoadState === "error" ? (
-                  <div role="alert" className="space-y-2 rounded-md border border-danger-subtle p-3">
-                    <p>{t("entity.fetch.failed", { entity: t("description") })}</p>
-                    <Button type="button" variant="secondary" onClick={onRetryDescription}>
-                      {t("common.retry")}
-                    </Button>
+                  <div className="rounded-md border border-danger-subtle py-1.5">
+                    <p className="px-3 py-1.5 text-13">{t("entity.fetch.failed", { entity: t("description") })}</p>
+                    <DirectoryReadError error={descriptionError} retry={onRetryDescription} />
                   </div>
                 ) : (
                   <IssueDescriptionEditor
@@ -273,6 +307,22 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
                   </p>
                 )
               )}
+              {submission.conflict && (
+                <DraftConflictNotice
+                  fields={submission.conflict.fields}
+                  isOfCopy={!stored}
+                  keep={() => {
+                    submission.keepEdits();
+                    issueTitleRef.current?.focus();
+                  }}
+                  take={() => {
+                    if (!stored) return onLeaveCopy();
+                    submission.takeLatest();
+                    issueTitleRef.current?.focus();
+                  }}
+                />
+              )}
+              {isGone && <DraftGoneNotice />}
               {notice && <div className="px-5 text-13">{notice}</div>}
             </div>
             <div className="rounded-b-lg border-t-[0.5px] border-subtle bg-surface-1 px-4 py-3">

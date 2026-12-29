@@ -5,7 +5,7 @@
  */
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import ReactDOM from "react-dom";
-import { cn, isComposing } from "@nerve/utils";
+import { cn, isComposing, isOutOfReach } from "@nerve/utils";
 import { usePlatformOS } from "../../hooks/use-platform-os";
 import { ContextMenuItem } from "./item";
 
@@ -30,8 +30,6 @@ type ContextMenuProps = {
   panelClassName?: string;
   /** Whether a finger held on the parent opens it too: a list's rows, which a finger scrolls and drags, say not. */
   longPress?: boolean;
-  /** Whether one that a pointer opens has the keyboard on none of its items, until an arrow comes to one. */
-  pointerMarksNone?: boolean;
 };
 
 /**
@@ -44,7 +42,7 @@ const LONG_PRESS = { ms: 500, stray: 10, grace: 500 };
 function enabledItems(panel: HTMLElement) {
   return Array.from(panel.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]:not(:disabled)'));
 }
-function ContextMenuWithoutPortal({ parentRef, items, panelClassName, longPress, pointerMarksNone }: ContextMenuProps) {
+function ContextMenuWithoutPortal({ parentRef, items, panelClassName, longPress }: ContextMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const contextMenuRef = useRef<HTMLDivElement>(null);
@@ -54,8 +52,7 @@ function ContextMenuWithoutPortal({ parentRef, items, panelClassName, longPress,
   const { isMobile } = usePlatformOS();
   const handleClose = useCallback(() => {
     setIsOpen(false);
-    if (returnFocus.current?.isConnected && !returnFocus.current.closest('[inert], [aria-hidden="true"]'))
-      returnFocus.current.focus();
+    if (returnFocus.current?.isConnected && !isOutOfReach(returnFocus.current)) returnFocus.current.focus();
   }, []);
   useEffect(() => {
     const parent = parentRef.current,
@@ -63,15 +60,13 @@ function ContextMenuWithoutPortal({ parentRef, items, panelClassName, longPress,
     if (!parent || !panel) return;
     const open = (x: number, y: number, target: EventTarget | null, byKeyboard = false) => {
       openedByKeyboard.current = byKeyboard;
-      // Safari can leave focus elsewhere on right click; the invoked control owns the return, not that old focus.
+      // Safari can leave focus elsewhere on right click; the invoked control owns the return, not that old focus, and
+      // where none was, the parent's link does.
       const trigger =
         target instanceof Element ? target.closest<HTMLElement>("a[href], button:not(:disabled), [tabindex]") : null;
+      const old = document.activeElement instanceof HTMLElement ? document.activeElement : parent;
       returnFocus.current =
-        trigger && (parent.contains(trigger) || trigger.contains(parent))
-          ? trigger
-          : document.activeElement instanceof HTMLElement
-            ? document.activeElement
-            : parent;
+        trigger && parent.contains(trigger) ? trigger : (parent.querySelector<HTMLElement>("a[href]") ?? old);
       setPosition({
         x: Math.max(0, Math.min(x, window.innerWidth - panel.clientWidth)),
         y: Math.max(0, Math.min(y, window.innerHeight - panel.clientHeight)),
@@ -129,9 +124,10 @@ function ContextMenuWithoutPortal({ parentRef, items, panelClassName, longPress,
   useLayoutEffect(() => {
     const panel = contextMenuRef.current;
     if (!isOpen || !panel) return;
-    const first = pointerMarksNone && !openedByKeyboard.current ? undefined : enabledItems(panel)[0];
+    // one that a pointer opened has the keyboard on none of its items until an arrow comes to one: Enter chooses nothing
+    const first = openedByKeyboard.current ? enabledItems(panel)[0] : undefined;
     (first ?? panel).focus();
-  }, [isOpen, pointerMarksNone]);
+  }, [isOpen]);
   useEffect(() => {
     if (!isOpen) return;
     const outside = (event: MouseEvent) => {
@@ -150,13 +146,19 @@ function ContextMenuWithoutPortal({ parentRef, items, panelClassName, longPress,
         "pointer-events-none fixed top-0 left-0 z-30 h-screen w-screen cursor-default opacity-0 transition-opacity",
         { "pointer-events-auto opacity-100": isOpen }
       )}
+      // A finger still held after its long press opened the menu has the browser's own contextmenu come to what lies
+      // over the page by then: it opens no second menu, and the focus it took goes back to this one.
+      onContextMenu={(event) => {
+        event.preventDefault();
+        if (!contextMenuRef.current?.contains(document.activeElement)) contextMenuRef.current?.focus();
+      }}
     >
       <div
         ref={contextMenuRef}
         role="menu"
         tabIndex={-1}
         className={cn(
-          "vertical-scrollbar fixed scrollbar-sm max-h-72 min-w-[12rem] overflow-y-scroll rounded-md border-[0.5px] border-subtle-1 bg-surface-1 px-2 py-2.5",
+          "vertical-scrollbar fixed scrollbar-sm max-h-72 min-w-[12rem] overflow-y-scroll rounded-md border-[0.5px] border-subtle-1 bg-surface-1 px-2 py-2.5 outline-none",
           panelClassName
         )}
         style={{ top: position.y, left: position.x }}

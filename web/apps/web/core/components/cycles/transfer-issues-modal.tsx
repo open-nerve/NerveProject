@@ -17,6 +17,7 @@ import {
 import type { Cycle, CycleStatus } from "@nerve/api-client";
 import { CYCLE_STATUS } from "@nerve/constants";
 import { useTranslation } from "@nerve/i18n";
+import { PlainButton } from "@nerve/propel/button";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import { EModalPosition, EModalWidth, Loader, ModalCore, ModalTitle } from "@nerve/ui";
 // hooks
@@ -144,10 +145,9 @@ const TransferTargets = observer(function TransferTargets(props: TargetsProps) {
               const status = CYCLE_STATUS.find((one) => one.value === target.status);
               return (
                 <li key={target.id}>
-                  <button
-                    type="button"
-                    className="flex w-full items-center gap-4 rounded-sm px-4 py-3 text-13 text-secondary hover:bg-surface-2 disabled:cursor-not-allowed"
-                    disabled={busy}
+                  <PlainButton
+                    className="flex w-full items-center gap-4 rounded-sm px-4 py-3 text-13 text-secondary hover:bg-surface-2 off:cursor-not-allowed"
+                    loading={busy}
                     onClick={() => onChoose(target)}
                   >
                     <CyclesOutline className="h-5 w-5 flex-shrink-0" aria-hidden="true" />
@@ -157,7 +157,7 @@ const TransferTargets = observer(function TransferTargets(props: TargetsProps) {
                         {status ? t(status.i18n_title) : target.status}
                       </span>
                     </div>
-                  </button>
+                  </PlainButton>
                 </li>
               );
             })}

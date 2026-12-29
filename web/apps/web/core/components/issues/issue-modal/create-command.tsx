@@ -20,8 +20,9 @@ import { cycleOptions, moduleOptions } from "@/lib/planning-directory";
 import { planningOn, type PlanningDomain } from "@/lib/planning-switch";
 import { StoreContext } from "@/hooks/store/store-context";
 import { draftInput } from "@/lib/draft-input";
+import { imagePlaces } from "@/hooks/editor/verify-images";
 import { ContentCopy, CopyUnconfirmedError } from "./content-copy";
-import { useRefusalToast } from "@/hooks/use-refusal-toast";
+import { useRefusedByTitle } from "@/hooks/use-late-refusal";
 // hooks
 import { useProject } from "@/hooks/store/use-project";
 import { useWorkspaceDraftIssues } from "@/hooks/store/workspace-draft";
@@ -83,8 +84,8 @@ function givenOptions(root: RootStore, projectId: string, given: PlanningValues)
  * default values, so that the form holds them whatever fields it shows, and sends what it holds (useCreateCommand). As
  * it opens with its project it reads the project's two lists of what is not archived, the options; while either is out
  * its fields show loading, holding what was given; then of those it keeps the options (givenOptions), which the form
- * takes as its defaults, not as an edit. A list nerve refused its field says so, with a retry (planningRefusals). A
- * work item's edit and a draft's form start as they are and read nothing here.
+ * takes as its defaults, not as an edit. Of a list that could not be read its field says why, with a retry where nerve
+ * did not refuse it (planningRefusals). A work item's edit and a draft's form start as they are and read nothing here.
  */
 export function useCreateStart({ workspaceSlug, storeType, isNewIssue, projectId, data }: CreateStartInput) {
   const root = useContext(StoreContext);
@@ -116,8 +117,9 @@ export function useCreateCommand({
   createIssue,
   descriptionLoadState,
 }: CreateCommandInput) {
-  const { t } = useTranslation();
-  const refuse = useRefusalToast();
+  const { t, language } = useTranslation();
+  const refusedIssue = useRefusedByTitle("issue");
+  const refusedDraft = useRefusedByTitle("draft");
   const draftIssues = useWorkspaceDraftIssues();
   const { getProjectById } = useProject();
 
@@ -139,11 +141,15 @@ export function useCreateCommand({
     const session = sessionGuard();
     const current = formScope();
     const inSession = () => session() && current();
+    const refusedCreation = is_draft_issue ? refusedDraft : refusedIssue;
+    const projectID = is_draft_issue ? undefined : (payload.project_id ?? undefined);
+    const refused = refusedCreation(input.payload.name, { workspaceSlug, projectID }, current, options?.onRefused);
     try {
       let response: Issue | Draft | undefined;
+      let lost: string[] = [];
       if (copying) {
         if (!is_draft_issue && !payload.name?.trim()) return { sent: false };
-        response = await copying.run(input, !is_draft_issue);
+        ({ made: response, lost } = await copying.run(input, !is_draft_issue));
       } else if (is_draft_issue) {
         response = await draftIssues.createIssue(workspaceSlug, input);
       } else if (createIssue) {
@@ -170,17 +176,31 @@ export function useCreateCommand({
 
       if (!inSession()) throw new SessionChangedError();
       if (!response) throw new Error("Missing confirmed work item");
+      const { places, total } = imagePlaces(input.payload.description_html ?? "", lost);
+      const said = places.length
+        ? {
+            type: TOAST_TYPE.WARNING as const,
+            title: t("common.warning"),
+            message: t("content_files.copy.saved_without_images", {
+              count: places.length,
+              places: new Intl.ListFormat(language).format(places.map(String)),
+              total,
+            }),
+          }
+        : {
+            type: TOAST_TYPE.SUCCESS as const,
+            title: t("success"),
+            message: is_draft_issue ? t("draft_created") : t("issue_created_successfully"),
+          };
       setToast({
-        type: TOAST_TYPE.SUCCESS,
-        title: t("success"),
-        message: is_draft_issue ? t("draft_created") : t("issue_created_successfully"),
+        ...said,
         actionItems: !is_draft_issue && response?.project_id && (
           <CreateIssueToastActionItems workspaceSlug={workspaceSlug} issueId={response.id} />
         ),
       });
       return { sent: true, response };
     } catch (error) {
-      if (inSession()) (options?.onRefused ?? refuse)(error);
+      refused(error);
       throw error;
     }
   };

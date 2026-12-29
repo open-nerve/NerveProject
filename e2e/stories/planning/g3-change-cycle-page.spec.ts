@@ -34,7 +34,7 @@ import {
   modalDialog,
   shownWithin,
 } from "../../fixtures/dialogs";
-import { cancelButton, deleteButton } from "../../fixtures/locators/controls";
+import { cancelButton, datesButton, deleteButton } from "../../fixtures/locators/controls";
 import { titleField } from "../../fixtures/locators/issue-dialog";
 import {
   APP,
@@ -129,15 +129,17 @@ test("G3 (page): mem changes a cycle by its dialog and on its page, and deletes 
   const { dialog, name } =
     await test.step("Each row's right-click menu stays in the page while closed, inert", async () => {
       // None is shown to assistive technology, and none of its entries takes the focus (M3 handoff 3, ruling F-14).
-      // A right-click on Beta's row opens its menu, the same entries as its button's, the first focused; Escape
-      // closes it, the focus back on the row's link, and it is inert again. Its Edit opens Beta's dialog, named for
-      // a change and holding Beta, which Escape closes.
+      // A right-click on Beta's row opens its menu, the same entries as its button's, none focused before an arrow
+      // comes to the first; Escape closes it, the focus back on the row's link, and it is inert again. Its Edit opens
+      // Beta's dialog, named for a change and holding Beta, which Escape closes.
       await expect(page.getByRole("menu")).toHaveCount(0);
       expect(await rowMenusKept(page)).toEqual({ entries: 12, focusable: 0 });
       const betaLink = page.locator(`a[href="${cyclePath(slug, web.id, beta.id)}"]`);
       await betaLink.click({ button: "right" });
       const rowMenu = page.getByRole("menu");
       expect(await entriesOf(rowMenu)).toEqual(upcomingEntries);
+      await expect(rowMenu).toBeFocused();
+      await page.keyboard.press("ArrowDown");
       await expect(rowMenu.getByRole("menuitem", { name: "Edit", exact: true })).toBeFocused();
       await page.keyboard.press("Escape");
       await expect(rowMenu).toHaveCount(0);
@@ -161,7 +163,7 @@ test("G3 (page): mem changes a cycle by its dialog and on its page, and deletes 
     await chooseFromMenu(page, "Alpha", "Edit");
     await expect(dialog).toHaveAccessibleName("Update cycle");
     await expect(name).toHaveValue("Alpha");
-    const formDays = dialog.getByRole("button", { name: "Date range", exact: true });
+    const formDays = datesButton(dialog);
     await expect(formDays).toContainText(shownDay(a14));
     await name.fill("Sprint A");
     await pickDays(page, formDays, [a1, a20]);
@@ -197,7 +199,7 @@ test("G3 (page): mem changes a cycle by its dialog and on its page, and deletes 
     await menusOf(wanda.email, [reads, reads]);
   });
 
-  const days = page.getByRole("button", { name: "Date range", exact: true });
+  const days = datesButton(page);
   await test.step("On Sprint A's page, its sidebar's days picked again, to end on Beta's first day, b1", async () => {
     // Nerve refuses the overlap, said, and the days are nerve's again; nothing is written.
     await dismissToasts(page);
@@ -301,7 +303,7 @@ test("G3 (page): a cycle of no days is given two on its page by its admin", asyn
   const page = await signedInPage(tokens);
   const watch = await watchPage(page);
   await page.goto(cyclePath(slug, web.id, draft.id));
-  const days = page.getByRole("button", { name: "Date range", exact: true });
+  const days = datesButton(page);
   const updated = toast(page, "Cycle updated successfully.");
   await expect(days).toContainText("Start date");
   const draftPath = `/api/v0/cycles/${draft.id}`;

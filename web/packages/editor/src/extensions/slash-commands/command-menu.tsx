@@ -91,19 +91,11 @@ export const SlashCommandsMenu = forwardRef(function SlashCommandsMenu(props: Sl
   return (
     <>
       {/* Backdrop */}
-      <FloatingOverlay
-        style={{
-          zIndex: 99,
-        }}
-        lockScroll
-      />
+      <FloatingOverlay lockScroll />
       <div
         id="slash-command"
         ref={commandListContainer}
         className="relative max-h-80 min-w-[12rem] space-y-2 overflow-y-auto rounded-md border-[0.5px] border-strong bg-surface-1 px-2 py-2.5 shadow-raised-200"
-        style={{
-          zIndex: 100,
-        }}
       >
         {sections.map((section, sectionIndex) => (
           <div key={section.key} className="space-y-2">

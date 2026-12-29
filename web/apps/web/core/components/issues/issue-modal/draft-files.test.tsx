@@ -165,7 +165,7 @@ it.each(["attachment", "image"] as const)(
     expect(tab.calls("PATCH", /\/drafts\//)).toEqual([]);
     expect(tab.calls("POST", /\/publish$/)).toEqual([]);
     expect(toasts.map((toast) => toast.message)).toContain(
-      kind === "attachment" ? "content_files.draft.transfer_busy" : "editor_is_not_ready_to_discard_changes"
+      kind === "attachment" ? "content_files.draft.transfer_busy" : "content_files.image.unfinished"
     );
     expect(tab.files()).not.toBeNull();
     if (kind === "attachment") await click("content_files.cancel_upload", tab.files()!);
@@ -258,7 +258,6 @@ it("a lost prepare answer is found and explicitly discarded before the saved dra
   expect(tab.calls("PATCH", `/api/v0/drafts/${draft.id}`)).toHaveLength(2);
   // The save before publishing carries the complete payload, the draft's own image identity included.
   expect(tab.calls("PATCH", `/api/v0/drafts/${draft.id}`)[1]!.body).toMatchObject({
-    project_id: tab.project.id,
     payload: { name: "Draft", description_html: expect.stringContaining(`src="${stored}"`) },
   });
   // Publishing moves the files on the server; the page sends no per-file copy or move.

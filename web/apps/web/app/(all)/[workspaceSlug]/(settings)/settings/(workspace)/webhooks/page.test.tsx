@@ -4,7 +4,7 @@ import { act, type ComponentType } from "react";
 import { MemoryRouter, Route, Routes, useParams } from "react-router";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { ApiClient, Webhook, Workspace, WorkspaceMember } from "@nerve/api-client";
-import { draw, host, settle } from "@/lib/fake-dom";
+import { backOnline, click, draw, host, settle, type } from "@/lib/fake-dom";
 import { FakeNerve, json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { signedIn } from "@/lib/auth/fake-tab";
@@ -42,7 +42,9 @@ vi.mock("@nerve/propel/empty-state", () => ({
   EmptyStateCompact: ({ title, actions }: { title: string; actions?: { label: string }[] }) =>
     [title, ...(actions ?? []).map((action) => `[${action.label}]`)].join(" "),
 }));
-vi.mock("@/components/web-hooks/create-webhook-modal", () => ({ CreateWebhookModal: () => null }));
+vi.mock("@/components/web-hooks/create-webhook-modal", () => ({
+  CreateWebhookModal: ({ isOpen }: { isOpen: boolean }) => isOpen && <input aria-label="url" />,
+}));
 
 const LIST = "/api/v0/workspaces/acme/webhooks";
 const admin = workspaceOf("acme", { role: 20 });
@@ -153,13 +155,40 @@ it("says why nerve could not read them, with a retry that reads them again", asy
   signIn(admin);
   await render();
   await answer(0, problem(503, "server_busy"));
-  expect(host.querySelector('[role="alert"]')?.textContent).toBe("workspace_settings.settings.webhooks.load_failed");
+  expect(host.querySelector('[role="alert"]')?.textContent).toBe("errors.server_busycommon.retry");
   const retry = [...host.querySelectorAll("button")].find((button) => button.textContent === "common.retry")!;
   await act(async () => retry.click());
   await answer(1, json(200, { data: [webhookOf(1)] }));
   expect(host.querySelector('[role="alert"]')).toBeNull();
   expect(rows().map((row) => row.href)).toEqual([`/acme/settings/webhooks/${webhookOf(1).id}`]);
 });
+
+it.each([
+  {
+    list: "read",
+    first: json(200, { data: [webhookOf(1)] }),
+    says: "common.reread_failederrors.server_busycommon.retry",
+  },
+  { list: "never read", first: problem(503, "server_busy"), says: "errors.server_busycommon.retry" },
+])(
+  "keeps the dialog of a new webhook, and what it holds, as the list, $list, is read again and is not given",
+  async (row) => {
+    signIn(admin);
+    await render();
+    await answer(0, row.first);
+    await click("workspace_settings.settings.webhooks.add_webhook");
+    const url = () => host.querySelector<HTMLInputElement>('input[aria-label="url"]');
+    await type(url(), "https://example.com/hook");
+    await backOnline();
+    await act(async () => until(() => reads().length === 2, "the list again"));
+    expect(url()?.value).toBe("https://example.com/hook");
+    await answer(1, problem(503, "server_busy"));
+    expect([url()?.value, host.querySelector('[role="alert"]')?.textContent]).toEqual([
+      "https://example.com/hook",
+      row.says,
+    ]);
+  }
+);
 
 it("lists each with its URL, linking to its page, whether it is on and why not, and its owner: you, for the caller", async () => {
   signIn(admin);

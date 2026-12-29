@@ -8,7 +8,6 @@ import { useRef, type ComponentType, type MouseEvent } from "react";
 import { observer } from "mobx-react";
 import { Link } from "react-router";
 import {
-  ArrowNarrowRightOutline,
   DragDropOutline,
   FullScreenPeekOutline,
   LinkOutline,
@@ -66,6 +65,7 @@ type PeekOverviewHeaderProps = {
   isSubmitting: TNameDescriptionLoader;
 };
 
+/** What the peek offers of its work item, beside its close button (view.tsx). */
 export const IssuePeekOverviewHeader = observer(function IssuePeekOverviewHeader(props: PeekOverviewHeaderProps) {
   const {
     peekMode,
@@ -102,18 +102,8 @@ export const IssuePeekOverviewHeader = observer(function IssuePeekOverviewHeader
   };
 
   return (
-    <div
-      className={`relative flex items-center justify-between p-4 ${
-        currentMode?.key === "full-screen" ? "border-b border-subtle" : ""
-      }`}
-    >
+    <div className="relative flex grow items-center justify-between">
       <div className="flex items-center gap-4">
-        <Tooltip label={t("common.close_peek_view")} disabled={isMobile}>
-          <button type="button" aria-label={t("common.close_peek_view")} onClick={removeRoutePeekId}>
-            <ArrowNarrowRightOutline className="h-4 w-4 text-tertiary hover:text-secondary" />
-          </button>
-        </Tooltip>
-
         <Tooltip label={t("issue.open_in_full_screen")} disabled={isMobile}>
           <Link aria-label={t("issue.open_in_full_screen")} to={link} onClick={() => removeRoutePeekId()}>
             <DragDropOutline className="h-4 w-4 text-tertiary hover:text-secondary" />

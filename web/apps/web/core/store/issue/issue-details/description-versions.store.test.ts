@@ -85,7 +85,7 @@ it("workspace admin has effective project admin access", async () => {
 it.each(["permission", "retire"])("hides prior versions and rejects late detail on %s", async (boundary) => {
   await loaded();
   const sent = await requestedIssue(tab.nerve, detail, ["GET", "/api/v0/issue-description-versions/z"]);
-  if (boundary === "retire") tab.app.issue.retire();
+  if (boundary === "retire") tab.app.dispose();
   else {
     await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [{ ...tab.project, member_role: 5 }]);
     expect(store().getVersions("x")).toBeUndefined();

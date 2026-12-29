@@ -3,16 +3,15 @@
 // The page's own preferences read again on the three pages of a list of work items, a cycle's, a module's and the
 // project's (P6b spec 2.8, R4; handoff item 9): once nerve has given them, a read of them again that fails (as SWR
 // makes on reconnect) leaves the list as it shows under the preferences read, with one line above it that says the read
-// failed, why, and a retry that reads them again; the header's layouts, filters and display stay. Its retry read,
-// the line is gone. A first read that fails is as before: the cycle's and the module's page say why with a retry
-// (ReadFailure), the project's page says M4's words alone (spec 5, M8). The pages' headers and work items, the
-// stores and HTTP are real.
+// failed, why, and a retry that reads them again; the header's layouts, filters and display stay. Its retry read, the
+// line is gone. The list's own read failing with it is said in the same line. A first read that fails leaves no list:
+// why, with a retry, in its place (FirstRead). The pages' headers and work items, the stores and HTTP are real.
 import { act, type ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
 import { afterEach, expect, it, vi } from "vitest";
 import { EIssuesStoreType } from "@nerve/types";
-import { button, find } from "@/lib/fake-dom";
+import { button } from "@/lib/fake-dom";
 import { PlanningPageHeader } from "@/components/issues/issue-layouts/planning-page-header";
 import { CYCLE_PAGE } from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/cycles/(detail)/chrome";
 import { MODULE_PAGE } from "@/app/(all)/[workspaceSlug]/(projects)/projects/(detail)/[projectId]/modules/(detail)/chrome";
@@ -126,7 +125,6 @@ const pages = [
   { page: "a module's page", make: () => planningPage(EIssuesStoreType.MODULE) },
   { page: "the project's page", make: projectPage },
 ];
-const planningPages = pages.slice(0, 2);
 
 let current: Opened | undefined;
 afterEach(async () => {
@@ -140,7 +138,7 @@ async function open(make: () => Promise<Opened>) {
 }
 
 /** The page's one work item, as its list shows it. */
-const row = () => document.querySelector('a[data-issue-id="first"]');
+const row = () => document.querySelector('[data-issue-id="first"]');
 const all = ["list", "kanban", "calendar", "spreadsheet"];
 /** What of the page's work items its header offers. */
 const offered = () => ({
@@ -150,7 +148,7 @@ const offered = () => ({
 });
 const alerts = () => [...document.querySelectorAll('[role="alert"]')];
 /** The line that says the page's preferences could not be read again. */
-const notice = () => alerts().find((node) => node.textContent?.includes("issue.layouts.preferences_reread_failed"));
+const notice = () => alerts().find((node) => node.textContent?.includes("common.reread_failed"));
 
 /** Renders the page; nerve gives its preferences, then its list. */
 async function shown(page: Opened) {
@@ -224,16 +222,56 @@ it.each(pages)(
     expect(notice(), "the line that says the read again failed").toBeDefined();
     await act(async () => button("common.retry").click());
     await act(async () => until(() => opened.preferences().length === 3, "the page's preferences on retry"));
-    await act(async () => opened.preferences()[2]!.answer(problem(403, "forbidden")));
+    await act(async () => opened.preferences()[2]!.answer(problem(500, "internal_error")));
     expect(notice(), "the line, its retry failed").toBeDefined();
-    expect(notice()!.textContent).toContain("errors.forbidden");
+    expect(notice()!.textContent).toContain("errors.internal_error");
+    expect(notice()!.textContent, "that it was tried").toContain("common.tried_again");
     expect(row()).not.toBeNull();
     expect(offered()).toEqual({ layouts: all, filters: true, display: true });
   }
 );
 
-it.each(planningPages)(
-  "$page says why nerve could not give its first preferences, with a retry, as before, never the line of a read again",
+it.each(pages)("$page says once that its list and its preferences failed, one retry reading both", async ({ make }) => {
+  const opened = await open(make);
+  await shown(opened);
+  const failed = new Set<string>();
+  const paths = () => [opened.lists()[0]!.path, opened.preferences()[0]!.path];
+  opened.respond((call) => {
+    if (!paths().includes(call.path) || failed.has(call.path)) return false;
+    failed.add(call.path);
+    call.answer(problem(503, "server_busy"));
+    return true;
+  });
+  await reconnected(opened);
+  await act(async () => until(() => failed.size === 2, "both read again"));
+  expect(alerts().map((said) => said.textContent)).toEqual(["common.reread_failederrors.server_busycommon.retry"]);
+  expect(row(), "the list held").not.toBeNull();
+  await act(async () => button("common.retry").click());
+  await act(async () => until(() => opened.lists().length === 3 && opened.preferences().length === 3, "both on retry"));
+  await act(async () => opened.preferences()[2]!.answer(json(200, opened.read)));
+  expect(alerts(), "the list not read yet").toHaveLength(1);
+  await act(async () => opened.lists()[2]!.answer(json(200, opened.list)));
+  expect([alerts(), row() === null]).toEqual([[], false]);
+});
+
+it.each(pages)(
+  "$page shows its list no more once nerve refuses what it reads, saying why, with no retry",
+  async (page) => {
+    const opened = await open(page.make);
+    await shown(opened);
+    opened.respond((call) => {
+      if (call.path !== opened.lists()[0]!.path) return false;
+      call.answer(json(200, opened.list));
+      return true;
+    });
+    await reconnected(opened);
+    await act(async () => opened.preferences()[1]!.answer(problem(403, "forbidden")));
+    expect([row(), alerts().map((said) => said.textContent)]).toEqual([null, ["errors.forbidden"]]);
+  }
+);
+
+it.each(pages)(
+  "$page says why nerve could not give its first preferences, with a retry, never the line of a read again",
   async ({ make }) => {
     const opened = await open(make);
     await opened.mount();
@@ -251,14 +289,3 @@ it.each(planningPages)(
     expect(alerts()).toEqual([]);
   }
 );
-
-it("the project's page says M4's words alone when nerve could not give its first preferences, as before", async () => {
-  const opened = await open(projectPage);
-  await opened.mount();
-  await act(async () => until(() => opened.preferences().length === 1, "the page's preferences"));
-  await act(async () => opened.preferences()[0]!.answer(problem(503, "server_busy")));
-  expect(alerts().map((node) => node.textContent)).toEqual(["errors.server_busy"]);
-  expect(find("button", "common.retry"), "no retry (M8)").toBeUndefined();
-  expect(opened.lists()).toEqual([]);
-  expect(offered()).toEqual({ layouts: [], filters: false, display: false });
-});

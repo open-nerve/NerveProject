@@ -12,7 +12,10 @@ import { clearButton, datesButton, pickDays } from "@/components/dropdowns/fake-
 import { IssueProperties } from "./issue-layouts/properties/all-properties";
 import { SubIssuesListItemProperties } from "./issue-detail-widgets/sub-issues/issues-list/properties";
 import { useIssueOperations } from "./issue-detail/use-issue-operations";
-vi.mock("@/hooks/store/user", () => ({ useUserProfile: () => ({ data: { start_of_the_week: 1 } }) }));
+vi.mock("@/hooks/store/user", async (original) => ({
+  ...(await original<typeof import("@/hooks/store/user")>()),
+  useUserProfile: () => ({ data: { start_of_the_week: 1 } }),
+}));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws" }),

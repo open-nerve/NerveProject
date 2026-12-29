@@ -25,7 +25,7 @@ export const NO_EVENT_KINDS: WebhookEventKinds = {
 
 type Props = {
   value: WebhookEventKinds;
-  onChange: (value: WebhookEventKinds) => void;
+  onChange: (kind: keyof WebhookEventKinds, isOn: boolean) => void;
 };
 
 /**
@@ -49,7 +49,7 @@ export function WebhookEventSwitches(props: Props) {
           <Switch
             size="sm"
             checked={value[kind]}
-            onCheckedChange={(checked) => onChange({ ...value, [kind]: checked })}
+            onCheckedChange={(checked) => onChange(kind, checked)}
             aria-label={t(`workspace_settings.settings.webhooks.events.${kind}.label`)}
           />
         </div>

@@ -6,8 +6,7 @@
 // A stand-in for the store hooks that the hooks of a page's fetches read (the modules of core/hooks/store that have
 // the hooks below), for their tests: a test file mocks each of those modules with this one, for instance
 // vi.mock("@/hooks/store/use-workspace", () => import("@/hooks/store/fake-store-hooks")), says in `stores` what the
-// stores hold, and reads there what they were asked to fetch. The hooks then run as plain functions, outside React,
-// with fake-session-swr.ts. How the stores fetch is their own tests'.
+// stores hold, and reads there what they were asked to fetch. How the stores fetch is their own tests'.
 
 import type { Profile, Project, ProjectNavigation, Workspace, WorkspaceMember } from "@nerve/api-client";
 import type { WorkspaceRef } from "@/lib/workspace-ref";

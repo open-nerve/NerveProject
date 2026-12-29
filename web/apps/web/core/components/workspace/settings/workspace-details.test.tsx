@@ -1,119 +1,109 @@
 // @vitest-environment jsdom
-/**
- * Copyright (c) 2026-present OpenNerve
- * SPDX-License-Identifier: AGPL-3.0-only
- */
+/** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 
-import { renderToStaticMarkup } from "react-dom/server";
+import { act } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { heldChange, lateSettlings, pageSettled, switchAccount } from "@/lib/auth/fake-tab";
-import { emptyShown, chooseIn, shown } from "@/lib/fake-controls";
-import { refusal } from "@/lib/fake-refusal";
+import type { WorkspaceUpdate } from "@nerve/api-client";
+import { json, problem } from "@/lib/auth/fake-nerve";
+import { switchAccount } from "@/lib/auth/fake-tab";
+import { all, button, host, pick, press, type } from "@/lib/fake-dom";
 import { toasts } from "@/lib/fake-toast";
-import { workspaceOf } from "@/store/workspace/fake-workspaces";
+import { pageTab, type PageTab } from "@/store/fake-page-tab";
+import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { WorkspaceDetails } from "./workspace-details";
 
-// What the workspace's general page sends, and what it shows of nerve's answer (M3 design 7.1, 7.5; P8a review P12):
-// the page renders on the server, for the workspace at its address, with stand-ins for its inputs, selects and button
-// (fake-controls.ts) and for the time zone's select, which keep the props they were given; the test edits as an admin
-// would, through their onChange, and clicks the update. Its session is fake-tab.ts's.
+// What the workspace's general page sends, and what it shows of nerve's answer (M3 design 7.1, 7.5; P8a review P12): an
+// admin edits its form, whose fields, lists and stores are real, and presses its update; nerve answers when the test
+// says. Its name's own rules are workspace-name.test.tsx's.
 
-const page = vi.hoisted(() => {
-  const zones: { onChange: (zone: string) => void }[] = [];
-  return { updateWorkspace: vi.fn(), zones };
-});
-// Acme has no size: the form shows none, and sends none until one is picked.
-const acme = workspaceOf("acme", { name: "Acme", role: 20 });
-vi.mock("react-router", () => ({ useParams: () => ({ workspaceSlug: "acme" }) }));
-vi.mock("@/hooks/store/use-workspace", () => ({
-  useWorkspace: () => ({
-    getWorkspaceBySlug: (slug: string) => (slug === acme.slug ? acme : null),
-    updateWorkspace: page.updateWorkspace,
-  }),
-}));
-vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => ({ can: () => true }) }));
-vi.mock("@/components/global/timezone-select", () => ({
-  TimezoneSelect: (props: { onChange: (zone: string) => void }) => {
-    page.zones.push(props);
-    return null;
+vi.mock("@/services/timezone.service", () => ({
+  TimezoneService: class {
+    list = async () => [
+      { value: "Asia/Shanghai", label: "Shanghai", utc_offset: "UTC+08:00", gmt_offset: "GMT+08:00" },
+    ];
   },
 }));
-vi.mock("@/components/workspace/delete-workspace-section", () => ({ DeleteWorkspaceSection: () => null }));
-vi.mock("@/components/workspace/logo", () => ({ WorkspaceLogo: () => null }));
-vi.mock("@/components/assets/image-upload-modal", () => ({ ImageUploadModal: () => null }));
-vi.mock("@/components/assets/profile-image", () => ({ ProfileImageRetry: () => null }));
-vi.mock("@nerve/ui", () => import("@/lib/fake-controls"));
-vi.mock("@makeplane/propel/components/input", () => import("@/lib/fake-controls"));
-vi.mock("@nerve/propel/button", () => import("@/lib/fake-controls"));
 
-/**
- * Renders the page, has edit change its fields (the size by the label the select shows), and clicks the update;
- * settles once the page has followed nerve.
- */
-async function update(edit: (form: { name: string; size?: string; zone?: string }) => void = () => {}) {
-  renderToStaticMarkup(<WorkspaceDetails />);
-  const [name] = shown.inputs;
-  const [size] = shown.selects;
-  const [zone] = page.zones;
-  const button = shown.buttons.at(-1);
-  if (!name || !size || !zone || !button?.onClick) throw new Error("the page showed no form to update");
-  const form: { name: string; size?: string; zone?: string } = { name: acme.name };
-  edit(form);
-  name.onChange({ target: { value: form.name } });
-  if (form.size) chooseIn(size, form.size);
-  if (form.zone) zone.onChange(form.zone);
-  button.onClick({ preventDefault: () => {} });
-  await pageSettled();
-}
-
-beforeEach(() => {
-  page.updateWorkspace.mockReset();
-  page.updateWorkspace.mockResolvedValue(acme);
-  page.zones.length = 0;
-  emptyShown();
+let tab: PageTab;
+beforeEach(async () => {
+  vi.useFakeTimers();
+  tab = await pageTab({ workspaceRole: 20, projectRole: 20 });
+  await tab.show(<WorkspaceDetails />);
+  tab.nerve.calls.length = 0;
 });
+
+const UPDATE = "workspace_settings.settings.general.update_workspace";
+const NONE_YET = "workspace_settings.settings.general.errors.company_size.select_a_range";
+const SIZE = "workspace_creation.form.organization_size.sizes.11_50";
+const nameField = () => host.querySelector<HTMLInputElement>("#name")!;
+const rename = (name: string) => {
+  nameField().focus();
+  return type(nameField(), name);
+};
+/** Picks, in the list whose button says shown, the option that says named. */
+async function choose(shown: string, named: string) {
+  await press(all("button").find((one) => one.textContent?.includes(shown)));
+  await pick(all("option").find((option) => option.textContent?.includes(named)));
+}
+const sent = (change: WorkspaceUpdate) => ["PATCH", "/api/v0/workspaces/acme", change];
+const answered = (change: WorkspaceUpdate) => json(200, { ...tab.acme, ...change });
+const SAID = [{ type: "success", title: "toast.success", message: "workspace_settings.settings.general.updated" }];
 
 describe("WorkspaceDetails", () => {
   it("sends the fields its form edits, the size as nerve names it, and says the workspace is updated", async () => {
-    const size = "workspace_creation.form.organization_size.sizes.11_50";
-    await update((form) => Object.assign(form, { name: "Acme Corp", size, zone: "Asia/Shanghai" }));
-    expect(page.updateWorkspace.mock.calls).toEqual([
-      ["acme", { name: "Acme Corp", organization_size: "11-50", timezone: "Asia/Shanghai" }],
-    ]);
-    expect(toasts).toEqual([
-      { type: "success", title: "toast.success", message: "workspace_settings.settings.general.updated" },
-    ]);
+    const change = { name: "Acme Corp", organization_size: "11-50", timezone: "Asia/Shanghai" } as const;
+    await rename(change.name);
+    await choose(NONE_YET, SIZE);
+    await choose(tab.acme.timezone, change.timezone);
+    const update = button(UPDATE);
+    await press(update);
+    expect(update.getAttribute("aria-disabled")).toBe("true");
+    await press(update);
+    expect([tab.sent(), toasts]).toEqual([[sent(change)], []]);
+    await tab.answer(answered(change));
+    expect(toasts).toEqual(SAID);
   });
 
-  // nerve cannot set the size to none (WorkspaceUpdate): a null would be refused
-  it("sends no size while the workspace has none and none was picked", async () => {
-    await update();
-    expect(page.updateWorkspace.mock.calls).toEqual([["acme", { name: "Acme", timezone: "UTC" }]]);
+  it("sends the field changed alone, nothing while none is, and then shows it as nerve has it", async () => {
+    expect(button(UPDATE).disabled).toBe(true);
+    await rename("Acme Corp");
+    await rename(tab.acme.name);
+    expect(button(UPDATE).disabled).toBe(true);
+    await rename("Acme Corp ");
+    await press(UPDATE);
+    expect(tab.sent()).toEqual([sent({ name: "Acme Corp " })]);
+    await tab.answer(answered({ name: "Acme Corp" }));
+    expect(nameField().value).toBe("Acme Corp");
+    expect(button(UPDATE).disabled).toBe(true);
+    expect(document.activeElement).toBe(nameField());
   });
 
-  it("says nothing when the workspace write returns no current result", async () => {
-    page.updateWorkspace.mockResolvedValueOnce(undefined);
-    await update();
+  it("says nothing of an update whose answer comes to another role than it was sent by", async () => {
+    await rename("Acme Corp");
+    await press(UPDATE);
+    const update = tab.nerve.calls[0]!;
+    await act(async () => loadWorkspaces(tab.nerve, tab.app.workspaceRoot, [{ ...tab.acme, role: 15 }]));
+    await act(async () => update.answer(answered({ name: "Acme Corp" })));
     expect(toasts).toEqual([]);
   });
 
-  it("shows nerve's reason when it refuses", async () => {
-    page.updateWorkspace.mockRejectedValueOnce(refusal(403, "forbidden"));
-    await update();
+  it("shows nerve's reason when it refuses, what was written kept", async () => {
+    await rename("Acme Corp");
+    await press(UPDATE);
+    await tab.answer(problem(403, "forbidden"));
     expect(toasts).toEqual([{ type: "error", title: "toast.error", message: "errors.forbidden" }]);
+    expect(nameField().value).toBe("Acme Corp");
+    expect(button(UPDATE).disabled).toBe(false);
   });
 
-  it.each(lateSettlings)(
-    "says nothing when the update $settles after another tab moved this one to another account",
-    async ({ settle }) => {
-      const change = heldChange<undefined>();
-      page.updateWorkspace.mockReturnValueOnce(change.sent);
-      await update();
-      expect(page.updateWorkspace).toHaveBeenCalledTimes(1);
-      switchAccount();
-      settle(change);
-      await pageSettled();
-      expect(toasts).toEqual([]);
-    }
-  );
+  it.each([
+    { settles: "is answered", response: () => answered({ name: "Acme Corp" }) },
+    { settles: "is refused", response: () => problem(403, "forbidden") },
+  ])("says nothing when the update $settles after another tab moved this one to another account", async (late) => {
+    await rename("Acme Corp");
+    await press(UPDATE);
+    await act(async () => switchAccount());
+    await tab.answer(late.response());
+    expect(toasts).toEqual([]);
+  });
 });

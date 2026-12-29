@@ -18,15 +18,20 @@ import (
 // exercise the real credential recheck, which those fixtures do not supply.
 type imageFixtureCaller struct{ pool *pgxpool.Pool }
 
-func (f imageFixtureCaller) LockCaller(ctx context.Context, a shared.Actor, _ time.Time) error {
+func (f imageFixtureCaller) LockCaller(ctx context.Context, a shared.Actor, now time.Time) error {
+	_, err := f.LockCallerAccount(ctx, a, now)
+	return err
+}
+
+func (f imageFixtureCaller) LockCallerAccount(ctx context.Context, a shared.Actor, _ time.Time) (workspaceapp.AccountState, error) {
 	account, err := identitypg.New(f.pool).LockForCredentials(ctx, a.UserID)
 	if err != nil {
-		return err
+		return workspaceapp.AccountState{}, err
 	}
 	if !account.Active {
-		return shared.Unauthenticated()
+		return workspaceapp.AccountState{}, shared.Unauthenticated()
 	}
-	return nil
+	return workspaceapp.AccountState{ID: a.UserID, Email: account.Email, Active: true}, nil
 }
 
 // These fixtures have no images. An unexpected reference is an error, never a

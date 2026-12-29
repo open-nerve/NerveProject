@@ -73,8 +73,8 @@ export const PlanningPageHeader = observer(function PlanningPageHeader(
 
   return (
     <Header>
-      <Header.LeftItem>
-        <div className="flex items-center gap-2">
+      <Header.LeftItem className="min-w-0">
+        <div className="flex min-w-0 items-center gap-2">
           <Breadcrumbs onBack={() => navigate(-1)} isLoading={loader === "init-loader"}>
             <CommonProjectBreadcrumbs workspaceSlug={workspaceSlug} projectId={projectId} />
             <Breadcrumbs.Item
@@ -105,7 +105,7 @@ export const PlanningPageHeader = observer(function PlanningPageHeader(
           ) : null}
         </div>
       </Header.LeftItem>
-      <Header.RightItem className="items-center">
+      <Header.RightItem className="flex-shrink-0 items-center">
         <div className="hidden items-center gap-2 md:flex">
           {preferencesShown && <HeaderFilters storeType={storeType} entityId={entityId} />}
           {canCreate && (
@@ -120,16 +120,20 @@ export const PlanningPageHeader = observer(function PlanningPageHeader(
           icon={RightSidePaneOutline}
           aria-label={t("aria_labels.toggle_details")}
           aria-pressed={sidebar.isOpen}
+          data-panel-toggle=""
           onClick={sidebar.toggle}
           className={cn({ "bg-accent-subtle text-accent-primary": sidebar.isOpen })}
         />
-        {entity && (
-          <QuickActions
-            {...address}
-            parentRef={parentRef}
-            customClassName="flex-shrink-0 flex items-center justify-center size-[26px] bg-layer-1/70 rounded-sm"
-          />
-        )}
+        {/* its place is kept until nerve has given the entity, or the toggle would move away under a press */}
+        <div className="size-[26px] flex-shrink-0">
+          {entity && (
+            <QuickActions
+              {...address}
+              parentRef={parentRef}
+              customClassName="flex-shrink-0 flex items-center justify-center size-[26px] bg-layer-1/70 rounded-sm"
+            />
+          )}
+        </div>
       </Header.RightItem>
     </Header>
   );

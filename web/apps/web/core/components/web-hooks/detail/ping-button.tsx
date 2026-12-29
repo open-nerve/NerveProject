@@ -57,7 +57,7 @@ export const WebhookPingButton = observer(function WebhookPingButton(props: Prop
   };
 
   return (
-    <Button variant="secondary" disabled={sending} onClick={() => void send(ping)}>
+    <Button variant="secondary" loading={sending} onClick={() => void send(ping)}>
       {t("workspace_settings.settings.webhooks.ping.action")}
     </Button>
   );

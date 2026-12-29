@@ -12,6 +12,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 type writableLinks struct {
@@ -76,9 +77,15 @@ func TestUpdateIssueLink(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !reflect.DeepEqual(got.Metadata, f.returnedMetadata) || f.updated == nil || f.marked == nil || f.updated.By != alice || !f.updated.At.Equal(clockNow) || !got.UpdatedAt.Equal(clockNow) || !got.CreatedAt.Equal(earlier) || got.CreatedByID == nil || *got.CreatedByID != bob || f.reads != 3 || eventClockReads(w) != 1 {
-				t.Fatalf("write/result stamp or locked reads: %+v %v", got, w.log.calls)
-			}
+			sharedtest.WantAll(t, got, map[string]bool{
+				"its metadata as stored":       reflect.DeepEqual(got.Metadata, f.returnedMetadata),
+				"written by alice then":        f.updated != nil && f.updated.By == alice && f.updated.At.Equal(clockNow),
+				"the work item marked changed": f.marked != nil,
+				"answered as changed then":     got.UpdatedAt.Equal(clockNow),
+				"still bob's of earlier":       got.CreatedAt.Equal(earlier) && got.CreatedByID != nil && *got.CreatedByID == bob,
+				"read three times":             f.reads == 3,
+				"the clock read once":          eventClockReads(w) == 1,
+			})
 			wantCollaborationEvent(t, p, "issue.link_updated", "issue_link", old.ID, append(tc.changes, shared.Change{Field: "issue", NewID: &old.IssueID}))
 			if tc.activity {
 				want := domain.Activity{Field: evptr("link"), Verb: domain.VerbUpdated, OldValue: evptr(old.URL), NewValue: evptr(got.URL), OldIdentifier: &old.ID, NewIdentifier: &old.ID, Comment: "updated a link"}

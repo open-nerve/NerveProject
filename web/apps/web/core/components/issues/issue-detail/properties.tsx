@@ -84,7 +84,7 @@ type Look = {
 const DETAIL = {
   Row: SidebarPropertyListItem,
   LabelsRow: SidebarPropertyListItem,
-  control: "group w-full grow",
+  control: "group relative w-full grow",
   button: "w-full text-left h-7.5",
   named: 1,
 } as const;
@@ -119,7 +119,7 @@ const LOOKS = {
     LabelsRow: (props) => <IntakeRow {...props} grows />,
     list: "flex flex-col gap-3",
     text: "text-13",
-    control: "group w-3/5 flex-grow",
+    control: "group relative w-3/5 flex-grow",
     button: "w-full text-left",
     priority: () => ({
       buttonVariant: "border-with-text",
@@ -130,6 +130,13 @@ const LOOKS = {
     named: 0,
   },
 } satisfies Record<string, Look>;
+
+/**
+ * A date's Clear, out of sight, never gone, until its property is pointed at: it is the keyboard's to reach, and shows
+ * then, its ring inside its edge, where the panel does not cut it. Its control is relative, and holds it as that scrolls.
+ */
+const clear =
+  "h-3 w-3 not-group-hover:not-focus-visible:sr-only focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-accent-strong";
 
 type Props = {
   look: keyof typeof LOOKS;
@@ -233,7 +240,7 @@ export const IssueProperties = observer(function IssueProperties(props: Props) {
             buttonContainerClassName={button}
             buttonClassName={cn(text, { "text-placeholder": !issue.start_date })}
             hideIcon
-            clearIconClassName="h-3 w-3 hidden group-hover:inline"
+            clearIconClassName={clear}
           />
         </Row>
       )}
@@ -253,7 +260,7 @@ export const IssueProperties = observer(function IssueProperties(props: Props) {
             "text-danger-primary": complete && isDue(issue.target_date, getStateById(issue.state_id)?.group),
           })}
           hideIcon
-          clearIconClassName={cn("hidden h-3 w-3 group-hover:inline", { "text-primary": complete })}
+          clearIconClassName={cn(clear, { "text-primary": complete })}
         />
       </Row>
 

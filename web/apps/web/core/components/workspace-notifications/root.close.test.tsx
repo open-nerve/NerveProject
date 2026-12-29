@@ -5,6 +5,7 @@ import { SWRConfig } from "swr";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { draw, host, press, settle } from "@/lib/fake-dom";
 import { until } from "@/lib/auth/fake-time";
+import type { RootStore } from "@/store/root.store";
 import type { NotificationSelection } from "./page-state";
 import { NotificationPageStateProvider, useNotificationPageState } from "./page-state";
 import { NotificationsRoot } from "./root";
@@ -16,8 +17,7 @@ import { NotificationsRoot } from "./root";
 // 768 px the list has no width while a notification is selected (sidebar/root.tsx): the close is the way back to it.
 // The page's state, its landing, the preview, the read hooks and SWR are real; the caller's roles, the project's and
 // the work item's fetches (held until a test answers them), the stores, the peek, the embed and the list (its region
-// and cards) are stand-ins. The embed's own read in flight or failed draws its Close too
-// (intake/content/root.embed.test.tsx); a write's read again of the embedded work item draws none (left to M8).
+// and cards) are stand-ins. The embed's own states are intake/content/root.embed.test.tsx's.
 
 const fixture = vi.hoisted(() => ({
   /** The projects read, by their ids: each read held, never answered here. */
@@ -28,8 +28,6 @@ const fixture = vi.hoisted(() => ({
   detail: {
     setPeekIssue: (_: unknown) => {},
     rootIssueStore: {
-      rootStore: { workspaceRoot: { getWorkspaceBySlug: (slug: string) => ({ id: "id-acme", slug }) } },
-      permissionReads: { identity: () => "identity-1" },
       issues: { getIssueDetailById: (_: string) => undefined },
     },
   },
@@ -92,7 +90,12 @@ beforeEach(async () => {
         <List />
         <NotificationsRoot />
       </NotificationPageStateProvider>
-    </SWRConfig>
+    </SWRConfig>,
+    // the stores, as far as they name the caller's permission
+    {
+      session: { permissionReads: { identity: () => "identity-1" } },
+      workspaceRoot: { getWorkspaceBySlug: (slug: string) => ({ id: "id-acme", slug }) },
+    } as unknown as RootStore
   );
 });
 
@@ -103,6 +106,19 @@ const preview = () => host.querySelector<HTMLElement>('section[aria-label="notif
 const closes = () => [...(preview()?.querySelectorAll<HTMLButtonElement>('button[aria-label="close"]') ?? [])];
 /** The keyboard's press of the close: it has the focus first, as Tab gives it, then Enter clicks it. */
 const pressClose = () => press(closes()[0]);
+
+it("has one Close all along, so that a press begun on it as the work item is read leaves the notification", async () => {
+  await act(async () => cardOf("n-web")!.click());
+  await act(async () => until(() => fixture.issueReads.length === 1, "the work item's read"));
+  const [close] = closes();
+  await act(async () => fixture.issueReads[0]!());
+  await settle();
+  expect(host.querySelector("[data-peek]")).not.toBeNull();
+  expect(closes()).toHaveLength(1);
+  expect(closes()[0]).toBe(close);
+  await press(close);
+  expect(pageState?.selected).toBeUndefined();
+});
 
 describe("the preview's close while it reads (T11 m1)", () => {
   it("is drawn while it reads the work item to judge how to show it: pressed, the notification is left through the page's landing", async () => {

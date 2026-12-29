@@ -31,17 +31,8 @@ vi.mock("@makeplane/propel/components/input", () => ({
     size?: string;
   }) => <input {...props} />,
 }));
-vi.mock("@nerve/propel/button", () => ({
-  Button: ({
-    loading,
-    variant: _variant,
-    size: _size,
-    ...props
-  }: React.ButtonHTMLAttributes<HTMLButtonElement> & { loading?: boolean; variant?: string; size?: string }) => (
-    <button {...props} disabled={loading || props.disabled} />
-  ),
-}));
 vi.mock("@nerve/ui", () => ({
+  useOwnDialog: () => undefined,
   ModalTitle: ({ children }: React.PropsWithChildren) => <h2>{children}</h2>,
   ModalCore: ({ children, isOpen }: React.PropsWithChildren<{ isOpen: boolean }>) =>
     isOpen ? <div role="dialog">{children}</div> : null,

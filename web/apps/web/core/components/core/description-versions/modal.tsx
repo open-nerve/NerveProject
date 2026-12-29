@@ -20,6 +20,7 @@ import { useSending } from "@/hooks/use-sending";
 import { EModalPosition, EModalWidth, Loader, ModalCore, ModalTitle } from "@nerve/ui";
 import { calculateTimeAgo, cn } from "@nerve/utils";
 // components
+import { ReadGate } from "@/components/common/read-gate";
 import { RichTextEditor } from "@/components/editor/rich-text";
 // hooks
 import { useReadOnlyContent } from "@/hooks/editor/use-read-only-content";
@@ -42,7 +43,7 @@ type Props = {
   projectId: string | undefined;
   workspaceSlug: string;
   error?: unknown;
-  retry?: () => Promise<unknown>;
+  retry: () => Promise<unknown>;
 };
 
 export const DescriptionVersionsModal = observer(function DescriptionVersionsModal(props: Props) {
@@ -87,10 +88,6 @@ export const DescriptionVersionsModal = observer(function DescriptionVersionsMod
       })
     );
   };
-  const retryRead = async () => {
-    if (!retry || isOut()) return;
-    await followInSession(retry, { failed: () => undefined });
-  };
   // refs
   const editorRef = useRef<EditorRefApi>(null);
   // A version goes on taking its author's next saves for a while: its content changes, its id does not.
@@ -108,7 +105,7 @@ export const DescriptionVersionsModal = observer(function DescriptionVersionsMod
 
   const handleCopyMarkdown = () => {
     const editor = editorRef.current;
-    if (isOut() || activeVersionDescription === undefined || error || !editor?.isEditorReadyToDiscard()) return;
+    if (isOut() || activeVersionDescription === undefined || error || !editor) return;
     void copy.send(() => copyText(editor.getMarkDown(), t("description_versions.markdown_copied")));
   };
 
@@ -166,45 +163,47 @@ export const DescriptionVersionsModal = observer(function DescriptionVersionsMod
         {/* End header */}
         {/* Version description */}
         <div className="mt-4 pb-4">
-          {error != null && (
-            <div role="alert">
-              {message(error)}{" "}
-              <button type="button" onClick={() => void retryRead()}>
-                {t("common.retry")}
-              </button>
-            </div>
-          )}
-          {activeVersionId && activeVersionDescription !== undefined ? (
-            <RichTextEditor
-              images={props.images}
-              key={activeVersionId}
-              editable={false}
-              containerClassName="p-0 !pl-0 border-none"
-              editorClassName="pl-0"
-              id={activeVersionId}
-              label={t("description")}
-              initialValue={activeVersionDescription}
-              projectId={projectId}
-              ref={editorRef}
-              workspaceId={workspaceId}
-              workspaceSlug={workspaceSlug}
-            />
-          ) : error ? null : (
-            <div className="space-y-1">
-              <Loader.Item width="300px" height="15px" />
-              <Loader.Item width="400px" height="15px" />
-              <div className="flex items-center gap-2">
-                <Loader.Item width="20px" height="15px" />
-                <Loader.Item width="500px" height="15px" />
-              </div>
-              <div className="flex items-center gap-2">
-                <Loader.Item width="20px" height="15px" />
+          <ReadGate
+            reads={[{ error, mutate: retry }]}
+            held={
+              activeVersionId && activeVersionDescription !== undefined
+                ? { id: activeVersionId, html: activeVersionDescription }
+                : undefined
+            }
+            loader={
+              <div className="space-y-1">
+                <Loader.Item width="300px" height="15px" />
+                <Loader.Item width="400px" height="15px" />
+                <div className="flex items-center gap-2">
+                  <Loader.Item width="20px" height="15px" />
+                  <Loader.Item width="500px" height="15px" />
+                </div>
+                <div className="flex items-center gap-2">
+                  <Loader.Item width="20px" height="15px" />
+                  <Loader.Item width="200px" height="15px" />
+                </div>
+                <Loader.Item width="300px" height="15px" />
                 <Loader.Item width="200px" height="15px" />
               </div>
-              <Loader.Item width="300px" height="15px" />
-              <Loader.Item width="200px" height="15px" />
-            </div>
-          )}
+            }
+          >
+            {({ id, html }) => (
+              <RichTextEditor
+                images={props.images}
+                key={id}
+                editable={false}
+                containerClassName="p-0 !pl-0 border-none"
+                editorClassName="pl-0"
+                id={id}
+                label={t("description")}
+                initialValue={html}
+                projectId={projectId}
+                ref={editorRef}
+                workspaceId={workspaceId}
+                workspaceSlug={workspaceSlug}
+              />
+            )}
+          </ReadGate>
         </div>
         {/* End version description */}
         {/* Footer */}
@@ -216,7 +215,8 @@ export const DescriptionVersionsModal = observer(function DescriptionVersionsMod
               variant="ghost"
               size="base"
               onClick={handleCopyMarkdown}
-              disabled={pending || copy.sending || activeVersionDescription === undefined || !!error}
+              loading={copy.sending}
+              disabled={pending || activeVersionDescription === undefined || !!error}
               icon={CopyOutline}
               aria-label={t("common.actions.copy_markdown")}
             />
@@ -229,7 +229,8 @@ export const DescriptionVersionsModal = observer(function DescriptionVersionsMod
               <Button
                 variant="primary"
                 size="lg"
-                disabled={pending || activeVersionDescription === undefined || !!error}
+                loading={pending}
+                disabled={activeVersionDescription === undefined || !!error}
                 onClick={restore}
               >
                 {t("common.actions.restore")}

@@ -2,6 +2,7 @@ package webui
 
 import (
 	"io/fs"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -81,6 +82,43 @@ func TestServesFilesWithCachePolicy(t *testing.T) {
 	}
 	for _, tt := range tests {
 		wantResponse(t, serve(h, http.MethodGet, tt.target), tt.target, http.StatusOK, tt.contentType, tt.cacheControl, tt.body)
+	}
+}
+
+// A file that is revalidated has an ETag of its content: asked with it, nerve
+// answers 304 without the file, and asked with another build's, the whole
+// file. A page path has index.html's; a hashed file, never revalidated, none.
+func TestRevalidatedFilesAnswer304WhileTheyAreTheSame(t *testing.T) {
+	changed := maps.Clone(built)
+	changed["index.html"] = &fstest.MapFile{Data: []byte(indexHTML + "<!-- the next build -->")}
+	h, next := localHandler(t, built), localHandler(t, changed)
+	ask := func(h http.Handler, target, tag string) *http.Response {
+		r := httptest.NewRequest(http.MethodGet, target, nil)
+		if tag != "" {
+			r.Header.Set("If-None-Match", tag)
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, r)
+		return rec.Result()
+	}
+	index := ask(h, "/", "").Header.Get("ETag")
+	for _, target := range []string{"/", "/acme/projects", "/site.webmanifest.json", "/icons/icon-192x192.png"} {
+		tag := ask(h, target, "").Header.Get("ETag")
+		if again := ask(h, target, tag); tag == "" || again.StatusCode != http.StatusNotModified || again.ContentLength > 0 ||
+			again.Header.Get("Cache-Control") != "no-cache" {
+			t.Errorf("GET %s again with its ETag %q = %d, %d bytes, Cache-Control %q; want 304 and no-cache", target, tag, again.StatusCode,
+				again.ContentLength, again.Header.Get("Cache-Control"))
+		}
+	}
+	if page := ask(h, "/acme/projects", "").Header.Get("ETag"); page != index {
+		t.Errorf("a page path's ETag = %q, want index.html's %q", page, index)
+	}
+	if res := ask(next, "/", index); res.StatusCode != http.StatusOK || res.Header.Get("ETag") == index {
+		t.Errorf("the next build's index.html asked with the last's ETag = %d, ETag %q; want 200 and another than %q", res.StatusCode,
+			res.Header.Get("ETag"), index)
+	}
+	if tag := ask(h, "/assets/globals-b2.css", "").Header.Get("ETag"); tag != "" {
+		t.Errorf("a hashed file's ETag = %q, want none", tag)
 	}
 }
 

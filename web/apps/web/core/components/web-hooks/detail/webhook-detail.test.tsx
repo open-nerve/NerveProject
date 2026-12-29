@@ -4,7 +4,7 @@ import { act, type ComponentType } from "react";
 import { createMemoryRouter, RouterProvider, useNavigate, useParams, type NavigateFunction } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ApiClient, Webhook } from "@nerve/api-client";
-import { dialog, draw, host, press, settle, takeDown } from "@/lib/fake-dom";
+import { backOnline, dialog, draw, host, press, settle, takeDown, type } from "@/lib/fake-dom";
 import Page from "@/app/(all)/[workspaceSlug]/(settings)/settings/(workspace)/webhooks/[webhookId]/page";
 import { FakeNerve, json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
@@ -166,6 +166,32 @@ it("says why nerve could not read it otherwise, with a retry, and no action unti
   await press("common.retry");
   await answer(webhook.id, json(200, webhook), 1);
   expect([host.querySelector('[role="alert"]'), url()?.value]).toEqual([null, webhook.url]);
+});
+
+it("keeps the form, and a change begun in it, as nerve does not give the webhook again, and says so over it", async () => {
+  const webhook = webhookOf(1);
+  await shown(webhook);
+  await type(url(), "https://example.com/half-way");
+  await backOnline();
+  await answer(webhook.id, problem(503, "server_busy"), 1);
+  const said = () => host.querySelector('[role="alert"]')?.textContent;
+  expect([url()?.value, said()]).toEqual([
+    "https://example.com/half-way",
+    "common.reread_failederrors.server_busycommon.retry",
+  ]);
+  await press("common.retry");
+  await answer(webhook.id, json(200, webhook), 2);
+  expect([url()?.value, said()]).toEqual(["https://example.com/half-way", undefined]);
+});
+
+it.each([
+  ["deleted meanwhile", problem(404, "webhook.not_found")],
+  ["no admin's of his any more", problem(403, "forbidden")],
+])("takes the webhook away once nerve says that it is %s, and cannot find it", async (_, response) => {
+  await shown(webhookOf(1));
+  await backOnline();
+  await answer(webhookOf(1).id, response, 1);
+  expect([notFound(), actions()]).toEqual([NOT_FOUND, [[], 0]]);
 });
 
 // in UTC the 30th already; in the browser's Los Angeles the evening before

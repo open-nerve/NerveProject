@@ -14,7 +14,10 @@ import { clearButton } from "@/components/dropdowns/fake-calendar";
 import { IssueProperties } from "./issue-layouts/properties/all-properties";
 import { IssueColumn } from "./issue-layouts/spreadsheet/issue-column";
 vi.mock("@nerve/i18n", () => import("@/lib/fake-i18n-values"));
-vi.mock("@/hooks/store/user", () => ({ useUserProfile: () => ({ data: { start_of_the_week: 1 } }) }));
+vi.mock("@/hooks/store/user", async (original) => ({
+  ...(await original<typeof import("@/hooks/store/user")>()),
+  useUserProfile: () => ({ data: { start_of_the_week: 1 } }),
+}));
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
   useParams: () => ({ workspaceSlug: "ws" }),

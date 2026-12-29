@@ -14,6 +14,8 @@ export const keptInput = (now: Partial<KeptInput> = {}) => observable({ held: fa
 export const heldInput = () => keptInput({ held: true });
 export const letGo = (input: ReturnType<typeof keptInput>) =>
   act(async () => runInAction(() => Object.assign(input, { held: false, saving: false })));
+/** Whether something is held that a reload would lose: the browser asks before it. */
+export const isHeld = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
 
 export function View({ input, endsWith }: { input: KeptInput; endsWith: (leaving: Leaving) => boolean }) {
   useLeaveConfirmation(input, endsWith);

@@ -18,6 +18,8 @@ type TBreadcrumbNavigationSearchDropdownProps = {
   title?: string;
   selectedItem: string;
   navigationItems: ICustomSearchSelectOption[];
+  /** Said under the items, as why the rest of them could not be read. */
+  footer?: React.ReactNode;
   onChange?: (value: string) => void;
   navigationDisabled?: boolean;
   isLast?: boolean;
@@ -34,6 +36,7 @@ export function BreadcrumbNavigationSearchDropdown(props: TBreadcrumbNavigationS
     title,
     selectedItem,
     navigationItems,
+    footer,
     onChange,
     navigationDisabled = false,
     isLast = false,
@@ -44,7 +47,7 @@ export function BreadcrumbNavigationSearchDropdown(props: TBreadcrumbNavigationS
   // state
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const titleClassName = cn(
-    "group flex h-full cursor-pointer items-center gap-2 rounded-sm rounded-r-none px-1.5 py-1 text-13 font-medium text-tertiary",
+    "group flex h-full min-w-0 cursor-pointer items-center gap-2 rounded-sm rounded-r-none px-1.5 py-1 text-13 font-medium text-tertiary",
     {
       "hover:bg-layer-1 hover:text-primary": !isLast,
     }
@@ -53,7 +56,7 @@ export function BreadcrumbNavigationSearchDropdown(props: TBreadcrumbNavigationS
     <>
       {shouldTruncate && <div className="flex text-tertiary @4xl:hidden">...</div>}
       <div
-        className={cn("flex gap-2", {
+        className={cn("flex min-w-0 gap-2", {
           "hidden items-center gap-2 @4xl:flex": shouldTruncate,
         })}
       >
@@ -73,6 +76,7 @@ export function BreadcrumbNavigationSearchDropdown(props: TBreadcrumbNavigationS
         setIsDropdownOpen(false);
       }}
       options={navigationItems}
+      footerOption={footer}
       value={selectedItem}
       onChange={(value: string) => {
         if (value !== selectedItem) {
@@ -83,24 +87,23 @@ export function BreadcrumbNavigationSearchDropdown(props: TBreadcrumbNavigationS
         <>
           <Tooltip tooltipContent={title} position="bottom">
             {/* The crumb is one Tab stop, the select's button, which opens the list; the last crumb's title opens it
-                too. An earlier crumb's title goes to its page by a click: a button in the select's button, out of the
-                Tab order (the keyboard reaches that page from the sidebar). */}
-            {isLast ? (
-              <span className={titleClassName}>{label}</span>
-            ) : (
-              <button
-                type="button"
-                tabIndex={-1}
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  handleOnClick?.();
-                }}
-                className={titleClassName}
-              >
-                {label}
-              </button>
-            )}
+                too. An earlier crumb's title goes to its page by a click, for the pointer alone: a button of its own
+                may not be in the select's, and the keyboard reaches that page from the sidebar. */}
+            {/* oxlint-disable-next-line jsx_a11y/click-events-have-key-events, jsx_a11y/no-static-element-interactions -- as said */}
+            <span
+              className={titleClassName}
+              onClick={
+                isLast
+                  ? undefined
+                  : (event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      handleOnClick?.();
+                    }
+              }
+            >
+              {label}
+            </span>
           </Tooltip>
           <Breadcrumbs.Separator
             className={cn("rounded-r-sm", {
@@ -117,7 +120,8 @@ export function BreadcrumbNavigationSearchDropdown(props: TBreadcrumbNavigationS
         </>
       }
       disabled={navigationDisabled}
-      className="h-full rounded-sm"
+      // the last crumb gives way where the row is too short for all of them: its title is cut short, its arrow is not
+      className={cn("h-full rounded-sm", { "min-w-0 shrink": isLast })}
       customButtonClassName={cn(
         "group flex h-full cursor-pointer items-center gap-0.5 rounded-sm outline-none hover:bg-surface-2",
         {

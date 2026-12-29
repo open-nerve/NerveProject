@@ -166,7 +166,7 @@ const combined = (name: string, held: KeyboardEventInit = {}) =>
 const toggle = () => combined("b", { ctrlKey: true });
 /** Which of the two sidebars are open. */
 const shown = () => ({
-  sidebar: !host.querySelector("#main-sidebar")!.hasAttribute("inert"),
+  sidebar: !isInert(host.querySelector("#main-sidebar")!),
   extended: app.theme.isExtendedProjectSidebarOpened === true,
 });
 /** The first of the sidebar's controls of a kind that says text. */
@@ -189,6 +189,7 @@ const onThePage = () =>
 const peek = () => host.querySelector("[data-peek]");
 /** The toggle that shows while the sidebar is closed. */
 const headersToggle = () => host.querySelector<HTMLElement>("main [data-sidebar-toggle]");
+const isInert = (element: Element) => element.closest("[inert]") !== null;
 const namingFolder = () => host.querySelector("#main-sidebar form input");
 const extendedSearch = () => host.querySelector<HTMLInputElement>('input[placeholder="search"]')!;
 /** Opens the top navigation's search, as a press on its field does. */
@@ -276,7 +277,7 @@ it("closed by the user on a wide window, is kept closed, and stays so as the win
   expect(localStorage.getItem(KEPT)).toBe("false");
 });
 
-it("is all that is kept of the sidebars, but its width once it is dragged: not whether its list of projects, the extended one or a profile's is open", async () => {
+it("is all that is kept of the sidebars, but its width once it is dragged: not whether its list of projects or the extended one is open", async () => {
   await open(WIDE);
   const list = () => saying("projects", "button");
   const isListOpen = () => list().getAttribute("aria-expanded");
@@ -289,17 +290,11 @@ it("is all that is kept of the sidebars, but its width once it is dragged: not w
   expect(seen).toEqual(["true", "false", "true"]);
   await toggle();
   const { theme } = app;
-  const toggleBoth = async () => {
-    await act(async () => {
-      theme.toggleExtendedProjectSidebar();
-      theme.toggleProfileSidebar();
-    });
-    return [theme.isExtendedProjectSidebarOpened, theme.profileSidebarCollapsed];
+  const toggleExtended = async () => {
+    await act(async () => theme.toggleExtendedProjectSidebar());
+    return theme.isExtendedProjectSidebarOpened;
   };
-  expect([await toggleBoth(), await toggleBoth()]).toEqual([
-    [true, true],
-    [false, false],
-  ]);
+  expect([await toggleExtended(), await toggleExtended()]).toEqual([true, false]);
   expect(Object.keys(localStorage)).toEqual([KEPT]);
 });
 
@@ -451,11 +446,9 @@ it.each([
   {
     from: "the sidebar",
     focused: () => button("aria_labels.projects_sidebar.project_navigation"),
-    to: headersToggle,
   },
-  { from: "the extended one's search", focused: extendedSearch, to: headersToggle },
-  { from: "the page under them", focused: onThePage, to: onThePage },
-])("closes on a narrow window at Escape in $from, the focus not lost with it", async ({ focused, to }) => {
+  { from: "the extended one's search", focused: extendedSearch },
+])("closes on a narrow window at Escape in $from, the focus not lost with it", async ({ focused }) => {
   await open(NARROW);
   await toggle();
   await act(async () => app.theme.toggleExtendedProjectSidebar(true));
@@ -466,9 +459,34 @@ it.each([
   await escape();
   await settle(1_000);
   expect(shown()).toEqual({ sidebar: false, extended: false });
-  expect(to()).not.toBeNull();
-  expect(document.activeElement).toBe(to());
+  expect(headersToggle()).not.toBeNull();
+  expect(document.activeElement).toBe(headersToggle());
 });
+
+it.each([
+  { over: "a narrow window", width: NARROW, covers: true },
+  { over: "a wide window", width: WIDE, covers: false },
+])(
+  "opened by its shortcut from the page, on $over, puts that out of reach and takes the focus from it: $covers",
+  async ({ width, covers }) => {
+    await open(width, { kept: "true" });
+    const outOfReach = () => [onThePage(), document.querySelector("#full-screen-portal")!].map(isInert);
+    await act(async () => onThePage().focus());
+    await toggle();
+    await settle(1_000);
+    expect(shown()).toMatchObject({ sidebar: true });
+    expect(outOfReach()).toEqual([covers, covers]);
+    // whose search and menus open over the sidebar
+    expect(isInert(topNavigation())).toBe(false);
+    expect(document.activeElement).toBe(
+      covers ? host.querySelector("#main-sidebar [data-sidebar-toggle]") : onThePage()
+    );
+    await toggle();
+    await settle(1_000);
+    expect(outOfReach()).toEqual([false, false]);
+    expect(document.activeElement).toBe(covers ? headersToggle() : onThePage());
+  }
+);
 
 it.each([
   { by: "a press on the scrim", close: pressScrim },
@@ -529,6 +547,7 @@ it.each([
     expect(shown()).toMatchObject({ sidebar: true });
     // from a control with no tooltip: one that shows, as on the button the focus is back on, takes an Escape too
     await act(async () => linkTo("/acme/projects").focus());
+    await settle();
     await escape();
     await settle(1_000);
     expect(shown()).toMatchObject({ sidebar: false });
@@ -541,18 +560,18 @@ it.each([
   { what: "the caller's menu", show: () => openTopMenu(2) },
   { what: "the search", show: openSearch },
 ])(
-  "lets $what of the top navigation over it and its scrim on a narrow window, while that is open",
+  "stays open under the top navigation on a narrow window, as $what opens there and closes at Escape",
   async ({ show }) => {
     await open(NARROW);
     await toggle();
-    expect(layers()).toEqual(["bar", "scrim", "sidebar"]);
+    expect(layers()).toEqual(["scrim", "sidebar", "bar"]);
+    expect(isInert(topNavigation())).toBe(false);
     await show();
     await settle(1_000);
     expect(layers()).toEqual(["scrim", "sidebar", "bar"]);
     await escape();
     await settle(1_000);
     expect(shown()).toMatchObject({ sidebar: true });
-    expect(layers()).toEqual(["bar", "scrim", "sidebar"]);
   }
 );
 

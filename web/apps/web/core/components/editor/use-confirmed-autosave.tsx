@@ -6,6 +6,7 @@ import { isUnanswered } from "@/lib/api-error";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { changeMessageKey } from "@/lib/error-messages";
 import type { AutosaveOutcome, AutosaveRetention, AutosaveWait } from "@/hooks/editor/autosave-retention";
+import { useHandsFocus } from "@/hooks/use-hands-focus";
 
 /** Sends a value and answers what nerve stored it as. */
 type Save<T> = (value: T) => Promise<T>;
@@ -79,8 +80,11 @@ export function useConfirmedAutosave<T>({
       failure: input?.failure,
       prepared: undefined as Save<T> | undefined,
       timer: undefined as ReturnType<typeof setTimeout> | undefined,
-      /** What the value was as an input method began to compose in it, while the browser has told of no end. */
-      composing: undefined as { from: T; revision: number } | undefined,
+      /**
+       * What the value was as an input method began to compose in the field, while the browser has told of no end; and
+       * the revision since which it has composed nothing more for a while, if it has not.
+       */
+      composing: undefined as { field: Node; from: T; revision: number; still?: number } | undefined,
     };
   });
   const [value, setValue] = useState(owner.value);
@@ -175,7 +179,7 @@ export function useConfirmedAutosave<T>({
   const adopt = useCallback(
     (base: T) => {
       owner.value = base;
-      if (owner.composing) owner.composing = { from: base, revision: owner.revision };
+      if (owner.composing) owner.composing = { ...owner.composing, from: base, revision: owner.revision };
       setValue(base);
       latest.current.view?.show(base);
       rest(base);
@@ -290,22 +294,51 @@ export function useConfirmedAutosave<T>({
     }
     transmit(owner.value, owner.revision);
   }, [owner, fail, remember, transmit]);
+  /** The composition under way: over once its field has the focus no more, though a browser may tell of no end then. */
+  const composed = useCallback(
+    () => (owner.composing?.field.contains(document.activeElement) ? owner.composing : undefined),
+    [owner]
+  );
+  /** Sends what stood in the value before the composition, unless nerve has it or has been sent more. */
+  const sendBefore = useCallback(
+    ({ from, revision }: { from: T; revision: number }) => {
+      if (!flushes()) return;
+      const sent = owner.attempted >= revision;
+      const held = !latest.current.retention.writes.out && holds(owner.confirmed, from);
+      if (!sent && !held && !latest.current.unsendable?.(from)) transmit(from, revision);
+    },
+    [owner, flushes, holds, transmit]
+  );
   /**
-   * Sends the value after the debounce, counted from now, if it is unsaved and does not wait for the user. The debounce
-   * is longer while an input method composes: the value is then how a word is spelled ("ni hao" for "你好"), which its
-   * user may take a while to choose. It is not without end: some keyboards compose whatever is typed until the word ends
-   * (Android's), and a browser tells of no end in a field that is taken away. The end of the body sends it too (flushes),
-   * and a page that is hidden what stood before it (below).
+   * Sends the value after the debounce, counted from now, if it is unsaved and does not wait for the user. While an
+   * input method composes, the value is how a word is spelled ("ni hao" for "你好"), which its user may take long to
+   * choose: that is no title, and is not sent. What stood before it is, after a longer debounce: some keyboards compose
+   * every word until the next begins (Android's), and the last one keeps no more than itself waiting. The end of the
+   * body sends the spelling too (flushes). So does a page out of sight, where nobody chooses and which may not come back,
+   * once the spelling has stood as it is for as long, whether that began in sight or not.
    */
-  const schedule = useCallback(() => {
-    clearTimeout(owner.timer);
-    if (owner.dirty && !owner.paused) owner.timer = setTimeout(send, owner.composing ? 10_000 : 1500);
-  }, [owner, send]);
+  const schedule = useCallback(
+    function schedule() {
+      clearTimeout(owner.timer);
+      if (!owner.dirty || owner.paused) return;
+      owner.timer = setTimeout(
+        () => {
+          const composing = composed();
+          if (!composing || document.visibilityState === "hidden") return send();
+          composing.still = owner.revision;
+          sendBefore(composing);
+          schedule();
+        },
+        composed() ? 10_000 : 1500
+      );
+    },
+    [owner, composed, send, sendBefore]
+  );
   /** For the field, or an element around it, whose value `change` is told of. */
   const composition = useMemo(
     () => ({
-      onCompositionStart: () => {
-        owner.composing = { from: owner.value, revision: owner.revision };
+      onCompositionStart: ({ target }: { target: EventTarget }) => {
+        owner.composing = { field: target as Node, from: owner.value, revision: owner.revision };
       },
       onCompositionEnd: () => {
         owner.composing = undefined;
@@ -315,16 +348,13 @@ export function useConfirmedAutosave<T>({
     [owner, schedule]
   );
   // A page out of sight may end with no other word: a phone closes it, or drops it for want of memory, and asks nothing.
-  // It may as well be shown again, so what an input method composes is left to it, and what stood before that is sent.
+  // It may as well be shown again, so what an input method is composing is left to it, and what stood before that is sent.
   useEffect(() => {
     const flush = () => {
       if (!flushes()) return;
-      const { composing } = owner;
-      if (!composing) return send();
-      const { from, revision } = composing;
-      const sent = owner.attempted >= revision;
-      const held = !latest.current.retention.writes.out && holds(owner.confirmed, from);
-      if (!sent && !held && !latest.current.unsendable?.(from)) transmit(from, revision);
+      const composing = composed();
+      if (composing && composing.still !== owner.revision) sendBefore(composing);
+      else send();
     };
     const onVisibilityChange = () => {
       if (document.visibilityState === "hidden") flush();
@@ -335,7 +365,7 @@ export function useConfirmedAutosave<T>({
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("pagehide", flush);
     };
-  }, [owner, flushes, holds, send, transmit]);
+  }, [owner, flushes, composed, send, sendBefore]);
   // Turned read-only, the body saves the last edit neither after its debounce nor as it ends, and has nothing under
   // way. Turned editable again, it saves that edit like one made just now.
   useLayoutEffect(() => {
@@ -440,37 +470,54 @@ export function PreservedInput({
   resume,
   discard,
   keepEditing = false,
+  isBusy = false,
+  field,
 }: {
   reason: AutosavePause;
   resume(): void;
   discard(): void;
   keepEditing?: boolean;
+  /** Whether a choice is under way: a press does nothing meanwhile, and the button keeps the focus. */
+  isBusy?: boolean;
+  /** What the choice is about, which has the focus once it is made and its button has gone. */
+  field: () => Element | null | undefined;
 }) {
   const { t } = useTranslation();
+  const row = useHandsFocus(field);
   const { says, save } = PAUSED[reason];
   return (
-    <div role="status" className="space-x-2 text-13">
+    <div role="status" ref={row} className="space-x-2 text-13">
       <span>{t(says)}</span>
       {save && (
-        <button type="button" onClick={resume}>
+        <button type="button" aria-disabled={isBusy} onClick={isBusy ? undefined : resume}>
           {t(keepEditing ? "content_files.input.keep_editing" : save)}
         </button>
       )}
-      <button type="button" onClick={discard}>
+      <button type="button" aria-disabled={isBusy} onClick={isBusy ? undefined : discard}>
         {t("content_files.input.latest")}
       </button>
     </div>
   );
 }
 
-export function AutosaveError({ failure, retry }: { failure: { error: unknown } | undefined; retry?: () => void }) {
+export function AutosaveError({
+  failure,
+  retry,
+  field,
+}: {
+  failure: { error: unknown } | undefined;
+  retry?: () => void;
+  /** What was not saved, which has the focus once the retry has gone as it is pressed. */
+  field: () => Element | null | undefined;
+}) {
   const { t } = useTranslation();
+  const button = useHandsFocus(field);
   if (!failure || failure.error instanceof SessionChangedError) return null;
   return (
     <div role="alert">
       {t(changeMessageKey(failure.error))}{" "}
       {retry && (
-        <button type="button" onClick={retry}>
+        <button type="button" ref={button} onClick={retry}>
           {t("common.retry")}
         </button>
       )}

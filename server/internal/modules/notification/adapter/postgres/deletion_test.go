@@ -209,3 +209,19 @@ func TestNotificationDeletionsLockInIDOrder(t *testing.T) {
 		})
 	}
 }
+
+// A project's batch deletes at most its limit whatever plan the planner
+// picks, one that rescans here (pgtest.Rescanning, M7-M8-05). The rows lie
+// in id order, as the batch takes them.
+func TestDeleteProjectNotificationsTakesAtMostItsLimitWhateverThePlan(t *testing.T) {
+	_, pool := newStore(t)
+	w := newWorld(t, pool)
+	for n := range 5 {
+		itemNotification(t, pool, w, w.project, uuid.NewV7(), numberedID(n+1))
+	}
+	got, err := postgresadapter.New(pgtest.Rescanning(t, pool)).ProjectDeletion()[0].Delete(context.Background(),
+		rowdeletion.Batch{Parent: w.project, By: w.receiver, At: now, Limit: 2})
+	if err != nil || got != rowdeletion.Took(numberedID(1), numberedID(2)) {
+		t.Errorf("a batch of 2 under a rescanning plan = %+v, %v; want the first two", got, err)
+	}
+}

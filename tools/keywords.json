@@ -1768,7 +1768,7 @@
         "source": "^(?!.*(?:/fake-[^/]*|\\.(?:test|fixture)\\.[^/]*)$)web/apps/web/(?:app|core/(?:components|hooks|layouts|lib|store/issue))/.*\\.[jt]sx?$",
         "flags": ""
       },
-      "but": ["web/apps/web/core/store/issue/root.store.ts", "web/apps/web/core/store/issue/permission-reads.ts"],
+      "but": ["web/apps/web/core/store/issue/root.store.ts"],
       "content": {
         "source": "\\bcurrentProjectDetails\\b|\\bprojectMemberIds\\b|\\bcurrentWorkspace\\b|\\.(?:projectStates|projectLabels|joinedProjectIds|workspaceMemberIds)\\b|\\{[^{};=]*\\b(?:projectStates|projectLabels|joinedProjectIds|workspaceMemberIds)\\b[^{};=]*\\}\\s*=|\\{[^{};=]*\\{[^{};=]*\\b(?:projectStates|projectLabels|joinedProjectIds|workspaceMemberIds)\\b[^{};=]*\\}[^{};=]*\\}\\s*=|\\brootStore\\.router\\b",
         "flags": ""
@@ -2529,6 +2529,30 @@
       }
     },
     {
+      "id": "observer-inside-itself",
+      "phase": "M8/P7",
+      "why": "observer(function X …) 里面写的 <X> 是没有包 observer 的那个函数自己，不是外面的常量：从第二层起，它读的 store 变了也不重画，展开的子工作项的子工作项就这样什么都不出来，没有错也没有提示。组件要画自己，里面的函数另起一个名字，<X> 才是外面的那个",
+      "files": "source",
+      "content": {
+        "source": "^([ \\t]*)(?=\\S)[^\\n]*\\bobserver\\(\\s*(?:forwardRef(?:<[^(]*>)?\\(\\s*)?function (\\w+)\\b(?=(?:(?!\\n\\1\\}?\\);).)*<\\2\\b)",
+        "flags": "ms"
+      },
+      "samples": {
+        "hit": [
+          "export const Row = observer(function Row(props: Props) {\n  return <Row id={props.below} />;\n});",
+          "export const Row = observer(function Row({\n  below,\n}: {\n  below: string[];\n}) {\n  return below.map((id) => (\n    <Row\n      key={id}\n    />\n  ));\n});",
+          "export const Row = observer(\n  forwardRef<HTMLDivElement, Props>(function Row(props, ref) {\n    return <Row id={props.below} />;\n  })\n);",
+          "function list() {\n  const Row = observer(function Row(props: Props) {\n    return <Row id={props.below} />;\n  });\n  return <Row id=\"first\" />;\n}"
+        ],
+        "miss": [
+          "export const Row = observer(function RowWithBelow(props: Props) {\n  return <Row id={props.below} />;\n});",
+          "export const Row = observer(function Row(props: Props) {\n  return <RowCells id={props.id} />;\n});",
+          "const Row = observer(function Row(props: Props) {\n  return <Cells id={props.id} />;\n});\nexport const Rows = observer(function Rows(props: Props) {\n  return <Row id={props.first} />;\n});",
+          "function list() {\n  const Row = observer(function Row(props: Props) {\n    return <Cells id={props.id} />;\n  });\n  return <Row id=\"first\" />;\n}"
+        ]
+      }
+    },
+    {
       "id": "role-by-name",
       "phase": "M8/P7",
       "why": "页面给不给看、让不让做，按 nerve 的动作名问，不按角色问：权限 store 的 can(\"issue.update\", …) 与 web/apps/web/core/lib/permissions.ts 的 allows，角色只写在那一份表里，动作名与服务端 access/domain/rules.go 的一样；规则之外只看角色的几处用同一份的 isAdmin、isGuest、isMemberOrAdmin，按项写着给谁看的（设置页、侧栏）用 isOpenTo。页面里写角色的列表或拿角色与 5、15、20 比，服务端改一条规则时没有名字可搜，漏改的地方按钮点不动或该有的人看不到。拦的是：角色的名字（@nerve/constants 的 ROLE），名字以 role 结尾的值、名字里带 role 的函数给出的值与 5、15、20 比，这三个数的列表上调 includes。角色选择框列出的三个角色（PROJECT_ROLES、WORKSPACE_ROLES）是给人选的值，不算；测试与替身不算",
@@ -2562,6 +2586,52 @@
           "  if (rows.length > 20) return;",
           "  const role = getWorkspaceRoleByWorkspaceSlug(workspaceSlug);",
           "  return isAdmin(getProjectRoleByWorkspaceSlugAndProjectId(workspaceSlug, projectId));"
+        ]
+      }
+    },
+    {
+      "id": "main-landmark",
+      "phase": "M8/P7",
+      "why": "一页只有一个主区（main）：读屏按地标跳，套着两个就停两次。主区只由 web/apps/web/core/components/common/page-main.tsx 的 PageMain 画，它在另一个里面时不再画一个；别处不直接写 <main> 或 role=\"main\"",
+      "files": "source",
+      "but": ["web/apps/web/core/components/common/page-main.tsx"],
+      "content": {
+        "source": "<main\\b|\\brole=\\{?[\"']main[\"']",
+        "flags": ""
+      },
+      "samples": {
+        "hit": [
+          "        <main className=\"relative h-full w-full overflow-hidden\">",
+          "    <div role=\"main\">",
+          "    <main>"
+        ],
+        "miss": ["    <PageMain className=\"size-full\">", "<maintenance-view>", "    <div role=\"menu\">"]
+      }
+    },
+    {
+      "id": "read-result-dropped",
+      "phase": "M8/P7",
+      "why": "一次读的结果不能丢下不管：没读到时，页面要说出原因并能重试，否则骨架不会停，选项与名字少了也没人知道（总体设计 7.7）。外壳替每一页读的目录由 useShellReads 交给里面的页面，列表页的一行（IssueListFrame）与 ReadGate 据它说；新加一个读，取它的结果交进去。确实不必说的，在例外里写明为什么。useListRead 的失败在列表自己的仓库里，不算。有三种丢法这条认不出，要靠人看：从包了一层的钩子解构而不取 error（const { data } = useWorkspacesFetch()），与先收下整个结果、之后只用它的 data（const read = useSessionSWR(…)，再只写 read.data）；还有，包着读的钩子名字不以 Fetch、Read、Catalog 结尾的（useIntakeList、useNotificationList、useRouteWebhook 等），整个丢下也看不见",
+      "files": "app",
+      "but": ["web/apps/web/core/lib/"],
+      "content": {
+        "source": "(?<=^[ \\t]+(?:void )?)use(?:SessionSWR|(?!ListRead\\b)\\w+(?:Fetch|Read|Catalog))\\(|const \\{(?![^}]*\\berror\\b)[^}]*\\} = useSessionSWR\\(",
+        "flags": "m"
+      },
+      "samples": {
+        "hit": [
+          "  useSessionSWR(member ? [\"PROJECT_STATES\", member] : null, (id) => fetchProjectStates(id));",
+          "  useProjectLabelsRead(member);",
+          "  void useWorkspacesFetch();",
+          "  useWorkspaceLabelCatalog(ws, true);",
+          "  const { data, isLoading } = useSessionSWR([\"FAVORITES\", id], (id) => fetchFavorites(id));"
+        ],
+        "miss": [
+          "  const states = useSessionSWR(member ? [\"PROJECT_STATES\", member] : null, (id) => fetchProjectStates(id));",
+          "  return useSessionSWR(wanted ? [\"WORKSPACES\"] : null, () => fetchWorkspaces());",
+          "  const { error, mutate } = useSessionSWR([\"FAVORITES\", id], (id) => fetchFavorites(id));",
+          "  useListRead(root, key, () => selectIssues(options, viewId));",
+          "  useReread(rereadOvertaken(read));"
         ]
       }
     }
@@ -2836,6 +2906,126 @@
       "path": "web/apps/web/core/components/comments/files.test.tsx",
       "match": "/api/",
       "reason": "测试断言没有请求过 Plane 的资源地址，不是请求它",
+      "until": "never"
+    },
+    {
+      "rule": "read-result-dropped",
+      "path": "web/apps/web/core/components/home/widgets/recents/archived-project-states.tsx",
+      "match": "useSessionSWR(",
+      "count": 1,
+      "reason": "首页“最近”里归档项目的行多一个状态图标；没读到就没有图标，行照常",
+      "until": "never"
+    },
+    {
+      "rule": "read-result-dropped",
+      "path": "web/apps/web/core/components/home/widgets/recents/use-archived-member-projects.ts",
+      "match": "useArchivedProjectsFetch(",
+      "count": 1,
+      "reason": "同上：没读到归档的项目，那几行没有状态图标，行照常",
+      "until": "never"
+    },
+    {
+      "rule": "read-result-dropped",
+      "path": "web/apps/web/core/components/home/widgets/recents/home-peek.tsx",
+      "match": "useProjectLabelsRead(",
+      "count": 1,
+      "reason": "预览里工作项的标签：标签的下拉框打开时自己再读，读不到由它说（DirectoryReadError）",
+      "until": "never"
+    },
+    {
+      "rule": "read-result-dropped",
+      "path": "web/apps/web/core/components/workspace-notifications/root.tsx",
+      "match": "useProjectLabelsRead(",
+      "count": 1,
+      "reason": "预览里工作项的标签：标签的下拉框打开时自己再读，读不到由它说（DirectoryReadError）",
+      "until": "never"
+    },
+    {
+      "rule": "read-result-dropped",
+      "path": "web/apps/web/core/components/issues/workspace-draft/root.tsx",
+      "match": "useWorkspaceLabelCatalog(",
+      "count": 1,
+      "reason": "草稿行上的标签：标签的下拉框打开时自己再读，读不到由它说（DirectoryReadError）",
+      "until": "never"
+    },
+    {
+      "rule": "read-result-dropped",
+      "path": "web/apps/web/core/components/power-k/ui/modal/use-planning-search.ts",
+      "match": "useSessionSWR(",
+      "count": 2,
+      "reason": "命令面板按字搜周期、模块时补读的目录；没读到时少这两组结果，面板自己的那几页会说读不到",
+      "until": "never"
+    },
+    {
+      "rule": "read-result-dropped",
+      "path": "web/apps/web/core/components/power-k/ui/modal/use-view-search.ts",
+      "match": "useSessionSWR(",
+      "count": 1,
+      "reason": "命令面板按字搜视图时补读的目录；没读到时少这一组结果，面板自己的那一页会说读不到",
+      "until": "never"
+    },
+    {
+      "rule": "read-result-dropped",
+      "path": "web/apps/web/core/hooks/use-planning-names.ts",
+      "match": "useSessionSWR(",
+      "count": 2,
+      "reason": "行上周期、模块的名字按需补读；没读到时不写名字，下拉框打开时自己再读，读不到由它说（DirectoryReadError）",
+      "until": "never"
+    },
+    {
+      "rule": "read-result-dropped",
+      "path": "web/apps/web/core/hooks/use-intake-counts.ts",
+      "match": "useSessionSWR(",
+      "count": 1,
+      "reason": "侧栏收集箱旁的数；没读到就没有数，回到标签页时再读",
+      "until": "never"
+    },
+    {
+      "rule": "read-result-dropped",
+      "path": "web/apps/web/core/hooks/use-unread-notification-count.ts",
+      "match": "useSessionSWR(",
+      "count": 1,
+      "reason": "顶栏铃铛上的数；没读到就没有数，回到标签页时再读",
+      "until": "never"
+    },
+    {
+      "rule": "untranslated-text",
+      "path": "web/apps/web/app/unstarted.tsx",
+      "match": "title: \"This page could not be loaded\",",
+      "count": 1,
+      "reason": "应用的头几个文件没取到、或取到了没有跑起来时页面自己说的话：取文案的正是没来的那些代码，所以中英两份都写在 nerve 给的页面里；与 page_error、common.retry 一致由 unstarted.test.tsx 核",
+      "until": "never"
+    },
+    {
+      "rule": "untranslated-text",
+      "path": "web/apps/web/app/unstarted.tsx",
+      "match": "description:\n        \"The app could not get some of this page's files from the server. Check your connection and retry. If the problem persists, contact your administrator.\",",
+      "count": 1,
+      "reason": "应用的头几个文件没取到、或取到了没有跑起来时页面自己说的话：取文案的正是没来的那些代码，所以中英两份都写在 nerve 给的页面里；与 page_error、common.retry 一致由 unstarted.test.tsx 核",
+      "until": "never"
+    },
+    {
+      "rule": "untranslated-text",
+      "path": "web/apps/web/app/unstarted.tsx",
+      "match": "title: \"Looks like something went wrong!\",",
+      "count": 1,
+      "reason": "应用的头几个文件没取到、或取到了没有跑起来时页面自己说的话：取文案的正是没来的那些代码，所以中英两份都写在 nerve 给的页面里；与 page_error、common.retry 一致由 unstarted.test.tsx 核",
+      "until": "never"
+    },
+    {
+      "rule": "untranslated-text",
+      "path": "web/apps/web/app/unstarted.tsx",
+      "match": "description: \"Try refreshing the page. If the problem persists, contact your administrator.\",",
+      "count": 1,
+      "reason": "应用的头几个文件没取到、或取到了没有跑起来时页面自己说的话：取文案的正是没来的那些代码，所以中英两份都写在 nerve 给的页面里；与 page_error、common.retry 一致由 unstarted.test.tsx 核",
+      "until": "never"
+    },
+    {
+      "rule": "untranslated-text",
+      "path": "web/apps/web/app/unstarted.tsx",
+      "match": ": \"Retry\" },",
+      "count": 1,
+      "reason": "应用的头几个文件没取到、或取到了没有跑起来时页面自己说的话：取文案的正是没来的那些代码，所以中英两份都写在 nerve 给的页面里；与 page_error、common.retry 一致由 unstarted.test.tsx 核",
       "until": "never"
     }
   ]

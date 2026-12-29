@@ -23,6 +23,9 @@
 @source not inline("[&>*+*]:{border-s-0,rounded-s-none,rounded-s-[2px]}");
 @source not inline("group-last/body-row:border-b-0");
 
+/* A button out of use: disabled, or loading, which propel's buttons say without the native disabled (PlainButton). */
+@custom-variant off (&:is(:disabled, [data-loading]));
+
 * {
   -webkit-text-size-adjust: 100%;
   -ms-text-size-adjust: 100%;
@@ -220,6 +223,26 @@ body {
   border: 1px solid var(--border-color-accent-strong) !important;
 }
 
+/**
+ * The link of a row (the app's RowLink), which holds its title alone: a layer over the nearest positioned element
+ * around it, the row, takes the row's clicks for it, and has its focus ring, drawn as the browser draws one. The second
+ * outline is WebKit's and Blink's own color, which Gecko leaves out for the first.
+ */
+@utility row-link {
+  outline: none;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  &:focus-visible::before {
+    outline: auto;
+    outline: auto 1px -webkit-focus-ring-color;
+  }
+}
+
 /* By applying below class, the autofilled text in form fields will not have the default autofill background color and styles applied by WebKit browsers  */
 @utility disable-autofill-style {
   &:-webkit-autofill,
@@ -231,7 +254,7 @@ body {
 }
 
 @layer base {
-  button:not(:disabled),
+  button:not(:disabled, [data-loading]),
   [role="button"]:not(:disabled) {
     cursor: pointer;
   }

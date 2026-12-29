@@ -66,7 +66,8 @@ func NewWebhookRender(d WebhookRenderDeps) *WebhookRender { return &WebhookRende
 
 // RenderedIssue is a work item as WebhookRender answers it: Seen; the work
 // item in full, for shared.RenderVisible; its project, for
-// shared.RenderGone; nothing else, for shared.RenderHidden.
+// shared.RenderGone; nothing else, for shared.RenderHidden, nor with an error
+// (shared.Rendering).
 type RenderedIssue struct {
 	Seen      shared.RenderSeen
 	Issue     domain.Issue
@@ -76,7 +77,8 @@ type RenderedIssue struct {
 // RenderedComment is a comment as WebhookRender answers it: Seen; the
 // comment as a page of its work item's comments shows it, with its
 // reactions, for shared.RenderVisible; its project and its work item, for
-// shared.RenderGone; nothing else, for shared.RenderHidden.
+// shared.RenderGone; nothing else, for shared.RenderHidden, nor with an error
+// (shared.Rendering).
 type RenderedComment struct {
 	Seen               shared.RenderSeen
 	Comment            domain.Comment
@@ -97,19 +99,19 @@ func (u *WebhookRender) Issue(ctx context.Context, reader, id uuid.UUID) (Render
 	i, found, err := u.d.Issues.GetIssue(ctx, id)
 	switch {
 	case err != nil:
-		return RenderedIssue{}, err
+		return RenderedIssue{Seen: seen}, err
 	case !found:
-		return RenderedIssue{}, fmt.Errorf("work item %s read undeleted, then not there: not in one snapshot", id)
+		return RenderedIssue{Seen: seen}, fmt.Errorf("work item %s read undeleted, then not there: not in one snapshot", id)
 	}
 	items := []domain.IssueSummary{i.IssueSummary}
 	if err := projectAttachments(ctx, u.d.Attachments, items); err != nil {
-		return RenderedIssue{}, err
+		return RenderedIssue{Seen: seen}, err
 	}
 	if i.IssueSummary = items[0]; i.Intake != nil {
 		shown := i.Intake.AsOf(u.d.Clock.Now)
 		i.Intake = &shown
 	}
-	return RenderedIssue{Seen: shared.RenderVisible, Issue: i}, nil
+	return RenderedIssue{Seen: seen, Issue: i}, nil
 }
 
 // Comment renders the comment id for reader, by the row of its work item
@@ -123,14 +125,12 @@ func (u *WebhookRender) Comment(ctx context.Context, reader, id uuid.UUID) (Rend
 	c, found, err := u.d.Comments.GetComment(ctx, id)
 	switch {
 	case err != nil:
-		return RenderedComment{}, err
+		return RenderedComment{Seen: seen}, err
 	case !found:
-		return RenderedComment{}, fmt.Errorf("comment %s read undeleted, then not there: not in one snapshot", id)
+		return RenderedComment{Seen: seen}, fmt.Errorf("comment %s read undeleted, then not there: not in one snapshot", id)
 	}
-	var out RenderedComment
-	err = embedCommentReactions(ctx, u.d.Comments, []domain.Comment{c}, func(cs []domain.Comment) {
-		out = RenderedComment{Seen: shared.RenderVisible, Comment: cs[0]}
-	})
+	out := RenderedComment{Seen: seen}
+	err = embedCommentReactions(ctx, u.d.Comments, []domain.Comment{c}, func(cs []domain.Comment) { out.Comment = cs[0] })
 	return out, err
 }
 

@@ -123,12 +123,7 @@ export const EmojisListDropdown = forwardRef(function EmojisListDropdown(
   return (
     <>
       {/* Backdrop */}
-      <FloatingOverlay
-        style={{
-          zIndex: 99,
-        }}
-        lockScroll
-      />
+      <FloatingOverlay lockScroll />
       <div
         ref={dropdownContainerRef}
         className={cn(
@@ -137,9 +132,6 @@ export const EmojisListDropdown = forwardRef(function EmojisListDropdown(
             "visible opacity-100": isVisible,
           }
         )}
-        style={{
-          zIndex: 100,
-        }}
       >
         {items.length ? (
           items.map((item, index) => {

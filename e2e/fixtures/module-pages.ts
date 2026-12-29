@@ -71,7 +71,7 @@ async function linkedModules(within: Locator): Promise<string[]> {
 
 /** The ids of the modules page's list or archive shows, in their order, read anew at each call (linkedModules). */
 export function listedOn(page: Page): () => Promise<string[]> {
-  return () => linkedModules(page.getByRole("main").last());
+  return () => linkedModules(page.getByRole("main"));
 }
 
 /**

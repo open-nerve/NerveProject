@@ -12,10 +12,11 @@ import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 import { EModalPosition, EModalWidth, ModalTitle } from "@nerve/ui";
 // components
+import { useUnsentForm } from "@/components/common/leave-guard";
 import { SecretModal } from "@/components/common/secret-modal";
 // hooks
 import { useWebhooks } from "@/hooks/store/use-webhooks";
-import useKeypress from "@/hooks/use-keypress";
+import { useOwnEscape } from "@/hooks/use-own-escape";
 import { useRouteWorkspace } from "@/hooks/use-route-workspace";
 import { useSecretOnce } from "@/hooks/use-secret-once";
 // lib
@@ -59,7 +60,7 @@ function CreateWebhookDialog(props: DialogProps) {
   const { createWebhook } = useWebhooks();
   const showRefusal = useWebhookRefusal();
   const { secret, busy, ask, leave } = useSecretOnce<string>(onClose);
-  useKeypress("Escape", leave);
+  useOwnEscape(leave);
 
   const create = async (data: WebhookCreate, underField: UnderField) => {
     if (!workspace) return;
@@ -105,9 +106,10 @@ function CreateWebhookForm(props: FormProps) {
     control,
     handleSubmit,
     setError,
-    formState: { errors, submitCount },
+    formState: { errors, submitCount, isDirty },
   } = useForm<FormValues>({ defaultValues: DEFAULTS, shouldFocusError: false });
   const formRef = useRefusedFocus<HTMLFormElement>(submitCount);
+  useUnsentForm(isDirty && !busy, { close: onCancel });
   const underField: UnderField = (field, message) => setError(field, { type: "server", message });
   const submit = ({ url, events, is_active }: FormValues) => onSubmit({ url, ...events, is_active }, underField);
 
@@ -128,7 +130,9 @@ function CreateWebhookForm(props: FormProps) {
         <Controller
           control={control}
           name="events"
-          render={({ field: { value, onChange } }) => <WebhookEventSwitches value={value} onChange={onChange} />}
+          render={({ field: { value, onChange } }) => (
+            <WebhookEventSwitches value={value} onChange={(kind, isOn) => onChange({ ...value, [kind]: isOn })} />
+          )}
         />
       </div>
       <div className="flex items-center justify-between gap-2 border-t-[0.5px] border-subtle px-5 py-4">

@@ -86,9 +86,9 @@ const openAll = (state: Modals) => {
   state.toggleIssueLinkModal(true);
   state.setIssueLinkData(issueLinkOf("link"));
   state.toggleEditIssueModal(true);
-  state.toggleParentIssueModal("old");
-  state.toggleDeleteIssueModal("old");
-  state.toggleRelationModal("old", "relates_to");
+  state.toggleParentIssueModal(true);
+  state.toggleDeleteIssueModal(true);
+  state.openRelationDialog("relates_to");
   state.openSubIssueDialog("create", "old");
 };
 it("closesOwnedModalsOnScopeChange", async () => {
@@ -98,7 +98,7 @@ it("closesOwnedModalsOnScopeChange", async () => {
   await render(detail("new"));
   expect(old.isAnyModalOpen).toBe(false);
   expect(old.issueLinkData).toBeNull();
-  expect(old.isRelationModalOpen).toBeNull();
+  expect(old.relationDialog).toBeNull();
   expect(old.subIssueDialog).toBeNull();
   expect(held.get("new")!.isAnyModalOpen).toBe(false);
 });

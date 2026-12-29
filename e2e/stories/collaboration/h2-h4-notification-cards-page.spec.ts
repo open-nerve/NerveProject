@@ -26,7 +26,7 @@ import {
 } from "../../fixtures/issues";
 import { createIssueLink, issueLinkDeleted, updateIssueLink } from "../../fixtures/links";
 import { retryButton } from "../../fixtures/locators/controls";
-import { closePeekButton } from "../../fixtures/locators/issue-peek";
+import { peekInPreview } from "../../fixtures/intake-embed";
 import { turnModules } from "../../fixtures/module-pages";
 import { createModule } from "../../fixtures/modules";
 import { APP, WORKSPACE, valued } from "../../fixtures/mounts";
@@ -298,7 +298,7 @@ test("H2–H4 (page): bob's cards say each of Alice's changes of a work item, he
     await expect(shownStatus(page, "Pending")).toBeVisible();
     await expect(preview.getByRole("button", { name: "Copy work item link", exact: true })).toBeVisible();
     await expect(preview.getByRole("link", { name: "Open work item", exact: true })).toBeVisible();
-    await expect(closePeekButton(page)).toHaveCount(0);
+    await expect(peekInPreview(page)).toHaveCount(0);
     await expect(page.getByRole("button", { name: /^(Accept|Decline)$/ })).toHaveCount(0);
     await expect
       .poll(() => notificationStates(db, [crashNote?.id ?? ""]))
@@ -309,7 +309,7 @@ test("H2–H4 (page): bob's cards say each of Alice's changes of a work item, he
     await Promise.all(embedReads);
     await readsSettled(requests);
     // bob leaves Web (in another sign-in of his) and opens its card of the priority, before the page's refresh: the
-    // preview reads its work item, not found, and says so, with a retry, while nerve's answer to marking the
+    // preview reads its work item, not found, and says so, with no retry, while nerve's answer to marking the
     // notification read is held; then that answer, not found too, is said in a toast, once, the card leaves and the
     // preview shows nothing selected.
     expect(await projectMemberWrites(api, web.id).leave(bob.token)).toEqual({ status: 204 });
@@ -319,7 +319,8 @@ test("H2–H4 (page): bob's cards say each of Alice's changes of a work item, he
     await cardSaying(page, "Alice set the priority to High").getByRole("button").first().click();
     expect((await refused).status()).toBe(404);
     const failure = page.getByRole("alert").filter({ hasText: "The work item does not exist, or you cannot see it." });
-    await expect(retryButton(failure)).toBeVisible();
+    await expect(failure).toBeVisible();
+    await expect(retryButton(failure)).toHaveCount(0);
     await release();
     await expect(toast(page, "The notification does not exist, or you cannot see it.")).toHaveCount(1);
     await expect(cardSaying(page, "Alice set the priority to High")).toHaveCount(0);

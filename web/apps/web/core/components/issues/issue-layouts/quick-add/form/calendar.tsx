@@ -9,7 +9,7 @@ import { QuickAddNameField } from "./name-field";
 import type { TQuickAddIssueForm } from "../root";
 
 export const CalendarQuickAddIssueForm = observer(function CalendarQuickAddIssueForm(props: TQuickAddIssueForm) {
-  const { ref, isOpen, projectDetail, register, error, onSubmit } = props;
+  const { ref, isOpen, projectDetail, register, error, pending, onSubmit } = props;
 
   return (
     <div
@@ -26,6 +26,7 @@ export const CalendarQuickAddIssueForm = observer(function CalendarQuickAddIssue
         <QuickAddNameField
           register={register}
           error={error}
+          pending={pending}
           className="w-full rounded-md bg-transparent py-1.5 pr-2 text-13 leading-5 font-medium text-secondary outline-none md:text-11"
         />
       </form>

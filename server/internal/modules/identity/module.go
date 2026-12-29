@@ -12,12 +12,9 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
-
 	argon2adapter "github.com/open-nerve/NerveProject/server/internal/modules/identity/adapter/argon2"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/adapter/authn"
 	httpadapter "github.com/open-nerve/NerveProject/server/internal/modules/identity/adapter/http"
-	postgresadapter "github.com/open-nerve/NerveProject/server/internal/modules/identity/adapter/postgres"
 	riveradapter "github.com/open-nerve/NerveProject/server/internal/modules/identity/adapter/river"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/adapter/signing"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/app"
@@ -35,8 +32,9 @@ type SignupInvitation = app.SignupInvitation
 type Deps struct {
 	ImageBindings app.ImageBindings
 	Images        app.ImageReader
-	Pool          *pgxpool.Pool
-	Tx            shared.TxManager
+	// Ports are Provide's.
+	Ports Provided
+	Tx    shared.TxManager
 	// ReadTx supplies GetMe's read-only snapshot transactions, each its own.
 	ReadTx shared.TxManager
 	Clock  app.Clock
@@ -89,7 +87,7 @@ func New(d Deps) (*Module, error) {
 		return nil, fmt.Errorf("hash the dummy password: %w", err)
 	}
 	rules := domain.NewPasswordRules()
-	store := postgresadapter.New(d.Pool)
+	store := d.Ports.store
 	lock := credentialLock(store)
 	tokens := signing.NewAccessTokens(d.Keys.signing)
 	issuance := app.Issuance{
@@ -109,7 +107,7 @@ func New(d Deps) (*Module, error) {
 				Issuance: issuance, Clock: d.Clock, Logger: d.Logger, DummyHash: dummy,
 			}),
 			Refresh:  app.NewRefresh(app.RefreshDeps{Sessions: store, Tx: d.Tx, Issuance: issuance, Clock: d.Clock, Logger: d.Logger}),
-			Logout:   app.NewLogout(store, d.Clock, d.Logger),
+			Logout:   app.NewLogout(store, d.Tx, d.Clock, d.Logger),
 			GetMe:    app.NewGetMe(app.GetMeDeps{Users: store, Images: d.Images, Credential: credentialCheck(store), ReadTx: d.ReadTx, Clock: d.Clock}),
 			UpdateMe: app.NewUpdateMe(app.UpdateMeDeps{Users: store, Bindings: d.ImageBindings, Images: d.Images, Lock: lock, Tx: d.Tx, Clock: d.Clock}),
 			ChangePassword: app.NewChangePassword(app.ChangePasswordDeps{
@@ -122,12 +120,12 @@ func New(d Deps) (*Module, error) {
 				Tx:     d.Tx, Clock: d.Clock, Logger: d.Logger,
 			}),
 			GetProfile:    app.NewGetProfile(store),
-			UpdateProfile: app.NewUpdateProfile(store, d.Clock),
+			UpdateProfile: app.NewUpdateProfile(store, d.Tx, d.Clock),
 			ListAPITokens: app.NewListAPITokens(store),
 			CreateAPIToken: app.NewCreateAPIToken(app.CreateAPITokenDeps{
 				Lock: lock, Tokens: store, Tx: d.Tx, Clock: d.Clock, Logger: d.Logger,
 			}),
-			RevokeAPIToken: app.NewRevokeAPIToken(store, d.Clock, d.Logger),
+			RevokeAPIToken: app.NewRevokeAPIToken(store, d.Tx, d.Clock, d.Logger),
 		},
 		settings: httpadapter.Settings{
 			Limits:          d.RateLimits,
@@ -135,7 +133,7 @@ func New(d Deps) (*Module, error) {
 			Logger:          d.Logger,
 		},
 		authenticator: authn.New(app.NewAuthenticate(app.AuthenticateDeps{
-			AccessTokens: tokens, Sessions: store, APITokens: store, Touch: store, Clock: d.Clock, Logger: d.Logger,
+			AccessTokens: tokens, Sessions: store, APITokens: store, Touch: store, Tx: d.Tx, Clock: d.Clock, Logger: d.Logger,
 		})),
 		jobs: []jobs.Job{
 			riveradapter.CleanupJob(app.NewCleanupSessions(store, d.Clock, d.Logger), d.SessionCleanupInterval),

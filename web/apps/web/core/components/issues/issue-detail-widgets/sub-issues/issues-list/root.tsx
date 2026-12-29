@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { useCallback, useContext } from "react";
+import { useCallback } from "react";
 import type { Issue } from "@nerve/api-client";
 import { observer } from "mobx-react";
 // nerve imports
@@ -12,13 +12,11 @@ import { FilterOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 import type { TSubIssueOperations } from "@nerve/types";
-// components
-import { getGroupByColumns } from "@/components/issues/issue-layouts/group-columns";
 // hooks
-import { StoreContext } from "@/hooks/store/store-context";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 // local imports
 import { SubIssuesListGroup } from "./list-group";
+import { useSubIssueGroups } from "./use-sub-issue-groups";
 
 type Props = {
   workspaceSlug: string;
@@ -31,7 +29,9 @@ type Props = {
   subIssueOperations: TSubIssueOperations;
 };
 
-export const SubIssuesListRoot = observer(function SubIssuesListRoot(props: Props) {
+// The function has a name of its own: by the const's, the lists inside would be it and not its observer, and not drawn
+// again as they are read again.
+export const SubIssuesListRoot = observer(function SubIssuesListOf(props: Props) {
   const {
     workspaceSlug,
     projectId,
@@ -44,11 +44,9 @@ export const SubIssuesListRoot = observer(function SubIssuesListRoot(props: Prop
   } = props;
   const { t } = useTranslation();
   // store hooks
-  const stores = useContext(StoreContext);
   const {
     subIssues: {
-      subIssuesByIssueId,
-      filters: { getSubIssueFilters, getGroupedSubWorkItems, getFilteredSubWorkItems, resetFilters },
+      filters: { getSubIssueFilters, getFilteredSubWorkItems, resetFilters },
     },
   } = useIssueDetail();
 
@@ -72,24 +70,9 @@ export const SubIssuesListRoot = observer(function SubIssuesListRoot(props: Prop
   // derived values
   const filters = getSubIssueFilters(rootIssueId);
   const isRootLevel = rootIssueId === parentIssueId;
-  const group_by = isRootLevel ? (filters?.displayFilters?.group_by ?? null) : null;
   const filteredSubWorkItemsCount = (getFilteredSubWorkItems(rootIssueId, filters.filters ?? {}) ?? []).length;
 
-  // the work items shown, by group; under an expanded sub-work item its own, in the one group of a list ungrouped
-  const grouped: Record<string, string[]> = isRootLevel
-    ? getGroupedSubWorkItems(rootIssueId)
-    : { "": subIssuesByIssueId(parentIssueId) ?? [] };
-
-  const groups = getGroupByColumns({
-    stores,
-    t,
-    groupBy: group_by,
-    includeNone: true,
-    isWorkspaceLevel: false,
-    groupIds: Object.keys(grouped),
-    workspaceSlug,
-    projectId,
-  });
+  const groups = useSubIssueGroups({ workspaceSlug, projectId, parentIssueId, rootIssueId });
 
   return (
     <div className="relative">
@@ -107,10 +90,10 @@ export const SubIssuesListRoot = observer(function SubIssuesListRoot(props: Prop
           </Button>
         </div>
       ) : (
-        groups?.map((group) => (
+        groups.map(({ group, workItemIds }) => (
           <SubIssuesListGroup
             key={group.id}
-            workItemIds={grouped[group.id] ?? []}
+            workItemIds={workItemIds}
             projectId={projectId}
             workspaceSlug={workspaceSlug}
             group={group}

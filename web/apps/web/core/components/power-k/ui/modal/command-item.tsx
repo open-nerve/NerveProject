@@ -14,6 +14,8 @@ import { cn } from "@nerve/utils";
 import { KeySequenceBadge, ShortcutBadge } from "./command-item-shortcut-badge";
 
 type Props = {
+  /** The command the item runs, by which the selection comes back to it from its page (KeepSelectionAtStart). */
+  command?: string;
   icon?: React.ComponentType<{ className?: string }>;
   iconNode?: React.ReactNode;
   isDisabled?: boolean;
@@ -34,6 +36,7 @@ type Props = {
 
 export function PowerKModalCommandItem(props: Props) {
   const {
+    command,
     icon: Icon,
     iconNode,
     isDisabled,
@@ -49,10 +52,14 @@ export function PowerKModalCommandItem(props: Props) {
   return (
     <Command.Item
       key={keywords?.join("\n")}
+      data-command={command}
       value={value}
       keywords={keywords}
       onSelect={onSelect}
-      className="focus:outline-none"
+      // the focus stays in the search, for what is typed next: a press leaves it there, and a right press, which on
+      // macOS selects the word under it, finds none to select
+      onMouseDown={(event) => event.preventDefault()}
+      className="select-none focus:outline-none"
       disabled={isDisabled}
     >
       <div

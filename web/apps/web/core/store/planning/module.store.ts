@@ -42,11 +42,11 @@ export interface IModuleStore extends IModuleChanges {
  */
 export class ModuleStore implements IModuleStore {
   /** The modules' lists and own reads. */
-  readonly copies: PlannedCopies<Module, ModuleListItem>;
+  private readonly copies: PlannedCopies<Module, ModuleListItem>;
   /** Each module's live progress and burndown. */
-  readonly progress = new ReconciledByKey<Progress>();
+  private readonly progress = new ReconciledByKey<Progress>();
   /** Each module's links, the latest added first. */
-  readonly links = new ReconciledByKey<ModuleLink[]>();
+  private readonly links = new ReconciledByKey<ModuleLink[]>();
   // services
   private readonly service: ModulesService;
   /** The changes of the modules and their links, which write nerve's answers into the values above. */
@@ -55,7 +55,8 @@ export class ModuleStore implements IModuleStore {
   constructor(rootStore: RootStore, api: ApiClient) {
     this.service = new ModulesService(api);
     this.copies = new PlannedCopies(rootStore, "module");
-    this.changes = new ModuleChanges(this, this.service);
+    const { copies, links, fetchProgress } = this;
+    this.changes = new ModuleChanges({ copies, links, fetchProgress }, this.service);
   }
 
   /**

@@ -55,11 +55,15 @@ func TestListWorkspaceIssues(t *testing.T) {
 	want := []string{"Begin", line("WorkspaceBySlug", "acme"), line("Authorize", alice, domain.ActionListWorkspaceIssues, acme, uuid.Nil()), line("Visible", acme, alice)}
 	sharedtest.WantOrder(t, w.log.calls, want...)
 	read := p.reads[0]
-	if read.ActorID != alice || read.TargetMemberID != nil || read.Query.Relation != "" || read.Query.GroupBy != "" || read.Query.Order != "sort_order" ||
-		!slices.Equal(read.Query.Filters.Assignees.IDs, []uuid.UUID{alice}) || !slices.Equal(read.Query.Filters.ProjectIDs, []uuid.UUID{ops}) ||
-		!reflect.DeepEqual(read.Directories.Projects, d.projects) {
-		t.Fatal(read)
-	}
+	sharedtest.WantAll(t, read, map[string]bool{
+		"alice's":                  read.ActorID == alice,
+		"of no other member":       read.TargetMemberID == nil && read.Query.Relation == "",
+		"no groups":                read.Query.GroupBy == "",
+		"the default order":        read.Query.Order == "sort_order",
+		"the assignees asked for":  slices.Equal(read.Query.Filters.Assignees.IDs, []uuid.UUID{alice}),
+		"the projects asked for":   slices.Equal(read.Query.Filters.ProjectIDs, []uuid.UUID{ops}),
+		"the projects he may read": reflect.DeepEqual(read.Directories.Projects, d.projects),
+	})
 }
 
 // No project seen in the workspace is the empty flat page: nothing is read

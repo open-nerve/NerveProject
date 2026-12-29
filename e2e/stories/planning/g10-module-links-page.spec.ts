@@ -79,8 +79,17 @@ test("G10 (page): mem adds, changes and deletes a module's links in its sidebar"
     // reads its page in the background.
     const bare = source.url.slice("http://".length);
     await url.fill(bare);
-    const adding = await sentHeld(page, "POST", linksPath, () => add.click());
+    const adding = await sentHeld(page, "POST", linksPath, () => add.press("Enter"));
     expect(adding.body).toEqual({ url: bare, title: null });
+    // Meanwhile its button keeps the focus and sends nothing more, nor does Enter in a field, for which a browser presses
+    // the form's button.
+    await expect(add).toBeDisabled();
+    await expect(add).toBeFocused();
+    const pressed = async () => {
+      await page.keyboard.press("Enter");
+      await url.press("Enter");
+    };
+    expect(await sentWithin(page, "POST", linksPath, pressed)).toBe(false);
     expect(await closedByEscape(page)).toBe(false);
     const added = await adding.release();
     expect(added.status()).toBe(201);
@@ -105,13 +114,14 @@ test("G10 (page): mem adds, changes and deletes a module's links in its sidebar"
     await page.getByRole("button", { name: "Add link", exact: true }).click();
     await expect(dialog).toHaveAccessibleName("Add link");
     await url.fill(source.url);
-    const again = await sentTo(page, "POST", linksPath, () => add.click());
+    const again = await sentTo(page, "POST", linksPath, () => add.press("Enter"));
     expect([again.answer.status(), again.body]).toEqual([409, { url: source.url, title: null }]);
     const refusal = toast(page, "This module already has this link.");
     await expect(refusal).toBeVisible();
     expect(await announced(refusal)).toBe(true);
     expect(await closedWithin(page)).toBe(false);
     await expect(url).toHaveValue(source.url);
+    await expect(add).toBeFocused();
     await cancelButton(dialog).click();
     expect(await closedWithin(page)).toBe(true);
 

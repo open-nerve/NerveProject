@@ -10,10 +10,10 @@ import { useState } from "react";
 import { useTranslation } from "@nerve/i18n";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import { sessionGuard } from "@/lib/in-session";
-import { draftInput } from "@/lib/draft-input";
+import type { DraftBase } from "@/lib/draft-input";
 import type { DraftContent } from "./draft-files";
 import { problemCode } from "@/lib/api-error";
-import { useRefusalToast } from "@/hooks/use-refusal-toast";
+import { useRefusedByTitle } from "@/hooks/use-late-refusal";
 // hooks
 import { useWorkspaceDraftIssues } from "@/hooks/store/workspace-draft";
 
@@ -21,6 +21,8 @@ type PublishCommandInput = {
   workspaceSlug: string | undefined;
   /** The stored draft; none, and there is nothing to publish. */
   draftId: string | undefined;
+  /** What the form's edits of it stand on. */
+  draft: DraftBase | undefined;
   descriptionLoadState: IssueDescriptionLoadState;
   formScope: () => () => boolean;
   /** Throws while the draft's transfers are on the wire; the user finishes or cancels them first. */
@@ -36,6 +38,7 @@ type PublishCommandInput = {
 export function usePublishCommand({
   workspaceSlug,
   draftId,
+  draft,
   descriptionLoadState,
   formScope,
   assertSettled,
@@ -44,28 +47,28 @@ export function usePublishCommand({
 }: PublishCommandInput) {
   const [publishBlocked, setPublishBlocked] = useState(false);
   const { t } = useTranslation();
-  const refuse = useRefusalToast();
+  const refusedPublish = useRefusedByTitle("publish");
   const draftIssues = useWorkspaceDraftIssues();
 
   const executePublish = async (payload: IssueFormData, options?: Pick<IssueFormSubmitOptions, "onRefused">) => {
-    if (!workspaceSlug || !draftId || descriptionLoadState !== "ready") return;
+    if (!workspaceSlug || !draftId || !draft || descriptionLoadState !== "ready") return;
     assertSettled();
     const current = formScope();
     const inSession = sessionGuard();
+    const name = payload.name ?? draftIssues.getIssueById(draftId, workspaceSlug)?.payload.name;
+    const refused = refusedPublish(name, { workspaceSlug }, current, options?.onRefused);
     setPublishBlocked(false);
     // Publishing moves every draft file on the server; this lifetime ends before the save that precedes it.
     content.retire();
     try {
-      await draftIssues.moveIssue(workspaceSlug, draftId, (held) => draftInput(payload, held.payload));
+      await draftIssues.moveIssue(workspaceSlug, draftId, draft.input(payload), draft.standOn);
       if (!inSession() || !current()) return;
       setToast({ type: TOAST_TYPE.SUCCESS, title: t("success"), message: t("issue_created_successfully") });
       finishClose();
     } catch (error) {
       content.restore();
-      if (inSession() && current()) {
-        if (problemCode(error) === "asset.not_uploaded") setPublishBlocked(true);
-        (options?.onRefused ?? refuse)(error);
-      }
+      if (inSession() && current() && problemCode(error) === "asset.not_uploaded") setPublishBlocked(true);
+      refused(error);
       throw error;
     }
   };

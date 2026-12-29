@@ -47,7 +47,7 @@ export interface TourStop {
   readonly address?: string;
   /** Where the route sends the visitor (the 404 page, or a page of another route): its address, as address. */
   readonly redirectsTo?: string;
-  /** The page's main area, a heading or a button: drawn, the page has loaded what it shows. */
+  /** The page's main area, a heading, a button or a link: drawn, the page has loaded what it shows. */
   readonly shown: (page: Page) => Locator;
   /** What the stop does on the page once it is shown, before the page is judged. */
   readonly act?: (page: Page, watch: PageWatch) => Promise<void>;
@@ -73,7 +73,7 @@ export function expectNothingElsewhere(page: Page, watch: PageWatch, where: stri
 }
 
 /** The page's own region: its header with its crumbs and its content, not the app's sidebar. */
-const main = (page: Page) => page.locator("main main");
+const main = (page: Page) => page.locator("main");
 /** A text of the page's own region, exactly. */
 const text = (said: string) => (page: Page) => main(page).getByText(said, { exact: true }).first();
 /** A button, by its name, exactly. */
@@ -139,7 +139,12 @@ export const TOUR: readonly TourStop[] = [
       address: "/workspace-invitations?invitation_id=00000000-0000-4000-8000-000000000000&token=stale",
     }
   ),
-  out("/*", "an address of no page, the 404 page", button("Go to Home"), { address: "/no-such-page/here" }),
+  out(
+    "/*",
+    "an address of no page, the 404 page",
+    (page) => page.getByRole("link", { name: "Go to Home", exact: true }),
+    { address: "/no-such-page/here" }
+  ),
   // ② Signed in, the workspace's admin: first her onboarding (the account not onboarded yet), then her workspace.
   ws("/onboarding", "the onboarding", (page) => page.getByText("Create your profile.", { exact: true })),
   ws("/create-workspace", "a new workspace", (page) => page.locator("#workspaceName")),

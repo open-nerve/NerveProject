@@ -14,7 +14,6 @@ import { namedPerson } from "../../fixtures/people";
 import { shownItems } from "../../fixtures/planning-list-pages";
 import { answerTo, readsSettled, recordApi, sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
-import { toast } from "../../fixtures/toasts";
 import { pageMain, rowButton } from "../../fixtures/view-pages";
 import {
   catalogRead,
@@ -76,10 +75,10 @@ test("H13 (page): bob's All work items, opened anew, reads the app's start and t
     Typo: "Select labels",
   });
 
-  // Label: the catalog's, Bug and Infra, not Lab's; Bug reads the list under it. Project: Web and Ops; Web besides.
+  // Label: the catalog's, Web's Bug and Ops' Infra, each with its project, not Lab's; Bug reads the list under it. Project: Web and Ops; Web besides.
   await addCondition(page, "Label");
-  expect((await offered(page)).toSorted()).toEqual(["Bug", "Infra", "None"]);
-  await answerTo(page, "GET", issues, () => page.getByRole("option", { name: "Bug", exact: true }).click());
+  expect((await offered(page)).toSorted()).toEqual(["Bug · Web", "Infra · Ops", "None"]);
+  await answerTo(page, "GET", issues, () => page.getByRole("option", { name: "Bug · Web", exact: true }).click());
   await page.keyboard.press("Escape");
   await expect.poll(() => shownItems(page)).toEqual(["Crash"]);
   await addCondition(page, "Projects");
@@ -126,15 +125,16 @@ test("H13 (page): bob's All work items, opened anew, reads the app's start and t
     ]);
   }
 
-  // On Subscribed, High: nothing, and Clear all filters, which gives the three back.
+  // On Subscribed, High: nothing, and Clear all filters, which gives the three back, and the keyboard's place to them.
   await addCondition(page, "Priority");
   await answerTo(page, "GET", issues, () => page.getByRole("option", { name: "High", exact: true }).click());
   await page.keyboard.press("Escape");
   await expect(page.getByText("No matching results.", { exact: true })).toBeVisible();
   await answerTo(page, "GET", issues, () =>
-    page.getByRole("button", { name: "Clear all filters", exact: true }).click()
+    page.getByRole("button", { name: "Clear all filters", exact: true }).press("Enter")
   );
   await expect.poll(() => shownItems(page)).toEqual(["Crash", "Deploy", "Typo"]);
+  await expect(page.locator("[data-issue-list]")).toBeFocused();
 
   expect(watch.apiRequests.filter((request) => !request.startsWith("GET "))).toEqual(["POST /api/v0/auth/refresh"]);
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
@@ -314,7 +314,7 @@ test("H13 (page): gus, a guest, reads All work items as far as he may see them",
     );
     await switcher(page, "All work items").click();
     await answerTo(page, "GET", issues, () => page.getByRole("option", { name: "Created" }).click());
-    await expect(toast(page, "Something went wrong. Please try again.")).toBeVisible();
+    await expect(pageMain(page).getByRole("alert")).toContainText("Something went wrong. Please try again.");
     await answerTo(page, "GET", issues, () => retryButton(page).click());
     await expect.poll(() => shownItems(page)).toEqual(["Note"]);
     await expect(retryButton(page)).toHaveCount(0);
@@ -354,10 +354,8 @@ test("H13 (page): bob's All work items pages past a hundred work items across pr
   const recorded = recordApi(page);
   await page.goto(workspaceViewPath(slug, "all-issues"));
   const rows = page.getByRole("table").locator("tbody > tr");
-  // The table's first draw is one long task after the list's answer, with nothing on the page in between (the loader
-  // gives way to the table in the same commit): its work items are seconds old, so every row is drawn in full at once
-  // (isIssueNew), cells and all. From the goto's end to the hundredth row: 0.8 s on a developer's laptop, 3.2, 4.9 and
-  // 6.8 s under its 4×, 6× and 8× CPU throttling (M7/P8 h13ci); a slow CI runner went past the default 5 s.
+  // From the goto's end the app starts, reads and draws its table: 0.8 s on a developer's laptop, 4.4 s under its 8× CPU
+  // throttling, which leaves the default 5 s too little on a slow CI runner.
   await expect(rows).toHaveCount(100, { timeout: 15_000 });
   await readsSettled(recorded);
   // Scrolled to the table's Load more, which a click would also take (WebKit loads the rest on the scroll alone, and

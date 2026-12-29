@@ -13,8 +13,9 @@ import { expandBelowDescription, openIssueDetail } from "../../fixtures/issue-de
 import { expectListPageQuiet, openIssueList } from "../../fixtures/issue-list-page";
 import { createIssue, issueDeleted, type Issue } from "../../fixtures/issues";
 import { startLinkPage } from "../../fixtures/link-page";
-import { commentOf, descriptionOf, newCommentEditor } from "../../fixtures/locators/issue-detail";
+import { commentOf, descriptionOf, issueTitle, newCommentEditor } from "../../fixtures/locators/issue-detail";
 import { issueRow } from "../../fixtures/locators/issue-list";
+import { closePeekButton, peekView } from "../../fixtures/locators/issue-peek";
 import {
   atRest,
   follow,
@@ -25,7 +26,7 @@ import {
   scrollerOf,
   type MemberProject,
 } from "../../fixtures/read-again";
-import { answerTo, holdAnswer, readsSettled, recordApi } from "../../fixtures/requests";
+import { answerTo, holdAnswer, readsSettled, recordApi, sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 import { dismissToasts, toast } from "../../fixtures/toasts";
 
@@ -48,7 +49,7 @@ async function openOn(page: Page, seed: MemberProject, issue: Issue, host: Host)
   const watch = host === "detail" ? await openIssueDetail(page, seed, issue) : (await openIssueList(page, seed)).watch;
   if (host === "peek") await issueRow(page, issue.id).click();
   /** What the page shows of it, dialogs and toasts aside. */
-  const region = page.locator(host === "detail" ? "main main" : "#full-screen-portal");
+  const region = page.locator(host === "detail" ? "main" : "#full-screen-portal");
   const description = descriptionOf(region, issue.id);
   await expect(description).toBeVisible();
   await expect(region.getByText("Remark 8", { exact: true })).toBeVisible();
@@ -198,3 +199,21 @@ for (const [cause, host] of [
     const errors = failedLoads(browserName, ...failures.map(() => 404));
     await expectListPageQuiet(page, watch, { failures, errors });
   });
+
+test("C12 (read again): a press on the peek's close button, begun as the work item is read and ended once it is, closes the peek", async ({
+  api,
+  page,
+}, info) => {
+  const seed = await memberProject(api, info);
+  const issue = await createIssue(api, seed.owner.token, seed.project.id, { name: "Read meanwhile" });
+  await openIssueList(page, seed);
+  const path = `/api/v0/issues/${issue.id}`;
+  const read = await sentHeld(page, "GET", path, () => issueRow(page, issue.id).click());
+  const peek = peekView(page);
+  await closePeekButton(peek).hover();
+  await page.mouse.down();
+  await read.release();
+  await expect(issueTitle(peek)).toBeVisible();
+  await page.mouse.up();
+  await expect(peek).toBeEmpty();
+});

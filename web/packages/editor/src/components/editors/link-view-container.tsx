@@ -189,7 +189,8 @@ export function LinkViewContainer({ editor, containerRef }: Props) {
       {isOpen && linkViewProps && virtualElement && (
         <div
           ref={refs.setFloating}
-          style={{ ...floatingStyles, zIndex: 100 }}
+          className="z-30"
+          style={floatingStyles}
           {...getFloatingProps()}
           onMouseEnter={handleFloatingMouseEnter}
           onMouseLeave={handleFloatingMouseLeave}

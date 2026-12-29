@@ -91,19 +91,11 @@ export const AuthPasswordForm = observer(function AuthPasswordForm(props: Props)
 
   const isButtonDisabled = useMemo(
     () =>
-      isSubmitting ||
       passwordFormData.email.length === 0 ||
       isEmailInvalid ||
       !passwordFormData.password ||
       (mode === EAuthModes.SIGN_UP && passwordFormData.password !== passwordFormData.confirm_password),
-    [
-      isSubmitting,
-      isEmailInvalid,
-      mode,
-      passwordFormData.confirm_password,
-      passwordFormData.email,
-      passwordFormData.password,
-    ]
+    [isEmailInvalid, mode, passwordFormData.confirm_password, passwordFormData.email, passwordFormData.password]
   );
 
   const password = passwordFormData.password;
@@ -294,7 +286,14 @@ export const AuthPasswordForm = observer(function AuthPasswordForm(props: Props)
           </div>
         )}
 
-        <Button type="submit" variant="primary" className="w-full" size="xl" disabled={isButtonDisabled}>
+        <Button
+          type="submit"
+          variant="primary"
+          className="w-full"
+          size="xl"
+          loading={isSubmitting}
+          disabled={isButtonDisabled}
+        >
           {isSubmitting ? (
             <Spinner height="20px" width="20px" />
           ) : mode === EAuthModes.SIGN_IN ? (

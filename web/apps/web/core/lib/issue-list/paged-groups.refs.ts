@@ -38,6 +38,13 @@ export function partCounter(part: PagePart): CounterRef {
     ? { kind: "group", group: part.group }
     : { kind: "cell", group: part.group, subgroup: part.subgroup };
 }
+/**
+ * Whether a read of the part, or of the whole list (null), gives all that the counter counts: that of one part has the
+ * counts of the list, and of a cell's column and lane, beside its own, and nothing of what else they have.
+ */
+export function readsAll(part: PagePart | null, ref: CounterRef): boolean {
+  return part === null || counterKey(partCounter(part)) === counterKey(ref);
+}
 /** Whether the counter counts what the part holds. */
 export function countsPart(ref: CounterRef, part: PagePart): boolean {
   const { group, subgroup } = counterPlace(ref);

@@ -10,8 +10,10 @@ import { failRouteModule } from "../../fixtures/route-modules";
 import { expect, test } from "../../fixtures/test";
 
 // S5, a page whose file cannot be had: the page is loaded again by itself once, in case nerve has a new build, and no
-// more; then it says so and stays, and Retry loads it as soon as the file is there. How a browser reports the file it
-// did not get is its own, so the three run these (playwright.browsers.config.ts).
+// more; then it says so and stays, and Retry loads it as soon as the file is there. Where the file is one the app
+// starts with, the page nerve served says it, as nothing of the app is there to, and that something went wrong, by
+// other words, where the file came and did not run. How a browser reports either is its own, so the three run these
+// (playwright.browsers.config.ts).
 
 /** Counts the documents page loads from now on. */
 function documentsOf(page: Page): { count: number } {
@@ -38,7 +40,7 @@ async function atHome(api: Api, info: TestInfo, signedInPage: (tokens: AuthToken
 }
 
 const toProjects = (page: Page) => page.getByRole("link", { name: "Projects", exact: true }).click();
-const projects = (page: Page) => page.locator("main main").getByText("Web", { exact: true }).first();
+const projects = (page: Page) => page.locator("main").getByText("Web", { exact: true }).first();
 
 test("S5: a page whose file nerve does not give is loaded again once by itself, then says so and stays; Retry shows it once nerve gives the file", async ({
   api,
@@ -85,3 +87,43 @@ test("S5: a page opened with the network gone says so in the app, never left for
   await expect(projects(page)).toBeVisible();
   expect(documents.count).toBe(1);
 });
+
+const [MISSING, BROKEN] = [
+  { status: 500, body: "" },
+  { contentType: "text/javascript", body: 'throw new Error("broken")' },
+];
+const UNLOADED = ["This page could not be loaded", "页面没有加载出来"];
+for (const { what, pattern, answer, says } of [
+  {
+    what: "whose first file nerve does not give",
+    pattern: /\/assets\/entry\.client-[\w-]+\.js$/,
+    answer: MISSING,
+    says: UNLOADED,
+  },
+  {
+    what: "of which nerve does not give a file the first one needs",
+    pattern: /\/assets\/root-[\w-]+\.js$/,
+    answer: MISSING,
+    says: UNLOADED,
+  },
+  {
+    what: "whose first file does not run",
+    pattern: /\/assets\/entry\.client-[\w-]+\.js$/,
+    answer: BROKEN,
+    says: ["Looks like something went wrong!", "页面出错了"],
+  },
+]) {
+  test(`S5: a page ${what} says so, no logo beating for ever; Retry shows it once the file is as it should be`, async ({
+    page,
+  }) => {
+    await page.route(pattern, (route) => route.fulfill(answer));
+    await page.goto("/");
+    // both languages' words of the one, and nothing of the other
+    await expect(page.getByRole("alert").getByRole("heading")).toHaveText(says);
+
+    await page.unroute(pattern);
+    await page.getByRole("button", { name: "Retry / 重试", exact: true }).click();
+    await expect(page.getByRole("textbox", { name: "Email", exact: true })).toBeVisible();
+    await expect(page.getByRole("alert")).toHaveCount(0);
+  });
+}

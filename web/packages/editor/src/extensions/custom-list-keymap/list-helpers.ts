@@ -6,7 +6,7 @@
 
 import type { Editor } from "@tiptap/core";
 import { Fragment, NodeRange } from "@tiptap/pm/model";
-import type { Node } from "@tiptap/pm/model";
+import type { Node, ResolvedPos } from "@tiptap/pm/model";
 import { Selection, TextSelection } from "@tiptap/pm/state";
 import type { Transaction } from "@tiptap/pm/state";
 // constants
@@ -18,6 +18,20 @@ const LISTS = new Set<string>([CORE_EXTENSIONS.BULLET_LIST, CORE_EXTENSIONS.ORDE
 const ITEMS = new Set<string>([CORE_EXTENSIONS.LIST_ITEM, CORE_EXTENSIONS.TASK_ITEM]);
 const isList = (node: Node | null) => !!node && LISTS.has(node.type.name);
 const isItem = (node: Node) => ITEMS.has(node.type.name);
+
+/**
+ * Whether Tab is for the list around a place. The first item of a list that is in no other has none above it to go under,
+ * and never will: there, Tab goes on as it does outside lists. An item that is as deep as it can be keeps it, or one press
+ * too many would leave the text that is written.
+ */
+export const isTabForList = ($pos: ResolvedPos) => {
+  let items = 0;
+  for (let depth = $pos.depth; depth > 0; depth--) {
+    // an item with one above it, or in another one
+    if (isItem($pos.node(depth)) && (++items > 1 || $pos.index(depth - 1) > 0)) return true;
+  }
+  return false;
+};
 
 /**
  * Joins the next text to the one that ends at `end`, where an item of a list begins or ends between the two. All else that

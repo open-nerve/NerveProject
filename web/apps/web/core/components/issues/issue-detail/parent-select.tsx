@@ -70,8 +70,8 @@ export const IssueParentSelect = observer(function IssueParentSelect(props: TIss
       <ParentIssuesListModal
         projectId={projectId}
         issueId={issueId}
-        isOpen={isParentIssueModalOpen === issueId}
-        handleClose={() => toggleParentIssueModal(null)}
+        isOpen={isParentIssueModalOpen}
+        handleClose={() => toggleParentIssueModal(false)}
         onChange={(selected) => handleParentIssue(selected.id)}
       />
       <div
@@ -123,7 +123,7 @@ export const IssueParentSelect = observer(function IssueParentSelect(props: TIss
         <button
           type="button"
           disabled={disabled}
-          onClick={() => toggleParentIssueModal(issue.id)}
+          onClick={() => toggleParentIssueModal(true)}
           aria-label={t("issue.add.parent")}
           className="flex items-center gap-1"
         >

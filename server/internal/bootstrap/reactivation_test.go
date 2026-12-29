@@ -33,7 +33,7 @@ func endedMembers(t *testing.T, url string) *pgxpool.Pool {
 	pool := openPool(t, url)
 	ids := map[string]uuid.UUID{}
 	for _, name := range []string{"alice", "bob", "carol", "dave"} {
-		ids[name] = uuid.MustParse(createdAccount(t, url, pool, name+"@corp.com"))
+		ids[name] = createdAccount(t, url, pool, name+"@corp.com")
 	}
 	for _, slug := range []string{"acme", "gone"} {
 		if _, _, err := runWorkspaces(t, url, CreateWorkspace(slug, slug, "alice@corp.com")); err != nil {

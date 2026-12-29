@@ -112,7 +112,7 @@ export const ModulesListView = observer(function ModulesListView(props: Props) {
 
   return (
     <ContentWrapper variant={ERowVariant.HUGGING}>
-      <div className="flex size-full justify-between">
+      <ModulePeekOverview workspaceSlug={workspaceSlug} projectId={projectId}>
         {layout === "list" ? (
           <ListLayout>
             {rows.map((row) => (
@@ -133,10 +133,7 @@ export const ModulesListView = observer(function ModulesListView(props: Props) {
             ))}
           </Row>
         )}
-        <div className="flex-shrink-0">
-          <ModulePeekOverview workspaceSlug={workspaceSlug} projectId={projectId} />
-        </div>
-      </div>
+      </ModulePeekOverview>
     </ContentWrapper>
   );
 });

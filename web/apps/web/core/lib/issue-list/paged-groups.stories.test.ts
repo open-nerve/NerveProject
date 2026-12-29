@@ -158,7 +158,11 @@ class Nerve {
   answer(part: PagePart | null, after: Boundary | null, limit: number): IssuePage {
     const { group_by, sub_group_by } = this.query;
     if (!group_by) return this.page({}, limit, after);
-    if (part) return { ...this.page(part, limit, after), list_total: this.rows().length };
+    if (part) {
+      const { group, subgroup } = part;
+      const beside = { group_total: this.rows({ group }).length, subgroup_total: this.rows({ subgroup }).length };
+      return { ...this.page(part, limit, after), list_total: this.rows().length, ...(sub_group_by && beside) };
+    }
     const groups = this.among(group_by).map((group) => {
       if (!sub_group_by) return this.page({ group }, limit);
       const cells = this.among(sub_group_by).map((subgroup) => this.page({ group, subgroup }, limit));
@@ -567,9 +571,12 @@ class Story {
     }
     for (const lane of before.subgroupTotals?.keys() ?? []) expect(after.subgroupTotals?.has(lane)).toBe(true);
     if (part && grouped) {
-      // the whole list's count too, where the counts of its groups do not tell it
+      // the counts of what it is in too, where those of its groups do not tell them
       const total = this.isTogether ? page.list_total : before.total;
       if (!since.length) expect(after.total).toBe(total);
+      if (since.length || !this.isTogether || part.subgroup === undefined) return;
+      expect(after.groups.get(part.group)!.total).toBe(page.group_total);
+      expect(after.subgroupTotals!.get(part.subgroup)).toBe(page.subgroup_total);
       return;
     }
     // it shows each work item changed meanwhile, as it was or as it is

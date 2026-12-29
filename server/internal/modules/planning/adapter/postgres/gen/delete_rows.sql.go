@@ -13,12 +13,15 @@ import (
 )
 
 const deleteProjectCycleUserProperties = `-- name: DeleteProjectCycleUserProperties :many
-UPDATE cycle_user_properties AS t
-SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
-WHERE t.id IN (
+WITH locked AS MATERIALIZED (
     SELECT r.id FROM cycle_user_properties r
     WHERE r.project_id = $3 AND r.deleted_at IS NULL AND r.id > $4::uuid
-    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE)
+    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE
+)
+UPDATE cycle_user_properties AS t
+SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
+FROM locked
+WHERE t.id = locked.id
 RETURNING t.id
 `
 
@@ -58,12 +61,15 @@ func (q *Queries) DeleteProjectCycleUserProperties(ctx context.Context, arg Dele
 }
 
 const deleteProjectCycles = `-- name: DeleteProjectCycles :many
-UPDATE cycles AS t
-SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
-WHERE t.id IN (
+WITH locked AS MATERIALIZED (
     SELECT r.id FROM cycles r
     WHERE r.project_id = $3 AND r.deleted_at IS NULL AND r.id > $4::uuid
-    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE)
+    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE
+)
+UPDATE cycles AS t
+SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
+FROM locked
+WHERE t.id = locked.id
 RETURNING t.id
 `
 
@@ -79,7 +85,8 @@ type DeleteProjectCyclesParams struct {
 // cycles: a batch of the project's undeleted rows after the id `after`, in id order, locked FOR NO KEY UPDATE as they
 // come and soft-deleted at the moment and by the account given. The caller runs it again from the batch's greatest id
 // until a batch finds none (a row deleted while the batch waits for it is passed over; each batch reads a new
-// snapshot). The primary key's index serves the order and bound.
+// snapshot). The primary key's index serves the order and bound. The locked rows are a MATERIALIZED CTE, read once, as
+// the issue module's DeleteProjectIssueRows says why (M7-M8-05).
 func (q *Queries) DeleteProjectCycles(ctx context.Context, arg DeleteProjectCyclesParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, deleteProjectCycles,
 		arg.At,
@@ -107,12 +114,15 @@ func (q *Queries) DeleteProjectCycles(ctx context.Context, arg DeleteProjectCycl
 }
 
 const deleteProjectModuleLinks = `-- name: DeleteProjectModuleLinks :many
-UPDATE module_links AS t
-SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
-WHERE t.id IN (
+WITH locked AS MATERIALIZED (
     SELECT r.id FROM module_links r
     WHERE r.project_id = $3 AND r.deleted_at IS NULL AND r.id > $4::uuid
-    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE)
+    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE
+)
+UPDATE module_links AS t
+SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
+FROM locked
+WHERE t.id = locked.id
 RETURNING t.id
 `
 
@@ -152,12 +162,15 @@ func (q *Queries) DeleteProjectModuleLinks(ctx context.Context, arg DeleteProjec
 }
 
 const deleteProjectModuleMembers = `-- name: DeleteProjectModuleMembers :many
-UPDATE module_members AS t
-SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
-WHERE t.id IN (
+WITH locked AS MATERIALIZED (
     SELECT r.id FROM module_members r
     WHERE r.project_id = $3 AND r.deleted_at IS NULL AND r.id > $4::uuid
-    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE)
+    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE
+)
+UPDATE module_members AS t
+SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
+FROM locked
+WHERE t.id = locked.id
 RETURNING t.id
 `
 
@@ -197,12 +210,15 @@ func (q *Queries) DeleteProjectModuleMembers(ctx context.Context, arg DeleteProj
 }
 
 const deleteProjectModuleUserProperties = `-- name: DeleteProjectModuleUserProperties :many
-UPDATE module_user_properties AS t
-SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
-WHERE t.id IN (
+WITH locked AS MATERIALIZED (
     SELECT r.id FROM module_user_properties r
     WHERE r.project_id = $3 AND r.deleted_at IS NULL AND r.id > $4::uuid
-    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE)
+    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE
+)
+UPDATE module_user_properties AS t
+SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
+FROM locked
+WHERE t.id = locked.id
 RETURNING t.id
 `
 
@@ -242,12 +258,15 @@ func (q *Queries) DeleteProjectModuleUserProperties(ctx context.Context, arg Del
 }
 
 const deleteProjectModules = `-- name: DeleteProjectModules :many
-UPDATE modules AS t
-SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
-WHERE t.id IN (
+WITH locked AS MATERIALIZED (
     SELECT r.id FROM modules r
     WHERE r.project_id = $3 AND r.deleted_at IS NULL AND r.id > $4::uuid
-    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE)
+    ORDER BY r.id LIMIT $5 FOR NO KEY UPDATE
+)
+UPDATE modules AS t
+SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
+FROM locked
+WHERE t.id = locked.id
 RETURNING t.id
 `
 

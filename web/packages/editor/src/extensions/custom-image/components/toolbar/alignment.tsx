@@ -11,6 +11,8 @@ import { useTranslation } from "@nerve/i18n";
 import { ChevronDownOutline } from "@makeplane/propel/icons";
 // oxlint-disable-next-line no-restricted-imports -- to retire: another look than the app's tooltip
 import { Tooltip } from "@nerve/propel/tooltip";
+// extensions
+import { CONTROL_TAB_INDEX } from "@/extensions/block-controls";
 // local imports
 import type { TCustomImageAlignment } from "../../types";
 import { IMAGE_ALIGNMENT_OPTIONS } from "../../utils";
@@ -42,6 +44,8 @@ export function ImageAlignmentAction(props: Props) {
       <Tooltip tooltipContent={t("editor.image.align")}>
         <button
           type="button"
+          tabIndex={CONTROL_TAB_INDEX}
+          aria-expanded={isDropdownOpen}
           aria-label={t("editor.image.align")}
           className="flex h-full items-center gap-1 text-white/60 transition-colors hover:text-white"
           onClick={() => setIsDropdownOpen((prev) => !prev)}
@@ -56,6 +60,7 @@ export function ImageAlignmentAction(props: Props) {
             <Tooltip key={option.value} tooltipContent={t(option.i18n_label)}>
               <button
                 type="button"
+                tabIndex={CONTROL_TAB_INDEX}
                 aria-label={t(option.i18n_label)}
                 className="grid h-full flex-shrink-0 place-items-center text-white/60 transition-colors hover:text-white"
                 onClick={() => {

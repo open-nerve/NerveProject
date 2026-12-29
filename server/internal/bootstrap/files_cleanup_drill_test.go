@@ -51,8 +51,9 @@ func (d *filesDrill) target(t *testing.T) drillTarget {
 		t.Fatalf("the unbound image is not the draft's only preparation: %+v", page)
 	}
 	// Copying bytes that are no image into an image purpose fails on the
-	// source's image check, after the target row reserved its candidate: the
-	// record, whose object was never written, is left to recovery.
+	// source's image check, after the target row reserved its candidate: the row
+	// is deleted, and the record, whose object was never written, is left to
+	// recovery.
 	g.source = uploadedAssetHTTPAt(t, d.issueWorld, base, status, "bob", "ISSUE_ATTACHMENT", assetScopeBody("issue", g.tree.issue), "fake.png", "image/png", []byte("looks like no PNG")).Asset.ID
 	failed := assetAPICall(t, d.issueWorld, "bob", "POST", duplicateAssetPath(g.source), fmt.Sprintf(`{"purpose":"ISSUE_DESCRIPTION","scope":%s,"name":"copied.png"}`, assetScopeBody("issue", g.tree.issue)), 422)
 	copies := queryIDs(t, d.pool, "SELECT id FROM file_assets WHERE workspace_id=$1 AND entity_type='ISSUE_DESCRIPTION' AND NOT is_uploaded", d.acme)
@@ -115,7 +116,7 @@ func runFilesCleanupDrill(t *testing.T, driver string) {
 	finals := map[assetdomain.ObjectKey]string{}
 	for id, row := range start {
 		unfinished, copy := id == g.unfinished, id == g.copy
-		if row.DeletedAt != nil || len(row.Metadata.Candidates) != 0 || (row.Metadata.Staging != nil) != unfinished || (row.Metadata.Final == nil) != (unfinished || copy) {
+		if (row.DeletedAt != nil) != copy || len(row.Metadata.Candidates) != 0 || (row.Metadata.Staging != nil) != unfinished || (row.Metadata.Final == nil) != (unfinished || copy) {
 			t.Fatalf("after the first restart file %s keeps unexpected objects: %+v", id, row)
 		}
 		if row.Metadata.Final != nil {
@@ -171,6 +172,10 @@ func runFilesCleanupDrill(t *testing.T, driver string) {
 	alice := d.ids["alice"]
 	want := map[uuid.UUID]assetdomain.Asset{}
 	for id, row := range start {
+		if id == g.copy { // deleted before the workspace
+			want[id] = row
+			continue
+		}
 		row.DeletedAt, row.DeletedByID, row.UpdatedAt, row.UpdatedByID = stamp, &alice, *stamp, &alice
 		want[id] = row
 	}

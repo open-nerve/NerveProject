@@ -58,6 +58,7 @@ export const ModuleViewHeader = observer(function ModuleViewHeader({ workspaceSl
       <ModuleOrderByDropdown value={orderBy} onChange={setOrderBy} />
       <FiltersDropdown
         icon={<FilterOutline className="h-3 w-3" />}
+        miniIcon={<FilterOutline className="size-3.5" aria-hidden="true" />}
         title={t("common.filters")}
         placement="bottom-end"
         isFiltersApplied={isFiltered(projectId, list)}

@@ -1,3 +1,5 @@
+import type { Locator, Page } from "@playwright/test";
+
 import { expectArrival } from "../../fixtures/addresses";
 import {
   addProjectMembers,
@@ -17,6 +19,7 @@ import {
 import { accountId, bearer, emailFor, registeredPAT } from "../../fixtures/auth";
 import { expectQuietConsole } from "../../fixtures/browser";
 import { furnishWorkspace } from "../../fixtures/furnish";
+import { workspaceMenuOf } from "../../fixtures/locators/workspace-menu";
 import { registerOnboarded, signInAnew } from "../../fixtures/people";
 import { readsSettled, recordApi } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
@@ -136,11 +139,15 @@ test("W2 (page): signed in, an account lands on the workspace it opened last", a
   await inviteAndAccept(api, alice.access_token, first, { email: bobEmail, token: bob.access_token }, 15);
   const secondWorkspace = await createWorkspace(api, alice.access_token, { name: "Second", slug: second });
   const bobsMembership = await membershipOf(api, alice.access_token, first, await accountId(api, bob.access_token));
-  /** Signs alice in, in a browser of her own, and checks where she lands, once all that is read there is answered. */
-  const signIn = async (landing: string) => {
+  /**
+   * Signs alice in, in a browser of her own, and checks where she lands, once all that is read there is answered: it is
+   * asked for only once the page is there, shown by landed, a while after the address on a slow machine.
+   */
+  const signIn = async (landing: string, landed: (page: Page) => Locator) => {
     const signedIn = await signInAnew(browser, baseURL ?? "", aliceEmail);
     const recorded = recordApi(signedIn.page);
     await expectArrival(signedIn.page, landing);
+    await expect(landed(signedIn.page)).toBeVisible();
     await readsSettled(recorded);
     return { ...signedIn, recorded };
   };
@@ -151,9 +158,12 @@ test("W2 (page): signed in, an account lands on the workspace it opened last", a
     await close();
   };
 
+  const onFirst = (page: Page) => workspaceMenuOf(page, "First");
+  const onSecond = (page: Page) => workspaceMenuOf(page, "Second");
+
   // She has opened neither: she lands on First, created first. She opens Second through the workspace menu, and the
   // web app writes it down as the one she opened last.
-  const one = await signIn(`/${first}`);
+  const one = await signIn(`/${first}`, onFirst);
   const switched = await switchWorkspace(one.page, secondWorkspace.id);
   expect([switched.answer.status(), switched.body]).toEqual([200, { last_workspace_id: secondWorkspace.id }]);
   await expectArrival(one.page, `/${second}`);
@@ -162,8 +172,9 @@ test("W2 (page): signed in, an account lands on the workspace it opened last", a
 
   // Signed in again, she lands on Second, and deletes it from its general page, all that it reads answered: the root
   // lands her on First.
-  const two = await signIn(`/${second}`);
+  const two = await signIn(`/${second}`, onSecond);
   await two.page.goto(`/${second}/settings`);
+  await expect(onSecond(two.page)).toBeVisible();
   await readsSettled(two.recorded);
   expect((await deleteFromGeneralPage(two.page, second, "Second")).status()).toBe(204);
   await expectArrival(two.page, `/${first}`);
@@ -171,7 +182,7 @@ test("W2 (page): signed in, an account lands on the workspace it opened last", a
 
   // Signed in again, she lands on First. She makes bob its admin, and leaves it: the root lands her on the page that
   // creates a workspace, as it does when she signs in again.
-  const three = await signIn(`/${first}`);
+  const three = await signIn(`/${first}`, onFirst);
   await three.page.goto(`/${first}/settings/members`);
   const promoted = await pickRole(three.page, bobEmail, bobsMembership, { from: "Member", to: "Admin" });
   expect([promoted.answer.status(), promoted.body]).toEqual([200, { role: 20 }]);
@@ -180,5 +191,6 @@ test("W2 (page): signed in, an account lands on the workspace it opened last", a
   expect((await endMembership(three.page, aliceEmail, "Leave", leaving)).status()).toBe(204);
   await expectArrival(three.page, "/create-workspace");
   await nothingFailed(three);
-  await nothingFailed(await signIn("/create-workspace"));
+  const four = await signIn("/create-workspace", (page) => page.getByText("Create your workspace", { exact: true }));
+  await nothingFailed(four);
 });

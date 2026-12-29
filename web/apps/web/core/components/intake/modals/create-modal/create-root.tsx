@@ -17,11 +17,15 @@ import { Button } from "@nerve/propel/button";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import { AlertModalCore, ModalTitle } from "@nerve/ui";
 import { isEmptyHtmlString } from "@nerve/utils";
+// components
+import { useUnsentForm } from "@/components/common/leave-guard";
 // hooks
+import { useEditorReady } from "@/hooks/editor/use-editor-ready";
 import { useIntake } from "@/hooks/store/use-intake";
 import { useWorkspace } from "@/hooks/store/use-workspace";
 // lib
 import { useFormRefusal } from "@/hooks/use-form-refusal";
+import { useRefusedByTitle } from "@/hooks/use-late-refusal";
 import { followInSession } from "@/lib/in-session";
 import { useRefusedFocus } from "@/lib/refused-focus";
 // local imports
@@ -79,7 +83,7 @@ const isChanged = (data: IntakeForm) =>
  * closes it directly (or empties it, Create more on). The name follows the contract's rule: a hint under it, too long
  * as one types, blank once a submit is refused; a refused submit, nerve's refusal of the name too, gives it the focus.
  * The follow-ups of the submission are the form's only while it is mounted (R29): Back and Forward leave the page
- * though the dialog cannot close, and a late answer is then another page's.
+ * though the dialog cannot close, and a late answer is then another page's, but for a refusal, told by the name.
  */
 export const IntakeIssueCreateRoot = observer(function IntakeIssueCreateRoot(props: TIntakeIssueCreateRoot) {
   const { workspaceSlug, projectId, handleModalClose, onSubmittingChange, closeRef } = props;
@@ -90,7 +94,9 @@ export const IntakeIssueCreateRoot = observer(function IntakeIssueCreateRoot(pro
   const mounted = useRef(false);
   // hooks
   const { submit } = useIntake();
-  const showRefusal = useFormRefusal(["name"]);
+  const underName = useFormRefusal(["name"]);
+  const refusedCreation = useRefusedByTitle("issue");
+  const editorReady = useEditorReady();
   const { getWorkspaceBySlug } = useWorkspace();
   const workspaceId = getWorkspaceBySlug(workspaceSlug)?.id;
   const { t } = useTranslation();
@@ -118,20 +124,14 @@ export const IntakeIssueCreateRoot = observer(function IntakeIssueCreateRoot(pro
     onSubmittingChange(submitting);
   };
 
-  const sayEditorNotReady = () =>
-    setToast({ type: TOAST_TYPE.ERROR, title: t("toast.error"), message: t("editor_is_not_ready_to_discard_changes") });
-
   const requestClose = () => {
     if (formSubmitting) return;
-    const editor = descriptionEditorRef.current;
-    if (editor && !editor.isEditorReadyToDiscard()) {
-      sayEditorNotReady();
-      return;
-    }
+    if (!editorReady(descriptionEditorRef.current, "close")) return;
     if (isChanged(formData)) setDiscarding(true);
     else handleModalClose();
   };
   useImperativeHandle(closeRef, () => ({ requestClose }));
+  const leaving = useUnsentForm(isChanged(formData) && !formSubmitting, { asksItself: true });
 
   const refuseName = (message?: string) => {
     if (message !== undefined) setNameRefusal(message);
@@ -147,10 +147,7 @@ export const IntakeIssueCreateRoot = observer(function IntakeIssueCreateRoot(pro
       refuseName(length === 0 ? t("title_is_required") : undefined);
       return;
     }
-    if (!descriptionEditorRef.current?.isEditorReadyToDiscard()) {
-      sayEditorNotReady();
-      return;
-    }
+    if (!editorReady(descriptionEditorRef.current, "save")) return;
 
     // nerve takes a day due, or no key for none (IntakeIssueCreate, C10)
     const { target_date, ...rest } = formData;
@@ -160,6 +157,10 @@ export const IntakeIssueCreateRoot = observer(function IntakeIssueCreateRoot(pro
       ...(target_date ? { target_date } : {}),
     };
     const scope = { workspaceSlug, projectID: projectId, workspaceID: workspaceId };
+    const shown = () => mounted.current;
+    const refused = refusedCreation(body.name, { workspaceSlug, projectID: projectId }, shown, (error) =>
+      underName(error, (_name, message) => refuseName(message))
+    );
     setSubmitting(true);
 
     await followInSession(() => submit(scope, body), {
@@ -175,10 +176,7 @@ export const IntakeIssueCreateRoot = observer(function IntakeIssueCreateRoot(pro
         }
         setToast({ type: TOAST_TYPE.SUCCESS, title: t("toast.success"), message: t("issue_created_successfully") });
       },
-      failed: (error) => {
-        if (!mounted.current) return;
-        showRefusal(error, (_name, message) => refuseName(message));
-      },
+      failed: refused,
     });
     setSubmitting(false);
   };
@@ -238,16 +236,20 @@ export const IntakeIssueCreateRoot = observer(function IntakeIssueCreateRoot(pro
         </form>
       </div>
       <AlertModalCore
-        isOpen={discarding}
+        isOpen={discarding || !!leaving}
         variant="danger"
         title={t("intake_issue.modals.discard.title")}
         content={t("intake_issue.modals.discard.content")}
         primaryButtonText={{ loading: t("discard"), default: t("discard") }}
         secondaryButtonText={t("common.cancel")}
         isSubmitting={false}
-        handleClose={() => setDiscarding(false)}
+        handleClose={() => {
+          setDiscarding(false);
+          leaving?.stay();
+        }}
         handleSubmit={() => {
           setDiscarding(false);
+          leaving?.leave();
           handleModalClose();
         }}
       />

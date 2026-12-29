@@ -6,6 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { WorkspaceMember } from "@nerve/api-client";
 import { emptyStores, stores } from "@/hooks/store/fake-store-hooks";
+import { drawnOnce } from "@/lib/fake-component";
 import { handed, response } from "@/lib/fake-session-swr";
 import { workspaceOf } from "@/store/workspace/fake-workspaces";
 
@@ -20,6 +21,8 @@ const { membershipOf } = await import("@/store/member/workspace/fake-members");
 
 const acme = workspaceOf("acme");
 const bob = membershipOf("bob");
+/** What the page of bob's profile in acme gives of him. */
+const bobsProfile = () => drawnOnce(() => useProfileMember(acme, "u-bob"));
 
 beforeEach(() => {
   handed.length = 0;
@@ -29,7 +32,7 @@ beforeEach(() => {
 
 describe("useProfileMember", () => {
   it("fetches the members of the page's workspace", () => {
-    useProfileMember(acme, "u-bob");
+    bobsProfile();
     expect(handed.map(([fetch]) => fetch)).toEqual([["WORKSPACE_MEMBERS", "id-acme", "acme"]]);
   });
 
@@ -39,7 +42,7 @@ describe("useProfileMember", () => {
       when: "they failed to load",
       fetched: { error: new Error("nerve cannot be reached") },
       members: {},
-      shows: { kind: "load-failed" },
+      shows: { kind: "load-failed", read: expect.objectContaining({ error: new Error("nerve cannot be reached") }) },
     },
     {
       when: "a refetch failed, the store still holding him",
@@ -63,16 +66,16 @@ describe("useProfileMember", () => {
   ])("says what the page shows of a user when $when", ({ fetched, members, shows }) => {
     response.current = fetched;
     stores.members = { acme: members };
-    expect(useProfileMember(acme, "u-bob")).toEqual({ member: undefined, ...shows });
+    expect(bobsProfile()).toEqual({ member: undefined, ...shows });
   });
 
   it("reads the user's membership in the workspace it is given, not in the address's", () => {
     stores.address = "globex";
     response.current = { data: { "u-bob": bob } };
     stores.members = { acme: { "u-bob": bob }, globex: {} };
-    expect(useProfileMember(acme, "u-bob")).toEqual({ kind: "member", member: bob.member, joinedAt: bob.created_at });
+    expect(bobsProfile()).toEqual({ kind: "member", member: bob.member, joinedAt: bob.created_at });
     response.current = { data: {} };
     stores.members = { acme: {}, globex: { "u-bob": bob } };
-    expect(useProfileMember(acme, "u-bob")).toEqual({ kind: "not-a-member", member: undefined });
+    expect(bobsProfile()).toEqual({ kind: "not-a-member", member: undefined });
   });
 });

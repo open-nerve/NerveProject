@@ -7,10 +7,10 @@ import {
   inviteAndAccept,
   slugFor,
 } from "../../fixtures/api";
-import { byId, expectGroupPage, expectIssuePage } from "../../fixtures/assert/issue";
+import { byId, expectCellPage, expectGroupPage, expectIssuePage } from "../../fixtures/assert/issue";
 import { bearer } from "../../fixtures/auth";
 import { createIssue, issuesListed, listIssues, updateIssue, type IssueQuery } from "../../fixtures/issues";
-import { groupHeaders, listGroup } from "../../fixtures/locators/issue-list";
+import { groupHeaders, issueBlock, listGroup } from "../../fixtures/locators/issue-list";
 import { newAccount } from "../../fixtures/people";
 import { stateIds } from "../../fixtures/states";
 import { expect, test } from "../../fixtures/test";
@@ -127,7 +127,9 @@ test("I3 (API): state groups and priority-label lanes count unique issues; compl
           sub_group_key: key,
           cursor,
         });
-        expectGroupPage(page, [id], ids.length, 5, index < ids.length - 2);
+        // both cells of high count the two that have both labels
+        const totals = { cell: ids.length, group: priority === "high" ? 3 : 2, lane: key === "none" ? 1 : 3, list: 5 };
+        expectCellPage(page, [id], totals, index < ids.length - 2);
         cursor = page.next_cursor;
       }
     }
@@ -322,5 +324,34 @@ test("I3 (page): real state continuation, saved A intersection C and label-prior
         query.get("group_by") === "priority" && query.get("sub_group_by") === "label_id" && query.get("limit") === "10"
     )
   ).toBe(true);
+  await expectListPageQuiet(page, watch);
+});
+
+test("C3: a board's column with a next page has its Load more above its quick add, neither over the other", async ({
+  api,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const { display_filters: display } = await readProjectPreferences(api, seed.member.token, seed.project.id);
+  await saveListPreferences(api, seed, {
+    display_filters: { ...display, layout: "kanban", group_by: "state_id", order_by: "sort_order" },
+  });
+  const cards: Awaited<ReturnType<typeof createIssue>>[] = [];
+  for (const n of Array(31).keys())
+    cards.push(
+      await createIssue(api, seed.member.token, seed.project.id, { name: `Card ${n}`, state_id: seed.states.Todo })
+    );
+  const { watch, queries } = await openIssueList(page, seed);
+  const column = page.locator(`[id="${seed.states.Todo}__undefined"]`);
+  const more = column.getByRole("button", { name: /^Load more/ });
+  await expect(issueBlock(column, cards[0]!.id)).toBeVisible();
+  // at the head of the column, where no next page is read yet; each is pressed where it is seen
+  await column.getByRole("button", { name: "New work item", exact: true }).click();
+  await expect(column.getByPlaceholder("Work item title", { exact: true })).toBeFocused();
+  await page.keyboard.press("Escape");
+  expect(queries.filter((query) => query.has("cursor"))).toEqual([]);
+  await more.click();
+  await expect(issueBlock(column, cards[30]!.id)).toBeAttached();
+  await expect(more).toHaveCount(0);
   await expectListPageQuiet(page, watch);
 });

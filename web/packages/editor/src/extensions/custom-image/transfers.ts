@@ -93,6 +93,7 @@ export class ImageTransfers {
             status: ECustomImageStatus.UPLOADED,
           });
         editor.view.dispatch(tr.setMeta("addToHistory", false));
+        this.images?.write?.release(id);
         if (!editor.isDestroyed) editor.view.dispatch(closeHistory(editor.state.tr));
         this.notify(id);
         return undefined;
@@ -109,35 +110,34 @@ export class ImageTransfers {
       });
   }
 
-  /** The user's cancel: the transfer ends and the node waits for a new choice. */
+  /** The user's cancel, of a transfer that runs or has failed: the node is as it was, and waits for a choice. */
   cancel(id: string): void {
     this.running.get(id)?.abort();
     this.running.delete(id);
-    this.images?.write?.cancel(id);
+    this.images?.write?.release(id);
     this.set(id, idle);
   }
 
   /**
-   * A view of the node is gone. Its transfer ends only if, when the task ends, the node is no longer in the document;
-   * a view rebuilt for the same node in that task keeps it.
+   * A view of the node is gone. Its transfer, one that failed too, ends only if, when the task ends, the node is no longer
+   * in the document; a view rebuilt for the same node in that task keeps it.
    */
   release(editor: Editor, id: string): void {
     queueMicrotask(() => {
       const controller = this.running.get(id);
-      if (!controller || (!editor.isDestroyed && waiting(editor, id).length > 0)) return;
-      controller.abort();
+      if (!controller && !this.state(id).failed) return;
+      if (!editor.isDestroyed && waiting(editor, id).length > 0) return;
+      controller?.abort();
       this.running.delete(id);
-      this.images?.write?.cancel(id);
+      this.images?.write?.release(id);
       this.set(id, { ...idle, cancelled: true });
     });
   }
 
   /** The editor or the image capability ended: every transfer ends with it. */
   destroy(): void {
-    for (const [id, controller] of this.running) {
-      controller.abort();
-      this.images?.write?.cancel(id);
-    }
+    for (const controller of this.running.values()) controller.abort();
+    for (const id of this.states.keys()) this.images?.write?.release(id);
     this.running.clear();
     this.states.clear();
     for (const id of this.listeners.keys()) this.notify(id);

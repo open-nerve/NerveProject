@@ -49,6 +49,21 @@ const SKIPS = [
     call: 'test.skip(browserName !== "chromium"',
     why: "I2's page tests of text composed through an input method (the first character of a description, text that is slow to be picked) run in Chromium alone, the one browser whose input method Playwright drives (the DevTools protocol's); the others run in every browser",
   },
+  {
+    file: "e2e/stories/issue/i2-editor-blocks.spec.ts",
+    call: 'test.skip(browserName !== "chromium"',
+    why: "C12's drag that is let go outside of the text of a busy page runs in Chromium alone: Playwright waits for the page at each move of a drag, and only the DevTools protocol sends the whole of it behind a page that is busy; the same by a click and an arrow key runs in every browser",
+  },
+  {
+    file: "e2e/stories/issue/i3-list-controls.spec.ts",
+    call: 'test.skip(browserName !== "chromium"',
+    why: "C3's menu opened by a finger held runs in Chromium alone: only the DevTools protocol holds a finger down as a browser hears it; what the menu does then is @nerve/ui's own test, and the same menu by the pointer and the keys runs in every browser",
+  },
+  {
+    file: "e2e/stories/issue/i3-row-links.spec.ts",
+    call: 'test.skip(browserName !== "chromium"',
+    why: "C3's name of a table's row, selected by a drag from outside it, runs in Chromium alone: what such a drag selects across a table's cells is each engine's own; the rest of the rows' links runs in every browser",
+  },
 ];
 const FIXTURES = "e2e/fixtures";
 const ASSERT = /^e2e\/fixtures\/assert\/([\w-]+)$/;

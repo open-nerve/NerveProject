@@ -6,6 +6,7 @@
 
 import * as React from "react";
 import { cn } from "@nerve/utils";
+import { PlainButton } from "../button/plain-button";
 import type { IconButtonProps } from "./helper";
 import { iconButtonVariants } from "./helper";
 
@@ -13,26 +14,10 @@ const IconButton = React.forwardRef(function IconButton(
   props: IconButtonProps,
   ref: React.ForwardedRef<HTMLButtonElement>
 ) {
-  const {
-    variant = "primary",
-    size = "base",
-    className = "",
-    type = "button",
-    loading = false,
-    disabled = false,
-    icon: Icon,
-    iconClassName = "",
-    ...rest
-  } = props;
+  const { variant = "primary", size = "base", className = "", icon: Icon, iconClassName = "", ...rest } = props;
 
   return (
-    <button
-      ref={ref}
-      type={type}
-      className={cn(iconButtonVariants({ variant, size }), className)}
-      disabled={disabled || loading}
-      {...rest}
-    >
+    <PlainButton ref={ref} className={cn(iconButtonVariants({ variant, size }), className)} {...rest}>
       <Icon
         className={cn(
           {
@@ -43,7 +28,7 @@ const IconButton = React.forwardRef(function IconButton(
           iconClassName
         )}
       />
-    </button>
+    </PlainButton>
   );
 });
 

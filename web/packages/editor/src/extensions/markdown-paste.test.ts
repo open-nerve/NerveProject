@@ -86,6 +86,29 @@ it("adds nothing to the text of a task, neither before nor behind it", async () 
 });
 
 it.each([
+  { text: "a<br>b", pasted: "<p>a<br>b</p>" },
+  { text: "a<BR />b<br/>c", pasted: "<p>a<br>b<br>c</p>" },
+  { text: '**a<br class="x">b**</br>c', pasted: "<p><strong>a<br>b</strong><br>c</p>" },
+  { text: "[a<br>b](https://x.test/a)", pasted: '<p><a href="https://x.test/a">a<br>b</a></p>' },
+  { text: "- a<br>b", pasted: "<ul><li><p>a<br>b</p></li></ul>" },
+  { text: "# a<br>b", pasted: "<h1>a<br>b</h1>" },
+  {
+    text: "|h<br>i|\n|-|\n|a<br>b|",
+    pasted:
+      '<table><tbody><tr><th background="none"><p>h<br>i</p></th></tr><tr><td><p>a<br>b</p></td></tr></tbody></table>',
+  },
+  // the end of the line is no second break
+  { text: "a<br>\nb<br> \nc", pasted: "<p>a<br>b<br>c</p>" },
+  // as it is written, in code or escaped, and what only begins like it
+  { text: "`a<br>b`", pasted: "<p><code>a&lt;br&gt;b</code></p>" },
+  { text: "```\na<br>b\n```", pasted: "<pre><code>a&lt;br&gt;b</code></pre>" },
+  { text: "a\\<br>b", pasted: "<p>a&lt;br&gt;b</p>" },
+  { text: "a<brand>b<br", pasted: "<p>a&lt;brand&gt;b&lt;br</p>" },
+])("pastes a line break written as a tag as one, and in code as it is: $text", async ({ text, pasted }) => {
+  expect(await paste(text, "<p></p>", 1)).toBe(pasted);
+});
+
+it.each([
   { text: " *x* y", pasted: " <em>x</em> y" },
   { text: "  **x**", pasted: "  <strong>x</strong>" },
   { text: " `x` y", pasted: " <code>x</code> y" },

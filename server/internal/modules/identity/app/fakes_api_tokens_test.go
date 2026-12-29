@@ -8,6 +8,7 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/domain"
+	"github.com/open-nerve/NerveProject/server/internal/shared/sharedtest"
 )
 
 // touch is one TouchAPIToken call.
@@ -69,7 +70,10 @@ func (f *fakeAPITokens) APITokenByID(ctx context.Context, id uuid.UUID) (app.API
 	return f.credential, nil
 }
 
-func (f *fakeAPITokens) TouchAPIToken(_ context.Context, id uuid.UUID, now, staleBefore time.Time) error {
+func (f *fakeAPITokens) TouchAPIToken(ctx context.Context, id uuid.UUID, now, staleBefore time.Time) error {
+	if !sharedtest.InTx(ctx) {
+		return errAlone
+	}
 	f.touches = append(f.touches, touch{id, now, staleBefore})
 	return f.touchErr
 }
@@ -85,7 +89,10 @@ func (f *fakeAPITokens) ListAPITokens(_ context.Context, userID uuid.UUID, after
 	return f.rows[:min(limit, len(f.rows))], nil
 }
 
-func (f *fakeAPITokens) RevokeAPIToken(_ context.Context, id, userID uuid.UUID, now time.Time) (bool, error) {
+func (f *fakeAPITokens) RevokeAPIToken(ctx context.Context, id, userID uuid.UUID, now time.Time) (bool, error) {
+	if !sharedtest.InTx(ctx) {
+		return false, errAlone
+	}
 	f.revoked = append(f.revoked, revocation{id, userID, now})
 	return f.revokeOK, f.revokeErr
 }

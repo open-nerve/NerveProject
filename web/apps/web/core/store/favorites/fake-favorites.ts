@@ -69,6 +69,10 @@ export function favoritesTab() {
   return { nerve, api, store: new FavoriteStore(api) };
 }
 
+/** The rows the sidebar shows of the workspace's favorites, in its order, each folder's after it; undefined until read. */
+export const shownFavorites = (store: IFavoriteStore, workspace: { id: string } = acme): Favorite[] | undefined =>
+  store.getFavoriteTree(workspace.id)?.flatMap(({ favorite, children }) => [favorite].concat(children));
+
 /** The store reads the workspace's favorites, and nerve lists these. */
 export function loadFavorites(
   nerve: FakeNerve,

@@ -415,7 +415,10 @@ describe("as the page is hidden", () => {
       page.mockRestore();
     });
   const compose = async (event: "compositionstart" | "compositionend") =>
-    act(async () => void host.querySelector("input")!.dispatchEvent(new CompositionEvent(event, { bubbles: true })));
+    act(async () => {
+      host.querySelector("input")!.focus();
+      host.querySelector("input")!.dispatchEvent(new CompositionEvent(event, { bubbles: true }));
+    });
   it("saves the value at once, and not as the page is shown again", async () => {
     await render(true);
     await type(host.querySelector("input"), "mine");
@@ -455,15 +458,15 @@ describe("as the page is hidden", () => {
     await hide();
     expect(sent()).toEqual(["theirs 你"]);
   });
-  it("while a longer spelling is out, what was there before it is not sent over it", async () => {
+  it("while a spelling that had stood is out, what was there before it is not sent over it", async () => {
     await render(true);
-    await type(host.querySelector("input"), "mine ");
     await compose("compositionstart");
-    await type(host.querySelector("input"), "mine ni");
+    await type(host.querySelector("input"), "ni");
     await act(async () => vi.advanceTimersByTimeAsync(10_000));
-    await type(host.querySelector("input"), "mine nih");
     await hide();
-    expect(sent()).toEqual(["mine ni"]);
+    await type(host.querySelector("input"), "nih");
+    await hide();
+    expect(sent()).toEqual(["ni"]);
   });
 });
 it("input that turning read-only kept from being saved is saved once editable again", async () => {

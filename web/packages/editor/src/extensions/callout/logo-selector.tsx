@@ -9,6 +9,8 @@ import { useTranslation } from "@nerve/i18n";
 import { EmojiPicker, EmojiIconPickerTypes, Logo } from "@nerve/propel/emoji-icon-picker";
 import type { TLogoProps } from "@nerve/types";
 import { cn } from "@nerve/utils";
+// extensions
+import { CONTROL_TAB_INDEX } from "@/extensions/block-controls";
 // types
 import type { TCalloutBlockAttributes } from "./types";
 // utils
@@ -43,11 +45,15 @@ export function CalloutBlockLogoSelector(props: Props) {
       <EmojiPicker
         ariaLabel={t("editor.callout_icon")}
         closeOnSelect={true}
+        tabIndex={CONTROL_TAB_INDEX}
         isOpen={isOpen}
         handleToggle={handleOpen}
-        buttonClassName={cn("grid size-8 flex-shrink-0 place-items-center rounded-lg text-primary", {
-          "hover:bg-layer-1-hover": !disabled,
-        })}
+        buttonClassName={cn(
+          "grid size-8 flex-shrink-0 place-items-center rounded-lg text-primary focus-visible:outline-2 focus-visible:outline-accent-strong focus-visible:outline-solid",
+          {
+            "hover:bg-layer-1-hover": !disabled,
+          }
+        )}
         label={<Logo logo={logoValue} size={18} type="lucide" />}
         onChange={(val) => {
           // construct the new logo value based on the type of value

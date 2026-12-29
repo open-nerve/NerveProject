@@ -233,7 +233,8 @@ func (q *Queries) LockDraft(ctx context.Context, id uuid.UUID) (LockDraftRow, er
 const updateDraft = `-- name: UpdateDraft :one
 WITH changed AS (
     UPDATE draft_issues AS d SET project_id = $1::uuid, payload = $2::jsonb,
-        updated_by_id = $3::uuid, updated_at = $4::timestamptz
+        updated_by_id = $3::uuid,
+        updated_at = GREATEST($4::timestamptz, d.updated_at + interval '1 microsecond')
     WHERE d.id = $5 AND d.deleted_at IS NULL
         AND (d.project_id IS DISTINCT FROM $1::uuid OR d.payload IS DISTINCT FROM $2::jsonb)
     RETURNING d.id, d.workspace_id, d.project_id, d.payload, d.created_by_id, d.updated_by_id, d.created_at, d.updated_at
@@ -263,6 +264,8 @@ type UpdateDraftRow struct {
 	UpdatedAt   time.Time
 }
 
+// A save is known by its moment (base_updated_at), so each has one later than
+// the last, whatever the clock says.
 func (q *Queries) UpdateDraft(ctx context.Context, arg UpdateDraftParams) (UpdateDraftRow, error) {
 	row := q.db.QueryRow(ctx, updateDraft,
 		arg.ProjectID,

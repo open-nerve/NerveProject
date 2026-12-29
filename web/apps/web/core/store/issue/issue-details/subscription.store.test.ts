@@ -121,7 +121,7 @@ it("sends nothing once the work item's issues have retired while it waited in th
   const holding = tab.app.issue.writes.enqueueIssueChanges(["x"], () => gate.sent);
   const subscribing = track(store().subscribe("ws", "A", "x"));
   await vi.advanceTimersByTimeAsync(10);
-  tab.app.issue.retire();
+  tab.app.dispose();
   gate.answer();
   await holding;
   await until(() => subscribing.settled, "the retired subscription");

@@ -42,7 +42,7 @@ it("swimlane uses unique subgroup total, independent cell cursors and one canoni
   await renderBoard();
   const lane = [...host.querySelectorAll("button")].find((button) => button.textContent === "high4");
   expect(lane, "accessible lane header reports unique count, not 3+3 cells").toBeDefined();
-  expect(host.querySelectorAll('a[id^="issue_shared_"]')).toHaveLength(2);
+  expect(host.querySelectorAll('[id^="issue_shared_"]')).toHaveLength(2);
   const cell = (id: string) => host.querySelector(`[id="${id}__high"]`)!;
   const more = (id: string) =>
     [...cell(id).querySelectorAll("button")].find((el) => el.textContent === "common.load_more ↓")!;
@@ -57,8 +57,8 @@ it("swimlane uses unique subgroup total, independent cell cursors and one canoni
     expect.objectContaining({ group_key: "L1", sub_group_key: "high", cursor: "next:L1" }),
     expect.objectContaining({ group_key: "L2", sub_group_key: "high", cursor: "next:L2" }),
   ]);
-  expect(more("L1").disabled).toBe(true);
-  expect(more("L2").disabled).toBe(true);
+  expect(more("L1").ariaDisabled).toBe("true");
+  expect(more("L2").ariaDisabled).toBe("true");
   await act(async () => {
     tab.nerve.calls[0]!.answer(problem(503, "server_busy"));
     tab.nerve.calls[1]!.answer(
@@ -69,7 +69,7 @@ it("swimlane uses unique subgroup total, independent cell cursors and one canoni
       })
     );
   });
-  expect(more("L1").disabled).toBe(false);
+  expect(more("L1").ariaDisabled).toBeNull();
   expect(more("L2")).toBeUndefined();
   await act(async () => {
     more("L1").click();
@@ -82,7 +82,7 @@ it("swimlane uses unique subgroup total, independent cell cursors and one canoni
   expect(tab.app.issue.issues.getIssueById("shared")!.label_ids).toEqual(["L1", "L2"]);
   // both cells show the one work item, as it now is
   await act(async () => changedElsewhere(tab, { ...shared, name: "Renamed", updated_at: "2026-10-30T00:00:00Z" }));
-  expect([...host.querySelectorAll('a[id^="issue_shared_"]')].map((card) => card.textContent)).toEqual([
+  expect([...host.querySelectorAll('[id^="issue_shared_"]')].map((card) => card.textContent)).toEqual([
     expect.stringContaining("Renamed"),
     expect.stringContaining("Renamed"),
   ]);

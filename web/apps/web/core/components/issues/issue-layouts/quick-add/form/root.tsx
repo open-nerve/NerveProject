@@ -31,24 +31,31 @@ export type TQuickAddIssueFormRoot = {
   projectId: string;
   ref: RefObject<HTMLFormElement | null>;
   error: string | undefined;
+  pending: boolean;
+  /** Whether something is written in it: only Escape closes it then, not a press beside it. */
+  isWritten: boolean;
+  /** Whether its name has the focus as it shows. */
+  takesFocus: boolean;
   register: UseFormRegister<Pick<Issue, "name">>;
   onSubmit: FormEventHandler<HTMLFormElement>;
   onClose: () => void;
 };
 
 export const QuickAddIssueFormRoot = observer(function QuickAddIssueFormRoot(props: TQuickAddIssueFormRoot) {
-  const { isOpen, layout, projectId, ref, error, register, onSubmit, onClose } = props;
+  const { isOpen, layout, projectId, ref, error, pending, isWritten, takesFocus, register, onSubmit, onClose } = props;
   // store hooks
   const { getProjectById } = useProject();
   // derived values
   const projectDetail = getProjectById(projectId);
-  // click detection
-  useKeypress("Escape", onClose);
-  useOutsideClickDetector(ref, onClose);
+  // one pressed elsewhere closes what is there: the peek, another group's row
+  useKeypress("Escape", ({ target }) => {
+    if (target instanceof Node && ref.current?.contains(target)) onClose();
+  });
+  useOutsideClickDetector(ref, onClose, false, !isWritten);
   // set focus on name input
   useEffect(() => {
-    ref.current?.querySelector<HTMLInputElement>('input[name="name"]')?.focus();
-  }, [ref]);
+    if (takesFocus) ref.current?.querySelector<HTMLInputElement>('input[name="name"]')?.focus();
+  }, [ref, takesFocus]);
 
   if (!projectDetail) return <></>;
 
@@ -69,6 +76,7 @@ export const QuickAddIssueFormRoot = observer(function QuickAddIssueFormRoot(pro
       isOpen={isOpen}
       projectDetail={projectDetail}
       error={error}
+      pending={pending}
       register={register}
       onSubmit={onSubmit}
     />

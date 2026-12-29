@@ -69,4 +69,5 @@ type WebhookLog struct {
 	ResponseBody     *string
 	DurationMs       int32
 	CreatedAt        time.Time
+	GivenUpAfter     *int32
 }

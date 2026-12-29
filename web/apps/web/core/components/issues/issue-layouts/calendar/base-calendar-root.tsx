@@ -23,7 +23,7 @@ import { useIssues } from "@/hooks/store/use-issues";
 import { usePageIssueFilters } from "@/hooks/store/use-page-issue-filters";
 import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 import { useIssuesActions } from "@/hooks/use-issues-actions";
-import { useIssueListRefresh, IssueListRetry } from "@/hooks/use-issue-list-refresh";
+import { useIssueListRefresh } from "@/hooks/use-issue-list-refresh";
 import { useIssueListMount } from "@/hooks/use-issue-list-mount";
 // types
 import type { ListLayoutProps } from "../list/list-view-types";
@@ -65,7 +65,7 @@ export const BaseCalendarRoot = observer(function BaseCalendarRoot(props: ListLa
   const capture = usePermissionScope(workspaceSlug ?? "", projectId, host, true);
   const highlight = useDropHighlight(host);
   const refusedChange = useRefusedChange();
-  const staleRefresh = useIssueListRefresh(
+  useIssueListRefresh(
     issues.currentList,
     [...groups.keys()]
       .filter(
@@ -152,7 +152,6 @@ export const BaseCalendarRoot = observer(function BaseCalendarRoot(props: ListLa
 
   return (
     <RowCapabilitiesProvider QuickActions={QuickActions} canEditProperties={canEditProperties}>
-      <IssueListRetry {...staleRefresh} />
       <div className="h-full w-full overflow-hidden bg-surface-1 pt-4">
         <CalendarChart
           readOnly={isCalendarReadOnly}

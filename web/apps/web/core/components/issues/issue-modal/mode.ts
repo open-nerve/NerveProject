@@ -52,6 +52,8 @@ export type IssueModalMode =
   | { kind: "draft-edit"; draft: Draft; offersPublish: boolean }
   /** A new draft that starts as a copy of another, with all that its payload holds. */
   | { kind: "draft-copy"; seed: IssueDraftPayload; projectId: string | null };
+/** What the edit of a draft turns to once another tab has published or deleted that: a new draft of what is in it. */
+export type GoneDraftMode = { kind: "draft-gone"; draft: Draft };
 
 /** What the modal does by its kind. */
 export type IssueModalUse = {
@@ -97,7 +99,7 @@ const DRAFT = { ...PLAIN, isDraft: true, storeType: EIssuesStoreType.DEFAULT };
 
 /** What the modal does by its kind, with what its form starts with. */
 export function issueModalUse(
-  mode: IssueModalMode,
+  mode: IssueModalMode | GoneDraftMode,
   t: ReturnType<typeof useTranslation>["t"]
 ): { use: IssueModalUse; data: IssueFormData | undefined } {
   const create = { title: t("create_new_issue"), button: { default: t("save"), loading: t("saving") } };
@@ -136,6 +138,13 @@ export function issueModalUse(
       return {
         use: { ...DRAFT, ...draft, seed, copiesContent: true },
         data: { ...draftPayloadFields(seed), project_id: projectId },
+      };
+    }
+    case "draft-gone": {
+      const button = { default: t("content_files.draft.save_as_new"), loading: t("saving") };
+      return {
+        use: { ...DRAFT, ...draft, button, seed: mode.draft.payload, copiesContent: true },
+        data: draftFormData(mode.draft),
       };
     }
   }

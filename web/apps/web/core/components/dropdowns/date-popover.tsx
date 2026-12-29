@@ -15,6 +15,8 @@ import type { TDropdownProps } from "./types";
 type Props = Pick<TDropdownProps, "buttonContainerClassName" | "className" | "disabled" | "placement" | "tabIndex"> & {
   /** What the days are, which names the button, the calendar and the button that clears them. */
   label: string;
+  /** The days picked, in the page's language, which the button's name says after the label; none while none are. */
+  days?: string;
   /** What the button shows (DropdownButton). */
   button: ReactNode;
   /** The calendar. */
@@ -48,6 +50,7 @@ export function DatePopover(props: Props) {
     children,
     className,
     clearIconClassName,
+    days,
     describedBy,
     disabled = false,
     inPlace = false,
@@ -93,7 +96,7 @@ export function DatePopover(props: Props) {
             disabled ? "cursor-not-allowed text-secondary" : busy ? "cursor-progress" : "cursor-pointer",
             buttonContainerClassName
           )}
-          aria-label={label}
+          aria-label={days ? `${label}: ${days}` : label}
           aria-busy={busy}
           aria-disabled={busy || undefined}
           aria-invalid={invalid || undefined}
@@ -111,7 +114,6 @@ export function DatePopover(props: Props) {
             sideOffset={4}
             initialFocus={false}
             finalFocus={() => returnFocus.current}
-            positionerClassName="z-30"
             containerRef={inPlace ? { current: container } : undefined}
             className={cn("overflow-hidden rounded-md border-[0.5px] bg-surface-1 shadow-raised-200", panelClassName)}
           >

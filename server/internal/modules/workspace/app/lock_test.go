@@ -83,10 +83,10 @@ func lockedWrites() []lockedWrite {
 			return f.decline().Execute(as(frank), frankToAcme.ID, tokenOf(f.mac, frankToAcme.ID))
 		}), []string{"Verify " + invitation, "Begin", "ShareAccount " + frank.ID.String(), "InvitationByID " + invitation, "ShareWorkspace " + acmeID,
 			"LockInvitation " + invitation}, domain.ErrInvitationNotFound},
-		{"an acceptance, his credential locked first", onInvitations(func(f *invitationsFixture) error {
+		{"an acceptance, his credential locked with his account", onInvitations(func(f *invitationsFixture) error {
 			_, err := f.accept().Execute(as(frank), frankToAcme.ID, tokenOf(f.mac, frankToAcme.ID))
 			return err
-		}), []string{"Verify " + invitation, "Begin", callerImageCall(frank), "ShareAccount " + frank.ID.String(), "InvitationByID " + invitation,
+		}), []string{"Verify " + invitation, "Begin", callerAccountCall(frank), "InvitationByID " + invitation,
 			"LockWorkspace " + acmeID, "LockInvitation " + invitation}, domain.ErrInvitationNotFound},
 	}
 }
@@ -154,7 +154,7 @@ func TestTheLocksReturnEachFailure(t *testing.T) {
 			f.workspaces.onLock = set
 		}
 		switch portOf(call) {
-		case "ShareAccount":
+		case "ShareAccount", "LockCallerAccount":
 			f.accounts.err = failure
 		case "MemberByID":
 			underTheLock(func() { f.workspaces.membersErr = failure })

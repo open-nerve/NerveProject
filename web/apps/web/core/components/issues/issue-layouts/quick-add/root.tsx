@@ -8,6 +8,7 @@ import type { Issue, IssueCreate } from "@nerve/api-client";
 
 import type { FC, FormEventHandler } from "react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { runInAction } from "mobx";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 import type { UseFormRegister } from "react-hook-form";
@@ -16,6 +17,7 @@ import { useForm } from "react-hook-form";
 import { useTranslation } from "@nerve/i18n";
 import { AddOutline } from "@makeplane/propel/icons";
 import { setToast, TOAST_TYPE } from "@nerve/propel/toast";
+import { useUnsentForm } from "@/components/common/leave-guard";
 import { followInSession, sessionGuard } from "@/lib/in-session";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useProjectState } from "@/hooks/store/use-project-state";
@@ -23,14 +25,15 @@ import { usePermissionIdentity } from "@/hooks/use-permission-identity";
 import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { useSending } from "@/hooks/use-sending";
 import { useFormRefusal } from "@/hooks/use-form-refusal";
+import { useRefusedByTitle } from "@/hooks/use-late-refusal";
 import { allows } from "@/lib/permissions";
 import { useRefusedFocus } from "@/lib/refused-focus";
-import { SessionChangedError } from "@/lib/auth/token-manager";
 import type { Project } from "@nerve/api-client";
 import type { EIssueLayoutTypes, IGroupByColumn } from "@nerve/types";
 import { cn } from "@nerve/utils";
 // local imports
 import { QuickAddIssueFormRoot } from "./form/root";
+import { useKeptTitles } from "./kept-titles";
 import { CreateIssueToastActionItems } from "../../create-issue-toast-action-items";
 
 type QuickAddValues = Pick<Issue, "name">;
@@ -67,6 +70,8 @@ export type TQuickAddIssueForm = {
   isOpen: boolean;
   projectDetail: Project;
   error: string | undefined;
+  /** Whether nerve is making the work item: its name is read only then, and keeps the focus. */
+  pending: boolean;
   register: UseFormRegister<QuickAddValues>;
   onSubmit: FormEventHandler<HTMLFormElement>;
 };
@@ -131,6 +136,7 @@ const QuickAddIssueScope = observer(function QuickAddIssueScope(
     containerClassName = "",
     setIsQuickAddOpen,
     quickAddCallback,
+    scopeKey,
     workspaceSlug,
     projectId,
   } = props;
@@ -138,27 +144,27 @@ const QuickAddIssueScope = observer(function QuickAddIssueScope(
   const { t } = useTranslation();
   // states
   const [isOpen, setIsOpen] = useState(isQuickAddOpen ?? false);
+  const keptTitles = useKeptTitles();
+  // what a day gives tells it from another
+  const group = JSON.stringify(scopeKey ?? prePopulatedData ?? null);
+  const kept = keptTitles?.get(group);
+  /** Whether it is open for the title kept, not by the user: the focus stays where he has it. */
+  const [isRestored, setIsRestored] = useState(kept !== undefined);
   const { sending: pending, isOut, send } = useSending();
   const capture = usePermissionScope(workspaceSlug, projectId, JSON.stringify([isOpen, prePopulatedData]));
-  const refuse = useFormRefusal(["name"]);
-  const focusAfterSuccess = useRef<(() => boolean) | null>(null);
+  const underName = useFormRefusal(["name"]);
+  const refusedCreation = useRefusedByTitle("issue");
   // form info
   const {
     reset,
+    getValues,
+    setValue,
     handleSubmit,
     register,
     setError,
-    formState: { errors, submitCount },
+    formState: { errors, submitCount, isDirty },
   } = useForm<QuickAddValues>({ defaultValues, shouldFocusError: false });
   const formRef = useRefusedFocus<HTMLFormElement>(submitCount);
-  useLayoutEffect(() => {
-    if (pending || !focusAfterSuccess.current) return;
-    const current = focusAfterSuccess.current;
-    focusAfterSuccess.current = null;
-    queueMicrotask(() => {
-      if (current()) formRef.current?.querySelector<HTMLInputElement>('input[name="name"]')?.focus();
-    });
-  }, [pending, submitCount, formRef]);
 
   useEffect(() => {
     if (isQuickAddOpen !== undefined) {
@@ -170,8 +176,12 @@ const QuickAddIssueScope = observer(function QuickAddIssueScope(
     if (!isOpen && !isOut()) reset({ ...defaultValues });
   }, [isOpen, isOut, reset]);
 
+  /** Whether the row, gone now, would take a title with it. */
+  const isWritten = useRef(false);
   const handleIsOpen = (nextOpen: boolean) => {
     if (!nextOpen && isOut()) return;
+    if (!nextOpen) isWritten.current = false;
+    setIsRestored(nextOpen && kept !== undefined);
     if (isQuickAddOpen !== undefined && setIsQuickAddOpen) {
       setIsQuickAddOpen(nextOpen);
     } else {
@@ -179,11 +189,37 @@ const QuickAddIssueScope = observer(function QuickAddIssueScope(
     }
   };
 
+  const holdsTitle = isOpen && isDirty && !pending;
+  useUnsentForm(holdsTitle, { close: () => handleIsOpen(false) });
+
+  useLayoutEffect(() => {
+    isWritten.current = holdsTitle;
+  });
+  useLayoutEffect(
+    () => () => {
+      if (isWritten.current) runInAction(() => keptTitles?.set(group, getValues("name")));
+    },
+    [keptTitles, group, getValues]
+  );
+  useLayoutEffect(() => {
+    if (kept === undefined || isDirty) return;
+    // whoever has it open draws it anew, open: that one has the title
+    if (!isOpen) return handleIsOpen(true);
+    setValue("name", kept, { shouldDirty: true });
+  });
+  // the list keeps it until the row holds it, which it does from the effects before this one
+  useEffect(() => {
+    if (holdsTitle) runInAction(() => keptTitles?.delete(group));
+  }, [holdsTitle, keptTitles, group]);
+
   const onSubmitHandler = async (formData: QuickAddValues) => {
     const sameScope = capture();
     const sameSession = sessionGuard();
     const current = () => sameScope() && sameSession();
     if (!quickAddCallback || !current()) return;
+    const refused = refusedCreation(formData.name, { workspaceSlug, projectID: projectId }, sameScope, (error) =>
+      underName(error, (field, message) => setError(field, { type: "server", message }, { shouldFocus: false }))
+    );
     // Only caller-owned editable values enter the existing create input contract.
     const { state_id, priority, assignee_ids, label_ids, start_date, target_date, parent_id, cycle_id, module_ids } =
       prePopulatedData ?? {};
@@ -216,12 +252,8 @@ const QuickAddIssueScope = observer(function QuickAddIssueScope(
               actionItems: <CreateIssueToastActionItems workspaceSlug={workspaceSlug} issueId={issue.id} />,
             });
             reset(defaultValues);
-            focusAfterSuccess.current = current;
           },
-          failed: (error) => {
-            if (!current() || error instanceof SessionChangedError) return;
-            refuse(error, (field, message) => setError(field, { type: "server", message }, { shouldFocus: false }));
-          },
+          failed: refused,
         }
       )
     );
@@ -230,19 +262,22 @@ const QuickAddIssueScope = observer(function QuickAddIssueScope(
   return (
     <div className={cn(containerClassName, errors.name?.message ? `border-danger-strong bg-danger-subtle` : ``)}>
       {isOpen ? (
-        <fieldset disabled={pending}>
+        <>
           <QuickAddIssueFormRoot
             isOpen={isOpen}
             layout={layout}
             projectId={projectId}
             ref={formRef}
             error={errors.name?.message}
+            pending={pending}
+            isWritten={isDirty}
+            takesFocus={!isRestored}
             register={register}
             onSubmit={handleSubmit(onSubmitHandler)}
             onClose={() => handleIsOpen(false)}
           />
           {pending && <div role="status">{t("issue.adding")}</div>}
-        </fieldset>
+        </>
       ) : (
         <>
           {QuickAddButton && <QuickAddButton onClick={() => handleIsOpen(true)} />}

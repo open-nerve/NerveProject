@@ -162,23 +162,17 @@ export const MentionsListDropdown = forwardRef(function MentionsListDropdown(pro
   return (
     <>
       {/* Backdrop */}
-      <FloatingOverlay
-        style={{
-          zIndex: 99,
-        }}
-        lockScroll
-      />
+      <FloatingOverlay lockScroll />
       <div
         role="presentation"
         ref={dropdownContainer}
         className="relative max-h-80 w-[14rem] space-y-2 overflow-y-auto rounded-md border-[0.5px] border-strong bg-surface-1 px-2 py-2.5 shadow-raised-200"
-        style={{
-          zIndex: 100,
-        }}
         onClick={(e) => {
           e.stopPropagation();
         }}
+        // the focus stays in the editor, whose keys choose from the list
         onMouseDown={(e) => {
+          e.preventDefault();
           e.stopPropagation();
         }}
       >

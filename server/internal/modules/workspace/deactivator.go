@@ -4,9 +4,6 @@ import (
 	"context"
 	"uuid"
 
-	"github.com/jackc/pgx/v5/pgxpool"
-
-	postgresadapter "github.com/open-nerve/NerveProject/server/internal/modules/workspace/adapter/postgres"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace/app"
 )
 
@@ -23,20 +20,19 @@ type Deactivator interface {
 	DeactivateMemberships(ctx context.Context, userID uuid.UUID, email string) error
 }
 
-// DeactivatorDeps are what the Deactivator needs: the pool, the clock and
+// DeactivatorDeps are what the Deactivator needs: Provide's, the clock and
 // the project module's cascade, and no Authorizer, signing key or jobs
 // client (M3 design 6.6).
 type DeactivatorDeps struct {
-	Pool  *pgxpool.Pool
+	Ports Provided
 	Clock app.Clock
-	// Projects is the project module's Cascade: project.New's, or the
-	// command line's project.NewCascade.
+	// Projects is the project module's Cascade (project.NewCascade).
 	Projects app.ProjectCascade
 }
 
-// NewDeactivator builds the Deactivator alone, on the pool: for the
+// NewDeactivator builds the Deactivator alone: for the
 // command line, whose `nerve users deactivate` ends memberships through it
 // and builds no HTTP side (M3 design 6.6). New builds its own through it.
 func NewDeactivator(d DeactivatorDeps) Deactivator {
-	return app.NewDeactivator(postgresadapter.New(d.Pool), d.Projects, d.Clock)
+	return app.NewDeactivator(d.Ports.store, d.Projects, d.Clock)
 }

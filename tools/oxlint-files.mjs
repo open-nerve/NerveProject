@@ -1,10 +1,11 @@
-// The overrides of .oxlintrc.json, which oxlint takes without a word:
+// The exceptions to .oxlintrc.json's rules, which oxlint takes without a word. Its overrides:
 // - a pattern of "files" that names no file: one renamed out of its list would be held to other rules;
 // - a rule turned off for a pattern of files, but for those of tests (TESTS): it is turned off for a file by its name;
 // - a rule that is off for more or fewer such files than LEFT says, or for more or fewer places in them. LEFT is what
-//   there was when the rule was turned on for all files. Its numbers are only ever lowered, like the caps of
-//   tools/lint-cap.mjs: a file or a place that is there no more takes them down in the same commit.
-// A line's own oxlint-disable comment is not counted: it stands by the code, with its reason.
+//   there was when the rule was turned on for all files. Its numbers are only ever lowered: a file or a place that is
+//   there no more takes them down in the same commit.
+// And a line's own, a disabling comment by the code: it says why, after "--". UNEXPLAINED of those there were when that
+// was asked for do not, a number that is only ever lowered too.
 // usage: node tools/oxlint-files.mjs   (from anywhere)
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -12,7 +13,8 @@ import os from "node:os";
 import path from "node:path";
 import { ROOT, failing, gitFiles } from "./repo.mjs";
 
-const LEFT = { "typescript/no-non-null-assertion": { files: 52, places: 116 } };
+const LEFT = { "typescript/no-non-null-assertion": { files: 50, places: 112 } };
+const UNEXPLAINED = 52;
 const TESTS = new Set([
   "**/*.test.{ts,tsx,mjs}",
   "**/fake-*",
@@ -78,14 +80,37 @@ export function placesOf(rule, setting, plugins, files, folder = ROOT) {
   }
 }
 
+/** Whether a file is one whose exceptions are counted: tools/ has none, but for those its tests quote. */
+export const isCounted = (file) => /^(?:web|e2e)\/.*\.[cm]?[jt]sx?$/.test(file);
+
+/** How many exceptions the comments of a text make without saying why. */
+export const unexplainedIn = (text) =>
+  text.match(/(?:\/\/|\/\*)[ \t]*(?:oxlint|eslint)-disable(?!.*[ \t]--[ \t]+(?!\*\/)\S)/g)?.length ?? 0;
+
+/** What is wrong with the exceptions that do not say why, given how many there are and may be. */
+export function judgeUnexplained(now, cap) {
+  const said = `${now} lines are excused from a rule without saying why after "--", not ${cap}`;
+  if (now > cap) return [`${said}: none may be added`];
+  return now < cap ? [`${said}: lower UNEXPLAINED to that`] : [];
+}
+
 function main() {
   const { overrides, plugins, rules } = JSON.parse(fs.readFileSync(path.join(ROOT, ".oxlintrc.json"), "utf8"));
   const problems = judge(overrides, LEFT, gitFiles(), (rule, files) => placesOf(rule, rules[rule], plugins, files));
-  if (problems.length > 0) failing("oxlint-files")(`.oxlintrc.json's overrides:\n${problems.join("\n")}`);
+  const unexplained = gitFiles()
+    .filter(isCounted)
+    .map((file) => unexplainedIn(fs.readFileSync(path.join(ROOT, file), "utf8")));
+  problems.push(
+    ...judgeUnexplained(
+      unexplained.reduce((sum, count) => sum + count, 0),
+      UNEXPLAINED
+    )
+  );
+  if (problems.length > 0) failing("oxlint-files")(`exceptions to .oxlintrc.json:\n${problems.join("\n")}`);
   const kept = Object.entries(LEFT).map(
     ([rule, { files, places }]) => `${rule} is off for ${files} files, ${places} places`
   );
-  console.log(`oxlint-files: ${overrides.length} overrides; ${kept.join("; ")}.`);
+  console.log(`oxlint-files: ${overrides.length} overrides; ${kept.join("; ")}; ${UNEXPLAINED} lines do not say why.`);
 }
 
 if (import.meta.main) main();

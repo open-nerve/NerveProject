@@ -39,13 +39,13 @@ export interface IProjectDetailsForm {
 }
 
 /**
- * A project's general settings (M3 design 7.6), as nerve last answered them when the page opened them: its page mounts
- * one per project. Its admin changes them; anyone else sees them, in a form he cannot change (useProjectDetailsForm).
+ * A project's general settings (M3 design 7.6), as the store has them but for what is changed here: its page mounts one
+ * per project. Its admin changes them; anyone else sees them, in a form he cannot change (useProjectDetailsForm).
  */
 export const ProjectDetailsForm = observer(function ProjectDetailsForm(props: IProjectDetailsForm) {
   const { project, workspaceSlug } = props;
   const { t, language } = useTranslation();
-  const { form, draft, editable, submit } = useProjectDetailsForm(project, workspaceSlug);
+  const { form, draft, editable, unchanged, submit } = useProjectDetailsForm(project, workspaceSlug);
   const {
     watch,
     control,
@@ -60,6 +60,7 @@ export const ProjectDetailsForm = observer(function ProjectDetailsForm(props: IP
   // derived values
   const source = { kind: "project" as const, projectID: project.id, workspaceID: project.workspace_id };
   const currentNetwork = NETWORK_CHOICES.find((n) => n.key === project.network);
+  // a field typed in is read-only while a save is out, not disabled, which would cost it the focus
   const disabled = !editable || isSubmitting;
   const cover = draft.previewURL ? (
     <img src={draft.previewURL} alt="" className="h-44 w-full rounded-md object-cover" />
@@ -143,7 +144,8 @@ export const ProjectDetailsForm = observer(function ProjectDetailsForm(props: IP
                       value={value}
                       onChange={onChange}
                       placeholder={t("common.project_name")}
-                      disabled={disabled}
+                      disabled={!editable}
+                      readOnly={isSubmitting}
                     />
                   </InputGroup>
                   {errors.name?.message && (
@@ -161,7 +163,7 @@ export const ProjectDetailsForm = observer(function ProjectDetailsForm(props: IP
               name="description"
               control={control}
               render={({ field: { value, onChange } }) => (
-                <Field name="description" invalid={Boolean(errors.description)} disabled={disabled}>
+                <Field name="description" invalid={Boolean(errors.description)} disabled={!editable}>
                   <TextAreaGroup resize="none">
                     <TextArea
                       size="lg"
@@ -173,6 +175,7 @@ export const ProjectDetailsForm = observer(function ProjectDetailsForm(props: IP
                       value={value}
                       placeholder={t("project_description_placeholder")}
                       onChange={onChange}
+                      readOnly={isSubmitting}
                     />
                   </TextAreaGroup>
                 </Field>
@@ -211,7 +214,8 @@ export const ProjectDetailsForm = observer(function ProjectDetailsForm(props: IP
                           onChange={(event) => onChange(projectIdentifierSanitizer(event.target.value))}
                           ref={ref}
                           placeholder={t("project_settings.general.enter_project_id")}
-                          disabled={disabled}
+                          disabled={!editable}
+                          readOnly={isSubmitting}
                         />
                       </InputGroup>
                       {errors.identifier?.message && (
@@ -301,7 +305,7 @@ export const ProjectDetailsForm = observer(function ProjectDetailsForm(props: IP
               size="lg"
               type="submit"
               loading={isSubmitting}
-              disabled={disabled || draft.busy || !draft.canSubmit()}
+              disabled={disabled || unchanged || draft.busy || !draft.canSubmit()}
             >
               {isSubmitting ? t("updating") : t("common.update_project")}
             </Button>

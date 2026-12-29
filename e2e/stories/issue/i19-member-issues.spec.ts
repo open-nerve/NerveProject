@@ -1,3 +1,4 @@
+import { acmeWorld } from "../../fixtures/acme-world";
 import { expectArrival } from "../../fixtures/addresses";
 import {
   type Api,
@@ -28,7 +29,8 @@ import {
   removeFilterButtons,
 } from "../../fixtures/locators/list-controls";
 import { mainSidebar, workspaceMenuButton } from "../../fixtures/locators/workspace-menu";
-import { newAccount, registerOnboarded } from "../../fixtures/people";
+import { LONG_NAME, expectInSight } from "../../fixtures/page-header";
+import { namedPerson, newAccount, registerOnboarded } from "../../fixtures/people";
 import { answerTo, readsSettled, recordApi, sentHeld } from "../../fixtures/requests";
 import { addCondition, displayPanel } from "../../fixtures/issue-filters-page";
 import {
@@ -446,6 +448,26 @@ test("I19 (page): view and target navigation end the old display panel and late 
   await expectListPageQuiet(page, watch);
 });
 
+// The member's name, as long as it is, is cut short in the page's crumb: the header keeps the list's display clear of the
+// member's card beside it, and, on a phone, the button that opens the card in the page. Where the card leaves the page
+// little room, its tabs take a second line.
+test("I19 (page): the header of a member's work items has its controls in sight, the member's name long", async ({
+  api,
+  signedInPage,
+}, info) => {
+  const { alice, bob, slug } = await acmeWorld(api, info, namedPerson, "alice", { bob: [15, 15] });
+  await named(api, bob.token, { first_name: LONG_NAME });
+  const page = await signedInPage(alice.tokens);
+  const path = `/${slug}/profile/${bob.id}/assigned`;
+  const crumb = page.getByText(`${LONG_NAME} Work`, { exact: true });
+  await expectInSight(page, path, crumb, displayButton(page), [1280, 900]);
+  await expectInSight(page, path, crumb, page.getByRole("button", { name: "Toggle details", exact: true }), [480, 390]);
+  const tab = page.getByRole("link", { name: "Subscribed", exact: true });
+  await expectInSight(page, path, tab, undefined, [1280, 768]);
+  // beside the card on a window this narrow the crumb has no room left at all
+  await expectInSight(page, path, tab, displayButton(page), [768]);
+});
+
 // A label selected from a visible detail remains a real restriction after a cold profile reload, its option still
 // named there, the workspace's label catalog read once before the reload and once after.
 test("I19 (page): a label selected still restricts a member's work items after a reload", async ({
@@ -466,11 +488,9 @@ test("I19 (page): a label selected still restricts a member's work items after a
   await page.keyboard.press("Escape");
   await closePeekButton(peek).click();
   await addCondition(page, "Label");
-  expect(
-    (
-      await answerTo(page, "GET", path, () => page.getByRole("option", { name: seed.label.name, exact: true }).click())
-    ).status()
-  ).toBe(200);
+  // with its project's name beside it: the page is of several projects, whose labels may be called the same
+  const labelled = { name: `${seed.label.name} · ${seed.project.name}`, exact: true };
+  expect((await answerTo(page, "GET", path, () => page.getByRole("option", labelled).click())).status()).toBe(200);
   await page.keyboard.press("Escape");
   await profileRows(page, [seed.assigned.id]);
   const before = [`GET /api/v0/workspaces/${seed.slug}/labels`, `GET /api/v0/projects/${seed.project.id}/labels`];
@@ -479,7 +499,7 @@ test("I19 (page): a label selected still restricts a member's work items after a
   await profileRows(page, [seed.assigned.id]);
   expect(Object.fromEntries(queries.at(-1)!)).toMatchObject({ relation: "assigned", label_id: seed.label.id });
   await expect(removeFilterButtons(page)).toHaveCount(1);
-  await expect(page.getByRole("button", { name: seed.label.name, exact: true })).toBeVisible();
+  await expect(page.getByRole("button", labelled)).toBeVisible();
   await expect.poll(() => watch.apiRequests.filter(isLabelRead)).toEqual([...before, before[0]]);
   await expectListPageQuiet(page, watch);
 });

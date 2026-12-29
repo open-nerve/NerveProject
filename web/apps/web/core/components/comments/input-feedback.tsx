@@ -1,6 +1,7 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { useState } from "react";
 import { useTranslation } from "@nerve/i18n";
+import { PlainButton } from "@nerve/propel/button";
 import { useSending } from "@/hooks/use-sending";
 import { errorMessageKey } from "@/lib/error-messages";
 import type { RetainedForm } from "@/hooks/issue-detail/detail-input-state";
@@ -35,13 +36,13 @@ export function CommentInputFeedback({
       {value.unknown && (
         <div role="status" className="space-x-2">
           <p>{t("content_files.comment.unknown")}</p>
-          <button type="button" disabled={reading} onClick={() => current() && void send(read)}>
+          <PlainButton loading={reading} onClick={() => current() && void send(read)}>
             {t("content_files.comment.verify")}
-          </button>
+          </PlainButton>
           {value.verified && (
-            <button type="button" disabled={reading} onClick={allowResend}>
+            <PlainButton loading={reading} onClick={allowResend}>
               {t("content_files.comment.allow_resend")}
-            </button>
+            </PlainButton>
           )}
         </div>
       )}

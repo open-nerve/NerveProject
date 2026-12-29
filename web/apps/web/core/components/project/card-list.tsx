@@ -12,8 +12,9 @@ import type { Project } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
 import { EmptyStateDetailed } from "@nerve/propel/empty-state";
 import { ContentWrapper } from "@nerve/ui";
-// components
 import { calculateTotalFilters } from "@nerve/utils";
+// components
+import { ReadGate } from "@/components/common/read-gate";
 import { ProjectsLoader } from "@/components/ui/loader/projects-loader";
 // hooks
 import { useCommandPalette } from "@/hooks/store/use-command-palette";
@@ -21,11 +22,13 @@ import { useProject } from "@/hooks/store/use-project";
 import { useProjectFilter } from "@/hooks/store/use-project-filter";
 import { useUserPermissions } from "@/hooks/store/user";
 import { useDialogs } from "@/hooks/use-dialogs";
+import { useShellReads } from "@/hooks/use-shell-reads";
 // local imports
 import { ArchiveRestoreProjectModal } from "./archive-restore-modal";
 import { ProjectCard } from "./card";
 import { DeleteProjectModal } from "./delete-project-modal";
 import { JoinProjectModal } from "./join-project-modal";
+import { useArchivedProjectsFetch } from "./use-archived-projects-fetch";
 import type { ProjectDialog } from "./use-project-card-actions";
 
 /**
@@ -36,7 +39,9 @@ export const ProjectCardList = observer(function ProjectCardList() {
   // router
   const { workspaceSlug } = useParams();
   // hooks
-  const { getProjectById } = useProject();
+  const { workspaceProjectIds, filteredProjectIds, getProjectById } = useProject();
+  const { projects } = useShellReads();
+  const archived = useArchivedProjectsFetch(workspaceSlug);
   const { subject, open, close, isOpen } = useDialogs<ProjectDialog, Project>();
   // as the store has it; deleted, as it was asked for, while its dialog fades out
   const project = subject && (getProjectById(subject.id) ?? subject);
@@ -61,31 +66,41 @@ export const ProjectCardList = observer(function ProjectCardList() {
           <DeleteProjectModal project={project} isOpen={isOpen("delete")} onClose={close} />
         </Fragment>
       )}
-      <ProjectCards openDialog={open} />
+      <ReadGate
+        reads={[projects, archived]}
+        held={workspaceProjectIds && filteredProjectIds && { all: workspaceProjectIds, found: filteredProjectIds }}
+        loader={<ProjectsLoader />}
+      >
+        {({ all, found }) => <ProjectCards all={all} found={found} openDialog={open} />}
+      </ReadGate>
     </>
   );
 });
 
-type CardsProps = { openDialog: (dialog: ProjectDialog, project: Project) => void };
+type CardsProps = {
+  /** The workspace's projects that are not archived. */
+  all: string[];
+  /** Those of them, or of the archived, that the page's filters find, in its order. */
+  found: string[];
+  openDialog: (dialog: ProjectDialog, project: Project) => void;
+};
 
-/** The cards, or why there are none: the projects not read yet, none in the workspace, none that the filters find. */
-const ProjectCards = observer(function ProjectCards({ openDialog }: CardsProps) {
+/** The cards, or why there are none: none in the workspace, none that the filters find. */
+const ProjectCards = observer(function ProjectCards({ all, found, openDialog }: CardsProps) {
   // router
   const { workspaceSlug } = useParams();
   // nerve hooks
   const { t } = useTranslation();
   // store hooks
   const { toggleCreateProjectModal } = useCommandPalette();
-  const { workspaceProjectIds, filteredProjectIds, getProjectById } = useProject();
+  const { getProjectById } = useProject();
   const { currentWorkspaceDisplayFilters, currentWorkspaceFilters } = useProjectFilter();
   const { canCreateProject } = useUserPermissions();
 
   // permissions
   const canPerformEmptyStateActions = canCreateProject(workspaceSlug);
 
-  if (!filteredProjectIds || !workspaceProjectIds) return <ProjectsLoader />;
-
-  if (workspaceProjectIds?.length === 0 && !currentWorkspaceDisplayFilters?.archived_projects)
+  if (all.length === 0 && !currentWorkspaceDisplayFilters?.archived_projects)
     return (
       <EmptyStateDetailed
         title={t("workspace_projects.empty_state.general.title")}
@@ -105,7 +120,7 @@ const ProjectCards = observer(function ProjectCards({ openDialog }: CardsProps) 
       />
     );
 
-  if (filteredProjectIds.length === 0)
+  if (found.length === 0)
     return (
       <EmptyStateDetailed
         title={
@@ -133,7 +148,7 @@ const ProjectCards = observer(function ProjectCards({ openDialog }: CardsProps) 
   return (
     <ContentWrapper>
       <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
-        {filteredProjectIds.map((projectId) => {
+        {found.map((projectId) => {
           const projectDetails = getProjectById(projectId);
           if (!projectDetails) return;
           return <ProjectCard key={projectDetails.id} project={projectDetails} openDialog={openDialog} />;

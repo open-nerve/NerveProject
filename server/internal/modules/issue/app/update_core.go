@@ -174,9 +174,11 @@ func (u *IssueUpdate) check(ctx context.Context, h held, actor uuid.UUID, p doma
 	}
 	n.membership = m
 	if c.StateID != nil {
-		states, err := u.d.States.States(ctx, i.ProjectID)
-		if err != nil {
-			return named{}, err
+		states := h.states
+		if states == nil {
+			if states, err = u.d.States.States(ctx, i.ProjectID); err != nil {
+				return named{}, err
+			}
 		}
 		old, err := issueState(states, i)
 		if err != nil {

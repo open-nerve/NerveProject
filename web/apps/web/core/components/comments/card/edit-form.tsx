@@ -19,16 +19,17 @@ import { LiteTextEditor } from "@/components/editor/lite-text";
 import { setValueAfterCommit } from "@/hooks/editor/set-value-after-commit";
 import { useCommentView } from "../use-comment-content";
 import { useEditorAssets } from "@/hooks/editor/use-editor-assets";
-import { contentImageIDs } from "@/hooks/editor/verify-images";
 import { useCommentFieldError } from "../use-comment-field-error";
-import { useAwaitedFiles, useCommentInput } from "../use-comment-input";
+import { useCommentInput } from "../use-comment-input";
 import { useCommentSubmit } from "../use-comment-submit";
 import { CommentInputFeedback } from "../input-feedback";
 import { PreservedInput } from "@/components/editor/use-confirmed-autosave";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
+import { useAwaitedFiles, useIssueDetailForm } from "@/hooks/issue-detail/use-issue-detail-input";
 import { useRefusedFocus } from "@/lib/refused-focus";
 import { usePermissionScope } from "@/hooks/use-permission-scope";
 import { useTranslation } from "@nerve/i18n";
+import { PlainButton } from "@nerve/propel/button";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 
 type Props = {
@@ -43,10 +44,10 @@ type Props = {
 
 export const CommentCardEditForm = observer(function CommentCardEditForm(props: Props) {
   const { activityOperations, comment, isEditing, projectId, setIsEditing, workspaceId, workspaceSlug } = props;
-  const input = useCommentInput(comment.id, comment.comment_html);
   const view = useCommentView(workspaceSlug, projectId, comment.issue_id, comment.id);
   const images = useEditorAssets(view);
-  useAwaitedFiles(comment.id, !!images?.awaits(input.value.html));
+  const input = useCommentInput(comment.id, comment.comment_html, images?.lacks());
+  useAwaitedFiles(useIssueDetailForm(comment.id), !!images?.awaits());
   const detail = useIssueDetail();
   // refs
   const editorRef = useRef<EditorRefApi>(null);
@@ -68,7 +69,7 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
   });
   const formRef = useRefusedFocus<HTMLFormElement>(submitCount);
   useCommentFieldError(input.value.error, setError);
-  const { isSubmitting, imageFailure, isOpen, submit } = useCommentSubmit({
+  const { isSubmitting, imageFailure, isUnfinished, lacksFile, isOpen, submit } = useCommentSubmit({
     capture,
     input,
     view,
@@ -85,8 +86,14 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
     setValueAfterCommit(editorRef, html);
   }, [html, getValues, setValue]);
 
+  const save = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    // Sent from the editor, which is inert meanwhile and would drop the focus: it stays in the form, by which the card
+    // knows, as the edit ends, whether the user has gone from it.
+    if (isSubmitting && formRef.current?.contains(document.activeElement)) save.current?.focus({ preventScroll: true });
+  }, [isSubmitting, formRef]);
+
   const isEmpty = isCommentEmpty(commentHTML);
-  const isUnfinished = contentImageIDs(input.value.html).incomplete;
   const isDisabled =
     isSubmitting || isEmpty || isUnfinished || input.conflict || input.value.unknown || !view?.canWrite("description");
 
@@ -100,7 +107,8 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
     setIsEditing(false);
   };
   const onEnter = async ({ comment_html }: IssueCommentUpdate) => {
-    if (!isOpen() || !view?.canWrite("description")) return;
+    // A file that is not there yet is something of the user's, though the words do not tell.
+    if (!isOpen() || !view?.canWrite("description") || lacksFile(comment_html)) return;
     // Nothing of the user's to send: a write would only put back the comment as this form last read it.
     if (!input.edited()) {
       input.end(comment.comment_html);
@@ -143,7 +151,7 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
           id={comment.id}
           label={t("common.comment")}
           initialValue={commentHTML ?? ""}
-          onChange={(_json, comment_html) => {
+          onChange={(comment_html) => {
             input.change(comment_html);
             clearErrors("comment_html");
             setValue("comment_html", comment_html);
@@ -170,6 +178,7 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
           reason="conflict"
           keepEditing
           resume={input.keep}
+          field={() => formRef.current?.querySelector('[contenteditable="true"]')}
           discard={() => {
             input.end(comment.comment_html);
             setIsEditing(false);
@@ -187,10 +196,11 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
       )}
       <div className="flex gap-2 self-end">
         {!isEmpty && (
-          <button
-            type="button"
+          <PlainButton
+            ref={save}
             aria-label={t("save")}
             onClick={handleSubmit(onEnter)}
+            loading={isSubmitting}
             disabled={isDisabled}
             className={cn(
               "group grid size-7 place-items-center rounded-lg border border-success-subtle bg-success-subtle shadow-raised-100 duration-300",
@@ -198,7 +208,7 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
             )}
           >
             <TickOutline className="size-4 text-success-primary" />
-          </button>
+          </PlainButton>
         )}
         <button
           type="button"

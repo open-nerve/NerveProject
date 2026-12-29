@@ -11,7 +11,8 @@ import { issueOf, issuePageOf, requestedIssue } from "@/store/issue/fake-issues"
 import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { preferencesOf } from "@/store/project/fake-projects";
 import { useListPreferencesFollow } from "./use-list-preferences-follow";
-import { IssueListRetry, useIssueListRefresh } from "./use-issue-list-refresh";
+import { listReads, useIssueListRefresh } from "./use-issue-list-refresh";
+import { ReadGate } from "@/components/common/read-gate";
 import { signedIn } from "@/lib/auth/fake-tab";
 
 const fixture = vi.hoisted(() => ({
@@ -26,8 +27,7 @@ vi.mock("react-router", async (original) => ({
 let tab: Awaited<ReturnType<typeof issueStoreTab>>;
 const Mounted = observer(function Mounted(_props: { projectId: string }) {
   const follow = useListPreferencesFollow(EIssuesStoreType.PROJECT);
-  const list = tab.app.issue.projectIssues.currentList;
-  const retry = useIssueListRefresh(list, []);
+  const { list } = useIssueListRefresh(tab.app.issue.projectIssues.currentList, []);
   return (
     <>
       <button
@@ -48,7 +48,9 @@ const Mounted = observer(function Mounted(_props: { projectId: string }) {
       >
         restore
       </button>
-      <IssueListRetry {...retry} />
+      <ReadGate reads={listReads(list)} held={list?.total}>
+        {() => null}
+      </ReadGate>
     </>
   );
 });

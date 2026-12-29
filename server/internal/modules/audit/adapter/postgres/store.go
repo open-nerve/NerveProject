@@ -6,10 +6,13 @@
 package postgresadapter
 
 import (
+	"context"
+
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/audit/adapter/postgres/gen"
 	"github.com/open-nerve/NerveProject/server/internal/modules/audit/app"
+	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
 )
 
 // Store implements the call log's ports of app: the writer's CallStore and
@@ -22,5 +25,8 @@ var (
 	_ app.CallLog   = (*Store)(nil)
 )
 
-// New returns the store over pool.
-func New(pool *pgxpool.Pool) *Store { return &Store{q: gen.New(pool)} }
+// New returns the store over pool: on it alone, whatever transaction the
+// context of a call may carry.
+func New(pool *pgxpool.Pool) *Store {
+	return &Store{q: gen.New(postgres.DB(context.Background(), pool))}
+}

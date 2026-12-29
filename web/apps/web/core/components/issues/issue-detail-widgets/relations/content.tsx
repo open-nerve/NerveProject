@@ -21,6 +21,7 @@ import { useIssueDetail, useIssueDetailModals } from "@/hooks/store/use-issue-de
 // helper
 import { DeleteIssueModal } from "../../delete-issue-modal";
 import { RelationIssueList } from "../../relations/issue-list";
+import { useLeavingRows } from "../use-leaving-rows";
 import { useRelationOperations } from "./helper";
 import { DetailResourceError } from "../resource-error";
 
@@ -31,7 +32,8 @@ type Props = {
   disabled: boolean;
 };
 
-type TRowDialog = { kind: "update" | "delete"; issue: Issue };
+/** The dialog of a row, and the rows there were as it opened: its own is one of them until it is closed. */
+type TRowDialog = { kind: "update" | "delete"; issue: Issue; rows: string[] };
 
 export const RelationsCollapsibleContent = observer(function RelationsCollapsibleContent(props: Props) {
   const { workspaceSlug, issueId, relations, disabled = false } = props;
@@ -52,17 +54,6 @@ export const RelationsCollapsibleContent = observer(function RelationsCollapsibl
   // derived values
   const projectId = getProjectId(issueId);
 
-  const openRowDialog = (kind: TRowDialog["kind"], issue: Issue) => {
-    setRowDialog({ kind, issue });
-    if (kind === "update") toggleEditIssueModal(true);
-    else toggleDeleteIssueModal(issue.id);
-  };
-  const closeRowDialog = () => {
-    setRowDialog(null);
-    toggleEditIssueModal(false);
-    toggleDeleteIssueModal(null);
-  };
-
   // map relations to array
   const relationsArray = (Object.keys(relations) as TIssueRelationTypes[])
     .filter((relationKey) => !!ISSUE_RELATION_OPTIONS[relationKey])
@@ -80,9 +71,22 @@ export const RelationsCollapsibleContent = observer(function RelationsCollapsibl
 
   // filter out relations with no issues
   const filteredRelationsArray = relationsArray.filter((relation) => relation.issueIds.length > 0);
+  const rows = filteredRelationsArray.flatMap(({ issueIds }) => issueIds);
+  const leavingRows = useLeavingRows(rowDialog?.rows ?? rows);
+
+  const openRowDialog = (kind: TRowDialog["kind"], issue: Issue) => {
+    setRowDialog({ kind, issue, rows });
+    if (kind === "update") toggleEditIssueModal(true);
+    else toggleDeleteIssueModal(true);
+  };
+  const closeRowDialog = () => {
+    setRowDialog(null);
+    toggleEditIssueModal(false);
+    toggleDeleteIssueModal(false);
+  };
 
   return (
-    <>
+    <div {...leavingRows}>
       <DetailResourceError
         error={getError(issueId)}
         workspaceSlug={workspaceSlug}
@@ -133,6 +137,6 @@ export const RelationsCollapsibleContent = observer(function RelationsCollapsibl
       {rowDialog?.kind === "update" && (
         <CreateUpdateIssueModal kind="edit" isOpen onClose={closeRowDialog} data={rowDialog.issue} />
       )}
-    </>
+    </div>
   );
 });

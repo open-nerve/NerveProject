@@ -112,7 +112,7 @@ paths:
         token changes nothing and gets the same answer, which tells nothing
         about the token.
       security: []
-      x-problem-codes: []
+      x-problem-codes: [server_busy]
       requestBody:
         required: true
         content:
@@ -252,7 +252,7 @@ paths:
         sent are merged into the stored ones: a step not sent keeps its value,
         also when another request changes it at the same time.
       security: [{bearer: []}]
-      x-problem-codes: [validation_failed]
+      x-problem-codes: [validation_failed, server_busy]
       requestBody:
         required: true
         content:
@@ -336,7 +336,7 @@ paths:
         token may revoke itself. A token that does not exist, is revoked
         already or belongs to another account is identity.api_token_not_found.
       security: [{bearer: []}]
-      x-problem-codes: [identity.api_token_not_found]
+      x-problem-codes: [identity.api_token_not_found, server_busy]
       responses:
         '204':
           description: Revoked.

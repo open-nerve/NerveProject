@@ -7,11 +7,11 @@ import { act } from "react";
 import { observable, runInAction } from "mobx";
 import { observer } from "mobx-react";
 import { createBrowserRouter, RouterProvider } from "react-router";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { draw, settle, takeDown } from "@/lib/fake-dom";
 import { heldChange } from "@/lib/auth/fake-tab";
 import { track } from "@/lib/auth/fake-time";
-import { answerLeave, heldInput, keptInput, leaveQuestion, letGo, View } from "./fake-held-input";
+import { answerLeave, heldInput, isHeld, keptInput, leaveQuestion, letGo, View } from "./fake-held-input";
 import { LeaveGuardProvider, useLeave, useLeaveSession, type Leaving } from "./leave-guard";
 
 let router: ReturnType<typeof createBrowserRouter>;
@@ -80,13 +80,6 @@ const navigate = async (to: string) => {
 const back = async () => {
   await act(async () => window.history.back());
   await settle(400);
-};
-
-/** Whether the browser asks before a reload. */
-const reload = () => {
-  const event = new Event("beforeunload", { cancelable: true });
-  window.dispatchEvent(event);
-  return event.defaultPrevented;
 };
 
 it("asks once for the page and the peek above it, by one blocker", async () => {
@@ -183,6 +176,16 @@ it.each([
   expect([before.value, leaveQuestion()]).toEqual([false, undefined]);
   expect(await leaveSession()).toBe(true);
 });
+it("a sign-out asked about stays asked until its answer, though the input be saved meanwhile", async () => {
+  const signedOut = track(leaveSession());
+  await settle(400);
+  await letGo(page);
+  await letGo(peek);
+  await settle(400);
+  expect([leaveQuestion() === undefined, signedOut.settled]).toEqual([false, false]);
+  await answerLeave("discard");
+  expect(signedOut.value).toBe(true);
+});
 it("asks again after a refusal, and gives up the question with the input", async () => {
   await back();
   await answerLeave("common.cancel");
@@ -202,6 +205,101 @@ it("asks again after a refusal, and gives up the question with the input", async
   await answerLeave("discard");
   expect([leaveQuestion(), window.location.pathname]).toEqual([undefined, "/ws/before"]);
 });
+describe("Back twice at once: the second comes before the router's undoing of the first, is taken for it, and has the browser drop it", () => {
+  beforeEach(async () => {
+    const [first, second] = [page, peek];
+    await letGo(first);
+    await letGo(second);
+    for (const to of ["/ws/first", "/ws/middle", "/ws/next", "/ws/here"]) {
+      // oxlint-disable-next-line no-await-in-loop -- one after another
+      await navigate(to);
+    }
+    await act(async () => runInAction(() => Object.assign(first, { held: true })));
+    const { history } = window;
+    const go = history.go.bind(history);
+    vi.spyOn(history, "go").mockImplementationOnce(() => go(-1));
+    await back();
+    expect(window.location.pathname, "the address is two entries back").toBe("/ws/middle");
+  });
+  const at = () => [router.state.location.pathname, window.location.pathname];
+  it("is asked about, and staying is at the page's own address", async () => {
+    expect([router.state.location.pathname, leaveQuestion() === undefined]).toEqual(["/ws/here", false]);
+    await answerLeave("common.cancel");
+    expect(at()).toEqual(["/ws/here", "/ws/here"]);
+    await back();
+    expect(leaveQuestion(), "the next Back is asked about as ever").toBeDefined();
+    await answerLeave("discard");
+    expect(at()).toEqual(["/ws/next", "/ws/next"]);
+  });
+  it("is asked about, and leaving is two entries back, from where the next Back goes on", async () => {
+    await answerLeave("discard");
+    expect(at()).toEqual(["/ws/middle", "/ws/middle"]);
+    await back();
+    expect(at()).toEqual(["/ws/first", "/ws/first"]);
+  });
+  it("is asked about once with a third, and leaving is three entries back", async () => {
+    await back();
+    await answerLeave("discard");
+    expect(at()).toEqual(["/ws/first", "/ws/first"]);
+  });
+  it("is at the page's own address too once the input is let go meanwhile, and nothing is asked", async () => {
+    await letGo(page);
+    await settle(400);
+    expect([leaveQuestion(), ...at()]).toEqual([undefined, "/ws/here", "/ws/here"]);
+  });
+});
+describe("a Back whose undoing the browser dropped, as a second one was to leave the document and was called off", () => {
+  beforeEach(async () => {
+    const [first, second] = [page, peek];
+    await letGo(first);
+    await letGo(second);
+    for (const to of ["/ws/first", "/ws/next", "/ws/here"]) {
+      // oxlint-disable-next-line no-await-in-loop -- one after another
+      await navigate(to);
+    }
+    await act(async () => runInAction(() => Object.assign(first, { held: true })));
+    vi.spyOn(window.history, "go").mockImplementationOnce(() => {});
+    await back();
+    expect(window.location.pathname, "the address is at the entry asked about").toBe("/ws/next");
+  });
+  const at = () => [router.state.location.pathname, window.location.pathname];
+  it("staying is at the page's own address, and the next Back is asked about as ever", async () => {
+    await answerLeave("common.cancel");
+    expect(at()).toEqual(["/ws/here", "/ws/here"]);
+    await back();
+    expect([leaveQuestion() === undefined, ...at()]).toEqual([false, "/ws/here", "/ws/here"]);
+  });
+  it("leaving is to the entry asked about, from where the next Back goes on", async () => {
+    await answerLeave("discard");
+    expect(at()).toEqual(["/ws/next", "/ws/next"]);
+    await back();
+    expect(at()).toEqual(["/ws/first", "/ws/first"]);
+  });
+});
+it("stays on the page where the input is let go before the router has undone the Back, with an entry ahead of it", async () => {
+  const [first, second] = [page, peek];
+  await letGo(second);
+  await letGo(first);
+  await navigate("/ws/middle");
+  await navigate("/ws/here");
+  await navigate("/ws/next");
+  await back();
+  await act(async () => runInAction(() => Object.assign(first, { held: true })));
+  const { history } = window;
+  const go = history.go.bind(history);
+  const undoing = vi.spyOn(history, "go").mockImplementationOnce(() => {});
+  await back();
+  expect(leaveQuestion()).toBeDefined();
+  await letGo(first);
+  await settle(400);
+  await act(async () => go(undoing.mock.calls[0]![0]));
+  await settle(400);
+  expect([leaveQuestion(), router.state.location.pathname, window.location.pathname]).toEqual([
+    undefined,
+    "/ws/here",
+    "/ws/here",
+  ]);
+});
 it("registers no blocker while nothing is held: the router would warn of an entry it did not make", async () => {
   await letGo(page);
   await letGo(peek);
@@ -213,11 +311,11 @@ it("registers no blocker while nothing is held: the router would warn of an entr
 });
 it("has the browser ask before a reload while input is held or on its way", async () => {
   await letGo(page);
-  expect(reload()).toBe(true);
+  expect(isHeld()).toBe(true);
   await letGo(peek);
-  expect(reload()).toBe(false);
+  expect(isHeld()).toBe(false);
   await act(async () => runInAction(() => Object.assign(peek, { saving: true })));
-  expect(reload()).toBe(true);
+  expect(isHeld()).toBe(true);
   await navigate("/ws/next");
   expect([leaveQuestion(), window.location.pathname]).toEqual([undefined, "/ws/next"]);
 });

@@ -1,8 +1,11 @@
+import type { Locator } from "@playwright/test";
+
 import { storedRows } from "../../fixtures/assert/stored";
 import { transitionsEnded } from "../../fixtures/browser";
+import { pasteInto } from "../../fixtures/content-files-page";
 import { composingKey, modalDialog, pageBehindHidden } from "../../fixtures/dialogs";
 import { openIssueDetail } from "../../fixtures/issue-detail-page";
-import { expectListPageQuiet, issueListProject } from "../../fixtures/issue-list-page";
+import { expectListPageQuiet, issueListProject, openIssueList } from "../../fixtures/issue-list-page";
 import { createIssue } from "../../fixtures/issues";
 import { editable } from "../../fixtures/locators/editor";
 import { descriptionBox, descriptionEditor, issueTitle } from "../../fixtures/locators/issue-detail";
@@ -11,7 +14,7 @@ import { answerTo } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
 
 // The description's editor as text is written in it: suggestions and an input method, the slash menu, a selection's
-// formatting, alignment and links, a paste, and an editor in a creation form beside the detail's.
+// formatting, alignment and links, a paste, an editor in a creation form beside the detail's, and Tab in and out of one.
 
 test("C12 (review): editor suggestions keep composition keys and leave another field's Enter alone", async ({
   api,
@@ -30,10 +33,13 @@ test("C12 (review): editor suggestions keep composition keys and leave another f
   await expect(editor).toHaveText("/head");
   const title = issueTitle(page);
   await title.focus();
+  await expect(slash).toHaveCount(0);
   await title.press("Enter");
   await expect(editor).toHaveText("/head");
   await expect(editor.locator("h1,h2,h3")).toHaveCount(0);
-  await editor.focus();
+  await editor.fill("");
+  await editor.fill("/head");
+  await expect(slash).toBeVisible();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await expect(slash).toHaveCount(0);
@@ -128,6 +134,49 @@ test("C12 (review): creation keeps its drag-disabled editor isolated from the mo
   expect(await storedRows(db, "issues", { id: issue.id }, "description_stripped")).toEqual([
     { description_stripped: "Background stays unchanged" },
   ]);
+  await expectListPageQuiet(page, watch);
+});
+
+test("C12 (review): Tab and Shift+Tab leave the description of a new work item, but put an item of its list in and out", async ({
+  api,
+  page,
+  browserName,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "Behind the form" });
+  const watch = await openIssueDetail(page, seed, issue);
+  await page.getByRole("button", { name: "Copy link", exact: true }).focus();
+  await page.keyboard.press("c");
+  const form = newIssueDialog(page);
+  const editor = editable(form);
+  await editor.click();
+  await page.keyboard.type("Text");
+  // Safari on a Mac goes through all controls with Option held
+  const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+  const leaves = async (key: string) => {
+    await page.keyboard.press(key);
+    await expect(editor).not.toBeFocused();
+    expect(await form.evaluate((dialog) => dialog.contains(document.activeElement))).toBe(true);
+  };
+  await leaves(tab);
+  await page.keyboard.press(`Shift+${tab}`);
+  await expect(editor).toBeFocused();
+  await leaves(`Shift+${tab}`);
+  await page.keyboard.press(tab);
+  await expect(editor).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("- one");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("two");
+  await page.keyboard.press("Tab");
+  await expect(editor.locator("li li")).toHaveText("two");
+  // one press too many
+  await page.keyboard.press("Tab");
+  await expect(editor).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(editor.locator("li")).toHaveText(["one", "two"]);
+  await expect(editor).toBeFocused();
   await expectListPageQuiet(page, watch);
 });
 
@@ -260,5 +309,70 @@ test("C12 (review): actual plain-text paste still converts bare URLs and emoji s
   await page.reload();
   await expect(editor.locator('a[href="https://example.com"]')).toBeVisible();
   await expect(editor.locator('[data-type="emoji"]')).toHaveText("😄");
+  await expectListPageQuiet(page, watch);
+});
+
+test("C12 (review): in a dialog, the mouse chooses from the lists of the text, where a button gets no focus too, and each Escape closes one of what is open", async ({
+  api,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const { watch } = await openIssueList(page, seed);
+  await page.getByRole("button", { name: "New work item", exact: true }).first().click();
+  const dialog = newIssueDialog(page);
+  const text = editable(dialog);
+  const slash = page.locator("#slash-command");
+  const emojis = page.locator("#emoji-item-1").locator("xpath=..");
+  /** Presses a list where it has no row, which chooses nothing and leaves it open. */
+  const pressBeside = async (list: Locator) => {
+    await expect(list).toBeVisible();
+    const { x, y } = (await list.boundingBox())!;
+    await page.mouse.click(x + 3, y + 3);
+    await expect(list).toBeVisible();
+  };
+  const choose = async () => {
+    await text.fill("/head");
+    await pressBeside(slash);
+    await slash.getByText("Heading 1", { exact: true }).click();
+    await expect(text).toBeFocused();
+    await page.keyboard.type("Smile :smi");
+    await pressBeside(emojis);
+    await emojis.getByRole("button").nth(1).click();
+    await expect(text.locator("h1")).toContainText("Smile");
+    await expect(text.locator('[data-type="emoji"]')).toHaveCount(1);
+    await text.fill("");
+  };
+  await choose();
+  // In Safari a button that is pressed gets no focus, and what had it loses it.
+  await page.evaluate(() =>
+    window.addEventListener("mousedown", (event) => {
+      if (event.defaultPrevented || !(event.target as Element).closest("button")) return;
+      event.preventDefault();
+      (document.activeElement as HTMLElement | null)?.blur();
+    })
+  );
+  await choose();
+
+  await pasteInto(text, { "text/html": "<table><tbody><tr><td><p>Cell</p></td></tr></tbody></table>" });
+  await text.getByText("Cell", { exact: true }).click();
+  const handle = text.getByRole("button", { name: "Table row options", exact: true }).first();
+  await page.keyboard.press("Alt+F10");
+  for (let others = 0; others < 8 && !(await handle.evaluate((one) => one === document.activeElement)); others++)
+    await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  const menu = page.getByRole("dialog", { name: "Table row options", exact: true });
+  await expect(menu.getByRole("button", { name: "Header row", exact: true })).toBeFocused();
+  // The menu, open under it, hides it from a look by its role.
+  const search = page.getByRole("combobox", { includeHidden: true });
+  await page.keyboard.press("ControlOrMeta+k");
+  await expect(search).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(search).toHaveCount(0);
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(text).toBeFocused();
+  await expect(text).toContainText("Cell");
   await expectListPageQuiet(page, watch);
 });

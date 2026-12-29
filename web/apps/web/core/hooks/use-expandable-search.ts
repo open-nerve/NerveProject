@@ -38,9 +38,10 @@ export const useExpandableSearch = () => {
   // Outside click detection
   useOutsideClickDetector(containerRef, handleOutsideClick);
 
-  // Track explicit clicks
+  // Track explicit clicks: one on the box that has the focus already gives it none, and opens it at once
   const handleMouseDown = useCallback(() => {
-    wasClickedRef.current = true;
+    if (document.activeElement === inputRef.current) setIsOpen(true);
+    else wasClickedRef.current = true;
   }, []);
 
   // Open on explicit clicks, not programmatic focus restoration

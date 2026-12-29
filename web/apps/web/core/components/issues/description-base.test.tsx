@@ -6,7 +6,8 @@ import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IssueDetail, IssueUpdate } from "@nerve/api-client";
 import { ROLE } from "@nerve/constants";
-import { click, key } from "@/lib/fake-dom";
+import { problem, refusedField } from "@/lib/auth/fake-nerve";
+import { click, key, settle } from "@/lib/fake-dom";
 import { loadProjects } from "@/store/project/fake-projects";
 import { loadWorkspaces } from "@/store/workspace/fake-workspaces";
 import { bodyImagesTab } from "./fake-body-images";
@@ -172,16 +173,23 @@ it("a description saved elsewhere on the page, as by the edit dialog, is shown i
   );
   expect([tab.titleField()!.value, tab.editor()!.textContent]).toEqual(["Renamed", "Don't touch"]);
 });
-it("another's description is offered while an image of the stored one lacks its file, and shown once chosen", async () => {
-  await tab.setBody("<p>Original body</p><image-component></image-component>");
+it.each([
+  ["no id", "<image-component></image-component>"],
+  ["an id", '<image-component id="b" status="pending"></image-component>'],
+])("a stored description with an image without a file, and %s, is as any other", async (_id, image) => {
+  tab.control.rewrites = false;
+  await tab.setBody(`<p>Original body</p>${image}`);
   await tab.render();
+  await tab.typeBody("Mine ");
+  expect(text()).not.toContain("content_files.image.unfinished");
+  await tab.debounce();
+  expect([tab.patches().length, unsaved()], "saved").toEqual([1, false]);
+  expect(tab.patches()[0]!.body).toEqual({ description_html: expect.stringMatching(/Mine .*<image-component/) });
   await priorityAnsweredWith({ description_html: theirBody });
-  expect(text()).toContain("content_files.input.busy");
-  await click("content_files.input.latest");
-  expect(tab.editor()!.textContent).toBe("Don't touch");
+  expect(tab.editor()!.textContent, "another's is shown").toBe("Don't touch");
   expect(text()).not.toContain("content_files.input");
   await tab.debounce();
-  expect(tab.patches()).toHaveLength(1);
+  expect(tab.patches()).toHaveLength(2);
 });
 it.each([
   ["", ""],
@@ -295,6 +303,43 @@ it("choosing the latest saved content shows another's description and saves noth
   await tab.debounce();
   expect(tab.patches()).toHaveLength(1);
   expect(text()).not.toContain("content_files.input");
+});
+describe.each(["detail", "peek"] as const)("%s: the focus goes on from a button that goes as it is pressed", (kind) => {
+  const FIELDS = {
+    title: { type: () => tab.typeTitle("Mine"), theirs: { name: "Theirs" }, it: () => tab.titleField() },
+    description: { type: () => tab.typeBody("Mine "), theirs: { description_html: theirBody }, it: () => tab.editor() },
+  };
+  it.each([
+    ["title", "content_files.input.keep"],
+    ["title", "content_files.input.latest"],
+    ["description", "content_files.input.keep"],
+    ["description", "content_files.input.latest"],
+  ] as const)("to the %s, from the choice %s", async (name, choice) => {
+    const field = FIELDS[name];
+    await tab.render(kind);
+    await field.type();
+    await priorityAnsweredWith(field.theirs);
+    await click(choice);
+    await settle();
+    expect(text()).not.toContain("content_files.input");
+    expect(document.activeElement).toBe(field.it());
+  });
+  const busy = () => problem(503, "server_busy");
+  it.each([
+    ["title", "failed", busy],
+    ["title", "was refused for it", () => refusedField("name", "too_long")],
+    ["description", "failed", busy],
+  ] as const)("to the %s, from the retry of a save that %s", async (name, _why, refusal) => {
+    const accept = tab.control.patch;
+    await tab.render(kind);
+    tab.control.patch = (call) => call.answer(refusal());
+    await FIELDS[name].type();
+    await tab.debounce();
+    tab.control.patch = accept;
+    await click("common.retry");
+    await settle();
+    expect(document.activeElement).toBe(FIELDS[name].it());
+  });
 });
 
 /** The work item as another read brings it, all of it at once. */

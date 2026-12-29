@@ -47,6 +47,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   document.body.replaceChildren();
+  vi.restoreAllMocks();
   // oxlint-disable-next-line no-extend-native -- restore the missing test-environment descriptor.
   if (scrollDescriptor) Object.defineProperty(HTMLElement.prototype, "scrollIntoView", scrollDescriptor);
   else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
@@ -121,10 +122,17 @@ describe.each(MENUS)("the $name menu", ({ typed, shown, second, nothing, empty }
   it("leaves nothing on the page, however it was closed", async () => {
     const editor = await mount("description");
     const before = document.body.childElementCount;
+    const [added, removed] = [vi.spyOn(document, "addEventListener"), vi.spyOn(document, "removeEventListener")];
+    const listening = () => {
+      const [on, off] = [added, removed].map(({ mock }) => mock.calls.filter(([event]) => event === "focusin").length);
+      return on! - off!;
+    };
     const closings = [
       () => press(editor, "Escape"),
       () => act(async () => void document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }))),
       () => press(editor, "Enter"),
+      // the focus goes on to the next control
+      async () => expect((await press(editor, "Tab")).defaultPrevented).toBe(false),
       () => act(async () => void editor.commands.clearContent()),
     ];
     for (const close of closings) {
@@ -132,11 +140,37 @@ describe.each(MENUS)("the $name menu", ({ typed, shown, second, nothing, empty }
       await act(async () => void editor.commands.clearContent());
       await type(editor, typed);
       await shows(shown);
+      expect(listening()).toBe(1);
       await close();
+      expect(listening()).toBe(0);
       expect(document.body.childElementCount).toBe(before);
       expect(editor.storage.utility.activeDropbarExtensions).toEqual([]);
       // oxlint-enable no-await-in-loop
     }
+  });
+
+  it("is closed when the focus goes on from the text, as to the command palette, but not when the window loses it", async () => {
+    const editor = await mount("description");
+    const elsewhere = document.body.appendChild(document.createElement("input"));
+    await type(editor, typed);
+    await shows(shown);
+    await act(async () => void editor.view.dom.dispatchEvent(new FocusEvent("blur")));
+    expect(menu(), "the window has lost it").not.toBeNull();
+    await act(async () => menu()!.querySelector("button")!.focus());
+    expect(menu(), "the list has it").not.toBeNull();
+    await act(async () => editor.view.focus());
+    expect(menu(), "the text has it again").not.toBeNull();
+    // as Alt+F10 gives it to a handle of the table that the text is in
+    const control = editor.view.dom.appendChild(document.createElement("button"));
+    await act(async () => control.focus());
+    expect(menu(), "a control in the text has it").not.toBeNull();
+    // A dialog takes it when nothing has it: a press beside the rows, or in Safari on one of them, gives it to nothing.
+    host.tabIndex = -1;
+    await act(async () => host.focus());
+    expect(menu(), "what is around the text has it").not.toBeNull();
+    await act(async () => elsewhere.focus());
+    expect(menu()).toBeNull();
+    expect(editor.storage.utility.activeDropbarExtensions).toEqual([]);
   });
 
   it("has the arrows and Enter while it is open, and gives them back when it is closed", async () => {

@@ -163,6 +163,15 @@ describe.each(HOSTS)("in a host that keeps $keeps", ({ whole }) => {
   });
 });
 
+it("the button says the days it has after what they are of, one alone too, and nothing more while it has none", async () => {
+  await shown("10 → 15", false, { isClearable: true });
+  expect(datesButton().getAttribute("aria-label")).toBe("project_cycles.date_range: Nov 10 - 15, 2026");
+  await pickDates("12");
+  expect(datesButton().getAttribute("aria-label")).toBe("project_cycles.date_range: Nov 12, 2026");
+  await click(clearButton());
+  expect(datesButton().getAttribute("aria-label")).toBe("project_cycles.date_range");
+});
+
 it("drops a day picked alone when the host's range changes meanwhile, and only then", async () => {
   const given = (range: string) =>
     draw(

@@ -16,16 +16,15 @@ import type { CreateUpdateIssueModal } from "@/components/issues/issue-modal/mod
 import { answer, callTo, chooseFromMenu, detailRegion, page, shown, useIntakePageFixture } from "../fake-intake-page";
 import { IntakeContentRoot } from "./root";
 import type { IntakeSelectionPort } from "./selection-port";
-import { isSeen } from "@/lib/fake-look";
 
 // The detail region of a work item of a project's intake embedded in the notifications page's preview (P5b spec 2.5,
 // R17, R30): its port the embed's, no intake page around it. Its headers draw no navigation (no previous, next or list
-// toggle) but a button named Close, its port's close; a triage nerve confirmed leaves the selection where it is, the
+// toggle), and no Close, which is the preview's, over it, in none of its states: its read in flight or failed, the work
+// item shown, a triage's read again failed; a triage nerve confirmed leaves the selection where it is, the
 // focus on the new header's primary action, else on the embed's region; a deletion leaves it (the port's leave). Open
 // is offered on every status while the project's intake is on (off, header.test.tsx): an item not accepted opens in the
 // intake page, selected in the tab that lists it, one accepted in the browse page; copy copies the browse page's
-// address still. Before its detail shows, its read in flight or failed, it draws its Close too (T11 m1); the intake
-// page's selection none; a write's read again draws none (left to M8). The stores, the headers, the action model and
+// address still. The stores, the headers, the action model and
 // the modals are real (the accept modal's form a stand-in), nerve a fake; the session is fake-intake-page.tsx's.
 
 const held = vi.hoisted(() => ({ copy: vi.fn(), where: "", fails: [] as ((error: unknown) => void)[] }));
@@ -86,13 +85,12 @@ const intakeOf = (status: IssueIntake["status"], snoozedTill: string | null = nu
 });
 const BROWSE = "/acme/browse/WEB-7";
 
-/** The embed's port: its leave and its close recorded, its region the detail region's element. */
+/** The embed's port: its leave recorded, its region the detail region's element. */
 const portOf = () =>
   ({
     kind: "embed",
     leave: vi.fn<IntakeSelectionPort["leave"]>(),
     region: createRef<HTMLElement>(),
-    close: vi.fn<() => void>(),
   }) satisfies IntakeSelectionPort;
 let port: ReturnType<typeof portOf>;
 beforeEach(() => {
@@ -142,21 +140,11 @@ const openLink = () =>
   );
 
 describe("the intake's detail embedded in the notifications page (R17)", () => {
-  it("draws no navigation, but a button named Close in each header, which closes the embed", async () => {
+  it("draws no navigation in its headers", async () => {
     await embedded();
     expect(named("intake_issue.a11y.previous")).toEqual([]);
     expect(named("intake_issue.a11y.next")).toEqual([]);
     expect(named("intake_issue.a11y.list_toggle")).toEqual([]);
-    const closes = [...detailRegion()!.querySelectorAll<HTMLButtonElement>('button[aria-label="close"]')];
-    // one on a wide screen, the other on a narrow one
-    const seenAt = (width: number) => closes.map((control) => isSeen(control, { width }));
-    expect([seenAt(1280), seenAt(800)]).toEqual([
-      [true, false],
-      [false, true],
-    ]);
-    await act(async () => closes[0]!.click());
-    expect(port.close).toHaveBeenCalledOnce();
-    expect(port.leave).not.toHaveBeenCalled();
   });
 
   it("stays on a work item an admin declined, the focus on the embed's region (no primary action)", async () => {
@@ -165,7 +153,6 @@ describe("the intake's detail embedded in the notifications page (R17)", () => {
     await click("decline", find("dialog", "intake_issue.modals.decline.title"));
     await confirm(intakeOf("declined"));
     expect(port.leave).not.toHaveBeenCalled();
-    expect(port.close).not.toHaveBeenCalled();
     expect(find("dialog", "intake_issue.modals.decline.title")).toBeUndefined();
     expect(document.activeElement).toBe(detailRegion());
     expect(port.region.current).toBe(detailRegion());
@@ -239,51 +226,30 @@ describe("opening and copying from the embed (R30)", () => {
   });
 });
 
-describe("the embed's close before its detail shows (T11 m1)", () => {
-  /** The region's buttons named Close. */
-  const closes = () => [...detailRegion()!.querySelectorAll<HTMLButtonElement>('button[aria-label="close"]')];
-  /** The region's read, once it is out, fails as nerve is busy (no refusal of the work item: kept, with its retry). */
-  const failed = async () => {
-    await act(async () => until(() => held.fails.length === 1, "the region's read"));
-    await act(async () => held.fails[0]!(refusal(503, "service.unavailable")));
-    await settle();
-    expect(detailRegion()!.querySelector('[role="alert"]')).toBeTruthy();
-  };
-
-  it("is drawn above the loading while the embed's read is out: pressed, the port's close", async () => {
+describe("the Close, which is the preview's, over the embed (EmbedClose)", () => {
+  const closes = () => find("button", "close", detailRegion());
+  it("is not drawn while the embed's read is out, nor beside why it failed", async () => {
     await drawn();
     await act(async () => until(() => page.reads.length === 1, "the embed's read"));
     expect(detailRegion()!.querySelector('[role="status"]')?.textContent).toBe("common.loading");
-    expect(closes()).toHaveLength(1);
-    await act(async () => closes()[0]!.click());
-    expect(port.close).toHaveBeenCalledOnce();
-    expect(port.leave).not.toHaveBeenCalled();
+    expect(closes()).toBeUndefined();
+    await act(async () => until(() => held.fails.length === 1, "the region's read"));
+    await act(async () => held.fails[0]!(refusal(503, "service.unavailable")));
+    await settle();
+    expect(find("button", "common.retry", detailRegion())).toBeDefined();
+    expect(closes()).toBeUndefined();
   });
 
-  it("is drawn above the read's failure and its retry: pressed, the port's close", async () => {
-    await drawn();
-    await failed();
-    expect(find("button", "common.retry", detailRegion())).toBeTruthy();
-    expect(closes()).toHaveLength(1);
-    await act(async () => closes()[0]!.click());
-    expect(port.close).toHaveBeenCalledOnce();
-    expect(port.leave).not.toHaveBeenCalled();
-  });
-
-  it("is not drawn on the intake page (its selection's kind page), its read out or failed: its list is beside it", async () => {
-    const onPage = {
-      kind: "page",
-      leave: vi.fn<IntakeSelectionPort["leave"]>(),
-      neighbour: () => undefined,
-      region: createRef<HTMLElement>(),
-      navigation: () => null,
-    } satisfies IntakeSelectionPort;
-    await drawn(onPage);
-    await act(async () => until(() => page.reads.length === 1, "the page's read"));
-    expect(detailRegion()!.querySelector('[role="status"]')).toBeTruthy();
-    expect(closes()).toEqual([]);
-    await failed();
-    expect(closes()).toEqual([]);
-    expect(onPage.leave).not.toHaveBeenCalled();
+  it("is not drawn in the headers, nor where a read again after a triage has failed and they are gone", async () => {
+    await embedded();
+    expect(closes()).toBeUndefined();
+    await click("intake_issue.actions.decline", detailRegion());
+    await click("decline", find("dialog", "intake_issue.modals.decline.title"));
+    const declined = detailOf("x", { intake: intakeOf("declined"), sequence_id: 7 });
+    await answer(callTo("POST", TRIAGE), json(200, declined));
+    await answer(callTo("GET", ISSUE), problem(503, "server_busy"));
+    await settle();
+    expect(find("button", "intake_issue.actions.copy", detailRegion())).toBeUndefined();
+    expect(closes()).toBeUndefined();
   });
 });

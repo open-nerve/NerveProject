@@ -1,5 +1,6 @@
 {
   "content_files": {
+    "editor_loading": "The description is still loading. Please save again in a moment.",
     "choose": "Choose or replace file",
     "drop": "Drop one file here",
     "upload": "Upload file",
@@ -68,7 +69,12 @@
       "files_after_save": "To add files or images, save this as a draft and open the draft again.",
       "files_after_create": "Files and images can be added after the work item is created.",
       "transfer_busy": "Wait for the uploads in progress to finish, or cancel them, before moving or publishing this draft.",
-      "publish_blocked": "Some files of this draft are unfinished. Review the unfinished draft files, discard the ones you no longer need, then publish again."
+      "publish_blocked": "Some files of this draft are unfinished. Review the unfinished draft files, discard the ones you no longer need, then publish again.",
+      "conflict": "Changed elsewhere since you opened this draft: {fields}. Which should stay? Your other changes are kept either way.",
+      "keep_mine": "Keep mine",
+      "use_latest": "Use the latest",
+      "gone": "This draft was published or deleted elsewhere. What is in this form is not saved; you can save it as a new draft.",
+      "save_as_new": "Save as new draft"
     },
     "copy": {
       "kept": "A draft copy is kept in your drafts. Trying again continues with the same draft.",
@@ -78,7 +84,10 @@
       "unknown_publish": "The work item may have been created from the draft copy. Check your drafts before trying again.",
       "verify": "Check drafts",
       "allow_retry": "I checked; allow another attempt",
-      "published": "The draft copy is no longer in your drafts. Check the project's work items before creating it again."
+      "published": "The draft copy is no longer in your drafts. Check the project's work items before creating it again.",
+      "conflict": "Changed elsewhere in the draft that keeps this copy: {fields}. Which should stay?",
+      "use_draft": "Use the draft and close this form",
+      "saved_without_images": "{total, plural, =1 {Saved, but without its image: the file is no longer there, or you cannot access it.} other {Saved, but without {count, plural, one {image {places}} other {images {places}}} of its {total}, counted from the top: {count, plural, one {the file is} other {the files are}} no longer there, or you cannot access {count, plural, one {it} other {them}}.}}"
     },
     "title": "Attachments",
     "count_unit": "{count, plural, one {attachment} other {attachments}}",
@@ -102,13 +111,19 @@
         "description": "The description of {name} was not saved",
         "comment": "A comment on {name} was not saved",
         "change": "The change to {name} was not saved",
+        "issue": "“{name}” was not created",
+        "draft": "The draft “{name}” was not saved",
+        "publish": "The draft “{name}” was not added to its project",
         "upload": "{name} did not finish uploading",
         "removal": "{name} was not deleted"
       },
       "not_known": {
         "title": "The title of {name} may not have been saved",
         "description": "The description of {name} may not have been saved",
-        "change": "The change to {name} may not have been saved"
+        "change": "The change to {name} may not have been saved",
+        "issue": "“{name}” may not have been created",
+        "draft": "The draft “{name}” may not have been saved",
+        "publish": "The draft “{name}” may not have been added to its project"
       }
     },
     "comment": {
@@ -123,7 +138,8 @@
     },
     "image": {
       "unavailable": "Image unavailable",
-      "unfinished": "An image is unfinished. Finish it or remove its placeholder before saving. Any unfinished draft files must also be reviewed before publishing."
+      "unfinished": "An image is unfinished. Finish it or remove its placeholder before saving. Any unfinished draft files must also be reviewed before publishing.",
+      "unfinished_on_close": "An image is unfinished. Finish it or remove its placeholder before closing."
     }
   },
   "image_upload": {
@@ -246,9 +262,6 @@
     "remove": "Remove folder and its favorites",
     "name_too_long": "Folder name can have at most 255 characters"
   },
-  "favorite_list": {
-    "load_failed": "Favorites could not be loaded"
-  },
   "project_link_copied_to_clipboard": "Project link copied to clipboard",
   "add_project": "Add project",
   "create_project": "Create project",
@@ -311,7 +324,6 @@
   "update": "Update",
   "updating": "Updating",
   "create_new_issue": "Create new work item",
-  "editor_is_not_ready_to_discard_changes": "Editor is not ready to discard changes",
   "create_more": "Create more",
   "add_to_project": "Add to project",
   "discard": "Discard",
@@ -362,6 +374,10 @@
   "leaving": "Leaving",
   "removing": "Removing",
   "leave": "Leave",
+  "shown_once": {
+    "title": "This key shows only this once",
+    "content": "You have not copied it here. Once you leave, it cannot be seen again, and only a new one can take its place."
+  },
   "refresh": "Refresh",
   "re_generating": "Re-generating",
   "re_generate_key": "Re-generate key",
@@ -584,6 +600,9 @@
       "copy_markdown": "Copy markdown"
     },
     "retry": "Retry",
+    "reading_again": "Reading again…",
+    "tried_again": "{count, plural, one {Tried again once.} other {Tried again # times.}}",
+    "reread_failed": "Part of this could not be read, so it may be incomplete or out of date.",
     "projects": "Projects",
     "workspace": "Workspace",
     "members": "Members",

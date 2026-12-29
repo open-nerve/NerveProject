@@ -10,6 +10,7 @@ import { Field, FieldError } from "@makeplane/propel/components/field";
 import { LabelsOutline, LoadingOutline, SearchOutline, TickOutline } from "@makeplane/propel/icons";
 import { useTranslation } from "@nerve/i18n";
 import type { Label } from "@nerve/api-client";
+import { StayWithButton } from "@nerve/ui";
 import { cn, isComposing, sortBySelectedFirst } from "@nerve/utils";
 import { IssueLabelsList } from "@/components/ui/labels-list";
 import { usePlatformOS } from "@/hooks/use-platform-os";
@@ -43,6 +44,9 @@ export type TWorkItemLabelSelectBaseProps = {
   onCreateLabel?: IssueLabelCreation;
   tabIndex?: number;
   value: string[];
+  /** As one of a form's fields: whether its value is refused, and the id of the message under it that says why. */
+  invalid?: boolean;
+  describedBy?: string;
   /** Existing detail and row pickers show every label; the form groups labels under their parent. */
   grouped?: boolean;
 };
@@ -80,6 +84,8 @@ export const WorkItemLabelSelectBase = observer(function WorkItemLabelSelectBase
     onCreateLabel,
     tabIndex,
     value,
+    invalid,
+    describedBy,
     grouped = true,
   } = props;
   const { t } = useTranslation();
@@ -92,7 +98,7 @@ export const WorkItemLabelSelectBase = observer(function WorkItemLabelSelectBase
   const pending = useRef<symbol | null>(null);
   const [reference, setReference] = useState<HTMLButtonElement | null>(null);
   const [panel, setPanel] = useState<HTMLElement | null>(null);
-  const { styles, attributes } = usePopper(reference, panel, {
+  const { styles, attributes, update } = usePopper(reference, panel, {
     placement: placement ?? "bottom-start",
     modifiers: [{ name: "preventOverflow", options: { padding: 12 } }],
   });
@@ -203,6 +209,8 @@ export const WorkItemLabelSelectBase = observer(function WorkItemLabelSelectBase
             disabled={disabled}
             tabIndex={tabIndex}
             aria-label={issueName ? `${t("common.labels")}: ${issueName}` : t("common.labels")}
+            aria-invalid={invalid || undefined}
+            aria-describedby={describedBy}
             className={cn(
               "flex h-full items-center gap-2 text-11 focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-accent-strong",
               buttonContainerClassName
@@ -225,6 +233,7 @@ export const WorkItemLabelSelectBase = observer(function WorkItemLabelSelectBase
                 </span>
               ))}
           </Popover.Button>
+          {open && <StayWithButton button={reference} panel={panel} update={update} close={close} />}
           {open && (
             <PickerLifetime
               opened={() => {

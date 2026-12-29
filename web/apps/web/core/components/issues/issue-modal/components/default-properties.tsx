@@ -18,6 +18,7 @@ import { CustomMenu } from "@nerve/ui";
 // components
 import { IssueDateFields } from "./date-fields";
 import { IssuePlanningFields } from "./planning-fields";
+import { PropertyField } from "./property-field";
 import { MemberDropdown } from "@/components/dropdowns/member/dropdown";
 import { PriorityDropdown } from "@/components/dropdowns/priority";
 import { StateDropdown } from "@/components/dropdowns/state/dropdown";
@@ -38,7 +39,7 @@ type TIssueDefaultPropertiesProps = {
   isDraft: boolean;
   /** Whether the form waits for its project's lists: its cycle and modules show loading. */
   planningLoading: boolean;
-  /** Each of its project's lists nerve refused: its field says so, with a retry. */
+  /** Each of its project's lists that could not be read: its field says why (IssuePlanningFields). */
   planningRefusals?: ComponentProps<typeof IssuePlanningFields>["refusals"];
 };
 
@@ -56,61 +57,48 @@ export const IssueDefaultProperties = observer(function IssueDefaultProperties(p
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Controller
-        control={control}
-        name="state_id"
-        render={({ field: { value, onChange } }) => (
-          <div className="h-7">
-            <StateDropdown
-              value={value}
-              onChange={onChange}
-              projectId={projectId ?? undefined}
-              buttonVariant="border-with-text"
-            />
-          </div>
+      <PropertyField control={control} name="state_id">
+        {({ value, onChange }, refused) => (
+          <StateDropdown
+            value={value}
+            onChange={onChange}
+            projectId={projectId ?? undefined}
+            buttonVariant="border-with-text"
+            {...refused}
+          />
         )}
-      />
-      <Controller
-        control={control}
-        name="priority"
-        render={({ field: { value, onChange } }) => (
-          <div className="h-7">
-            <PriorityDropdown value={value} onChange={onChange} buttonVariant="border-with-text" />
-          </div>
+      </PropertyField>
+      <PropertyField control={control} name="priority">
+        {({ value, onChange }, refused) => (
+          <PriorityDropdown value={value} onChange={onChange} buttonVariant="border-with-text" {...refused} />
         )}
-      />
-      <Controller
-        control={control}
-        name="assignee_ids"
-        render={({ field: { value, onChange } }) => (
-          <div className="h-7">
-            <MemberDropdown
-              projectId={projectId ?? undefined}
-              value={value}
-              onChange={onChange}
-              buttonVariant={value?.length > 0 ? "transparent-without-text" : "border-with-text"}
-              buttonClassName={value?.length > 0 ? "hover:bg-transparent" : ""}
-              placeholder={t("assignees")}
-              multiple
-            />
-          </div>
+      </PropertyField>
+      <PropertyField control={control} name="assignee_ids">
+        {({ value, onChange }, refused) => (
+          <MemberDropdown
+            projectId={projectId ?? undefined}
+            value={value}
+            onChange={onChange}
+            buttonVariant={value?.length > 0 ? "transparent-without-text" : "border-with-text"}
+            buttonClassName={value?.length > 0 ? "hover:bg-transparent" : ""}
+            placeholder={t("assignees")}
+            multiple
+            {...refused}
+          />
         )}
-      />
-      <Controller
-        control={control}
-        name="label_ids"
-        render={({ field: { value, onChange } }) => (
-          <div className="h-7">
-            <IssueLabelSelect
-              issueName={issueName}
-              value={value}
-              onChange={onChange}
-              projectId={projectId ?? undefined}
-              createLabelEnabled={!!canCreateLabel}
-            />
-          </div>
+      </PropertyField>
+      <PropertyField control={control} name="label_ids">
+        {({ value, onChange }, refused) => (
+          <IssueLabelSelect
+            issueName={issueName}
+            value={value}
+            onChange={onChange}
+            projectId={projectId ?? undefined}
+            createLabelEnabled={!!canCreateLabel}
+            {...refused}
+          />
         )}
-      />
+      </PropertyField>
       <IssueDateFields control={control} isDraft={isDraft} />
       <IssuePlanningFields
         control={control}
@@ -119,51 +107,48 @@ export const IssueDefaultProperties = observer(function IssueDefaultProperties(p
         loading={planningLoading}
         refusals={planningRefusals}
       />
-      <div className="h-7">
-        {parentId ? (
-          <CustomMenu
-            customButton={
-              <span className="flex h-full cursor-pointer items-center justify-between gap-1 rounded-sm border-[0.5px] border-strong px-2 py-0.5 text-caption-sm-regular hover:bg-layer-1">
-                {parent ? (
-                  <IssueIdentifier projectId={parent.project_id} issueId={parent.id} size="xs" />
-                ) : (
-                  <>
-                    <ParentOutline className="h-3 w-3 flex-shrink-0" />
-                    <span className="whitespace-nowrap">{t("common.parent")}</span>
-                  </>
-                )}
-              </span>
-            }
-            placement="bottom-start"
-            className="h-full w-full"
-            customButtonClassName="h-full"
-          >
-            <>
-              <CustomMenu.MenuItem className="!p-1" onClick={() => setParentIssueListModalOpen(true)}>
-                {t("change_parent_issue")}
-              </CustomMenu.MenuItem>
-              <Controller
-                control={control}
-                name="parent_id"
-                render={({ field: { onChange } }) => (
-                  <CustomMenu.MenuItem className="!p-1" onClick={() => onChange(null)}>
-                    {t("remove_parent_issue")}
-                  </CustomMenu.MenuItem>
-                )}
-              />
-            </>
-          </CustomMenu>
-        ) : (
-          <button
-            type="button"
-            className="flex h-full cursor-pointer items-center justify-between gap-1 rounded-sm border-[0.5px] border-strong px-2 py-0.5 text-caption-sm-regular hover:bg-layer-1"
-            onClick={() => setParentIssueListModalOpen(true)}
-          >
-            <ParentOutline className="h-3 w-3 flex-shrink-0" />
-            <span className="whitespace-nowrap">{t("add_parent")}</span>
-          </button>
-        )}
-      </div>
+      <PropertyField control={control} name="parent_id">
+        {({ onChange }, refused) =>
+          parentId ? (
+            <CustomMenu
+              customButton={
+                <span className="flex h-full cursor-pointer items-center justify-between gap-1 rounded-sm border-[0.5px] border-strong px-2 py-0.5 text-caption-sm-regular hover:bg-layer-1">
+                  {parent ? (
+                    <IssueIdentifier projectId={parent.project_id} issueId={parent.id} size="xs" />
+                  ) : (
+                    <>
+                      <ParentOutline className="h-3 w-3 flex-shrink-0" />
+                      <span className="whitespace-nowrap">{t("common.parent")}</span>
+                    </>
+                  )}
+                </span>
+              }
+              placement="bottom-start"
+              className="h-full w-full"
+              customButtonClassName="h-full"
+              {...refused}
+            >
+              <>
+                <CustomMenu.MenuItem className="!p-1" onClick={() => setParentIssueListModalOpen(true)}>
+                  {t("change_parent_issue")}
+                </CustomMenu.MenuItem>
+                <CustomMenu.MenuItem className="!p-1" onClick={() => onChange(null)}>
+                  {t("remove_parent_issue")}
+                </CustomMenu.MenuItem>
+              </>
+            </CustomMenu>
+          ) : (
+            <button
+              type="button"
+              className="flex h-full cursor-pointer items-center justify-between gap-1 rounded-sm border-[0.5px] border-strong px-2 py-0.5 text-caption-sm-regular hover:bg-layer-1"
+              onClick={() => setParentIssueListModalOpen(true)}
+            >
+              <ParentOutline className="h-3 w-3 flex-shrink-0" />
+              <span className="whitespace-nowrap">{t("add_parent")}</span>
+            </button>
+          )
+        }
+      </PropertyField>
       <Controller
         control={control}
         name="parent_id"

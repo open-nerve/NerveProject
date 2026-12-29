@@ -54,12 +54,14 @@ WHERE id = sqlc.arg(id) AND generation = sqlc.arg(generation) AND token_hash = s
 -- name: DeleteExpiredSessions :execrows
 -- The periodic cleanup (M2 design 3.15): up to batch sessions that expired before now. A row
 -- another transaction holds (a refresh, a revocation) is skipped, not waited for: the next run
--- deletes it, and the cleanup never joins the lock order of 3.5. The subquery needs its alias:
--- without it sqlc finds expires_at ambiguous.
-DELETE FROM auth_sessions
-WHERE id IN (
+-- deletes it, and the cleanup never joins the lock order of 3.5. The locked rows are a MATERIALIZED
+-- CTE, read once, as the audit module's ExpireLogs says why (M7-M8-05).
+WITH expired AS MATERIALIZED (
     SELECT s.id FROM auth_sessions s
     WHERE s.expires_at < sqlc.arg(now)
     LIMIT sqlc.arg(batch)
     FOR UPDATE SKIP LOCKED
-);
+)
+DELETE FROM auth_sessions AS t
+USING expired
+WHERE t.id = expired.id;

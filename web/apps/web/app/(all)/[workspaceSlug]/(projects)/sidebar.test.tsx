@@ -7,12 +7,11 @@ import {
   mount,
   newTab,
   reads,
-  shown,
   shownNames,
   toggle,
   unmount,
 } from "@/components/workspace/sidebar/favorites/fake-favorites-sidebar";
-import { click, settle } from "@/lib/fake-dom";
+import { all, click, settle } from "@/lib/fake-dom";
 import { problem } from "@/lib/auth/fake-nerve";
 import { AppSidebar } from "./sidebar";
 import { favoriteFolder, favoriteOfTarget } from "@/store/favorites/fake-favorites";
@@ -96,19 +95,27 @@ it("reads nothing for the workspace's guest, and shows no section", async () => 
   expect(toggle()).toBeUndefined();
 });
 
-it("says a read that failed with nothing held under the section's toggle, with a retry that reads again; no folder is offered until a list is held", async () => {
+it("says why the read failed with nothing held under the section's toggle, with a retry that reads again; no folder is offered until a list is held", async () => {
   newTab(MEMBER);
   await mount(AppSidebar);
-  await answerRead(0, problem(500, "internal"));
+  await answerRead(0, problem(503, "server_busy"));
   expect(toggle()).toBeDefined();
   expect(buttonNamed(create)).toBeUndefined();
   await click(toggle());
-  expect(shown().textContent).toContain("favorite_list.load_failed");
+  expect(all("alert").map(({ textContent }) => textContent)).toEqual(["errors.server_busy common.retry"]);
   await click(buttonNamed("common.retry"));
   await answerRead(1, [later, web]);
-  expect(shown().textContent).not.toContain("favorite_list.load_failed");
+  expect(all("alert")).toEqual([]);
   expect(shownNames()).toEqual(["Later", "Web"]);
   expect(buttonNamed(create)).toBeDefined();
+});
+
+it("says why nerve refused the read, without a retry", async () => {
+  newTab(MEMBER);
+  await mount(AppSidebar);
+  await answerRead(0, problem(403, "forbidden"));
+  await click(toggle());
+  expect(all("alert").map(({ textContent }) => textContent)).toEqual(["errors.forbidden "]);
 });
 
 it("keeps the rows of the list it holds when a later read fails", async () => {
@@ -122,6 +129,5 @@ it("keeps the rows of the list it holds when a later read fails", async () => {
   await vi.advanceTimersByTimeAsync(3000);
   await mount(AppSidebar);
   await answerRead(1, problem(500, "internal"));
-  expect(shownNames()).toEqual(["Later", "Web"]);
-  expect(shown().textContent).not.toContain("favorite_list.load_failed");
+  expect([shownNames(), all("alert")]).toEqual([["Later", "Web"], []]);
 });

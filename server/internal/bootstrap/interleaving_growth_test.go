@@ -200,7 +200,7 @@ func TestADemotionAndAProjectsDeletionSerialize(t *testing.T) {
 			} else {
 				cascade = projectapp.NewCascade(store, store, gatedDemoter{store, g}, store)
 			}
-			route := newProjectRoute(t, r.pool, auth, workspace.Provide(r.pool, nil).WorkspaceMembers)
+			route := newProjectRoute(t, r.pool, auth, workspace.Provide(r.pool).WorkspaceMembers)
 			var req *http.Request
 			var rec *httptest.ResponseRecorder
 			deletion := func() error {

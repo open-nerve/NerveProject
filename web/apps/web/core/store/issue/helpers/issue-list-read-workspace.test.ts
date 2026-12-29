@@ -4,8 +4,8 @@
 // nerve's workspace list, flat, a later page by its cursor alone; it takes a page only of its workspace and, when it
 // names projects, of them; a write in a project it covers comes into it; and it does not hang on the caller's
 // membership of the workspace, as a member's list does. The stores and HTTP are real.
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { json } from "@/lib/auth/fake-nerve";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { json, problem } from "@/lib/auth/fake-nerve";
 import type { Role } from "@/lib/permissions";
 import type { WorkspaceIssueQuery } from "@/lib/issue-list/queries";
 import { loadProjects, projectOf } from "@/store/project/fake-projects";
@@ -97,6 +97,52 @@ it("is read by the workspace's guest, as by its admins and members", async () =>
   read.call.answer(json(200, issuePageOf([issueOf("x")])));
   await read.promise;
   expect(list.group("")?.rows.map((row) => row.id)).toEqual(["x"]);
+});
+
+describe("of projects the tab does not know yet, answered before the workspace's projects are", () => {
+  const news = ["C", "D"].map((id) => projectOf(id, "id-ws", { id }));
+  const known = ["A", "B"].map((id) => projectOf(id, "id-ws", { id }));
+  const DIRECTORY = "/api/v0/workspaces/ws/projects";
+  /** The projects asked for one at a time. */
+  const asked = () =>
+    tab.nerve.calls.map((call) => call.path).filter((path) => /^\/api\/v0\/projects\/\w+$/.test(path));
+  /** The list read while the workspace's projects are, and answered first. */
+  const readBeforeProjects = async () => {
+    const projects = await requestedIssue(
+      tab.nerve,
+      () => tab.app.projectRoot.project.fetchProjects(tab.workspace).catch(() => undefined),
+      ["GET", DIRECTORY]
+    );
+    const list = workspaceList();
+    const read = await requestedIssue(tab.nerve, () => list.fetchFirst(), LIST);
+    read.call.answer(json(200, issuePageOf([createdAt("x", 3, "C"), createdAt("y", 2, "D"), createdAt("z", 1, "C")])));
+    await vi.advanceTimersByTimeAsync(100);
+    expect([list.value, asked()]).toEqual([undefined, []]);
+    return { list, read, projects: projects.call };
+  };
+
+  it("waits for them, and asks for none alone", async () => {
+    const { list, read, projects } = await readBeforeProjects();
+    projects.answer(json(200, { data: [...known, ...news] }));
+    await read.promise;
+    expect(list.group("")?.rows.map((row) => row.id)).toEqual(["x", "y", "z"]);
+    expect(asked()).toEqual([]);
+  });
+
+  it.each([
+    { what: "nerve could not give them", answer: problem(503, "server_busy") },
+    { what: "they are not among them", answer: json(200, { data: known }) },
+  ])("asks for each alone once $what", async ({ answer }) => {
+    const { list, read, projects } = await readBeforeProjects();
+    tab.nerve.respond = (call) => {
+      const one = news.find(({ id }) => call.path === `/api/v0/projects/${id}`);
+      if (one) call.answer(json(200, one));
+    };
+    projects.answer(answer);
+    await read.promise;
+    expect(list.group("")?.rows.map((row) => row.id)).toEqual(["x", "y", "z"]);
+    expect(asked()).toEqual(["/api/v0/projects/C", "/api/v0/projects/D"]);
+  });
 });
 
 /** A write in a project of a workspace, as the write's queue gives it to the lists. */

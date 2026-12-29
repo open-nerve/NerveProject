@@ -78,6 +78,14 @@ it("keeps the newer results when an older query resolves last", async () => {
   expect(host.textContent).toContain("Newest");
   expect(host.textContent).not.toContain("Stale");
 });
+it("leaves the focus in the editor, whose keys choose from the list, as something in it is pressed", async () => {
+  search.mockRejectedValue(new Error("unavailable"));
+  await render("a");
+  await delay();
+  const press = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+  await act(async () => host.querySelector("button")!.dispatchEvent(press));
+  expect(press.defaultPrevented).toBe(true);
+});
 it("asks one search, opened with the list, for all that is typed in it", async () => {
   search.mockResolvedValue(section("Someone"));
   for (const query of ["a", "al", "ali"]) {

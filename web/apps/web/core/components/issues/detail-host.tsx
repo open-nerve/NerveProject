@@ -4,17 +4,13 @@ import { observer } from "mobx-react";
 import { IssueDetailModalContext, useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { usePermissionIdentity } from "@/hooks/use-permission-identity";
 import { isUnavailable } from "@/lib/api-error";
-import { useLeaveConfirmation, type Leaving } from "@/components/common/leave-guard";
+import { endsWithPage, useLeaveConfirmation, type Leaving } from "@/components/common/leave-guard";
 import { IssueDetailInputContext } from "@/hooks/issue-detail/use-issue-detail-input";
 import { IssueDetailInputState } from "@/hooks/issue-detail/detail-input-state";
 import { useLateRefusal } from "@/hooks/use-late-refusal";
 import { IssueDetailModals } from "@/hooks/issue-detail/detail-modals";
 
 let nextHost = 0;
-
-/** A navigation that keeps the path, to another query or anchor, stays on the page and its details. */
-export const endsWithPage = (leaving: Leaving) =>
-  leaving.kind === "page" && leaving.from.pathname !== leaving.to.pathname;
 
 export const IssueDetailHost = observer(function IssueDetailHost({
   workspaceSlug,

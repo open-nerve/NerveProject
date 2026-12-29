@@ -59,7 +59,7 @@ func archiveJobTx(w issueWorld) shared.TxManager {
 
 // archiveRaceJobOn is archiveRaceJob in transactions of tx.
 func archiveRaceJobOn(w issueWorld, tx shared.TxManager, c issueapp.Clock, e shared.EventBatchPublisher, scanned, locked *gate) *issueapp.AutoArchive {
-	p := project.Provide(w.pool, nil)
+	p := project.Provide(w.pool)
 	var policies issueapp.ArchivePolicies = p.ArchivePolicies
 	var states issueapp.StateCatalog = newIssueProjects(p)
 	if scanned != nil {

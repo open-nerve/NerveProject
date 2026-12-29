@@ -6,6 +6,7 @@
 
 import { afterEach, beforeEach, vi } from "vitest";
 import { signedIn } from "@/lib/auth/fake-tab";
+import { lostFocus, watchFocus } from "@/lib/fake-lost-focus";
 import { toasts } from "@/lib/fake-toast";
 
 // The tab is signed in, as login x: a test of another session says so (fake-tab.ts).
@@ -39,11 +40,22 @@ if (typeof document !== "undefined") {
     disconnect() {}
   };
   Object.assign(globalThis, { ResizeObserver: watchesNothing, IntersectionObserver: watchesNothing });
-  Object.assign(Element.prototype, { getAnimations: () => [], scrollIntoView: () => {} });
+  // A mouse's screen, with no preference of its own.
+  window.matchMedia = () => Object.assign(new EventTarget(), { matches: false }) as MediaQueryList;
+  Object.assign(Element.prototype, { getAnimations: () => [], scrollIntoView: () => {}, scrollTo: () => {} });
   // jsdom has no canvas. Match its null capability result for the editor emoji probe.
   // oxlint-disable-next-line no-extend-native -- declares what the test environment lacks; tests only
   HTMLCanvasElement.prototype.getContext = () => null;
   // Here the page has every font, the icons' among them.
   const fonts = Object.assign([{ family: "Material Symbols Rounded" }], { check: () => true });
   Object.defineProperty(document, "fonts", { value: fonts });
+
+  watchFocus();
+  afterEach(() => {
+    const controls = lostFocus();
+    if (controls.length > 0)
+      throw new Error(
+        `Natively disabled with the focus on it, which loading keeps (PlainButton): ${controls.join("\n")}`
+      );
+  });
 }

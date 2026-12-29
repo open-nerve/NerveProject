@@ -5,7 +5,7 @@
 // The page is fake-leaving.tsx's. A comment half written: leaving-comments.test.tsx.
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { button, click, allNamed, settle } from "@/lib/fake-dom";
+import { button, click, settle } from "@/lib/fake-dom";
 import { waitForPickerDOM } from "@/components/assets/fake-image-picker";
 import { problem } from "@/lib/auth/fake-nerve";
 import { imageFile } from "@/store/asset/fake-assets";
@@ -266,6 +266,24 @@ describe.each(["detail", "peek", "intake"] as const)("leaving the page of the %s
     expect(tab.puts[0]!.signal?.aborted, "the upload goes on").toBe(false);
   });
 
+  it("asks while a file is on its way to an image the description was stored without, which changes nothing yet", async () => {
+    await tab.setBody("<p>Original body</p><image-component></image-component>");
+    await open(kind);
+    await waitForPickerDOM(() => !!tab.editor()!.querySelector('input[type="file"]'), "the image's file field");
+    expect(reloadAsks(), "nothing picked").toBe(false);
+    await tab.select([imageFile()], tab.editor()!);
+    await waitForPickerDOM(() => tab.puts.length === 1, "image PUT");
+    await go(-1);
+    expect([question() === undefined, at()]).toEqual([false, HERE]);
+    await stay();
+    expect(tab.puts[0]!.signal?.aborted, "the upload goes on").toBe(false);
+    await act(async () => tab.puts[0]!.answer(new Response(null, { status: 200 })));
+    await waitForPickerDOM(() => !!document.querySelector("img.image-component"), "the uploaded image");
+    await go(-1);
+    expect([question(), at()]).toEqual([undefined, BEFORE]);
+    expect(tab.patches().at(-1)!.body).toEqual({ description_html: expect.stringMatching(/ src="[0-9a-f-]{36}"/) });
+  });
+
   it.each([
     ["emptied", " ", "form.title.required"],
     ["too long", "x".repeat(256), "errors.field.too_long"],
@@ -343,10 +361,7 @@ describe.each(["detail", "peek", "intake"] as const)("leaving the page of the %s
   });
 });
 
-describe.each([
-  ["peek", "common.close_peek_view"],
-  ["intake", "close"],
-] as const)("leaving the %s that the notifications page previews", (kind, close) => {
+describe.each(["peek", "intake"] as const)("leaving the %s that the notifications page previews", (kind) => {
   const marked = () => tab.nerve.calls.filter((call) => call.method === "PATCH" && call.path.includes("notification"));
 
   it("by another notification asks first; kept, that one is neither shown nor marked read", async () => {
@@ -363,12 +378,12 @@ describe.each([
   it("by its close asks first", async () => {
     await openPreview(kind);
     await refusedTitle();
-    await click(allNamed("button", close)[0]);
+    await click("close");
     await settle(400);
     expect([question() === undefined, previewed()]).toEqual([false, "n-first"]);
     await stay();
     expect(tab.titleField()!.value).toBe("Mine");
-    await click(allNamed("button", close)[0]);
+    await click("close");
     await settle(400);
     await discard();
     expect([question(), previewed(), tab.titleField()]).toEqual([undefined, undefined, null]);

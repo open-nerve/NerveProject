@@ -20,5 +20,5 @@ export function useAskedReads(list: { readonly loading: boolean }) {
       .catch(() => undefined)
       .finally(() => runInAction(() => asked.delete(what)));
   };
-  return { asking: asked.size > 0, ask };
+  return { asking: asked.size > 0, askingMore: asked.has("more"), ask };
 }

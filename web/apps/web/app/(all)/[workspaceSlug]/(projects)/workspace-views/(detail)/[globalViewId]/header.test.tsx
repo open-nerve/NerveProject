@@ -9,10 +9,10 @@
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { View, WorkspaceRole } from "@nerve/api-client";
-import { dialog, settle } from "@/lib/fake-dom";
+import { backOnline, dialog, press, settle } from "@/lib/fake-dom";
 import { where } from "@/components/common/fake-quick-actions";
 import { WorkspaceViewRoutes, workspaceViewPageTab } from "@/components/workspace/views/fake-view-page";
-import { json } from "@/lib/auth/fake-nerve";
+import { json, problem } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import Layout from "../layout";
 import Page from "./page";
@@ -90,6 +90,33 @@ it("reads the workspace's own views only once its switcher opens, and goes to th
   expect(page.viewLists()).toHaveLength(1);
 });
 
+/** What the open switcher says besides its options. */
+const said = () => document.querySelector('[role="listbox"] [role="alert"]')?.textContent?.trim();
+const inSwitcher = () => [...document.querySelectorAll('[role="option"]')].map((option) => option.textContent);
+
+it("says in its switcher why the workspace's own views could not be read, with a retry that goes back to its search", async () => {
+  await opened(15);
+  await openSwitcher("default_global_view.all_issues");
+  await until(() => page.viewLists().length === 1, "the workspace's views");
+  await act(async () => page.viewLists()[0]!.answer(problem(503, "server_busy")));
+  expect([inSwitcher(), said()]).toEqual([DEFAULTS, "errors.server_busy common.retry"]);
+  await press("common.retry");
+  await act(async () => page.viewLists()[1]!.answer(json(200, { data: [first, second] })));
+  expect([inSwitcher(), said()]).toEqual([[...DEFAULTS, "First", "Second"], undefined]);
+  expect(document.activeElement).toBe(document.querySelector('[role="listbox"] input'));
+});
+
+it("offers the workspace's own views no more once nerve refuses them, and says so in its switcher, with no retry", async () => {
+  await opened(15);
+  await openSwitcher("default_global_view.all_issues");
+  await until(() => page.viewLists().length === 1, "the workspace's views");
+  await act(async () => page.viewLists()[0]!.answer(json(200, { data: [first, second] })));
+  await backOnline();
+  await until(() => page.viewLists().length === 2, "the workspace's views again");
+  await act(async () => page.viewLists()[1]!.answer(problem(403, "forbidden")));
+  expect([inSwitcher(), said()]).toEqual([DEFAULTS, "errors.forbidden"]);
+});
+
 it("offers the workspace's guest the four default views alone in its switcher, reading none of its own", async () => {
   await opened(5);
   const options = await openSwitcher("default_global_view.all_issues");
@@ -104,7 +131,8 @@ it.each([
   ["its guest", 5, false],
 ] as const)("offers %s (role %i) a new view of the workspace, by the page's dialog: %s", async (_, role, offered) => {
   await opened(role);
-  const add = headerButton("workspace_views.add_view");
+  // the words of a phone's, then those of a wider window's: there are no styles here to hide either
+  const add = headerButton("addworkspace_views.add_view");
   expect(add !== undefined).toBe(offered);
   if (!add) return;
   await act(async () => add.click());

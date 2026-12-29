@@ -1,44 +1,34 @@
 package domain
 
 import (
-	"encoding/base64"
-	"encoding/json"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
+// attachmentCursor is where a page of a host's attachments ends: the host,
+// its kind and id, so that a cursor of one host reads no page of another's;
+// and the last row's id, the list's order.
 type attachmentCursor struct {
-	V     int       `json:"v"`
 	Kind  string    `json:"kind"`
 	ID    uuid.UUID `json:"id"`
 	After uuid.UUID `json:"after"`
 }
 
+// EncodeAttachmentCursor is the cursor after the attachment after of the host
+// of kind and id.
 func EncodeAttachmentCursor(kind string, id, after uuid.UUID) (string, error) {
-	if (kind != "issue" && kind != "comment" && kind != "draft") || id == uuid.Nil() || after == uuid.Nil() {
-		return "", shared.InvalidCursor()
-	}
-	raw, err := json.Marshal(attachmentCursor{V: 1, Kind: kind, ID: id, After: after})
-	if err != nil {
-		return "", err
-	}
-	return base64.RawURLEncoding.EncodeToString(raw), nil
+	return shared.EncodeCursor(attachmentCursor{Kind: kind, ID: id, After: after})
 }
 
-// Compare the complete encoding, not just decoded fields: alternate UUIDs,
-// repeated/unknown JSON keys, whitespace and padded base64 are not our cursor.
+// DecodeAttachmentCursor is the attachment the cursor of the host of kind and
+// id is after; the cursor of another host is none this list can read.
 func DecodeAttachmentCursor(cursor, kind string, id uuid.UUID) (uuid.UUID, error) {
-	raw, err := base64.RawURLEncoding.DecodeString(cursor)
-	if err != nil {
-		return uuid.Nil(), shared.InvalidCursor()
-	}
 	var c attachmentCursor
-	if json.Unmarshal(raw, &c) != nil || c.V != 1 || c.Kind != kind || c.ID != id {
-		return uuid.Nil(), shared.InvalidCursor()
+	if err := shared.DecodeCursor(cursor, &c); err != nil {
+		return uuid.Nil(), err
 	}
-	again, err := EncodeAttachmentCursor(c.Kind, c.ID, c.After)
-	if err != nil || again != cursor {
+	if c.Kind != kind || c.ID != id || c.After == uuid.Nil() {
 		return uuid.Nil(), shared.InvalidCursor()
 	}
 	return c.After, nil

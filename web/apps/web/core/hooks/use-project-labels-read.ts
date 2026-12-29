@@ -11,7 +11,9 @@ import { useSessionSWR } from "@/lib/use-session-swr";
  * notifications page's preview, outside any project's pages, once the caller holds a role in the work item's project
  * (P5b T9). A label dropdown reads them as it opens. Gives whether the read is out, for a caller that waits for it.
  */
-export function useProjectLabelsRead(projectId: string | undefined): Pick<SWRResponse, "isValidating"> {
+export function useProjectLabelsRead(
+  projectId: string | undefined
+): Pick<SWRResponse, "isValidating" | "error" | "mutate"> {
   const { fetchProjectLabels } = useLabel();
   return useSessionSWR(projectId ? ["PROJECT_LABELS", projectId] : null, (id) => fetchProjectLabels(id));
 }

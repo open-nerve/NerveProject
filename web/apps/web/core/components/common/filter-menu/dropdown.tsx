@@ -13,6 +13,7 @@ import { Popover, Transition } from "@headlessui/react";
 // ui
 import { Button } from "@nerve/propel/button";
 import { useTranslation } from "@nerve/i18n";
+import { StayWithButton } from "@nerve/ui";
 
 type Props = {
   children: React.ReactNode;
@@ -24,41 +25,6 @@ type Props = {
   tabIndex?: number;
   menuButton?: React.ReactNode;
   isFiltersApplied?: boolean;
-};
-
-// Popper listens for scrolling and window resizing. Content loading above this button can move it without either
-// event. Follow its geometry only for this panel's Popper lifetime, including its leave transition.
-const followReference: Modifier<"followReference", Record<string, unknown>> = {
-  name: "followReference",
-  enabled: true,
-  phase: "write",
-  fn: () => undefined,
-  effect: ({ state, instance }) => {
-    const view = state.elements.popper.ownerDocument.defaultView;
-    if (!view) return;
-    let previous = state.elements.reference.getBoundingClientRect();
-    let previousPanel = state.elements.popper.getBoundingClientRect();
-    let frame: number;
-    const follow = () => {
-      const current = state.elements.reference.getBoundingClientRect();
-      const currentPanel = state.elements.popper.getBoundingClientRect();
-      if (
-        current.x !== previous.x ||
-        current.y !== previous.y ||
-        current.width !== previous.width ||
-        current.height !== previous.height ||
-        currentPanel.width !== previousPanel.width ||
-        currentPanel.height !== previousPanel.height
-      ) {
-        previous = current;
-        previousPanel = currentPanel;
-        void instance.update();
-      }
-      frame = view.requestAnimationFrame(follow);
-    };
-    frame = view.requestAnimationFrame(follow);
-    return () => view.cancelAnimationFrame(frame);
-  },
 };
 
 // Popper's flip keeps to the side asked for when the panel fits on neither: take the one with more room.
@@ -126,7 +92,7 @@ export function FiltersDropdown(props: Props) {
 
   // The panel is fixed, so to Popper only the window bounds it; the app's top bar is drawn over a part that reaches it.
   const boundary = referenceElement?.ownerDocument.getElementById("app-page") ?? undefined;
-  const { styles, attributes } = usePopper(referenceElement, popperElement, {
+  const { styles, attributes, update } = usePopper(referenceElement, popperElement, {
     placement: placement ?? "auto",
     strategy: "fixed",
     modifiers: [
@@ -134,14 +100,14 @@ export function FiltersDropdown(props: Props) {
       { ...roomierSide, options: { boundary } },
       { name: "preventOverflow", options: { boundary } },
       { ...fitAvailableHeight, options: { boundary } },
-      followReference,
     ],
   });
 
   return (
     <Popover as="div">
-      {({ open }) => (
+      {({ open, close }) => (
         <>
+          {open && <StayWithButton button={referenceElement} panel={popperElement} update={update} close={close} />}
           {menuButton ? (
             <Popover.Button as={React.Fragment}>
               <button

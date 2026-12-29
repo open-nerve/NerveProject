@@ -7,9 +7,15 @@
 import { useEffect, useRef } from "react";
 import { isComposing } from "@nerve/utils";
 
+/**
+ * Calls callback at each press of key that nothing on the page keeps for itself. It listens on the window: React's root
+ * and Base UI's layers listen on the document, where one of them cannot keep a key from a listener beside it. What stops
+ * the key there (stopPropagation), as a calendar, a menu or a tooltip does with the Escape that closes it, wherever the
+ * focus is, has it to itself.
+ */
 const useKeypress = (key: string, callback: (event: KeyboardEvent) => void) => {
   // Keep the latest callback in a ref so callers can pass an inline arrow
-  // without tearing down and re-adding the document listener every render.
+  // without tearing down and re-adding the listener every render.
   const callbackRef = useRef(callback);
 
   useEffect(() => {
@@ -25,10 +31,10 @@ const useKeypress = (key: string, callback: (event: KeyboardEvent) => void) => {
       }
     };
 
-    document.addEventListener("keydown", handleKeydown);
+    window.addEventListener("keydown", handleKeydown);
 
     return () => {
-      document.removeEventListener("keydown", handleKeydown);
+      window.removeEventListener("keydown", handleKeydown);
     };
   }, [key]);
 };

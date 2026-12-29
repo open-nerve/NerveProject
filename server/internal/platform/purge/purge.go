@@ -16,11 +16,12 @@ import (
 )
 
 // Batch is one page's bounds: at most Limit rows deleted before Cutoff, after
-// the ID After, in ID order.
+// the ID After, in ID order; and the Purger's references (Keeping).
 type Batch struct {
-	Cutoff time.Time
-	After  uuid.UUID
-	Limit  int
+	Cutoff     time.Time
+	After      uuid.UUID
+	Limit      int
+	References []Reference
 }
 
 // Page is what a step did of a Batch: the rows it looked at, how many of them
@@ -57,10 +58,19 @@ type Progress struct {
 }
 
 // Purger purges the tables of one module in the order of its steps.
-type Purger struct{ steps []Step }
+type Purger struct {
+	steps      []Step
+	references []Reference
+}
 
 // New is the Purger of steps, a table before the tables it refers to.
 func New(steps []Step) *Purger { return &Purger{steps: slices.Clone(steps)} }
+
+// Keeping is p whose Protected steps pass over the rows that one of references
+// refers to; without any, such a row fails its page.
+func (p *Purger) Keeping(references []Reference) *Purger {
+	return &Purger{steps: p.steps, references: slices.Clone(references)}
+}
 
 // Tables are the tables p purges, in order.
 func (p *Purger) Tables() []string {
@@ -109,7 +119,7 @@ func (p *Purger) Page(ctx context.Context, cutoff time.Time, limit int, cursor C
 	if index < 0 {
 		return result, fmt.Errorf("unknown purge cursor table %q", cursor.Table)
 	}
-	page, err := p.steps[index].Delete(ctx, Batch{Cutoff: cutoff, After: cursor.After, Limit: limit})
+	page, err := p.steps[index].Delete(ctx, Batch{Cutoff: cutoff, After: cursor.After, Limit: limit, References: p.references})
 	if err != nil {
 		err = fmt.Errorf("purge %s: %w", cursor.Table, err)
 	}

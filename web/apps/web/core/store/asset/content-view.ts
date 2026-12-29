@@ -1,7 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { makeObservable, observable, reaction, runInAction } from "mobx";
 import type { RootStore } from "@/store/root.store";
-import type { DetailRegistration } from "@/store/issue/issue-details/resource";
 import { inIntake, intakeEditableBy } from "@/lib/intake/status";
 import { allows, isAdmin } from "@/lib/permissions";
 export type ContentHost =
@@ -9,8 +8,8 @@ export type ContentHost =
   | { kind: "comment"; workspaceID: string; projectID: string; issueID: string; commentID: string }
   | { kind: "draft"; workspaceID: string; projectID: string | null; draftID: string };
 export type ContentUse = "attachment" | "description";
-/** Identity comes from canonical owners; permission generations belong only to IssueRootStore. */
-export class ContentView implements DetailRegistration {
+/** Identity comes from canonical owners; permission generations belong only to the session (SessionStore). */
+export class ContentView {
   private readonly controller = new AbortController();
   private ended = false;
   private readonly permission: number;
@@ -23,10 +22,14 @@ export class ContentView implements DetailRegistration {
     host: ContentHost
   ) {
     this.host = Object.freeze({ ...host });
-    this.permission = root.issue.permissionReads.capture();
+    this.permission = root.session.permissionReads.capture();
     this.actor = root.issue.currentUserId;
     makeObservable<ContentView, "ended">(this, { ended: observable });
-    this.unregister = root.issue.registerResource(this);
+    this.unregister = root.session.watchPermissions((changedID, projectID) => {
+      const { workspaceID, projectID: ownID } = this.host;
+      // A private draft rests on its workspace alone, whatever changes in the project it names.
+      if (workspaceID === changedID && (!projectID || ownID === projectID) && !this.current) this.dispose();
+    });
     this.stopOwner = reaction(
       () => this.ownerMatches(),
       (matches) => {
@@ -39,11 +42,11 @@ export class ContentView implements DetailRegistration {
     return this.controller.signal;
   }
   get current(): boolean {
-    if (this.ended || !this.root.issue.active || !this.ownerMatches()) return false;
+    if (this.ended || !this.root.session.active || !this.ownerMatches()) return false;
     const { workspaceID, projectID, kind } = this.host;
     return kind === "draft"
-      ? this.root.issue.permissionReads.currentWorkspace(this.permission, workspaceID)
-      : this.root.issue.permissionReads.current(this.permission, workspaceID, [projectID], true);
+      ? this.root.session.permissionReads.currentWorkspace(this.permission, workspaceID)
+      : this.root.session.permissionReads.current(this.permission, workspaceID, [projectID], true);
   }
   private workspace() {
     return this.root.workspaceRoot.workspaces?.find((row) => row.id === this.host.workspaceID);
@@ -98,13 +101,6 @@ export class ContentView implements DetailRegistration {
     return (
       !!issue && !issue.archived_at && !!project && !project.archived_at && isAdmin(this.projectRole(host.projectID))
     );
-  }
-  affects(workspaceID: string, projectID?: string): boolean {
-    return this.host.workspaceID === workspaceID && (!projectID || this.host.projectID === projectID);
-  }
-  invalidate(): void {
-    // A private draft rests on its workspace alone, whatever changes in the project it names.
-    if (!this.current) this.dispose();
   }
   dispose(): void {
     if (this.ended) return;

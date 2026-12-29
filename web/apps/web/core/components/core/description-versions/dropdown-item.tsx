@@ -39,9 +39,9 @@ export const DescriptionVersionsDropdownItem = observer(function DescriptionVers
           source={{ kind: "member", workspaceID: workspaceID ?? "", memberID: version.ownerId }}
         />
       </span>
-      <p className="flex items-center gap-1.5 text-11 text-secondary">
-        <span className="font-medium">{versionCreator?.display_name ?? t("common.deactivated_user")}</span>
-        <span>{calculateTimeAgo(version.lastSavedAt, language)}</span>
+      <p className="flex min-w-0 items-center gap-1.5 text-11 text-secondary">
+        <span className="truncate font-medium">{versionCreator?.display_name ?? t("common.deactivated_user")}</span>
+        <span className="flex-shrink-0">{calculateTimeAgo(version.lastSavedAt, language)}</span>
       </p>
     </CustomMenu.MenuItem>
   );

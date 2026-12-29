@@ -9,8 +9,6 @@ import (
 	"strings"
 	"testing"
 	"uuid"
-
-	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 )
 
 // signedFiles are the files whose URLs the signed reads answer: an avatar,
@@ -71,13 +69,6 @@ func (w issueWorld) around(t *testing.T, reads []signedRead, commit func()) []ar
 		out[i] = aroundCommit{signedRead: read, earlier: stops[i].earlier(), later: stops[i].later()}
 	}
 	return out
-}
-
-// newSignedWorld is newObservedIssueWorld with connections enough for every
-// signed read to hold one twice.
-func newSignedWorld(t *testing.T) issueWorld {
-	t.Helper()
-	return newObservedIssueWorldWith(t, func(cfg *config.Config) { cfg.Database.MaxConns = 24 })
 }
 
 // eachString calls visit with every string of value, an answer decoded, and
@@ -210,7 +201,7 @@ func TestASignedReadIsOneSnapshot(t *testing.T) {
 		}, ofTheLink},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			w := newSignedWorld(t)
+			w := newObservedIssueWorld(t)
 			f := newSignedFiles(t, w, "bob")
 			by, commit := tt.change(t, w, f)
 			var reads []signedRead
@@ -239,7 +230,7 @@ func TestASignedReadIsOneSnapshot(t *testing.T) {
 // old ones, one after it the new ones, and neither leaves an image out.
 func TestASignedReadShowsTheImagesOfItsSnapshot(t *testing.T) {
 	t.Parallel()
-	w := newSignedWorld(t)
+	w := newObservedIssueWorld(t)
 	f := newSignedFiles(t, w, "bob")
 	var drawn bytes.Buffer
 	if err := png.Encode(&drawn, image.NewGray(image.Rect(0, 0, 5, 4))); err != nil {

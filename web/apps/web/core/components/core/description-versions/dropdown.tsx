@@ -41,17 +41,22 @@ export const DescriptionVersionsDropdown = observer(function DescriptionVersions
   return (
     <CustomMenu
       label={
-        <div className="flex items-center gap-1 text-tertiary">
+        <div className="flex min-w-0 items-center gap-1 text-tertiary">
           <span className="grid size-4 flex-shrink-0 place-items-center">
             <HistoryOutline className="size-3.5" />
           </span>
-          <p className="text-11">
-            {t("description_versions.last_edited_by")}{" "}
-            <span className="font-medium">{lastUpdatedByUserDisplayName || t("common.deactivated_user")}</span>{" "}
-            {calculateTimeAgo(lastUpdatedAt, language)}
+          {/* a name too long for the line is cut short, the time never: it goes below the name where there is no room */}
+          <p className="flex min-w-0 flex-wrap gap-x-1 text-11">
+            <span className="max-w-max grow basis-24 truncate">
+              {t("description_versions.last_edited_by")}{" "}
+              <span className="font-medium">{lastUpdatedByUserDisplayName || t("common.deactivated_user")}</span>
+            </span>{" "}
+            <span className="whitespace-normal">{calculateTimeAgo(lastUpdatedAt, language)}</span>
           </p>
         </div>
       }
+      className="w-max max-w-full"
+      buttonClassName="max-w-full"
       noBorder
       noChevron={disabled}
       placement="bottom-end"

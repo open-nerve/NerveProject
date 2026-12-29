@@ -173,3 +173,59 @@ describe("ModalCore, an Escape", () => {
     expect(await escape(search)).toBe(true);
   });
 });
+
+const isMarked = () => document.documentElement.hasAttribute("data-dialog-open");
+it("says on the page's root that a dialog is open for as long as one is, one over another among them", async () => {
+  const draw = (outer: boolean, inner: boolean) =>
+    act(async () =>
+      root.render(
+        <ModalCore isOpen={outer} handleClose={() => undefined}>
+          <ModalTitle>Outer</ModalTitle>
+          <button type="button">one</button>
+          <ModalCore isOpen={inner} handleClose={() => undefined}>
+            <ModalTitle>Inner</ModalTitle>
+            <button type="button">two</button>
+          </ModalCore>
+        </ModalCore>
+      )
+    );
+  const seen = [isMarked()];
+  for (const [outer, inner] of [
+    [false, false],
+    [true, false],
+    [true, true],
+    [true, false],
+    [false, false],
+    [true, false],
+  ] as const) {
+    // oxlint-disable-next-line no-await-in-loop -- one after another
+    await draw(outer, inner);
+    seen.push(isMarked());
+  }
+  expect(seen).toEqual([false, false, true, true, true, false, true]);
+  await act(async () => root.render(null));
+  expect(isMarked()).toBe(false);
+});
+
+it("does not say it of a dialog that has the toasts stay at the page's foot, but does of one open with it", async () => {
+  const draw = (isOtherOpen: boolean) =>
+    act(async () =>
+      root.render(
+        <>
+          <ModalCore isOpen={isOtherOpen} handleClose={() => undefined}>
+            <button type="button">one</button>
+          </ModalCore>
+          <ModalCore isOpen handleClose={() => undefined} toastsFromTop={false}>
+            <button type="button">two</button>
+          </ModalCore>
+        </>
+      )
+    );
+  await draw(false);
+  expect([document.querySelectorAll('[role="dialog"]').length, isMarked()]).toEqual([1, false]);
+  await draw(true);
+  expect(isMarked()).toBe(true);
+  await draw(false);
+  expect(isMarked()).toBe(false);
+  await act(async () => root.render(null));
+});

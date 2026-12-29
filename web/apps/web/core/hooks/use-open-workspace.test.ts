@@ -5,11 +5,12 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { heldChange, lateSettlings, pageSettled, settledYet, switchAccount } from "@/lib/auth/fake-tab";
+import { drawnOnce } from "@/lib/fake-component";
 import { refusal } from "@/lib/fake-refusal";
 import { useOpenWorkspace } from "./use-open-workspace";
 
-// How a page opens a workspace the caller has just joined (M3 design 3.14, 7.1): the hook runs as a plain function,
-// with stand-ins for the router and the profile's store, whose change nerve answers when the test says. Its session is
+// How a page opens a workspace the caller has just joined (M3 design 3.14, 7.1): the hook runs in a component drawn
+// once, with stand-ins for the router and the profile's store, whose change nerve answers when the test says. Its session is
 // fake-tab.ts's.
 
 const page = vi.hoisted(() => ({ updateUserProfile: vi.fn(), navigate: vi.fn() }));
@@ -17,6 +18,8 @@ vi.mock("react-router", () => ({ useNavigate: () => page.navigate }));
 vi.mock("@/hooks/store/user", () => ({ useUserProfile: () => ({ updateUserProfile: page.updateUserProfile }) }));
 
 const acme = { id: "id-acme", slug: "acme" };
+/** Opens acme from a page. */
+const openAcme = () => drawnOnce(useOpenWorkspace)(acme);
 
 beforeEach(() => {
   page.updateUserProfile.mockReset();
@@ -26,7 +29,7 @@ beforeEach(() => {
 
 describe("useOpenWorkspace", () => {
   it("writes the workspace as the one opened last, then goes there", async () => {
-    await useOpenWorkspace()(acme);
+    await openAcme();
     expect(page.updateUserProfile.mock.calls).toEqual([[{ last_workspace_id: "id-acme" }]]);
     expect(page.navigate.mock.calls).toEqual([["/acme"]]);
   });
@@ -34,7 +37,7 @@ describe("useOpenWorkspace", () => {
   it("settles once the workspace's page has opened", async () => {
     const opening = heldChange<undefined>();
     page.navigate.mockReturnValueOnce(opening.sent);
-    const settled = settledYet(useOpenWorkspace()(acme));
+    const settled = settledYet(openAcme());
     await pageSettled();
     expect([page.navigate.mock.calls, settled()]).toEqual([[["/acme"]], false]);
     opening.answer(undefined);
@@ -44,7 +47,7 @@ describe("useOpenWorkspace", () => {
 
   it("goes there when nerve does not save it", async () => {
     page.updateUserProfile.mockRejectedValueOnce(refusal(500, "internal_error"));
-    await useOpenWorkspace()(acme);
+    await openAcme();
     expect(page.navigate.mock.calls).toEqual([["/acme"]]);
   });
 
@@ -53,7 +56,7 @@ describe("useOpenWorkspace", () => {
     async ({ settle }) => {
       const written = heldChange<undefined>();
       page.updateUserProfile.mockReturnValueOnce(written.sent);
-      const opened = useOpenWorkspace()(acme);
+      const opened = openAcme();
       switchAccount();
       settle(written);
       await opened;

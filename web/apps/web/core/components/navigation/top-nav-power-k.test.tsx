@@ -191,6 +191,17 @@ it("the page's search command opens the panel and puts the focus in the box; a f
   expect(tab.app.powerK.openTopNavSearch).toBeNull();
 });
 
+it("a press on the box opens the panel where the box has the focus already, as Tab gave it, too", async () => {
+  await act(async () => input().focus());
+  expect(host.querySelector("[cmdk-list]")).toBeNull();
+  await act(async () => void input().dispatchEvent(new MouseEvent("mousedown", { bubbles: true })));
+  expect(host.querySelector("[cmdk-list]")).not.toBeNull();
+  // and the press is over with: the focus given back later opens nothing
+  await key("Escape", {}, input());
+  await act(async () => input().focus());
+  expect(host.querySelector("[cmdk-list]")).toBeNull();
+});
+
 it.each(["Escape", "a command picked with the arrow keys"])(
   "the box closed by %s takes back no focus as a dialog opened since closes: the page's keys are the page's",
   async (how) => {
@@ -210,8 +221,10 @@ it.each(["Escape", "a command picked with the arrow keys"])(
       });
     await palette(false);
     await ask("held");
-    if (how === "Escape") await key("Escape", {}, input());
-    else {
+    if (how === "Escape") {
+      await key("Escape", {}, input());
+      await key("Escape", {}, input());
+    } else {
       await settle(500);
       await answer("a");
       await key("ArrowDown", {}, input());
@@ -227,12 +240,15 @@ it.each(["Escape", "a command picked with the arrow keys"])(
   }
 );
 
-it("Escape empties the search and closes the box at once", async () => {
+it("Escape empties the search first, the cursor still in the box, and closes the box once it is empty", async () => {
+  const open = () => host.querySelector("[cmdk-list]") !== null;
   await ask("held");
   await key("Escape", { isComposing: true }, input());
-  expect(input().value).toBe("held");
+  expect([input().value, open()]).toEqual(["held", true]);
   await key("Escape", {}, input());
-  expect([input().value, host.querySelector("[cmdk-list]")]).toEqual(["", null]);
+  expect([input().value, open(), document.activeElement === input()]).toEqual(["", true, true]);
+  await key("Escape", {}, input());
+  expect([open(), document.activeElement === input()]).toEqual([false, false]);
 });
 
 it("Backspace in the empty box takes the page's own commands away, until it opens again", async () => {

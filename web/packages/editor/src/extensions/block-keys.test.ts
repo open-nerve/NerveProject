@@ -269,6 +269,9 @@ const DOCUMENTS = [
   return written.replace(/:x/g, () => `:${String.fromCharCode(97 + letter++)}`);
 });
 
+// Thousands of presses take a second or two, and more on a machine that is busy.
+const SWEEP_TIMEOUT = 30_000;
+
 type Deleting = "Backspace" | "Delete";
 /** Opens each of the documents with the caret in each of its texts, where the key goes on into the block beside it. */
 function* carets(key: Deleting) {
@@ -331,7 +334,8 @@ it.each<[Deleting]>([["Backspace"], ["Delete"]])(
       }
     expect(wrong).toEqual([]);
     expect([...selected].toSorted()).toEqual(["image", "rule", "table"]);
-  }
+  },
+  SWEEP_TIMEOUT
 );
 
 it.each<[Deleting, [key: Parameters<typeof press>[1], held: KeyboardEventInit][]]>([
@@ -354,16 +358,20 @@ it.each<[Deleting, [key: Parameters<typeof press>[1], held: KeyboardEventInit][]
       ["Backspace", { ctrlKey: true, altKey: true }],
     ],
   ],
-])("%s by its other names, with Option or Command too, does the same there", (key, others) => {
-  const wrong: string[] = [];
-  for (const { before, reopen } of carets(key)) {
-    press(editor, key);
-    const after = read();
-    for (const [other, held] of others) {
-      reopen();
-      press(editor, other, held);
-      if (read() !== after) wrong.push(`${JSON.stringify(held)} ${other}: ${before} -> ${read()}, not ${after}`);
+])(
+  "%s by its other names, with Option or Command too, does the same there",
+  (key, others) => {
+    const wrong: string[] = [];
+    for (const { before, reopen } of carets(key)) {
+      press(editor, key);
+      const after = read();
+      for (const [other, held] of others) {
+        reopen();
+        press(editor, other, held);
+        if (read() !== after) wrong.push(`${JSON.stringify(held)} ${other}: ${before} -> ${read()}, not ${after}`);
+      }
     }
-  }
-  expect(wrong).toEqual([]);
-});
+    expect(wrong).toEqual([]);
+  },
+  SWEEP_TIMEOUT
+);

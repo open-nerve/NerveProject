@@ -30,10 +30,7 @@ func seedAssetPurgeTree(t *testing.T, pool *pgxpool.Pool, user uuid.UUID) assetP
 	insertProject(t, pool, r.project, r.workspace, "TREE")
 	insertState(t, pool, r.state, r.workspace, r.project, "Todo")
 	insertIssue(t, pool, r.issue, issuePlace{r.workspace, r.project, r.state}, 1, "Tree")
-	if _, err := pool.Exec(t.Context(), "INSERT INTO issue_comments(id,workspace_id,project_id,issue_id,actor_id) VALUES($1,$2,$3,$4,$5)",
-		r.comment, r.workspace, r.project, r.issue, user); err != nil {
-		t.Fatal(err)
-	}
+	insertIssueComment(t, pool, r.comment, itemPlace{r.workspace, r.project, r.issue}, user)
 	insertDraft(t, pool, r.draft, r.workspace, user, columns{"project_id": r.project})
 	return r
 }
@@ -111,11 +108,11 @@ func TestAssetProtectedParentsProgressAndConverge(t *testing.T) {
 				var p purger
 				switch target {
 				case "states", "projects":
-					p = project.Provide(pool, refs).Purger
+					p = project.Provide(pool).Purger.Keeping(refs)
 				case "workspaces":
-					p = workspace.Provide(pool, refs).Purger
+					p = workspace.Provide(pool).Purger.Keeping(refs)
 				default:
-					p = issue.Provide(pool, refs).Purger
+					p = issue.Provide(pool).Purger.Keeping(refs)
 				}
 				scan, deleted, blocked := drainAssetParentTable(t, p, target, cutoff, batch)
 				if scan != 3 || deleted != 1 || blocked != 2 {

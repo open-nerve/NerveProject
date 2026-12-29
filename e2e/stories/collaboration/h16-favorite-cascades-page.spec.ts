@@ -318,6 +318,7 @@ test("H16 (page): alice archives and deletes projects whose parts she favors", a
   await test.step("The archived projects, and back: their code loaded before any route is (WebKit's preloads)", async () => {
     await archives.click();
     await expectArrival(page, `/${slug}/projects/archives`);
+    await expect(page.getByText("No projects archived", { exact: true })).toBeVisible();
     await readsSettled(recorded);
     await page.goBack();
     await expect(page.getByRole("article", { name: "Arc", exact: true })).toBeVisible();

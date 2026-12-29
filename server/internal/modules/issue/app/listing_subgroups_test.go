@@ -61,7 +61,7 @@ func TestIssueSubgroupsListing(t *testing.T) {
 }
 
 func TestIssueCellContinuation(t *testing.T) {
-	for _, mode := range []string{"first", "past end", "absent", "empty first"} {
+	for _, mode := range []string{"first", "past end", "absent", "empty first", "empty first, its lane too", "empty first, its group and lane too"} {
 		t.Run(mode, func(t *testing.T) {
 			l, f, in := listingFixture(t)
 			group, lane := "none", "high"
@@ -70,27 +70,47 @@ func TestIssueCellContinuation(t *testing.T) {
 			in.Query.Filters.Labels.IDs = []uuid.UUID{uuid.NewV7()}
 			in.Query.Filters.Assignees.IDs = []uuid.UUID{bob}
 			r := cellRecord(uuid.NewV7(), group, lane, nil)
-			f.pages = [][]app.ListRecord{{r}}
-			want := int64(2)
-			if mode != "first" {
+			// what else its group holds, and its lane
+			inGroup, inLane := groupRecord(uuid.NewV7(), group, 3, nil), groupRecord(uuid.NewV7(), lane, 4, nil)
+			want, wantGroup, wantLane := int64(2), int64(3), int64(4)
+			switch mode {
+			case "first":
+				f.pages = [][]app.ListRecord{{r}}
+			case "past end":
 				f.pages = [][]app.ListRecord{nil, {r}}
+			case "absent":
+				f.pages = [][]app.ListRecord{nil, nil, {inGroup}, {inLane}}
+			case "empty first":
+				f.pages = [][]app.ListRecord{nil, {inGroup}, {inLane}}
+			case "empty first, its lane too":
+				f.pages = [][]app.ListRecord{nil, {inGroup}, nil}
+				wantLane = 0
+			case "empty first, its group and lane too":
+				f.pages = [][]app.ListRecord{nil, nil, nil, {r}}
+				wantGroup, wantLane = 0, 0
+			}
+			if mode == "past end" || mode == "absent" {
 				in.Query.Cursor = &r.Position
 			}
-			if mode == "absent" || mode == "empty first" {
-				f.pages = [][]app.ListRecord{nil, nil, {r}}
+			if mode != "first" && mode != "past end" {
 				want = 0
-			}
-			if mode == "empty first" {
-				f.pages = f.pages[1:]
-				in.Query.Cursor = nil
 			}
 			before := in.Query
 			page, err := l.Read(f.ctx, in)
 			if err != nil || page.Total != want || page.Data == nil || page.Groups != nil || page.SubgroupTotals != nil || page.NextCursor != "" {
 				t.Fatalf("selected cell %+v %v", page, err)
 			}
-			if page.WholeTotal == nil || *page.WholeTotal != r.Total {
-				t.Fatalf("the whole list's total %v, want %d", page.WholeTotal, r.Total)
+			for _, total := range []struct {
+				of   string
+				got  *int64
+				want int64
+			}{{"the whole list", page.WholeTotal, r.Total}, {"its group", page.GroupTotal, wantGroup}, {"its lane", page.SubgroupTotal, wantLane}} {
+				if total.got == nil {
+					t.Fatalf("no total of %s, want %d", total.of, total.want)
+				}
+				if *total.got != total.want {
+					t.Fatalf("the total of %s is %d, want %d", total.of, *total.got, total.want)
+				}
 			}
 			if !reflect.DeepEqual(before, in.Query) {
 				t.Fatalf("input query mutated: before = %+v, want %+v", before, in.Query)
@@ -102,7 +122,10 @@ func TestIssueCellContinuation(t *testing.T) {
 				wantReads = append(wantReads, first)
 			}
 			if want == 0 {
-				wantReads = append(wantReads, ofTheWholeList(f.reads[0]))
+				wantReads = append(wantReads, ofTheGroup(f.reads[0], "label_id", group), ofTheGroup(f.reads[0], "priority", lane))
+				if wantGroup+wantLane == 0 {
+					wantReads = append(wantReads, ofTheWholeList(f.reads[0]))
+				}
 			}
 			if !reflect.DeepEqual(f.reads, wantReads) {
 				t.Fatalf("reads %+v; want %+v", f.reads, wantReads)

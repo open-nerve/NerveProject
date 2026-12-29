@@ -52,7 +52,7 @@ test("W3, H18 (page): the admin changes the workspace's settings and deletes it"
     await pickTimeZone(page, "UTC", "Asia/Shanghai");
     await expect(page.getByRole("button", { name: "Beijing" })).toBeFocused();
   });
-  await test.step("The page sends the fields its form edits, the size as nerve's OrganizationSize names it", async () => {
+  await test.step("The page sends the fields changed, the size as nerve's OrganizationSize names it", async () => {
     const updated = await sentTo(page, "PATCH", `/api/v0/workspaces/${slug}`, () =>
       page.getByRole("button", { name: "Update workspace" }).click()
     );
@@ -84,17 +84,18 @@ test("W3, H18 (page): the admin changes the workspace's settings and deletes it"
   });
 
   await test.step("Made an admin, the member demotes the admin while his page is open", async () => {
-    // Nerve refuses his next update, and the page says why and lets him try again. Made an admin again, he goes
-    // on.
+    // Nerve refuses his next update, of the one field he changed, and the page says why and lets him try again. Made
+    // an admin again, he goes on.
     const adminId = await accountId(api, admin.access_token);
     await changeRole(api, admin.access_token, slug, memberId, 20);
     await changeRole(api, member.access_token, slug, adminId, 15);
-    const refused = await answerTo(page, "PATCH", `/api/v0/workspaces/${slug}`, () =>
-      page.getByRole("button", { name: "Update workspace" }).click()
-    );
-    expect(refused.status()).toBe(403);
+    const update = page.getByRole("button", { name: "Update workspace" });
+    await expect(update).toBeDisabled();
+    await page.locator("#name").fill("Acme Limited");
+    const refused = await sentTo(page, "PATCH", `/api/v0/workspaces/${slug}`, () => update.click());
+    expect([refused.answer.status(), refused.body]).toEqual([403, { name: "Acme Limited" }]);
     await expect(page.getByText("Your role does not allow this.")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Update workspace" })).toBeEnabled();
+    await expect(update).toBeEnabled();
     await changeRole(api, member.access_token, slug, adminId, 20);
   });
 

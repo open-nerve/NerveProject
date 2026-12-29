@@ -29,6 +29,27 @@ export async function chooseByKeyboard(page: Page, button: Locator, item: string
   await page.keyboard.press("Enter");
 }
 
+/** Expects the items of the menu open on page to stand one under another, each whole within the menu's sides. */
+export async function expectItemsStacked(page: Page): Promise<void> {
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeVisible();
+  const boxes = await menu.evaluate((element) =>
+    [element, ...Array.from(element.querySelectorAll("[role=menuitem]"))].map((one) => {
+      const { left, right, top, bottom } = one.getBoundingClientRect();
+      return { name: one.textContent, left, right, top, bottom };
+    })
+  );
+  const [around, ...items] = boxes;
+  expect(items.length, "the menu's items").toBeGreaterThan(1);
+  let above = around!.top;
+  for (const item of items) {
+    expect(item.left, `${item.name}'s left side`).toBeGreaterThanOrEqual(around!.left);
+    expect(item.right, `${item.name}'s right side`).toBeLessThanOrEqual(around!.right);
+    expect(item.top, `${item.name}, under the one before`).toBeGreaterThanOrEqual(above);
+    above = item.bottom;
+  }
+}
+
 /**
  * Checks that the one list open on page shows beside button, which opened it (M2 design 7.7): right under it or
  * over it, and lined up with it, not where the page begins.

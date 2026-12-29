@@ -206,6 +206,7 @@ test("I11 (page): real comment input ignores IME and empty submission, retains a
   expect((await editHeld.release()).status()).toBe(200);
   await expect(row.getByText("Edited comment", { exact: true })).toBeVisible();
   await expect(editable(row)).toHaveCount(0);
+  await expect(options).toBeFocused();
   expect(watch.apiRequests.filter((request) => request === `PATCH ${editPath}`)).toHaveLength(1);
   await expectListPageQuiet(page, watch, {
     failures: [`422 POST ${path}`],
@@ -214,6 +215,48 @@ test("I11 (page): real comment input ignores IME and empty submission, retains a
         ? []
         : ["Failed to load resource: the server responded with a status of 422 (Unprocessable Entity)"],
   });
+});
+
+// The answer to an edit comes when it comes: the page stays where its author has scrolled it to meanwhile. The focus is
+// on the comment's menu then; once he has pressed elsewhere, on nothing, it is left so.
+test("I11 (page): an edit saved after its author has scrolled away leaves the page and the focus where he is", async ({
+  api,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const { token, email } = seed.member;
+  const issue = await createIssue(api, token, seed.project.id, { name: "Much to say" });
+  const long = "Words that go on for long enough to break into another line of the column. ".repeat(4);
+  for (let index = 0; index < 12; index += 1)
+    await createIssueComment(api, token, issue.id, `<p>Filler ${index}</p><p>${long}</p>`);
+  const last = await createIssueComment(api, token, issue.id, "<p>Last</p>");
+  const watch = await openIssueDetail(page, seed, issue);
+  const row = commentOf(page, last.id);
+  const options = row.getByRole("button", { name: `Options for ${shownNameOf(email)}’s comment`, exact: true });
+  const title = page.getByText(`${seed.project.identifier}-${issue.sequence_id}`, { exact: true }).last();
+  for (const [text, isPressed] of [
+    ["Scrolled away", false],
+    ["Pressed elsewhere", true],
+  ] as const) {
+    await options.focus();
+    await page.keyboard.press("Enter");
+    await page.getByRole("menuitem", { name: "Edit", exact: true }).press("Enter");
+    const editing = editable(row);
+    await expect(editing).toBeFocused();
+    await editing.press("ControlOrMeta+A");
+    await page.keyboard.insertText(text);
+    const held = await sentHeld(page, "PATCH", `/api/v0/issue-comments/${last.id}`, () => editing.press("Enter"));
+    await expect(saveButton(row)).toBeFocused();
+    await title.scrollIntoViewIfNeeded();
+    await expect(row).not.toBeInViewport();
+    if (isPressed) await page.getByText("Properties", { exact: true }).click();
+    expect((await held.release()).status()).toBe(200);
+    await expect(editable(row)).toHaveCount(0);
+    await expect(isPressed ? page.locator("body") : options).toBeFocused();
+    await expect(title).toBeInViewport();
+    await expect(row).not.toBeInViewport();
+  }
+  await expectListPageQuiet(page, watch);
 });
 
 test("I11 (page): a named comment menu lets a project administrator delete another author but never edit", async ({

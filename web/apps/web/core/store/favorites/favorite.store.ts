@@ -46,7 +46,7 @@ export interface IFavoriteStore extends IFavoriteChanges {
  */
 export class FavoriteStore implements IFavoriteStore {
   /** Each workspace's favorites, by its id, in nerve's order, reconciled between reads and changes. */
-  readonly lists = new ReconciledByKey<Favorite[]>();
+  private readonly lists = new ReconciledByKey<Favorite[]>();
   // services
   private readonly service: FavoritesService;
   /** The changes of the favorites, which write nerve's answers into the lists. */

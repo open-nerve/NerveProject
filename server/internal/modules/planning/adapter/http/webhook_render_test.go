@@ -78,16 +78,21 @@ func TestAVisiblePlanningRenderIsItsContractShape(t *testing.T) {
 }
 
 // A gone cycle or module has no data, only its project; a hidden one has nothing; an error is the render's error
-// (M8 P2c spec 2.9).
+// (M8 P2c spec 2.9), and goes with whether he was judged to read the resource before it.
 func TestAGoneOrHiddenPlanningRenderHasNoData(t *testing.T) {
 	project, reader, id := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	gone := &fakeWebhookRender{cycle: app.RenderedCycle{Seen: shared.RenderGone, ProjectID: project},
 		module: app.RenderedModule{Seen: shared.RenderGone, ProjectID: project}}
-	for _, f := range []*fakeWebhookRender{gone, {}, {err: errors.New("connection reset")}} {
-		t.Run(fmt.Sprintf("gone %t, err %v", f == gone, f.err), func(t *testing.T) {
+	reset := errors.New("connection reset")
+	judged := &fakeWebhookRender{cycle: app.RenderedCycle{Seen: shared.RenderVisible}, module: app.RenderedModule{Seen: shared.RenderVisible}, err: reset}
+	for _, f := range []*fakeWebhookRender{gone, {}, {err: reset}, judged} {
+		t.Run(fmt.Sprintf("gone %t, judged %t, err %v", f == gone, f == judged, f.err), func(t *testing.T) {
 			want := shared.Rendering{}
-			if f == gone {
+			switch f {
+			case gone:
 				want = shared.Rendering{Seen: shared.RenderGone, ProjectID: project}
+			case judged:
+				want.Seen = shared.RenderVisible
 			}
 			renderer := httpadapter.NewWebhookRenderer(f)
 			for name, render := range map[string]func(context.Context, uuid.UUID, uuid.UUID) (shared.Rendering, error){

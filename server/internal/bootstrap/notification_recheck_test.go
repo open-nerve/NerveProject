@@ -121,3 +121,42 @@ func TestTheFanoutDecidesItsReceiversWhenItRuns(t *testing.T) {
 		})
 	}
 }
+
+// A change is notified of to those who followed the work item when it was made (M7 P1b spec 2.4), not to one who follows
+// it between the change and its fan-out: wanda follows alice's work item before she makes its priority high and assigns
+// it to walt, bob after, before she makes it low; the fan-outs of the two run then. wanda is notified of both,
+// walt, whom the first subscribed, of his own assignment and the rest, bob of the second alone.
+func TestAFanoutNotifiesThoseWhoFollowedWhenTheChangeWasMade(t *testing.T) {
+	t.Parallel()
+	w := newHeldFanoutWorld(t, func(*config.Config) {})
+	for _, name := range []string{"walt", "wanda"} {
+		w.makeMember(t, name, w.web, shared.RoleAdmin)
+	}
+	item := w.newWorkItemBy(t, "alice", w.web, `{"name":"Followed"}`)
+	path := "/api/v0/issues/" + item.String()
+	follow := func(name string) {
+		t.Helper()
+		w.send(t, name, http.MethodPost, path+"/subscribe", "", http.StatusNoContent)
+	}
+	follow("wanda")
+	w.send(t, "alice", http.MethodPatch, path, fmt.Sprintf(`{"priority":"high","assignee_ids":[%q]}`, w.ids["walt"]), http.StatusOK)
+	follow("bob")
+	w.send(t, "alice", http.MethodPatch, path, `{"priority":"low"}`, http.StatusOK)
+	releaseFanouts(t, w.pool)
+	waitForFanouts(t, w.pool)
+
+	got := map[string][]string{}
+	for _, n := range notifiedOf(t, w.pool, item) {
+		for _, name := range []string{"alice", "bob", "walt", "wanda"} {
+			if n.Receiver == w.ids[name] {
+				got[name] = append(got[name], n.Field)
+			}
+		}
+	}
+	for _, fields := range got {
+		slices.Sort(fields)
+	}
+	if want := map[string][]string{"bob": {"priority"}, "walt": {"assignees", "priority", "priority"}, "wanda": {"assignees", "priority", "priority"}}; !reflect.DeepEqual(got, want) {
+		t.Errorf("notified %v; want %v", got, want)
+	}
+}

@@ -98,7 +98,7 @@ it("real table continuation retains order and cursor, deduplicates, detaches on 
   });
   await until(() => lists().length === 2, "continuation");
   expect(document.activeElement).toBe(more);
-  expect(more!.disabled).toBe(true);
+  expect(more!.ariaDisabled).toBe("true");
   expect(lists()[1]!.query).toEqual({
     order_by: "sub_issues_count",
     sub_issue: "true",
@@ -107,7 +107,8 @@ it("real table continuation retains order and cursor, deduplicates, detaches on 
   });
   await act(async () => lists()[1]!.answer(problem(503, "internal_error")));
   expect(intersections.size).toBe(0);
-  expect(toasts).toHaveLength(1);
+  expect(host.querySelector('[role="alert"]')?.textContent).toContain("common.reread_failed");
+  expect(toasts).toEqual([]);
   expect(host.textContent).toContain("second");
   await act(async () => {
     button("common.retry").click();

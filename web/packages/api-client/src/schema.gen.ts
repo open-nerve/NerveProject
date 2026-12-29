@@ -111,7 +111,7 @@ export interface paths {
         put?: never;
         /**
          * Copy a file
-         * @description Makes a new file of the bytes of one the caller may read (getAsset), for a purpose and a scope they may prepare a file for (createAsset). It needs no upload: the new file is uploaded, and attached or waiting to be used as after completeAsset. The source is looked at first; one not confirmed answers asset.not_uploaded. Every request makes a new file: one sent again because its answer was lost makes a second. An archived project refuses it (project.archived), and so does an archived work item (issue.archived). For a work item still in its project's intake, only the project's admins and the one who submitted it may copy one to it (forbidden), while the project's intake is turned on (issue.intake_disabled) and the work item is pending or snoozed (issue.intake_closed).
+         * @description Makes a new file of the bytes of one the caller may read (getAsset), for a purpose and a scope they may prepare a file for (createAsset). It needs no upload: the new file is uploaded, and attached or waiting to be used as after completeAsset. The source is looked at first; one not confirmed answers asset.not_uploaded. Every request makes a new file: one sent again because its answer was lost makes a second. One that answers a problem leaves none, except outcome_unknown: the new file may be there, whole. Should nerve fail to delete what the failed one began, a pending file is left, and holds the publishing of its draft back (publishDraft), until the caller deletes it or nerve's next cleanup does, hourly by default. An archived project refuses it (project.archived), and so does an archived work item (issue.archived). For a work item still in its project's intake, only the project's admins and the one who submitted it may copy one to it (forbidden), while the project's intake is turned on (issue.intake_disabled) and the work item is pending or snoozed (issue.intake_closed).
          */
         post: operations["duplicateAsset"];
         delete?: never;
@@ -1251,7 +1251,7 @@ export interface paths {
         head?: never;
         /**
          * Change a draft of yours
-         * @description Changes one of the caller's own drafts (getDraft): a field left out keeps its value, a project_id of null takes the draft out of its project, and payload replaces the whole payload, checked as createDraft's. An uploaded image in the description is one prepared for this draft (asset.not_found) and confirmed (asset.not_uploaded). A draft put in another project while the request waited answers issue.draft_changed: try again.
+         * @description Changes one of the caller's own drafts (getDraft): a field left out keeps its value, a project_id of null takes the draft out of its project, and payload replaces the whole payload, checked as createDraft's. An uploaded image in the description is one prepared for this draft (asset.not_found) and confirmed (asset.not_uploaded). base_updated_at keeps what another request saved meanwhile: a draft that has changed since it was read answers issue.draft_changed and stays as it is, to be read again. So does one put in another project while the request waited.
          */
         patch: operations["updateDraft"];
         trace?: never;
@@ -3052,7 +3052,7 @@ export interface paths {
         };
         /**
          * List a webhook's delivery log
-         * @description For its workspace's admins alone: the requests sent to the webhook whose events were rendered for the caller, newest first by created_at, then by id, both descending, a page at a time. Each row is the owner's the event was rendered for alone, as it holds what that owner reads: another admin never reads it, and an admin who takes the webhook over reads only the rows rendered for them since. An attempt that sent no request has no row. A row is kept for the instance's webhook.log_retention, 30 days by default. A webhook getWebhook would answer webhook.not_found answers it here too; one of their workspace while they are its member or guest, forbidden.
+         * @description For its workspace's admins alone: the requests sent to the webhook whose events were rendered for the caller, newest first by created_at, then by id, both descending, a page at a time. Each row is the owner's the event was rendered for alone, as it holds what that owner reads: another admin never reads it, and an admin who takes the webhook over reads only the rows rendered for them since. An attempt that sent no request has no row, but for a delivery that nerve gave up (error_kind internal) after it had found that the owner reads what the event is about; one given up before that shows in the instance's log alone. A row is kept for the instance's webhook.log_retention, 30 days by default. A webhook getWebhook would answer webhook.not_found answers it here too; one of their workspace while they are its member or guest, forbidden.
          */
         get: operations["listWebhookDeliveries"];
         put?: never;
@@ -5626,7 +5626,7 @@ export interface components {
         /** @description What a draft holds of the work item it may become: createIssue's fields, each optional. Saving checks the form of a value alone, that a state_id is a UUID, say, or a priority one of the five; that the state is one of the project's is checked when the draft is published. */
         IssueDraftPayload: {
             name?: string;
-            /** @description Rich text HTML, kept as it was sent; no NUL. Publishing the draft cleans it, and takes at most 500000 characters. */
+            /** @description Rich text HTML, sanitized before it is stored; no NUL. Publishing the draft takes at most 500000 characters. */
             description_html?: string;
             /** Format: uuid */
             state_id?: string;
@@ -5672,6 +5672,11 @@ export interface components {
             /** Format: uuid */
             project_id?: string | null;
             payload?: components["schemas"]["IssueDraftPayload"];
+            /**
+             * Format: date-time
+             * @description The updated_at of the draft as it was read for this change. Without it, the change is made whatever has been saved since.
+             */
+            base_updated_at?: string;
         };
         /**
          * @description An intake row's status: pending, waiting for a triage; snoozed, till a time, then pending again; accepted, out of the intake into the project's work; declined; duplicate, of another work item. accepted, declined and duplicate are final.
@@ -5813,7 +5818,7 @@ export interface components {
             /** Format: int64 */
             total: number;
         };
-        /** @description Work items as the lists answer them. One flat page has total, data and next_cursor; that of one group or lane (group_key), whose total is of that group or lane, also list_total. With group_by there are total and groups instead; with sub_group_by too, also subgroup_totals, each lane's total over all the groups. A property the answer does not have is left out. */
+        /** @description Work items as the lists answer them. One flat page has total, data and next_cursor; that of one group (group_key), whose total is of that group, also list_total; that of one lane of a group (sub_group_key), whose total is of that lane there, also list_total, group_total and subgroup_total. With group_by there are total and groups instead; with sub_group_by too, also subgroup_totals, each lane's total over all the groups. A property the answer does not have is left out. */
         IssuePage: {
             /** Format: int64 */
             total: number;
@@ -5822,6 +5827,16 @@ export interface components {
              * @description How many work items the whole list has, each counted once however many groups it is in.
              */
             list_total?: number;
+            /**
+             * Format: int64
+             * @description How many work items the page's group has, each counted once however many of its lanes it is in.
+             */
+            group_total?: number;
+            /**
+             * Format: int64
+             * @description How many work items the page's lane has over all the groups, each counted once however many of them it is in.
+             */
+            subgroup_total?: number;
             data?: components["schemas"]["Issue"][];
             next_cursor?: components["schemas"]["NextCursor"];
             groups?: components["schemas"]["IssueListGroup"][];
@@ -7501,11 +7516,11 @@ export interface components {
             "X-Nerve-Signature": string;
         };
         /**
-         * @description Why a request has no status: timeout, the receiver did not answer in 10 s; unreachable, it could not be reached; blocked, its address was one this instance does not post to when the request was dialed.
+         * @description Why there is no status: timeout, the receiver did not answer in 10 s; unreachable, it could not be reached; blocked, its address was one this instance does not post to when the request was dialed; internal, steps of nerve's own failed again and again, not the receiver, and nerve gave the delivery up: it is not tried again. The instance's log has why, an ERROR line with the delivery's id.
          * @enum {string}
          */
-        WebhookDeliveryError: "timeout" | "unreachable" | "blocked";
-        /** @description A request sent to a webhook: which attempt of which delivery, the event it carried, the request as sent and what came back. Its webhook is the one listed, and its owner the caller. */
+        WebhookDeliveryError: "timeout" | "unreachable" | "blocked" | "internal";
+        /** @description A request sent to a webhook: which attempt of which delivery, the event it carried, the request as sent and what came back. Or a delivery nerve gave up before it could send or record it, steps of its own failing (error_kind internal): it is not tried again. Its webhook is the one listed, and its owner the caller. */
         WebhookDelivery: {
             /** Format: uuid */
             id: string;
@@ -7521,12 +7536,13 @@ export interface components {
             event_id: string;
             /** @description The event's type (X-Nerve-Event); webhook.ping for a test delivery. */
             event_type: string;
-            /** @description Which attempt of the delivery it was, from 1. */
+            /** @description Which attempt of the delivery it was, from 1; of a delivery given up, the one nerve could not make or record. */
             attempt: number;
-            /** @description The URL the request was sent to, the webhook's then. */
+            /** @description The URL the request was sent to, or was for, the webhook's then. */
             request_url: string;
-            request_headers: components["schemas"]["WebhookDeliveryHeaders"];
-            /** @description The body sent, its first 64 KiB. */
+            /** @description The headers sent; null when the delivery was given up. */
+            request_headers: components["schemas"]["WebhookDeliveryHeaders"] | null;
+            /** @description The body sent, its first 64 KiB; empty when the delivery was given up. */
             request_body: string;
             /** @description Whether the body sent was longer than request_body. */
             request_truncated: boolean;
@@ -7534,13 +7550,15 @@ export interface components {
             response_status: number | null;
             /** @description Why no status came; null when one did. */
             error_kind: components["schemas"]["WebhookDeliveryError"] | null;
+            /** @description How many times nerve tried before it gave the delivery up, for good; null on a request's row (error_kind other than internal). */
+            given_up_after: number | null;
             /** @description The first 4 KiB of the body the receiver answered, as text, NUL and bytes that are no UTF-8 replaced; null when no status came. */
             response_body: string | null;
-            /** @description How long the request took, in milliseconds. */
+            /** @description How long the request took, in milliseconds; 0 when the delivery was given up. */
             duration_ms: number;
             /**
              * Format: date-time
-             * @description When the request was sent, by the instance's business clock.
+             * @description When the request was logged or the delivery given up, by the instance's business clock.
              */
             created_at: string;
         };

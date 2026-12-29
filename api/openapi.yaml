@@ -66,9 +66,10 @@ info:
     operation's description, and every code with its meaning at the end of
     this text.
 
-    An operation that lists `server_busy` answers it, 503, when it would wait
-    too long for its turn: send the same request again after the seconds
-    `Retry-After` gives.
+    Any operation can answer `server_busy`, 503, when the instance has too much
+    to do to begin with the request. One that lists it itself answers it also
+    when it would wait too long for its turn among others that change the same
+    things. Send the same request again after the seconds `Retry-After` gives.
 
     A request that changes something can answer `outcome_unknown`, 503, which
     is no refusal: nerve asked its database to save the change and got no
@@ -112,8 +113,8 @@ info:
     `entity_identifier` is the account of a member of the project
     (`ProjectMember.member_id`); anyone else is not told of the mention.
 
-    The HTML is cleaned before it is stored, a draft's only when it is
-    published. No error says what was taken out; the answer has what is stored:
+    The HTML is cleaned before it is stored, a draft's too. No error says what
+    was taken out; the answer has what is stored:
 
     - The elements of a text stay: paragraphs, headings, lists, quotes, code,
       tables, links, images, `div`, `details` and those that format words, such
@@ -158,8 +159,9 @@ servers:
 security:
   - bearer: []
 # 所有操作都可能返回的平台错误码（M2 设计 3.11）。validation_failed 在这里是因为每个操作都拒绝它没有声明的、
-# 重复的查询参数；自己还检查取值的操作照样在自己的一份里列它，由它的 handler 测试返回一次
-x-problem-codes: [bad_request, validation_failed, payload_too_large, rate_limited, internal_error, outcome_unknown]
+# 重复的查询参数；自己还检查取值的操作照样在自己的一份里列它，由它的 handler 测试返回一次。server_busy 同样：
+# 每个请求都可能等到期限也没等到数据库的连接；自己还会等锁、等闸门的操作照样在自己的一份里列它
+x-problem-codes: [bad_request, validation_failed, payload_too_large, rate_limited, internal_error, outcome_unknown, server_busy]
 # 错误码目录里的一句话取自 Go 的错误定义（api/problem-codes.json），那里没有现成一句的才写在这里：平台的码每次说的不同，
 # 签名地址的码不带 detail，计划模块的几个码有几种说法。tools/public-api.mjs 核它不多不少
 x-problem-code-notes:
@@ -181,8 +183,8 @@ x-problem-code-notes:
     for nerve got no answer from its database. Read again what it would have
     changed before sending it again.
   server_busy: >-
-    The request would wait too long for its turn; send it again after the
-    seconds `Retry-After` gives.
+    The instance has too much to do, or the request would wait too long for its
+    turn; send it again after the seconds `Retry-After` gives.
   asset.invalid_range: "`Range` is not one range of bytes inside the file."
   asset.invalid_signature: The address is not one the instance signed for this method, or it has expired.
   asset.invalid_upload: >-

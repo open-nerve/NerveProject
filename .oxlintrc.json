@@ -2,9 +2,9 @@
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["react", "typescript", "jsx-a11y", "import", "promise", "unicorn", "oxc"],
   "categories": {
-    "correctness": "warn",
-    "suspicious": "warn",
-    "perf": "warn"
+    "correctness": "error",
+    "suspicious": "error",
+    "perf": "error"
   },
   "env": {
     "browser": true,
@@ -48,6 +48,12 @@
       "error",
       {
         "ignoreTypes": true
+      }
+    ],
+    "import/no-unassigned-import": [
+      "error",
+      {
+        "allow": ["@bprogress/core/css", "@fontsource/*", "@fontsource-variable/*"]
       }
     ],
     "typescript/no-import-type-side-effects": "error",
@@ -182,7 +188,7 @@
       }
     ],
     "no-unused-vars": [
-      "warn",
+      "error",
       {
         "argsIgnorePattern": "^_",
         "varsIgnorePattern": "^_",
@@ -239,7 +245,6 @@
         "web/apps/web/core/store/issue/issue-write-confirm.ts",
         "web/apps/web/core/store/issue/issue-writes.ts",
         "web/apps/web/core/store/issue/workspace-draft/issue.store.ts",
-        "web/apps/web/core/store/issue/workspace/default-view-preferences.ts",
         "web/apps/web/scripts/filter-browser/main.tsx",
         "web/packages/editor/src/components/editors/lite-text/editor.tsx",
         "web/packages/editor/src/components/editors/still-content.tsx",
@@ -255,7 +260,6 @@
         "web/packages/editor/src/extensions/custom-image/transfers.ts",
         "web/packages/editor/src/extensions/emoji/emoji.ts",
         "web/packages/editor/src/extensions/history.ts",
-        "web/packages/editor/src/extensions/line-breaks.ts",
         "web/packages/editor/src/extensions/markdown-paste.ts",
         "web/packages/editor/src/extensions/placeholder.ts",
         "web/packages/editor/src/extensions/table/plugins/insert-handlers/utils.ts",

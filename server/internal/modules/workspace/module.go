@@ -100,17 +100,18 @@ type Provided struct {
 	WorkspaceLocks           WorkspaceLocks
 	WorkspaceMembers         WorkspaceMembers
 	WorkspaceMemberDirectory WorkspaceMemberDirectory
+	store                    *postgresadapter.Store
 }
 
 // Provide builds workspace's adapters for the other modules.
-func Provide(pool *pgxpool.Pool, protected []purge.Reference) Provided {
+func Provide(pool *pgxpool.Pool) Provided {
 	directory := postgresadapter.NewDirectory(pool)
 	store := postgresadapter.New(pool)
 	return Provided{
 		ImageReferences: store.ImageReferences(),
-		Purger:          store.Purger(protected),
+		Purger:          store.Purger(),
 		AssetParents:    store, WorkspaceRoles: store, WorkspaceRolesMany: store, WorkspaceDirectory: directory,
-		WorkspaceLocks: directory, WorkspaceMembers: directory, WorkspaceMemberDirectory: directory,
+		WorkspaceLocks: directory, WorkspaceMembers: directory, WorkspaceMemberDirectory: directory, store: store,
 	}
 }
 
@@ -133,8 +134,9 @@ type Deps struct {
 	Images        app.ImageReader
 	ImageBindings app.ImageBindings
 	Events        shared.EventPublisher
-	Pool          *pgxpool.Pool
-	Tx            shared.TxManager
+	// Ports are Provide's.
+	Ports Provided
+	Tx    shared.TxManager
 	// ReadTx supplies the read-only snapshot transactions, each its own, of
 	// the reads that sign images.
 	ReadTx     shared.TxManager
@@ -149,6 +151,8 @@ type Deps struct {
 	InvitationMAC app.InvitationMAC
 	// CallerLock is identity's credential lock (identity.Provide).
 	CallerLock app.CallerLock
+	// CallerAccountLock is the same lock, its answer converted (bootstrap/workspace_ports.go).
+	CallerAccountLock app.CallerAccountLock
 	// CallerCheck is its check without the lock (identity.Provide).
 	CallerCheck app.CallerCheck
 	// Projects is the project module's Cascade (project.New).
@@ -176,8 +180,8 @@ type SignupInvitations interface {
 // New wires the module's use cases and its HTTP side from d; nothing is
 // registered or injected after it (M3 design 6.6).
 func New(d Deps) *Module {
-	store := postgresadapter.New(d.Pool)
-	deactivator := NewDeactivator(DeactivatorDeps{Pool: d.Pool, Clock: d.Clock, Projects: d.Projects})
+	store := d.Ports.store
+	deactivator := NewDeactivator(DeactivatorDeps{Ports: d.Ports, Clock: d.Clock, Projects: d.Projects})
 	return &Module{assets: app.NewAssetAccess(d.Authorizer), signup: app.NewSignupInvitations(store, d.InvitationMAC), deactivator: deactivator, uc: httpadapter.UseCases{
 		ListWorkspaces: app.NewListWorkspaces(app.ListWorkspacesDeps{Workspaces: store, Caller: d.CallerCheck, Images: d.Images, ReadTx: d.ReadTx, Clock: d.Clock}),
 		CreateWorkspace: app.NewCreateWorkspace(app.CreateWorkspaceDeps{
@@ -202,8 +206,8 @@ func New(d Deps) *Module {
 		GetInvitation:    app.NewGetWorkspaceInvitation(app.GetInvitationDeps{Invitations: store, Images: d.Images, ReadTx: d.ReadTx, MAC: d.InvitationMAC}),
 		UpdateInvitation: app.NewUpdateWorkspaceInvitation(app.UpdateInvitationDeps{Invitations: store, Auth: d.Authorizer, Tx: d.Tx, Clock: d.Clock, MAC: d.InvitationMAC}),
 		DeleteInvitation: app.NewDeleteWorkspaceInvitation(store, d.Authorizer, d.Tx, d.Clock),
-		AcceptInvitation: app.NewAcceptWorkspaceInvitation(app.AcceptInvitationDeps{Caller: d.CallerLock, Images: d.Images,
-			Accounts: d.Accounts, Invitations: store, Projects: d.Projects, Tx: d.Tx, Clock: d.Clock, MAC: d.InvitationMAC,
+		AcceptInvitation: app.NewAcceptWorkspaceInvitation(app.AcceptInvitationDeps{Caller: d.CallerAccountLock, Images: d.Images,
+			Invitations: store, Projects: d.Projects, Tx: d.Tx, Clock: d.Clock, MAC: d.InvitationMAC,
 		}),
 		DeclineInvitation: app.NewDeclineWorkspaceInvitation(app.DeclineInvitationDeps{Accounts: d.Accounts, Invitations: store, Tx: d.Tx, Clock: d.Clock, MAC: d.InvitationMAC}),
 	}}

@@ -37,7 +37,7 @@ it.each([false, true].flatMap((archived) => [false, true].map((empty) => ({ arch
     const first = await requestedIssue(tab.nerve, () => binding.fetchFirst(), endpoint);
     first.call.answer(json(200, issuePageOf([issueOf("held")])));
     await first.promise;
-    const identity = tab.app.issue.permissionReads.identity(tab.workspace.id, [project.id]);
+    const identity = tab.app.session.permissionReads.identity(tab.workspace.id, [project.id]);
     const old = await requestedIssue(
       tab.nerve,
       () => (archived ? store.fetchArchivedProjects(tab.workspace) : store.fetchProjects(tab.workspace)),
@@ -48,7 +48,7 @@ it.each([false, true].flatMap((archived) => [false, true].map((empty) => ({ arch
     const peer = projectOf("PEER", tab.workspace.id, { archived_at: project.archived_at });
     old.call.answer(json(200, { data: empty ? [] : [peer] }));
     await old.promise;
-    expect.soft(tab.app.issue.permissionReads.identity(tab.workspace.id, [project.id])).toBe(identity);
+    expect.soft(tab.app.session.permissionReads.identity(tab.workspace.id, [project.id])).toBe(identity);
     expect.soft(tab.app.issue.issues.getIssueById("held")?.id).toBe("held");
     expect.soft(binding.group()?.rows.map((row) => row.id)).toEqual(["held"]);
     current.call.answer(json(200, issuePageOf([issueOf("current")])));
@@ -58,7 +58,7 @@ it.each([false, true].flatMap((archived) => [false, true].map((empty) => ({ arch
     const late = await requestedIssue(tab.nerve, () => binding.fetchFirst(), endpoint);
     if (archived) await loadArchivedProjects(tab.nerve, store, tab.workspace, []);
     else await loadProjects(tab.nerve, store, tab.workspace, []);
-    expect(tab.app.issue.permissionReads.identity(tab.workspace.id, [project.id])).not.toBe(identity);
+    expect(tab.app.session.permissionReads.identity(tab.workspace.id, [project.id])).not.toBe(identity);
     expect(tab.app.issue.issues.getIssueById("held")).toBeUndefined();
     expect(tab.app.issue.issues.getIssueById("current")).toBeUndefined();
     late.call.answer(json(200, issuePageOf([issueOf("revoked")])));

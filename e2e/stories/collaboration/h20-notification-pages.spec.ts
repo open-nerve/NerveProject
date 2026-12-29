@@ -17,7 +17,7 @@ import {
 import { createIssue, updateIssue } from "../../fixtures/issues";
 import { tabKey, tabStops } from "../../fixtures/keys";
 import { cancelButton } from "../../fixtures/locators/controls";
-import { closePeekButton } from "../../fixtures/locators/issue-peek";
+import { peekInPreview } from "../../fixtures/intake-embed";
 import { displayButton } from "../../fixtures/locators/list-controls";
 import { chooseByKeyboard, expectListBesideButton } from "../../fixtures/menus";
 import {
@@ -213,7 +213,7 @@ test("H20 (page): bob works the notifications page's tabs, cards, type filter an
     const first = cards.first();
     await mainOf(first).focus();
     await page.keyboard.press("Enter");
-    await expect(closePeekButton(page)).toBeVisible();
+    await expect(peekInPreview(page)).toBeVisible();
   });
   expect([watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], []]);
   await expectQuietConsole(page, watch);
@@ -322,14 +322,14 @@ test("H20 (page): bob marks and archives notifications by the keyboard, a snooze
   const key = tabKey(browserName);
   const commentPath = await test.step("The comment's card snoozed by the keyboard, then by the pointer", async () => {
     // (whose press focuses the menu's item, never its button), nerve out of reach meanwhile (a proxy's 503, held):
-    // the menu gone, its button disabled while the snooze is out; refused, the card stays, the focus back on its
-    // snooze button once it is enabled again, never on the page's body (whole-branch O4).
+    // the menu gone, its button takes no press while the snooze is out, and has the focus; refused, the card stays,
+    // the focus still on its snooze button, never on the page's body (whole-branch O4).
     const commentNote = (await notificationsSent(api, bob.token, slug, 4)).find(
       (n) => n.data.change.field === "comment"
     );
     const commentPath = `/api/v0/notifications/${commentNote?.id}`;
     const snoozeComment = commented.getByRole("button", { name: `Snooze ${ref}`, exact: true });
-    /** Chooses a preset as choose does, nerve's answer a proxy's 503, held till nothing has the focus, then let go. */
+    /** Chooses a preset as choose does, nerve's answer a proxy's 503, held till the menu has gone, then let go. */
     const refusedPreset = async (choose: () => Promise<void>) => {
       const unreachable = deferred();
       await page.route(
@@ -348,9 +348,11 @@ test("H20 (page): bob marks and archives notifications by the keyboard, a snooze
       await choose();
       await expect(snoozeComment).toBeDisabled();
       await expect(page.getByRole("menu")).toHaveCount(0);
-      // two frames on, Headless UI has tried to give the focus back to the menu's button, disabled: nothing has it
+      await expect(snoozeComment).toBeFocused();
+      // the keyboard opens no menu meanwhile
+      await page.keyboard.press("Enter");
       await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-      await expect(page.locator("body")).toBeFocused();
+      await expect(page.getByRole("menu")).toHaveCount(0);
       unreachable.resolve();
       await expect(snoozeComment).toBeEnabled();
       await expect(commented).toHaveCount(1);
@@ -367,7 +369,7 @@ test("H20 (page): bob marks and archives notifications by the keyboard, a snooze
   });
 
   await test.step("The cards archived one by one by the keyboard, the comment's marked read first", async () => {
-    // The mark's button, disabled while nerve marks it, has the focus back, named for the way back. Archived, a card
+    // The mark's button keeps the focus while nerve marks it, and is named for the way back. Archived, a card
     // gives the focus to the next: the priority's to the comment's, that to the assignment's; the last, the
     // creation's, to the one before it; the one left, to the list.
     await priority.getByRole("button", { name: `Archive ${ref}`, exact: true }).focus();

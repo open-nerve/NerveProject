@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { ApiTokenCreated } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
@@ -13,6 +13,8 @@ import { Tooltip } from "@makeplane/propel/components/tooltip";
 // ui
 import { ModalTitle } from "@nerve/ui";
 import { renderFormattedDate, renderFormattedTime } from "@nerve/utils";
+// components
+import { ShownOnceQuestion } from "@/components/common/shown-once-question";
 // hooks
 import { useCopyText } from "@/hooks/use-copy-link";
 import { usePlatformOS } from "@/hooks/use-platform-os";
@@ -27,13 +29,15 @@ export function GeneratedTokenDetails(props: Props) {
   const { handleClose, tokenDetails } = props;
   const { isMobile } = usePlatformOS();
   const { t, language } = useTranslation();
-  const copyText = useCopyText();
+  const [isCopied, setIsCopied] = useState(false);
+  const copyText = useCopyText(() => setIsCopied(true));
   const shown = useRef<HTMLButtonElement>(null);
   // the form's button that had the focus is gone with the form
   useLayoutEffect(() => shown.current?.focus(), []);
 
   return (
     <div className="w-full p-5">
+      <ShownOnceQuestion isCopied={isCopied} onClose={handleClose} />
       <div className="w-full space-y-3 text-wrap">
         <ModalTitle className="text-16 leading-6 font-medium text-primary">
           {t("workspace_settings.key_created")}

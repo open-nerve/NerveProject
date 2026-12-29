@@ -11,8 +11,8 @@ import { toasts } from "@/lib/fake-toast";
 import { WEB, field, fill, iconButton, open, openIconPicker, submit } from "./fake-view-dialog";
 
 // What the view's dialog holds and sends (P6a spec 2.4, R28, R30): a view's icon, name and description alone, in the
-// natural Tab order; a new view's name empty, a change's the view's; "Add view" sends them with the display nerve gives
-// a view made without one, Save as with the content it was given, a change the fields changed alone; a name nerve
+// natural Tab order; a new view's name empty, a change's the view's; "Add view" sends them alone, for nerve to give the
+// view its display (ViewCreate), Save as with the content it was given, a change the fields changed alone; a name nerve
 // would refuse (blank, or longer than 255 characters, an emoji one character) is refused before anything is sent, and
 // one nerve refuses is said under it; either takes the focus. Its views' store is a stand-in (fake-tab.ts's changes).
 
@@ -21,8 +21,8 @@ vi.mock("@/hooks/store/use-views", () => ({
   useViews: () => ({ getViewById: (id: string) => ui.views.get(id), create: ui.create, update: ui.update }),
 }));
 
-/** The display nerve gives a view made without one (ViewCreate; navigation.yaml), in nerve's words. */
-const CONTRACT_DISPLAY: Pick<View, "display_filters" | "display_properties"> = {
+/** A view's display, in nerve's words. */
+const DISPLAY: Pick<View, "display_filters" | "display_properties"> = {
   display_filters: {
     layout: "list",
     group_by: null,
@@ -58,8 +58,8 @@ const bugs: View = {
   description: "Open bugs",
   logo_props: { in_use: "icon", icon: { name: "Bug", color: "#e57a00" } },
   filters: { priority: ["high"] },
-  display_filters: { ...CONTRACT_DISPLAY.display_filters, layout: "kanban", group_by: "state_id" },
-  display_properties: { ...CONTRACT_DISPLAY.display_properties, start_date: false },
+  display_filters: { ...DISPLAY.display_filters, layout: "kanban", group_by: "state_id" },
+  display_properties: { ...DISPLAY.display_properties, start_date: false },
   owned_by_id: "u-me",
   created_at: "2026-11-01T09:00:00Z",
   updated_at: "2026-11-01T09:00:00Z",
@@ -112,7 +112,7 @@ it("names its name and its description by the page's language, not by their plac
   ]);
 });
 
-it("makes a view of 'Add view' with its name, description and icon and the display nerve gives one made without, no filters", async () => {
+it("makes a view of 'Add view' with its name, description and icon alone: its display is nerve's to give", async () => {
   await open(root);
   expect([field("name").value, field("description").value]).toEqual(["", ""]);
   await fill("name", "Mine");
@@ -120,7 +120,7 @@ it("makes a view of 'Add view' with its name, description and icon and the displ
   expect(ui.create.mock.calls).toStrictEqual([
     [
       { kind: "project", projectId: WEB },
-      { name: "Mine", description: "", logo_props: {}, ...CONTRACT_DISPLAY },
+      { name: "Mine", description: "", logo_props: {} },
     ],
   ]);
 });

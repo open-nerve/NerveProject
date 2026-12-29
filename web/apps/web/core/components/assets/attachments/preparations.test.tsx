@@ -104,10 +104,12 @@ it("reads them again, and the next page, by controls that stay within reach, eac
   await act(async () => void tab.resource.load());
   await sent(3);
   expect(button("content_files.more").disabled).toBe(false);
+  await act(async () => button("content_files.more").focus());
   await click("content_files.more");
   await answer(2, "b", "two");
   await sent(4);
   expect(reads()[3]!.query.cursor).toBe("two");
   await answer(3, "c", null);
   expect([shown(), document.body.textContent!.includes("content_files.reading")]).toEqual([["b", "c"], false]);
+  expect(document.activeElement, "the file that came").toBe(document.querySelectorAll("li")[1]);
 });

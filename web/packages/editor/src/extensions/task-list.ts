@@ -4,6 +4,8 @@ import { TaskItem } from "@tiptap/extension-task-item";
 import { TaskList } from "@tiptap/extension-task-list";
 import type { NodeView } from "@tiptap/pm/view";
 import { onLanguageChange, translate } from "@nerve/i18n";
+// local imports
+import { CONTROL_TAB_INDEX, isOnControl } from "./block-controls";
 
 // TipTap's task list, which also opens the one that Markdown renders to: a plain list, whose tasks are the items that
 // start with a checkbox. API clients store that HTML and web pages are copied as it, some with classes of their own and
@@ -13,7 +15,7 @@ import { onLanguageChange, translate } from "@nerve/i18n";
 const SHOWN = "input,br,hr,img,image-component,mention-component,ul,ol,table,pre,blockquote";
 
 /** The checkbox that an item starts with, whatever paragraph or label holds it: nothing in the item shows before it. */
-const checkboxOf = (item: Element): HTMLInputElement | undefined => {
+export const checkboxOf = (item: Element): HTMLInputElement | undefined => {
   const nodes = item.ownerDocument.createTreeWalker(item, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
   for (let node = nodes.nextNode(); node; node = nodes.nextNode()) {
     if (node instanceof HTMLInputElement && node.type === "checkbox") return node;
@@ -91,18 +93,25 @@ export const CustomTaskItemExtension = TaskItem.extend({
     return (props) => {
       const view = draw(props) as Required<Pick<NodeView, "dom" | "contentDOM" | "update">>;
       const checkbox = (view.dom as HTMLElement).querySelector("input")!;
+      if (props.editor.isEditable) checkbox.tabIndex = CONTROL_TAB_INDEX;
       let { node } = props;
       const name = () => {
         checkbox.ariaLabel = taskName(node.textContent);
       };
       name();
       // TipTap gives the editor the focus as the box changes, with the caret where it last was. That is the start of the
-      // text, as long as it was nowhere: it goes to what the task says.
+      // text, as long as it was nowhere: it goes to what the task says. By the keyboard, it is in that already.
       checkbox.addEventListener("click", () => {
         const { editor, getPos } = props;
         const pos = getPos();
-        if (pos === undefined || !editor.isEditable || editor.view.hasFocus()) return;
+        if (pos === undefined || !editor.isEditable || editor.view.hasFocus() || isOnControl(editor.state)) return;
         editor.commands.setTextSelection(pos + node.child(0).nodeSize);
+      });
+      // It ticks the box, as it presses any other control. The browser would submit the form around the editor.
+      checkbox.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter") return;
+        event.preventDefault();
+        if (!event.repeat) checkbox.click();
       });
       return {
         ...view,

@@ -4,7 +4,7 @@ import type { IntakeStatus, IssueIntake, Project } from "@nerve/api-client";
 import { SessionChangedError } from "@/lib/auth/token-manager";
 import { loadProject, loadProjects, projectOf } from "@/store/project/fake-projects";
 import { loadWorkspaces, workspaceOf } from "@/store/workspace/fake-workspaces";
-import { contentAssetTab } from "./fake-assets";
+import { avatarTarget, contentAssetTab } from "./fake-assets";
 
 const close: (() => void)[] = [];
 beforeEach(() => vi.useFakeTimers());
@@ -158,7 +158,7 @@ it("retires draft A-to-B-to-A views without requiring a project role", async () 
   expect(tab.app.asset.openContent(tab.hosts.draft).current).toBe(true);
 });
 
-it("respects the draft owner's conservative collection lifetime while an unrelated issue project remains independent", async () => {
+it("leaves the content of a draft, as of another project's work item, when a project goes; a draft's ends with the role in the workspace", async () => {
   const tab = await fixture();
   const peer = projectOf("peer", tab.workspace.id);
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [tab.project, peer]);
@@ -167,10 +167,11 @@ it("respects the draft owner's conservative collection lifetime while an unrelat
   const issueView = tab.app.asset.openContent(tab.hosts.issue);
   const draftView = tab.app.asset.openContent(tab.hosts.draft);
   await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [tab.project]);
-  expect(issueView.current).toBe(true);
-  expect(draftView.current).toBe(false);
+  expect([issueView.current, draftView.current]).toEqual([true, true]);
+  await loadWorkspaces(tab.nerve, tab.app.workspaceRoot, [{ ...tab.workspace, role: 5 }]);
+  await loadWorkspaces(tab.nerve, tab.app.workspaceRoot, [tab.workspace]);
   await tab.readDrafts();
-  expect(draftView.current).toBe(false);
+  expect([draftView.current, draftView.signal.aborted]).toEqual([false, true]);
   expect(tab.app.asset.openContent(tab.hosts.draft).current).toBe(true);
 });
 
@@ -297,4 +298,33 @@ it("the comment hosts of an issue declined in the intake keep their own rule", a
 it("removing an attachment follows canWrite: an admin removes none of an issue declined in the intake", async () => {
   expect(removes(await heldInIntake("admin", intakeOf("pending")))).toBe(true);
   expect(removes(await heldInIntake("admin", intakeOf("declined")))).toBe(false);
+});
+
+it("nothing of the files is opened, read or sent once the session is over", async () => {
+  const tab = await fixture();
+  const { asset } = tab.app;
+  const view = asset.openContent(tab.hosts.issue);
+  tab.app.dispose();
+  for (const open of [
+    () => asset.openContent(tab.hosts.issue),
+    () => asset.createUpload(avatarTarget),
+    () => asset.createContentUpload(view, "attachment"),
+    () => asset.attachments(view),
+  ])
+    expect(open).toThrow(SessionChangedError);
+  for (const send of [
+    asset.inspect(view, "image", "description"),
+    asset.duplicateImage(view, "image", new AbortController().signal),
+  ])
+    // oxlint-disable-next-line no-await-in-loop -- each is refused at once
+    await expect(send).rejects.toBeInstanceOf(SessionChangedError);
+  expect(tab.nerve.calls).toHaveLength(0);
+});
+
+it("a role that changes cuts off at once what is under way for the work item", async () => {
+  const tab = await fixture();
+  const view = tab.app.asset.openContent(tab.hosts.issue);
+  expect([view.current, view.signal.aborted]).toEqual([true, false]);
+  await loadProjects(tab.nerve, tab.app.projectRoot.project, tab.workspace, [{ ...tab.project, member_role: 15 }]);
+  expect([view.current, view.signal.aborted]).toEqual([false, true]);
 });

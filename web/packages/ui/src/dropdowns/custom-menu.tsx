@@ -14,6 +14,8 @@ import { usePopper } from "react-popper";
 // helpers
 import { useInsideModal } from "../modals/modal-core";
 import { busyButtonProps } from "./busy-button";
+import { fieldButtonProps } from "./field-button";
+import { StayWithButton } from "./stay-with-button";
 // types
 import type { ICustomMenuDropdownProps, ICustomMenuItemProps } from "./helper";
 
@@ -65,7 +67,8 @@ function CustomMenu(props: ICustomMenuDropdownProps) {
   const [referenceElement, setReferenceElement] = React.useState<HTMLButtonElement | null>(null);
   const [popperElement, setPopperElement] = React.useState<HTMLElement | null>(null);
   const insideModal = useInsideModal();
-  const { styles, attributes } = usePopper(referenceElement, popperElement, {
+  const said = { ...fieldButtonProps(props), ...busyButtonProps(busy) };
+  const { styles, attributes, update } = usePopper(referenceElement, popperElement, {
     placement: placement ?? "auto",
     strategy: "fixed",
   });
@@ -137,6 +140,7 @@ function CustomMenu(props: ICustomMenuDropdownProps) {
           return (
             <>
               <OpenChange open={open} onOpen={menuButtonOnClick} onClose={onMenuClose} />
+              {open && <StayWithButton button={referenceElement} panel={popperElement} update={update} close={close} />}
               {customButton ? (
                 <Menu.Button as={React.Fragment} disabled={disabled}>
                   <button
@@ -146,7 +150,7 @@ function CustomMenu(props: ICustomMenuDropdownProps) {
                     tabIndex={tabIndex}
                     disabled={disabled}
                     aria-label={ariaLabel}
-                    {...busyButtonProps(busy)}
+                    {...said}
                   >
                     {customButton}
                   </button>
@@ -168,7 +172,7 @@ function CustomMenu(props: ICustomMenuDropdownProps) {
                         } ${buttonClassName}`}
                         tabIndex={tabIndex}
                         aria-label={ariaLabel}
-                        {...busyButtonProps(busy)}
+                        {...said}
                       >
                         <MoreHorizontalOutline className="h-3.5 w-3.5" />
                       </button>
@@ -190,10 +194,10 @@ function CustomMenu(props: ICustomMenuDropdownProps) {
                         tabIndex={tabIndex}
                         disabled={disabled}
                         aria-label={ariaLabel}
-                        {...busyButtonProps(busy)}
+                        {...said}
                       >
                         {label}
-                        {!noChevron && <ChevronDownOutline className="h-3.5 w-3.5" />}
+                        {!noChevron && <ChevronDownOutline className="h-3.5 w-3.5 flex-shrink-0" />}
                       </button>
                     </Menu.Button>
                   )}
@@ -216,7 +220,7 @@ function MenuItem(props: ICustomMenuItemProps) {
     <Menu.Item disabled={disabled}>
       {({ focus, close }) => {
         const classes = cn(
-          "w-full truncate rounded-sm px-1 py-1.5 text-left text-secondary select-none",
+          "block w-full truncate rounded-sm px-1 py-1.5 text-left text-secondary select-none",
           {
             "bg-layer-transparent-hover": focus && !disabled,
             "text-placeholder": disabled,

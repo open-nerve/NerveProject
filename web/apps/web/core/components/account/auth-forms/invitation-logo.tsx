@@ -81,7 +81,7 @@ export function InvitationLogo({ invitation, error, reload }: Props) {
           type="button"
           variant="secondary"
           size="sm"
-          disabled={loading}
+          loading={loading}
           onClick={() => {
             life.current.automatic = false;
             void refresh();

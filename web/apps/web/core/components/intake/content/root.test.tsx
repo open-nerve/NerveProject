@@ -23,15 +23,6 @@ import type { IntakeHeader } from "./header/root";
 // work item's read (useIssueOperations' fetch) is held until a test answers it. The router is the browser's (jsdom's).
 // The page and its stand-ins are the fixture's (fake-detail-region.tsx).
 
-vi.mock("@/hooks/store/use-issue-detail", async (original) => ({
-  ...(await original<typeof import("@/hooks/store/use-issue-detail")>()),
-  useIssueDetail: () => tab.app.issue.issueDetail,
-}));
-vi.mock("@/hooks/store/use-project", () => ({ useProject: () => tab.app.projectRoot.project }));
-vi.mock("@/hooks/store/user", () => ({
-  useUser: () => tab.app.user,
-  useUserPermissions: () => tab.app.user.permission,
-}));
 vi.mock("@/lib/use-session-swr", async (original) => {
   const real = await original<typeof import("@/lib/use-session-swr")>();
   return {
@@ -95,7 +86,7 @@ describe("IntakeContentRoot, the detail region", () => {
 
   it("reads the selected work item by its own key, its mount and reconnect reads off, once each time it is selected", async () => {
     await shown();
-    const identity = tab.app.issue.permissionReads.identity(acme.id, ["p-web"], true);
+    const identity = tab.app.session.permissionReads.identity(acme.id, ["p-web"], true);
     const reads = fixture.swr.filter(([fetch]) => (fetch as string[] | null)?.[0] === "intake-issue");
     expect(reads.length).toBeGreaterThan(0);
     for (const [fetch, config] of reads) {

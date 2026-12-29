@@ -9,7 +9,7 @@ import { observer } from "mobx-react";
 import { useTranslation } from "@nerve/i18n";
 import { EModalPosition, EModalWidth, ModalCore, ModalTitle } from "@nerve/ui";
 // hooks
-import useKeypress from "@/hooks/use-keypress";
+import { useOwnEscape } from "@/hooks/use-own-escape";
 import { useWorkspace } from "@/hooks/store/use-workspace";
 // components
 import { ProjectFeatureUpdate } from "./project-feature-update";
@@ -51,7 +51,7 @@ function CreationSteps({ workspaceSlug, onClose }: Pick<Props, "workspaceSlug" |
   };
 
   // the creation's form closes itself on Escape, but while it creates; the next step closes on it
-  useKeypress("Escape", () => {
+  useOwnEscape(() => {
     if (currentStep === EProjectCreationSteps.FEATURE_SELECTION) onClose();
   });
 

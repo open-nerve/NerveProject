@@ -16,11 +16,15 @@ WHERE t.id IN (
 -- A batch of a deleted project's notifications (spec 2.8, R3), once none of its work items is undeleted: its undeleted
 -- rows after the id `after`, in id order, locked FOR NO KEY UPDATE as they come and soft-deleted at the moment and by
 -- the account of the project's deletion. The caller runs it again from the batch's greatest id until a batch finds none
--- (a row deleted while the batch waits for it is passed over; each batch reads a new snapshot).
-UPDATE notifications AS t
-SET deleted_at = sqlc.arg(at)::timestamptz, updated_at = sqlc.arg(at), updated_by_id = sqlc.arg(deleted_by)::uuid
-WHERE t.id IN (
+-- (a row deleted while the batch waits for it is passed over; each batch reads a new snapshot). The locked rows are a
+-- MATERIALIZED CTE, read once, as MarkNotificationsRead says why.
+WITH locked AS MATERIALIZED (
     SELECT r.id FROM notifications r
     WHERE r.project_id = sqlc.arg(parent_id) AND r.deleted_at IS NULL AND r.id > sqlc.arg(after)::uuid
-    ORDER BY r.id LIMIT sqlc.arg(batch) FOR NO KEY UPDATE)
+    ORDER BY r.id LIMIT sqlc.arg(batch) FOR NO KEY UPDATE
+)
+UPDATE notifications AS t
+SET deleted_at = sqlc.arg(at)::timestamptz, updated_at = sqlc.arg(at), updated_by_id = sqlc.arg(deleted_by)::uuid
+FROM locked
+WHERE t.id = locked.id
 RETURNING t.id;

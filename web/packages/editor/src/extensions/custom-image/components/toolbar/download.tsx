@@ -2,7 +2,14 @@
 import { DownloadOutline } from "@makeplane/propel/icons";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "@nerve/i18n";
-export function ImageDownloadAction({ download }: { download: (signal: AbortSignal) => Promise<void> }) {
+import { PlainButton } from "@nerve/propel/button";
+export function ImageDownloadAction({
+  download,
+  tabIndex,
+}: {
+  download: (signal: AbortSignal) => Promise<void>;
+  tabIndex?: number;
+}) {
   const { t } = useTranslation();
   const active = useRef<AbortController | undefined>(undefined);
   const [busy, setBusy] = useState(false),
@@ -33,18 +40,19 @@ export function ImageDownloadAction({ download }: { download: (signal: AbortSign
   };
   return (
     <>
-      <button
-        type="button"
+      <PlainButton
+        tabIndex={tabIndex}
         onClick={start}
-        disabled={busy}
+        loading={busy}
         aria-label={t(busy ? "editor.image.downloading" : "editor.image.download")}
         className="grid h-full shrink-0 place-items-center text-white"
       >
         <DownloadOutline className="size-4" />
-      </button>
+      </PlainButton>
       {busy && (
         <button
           type="button"
+          tabIndex={tabIndex}
           onClick={() => {
             active.current?.abort();
             active.current = undefined;

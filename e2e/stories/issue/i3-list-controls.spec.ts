@@ -1,4 +1,12 @@
-import { type Api, changeProject, createLabel, readProjectPreferences } from "../../fixtures/api";
+import { setTimeout as sleep } from "node:timers/promises";
+import { expectArrival } from "../../fixtures/addresses";
+import {
+  type Api,
+  changeProject,
+  changeWorkspacePreferences,
+  createLabel,
+  readProjectPreferences,
+} from "../../fixtures/api";
 import type { Locator, Page, TestInfo } from "@playwright/test";
 import { transitionsEnded } from "../../fixtures/browser";
 import { composingKey, modalDialog, pageBehindHidden } from "../../fixtures/dialogs";
@@ -9,12 +17,14 @@ import {
   saveListPreferences,
 } from "../../fixtures/issue-list-page";
 import { createIssue, issueRead } from "../../fixtures/issues";
+import { datesButton } from "../../fixtures/locators/controls";
 import { newIssueDialog, titleField } from "../../fixtures/locators/issue-dialog";
-import { addIssueButton, issueBlock, issueRow } from "../../fixtures/locators/issue-list";
+import { addIssueButton, issueBlock, issueLink, issueRow } from "../../fixtures/locators/issue-list";
 import { closePeekButton, peekView } from "../../fixtures/locators/issue-peek";
 import { expectListBesideButton, expectPopupBesideButton } from "../../fixtures/menus";
 import { answerTo, sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
+import { holdFinger } from "../../fixtures/touch";
 
 // The controls of a list's rows and of what opens beside it: dates, properties, dropdowns, a group's head, the peek.
 
@@ -69,8 +79,8 @@ test("C3: list dates use one keyboard state, adjacent controls close each other,
   const seed = await controlsProject(api, info);
   const { watch } = await openIssueList(page, seed);
   const row = issueBlock(page, seed.row.id);
-  const start = row.getByRole("button", { name: "Start date", exact: true });
-  const due = row.getByRole("button", { name: "Due date", exact: true });
+  const start = datesButton(row, "Start date");
+  const due = datesButton(row, "Due date");
   await start.focus();
   await page.keyboard.press("Enter");
   const startCalendar = page.getByRole("dialog", { name: "Start date", exact: true });
@@ -90,7 +100,7 @@ test("C3: list dates use one keyboard state, adjacent controls close each other,
     row.getByRole("button", { name: "Assignees", exact: true }),
     `${seed.member.email.split("@")[0]} You`
   );
-  const range = issueBlock(page, seed.ranged.id).getByRole("button", { name: "Date Range", exact: true });
+  const range = datesButton(issueBlock(page, seed.ranged.id), "Date Range");
   await range.focus();
   await page.keyboard.press("Enter");
   const rangeCalendar = page.getByRole("dialog", { name: "Date Range", exact: true });
@@ -107,10 +117,13 @@ test("C3: list dates use one keyboard state, adjacent controls close each other,
   await page.keyboard.press("Escape");
   await expect(page.getByRole("menu")).toHaveCount(0);
   await expect(options).toBeFocused();
-  const rowLink = issueRow(page, seed.row.id);
+  const rowLink = issueLink(page, seed.row.id);
   await rowLink.focus();
   await row.getByText("Control row", { exact: true }).click({ button: "right" });
   const menu = page.getByRole("menu");
+  // a pointer's: on no item until an arrow comes to the first
+  await expect(menu).toBeFocused();
+  await page.keyboard.press("ArrowDown");
   await expect(menu.getByRole("menuitem").first()).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(menu.getByRole("menuitem").nth(1)).toBeFocused();
@@ -129,6 +142,45 @@ test("C3: list dates use one keyboard state, adjacent controls close each other,
       .evaluateAll((panels) => panels.every((panel) => !!panel.closest('[inert][aria-hidden="true"]')))
   ).toBe(true);
   await expectListPageQuiet(page, watch);
+});
+
+test.describe("on a touch screen", () => {
+  test.use({ hasTouch: true });
+
+  test("C3: a finger held opens the menu of a row and of a project's tab on no item; it stays as the finger is lifted, an arrow comes to its first item, and Escape closes it", async ({
+    api,
+    page,
+    browserName,
+  }, info) => {
+    test.skip(browserName !== "chromium", "Playwright holds no finger down in Firefox or WebKit");
+    const seed = await issueListProject(api, info);
+    await changeWorkspacePreferences(api, seed.member.token, seed.slug, { navigation_control_preference: "TABBED" });
+    await createIssue(api, seed.member.token, seed.project.id, { name: "Held row" });
+    const { watch } = await openIssueList(page, seed);
+    const menu = page.getByRole("menu");
+    for (const held of [
+      page.getByText("Held row", { exact: true }),
+      page
+        .locator("xpath=//a[not(ancestor::aside)]")
+        .filter({ hasText: /^Work items$/ })
+        .first(),
+    ]) {
+      const lift = await holdFinger(page, held);
+      await expect(menu).toBeFocused();
+      // longer than a press beside the menu closes nothing after the finger has opened it (@nerve/ui's context menu)
+      await sleep(600);
+      await lift();
+      await expect(menu).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(menu).toBeFocused();
+      await page.keyboard.press("ArrowDown");
+      await expect(menu.getByRole("menuitem").first()).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(menu).toHaveCount(0);
+    }
+    await expectArrival(page, seed.path);
+    await expectListPageQuiet(page, watch);
+  });
 });
 
 test("C3: a current row property refusal is announced once without an unhandled promise or a false confirmed value", async ({
@@ -198,7 +250,7 @@ test("C3: closing a loading peek returns keyboard focus to its trigger; its late
 }, info) => {
   const seed = await controlsProject(api, info);
   const { watch, queries } = await openIssueList(page, seed);
-  const trigger = issueRow(page, seed.row.id);
+  const trigger = issueLink(page, seed.row.id);
   const peek = peekView(page);
   await expect(trigger).toBeVisible();
   const lists = queries.length;
@@ -230,7 +282,7 @@ test("C3: peek layout selects its current mode, anchors the list and gives its r
 }, info) => {
   const seed = await controlsProject(api, info);
   const { watch } = await openIssueList(page, seed);
-  const trigger = issueRow(page, seed.row.id);
+  const trigger = issueLink(page, seed.row.id);
   const originalTrigger = await trigger.elementHandle();
   await trigger.click();
   const peek = peekView(page);

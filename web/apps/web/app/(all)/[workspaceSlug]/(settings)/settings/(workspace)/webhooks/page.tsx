@@ -11,6 +11,7 @@ import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 import { EmptyStateCompact } from "@nerve/propel/empty-state";
 // components
+import { ReadGate } from "@/components/common/read-gate";
 import { PageHead } from "@/components/core/page-title";
 import { SettingsBreadcrumbHeader } from "@/components/settings/breadcrumb-header";
 import { SettingsContentWrapper } from "@/components/settings/content-wrapper";
@@ -25,19 +26,17 @@ import { useRouteWorkspace } from "@/hooks/use-route-workspace";
 
 /**
  * A workspace's webhooks (M8 P4 spec 2.4): the workspace is the route's (useRouteWorkspace), whose admin alone the
- * settings' layout lets in (WORKSPACE_SETTINGS.webhooks) and the page fetches them for (useWebhooksFetch). A wait for
- * them, why nerve could not read them with a retry, that there are none with the way to create one, or the list.
+ * settings' layout lets in (WORKSPACE_SETTINGS.webhooks) and the page fetches them for (useWebhooksFetch): that there
+ * are none with the way to create one, or the list (ReadGate). The dialog that creates one is no part of what waits for
+ * them: read again or not, it stays, with what it holds or the secret it shows once.
  */
 function WebhooksListPage() {
   const [creating, setCreating] = useState(false);
   const { t } = useTranslation();
   const workspace = useRouteWorkspace();
   const { webhooksOf } = useWebhooks();
-  const { error, isValidating, mutate } = useWebhooksFetch();
+  const read = useWebhooksFetch();
   const webhooks = workspace ? webhooksOf(workspace.slug) : undefined;
-  const failed = webhooks === undefined && error !== undefined && !isValidating;
-
-  if (webhooks === undefined && !failed) return <WebhookSettingsLoader />;
 
   const pageTitle = workspace ? `${workspace.name} - ${t("workspace_settings.settings.webhooks.title")}` : undefined;
   return (
@@ -54,29 +53,26 @@ function WebhooksListPage() {
             </Button>
           }
         />
-        {failed && (
-          <div className="mt-4 flex items-center gap-3 text-13 text-secondary">
-            <span role="alert">{t("workspace_settings.settings.webhooks.load_failed")}</span>
-            <Button variant="secondary" size="sm" onClick={() => void mutate()}>
-              {t("common.retry")}
-            </Button>
-          </div>
-        )}
-        {webhooks?.length === 0 && (
-          <EmptyStateCompact
-            assetKey="webhook"
-            title={t("settings_empty_state.webhooks.title")}
-            description={t("settings_empty_state.webhooks.description")}
-            actions={[{ label: t("settings_empty_state.webhooks.cta_primary"), onClick: () => setCreating(true) }]}
-            align="start"
-            rootClassName="py-20"
-          />
-        )}
-        {workspace && webhooks && webhooks.length > 0 && (
-          <div className="mt-4">
-            <WebhooksList workspaceSlug={workspace.slug} webhooks={webhooks} />
-          </div>
-        )}
+        <div className="mt-4 space-y-4">
+          <ReadGate reads={[read]} held={webhooks} loader={<WebhookSettingsLoader />}>
+            {(held) =>
+              held.length === 0 ? (
+                <EmptyStateCompact
+                  assetKey="webhook"
+                  title={t("settings_empty_state.webhooks.title")}
+                  description={t("settings_empty_state.webhooks.description")}
+                  actions={[
+                    { label: t("settings_empty_state.webhooks.cta_primary"), onClick: () => setCreating(true) },
+                  ]}
+                  align="start"
+                  rootClassName="py-20"
+                />
+              ) : (
+                workspace && <WebhooksList workspaceSlug={workspace.slug} webhooks={held} />
+              )
+            }
+          </ReadGate>
+        </div>
       </div>
     </SettingsContentWrapper>
   );

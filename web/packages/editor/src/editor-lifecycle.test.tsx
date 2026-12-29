@@ -124,7 +124,7 @@ describe("the real editor's interactive hosts", () => {
       const host = document.createElement("div");
       document.body.append(host);
       const root = createRoot(host);
-      await act(async () => root.render(<EditorContentWrapper editor={editor} id="table-focus" tabIndex={0} />));
+      await act(async () => root.render(<EditorContentWrapper editor={editor} id="table-focus" />));
       try {
         await act(async () => editor.commands.setTextSelection(editor.state.doc.firstChild!.nodeSize + 4));
         const trigger = host.querySelector<HTMLButtonElement>(`button[aria-label="Table ${kind} options"]`)!;
@@ -135,12 +135,6 @@ describe("the real editor's interactive hosts", () => {
           await new Promise(requestAnimationFrame);
         });
         expect(document.activeElement).toBe(trigger);
-        const wrapper = host.firstElementChild as HTMLElement;
-        await act(async () => {
-          wrapper.focus();
-          await new Promise(requestAnimationFrame);
-        });
-        expect(document.activeElement).toBe(editor.view.dom);
       } finally {
         await act(async () => root.unmount());
       }

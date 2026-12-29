@@ -39,6 +39,7 @@ import type { IRecentVisitStore } from "./recent-visits/recent-visit.store";
 import { RecentVisitStore } from "./recent-visits/recent-visit.store";
 import type { IRouterStore } from "./router.store";
 import { RouterStore } from "./router.store";
+import { SessionStore } from "./session.store";
 import type { IThemeStore } from "./theme.store";
 import { ThemeStore } from "./theme.store";
 import type { IUserStore } from "./user";
@@ -50,6 +51,8 @@ import type { IWorkspaceRootStore } from "./workspace";
 enableStaticRendering(typeof window === "undefined");
 
 export class RootStore {
+  /** Whether this session is still the tab's, and what its caller's permissions were when: asked here alone. */
+  session: SessionStore;
   workspaceRoot: IWorkspaceRootStore;
   projectRoot: IProjectRootStore;
   memberRoot: IMemberRootStore;
@@ -81,18 +84,20 @@ export class RootStore {
    * would fetch the instance's information again until the next page load.
    */
   constructor(api: ApiClient, before?: Pick<RootStore, "instance" | "router" | "theme">) {
-    // The order counts: as it is made, a store reads some of those made before it. The members read the user and the
-    // workspaces; the planning, the views, the states and the labels the projects; the work items the views and the
-    // planning. One made too early would keep an undefined.
+    // The order counts: as it is made, a store reads some of those made before it. The session reads the user, the
+    // workspaces and the projects; the members the user and the workspaces; the planning, the views, the states and the
+    // labels the projects; the work items the session, the views and the planning. One made too early would keep an
+    // undefined.
     this.router = before?.router ?? new RouterStore();
     this.commandPalette = new CommandPaletteStore();
     this.instance = before?.instance ?? new InstanceStore();
     this.user = new UserStore(this, api);
     this.theme = before?.theme ?? new ThemeStore();
     this.workspaceRoot = new WorkspaceRootStore(this, api, (workspaceID) =>
-      this.issue.captureWorkspaceWrite(workspaceID)
+      this.session.captureWorkspaceWrite(workspaceID)
     );
     this.projectRoot = new ProjectRootStore(this, api);
+    this.session = new SessionStore(this);
     this.memberRoot = new MemberRootStore(this, api);
     this.planning = new PlanningStore(this, api);
     this.views = new ViewStore(this, api);
@@ -111,11 +116,13 @@ export class RootStore {
    * Releases the project filters' reaction to the address's workspace: it is registered on the page's RouterStore,
    * which goes on with the next session (v0 design 7.7, M3 design 7.1). store-provider.tsx calls it as the next
    * session's RootStore takes over, so that a retired session's project filters no longer follow the address. It also
-   * retires the issue root and its permission observation. The cycle and module filters of planning keep each
-   * project's by its id and follow no address: there is nothing of theirs to release (P5a spec R4, P6a spec R4).
+   * ends the session for every store, first, with the observation of its permissions. The cycle and module filters of
+   * planning keep each project's by its id and follow no address: there is nothing of theirs to release (P5a spec R4,
+   * P6a spec R4).
    */
   dispose(): void {
-    this.issue.retire();
+    this.session.retire();
+    this.issue.dispose();
     this.asset.dispose();
     this.projectRoot.projectFilter.dispose();
   }

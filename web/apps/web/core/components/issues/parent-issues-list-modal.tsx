@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  * See the LICENSE file for details.
  */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 import { Combobox } from "@headlessui/react";
@@ -13,7 +13,7 @@ import { useTranslation } from "@nerve/i18n";
 import { Loader, EModalPosition, EModalWidth, ModalCore, ModalTitle } from "@nerve/ui";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useIssueSearch } from "@/hooks/use-issue-search";
-import { useRefusalMessage } from "@/hooks/use-refusal-toast";
+import { DirectoryReadError } from "@/components/common/directory-read-error";
 import { IssueSearchModalEmptyState } from "@/components/core/modals/issue-search-modal-empty-state";
 import { IssueIdentifier } from "./issue-detail/issue-identifier";
 import { usePermissionIdentity } from "@/hooks/use-permission-identity";
@@ -52,6 +52,7 @@ const ParentIssuesListContent = observer(function ParentIssuesListContent({
   const { workspaceSlug } = useParams();
   const { rootIssueStore: root } = useIssueDetail();
   const [term, setTerm] = useState("");
+  const input = useRef<HTMLInputElement>(null);
   const search = useIssueSearch(
     root,
     workspaceSlug,
@@ -63,7 +64,6 @@ const ParentIssuesListContent = observer(function ParentIssuesListContent({
     isOpen && !!projectId
   );
   const capture = usePermissionScope(workspaceSlug ?? "", projectId, issueId ?? "new", true);
-  const message = useRefusalMessage();
   const { sending, isOut, send } = useSending();
   const issues = search.ids.flatMap((id) => {
     const issue = root.issues.getIssueById(id);
@@ -105,6 +105,7 @@ const ParentIssuesListContent = observer(function ParentIssuesListContent({
             aria-hidden="true"
           />
           <Combobox.Input
+            ref={input}
             aria-label={t("common.search.placeholder")}
             className="h-12 w-full bg-transparent pr-4 pl-11 text-13 outline-none"
             placeholder={t("common.search.placeholder")}
@@ -113,12 +114,7 @@ const ParentIssuesListContent = observer(function ParentIssuesListContent({
           />
         </div>
         {search.error !== undefined && (
-          <div role="alert" className="p-3">
-            {message(search.error)}{" "}
-            <button type="button" onClick={search.retry}>
-              {t("common.retry")}
-            </button>
-          </div>
+          <DirectoryReadError error={search.error} retry={search.retry} onward={() => () => input.current} />
         )}
         {search.loading ? (
           <Loader className="space-y-3 p-3">

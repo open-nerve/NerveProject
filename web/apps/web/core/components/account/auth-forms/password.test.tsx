@@ -6,7 +6,9 @@
 
 import { act } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { heldChange } from "@/lib/auth/fake-tab";
 import { draw, host, type } from "@/lib/fake-dom";
+import { refusal } from "@/lib/fake-refusal";
 import { EAuthModes } from "@/helpers/authentication.helper";
 import { AuthPasswordForm } from "./password";
 
@@ -54,5 +56,17 @@ describe("AuthPasswordForm, signing up", () => {
     expect(host.textContent).not.toContain("auth.common.email.errors.invalid");
     await act(async () => submit.click());
     expect(account.signUp.mock.calls).toEqual([[{ email: "ab@example.com", password: strong, invitation: undefined }]]);
+  });
+
+  it("asks once until nerve has answered, the button pressed keeping the focus", async () => {
+    const asked = heldChange<undefined>();
+    account.signUp.mockReturnValueOnce(asked.sent);
+    const submit = await fill("ab@example.com");
+    await act(async () => submit.click());
+    await act(async () => submit.click());
+    expect([account.signUp.mock.calls.length, document.activeElement]).toEqual([1, submit]);
+    await act(async () => asked.refuse(refusal(503, "server_busy")));
+    await act(async () => submit.click());
+    expect(account.signUp).toHaveBeenCalledTimes(2);
   });
 });

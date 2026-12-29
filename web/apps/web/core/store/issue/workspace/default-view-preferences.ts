@@ -3,7 +3,7 @@ import type { IssueListDisplayProperties } from "@nerve/api-client";
 import { siteStorage } from "@nerve/hooks";
 import { isListOrder } from "@/lib/issue-list/display-words";
 import type { WorkspacePageFilters } from "@/lib/issue-list/issue-filters";
-import { WORKSPACE_VIEW_CONTENT } from "@/lib/views/view-content";
+import { DEFAULT_VIEW_DISPLAY } from "@/lib/views/view-content";
 import type { PagePreferences, PagePreferencesService } from "../helpers/page-preferences-filter.store";
 
 type Preferences = PagePreferences<WorkspacePageFilters>;
@@ -11,12 +11,6 @@ type Display = Pick<Preferences, "display_filters" | "display_properties">;
 
 /** The browser's entry of the default views' displays: by account id, then by page id (M7/P6b spec 2.4). */
 const KEY = "workspace_view_display";
-/** What a default view shows before its page changes it: a new workspace's view's display (M7/P6b spec 2.11). */
-const SHOWN: Display = {
-  display_filters: WORKSPACE_VIEW_CONTENT.display_filters!,
-  display_properties: WORKSPACE_VIEW_CONTENT.display_properties!,
-};
-
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 
@@ -39,8 +33,8 @@ function stored(): Record<string, unknown> {
 function readBack(entry: unknown): Display {
   const display = isRecord(entry) && isRecord(entry.display_filters) ? entry.display_filters : {};
   const shown = isRecord(entry) && isRecord(entry.display_properties) ? entry.display_properties : {};
-  const base = SHOWN.display_filters;
-  const properties = { ...SHOWN.display_properties };
+  const base = DEFAULT_VIEW_DISPLAY.display_filters;
+  const properties = { ...DEFAULT_VIEW_DISPLAY.display_properties };
   for (const key of Object.keys(properties) as (keyof IssueListDisplayProperties)[]) {
     const value = shown[key];
     if (typeof value === "boolean") properties[key] = value;
@@ -61,23 +55,20 @@ function readBack(entry: unknown): Display {
  * A default view's page's preferences (M7/P6b spec 2.4, R3; design §3.7), in nerve's words: its display and its
  * properties are the browser's, by account and page, so that entering the view again shows them; its filters are this
  * entry's alone, in memory, ended as the page leaves (discard). The browser's copy is not the handleIssuesLocalFilters
- * one, which checks the controls' words and would drop nerve's. Reads are answered at once; a browser that keeps
- * nothing or refuses fails nothing: the defaults are read, and a change is shown for the session.
+ * one, which checks the controls' words and would drop nerve's. Reads are answered at once, each from what the browser
+ * holds then, so that another tab's change shows as the view is entered again; what the browser refuses to keep
+ * siteStorage keeps for the page.
  */
 export class DefaultViewPreferences implements PagePreferencesService<WorkspacePageFilters> {
   /** This entry's filters, by page id. */
   private readonly filters = new Map<string, WorkspacePageFilters>();
-  /** The displays changed in this session, by account and page id: the browser may not have kept them. */
-  private readonly displays = new Map<string, Display>();
 
-  /** account gives the caller's account id; without one the browser is neither read nor written. */
+  /** account gives the caller's account id; without one a display is neither read from the browser nor kept. */
   constructor(private readonly account: () => string | undefined) {}
 
   private display(id: string): Display {
     const account = this.account();
-    const held = this.displays.get(JSON.stringify([account ?? null, id]));
-    if (held) return held;
-    if (!account) return SHOWN;
+    if (!account) return DEFAULT_VIEW_DISPLAY;
     const entries = stored()[account];
     return readBack(isRecord(entries) ? entries[id] : undefined);
   }
@@ -89,12 +80,9 @@ export class DefaultViewPreferences implements PagePreferencesService<WorkspaceP
   update = async (id: string, body: Partial<Preferences>): Promise<Preferences> => {
     const { filters, ...change } = body;
     if (filters) this.filters.set(id, structuredClone(filters));
-    if (change.display_filters || change.display_properties) {
-      const display = structuredClone({ ...this.display(id), ...change });
-      const account = this.account();
-      this.displays.set(JSON.stringify([account ?? null, id]), display);
-      if (account) this.keep(account, id, display);
-    }
+    const account = this.account();
+    if (account && (change.display_filters || change.display_properties))
+      this.keep(account, id, { ...this.display(id), ...change });
     return this.get(id);
   };
 

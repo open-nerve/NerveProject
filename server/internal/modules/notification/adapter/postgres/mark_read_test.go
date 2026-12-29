@@ -173,29 +173,17 @@ func TestMarkReadBatchPassesOverLockedRows(t *testing.T) {
 	}
 }
 
-// A batch locks and marks at most its limit whatever plan the planner picks: here one kept from hashing, merging,
-// materializing, sorting and index scans, which runs a locking subquery joined to the table again for each of its
-// rows. Each run would lock the next rows past those the statement already updated, marking past the limit; the
-// locked rows are read once.
+// A batch locks and marks at most its limit whatever plan the planner picks, one that rescans here (pgtest.Rescanning,
+// M7-M8-05).
 func TestMarkReadBatchMarksAtMostItsLimitWhateverThePlan(t *testing.T) {
-	s, pool := newStore(t)
+	_, pool := newStore(t)
 	w := newReadWorld(t, pool)
 	for n := 1; n <= 7; n++ {
 		put(t, pool, w, note{n: n, sender: domain.SenderSubscribed, creator: &w.alice})
 	}
 	exec(t, pool, "UPDATE notifications SET read_at = $2 WHERE id = ANY($1)", noteIDs(2, 5), minuteAgo)
-	err := postgres.NewTxManager(pool, time.Second).WithinTx(context.Background(), func(ctx context.Context) error {
-		tx, _ := postgres.Tx(ctx)
-		if _, err := tx.Exec(ctx, `SET LOCAL enable_hashagg = off; SET LOCAL enable_hashjoin = off; SET LOCAL enable_mergejoin = off;
-			SET LOCAL enable_material = off; SET LOCAL enable_sort = off; SET LOCAL enable_indexscan = off; SET LOCAL enable_bitmapscan = off`); err != nil {
-			return err
-		}
-		marks(t, s, ctx, app.ReadBatch{Inbox: w.inbox(), Filter: domain.Filter{Senders: domain.TabSenders(domain.TabAll)}, Limit: 2}, 2, numberedID(3))
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	marks(t, postgresadapter.New(pgtest.Rescanning(t, pool)), context.Background(),
+		app.ReadBatch{Inbox: w.inbox(), Filter: domain.Filter{Senders: domain.TabSenders(domain.TabAll)}, Limit: 2}, 2, numberedID(3))
 	if got := readNow(t, pool, w); !slices.Equal(got, noteIDs(1, 3)) {
 		t.Fatalf("read at now %v; want the batch's two, 1 and 3", got)
 	}

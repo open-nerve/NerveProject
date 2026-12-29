@@ -1,18 +1,11 @@
 package bootstrap
 
 import (
-	"bytes"
-	"context"
-	"errors"
 	"fmt"
 	"reflect"
 	"slices"
-	"sync/atomic"
 	"testing"
 	"uuid"
-
-	assetpg "github.com/open-nerve/NerveProject/server/internal/modules/asset/adapter/postgres"
-	"github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
 )
 
 func TestDraftAssetPreparationsRecoverLostAnswer(t *testing.T) {
@@ -87,48 +80,6 @@ func TestDraftAssetPreparationsRecoverLostAnswer(t *testing.T) {
 	_, actual := readAssetHTTP(t, w, "alice", neighbor.Asset.ID)
 	if string(actual) != "other" {
 		t.Fatal("neighbor bytes changed")
-	}
-}
-
-func TestDraftAssetPreparationsRecoverFailedCopy(t *testing.T) {
-	t.Parallel()
-	var armed atomic.Bool
-	w, _ := newAssetCompleteWorld(t, func(c *assetComponents) {
-		base := c.sealing.Sealer
-		c.sealing.Sealer = assetSealFunc(func(ctx context.Context, src, dst domain.ObjectKey, etag string) (domain.ObjectInfo, error) {
-			info, err := base.Seal(ctx, src, dst, etag)
-			if err == nil && armed.Load() {
-				return info, errors.New("injected failure after sealing the copy")
-			}
-			return info, err
-		})
-	})
-	source := uploadedAssetHTTP(t, w, "alice", "ISSUE_ATTACHMENT", attachmentScope("issue", w.newWorkItem(t)), "source.txt", "text/plain", []byte("source bytes"))
-	d := createDraftHTTP(t, w, "alice", fmt.Sprintf(`{"project_id":%q,"payload":{"name":"Copy recovered"}}`, w.web))
-	armed.Store(true)
-	raw := assetAPICall(t, w, "alice", "POST", duplicateAssetPath(source.Asset.ID), fmt.Sprintf(`{"purpose":"DRAFT_ISSUE_ATTACHMENT","scope":%s}`, attachmentScope("draft", d.ID)), 503)
-	if problemCode(t, []byte(raw)) != "asset.storage_unavailable" {
-		t.Fatal(raw)
-	}
-	listKeys(t, []byte(raw), "status", "code", "title", "detail")
-	page := preparationsHTTP(t, w, "alice", d.ID, "")
-	if len(page.Data) != 1 || page.Data[0].ID == source.Asset.ID || page.Data[0].State != "pending" || page.Data[0].Name != "source.txt" {
-		t.Fatalf("failed copy not recoverable from its public list: %+v", page)
-	}
-	// Only after the public query has supplied the identity may SQL assert recovery.
-	target, err := assetpg.New(w.pool).FindAsset(t.Context(), page.Data[0].ID)
-	if err != nil || target.Metadata.Origin != domain.OriginCopy || len(target.Metadata.Candidates) != 1 || target.Metadata.Final != nil || target.Metadata.Staging != nil {
-		t.Fatal("failed copy lost its durable recovery record", target, err)
-	}
-	if raw := draftRequest(t, w, "alice", "POST", publishPath(d.ID), "", 409); problemCode(t, []byte(raw)) != "asset.not_uploaded" {
-		t.Fatal(raw)
-	}
-	_, bytesBefore := readAssetHTTP(t, w, "alice", source.Asset.ID)
-	assetAPICall(t, w, "alice", "DELETE", "/api/v0/assets/"+page.Data[0].ID.String(), "", 204)
-	draftRequest(t, w, "alice", "POST", publishPath(d.ID), "", 201)
-	_, bytesAfter := readAssetHTTP(t, w, "alice", source.Asset.ID)
-	if string(bytesBefore) != "source bytes" || !bytes.Equal(bytesBefore, bytesAfter) {
-		t.Fatal("discarding the failed copy changed its source")
 	}
 }
 

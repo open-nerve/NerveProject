@@ -14,7 +14,7 @@
  * - onChange is for what the user enters, takes back and puts back again, never for a body that is only opened. Once the
  *   content is again what it was given, as it was built or set last, onChange says it to the letter.
  * - setEditorValue and clearEditor call onChange only when asked to, leave the focus alone and end what can be taken back.
- * - isEditorReadyToDiscard is false while an image of the content has no file.
+ * - isEditorReadyToDiscard is false while an image that what it was given did not have so has no file.
  * - Enter in lite calls onEnterKeyPress, without an argument, unless it is pressed with another key or ends a
  *   composition; in rich it is a new line, and nothing is called.
  * - A read-only field takes no input.
@@ -28,7 +28,7 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ComponentProps } from "react";
 import type { EditorRefApi } from "@nerve/editor";
 import { convertHTMLToMarkdown, isComposing } from "@nerve/utils";
-import { contentImageIDs } from "@/hooks/editor/verify-images";
+import { hasUnfinishedImage } from "@/hooks/editor/verify-images";
 import type { LiteTextEditor as RealLiteTextEditor } from "./lite-text/editor";
 import type { RichTextEditor as RealRichTextEditor } from "./rich-text/editor";
 
@@ -49,13 +49,14 @@ function Field({ kind, ...props }: Props & { kind: "lite" | "rich" }) {
   });
   const field = useRef<HTMLTextAreaElement>(null);
   const content = useRef<Content>({ html: "", past: [], future: [] });
+  const given = useRef("");
   const [, redraw] = useState(0);
   const [built, setBuilt] = useState(0);
 
   const show = (next: Content, tells = true) => {
     content.current = next;
     redraw((count) => count + 1);
-    if (tells) latest.current.onChange?.({}, next.html);
+    if (tells) latest.current.onChange?.(next.html);
   };
   const enter = (html: string) => {
     const { html: before, past } = content.current;
@@ -69,10 +70,14 @@ function Field({ kind, ...props }: Props & { kind: "lite" | "rich" }) {
     const { html, past, future } = content.current;
     if (future.length) show({ html: future[0]!, past: [...past, html], future: future.slice(1) });
   };
-  const replace = (html: string, emitUpdate = false) => show({ html, past: [], future: [] }, emitUpdate);
+  const replace = (html: string, emitUpdate = false) => {
+    given.current = html;
+    show({ html, past: [], future: [] }, emitUpdate);
+  };
 
   useEffect(() => {
-    content.current = { html: latest.current.initialValue, past: [], future: [] };
+    given.current = latest.current.initialValue;
+    content.current = { html: given.current, past: [], future: [] };
     setBuilt((count) => count + 1);
   }, [editable, images?.signal]);
   useImperativeHandle<Partial<EditorRefApi> | null, Api | null>(
@@ -89,7 +94,7 @@ function Field({ kind, ...props }: Props & { kind: "lite" | "rich" }) {
                 metaData: { file_assets: [], user_mentions: [] },
               }),
             isAnyDropbarOpen: () => false,
-            isEditorReadyToDiscard: () => !contentImageIDs(content.current.html).incomplete,
+            isEditorReadyToDiscard: () => !hasUnfinishedImage(content.current.html, given.current),
             setEditorValue: replace,
           },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the methods read what is current

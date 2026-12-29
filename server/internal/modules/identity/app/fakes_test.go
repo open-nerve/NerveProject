@@ -92,6 +92,10 @@ func (m fakeMAC) Tag(message []byte) [16]byte {
 
 func (m fakeMAC) Verify(message []byte, tag [16]byte) bool { return m.Tag(message) == tag }
 
+// errAlone is what a fake answers to a write that is in no transaction, where
+// nothing bounds its waits for a lock.
+var errAlone = errors.New("a write in no transaction")
+
 // callLog records the calls of the fakes that share it, in order, each
 // with an identifying detail, an id when there is one, and " outside tx"
 // when it ran outside a transaction.

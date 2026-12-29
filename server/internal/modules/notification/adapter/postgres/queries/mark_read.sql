@@ -1,5 +1,5 @@
 -- name: MarkNotificationsRead :many
--- A batch of mark-all-read (M7 P1c spec 2.7, R5): read at now by the receiver, the at most `batch` of his
+-- A batch of mark-all-read (M7 P1c spec 2.7, R5): read at now by the caller, the at most `batch` of his
 -- notifications after the id `after`, in id order, that the locked subquery selects: undeleted and unread, of an
 -- event at or before now (the bound is the event's moment, created_at, which the request reads once; a fan-out late
 -- for an earlier event may write a row a later batch marks, pre-flight re-84 I2), of the projects he reads, own-only
@@ -17,10 +17,10 @@
 -- sorted.
 WITH locked AS MATERIALIZED (
     SELECT r.id FROM notifications r
-    WHERE r.receiver_id = sqlc.arg(receiver_id)::uuid AND r.workspace_id = sqlc.arg(workspace_id) AND r.deleted_at IS NULL AND r.read_at IS NULL
+    WHERE r.receiver_id = sqlc.arg(actor_id)::uuid AND r.workspace_id = sqlc.arg(workspace_id) AND r.deleted_at IS NULL AND r.read_at IS NULL
       AND r.created_at <= sqlc.arg(now)::timestamptz
       AND EXISTS (SELECT 1 FROM ROWS FROM (unnest(sqlc.arg(project_ids)::uuid[]), unnest(sqlc.arg(project_own)::boolean[])) AS g(project_id, own_only)
-                  WHERE g.project_id = r.project_id AND (NOT g.own_only OR r.issue_created_by_id = sqlc.arg(receiver_id)::uuid))
+                  WHERE g.project_id = r.project_id AND (NOT g.own_only OR r.issue_created_by_id = sqlc.arg(actor_id)::uuid))
       AND r.sender = ANY(sqlc.arg(senders)::text[])
       AND (r.archived_at IS NOT NULL) = sqlc.arg(archived)::boolean
       AND (sqlc.arg(archived)::boolean OR (sqlc.arg(snoozed)::boolean AND r.snoozed_till > sqlc.arg(now)::timestamptz)
@@ -29,7 +29,7 @@ WITH locked AS MATERIALIZED (
     ORDER BY r.id LIMIT sqlc.arg(batch) FOR NO KEY UPDATE SKIP LOCKED
 )
 UPDATE notifications AS t
-SET read_at = sqlc.arg(now)::timestamptz, updated_at = sqlc.arg(now), updated_by_id = sqlc.arg(receiver_id)::uuid
+SET read_at = sqlc.arg(now)::timestamptz, updated_at = sqlc.arg(now), updated_by_id = sqlc.arg(actor_id)::uuid
 FROM locked
 WHERE t.id = locked.id
 RETURNING t.id;

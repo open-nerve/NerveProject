@@ -3,6 +3,7 @@ import { accountOf, expectPasswordChanged, tokensOf } from "../../fixtures/asser
 import { bearer, createPAT, emailFor, login, password, recordOf, registeredPAT } from "../../fixtures/auth";
 import { expectQuietConsole, recordFocuses, watchPage } from "../../fixtures/browser";
 import { registerOnboarded } from "../../fixtures/people";
+import { answerTo, bodiesSentTo, sentHeld } from "../../fixtures/requests";
 import { fieldBlock, submitPasswordChange } from "../../fixtures/settings-pages";
 import { expect, test } from "../../fixtures/test";
 
@@ -91,6 +92,77 @@ test("A7 (page): the security page changes the password, keeps its own session, 
   expect(watch.apiFailures).toEqual(["422 POST /api/v0/me/change-password", "422 POST /api/v0/me/change-password"]);
   expect(watch.pageErrors).toEqual([]);
   await expectQuietConsole(page, watch, { errors: [refusedResourceError, refusedResourceError] });
+});
+
+test("A7 (page): sent from the keyboard, the change leaves the focus on its button while it is out and when nerve cannot make it, and on a field when nerve refuses it or has made it", async ({
+  api,
+  db,
+  signedInPage,
+}, testInfo) => {
+  const email = emailFor(testInfo);
+  const page = await signedInPage(await registerOnboarded(api, email));
+  const watch = await watchPage(page);
+  await page.goto("/settings/profile/security");
+  const before = await accountOf(db, email);
+  const path = "/api/v0/me/change-password";
+  const change = page.getByRole("button", { name: "Change password" });
+  const changing = page.getByRole("button", { name: "Changing password" });
+  const oldField = page.locator("#old_password");
+  const confirmField = page.locator("#confirm_password");
+
+  // Out of use until its fields are filled: how it looks then is how it is to look while its change is out.
+  await expect(change).toBeDisabled();
+  const grey = await change.evaluate((button) => getComputedStyle(button).backgroundColor);
+  await oldField.fill("Wr0ng-password");
+  await page.locator("#new_password").fill(newPassword);
+  await confirmField.fill(newPassword);
+  await expect(change).not.toHaveCSS("background-color", grey);
+
+  const { release } = await sentHeld(page, "POST", path, () => change.press("Enter"));
+  const more = await bodiesSentTo(page, "POST", path);
+  await expect(changing).toBeFocused();
+  await expect(changing).toBeDisabled();
+  await expect(changing).toHaveCSS("background-color", grey);
+  // Nothing more is sent: by the button, by the pointer, or by Enter in a field, which presses the form's button.
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Space");
+  await changing.click({ force: true });
+  await expect(changing).toBeFocused();
+  await confirmField.press("Enter");
+  await changing.focus();
+  await page.waitForTimeout(500);
+  expect(more).toEqual([]);
+  expect((await release()).status()).toBe(422);
+  await expect(oldField).toBeFocused();
+  await expect(oldField).toHaveAttribute("aria-invalid", "true");
+
+  // nerve cannot make it now: said in a toast, the button is there to be pressed again.
+  await page.route(
+    (url) => url.pathname === path,
+    (route) => route.fulfill({ status: 503, contentType: "application/problem+json", body: "{}" }),
+    { times: 1 }
+  );
+  await oldField.fill(password);
+  await change.press("Enter");
+  await expect(page.getByText("Error!", { exact: true })).toBeVisible();
+  await expect(change).toBeFocused();
+  await expect(change).toBeEnabled();
+  expect(await accountOf(db, email)).toEqual(before);
+  const answer = await answerTo(page, "POST", path, () => page.keyboard.press("Enter"));
+  expect(answer.status()).toBe(204);
+  await expect(page.getByText("Password changed successfully.")).toBeVisible();
+  // Its fields empty again, the button is out of use: the focus is back on the field it came from.
+  await expect(change).toBeDisabled();
+  await expect(oldField).toBeFocused();
+
+  expect(watch.apiFailures).toEqual([`422 POST ${path}`, `503 POST ${path}`]);
+  expect(watch.pageErrors).toEqual([]);
+  await expectQuietConsole(page, watch, {
+    errors: [
+      refusedResourceError,
+      "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    ],
+  });
 });
 
 test("A7 (API): a personal access token changes the password; every session ends, the token goes on", async ({

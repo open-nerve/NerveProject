@@ -28,7 +28,7 @@ func responding(inv ...domain.Invitation) *invitationsFixture {
 }
 
 func (f *invitationsFixture) accept() *app.AcceptWorkspaceInvitation {
-	return app.NewAcceptWorkspaceInvitation(app.AcceptInvitationDeps{Caller: &fakeCallerLock{log: f.log}, Images: noWorkspaceImages{}, Accounts: f.accounts, Invitations: f.invitations, Projects: f.projects,
+	return app.NewAcceptWorkspaceInvitation(app.AcceptInvitationDeps{Caller: &fakeCallerAccountLock{log: f.log, accounts: f.accounts, err: f.accounts.err}, Images: noWorkspaceImages{}, Invitations: f.invitations, Projects: f.projects,
 		Tx: f.tx, Clock: sharedtest.Clock{At: clockNow}, MAC: f.mac})
 }
 
@@ -83,7 +83,7 @@ func TestAcceptWorkspaceInvitation(t *testing.T) {
 			if err != nil || got != want {
 				t.Errorf("Execute() = %+v, %v; want %+v", got, err, want)
 			}
-			wantCalls := slices.Concat(afterHisCredential(tt.user, answering(tt.user, tt.inv, "LockWorkspace")), []string{"MemberOf " + tt.w.ID.String() + " " + tt.user.ID.String()},
+			wantCalls := slices.Concat(accepting(tt.user, tt.inv), []string{"MemberOf " + tt.w.ID.String() + " " + tt.user.ID.String()},
 				tt.writes, []string{fmt.Sprintf("AcceptInvitation %s by %s at %s", tt.inv.ID, tt.user.ID, at), "WorkspaceByID " + tt.w.ID.String()})
 			if f.tx.Calls != 1 {
 				t.Errorf("%d transactions, want one", f.tx.Calls)
@@ -179,15 +179,15 @@ func TestAcceptWorkspaceInvitationRefusals(t *testing.T) {
 		lockPath.WantGotTo(t, f.log.calls, steps...)
 	}
 	for _, tt := range append(responseRefusals(), responseFailures(failure)...) {
-		t.Run(tt.name, func(t *testing.T) { check(t, tt, underHisLock) })
+		t.Run(tt.name, func(t *testing.T) { check(t, tt, underTheLock) })
 	}
 	at := clockNow.Format(time.RFC3339Nano)
-	accepting := func(user app.AccountState, inv domain.Invitation, writes ...string) []string {
-		return slices.Concat(afterHisCredential(user, answering(user, inv, "LockWorkspace")), []string{"MemberOf " + acme.ID.String() + " " + user.ID.String()},
+	acceptance := func(user app.AccountState, inv domain.Invitation, writes ...string) []string {
+		return slices.Concat(accepting(user, inv), []string{"MemberOf " + acme.ID.String() + " " + user.ID.String()},
 			writes, []string{fmt.Sprintf("AcceptInvitation %s by %s at %s", inv.ID, user.ID, at), "WorkspaceByID " + acme.ID.String()})
 	}
-	franks := accepting(frank, frankToAcme, fmt.Sprintf("CreateMember %s in %s as %d by %s at %s", frank.ID, acme.ID, shared.RoleMember, frank.ID, at))
-	erins := accepting(erin, erinToAcme, fmt.Sprintf("RestoreMember %s as %d by %s at %s", erinInAcme.ID, shared.RoleGuest, erin.ID, at),
+	franks := acceptance(frank, frankToAcme, fmt.Sprintf("CreateMember %s in %s as %d by %s at %s", frank.ID, acme.ID, shared.RoleMember, frank.ID, at))
+	erins := acceptance(erin, erinToAcme, fmt.Sprintf("RestoreMember %s as %d by %s at %s", erinInAcme.ID, shared.RoleGuest, erin.ID, at),
 		fmt.Sprintf("DemoteToGuest %s %s by %s at %s", acme.ID, erin.ID, erin.ID, at))
 	step := func(name string) func(f *invitationsFixture) {
 		return func(f *invitationsFixture) { f.invitations.failing = map[string]error{name: failure} }

@@ -1,6 +1,9 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Locator, Page, Request } from "@playwright/test";
+import { rm } from "node:fs/promises";
+import path from "node:path";
 
+import type { Api } from "../../fixtures/api";
 import { assetRows, imageHTML } from "../../fixtures/assert/storage";
 import { storedRows, storedCount } from "../../fixtures/assert/stored";
 import {
@@ -19,10 +22,18 @@ import { titleField } from "../../fixtures/locators/issue-dialog";
 import { issueRow } from "../../fixtures/locators/issue-list";
 import { test } from "../../fixtures/profile-image-wire";
 import { deferred } from "../../fixtures/deferred";
-import { createDraft, draftRead, draftUpdated, updateIssue } from "../../fixtures/issues";
+import {
+  createDraft,
+  draftDeleted,
+  draftRead,
+  draftsListed,
+  draftUpdated,
+  issueDeleted,
+  updateIssue,
+} from "../../fixtures/issues";
 import { expectDecoded } from "../../fixtures/profile-images-page";
 import { readsSettled, recordApi } from "../../fixtures/requests";
-import { filePixel, prepareFile, storedFile } from "../../fixtures/storage";
+import { filePixel, prepareFile, storedFile, type Asset } from "../../fixtures/storage";
 import { expect } from "../../fixtures/test";
 
 /** The real drafts page row menu opens the draft's own modal. */
@@ -99,6 +110,22 @@ pageFileStory(
     await files.downloaded(filesOf(modal).getByRole("button", { name: `Download ${note.name}`, exact: true }), note);
     const ids = [noteID, pictureID];
 
+    // Aligned by the keyboard alone, the image stays selected in the text, which keeps the Escape to itself.
+    await editorImages(modal).click();
+    await page.mouse.move(0, 0);
+    await page.keyboard.press("Alt+F10");
+    await page.keyboard.press("ArrowRight");
+    await expect(modal.getByRole("button", { name: "Align image", exact: true })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    await expect(modal.getByRole("button", { name: "Align center", exact: true })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(modal.getByRole("button", { name: "Align center", exact: true })).toHaveCount(0);
+    await expect(editorOf(modal)).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(modal).toHaveCount(1);
+
     // A move carries every file of the draft to the new project, under a fresh content lifetime.
     await chooseProject(page, modal, project.name);
     const moved = page.waitForResponse(
@@ -107,6 +134,8 @@ pageFileStory(
     await modal.getByRole("button", { name: "Update", exact: true }).click();
     expect((await moved).status()).toBe(200);
     await expect(modal).toHaveCount(0);
+    const aligned = await draftRead(api, owner.token, draft.id);
+    expect("draft" in aligned && aligned.draft.payload.description_html).toContain('alignment="center"');
     for (const row of await assetRows(db, ids))
       expect(row).toMatchObject({ draft_issue_id: draft.id, project_id: project.id, issue_id: null });
 
@@ -216,6 +245,115 @@ pageFileStory(
     );
   }
 );
+
+/** What a copy says that has to do without the first of two images, or without both. */
+const WITHOUT_FIRST =
+  "Saved, but without image 1 of its 2, counted from the top: the file is no longer there, or you cannot access it.";
+const WITHOUT_BOTH =
+  "Saved, but without images 1 and 2 of its 2, counted from the top: the files are no longer there, or you cannot access them.";
+/** A text of two images, both stored for scope. */
+async function twoImages(api: Api, token: string, purpose: Asset["purpose"], scope: Asset["scope"]) {
+  const images: string[] = [];
+  for (const name of ["one.png", "two.png"])
+    // oxlint-disable-next-line no-await-in-loop -- one after another, as they stand in the text
+    images.push((await storedFile(api, token, purpose, scope, filePixel, "image/png", name)).id);
+  return { images, html: `<p>Before</p>${images.map((id) => imageHTML(id)).join("<p>Between</p>")}<p>After</p>` };
+}
+/** Expects the words and the images of a stored text to be these, in this order. */
+const expectText = (html: string, parts: string[]) =>
+  expect(html.match(/Before|Between|After|<image-component/g)).toEqual(parts);
+
+test("F10 (page): the form of a draft deleted elsewhere is saved as a new draft, without the images that went with it, which it names", async ({
+  imageWorld: world,
+}, info) => {
+  const { api, page, baseURL } = world;
+  const files = await contentFilesPage(world, info);
+  const { owner, workspace, project } = files;
+  const draft = await createDraft(api, owner.token, workspace.slug, {
+    project_id: project.id,
+    payload: { name: "With images", description_html: "<p>Before</p>" },
+  });
+  const scope = { kind: "draft", id: draft.id } as const;
+  const { images, html: description_html } = await twoImages(api, owner.token, "DRAFT_ISSUE_DESCRIPTION", scope);
+  const payload = { name: "With images", description_html };
+  expect(await draftUpdated(api, owner.token, draft.id, { payload })).toMatchObject({ status: 200 });
+  const modal = await openDraft(page, baseURL, workspace.slug, draft.id, 2);
+  await titleField(modal).fill("Typed since");
+  expect(await draftDeleted(api, owner.token, draft.id)).toEqual({ status: 204 });
+  await modal.getByRole("button", { name: "Update", exact: true }).click();
+  await expect(modal.getByText("This draft was published or deleted elsewhere.")).toBeVisible();
+
+  await modal.getByRole("button", { name: "Save as new draft", exact: true }).click();
+  await expect(modal).toHaveCount(0);
+  await expect(page.getByText(WITHOUT_BOTH)).toBeVisible();
+  const listed = await draftsListed(api, owner.token, workspace.slug);
+  if (!("page" in listed)) throw new Error("the drafts are not listed");
+  const saved = listed.page.data.filter((row) => row.payload.name !== files.draft.payload.name);
+  expect(saved.map((row) => [row.project_id, row.payload.name])).toEqual([[project.id, "Typed since"]]);
+  expectText(saved[0]!.payload.description_html!, ["Before", "Between", "After"]);
+  await files.finish(
+    (failure) => failure.startsWith("404 ") && (failure.includes(draft.id) || images.some((id) => failure.includes(id)))
+  );
+});
+
+test("F10 (page): a work item deleted elsewhere while its copy is open is copied without its images, and says which", async ({
+  imageWorld: world,
+}, info) => {
+  const { api, page, baseURL } = world;
+  const files = await contentFilesPage(world, info);
+  const { owner, workspace, issue } = files;
+  const scope = { kind: "issue", id: issue.id } as const;
+  const { images, html } = await twoImages(api, owner.token, "ISSUE_DESCRIPTION", scope);
+  await updateIssue(api, owner.token, issue.id, { description_html: html });
+  await page.goto(`${baseURL}/${workspace.slug}/browse/FILE-${issue.sequence_id}`);
+  await expectDecoded(editorImages(page).last());
+  await page.getByRole("button", { name: `Options: ${issue.name}`, exact: true }).click();
+  await page.getByRole("menuitem", { name: "Make a copy", exact: true }).click();
+  const modal = modalDialog(page);
+  await expect(modal.getByRole("status").filter({ hasText: "Image unavailable" })).toHaveCount(2);
+  expect(await issueDeleted(api, owner.token, issue.id)).toEqual({ status: 204 });
+
+  const publication = page.waitForResponse(
+    (r) => r.request().method() === "POST" && new URL(r.url()).pathname.endsWith("/publish"),
+    { timeout: 15_000 }
+  );
+  await saveButton(modal).click();
+  expect((await publication).status()).toBe(201);
+  await expect(modal).toHaveCount(0);
+  await expect(page.getByText(WITHOUT_BOTH)).toBeVisible();
+  const copied = await (await publication).json();
+  await expect(page.getByRole("link", { name: `FILE-${copied.sequence_id}`, exact: true })).toBeVisible();
+  expectText(copied.description_html, ["Before", "Between", "After"]);
+  await files.finish(
+    (failure) => failure.startsWith("404 ") && [issue.id, ...images].some((id) => failure.includes(id))
+  );
+});
+
+test("F10 (page): a draft is copied without an image whose bytes are gone from the storage, and says which", async ({
+  imageWorld: world,
+}, info) => {
+  const { api, page, baseURL, db, nerve } = world;
+  const files = await contentFilesPage(world, info);
+  const { owner, workspace, draft } = files;
+  const scope = { kind: "draft", id: draft.id } as const;
+  const { images, html } = await twoImages(api, owner.token, "DRAFT_ISSUE_DESCRIPTION", scope);
+  const payload = { name: "Draft to copy", description_html: html };
+  expect(await draftUpdated(api, owner.token, draft.id, { payload })).toMatchObject({ status: 200 });
+  const [gone] = await assetRows(db, [images[0]!]);
+  const { final } = gone!.storage_metadata as { final: { key: string } };
+  await rm(path.join(nerve.storageRoot, "objects", final.key), { recursive: true });
+
+  const modal = await openDraft(page, baseURL, workspace.slug, draft.id, 0, "Make a copy");
+  await modal.getByRole("button", { name: "Save to Drafts", exact: true }).click();
+  await expect(modal).toHaveCount(0);
+  await expect(page.getByText(WITHOUT_FIRST)).toBeVisible();
+  const listed = await draftsListed(api, owner.token, workspace.slug);
+  if (!("page" in listed)) throw new Error("the drafts are not listed");
+  expect(listed.page.data).toHaveLength(2);
+  const made = listed.page.data.find(({ id }) => id !== draft.id)!;
+  expectText(made.payload.description_html!, ["Before", "Between", "<image-component", "After"]);
+  await files.finish((failure) => failure === `409 POST /api/v0/assets/${images[0]}/duplicate`);
+});
 
 test("F10 (page): a lost prepare answer leaves a file only the review finds", async ({ imageWorld: world }, info) => {
   info.setTimeout(120_000);

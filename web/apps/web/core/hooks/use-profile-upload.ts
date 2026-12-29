@@ -9,7 +9,7 @@ import type { RootStore } from "@/store/root.store";
 export function useProfileUpload(target: ProfileUploadTarget, enabled: boolean): UploadSession | undefined {
   const root = useContext(StoreContext);
   const identity = JSON.stringify(target);
-  const active = enabled && root.issue.active;
+  const active = enabled && root.session.active;
   const held = useRef<{ root: RootStore; identity: string; upload: UploadSession } | undefined>(undefined);
   const [, redraw] = useState(0);
   useLayoutEffect(() => {

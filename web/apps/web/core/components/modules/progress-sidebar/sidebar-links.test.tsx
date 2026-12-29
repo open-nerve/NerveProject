@@ -74,7 +74,7 @@ async function shown(
   const auth = moduleOf(web, "Auth", { status: "in-progress", ...fields });
   const listed = links(auth);
   held.modules = sidebarModules(auth, { links: listed });
-  await renderSidebar({ moduleId: auth.id, projectId: web.id, handleClose: () => undefined });
+  await renderSidebar({ moduleId: auth.id, projectId: web.id });
   return { auth, links: listed };
 }
 /** A link of Auth titled Docs, added by Ann. */
@@ -193,7 +193,8 @@ it("removes a link once nerve has: the row stays, busy, until then; then it goes
   await click("common.delete_item Docs");
   await click("common.delete_item Docs");
   expect(held.modules.removeLink.mock.calls).toEqual([[links[0]?.id]]);
-  expect(button("common.delete_item Docs").disabled).toBe(true);
+  expect(document.activeElement).toBe(button("common.delete_item Docs"));
+  expect(button("common.delete_item Docs").getAttribute("aria-disabled")).toBe("true");
   expect(anchors().map((a) => a.text)).toEqual(["Docs"]);
   expect(toasts).toEqual([]);
   await answer();
