@@ -79,6 +79,18 @@ it("closes them as it goes with no project's host after it", async () => {
   expect(host.textContent).toBe("");
 });
 
+it("opens the others in the project the user is in while one that is written in stays its own project's", async () => {
+  await render("A");
+  palette.written = "cycle of A";
+  await act(async () => palette.store!.toggleCreateCycleModal(true));
+  await render("B");
+  await act(async () => {
+    palette.store!.toggleCreateModuleModal(true);
+    palette.store!.toggleCreateViewModal(true);
+  });
+  expect(host.textContent).toBe("cycle of Amodule of Bview of B");
+});
+
 it.each(["cycle", "module", "view"])(
   "keeps a new %s that is written in as its own project's, until it closes",
   async (what) => {

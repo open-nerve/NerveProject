@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { useLayoutEffect } from "react";
+import { useLayoutEffect, type ReactNode } from "react";
 import { observer } from "mobx-react";
 // components
 import { DialogsOfPlace } from "@/components/common/dialogs-of-place";
@@ -14,74 +14,76 @@ import { CreateUpdateViewModal } from "@/components/views/modal";
 // hooks
 import { useCommandPalette } from "@/hooks/store/use-command-palette";
 
-type Props = {
-  workspaceSlug: string;
-  projectId: string;
-};
+type Toggle = (value?: boolean) => void;
 
-const ProjectDialogs = observer(function ProjectDialogs({ workspaceSlug, projectId }: Props) {
-  // store hooks
-  const {
-    isCreateCycleModalOpen,
-    toggleCreateCycleModal,
-    isCreateModuleModalOpen,
-    toggleCreateModuleModal,
-    isCreateViewModalOpen,
-    toggleCreateViewModal,
-  } = useCommandPalette();
+/** Draws a dialog, and closes it as it goes itself. */
+function ClosesAsItGoes({ toggle, children }: { toggle: Toggle; children: ReactNode }) {
   // before the next project paints, so that a switch, a Back or Forward too, never opens one project's dialog in another
   // (v0 design 7.7, state keyed by id)
-  useLayoutEffect(
-    () => () => {
-      toggleCreateCycleModal(false);
-      toggleCreateModuleModal(false);
-      toggleCreateViewModal(false);
-    },
-    [toggleCreateCycleModal, toggleCreateModuleModal, toggleCreateViewModal]
-  );
+  useLayoutEffect(() => () => toggle(false), [toggle]);
+  return children;
+}
 
+type DialogProps = {
+  /** The project of the user's page; none on a page of no project. */
+  projectId: string | undefined;
+  isOpen: boolean;
+  /** Opens and closes it, in the command palette's store, which outlives the project. */
+  toggle: Toggle;
+  /** Draws it, of the project it was opened in. */
+  children: (dialog: { projectId: string; isOpen: boolean; handleClose: () => void }) => ReactNode;
+};
+
+/** One dialog of a project. Each is of a place of its own: while one stays another project's, the others are the page's. */
+function ProjectDialog({ projectId: ofPage, isOpen, toggle, children }: DialogProps) {
   return (
-    <>
-      <CycleCreateUpdateModal
-        isOpen={isCreateCycleModalOpen}
-        handleClose={() => toggleCreateCycleModal(false)}
-        workspaceSlug={workspaceSlug}
-        projectId={projectId}
-      />
-      <CreateUpdateModuleModal
-        isOpen={isCreateModuleModalOpen}
-        handleClose={() => toggleCreateModuleModal(false)}
-        workspaceSlug={workspaceSlug}
-        projectId={projectId}
-      />
-      <CreateUpdateViewModal
-        isOpen={isCreateViewModalOpen}
-        handleClose={() => toggleCreateViewModal(false)}
-        workspaceSlug={workspaceSlug}
-        container={{ kind: "project", projectId }}
-      />
-    </>
+    <DialogsOfPlace place={ofPage} isOpen={isOpen}>
+      {(projectId) =>
+        projectId && (
+          <ClosesAsItGoes toggle={toggle}>
+            {children({ projectId, isOpen, handleClose: () => toggle(false) })}
+          </ClosesAsItGoes>
+        )
+      }
+    </DialogsOfPlace>
   );
-});
+}
 
-/**
- * The dialogs of the page's project that the commands open: a new cycle's, module's and view's. Their open flags are the
- * command palette store's, which outlives the project: they are closed with the project they were opened in.
- */
+/** The dialogs of the page's project that the commands open: a new cycle's, module's and view's. */
 export const ProjectLevelModals = observer(function ProjectLevelModals({
   workspaceSlug,
   projectId,
-}: Pick<Props, "workspaceSlug"> & {
-  /** None on a page of no project. */
-  projectId: string | undefined;
-}) {
-  const { isCreateCycleModalOpen, isCreateModuleModalOpen, isCreateViewModalOpen } = useCommandPalette();
+}: Pick<DialogProps, "projectId"> & { workspaceSlug: string }) {
+  const palette = useCommandPalette();
   return (
-    <DialogsOfPlace
-      place={projectId}
-      isOpen={isCreateCycleModalOpen || isCreateModuleModalOpen || isCreateViewModalOpen}
-    >
-      {(opened) => opened && <ProjectDialogs workspaceSlug={workspaceSlug} projectId={opened} />}
-    </DialogsOfPlace>
+    <>
+      <ProjectDialog
+        projectId={projectId}
+        isOpen={palette.isCreateCycleModalOpen}
+        toggle={palette.toggleCreateCycleModal}
+      >
+        {(dialog) => <CycleCreateUpdateModal {...dialog} workspaceSlug={workspaceSlug} />}
+      </ProjectDialog>
+      <ProjectDialog
+        projectId={projectId}
+        isOpen={palette.isCreateModuleModalOpen}
+        toggle={palette.toggleCreateModuleModal}
+      >
+        {(dialog) => <CreateUpdateModuleModal {...dialog} workspaceSlug={workspaceSlug} />}
+      </ProjectDialog>
+      <ProjectDialog
+        projectId={projectId}
+        isOpen={palette.isCreateViewModalOpen}
+        toggle={palette.toggleCreateViewModal}
+      >
+        {({ projectId: ofView, ...dialog }) => (
+          <CreateUpdateViewModal
+            {...dialog}
+            workspaceSlug={workspaceSlug}
+            container={{ kind: "project", projectId: ofView }}
+          />
+        )}
+      </ProjectDialog>
+    </>
   );
 });
