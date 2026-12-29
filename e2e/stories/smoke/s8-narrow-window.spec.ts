@@ -276,7 +276,8 @@ const WAYS: {
       const { pathname } = new URL(page.url());
       await openSidebar(page);
       await sidebar.getByRole("link", { name: "Drafts", exact: true }).click();
-      await expect(page).toHaveURL(/\/drafts$/);
+      // the address is the drafts' before their page is there: a key pressed until then goes to the page that leaves
+      await expect(page.getByRole("button", { name: "Draft a work item", exact: true })).toBeVisible();
       await openSidebar(page);
       await openMenuOf(sidebar);
       await page.goBack();
