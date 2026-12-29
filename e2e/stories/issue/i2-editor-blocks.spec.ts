@@ -9,15 +9,16 @@ import { pasteInto } from "../../fixtures/content-files-page";
 import { composingKey, modalDialog, pageBehindHidden } from "../../fixtures/dialogs";
 import { openIssueDetail } from "../../fixtures/issue-detail-page";
 import { expectListPageQuiet, issueListProject, openIssueList } from "../../fixtures/issue-list-page";
-import { createDraft, createIssue, issueArchived } from "../../fixtures/issues";
+import { createDraft, createIssue, issueArchived, updateIssue } from "../../fixtures/issues";
 import { deleteButton } from "../../fixtures/locators/controls";
-import { editable } from "../../fixtures/locators/editor";
+import { editable, editorImages } from "../../fixtures/locators/editor";
 import { descriptionBox, descriptionEditor, issueTitle, newCommentEditor } from "../../fixtures/locators/issue-detail";
 import { newIssueDialog, titleField } from "../../fixtures/locators/issue-dialog";
 import { issueLink, issueRow } from "../../fixtures/locators/issue-list";
 import { closePeekButton, peekView } from "../../fixtures/locators/issue-peek";
 import { VISIT } from "../../fixtures/mounts";
 import { answerTo } from "../../fixtures/requests";
+import { filePixel, storedFile } from "../../fixtures/storage";
 import { expect, test } from "../../fixtures/test";
 
 // The description's editor, block by block: its tables and their menus, moving and deleting a block, a callout's icon, a
@@ -1069,5 +1070,73 @@ test("C12 (review): the card of a person is seen over the peek and the dialog wh
   await expect(search).toHaveCount(0);
   await expect(text).toBeFocused();
   await expect(list).toHaveCount(0);
+  await expectListPageQuiet(page, watch);
+});
+
+/** Has the page hear of nothing for a while from the next focus of the text on: it is busy with what has closed. */
+const isBusyAtFocus = (text: Locator) =>
+  text.evaluate((element) =>
+    element.addEventListener(
+      "focus",
+      () => {
+        const start = performance.now();
+        while (performance.now() - start < 300);
+      },
+      { once: true }
+    )
+  );
+
+test("C12 (review): a text that gets the focus back has the caret where it was left, on a page that is busy with it and behind an image too", async ({
+  api,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "Behind an image" });
+  const { id } = await storedFile(
+    api,
+    seed.member.token,
+    "ISSUE_DESCRIPTION",
+    { kind: "issue", id: issue.id },
+    filePixel,
+    "image/png",
+    "first.png"
+  );
+  await updateIssue(api, seed.member.token, issue.id, {
+    description_html: `<image-component src="${id}"></image-component><p>Last</p>`,
+  });
+  const { watch } = await openIssueList(page, seed);
+  /** Goes to the command palette and back. */
+  const leave = async (text: Locator) => {
+    await page.keyboard.press("ControlOrMeta+k");
+    await expect(page.getByRole("combobox")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(text).toBeFocused();
+  };
+
+  await issueLink(page, issue.id).click();
+  const peeked = editable(peekView(page)).first();
+  const line = peeked.locator(":scope > p");
+  await expect(line).toHaveText("Last");
+  // The first visit selects no image, which the letter would replace.
+  await peeked.focus();
+  await page.keyboard.type("a");
+  await expect(line).toHaveText("aLast");
+  await page.keyboard.press("ArrowRight");
+  await leave(peeked);
+  await page.keyboard.type("b");
+  await expect(line).toHaveText("aLbast");
+  await expect(editorImages(peeked)).toHaveCount(1);
+  await closePeekButton(peekView(page)).click();
+
+  await page.getByRole("button", { name: "New work item", exact: true }).first().click();
+  const text = editable(newIssueDialog(page));
+  await text.click();
+  await page.keyboard.type("First");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Last");
+  await isBusyAtFocus(text);
+  await leave(text);
+  await page.keyboard.type("+");
+  await expect(text.locator("p")).toHaveText(["First", "Last+"]);
   await expectListPageQuiet(page, watch);
 });

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type { Editor } from "@tiptap/core";
+import { NodeSelection } from "@tiptap/pm/state";
 import { CellSelection, tableEditingKey } from "@tiptap/pm/tables";
 import type { EditorView } from "@tiptap/pm/view";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -11,6 +12,7 @@ import { bare, createEditor, destroyEditors, tableRows } from "../editor-test-fi
 
 afterEach(destroyEditors);
 
+const IMAGE = "11111111-1111-4111-8111-111111111111";
 const TABLE = "<table><tbody><tr><td><p>one</p></td><td><p>two</p></td></tr></tbody></table>";
 
 const placeOf = ({ state: { doc } }: Editor, text: string) => {
@@ -139,5 +141,100 @@ describe("the mouse on what is around the text", () => {
     look.mockClear();
     use();
     expect(look).not.toHaveBeenCalled();
+  });
+});
+
+const textOf = (editor: Editor, text: string) => editor.view.domAtPos(placeOf(editor, text) + 1).node;
+
+/** Leaves the text for a field, and has the browser's caret, or its selection, at a place as the focus comes back. */
+const comeBack = async ({ view }: Editor, node: Node, from = 0, to = from) => {
+  const field = document.body.appendChild(document.createElement("input"));
+  field.focus();
+  // jsdom has one of its own by then
+  const place = () => document.getSelection()!.setBaseAndExtent(node, from, node, to);
+  view.dom.addEventListener("focus", place, { once: true });
+  view.dom.focus();
+  await Promise.resolve();
+  // what the page hears next may be long after: it is busy with what has closed
+  vi.useFakeTimers({ now: Date.now() + 1000, toFake: ["Date"] });
+  document.dispatchEvent(new Event("selectionchange"));
+  field.remove();
+};
+
+describe("the focus that comes to the text", () => {
+  afterEach(() => void vi.useRealTimers());
+
+  it("finds the caret where it was left, though the browser puts its own at the start", async () => {
+    const editor = await focused("<p>first</p><p>end</p>", "end");
+    const before = editor.state.selection;
+    const scrolled: boolean[] = [];
+    editor.on("transaction", ({ transaction }) => void scrolled.push(transaction.scrolledIntoView));
+    await comeBack(editor, textOf(editor, "first"));
+    expect(editor.state.selection.eq(before)).toBe(true);
+    expect(scrolled, "it is in sight again").toContain(true);
+    press(editor, "Enter");
+    expect(bare(editor.getHTML())).toBe("<p>first</p><p></p><p>nd</p>");
+  });
+
+  it("finds what was selected, from the start on as well", async () => {
+    const editor = await focused("<p>first</p><p>end</p>", "first");
+    await comeBack(editor, textOf(editor, "first"));
+    expect(editor.state.selection).toMatchObject({ from: 1, to: 2 });
+  });
+
+  it("finds the cells that were selected", async () => {
+    const editor = await focused(`<p>first</p>${TABLE}`, "one", "two");
+    await comeBack(editor, textOf(editor, "first"));
+    press(editor, "Backspace", { keyCode: 8 });
+    expect(tableRows(editor)).toEqual(["_ _"]);
+  });
+
+  it("finds a place in what the text has become in the meantime", async () => {
+    const editor = await focused("<p>first</p><p>end</p>", "end");
+    editor.view.dom.blur();
+    editor.commands.setContent("<p>new</p><p>text</p>");
+    const { selection } = editor.state;
+    expect(selection.from).toBeGreaterThan(1);
+    await comeBack(editor, textOf(editor, "new"));
+    expect(editor.state.selection.eq(selection)).toBe(true);
+  });
+
+  it("selects no image at the start of a text that nobody has been in", async () => {
+    const editor = await createEditor({ content: `<image-component src="${IMAGE}"></image-component><p>text</p>` });
+    expect(editor.state.selection).toBeInstanceOf(NodeSelection);
+    await comeBack(editor, textOf(editor, "text"));
+    expect(editor.state.selection).toMatchObject({ from: 2, empty: true });
+  });
+
+  it("goes where the browser says if that is not the start, or if it says so later, as at a press of the mouse", async () => {
+    const editor = await focused("<p>first</p><p>end</p>", "end");
+    await comeBack(editor, textOf(editor, "first"), 3);
+    expect(editor.state.selection.from).toBe(4);
+    // a word that is found on the page
+    await comeBack(editor, textOf(editor, "first"), 0, 5);
+    expect(editor.state.selection).toMatchObject({ from: 1, to: 6 });
+    const beside = document.body.appendChild(document.createElement("p"));
+    await comeBack(editor, beside);
+    expect(document.getSelection()!.anchorNode).toBe(beside);
+    browserGoesTo(editor, "end");
+    press(editor, "Enter");
+    expect(bare(editor.getHTML())).toBe("<p>first</p><p>e</p><p>nd</p>");
+    beside.remove();
+  });
+
+  it("may have gone on by then, or the text may", async () => {
+    const editor = await focused("<p>first</p><p>end</p>", "end");
+    const button = document.body.appendChild(document.createElement("button"));
+    button.focus();
+    editor.view.dom.focus();
+    button.focus();
+    // a browser leaves it in the text
+    document.getSelection()!.collapse(textOf(editor, "first"), 0);
+    await Promise.resolve();
+    expect(document.activeElement).toBe(button);
+    editor.view.dom.focus();
+    editor.destroy();
+    await Promise.resolve();
+    button.remove();
   });
 });
