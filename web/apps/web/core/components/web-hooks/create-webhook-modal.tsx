@@ -128,7 +128,9 @@ function CreateWebhookForm(props: FormProps) {
         <Controller
           control={control}
           name="events"
-          render={({ field: { value, onChange } }) => <WebhookEventSwitches value={value} onChange={onChange} />}
+          render={({ field: { value, onChange } }) => (
+            <WebhookEventSwitches value={value} onChange={(kind, isOn) => onChange({ ...value, [kind]: isOn })} />
+          )}
         />
       </div>
       <div className="flex items-center justify-between gap-2 border-t-[0.5px] border-subtle px-5 py-4">
