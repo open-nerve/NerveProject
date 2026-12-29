@@ -38,6 +38,7 @@ export const ProjectsAppPowerKModalWrapper = observer(function ProjectsAppPowerK
       handleClose={onClose}
       position={EModalPosition.TOP}
       width={EModalWidth.XXL}
+      toastsFromTop={false}
       className="divide-opacity-10 flex flex-col items-center justify-center divide-y divide-subtle-1"
     >
       <ModalTitle className="sr-only">{t("power_k.title")}</ModalTitle>
