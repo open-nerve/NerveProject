@@ -72,7 +72,7 @@ export function WebhookEditForm(props: Props) {
   const { sending, send } = useSending();
   const shown = watch();
   const unchanged = isEmptyChange(changedFields(opened, shown));
-  useUnsentForm(!unchanged && !sending);
+  useUnsentForm(!unchanged, { isSending: sending });
 
   const save = async (values: FormValues) => {
     const change = changedFields(opened, values);

@@ -67,7 +67,8 @@ export const DraftIssueLayout = observer(function DraftIssueLayout(props: DraftI
     [keepsDraft, holdsNew]
   );
   const [savingToLeave, setSavingToLeave] = useState(false);
-  const leaving = useUnsentForm(isOpen && holds && (!props.pending || savingToLeave), {
+  const leaving = useUnsentForm(isOpen && holds, {
+    isSending: !!props.pending && !savingToLeave,
     close: onClose,
     asksItself: keepsDraft,
   });

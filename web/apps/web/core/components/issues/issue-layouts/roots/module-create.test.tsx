@@ -68,7 +68,7 @@ const around = (
     <div data-header>
       <PlanningPageHeader chrome={MODULE_PAGE} workspaceSlug="ws" projectId="A" entityId={M1} />
     </div>
-    <WorkItemLevelModals workItemIdentifier={undefined} />
+    <WorkItemLevelModals />
   </>
 );
 /** Shows a member the page of the module as fields say, in the layout, its one work item grouped by state or none. */

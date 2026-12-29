@@ -26,12 +26,12 @@ type Props = {
 /**
  * The host, on a page of a container's views (a project's, or a workspace's own), of the dialogs it opens and follows
  * (P6a spec 2.3, 2.4, R17, as ModuleActionsHost for modules; M7/P6b spec 2.11, R15): the dialog of a new view of the
- * container, which its header's "Add view" and its empty list's New open; those of a view's quick actions, which
- * change it or delete it; and the page's lifetime. They are the page's, not the row's: a deletion takes the view's row
- * away as nerve confirms it (a change too, a rename the page's search no longer finds), before the page follows nerve's
- * answer; the host stays, so its dialog closes and says so. Each follows the answer only in the session it was sent in
- * (useFollowedChange), and while the page is the one shown: mounted by the page, the host goes with it (a Back, another
- * project or workspace), and nerve's late answer then reaches the store alone.
+ * workspace's own, which its header's "Add view" opens (a project's is the commands', ProjectLevelModals); those of a
+ * view's quick actions, which change it or delete it; and the page's lifetime. They are the page's, not the row's: a
+ * deletion takes the view's row away as nerve confirms it (a change too, a rename the page's search no longer finds),
+ * before the page follows nerve's answer; the host stays, so its dialog closes and says so. Each follows the answer
+ * only in the session it was sent in (useFollowedChange), and while the page is the one shown: mounted by the page, the
+ * host goes with it (a Back, another project or workspace), and nerve's late answer then reaches the store alone.
  */
 export function ViewActionsHost(props: Props) {
   const { workspaceSlug, container, children } = props;

@@ -61,7 +61,7 @@ export function StateForm(props: TStateForm) {
   } = useForm<TStateFormData>({ defaultValues: data, shouldFocusError: false });
   // the first field refused takes the focus once its message shows (useRefusedFocus), not react-hook-form's before
   const formRef = useRefusedFocus<HTMLDivElement>(submitCount);
-  useUnsentForm(isDirty && !isSubmitting);
+  useUnsentForm(isDirty, { isSending: isSubmitting });
 
   // the name has the focus once the form shows
   useEffect(() => {

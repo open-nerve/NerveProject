@@ -74,7 +74,7 @@ export const CreateApiTokenForm = observer(function CreateApiTokenForm(props: Pr
   const toastRefusal = useRefusalToast();
   // the first field refused takes the focus once its message shows (useRefusedFocus), not react-hook-form's before
   const formRef = useRefusedFocus<HTMLFormElement>(submitCount);
-  useUnsentForm((isDirty || neverExpires) && !busy, { close: handleClose });
+  useUnsentForm(isDirty || neverExpires, { isSending: busy, close: handleClose });
 
   // the expiry's message, which describes its select (not one of Base UI's controls)
   const expiryErrorId = useId();

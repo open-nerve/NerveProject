@@ -7,7 +7,7 @@
 import type { Issue, IssueCreate, Draft, IssueDraftPayload } from "@nerve/api-client";
 
 import type { IssueFormData, IssueFormField, IssueDescriptionLoadState, IssueFormSubmitOptions } from "./types";
-import { useContext } from "react";
+import { useContext, useState } from "react";
 import { isUndefined, omitBy, pick } from "lodash-es";
 import { useParams } from "react-router";
 // Nerve imports
@@ -89,20 +89,22 @@ function givenOptions(root: RootStore, projectId: string, given: PlanningValues)
  */
 export function useCreateStart({ workspaceSlug, storeType, isNewIssue, projectId, data }: CreateStartInput) {
   const root = useContext(StoreContext);
-  const params = useParams();
+  // the page it was opened on: the user may be on another by now, with what he wrote in it (DialogsOfPlace)
+  const address = useParams();
+  const [page] = useState({ storeType, address });
   const reads = usePlanningListReads(workspaceSlug, isNewIssue ? (projectId ?? undefined) : undefined);
   const read = { planningLoading: reads.out, planningRefusals: reads.refusals };
   if (!isNewIssue || !projectId) return { data, ...read };
   const given = pick(data ?? {}, ["cycle_id", "module_ids"]);
   const kept = reads.out ? given : givenOptions(root, projectId, given);
   const start = { data: { ...data, ...kept }, ...read };
-  if (!isPlanningPageStoreType(storeType)) return start;
-  const domain = PLANNING_PAGE_DOMAINS[storeType];
-  const entityID = params[domain.param];
-  if (!entityID || !params.projectId || projectId !== params.projectId) return start;
-  const page = { projectID: params.projectId, entityID };
-  if (!domain.joinable(root, page)) return start;
-  return { ...start, data: { ...start.data, ...domain.start(kept, page) } };
+  if (!isPlanningPageStoreType(page.storeType)) return start;
+  const domain = PLANNING_PAGE_DOMAINS[page.storeType];
+  const entityID = page.address[domain.param];
+  if (!entityID || projectId !== page.address.projectId) return start;
+  const planning = { projectID: projectId, entityID };
+  if (!domain.joinable(root, planning)) return start;
+  return { ...start, data: { ...start.data, ...domain.start(kept, planning) } };
 }
 
 /** What came of a command of the form: sent, with nerve's answer to a creation; or not, something it needs missing. */

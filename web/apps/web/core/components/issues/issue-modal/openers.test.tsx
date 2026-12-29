@@ -5,13 +5,14 @@
 // of their pages (issue-layouts/roots), an intake's work item in its page's (intake/modals/accept.test.tsx). The
 // callers, the modal, its form, the stores and HTTP are real; the lists whose rows ask for a dialog are stand-ins, and
 // so are the dialog's shell and the editor.
-import { act, createRef, type ReactNode } from "react";
+import { act, createRef, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 import { SWRConfig } from "swr";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Draft, Issue, IssueDetail } from "@nerve/api-client";
 import { EIssuesStoreType, type TListPageType } from "@nerve/types";
 import { type } from "@/lib/fake-dom";
+import { WhereaboutsContext } from "@/components/common/dialogs-of-place";
 import { IntakeAcceptModal } from "@/components/intake/modals/accept";
 import { IssueDetailWidgetModals } from "@/components/issues/issue-detail-widgets/issue-detail-widget-modals";
 import { RelationsCollapsibleContent } from "@/components/issues/issue-detail-widgets/relations/content";
@@ -28,15 +29,43 @@ import { until } from "@/lib/auth/fake-time";
 import { toasts } from "@/lib/fake-toast";
 import type { RootStore } from "@/store/root.store";
 import { draftOf, issueDetailOf } from "@/store/issue/fake-issues";
-import { loadCycle } from "@/store/planning/fake-cycles";
+import { loadCycle, rowOf } from "@/store/planning/fake-cycles";
 import { cycleOf, loadProjects, projectOf } from "@/store/project/fake-projects";
 import { WorkspaceDraftHeader } from "../../../../app/(all)/[workspaceSlug]/(projects)/drafts/header";
 
-const bound = vi.hoisted(() => ({ app: undefined as RootStore | undefined, params: {} as Record<string, string> }));
+const bound = vi.hoisted(() => ({
+  app: undefined as RootStore | undefined,
+  params: {} as Record<string, string>,
+  isOnTheWay: false,
+}));
+const onRoute = vi.hoisted(() => (notify: () => void) => {
+  window.addEventListener("routechange", notify);
+  return () => window.removeEventListener("routechange", notify);
+});
 vi.mock("react-router", async (original) => ({
   ...(await original<typeof import("react-router")>()),
-  useParams: () => bound.params,
+  useParams: () => useSyncExternalStore(onRoute, () => bound.params),
 }));
+const route = (now: Partial<typeof bound>) =>
+  act(async () => {
+    Object.assign(bound, now);
+    window.dispatchEvent(new Event("routechange"));
+  });
+/** The user goes to another page, which has not come yet. */
+const setOut = () => route({ isOnTheWay: true });
+/** That page is there. */
+const arrive = (params: Record<string, string>) =>
+  route({ isOnTheWay: false, params: { workspaceSlug: "ws", ...params } });
+/** The app's dialogs of a work item, told whether the user is on his way as WorkspaceDialogs tells them. */
+function Commands() {
+  const isOnTheWay = useSyncExternalStore(onRoute, () => bound.isOnTheWay);
+  const value = useMemo(() => ({ isSettings: false, isOnTheWay }), [isOnTheWay]);
+  return (
+    <WhereaboutsContext.Provider value={value}>
+      <WorkItemLevelModals />
+    </WhereaboutsContext.Provider>
+  );
+}
 vi.mock("@nerve/propel/emoji-icon-picker", () => ({ Logo: () => null }));
 vi.mock("@nerve/ui", async (original) => ({
   ...(await original<typeof import("@nerve/ui")>()),
@@ -69,7 +98,7 @@ const detailOf = (id: string, fields: Partial<IssueDetail> = {}): IssueDetail =>
 beforeEach(async () => {
   tab = await issueSelectionTab();
   bound.app = tab.app;
-  bound.params = { workspaceSlug: "ws", projectId: "A" };
+  Object.assign(bound, { params: { workspaceSlug: "ws", projectId: "A" }, isOnTheWay: false });
   openWidget.mockReset();
   modals = new IssueDetailModals(openWidget);
   modals.activate();
@@ -173,7 +202,7 @@ it.each<{ page: string; type?: TListPageType; allowed?: string[]; project: strin
   { page: "any page", allowed: ["B"], project: ["B", "may change"], in: "B" },
   { page: "a cycle's page", type: EIssuesStoreType.CYCLE, project: ["A", "kept"], in: "A" },
 ])("the app opens it for a new work item, from $page in project $project", async (given) => {
-  await render(<WorkItemLevelModals workItemIdentifier={undefined} />);
+  await render(<WorkItemLevelModals />);
   await act(async () => tab.app.commandPalette.toggleCreateIssueModal(true, given.type, given.allowed));
   expect(await opened()).toEqual({ ...NEW, title: "create_new_issue", project: given.project });
   await name("New");
@@ -193,13 +222,128 @@ it.each([
 ])("a work item's page reads its sub-work items again $reads times once one of $parent is made there", async (made) => {
   const { issues } = tab.app.issue;
   issues.acceptRead(detailOf("source", { sequence_id: 7 }), tab.app.issue.captureRead());
-  await render(<WorkItemLevelModals workItemIdentifier="A-7" />);
+  bound.params = { workspaceSlug: "ws", workItem: "A-7" };
+  await render(<WorkItemLevelModals />);
   await act(async () => tab.app.commandPalette.toggleCreateIssueModal(true));
   await opened();
   await name("Sub");
   await answer(await sent(), json(201, detailOf("sub", { parent_id: made.parent })));
   expect(tab.nerve.to("/api/v0/issues/source/sub-issues")).toHaveLength(made.reads);
   expect(form()).toBeNull();
+});
+
+describe("the app's new work item, opened as the user is on the way to another page", () => {
+  const palette = () => tab.app.commandPalette;
+  const open = async (page?: TListPageType) => {
+    await setOut();
+    await act(async () => palette().toggleCreateIssueModal(true, page));
+  };
+  const title = () => form()?.querySelector<HTMLInputElement>("#name");
+
+  it("closes there with nothing written in it", async () => {
+    bound.params = { workspaceSlug: "ws" };
+    await render(<Commands />);
+    await open();
+    await opened();
+    await arrive({ projectId: "A" });
+    expect([form(), palette().isCreateIssueModalOpen]).toEqual([null, false]);
+  });
+  it("stays there as it is with a title, though that be taken out again; and is made, said and closed there", async () => {
+    bound.params = { workspaceSlug: "ws" };
+    await render(<Commands />);
+    await open();
+    await opened();
+    await name("New");
+    const field = title();
+    await arrive({ projectId: "B" });
+    expect(title(), "the same field, with its caret").toBe(field);
+    expect(field?.value).toBe("New");
+    await name("");
+    expect(title()).toBe(field);
+    await name("Newer");
+    const create = await sent();
+    expect([create.path, create.body]).toMatchObject(["/api/v0/projects/A/issues", { name: "Newer" }]);
+    await answer(create, json(201, { ...detailOf("new"), name: "Newer" }));
+    expect(toasts).toMatchObject([{ type: "success", message: "issue_created_successfully" }]);
+    expect([form(), palette().isCreateIssueModalOpen]).toEqual([null, false]);
+  });
+  it("closes on the page after with its title taken out", async () => {
+    bound.params = { workspaceSlug: "ws" };
+    await render(<Commands />);
+    await open();
+    await opened();
+    await name("New");
+    await arrive({ projectId: "A" });
+    await name("");
+    await arrive({});
+    expect([form(), palette().isCreateIssueModalOpen]).toEqual([null, false]);
+  });
+  it.each(["made", "refused"])(
+    "sent before the user is there, and %s after: it says so, and where it is refused stays",
+    async (is) => {
+      await render(<Commands />);
+      await open();
+      await opened();
+      await name("New");
+      const create = await sent();
+      await arrive({});
+      expect(title()?.value).toBe("New");
+      await answer(create, is === "made" ? json(201, detailOf("new")) : json(403, { code: "forbidden" }));
+      expect(toasts).toMatchObject([{ type: is === "made" ? "success" : "error" }]);
+      expect(title()?.value).toBe(is === "made" ? undefined : "New");
+    }
+  );
+  it("from a cycle's page is still of its project and of that cycle, whose lists nerve gives only there", async () => {
+    const cycle = cycleOf(tab.project, "Now", { status: "current" });
+    const normal = tab.nerve.respond;
+    tab.nerve.respond = undefined;
+    await loadCycle(tab.nerve, tab.app.planning.cycles, cycle);
+    const held: Call[] = [];
+    tab.nerve.respond = (call) =>
+      call.path === "/api/v0/projects/A/cycles" ? void held.push(call) : void normal?.(call);
+    bound.params = { workspaceSlug: "ws", projectId: "A", cycleId: cycle.id };
+    await render(<Commands />);
+    await open(EIssuesStoreType.CYCLE);
+    await until(() => !!title(), "the form");
+    await name("New");
+    await until(() => held.length > 0, "the cycles' read");
+    await arrive({ projectId: "B" });
+    await Promise.all(held.map((call) => answer(call, json(200, { data: [rowOf(cycle)] }))));
+    expect(await opened()).toMatchObject({ project: ["A", "kept"] });
+    const create = await sent();
+    expect([create.path, create.body]).toMatchObject([
+      "/api/v0/projects/A/issues",
+      { name: "New", cycle_id: cycle.id },
+    ]);
+  });
+  it("made of the work item whose page the user is on by then, has that read its sub-work items again", async () => {
+    tab.app.issue.issues.acceptRead(detailOf("source", { sequence_id: 7 }), tab.app.issue.captureRead());
+    await render(<Commands />);
+    await open();
+    await opened();
+    await name("Sub");
+    const create = await sent();
+    await arrive({ workItem: "A-7" });
+    await answer(create, json(201, detailOf("sub", { parent_id: "source" })));
+    expect(tab.nerve.to("/api/v0/issues/source/sub-issues")).toHaveLength(1);
+  });
+  it.each([
+    { from: "the page it was opened on", go: async () => {} },
+    { from: "the page it came to with him", go: () => arrive({ projectId: "B" }) },
+  ])("sent, and only then left for another page, from $from: closes there and says nothing", async ({ from, go }) => {
+    await render(<Commands />);
+    if (from === "the page it was opened on") await act(async () => palette().toggleCreateIssueModal(true));
+    else await open();
+    await opened();
+    await name("New");
+    await go();
+    const create = await sent();
+    await setOut();
+    await arrive({});
+    expect([form(), palette().isCreateIssueModalOpen]).toEqual([null, false]);
+    await answer(create, json(201, detailOf("new")));
+    expect(toasts).toEqual([]);
+  });
 });
 
 it("a work item's sub-work items open it for a new one, of its project alone, and show it then", async () => {

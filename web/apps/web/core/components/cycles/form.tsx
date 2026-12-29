@@ -81,7 +81,7 @@ export const CycleForm = observer(function CycleForm(props: Props) {
     setError,
   } = useForm<CycleFormValues>({ defaultValues: initial, shouldFocusError: false });
   const formRef = useRefusedFocus<HTMLFormElement>(submitCount);
-  useUnsentForm(isDirty && !busy, { close: onCancel });
+  useUnsentForm(isDirty, { isSending: busy, close: onCancel });
   const datesMessageId = useId();
   const today = startOfToday();
   // nerve refuses one day at a time (one given alone, or an end before the start): the range shows that one

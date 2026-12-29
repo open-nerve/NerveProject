@@ -9,10 +9,6 @@ import { observer } from "mobx-react";
 // hooks
 import { usePowerK } from "@/hooks/store/use-power-k";
 import { useParams } from "react-router";
-// components
-import { ProjectLevelModals } from "@/components/modals/project-level";
-import { WorkItemLevelModals } from "@/components/modals/work-item-level";
-import { WorkspaceLevelModals } from "@/components/modals/workspace-level";
 // local imports
 import { RegisteredCommands } from "./config/registered-commands";
 import { GlobalShortcutsProvider } from "./global-shortcuts";
@@ -35,7 +31,6 @@ export const ProjectsAppPowerKProvider = observer(function ProjectsAppPowerKProv
   const { isPowerKModalOpen, togglePowerKModal } = usePowerK();
   const closePalette = useCallback(() => togglePowerKModal(false), [togglePowerKModal]);
   const context = usePaletteContext(closePalette);
-  const { projectId } = context.params;
   // The store outlives this host and the host survives project/item route changes. Retire its palette before the
   // new route paints, including Back to the previous route. Use route identity, not asynchronously loaded detail.
   useLayoutEffect(
@@ -47,12 +42,6 @@ export const ProjectsAppPowerKProvider = observer(function ProjectsAppPowerKProv
     <>
       <RegisteredCommands hasSidebar={hasSidebar} />
       <GlobalShortcutsProvider context={context} />
-      {workspaceSlug && <WorkspaceLevelModals workspaceSlug={workspaceSlug} />}
-      {/* keyed by its project: the host closes its dialogs as it goes (ProjectLevelModals) */}
-      {workspaceSlug && projectId && (
-        <ProjectLevelModals key={projectId} workspaceSlug={workspaceSlug} projectId={projectId} />
-      )}
-      {workspaceSlug && <WorkItemLevelModals workItemIdentifier={workItemIdentifier} />}
       <ProjectsAppPowerKModalWrapper
         commandsListComponent={ProjectsAppPowerKCommandsList}
         context={context}

@@ -285,11 +285,7 @@ it("keeps a form's own cycle once its project changed before the lists of the pr
   page = await planningPageTab(EIssuesStoreType.CYCLE, { role: 15 });
   const other = projectOf("B", page.workspace.id, { id: "B" });
   await loadProjects(page.nerve, page.app.projectRoot.project, page.workspace, [page.project, other]);
-  await page.show(
-    cyclePreferencesOf(layouts.list.display),
-    page.listOf("list"),
-    <WorkItemLevelModals workItemIdentifier={undefined} />
-  );
+  await page.show(cyclePreferencesOf(layouts.list.display), page.listOf("list"), <WorkItemLevelModals />);
   // the app's own new work item, of no page, whose form starts with the page's cycle and lets the project be changed
   await act(async () => page.app.commandPalette.toggleCreateIssueModal(true));
   await until(() => cycleReads().length === 1 && moduleReads().length === 1, "the reads of the two lists");
@@ -311,11 +307,7 @@ it("keeps no cycle in a form whose project changed and changed back before the l
   page = await planningPageTab(EIssuesStoreType.CYCLE, { role: 15 });
   const other = projectOf("B", page.workspace.id, { id: "B" });
   await loadProjects(page.nerve, page.app.projectRoot.project, page.workspace, [page.project, other]);
-  await page.show(
-    cyclePreferencesOf(layouts.list.display),
-    page.listOf("list"),
-    <WorkItemLevelModals workItemIdentifier={undefined} />
-  );
+  await page.show(cyclePreferencesOf(layouts.list.display), page.listOf("list"), <WorkItemLevelModals />);
   await act(async () => page.app.commandPalette.toggleCreateIssueModal(true));
   await until(() => cycleReads().length === 1 && moduleReads().length === 1, "the reads of the two lists");
   expect(cycleField()?.textContent).toContain("Now");

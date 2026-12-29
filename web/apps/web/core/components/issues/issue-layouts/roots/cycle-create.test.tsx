@@ -78,7 +78,7 @@ const around = (
     <div data-header>
       <PlanningPageHeader chrome={CYCLE_PAGE} workspaceSlug="ws" projectId="A" entityId={C1} />
     </div>
-    <WorkItemLevelModals workItemIdentifier={undefined} />
+    <WorkItemLevelModals />
   </>
 );
 /** Shows a member the page of the cycle as fields say, its one work item in the layout, grouped by state. */

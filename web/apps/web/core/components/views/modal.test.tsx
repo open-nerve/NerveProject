@@ -2,11 +2,11 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { MemoryRouter } from "react-router";
+import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { View } from "@nerve/api-client";
 import { button, dialog, escape, settle } from "@/lib/fake-dom";
-import { where } from "@/components/common/fake-quick-actions";
+import { Where, where } from "@/components/common/fake-quick-actions";
 import { ProjectLevelModals } from "@/components/modals/project-level";
 import { heldChange, type HeldChange, switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
@@ -261,18 +261,35 @@ it.each([
   expect([closed.mock.calls.length, toasts, address()]).toEqual([0, [], list]);
 });
 
-it("is the new view's dialog that create_view opens on the project's dialogs' host, which it closes", async () => {
+/** The project's dialogs' host on web's views page, with the new view's dialog open that create_view opens. */
+async function byCommand() {
   const palette = new CommandPaletteStore();
   ui.palette = palette;
-  await act(async () =>
-    root.render(
-      <MemoryRouter>
-        <ProjectLevelModals workspaceSlug="acme" projectId={WEB} />
-      </MemoryRouter>
-    )
+  const element = (
+    <>
+      <ProjectLevelModals workspaceSlug="acme" projectId={WEB} />
+      <Where />
+    </>
   );
+  const router = createMemoryRouter([{ path: "*", element }], { initialEntries: [list] });
+  await act(async () => root.render(<RouterProvider router={router} />));
   await act(async () => palette.toggleCreateViewModal(true));
   await settle();
+  return { palette, router };
+}
+
+it("made once the user has gone to another page of the project, closes and says so, and leaves him there", async () => {
+  const { palette, router } = await byCommand();
+  await fill("name", "Mine");
+  await submit();
+  await act(async () => router.navigate("/acme/drafts"));
+  await answer(made("Mine"));
+  expect(toasts).toEqual([{ type: "success", title: "toast.success", message: "project_views.action.create.success" }]);
+  expect([palette.isCreateViewModalOpen, address()]).toEqual([false, "/acme/drafts"]);
+});
+
+it("is the new view's dialog that create_view opens on the project's dialogs' host, which it closes", async () => {
+  const { palette } = await byCommand();
   expect([title(), field("name").value]).toEqual(["view.create.label", ""]);
   await act(async () => button("common.cancel", dialog()).click());
   await settle();

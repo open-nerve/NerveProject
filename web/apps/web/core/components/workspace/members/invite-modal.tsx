@@ -39,7 +39,7 @@ export const SendWorkspaceInvitationModal = observer(function SendWorkspaceInvit
     });
 
   useEmptiedOnceClosed(isOpen, clear);
-  useUnsentForm(isOpen && formState.isDirty && !formState.isSubmitting, { close: onClose });
+  useUnsentForm(isOpen && formState.isDirty, { isSending: formState.isSubmitting, close: onClose });
 
   return (
     <ModalCore isOpen={isOpen} dismiss={onClose} position={EModalPosition.TOP} width={EModalWidth.XXL}>

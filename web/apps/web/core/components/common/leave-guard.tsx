@@ -28,6 +28,8 @@ import {
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
 import { AlertModalCore, useOwnDialog } from "@nerve/ui";
+// local imports
+import { useFormOfHost } from "./dialogs-of-place";
 
 /** What the user leaves: the page, by a navigation; the peek open; the notification previewed. */
 export type Leaving = { kind: "page"; from: Location; to: Location } | { kind: "peek" } | { kind: "preview" };
@@ -400,19 +402,28 @@ export function useLeaveConfirmation(input: KeptInput, endsWith: (leaving: Leavi
 }
 
 /**
- * As useLeaveConfirmation, for a form, which knows as it is drawn whether it holds something not sent: a page's, or
- * that of the dialog it is in, while that is open; so too for a secret that shows this once and is not copied yet. A
- * dialog may outlast the page it was opened on, so close closes it with what is discarded. A form that asksItself, as
- * it does before it is closed, is given the answers of its question while that is to be asked; it is an observer.
+ * As useLeaveConfirmation, for a form, which knows as it is drawn whether something is written in it that nerve does not
+ * have, by the user's typing or picking: a page's form, or that of the dialog it is in, while that is open; so too for a
+ * secret that shows this once and is not copied yet. While it isSending that, no leaving loses it. A dialog may outlast
+ * the page it was opened on (DialogsOfPlace), so close closes it with what is discarded. A form that asksItself, as it
+ * does before it is closed, is given the answers of its question while that is to be asked; it is an observer.
  */
 export function useUnsentForm(
-  held: boolean,
-  { close, asksItself }: Pick<View, "close" | "asksItself"> = {}
+  written: boolean,
+  { isSending = false, close, asksItself }: Pick<View, "close" | "asksItself"> & { isSending?: boolean } = {}
 ): LeaveAnswers | undefined {
   const guard = useContext(LeaveGuardContext);
   const isOpen = useOwnDialog()?.isOpen ?? true;
-  const [input] = useState(() => observable({ saving: false, held: false }));
-  useLayoutEffect(() => runInAction(() => void (input.held = held && isOpen)), [input, held, isOpen]);
+  const [input] = useState(() => observable({ saving: false, held: false, written: false }));
+  useLayoutEffect(
+    () =>
+      runInAction(() => {
+        input.written = written && isOpen;
+        input.held = input.written && !isSending;
+      }),
+    [input, written, isOpen, isSending]
+  );
+  useFormOfHost(input);
   const closing = useRef(close);
   useLayoutEffect(() => {
     closing.current = close;

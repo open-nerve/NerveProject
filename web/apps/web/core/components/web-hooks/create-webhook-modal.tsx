@@ -109,7 +109,7 @@ function CreateWebhookForm(props: FormProps) {
     formState: { errors, submitCount, isDirty },
   } = useForm<FormValues>({ defaultValues: DEFAULTS, shouldFocusError: false });
   const formRef = useRefusedFocus<HTMLFormElement>(submitCount);
-  useUnsentForm(isDirty && !busy, { close: onCancel });
+  useUnsentForm(isDirty, { isSending: busy, close: onCancel });
   const underField: UnderField = (field, message) => setError(field, { type: "server", message });
   const submit = ({ url, events, is_active }: FormValues) => onSubmit({ url, ...events, is_active }, underField);
 

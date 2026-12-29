@@ -13,7 +13,7 @@ import os from "node:os";
 import path from "node:path";
 import { ROOT, failing, gitFiles } from "./repo.mjs";
 
-const LEFT = { "typescript/no-non-null-assertion": { files: 50, places: 112 } };
+const LEFT = { "typescript/no-non-null-assertion": { files: 49, places: 111 } };
 const UNEXPLAINED = 52;
 const TESTS = new Set([
   "**/*.test.{ts,tsx,mjs}",
