@@ -744,7 +744,7 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
 - **消息不压住弹窗的按钮**：消息平常从右下角出来；有弹窗开着时从上边正中出来，因为弹窗的按钮都在角上，保存失败时要再按的正是底部那一个。弹窗开着时看见过的，弹窗关了也留在原处，直到走完；随弹窗关上才来的在右下角。整摞换边只在弹窗打开的那一刻，别的时候换会落到指针底下，或盖住刚打开的菜单。弹窗由 `ModalCore` 在页面的根上记 `data-dialog-open`，选边在 `toast` 的 `useEdge` 一处，各处不用管。命令面板除外（`toastsFromTop={false}`）：它底下没有按钮，上边正是在打字的搜索框，消息照旧在右下角。
 - **浮在页面上面的都在弹窗那一层**（`z-30`）：菜单、选择框、日期、名片、编辑器的列表与菜单都是，后开的在上，不另写更高的数。`@nerve/propel/popover` 的面板默认就在这一层。在上面的只有提示（`z-50`）与消息。
 - **一次 Escape 只关最上面的一层**：页面自己要听的键（收起侧栏、面板、速览）用 `hooks/use-keypress.tsx` 的 `useKeypress`，它听在 `window` 上。React 的根与 Base UI 的浮层都听在 `document` 上，同在那里的话，日历、菜单、提示关了自己也拦不住页面再关一层；现在它们拦下的，页面就听不到。不另在 `document` 上听 Escape。
-- **能打字的表单接上 `useUnsentForm`**（`components/common/leave-guard.tsx`），换页、后退、退出登录、刷新之前才会先问。只显示这一次的密钥、令牌同样，用 `components/common/shown-once-question.tsx`，复制过就不再问。自己听 Escape 来关掉的表单（点外面不关的弹窗、列表里的行内新建）用 `core/hooks/use-own-escape.ts` 的 `useOwnEscape`，不直接用 `useKeypress`：命令面板与弹窗不把自己的 Escape 拦下，那样连开在它上面的面板里按的也会听去。
+- **能打字的表单接上 `useUnsentForm`**（`components/common/leave-guard.tsx`），换页、后退、退出登录、刷新之前才会先问。只显示这一次的密钥、令牌同样，用 `components/common/shown-once-question.tsx`，复制过就不再问。自己听 Escape 来关掉的表单（点外面不关的弹窗）用 `core/hooks/use-own-escape.ts` 的 `useOwnEscape`，不直接用 `useKeypress`：命令面板与弹窗不把自己的 Escape 拦下，那样连开在它上面的面板里按的也会听去。列表里的行内新建只听按在自己那一行里的。它写了一半的标题在列表重画、换布局、收起分组时由列表记着（`issue-layouts/quick-add/kept-titles.tsx`），那一行再画出来时还在。
 - **指针从消息上面划过，消息才停下来等人看**；消息自己来到不动的指针底下，不算，照样按时走。
 - **提示用 npm 的 `Tooltip`**。`@nerve/propel/tooltip` 的样子不同，只剩组件包与编辑器已有的几处在用，要退场，不加新的。
 - **`cn` 只从 `@nerve/utils` 拿**，别处不再转出。

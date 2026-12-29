@@ -250,7 +250,8 @@ export const KanbanGroup = observer(function KanbanGroup(props: IKanbanGroup) {
           {canQuickAdd && (
             <div className="py-0.5">
               <QuickAddIssueRoot
-                scopeKey={JSON.stringify([group_by, groupId, sub_group_by, sub_group_id])}
+                // without lanes, as the list's group: what was written in the one is there in the other
+                scopeKey={JSON.stringify([group_by, groupId, ...(sub_group_by ? [sub_group_by, sub_group_id] : [])])}
                 layout={EIssueLayoutTypes.KANBAN}
                 QuickAddButton={KanbanQuickAddIssueButton}
                 prePopulatedData={prefill}

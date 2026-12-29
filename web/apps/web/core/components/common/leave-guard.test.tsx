@@ -205,47 +205,47 @@ it("asks again after a refusal, and gives up the question with the input", async
   await answerLeave("discard");
   expect([leaveQuestion(), window.location.pathname]).toEqual([undefined, "/ws/before"]);
 });
-describe("Back twice at once, the second before the router has undone the first, which it then takes for its own undoing", () => {
+describe("Back twice at once: the second comes before the router's undoing of the first, is taken for it, and has the browser drop it", () => {
   beforeEach(async () => {
     const [first, second] = [page, peek];
     await letGo(first);
     await letGo(second);
-    await navigate("/ws/middle");
-    await navigate("/ws/next");
-    await navigate("/ws/here");
+    for (const to of ["/ws/first", "/ws/middle", "/ws/next", "/ws/here"]) {
+      // oxlint-disable-next-line no-await-in-loop -- one after another
+      await navigate(to);
+    }
     await act(async () => runInAction(() => Object.assign(first, { held: true })));
-    // jsdom keeps the last alone of two goings at once: the second Back comes in where a browser has it, before the
-    // router's undoing of the first
     const { history } = window;
     const go = history.go.bind(history);
-    vi.spyOn(history, "go").mockImplementationOnce((undoing) => {
-      window.addEventListener("popstate", () => go(undoing), { once: true });
-      go(-1);
-    });
+    vi.spyOn(history, "go").mockImplementationOnce(() => go(-1));
     await back();
     expect(window.location.pathname, "the address is two entries back").toBe("/ws/middle");
   });
+  const at = () => [router.state.location.pathname, window.location.pathname];
   it("is asked about, and staying is at the page's own address", async () => {
     expect([router.state.location.pathname, leaveQuestion() === undefined]).toEqual(["/ws/here", false]);
     await answerLeave("common.cancel");
-    expect([router.state.location.pathname, window.location.pathname]).toEqual(["/ws/here", "/ws/here"]);
+    expect(at()).toEqual(["/ws/here", "/ws/here"]);
     await back();
     expect(leaveQuestion(), "the next Back is asked about as ever").toBeDefined();
     await answerLeave("discard");
-    expect([router.state.location.pathname, window.location.pathname]).toEqual(["/ws/next", "/ws/next"]);
+    expect(at()).toEqual(["/ws/next", "/ws/next"]);
   });
-  it("is asked about, and leaving is to the entry it asks about", async () => {
+  it("is asked about, and leaving is two entries back, from where the next Back goes on", async () => {
     await answerLeave("discard");
-    expect([router.state.location.pathname, window.location.pathname]).toEqual(["/ws/next", "/ws/next"]);
+    expect(at()).toEqual(["/ws/middle", "/ws/middle"]);
+    await back();
+    expect(at()).toEqual(["/ws/first", "/ws/first"]);
+  });
+  it("is asked about once with a third, and leaving is three entries back", async () => {
+    await back();
+    await answerLeave("discard");
+    expect(at()).toEqual(["/ws/first", "/ws/first"]);
   });
   it("is at the page's own address too once the input is let go meanwhile, and nothing is asked", async () => {
     await letGo(page);
     await settle(400);
-    expect([leaveQuestion(), router.state.location.pathname, window.location.pathname]).toEqual([
-      undefined,
-      "/ws/here",
-      "/ws/here",
-    ]);
+    expect([leaveQuestion(), ...at()]).toEqual([undefined, "/ws/here", "/ws/here"]);
   });
 });
 it("stays on the page where the input is let go before the router has undone the Back, with an entry ahead of it", async () => {

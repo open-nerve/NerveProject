@@ -17,7 +17,7 @@ import { useOutsideClickDetector } from "@nerve/hooks";
 import { EIssueLayoutTypes } from "@nerve/types";
 // hooks
 import { useProject } from "@/hooks/store/use-project";
-import { useOwnEscape } from "@/hooks/use-own-escape";
+import useKeypress from "@/hooks/use-keypress";
 // local imports
 import type { TQuickAddIssueForm } from "../root";
 import { CalendarQuickAddIssueForm } from "./calendar";
@@ -34,23 +34,28 @@ export type TQuickAddIssueFormRoot = {
   pending: boolean;
   /** Whether something is written in it: only Escape closes it then, not a press beside it. */
   isWritten: boolean;
+  /** Whether its name has the focus as it shows. */
+  takesFocus: boolean;
   register: UseFormRegister<Pick<Issue, "name">>;
   onSubmit: FormEventHandler<HTMLFormElement>;
   onClose: () => void;
 };
 
 export const QuickAddIssueFormRoot = observer(function QuickAddIssueFormRoot(props: TQuickAddIssueFormRoot) {
-  const { isOpen, layout, projectId, ref, error, pending, isWritten, register, onSubmit, onClose } = props;
+  const { isOpen, layout, projectId, ref, error, pending, isWritten, takesFocus, register, onSubmit, onClose } = props;
   // store hooks
   const { getProjectById } = useProject();
   // derived values
   const projectDetail = getProjectById(projectId);
-  useOwnEscape(onClose);
+  // one pressed elsewhere closes what is there: the peek, another group's row
+  useKeypress("Escape", ({ target }) => {
+    if (target instanceof Node && ref.current?.contains(target)) onClose();
+  });
   useOutsideClickDetector(ref, onClose, false, !isWritten);
   // set focus on name input
   useEffect(() => {
-    ref.current?.querySelector<HTMLInputElement>('input[name="name"]')?.focus();
-  }, [ref]);
+    if (takesFocus) ref.current?.querySelector<HTMLInputElement>('input[name="name"]')?.focus();
+  }, [ref, takesFocus]);
 
   if (!projectDetail) return <></>;
 

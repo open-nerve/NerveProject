@@ -4,19 +4,32 @@
 // but the command palette opens over it, and the browser goes back.
 import type { Locator, Page } from "@playwright/test";
 import { expectArrival } from "../../fixtures/addresses";
-import { changeProject, createProject, createWorkspace, inviteAndAccept, slugFor, type Api } from "../../fixtures/api";
+import {
+  changeProject,
+  changeProjectPreferences,
+  createProject,
+  createWorkspace,
+  inviteAndAccept,
+  readProjectPreferences,
+  slugFor,
+  type Api,
+} from "../../fixtures/api";
 import { turnCycles } from "../../fixtures/cycle-pages";
 import { modalDialog } from "../../fixtures/dialogs";
+import { addCondition } from "../../fixtures/issue-filters-page";
 import { createDraft, createIssue, draftsListed } from "../../fixtures/issues";
 import { cancelButton } from "../../fixtures/locators/controls";
 import { dialogDescription, newIssueDialog, titleField } from "../../fixtures/locators/issue-dialog";
 import { issueRow } from "../../fixtures/locators/issue-list";
+import { closePeekButton } from "../../fixtures/locators/issue-peek";
+import { displayButton } from "../../fixtures/locators/list-controls";
 import { createModule } from "../../fixtures/modules";
 import { mainSidebar } from "../../fixtures/locators/workspace-menu";
 import { turnModules } from "../../fixtures/module-pages";
 import { namedPerson } from "../../fixtures/people";
-import { quickAddButton } from "../../fixtures/planning-list-pages";
+import { quickAddButton, workItemLayoutButton } from "../../fixtures/planning-list-pages";
 import { selectCommand } from "../../fixtures/power-k";
+import { stateIds } from "../../fixtures/states";
 import { expect, test } from "../../fixtures/test";
 import { turnViews } from "../../fixtures/view-pages";
 import { createWebhook } from "../../fixtures/webhook";
@@ -77,6 +90,14 @@ async function escapePalette(page: Page) {
   await expect(search).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(search).toHaveCount(0);
+}
+/** Does what has the page read the project's list again, and waits for it. */
+async function listRead(page: Page, projectId: string, act: () => Promise<void>) {
+  const read = page.waitForResponse((answer) =>
+    new URL(answer.url()).pathname.endsWith(`/projects/${projectId}/issues`)
+  );
+  await act();
+  await read;
 }
 const goBack = (page: Page) => page.evaluate(() => window.history.back());
 const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).first().click();
@@ -155,7 +176,7 @@ test("I2 (page): a new work item's words are asked about as the page is left, as
   });
 });
 
-test("I2 (page): Back pressed twice at once over a new work item's words asks once, and staying is at the page's own address", async ({
+test("I2 (page): Back pressed twice at once over a new work item's words asks once: staying is at the page's own address, leaving two pages back", async ({
   api,
   signedInPage,
 }, info) => {
@@ -167,14 +188,17 @@ test("I2 (page): Back pressed twice at once over a new work item's words asks on
   await follow(page, `/${w.slug}/projects/${w.project.id}/modules`);
   await follow(page, issues);
   const dialog = newIssueDialog(page);
-  await press(page, "New work item");
-  await titleField(dialog).fill(WORDS);
-  await page.evaluate(() => {
-    window.history.back();
-    window.history.back();
-  });
   const question = page.getByRole("dialog", { name: "Save this draft?", exact: true });
-  await expect(question.getByRole("heading")).toBeVisible();
+  const backTwiceOverWords = async () => {
+    await press(page, "New work item");
+    await titleField(dialog).fill(WORDS);
+    await page.evaluate(() => {
+      window.history.back();
+      window.history.back();
+    });
+    await expect(question.getByRole("heading")).toBeVisible();
+  };
+  await backTwiceOverWords();
   await cancelButton(question).click();
   await expect(question).toHaveCount(0);
   await expectArrival(page, issues);
@@ -184,6 +208,15 @@ test("I2 (page): Back pressed twice at once over a new work item's words asks on
     await expect(question.getByRole("heading")).toBeVisible();
     await question.getByRole("button", { name: "Discard", exact: true }).click();
     await expectArrival(page, `/${w.slug}/projects/${w.project.id}/modules`);
+  });
+  await test.step("Discarded, it is at the page two back, and the next Back goes on from there", async () => {
+    await follow(page, issues);
+    await backTwiceOverWords();
+    await question.getByRole("button", { name: "Discard", exact: true }).click();
+    await expectArrival(page, `/${w.slug}/projects/${w.project.id}/cycles`);
+    await expect(page.getByRole("button", { name: "Add cycle", exact: true }).first()).toBeVisible();
+    await goBack(page);
+    await expectArrival(page, `/${w.slug}/drafts`);
   });
 });
 
@@ -412,6 +445,81 @@ test("I2 (page): a work item half written in a list is lost by nothing but its o
     await byLink();
     await question.getByRole("button", { name: "Discard", exact: true }).click();
     await expectArrival(page, new RegExp(`/${w.slug}/projects/?$`));
+  });
+});
+
+test("I2 (page): a work item half written in a group of a list is lost to no Escape pressed elsewhere, and is there again as the list is drawn anew", async ({
+  api,
+  signedInPage,
+}, info) => {
+  const w = await leavingWorld(api, info);
+  const states = await stateIds(api, w.user.token, w.project.id);
+  await createIssue(api, w.user.token, w.project.id, { name: "Next", state_id: states.Todo! });
+  const preferences = await readProjectPreferences(api, w.user.token, w.project.id);
+  const byState = {
+    ...preferences,
+    display_filters: { ...preferences.display_filters, group_by: "state_id" as const },
+  };
+  expect(await changeProjectPreferences(api, w.user.token, w.project.id, byState)).toMatchObject({ status: 200 });
+  const page = await signedInPage(w.user.tokens);
+  await page.goto(`/${w.slug}/drafts/`);
+  await follow(page, `/${w.slug}/projects/${w.project.id}/issues`);
+  const field = page.locator('input[name="name"]');
+  const question = page.getByRole("dialog", { name: DISCARD, exact: true });
+  await quickAddButton(page).first().click();
+  await field.fill(WORDS);
+
+  await test.step("An Escape in the top bar's search, in the peek and in another group's row", async () => {
+    await page.getByPlaceholder("Search commands...").click();
+    await page.keyboard.press("Escape");
+    await expect(field).toHaveValue(WORDS);
+    await page.keyboard.press("Escape");
+    await issueRow(page, w.issue.id).getByText("Stored", { exact: true }).click();
+    await expect(closePeekButton(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(closePeekButton(page)).toHaveCount(0);
+    await expect(field).toHaveValue(WORDS);
+    await quickAddButton(page).first().click();
+    await expect(field).toHaveCount(2);
+    await page.keyboard.press("Escape");
+    await expect(field).toHaveValue(WORDS);
+  });
+  await test.step("Its group closed and opened", async () => {
+    const group = page.getByRole("main").getByRole("button", { name: "Backlog", exact: true });
+    await group.click();
+    await expect(field).toHaveCount(0);
+    await group.click();
+    await expect(field).toHaveValue(WORDS);
+    await expect(group).toBeFocused();
+  });
+  await test.step("The list in another order, and with a condition", async () => {
+    await displayButton(page).click();
+    await listRead(page, w.project.id, () => press(page, "Last updated"));
+    await expect(field).toHaveValue(WORDS);
+    await page.keyboard.press("Escape");
+    await addCondition(page, "Priority");
+    await listRead(page, w.project.id, () => page.getByRole("option", { name: "None", exact: true }).click());
+    await expect(field).toHaveValue(WORDS);
+    await page.keyboard.press("Escape");
+  });
+  await test.step("On the board; not in the table, which is left by a yes alone; in the list again", async () => {
+    await workItemLayoutButton(page, "Board").click();
+    await expect(field).toHaveValue(WORDS);
+    await workItemLayoutButton(page, "Table").click();
+    await expect(page.getByRole("table")).toBeVisible();
+    await expect(field).toHaveCount(0);
+    await goBack(page);
+    await expect(question.getByRole("heading")).toBeVisible();
+    await cancelButton(question).click();
+    await workItemLayoutButton(page, "List").click();
+    await expect(field).toHaveValue(WORDS);
+  });
+  await test.step("It is made where it was written", async () => {
+    await field.press("Enter");
+    await expect(field).toHaveValue("");
+    await expect(page.getByRole("main").getByText(WORDS, { exact: true })).toBeVisible();
+    await goBack(page);
+    await expectArrival(page, `/${w.slug}/drafts/`);
   });
 });
 

@@ -7,7 +7,8 @@
 import type { Issue, IssueCreate } from "@nerve/api-client";
 
 import type { FC, FormEventHandler } from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { runInAction } from "mobx";
 import { observer } from "mobx-react";
 import { useParams } from "react-router";
 import type { UseFormRegister } from "react-hook-form";
@@ -32,6 +33,7 @@ import type { EIssueLayoutTypes, IGroupByColumn } from "@nerve/types";
 import { cn } from "@nerve/utils";
 // local imports
 import { QuickAddIssueFormRoot } from "./form/root";
+import { useKeptTitles } from "./kept-titles";
 import { CreateIssueToastActionItems } from "../../create-issue-toast-action-items";
 
 type QuickAddValues = Pick<Issue, "name">;
@@ -134,6 +136,7 @@ const QuickAddIssueScope = observer(function QuickAddIssueScope(
     containerClassName = "",
     setIsQuickAddOpen,
     quickAddCallback,
+    scopeKey,
     workspaceSlug,
     projectId,
   } = props;
@@ -141,6 +144,12 @@ const QuickAddIssueScope = observer(function QuickAddIssueScope(
   const { t } = useTranslation();
   // states
   const [isOpen, setIsOpen] = useState(isQuickAddOpen ?? false);
+  const keptTitles = useKeptTitles();
+  // what a day gives tells it from another
+  const group = JSON.stringify(scopeKey ?? prePopulatedData ?? null);
+  const kept = keptTitles?.get(group);
+  /** Whether it is open for the title kept, not by the user: the focus stays where he has it. */
+  const [isRestored, setIsRestored] = useState(kept !== undefined);
   const { sending: pending, isOut, send } = useSending();
   const capture = usePermissionScope(workspaceSlug, projectId, JSON.stringify([isOpen, prePopulatedData]));
   const underName = useFormRefusal(["name"]);
@@ -148,6 +157,8 @@ const QuickAddIssueScope = observer(function QuickAddIssueScope(
   // form info
   const {
     reset,
+    getValues,
+    setValue,
     handleSubmit,
     register,
     setError,
@@ -165,8 +176,12 @@ const QuickAddIssueScope = observer(function QuickAddIssueScope(
     if (!isOpen && !isOut()) reset({ ...defaultValues });
   }, [isOpen, isOut, reset]);
 
+  /** Whether the row, gone now, would take a title with it. */
+  const isWritten = useRef(false);
   const handleIsOpen = (nextOpen: boolean) => {
     if (!nextOpen && isOut()) return;
+    if (!nextOpen) isWritten.current = false;
+    setIsRestored(nextOpen && kept !== undefined);
     if (isQuickAddOpen !== undefined && setIsQuickAddOpen) {
       setIsQuickAddOpen(nextOpen);
     } else {
@@ -174,7 +189,25 @@ const QuickAddIssueScope = observer(function QuickAddIssueScope(
     }
   };
 
-  useUnsentForm(isOpen && isDirty && !pending, { close: () => handleIsOpen(false) });
+  const holdsTitle = isOpen && isDirty && !pending;
+  useUnsentForm(holdsTitle, { close: () => handleIsOpen(false) });
+
+  useLayoutEffect(() => {
+    isWritten.current = holdsTitle;
+  });
+  useLayoutEffect(
+    () => () => {
+      if (isWritten.current) runInAction(() => keptTitles?.set(group, getValues("name")));
+    },
+    [keptTitles, group, getValues]
+  );
+  useLayoutEffect(() => {
+    if (kept === undefined) return;
+    // whoever has it open draws it anew, open: that one has the title
+    if (!isOpen) return handleIsOpen(true);
+    runInAction(() => keptTitles?.delete(group));
+    setValue("name", kept, { shouldDirty: true });
+  });
 
   const onSubmitHandler = async (formData: QuickAddValues) => {
     const sameScope = capture();
@@ -235,6 +268,7 @@ const QuickAddIssueScope = observer(function QuickAddIssueScope(
             error={errors.name?.message}
             pending={pending}
             isWritten={isDirty}
+            takesFocus={!isRestored}
             register={register}
             onSubmit={handleSubmit(onSubmitHandler)}
             onClose={() => handleIsOpen(false)}
