@@ -1,5 +1,6 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { useCallback } from "react";
+import { isOutOfReach } from "@nerve/utils";
 import { useLeave } from "@/components/common/leave-guard";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import type { IIssueDetail, TPeekIssue } from "@/store/issue/issue-details/root.store";
@@ -21,5 +22,5 @@ export function useOpenIssuePeek(): (selection: TPeekIssue, trigger?: HTMLElemen
 }
 export function restoreIssuePeekFocus(selection: TPeekIssue | undefined) {
   const trigger = selection && triggers.get(selection);
-  if (trigger?.isConnected && !trigger.closest('[inert], [aria-hidden="true"]')) trigger.focus();
+  if (trigger?.isConnected && !isOutOfReach(trigger)) trigger.focus();
 }

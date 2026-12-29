@@ -206,6 +206,7 @@ test("I11 (page): real comment input ignores IME and empty submission, retains a
   expect((await editHeld.release()).status()).toBe(200);
   await expect(row.getByText("Edited comment", { exact: true })).toBeVisible();
   await expect(editable(row)).toHaveCount(0);
+  await expect(options).toBeFocused();
   expect(watch.apiRequests.filter((request) => request === `PATCH ${editPath}`)).toHaveLength(1);
   await expectListPageQuiet(page, watch, {
     failures: [`422 POST ${path}`],

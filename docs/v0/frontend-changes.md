@@ -810,7 +810,7 @@ ProseMirror 接不上时会选中旁边的整块，再按一下，连里面的�
 按钮与测试：
 
 - **按下之后在等的按钮不丢焦点**（`@nerve/propel` 的 `PlainButton`，`Button` 与 `IconButton` 由它画出）：`loading` 说 `aria-disabled`，按了不起作用，不再是原生的 `disabled`；等完了、没有别的可按而停用时，焦点还给按它之前的那一栏。变灰的样式挂在变体 `off` 上。`CustomMenu`、`CustomSelect` 等的时候传 `busy`。测试里有焦点的控件被原生停用就红。
-- **一按就不见的按钮把焦点交出去**（`core/lib/focus.ts` 的 `handFocus`）：四种列表页的“没有匹配的结果”收成一个组件（`issue-layouts/empty-states/no-match.tsx`），“清除所有筛选条件”把焦点交给列表的外框；工作项链接的“重试”交给链接列表。归档页的按钮与另外三处同名。
+- **一按就不见的按钮把焦点交出去**（`core/lib/focus.ts` 的 `handFocus`）：四种列表页的“没有匹配的结果”收成一个组件（`issue-layouts/empty-states/no-match.tsx`），“清除所有筛选条件”把焦点交给列表的外框；工作项链接的“重试”交给链接列表。归档页的按钮与另外三处同名。评论编辑的表单收走时，焦点交给那条评论的菜单按钮。
 - **行内新建**等着时标题只读，不停用，焦点留着；做成之后不抢焦点。
 - 收藏、视图、周期、模块的 store 的容器收成私有，读只经公开的读法。图表的图例不再收点击；`PopoverMenu` 的 `keyExtractor` 只收条目。
 - **一页一个主区**（`core/components/common/page-main.tsx`），守卫 `main-landmark`。
