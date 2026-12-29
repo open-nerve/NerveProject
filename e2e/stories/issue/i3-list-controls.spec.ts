@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import { expectArrival } from "../../fixtures/addresses";
 import {
   type Api,
@@ -23,6 +24,7 @@ import { closePeekButton, peekView } from "../../fixtures/locators/issue-peek";
 import { expectListBesideButton, expectPopupBesideButton } from "../../fixtures/menus";
 import { answerTo, sentHeld } from "../../fixtures/requests";
 import { expect, test } from "../../fixtures/test";
+import { holdFinger } from "../../fixtures/touch";
 
 // The controls of a list's rows and of what opens beside it: dates, properties, dropdowns, a group's head, the peek.
 
@@ -155,7 +157,6 @@ test.describe("on a touch screen", () => {
     await changeWorkspacePreferences(api, seed.member.token, seed.slug, { navigation_control_preference: "TABBED" });
     await createIssue(api, seed.member.token, seed.project.id, { name: "Held row" });
     const { watch } = await openIssueList(page, seed);
-    const touch = await page.context().newCDPSession(page);
     const menu = page.getByRole("menu");
     for (const held of [
       page.getByText("Held row", { exact: true }),
@@ -164,10 +165,11 @@ test.describe("on a touch screen", () => {
         .filter({ hasText: /^Work items$/ })
         .first(),
     ]) {
-      const box = (await held.boundingBox())!;
-      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
-      // resolves as the finger is lifted, half a second and more after the browser has said that it is held
-      await touch.send("Input.synthesizeTapGesture", { x, y, duration: 1200, gestureSourceType: "touch" });
+      const lift = await holdFinger(page, held);
+      await expect(menu).toBeFocused();
+      // longer than a press beside the menu closes nothing after the finger has opened it (@nerve/ui's context menu)
+      await sleep(600);
+      await lift();
       await expect(menu).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(menu).toBeFocused();
