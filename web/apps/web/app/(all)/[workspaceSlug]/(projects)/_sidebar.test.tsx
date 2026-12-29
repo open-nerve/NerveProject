@@ -547,6 +547,7 @@ it.each([
     expect(shown()).toMatchObject({ sidebar: true });
     // from a control with no tooltip: one that shows, as on the button the focus is back on, takes an Escape too
     await act(async () => linkTo("/acme/projects").focus());
+    await settle();
     await escape();
     await settle(1_000);
     expect(shown()).toMatchObject({ sidebar: false });

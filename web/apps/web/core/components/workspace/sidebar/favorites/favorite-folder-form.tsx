@@ -12,9 +12,10 @@ import { useOutsideClickDetector } from "@nerve/hooks";
 import { useTranslation } from "@nerve/i18n";
 import { FavoriteFolderIcon } from "@nerve/propel/icons";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
-import { cn, isComposing } from "@nerve/utils";
+import { cn } from "@nerve/utils";
 // hooks
 import { useFavorites } from "@/hooks/store/use-favorites";
+import useKeypress from "@/hooks/use-keypress";
 import { useRefusalToast } from "@/hooks/use-refusal-toast";
 // lib
 import { problemCode } from "@/lib/api-error";
@@ -77,15 +78,10 @@ export function FavoriteFolderForm({ workspace, folder, onClose }: Props) {
     if (!pending) field.current?.focus();
   }, [pending]);
 
-  // Escape cancels the line while nothing is out, but not one an input method takes (isComposing)
-  useEffect(() => {
-    if (pending) return;
-    const cancelled = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !isComposing(event)) onClose(true);
-    };
-    document.addEventListener("keydown", cancelled);
-    return () => document.removeEventListener("keydown", cancelled);
-  }, [pending, onClose]);
+  // Escape cancels the line while nothing is out
+  useKeypress("Escape", () => {
+    if (!pending) onClose(true);
+  });
   // so does a click outside it
   useOutsideClickDetector(line, () => onClose(false), false, !pending);
 
