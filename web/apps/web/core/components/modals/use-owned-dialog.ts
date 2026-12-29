@@ -13,7 +13,6 @@ const owners = new WeakMap<Toggle, object>();
 export function useOwnedDialog(toggle: Toggle, scope: string) {
   const owner = useMemo(() => ({ toggle, scope }), [toggle, scope]);
   useLayoutEffect(() => {
-    if (owners.has(toggle)) toggle(false);
     owners.set(toggle, owner);
     return () => {
       if (owners.get(toggle) !== owner) return;

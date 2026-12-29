@@ -57,7 +57,7 @@ const CreateWorkItem = observer(function CreateWorkItem(page: Page) {
   const { isCreateIssueModalOpen, toggleCreateIssueModal, createIssueStoreType, createWorkItemAllowedProjectIds } =
     useCommandPalette();
   const scope = useDialogScope(page);
-  const { owns, close } = useOwnedDialog(toggleCreateIssueModal, scope);
+  const { close } = useOwnedDialog(toggleCreateIssueModal, scope);
   const showAsSubItem = useShownAsSubItem();
   return (
     <CreateUpdateIssueModal
@@ -65,9 +65,7 @@ const CreateWorkItem = observer(function CreateWorkItem(page: Page) {
       kind="create"
       isOpen={isCreateIssueModalOpen}
       onClose={close}
-      onCreated={async (created) => {
-        if (owns()) await showAsSubItem(created);
-      }}
+      onCreated={showAsSubItem}
       allowedProjectIds={createWorkItemAllowedProjectIds}
       // a cycle's or a module's page's own entries open it for a work item of the page's cycle or module, of its
       // project (P5b spec 2.5, P6b spec 2.6); any other opening, the app's own included, lets the project be chosen
