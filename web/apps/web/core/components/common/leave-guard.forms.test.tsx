@@ -21,9 +21,11 @@ let own: LeaveAnswers | undefined;
 let closeForm: () => void;
 const closed = vi.fn<() => void>();
 let asksItself: boolean;
+/** Has the form let go of what it holds, by itself, or leave the page with it. */
+let end: (how: "let go" | "taken down") => void;
 
-const Form = observer(function Form({ close }: { close: () => void }) {
-  own = useUnsentForm(true, { close, asksItself });
+const Form = observer(function Form({ close, held }: { close: () => void; held: boolean }) {
+  own = useUnsentForm(held, { close, asksItself });
   return (
     <>
       <input aria-label="name" data-autofocus />
@@ -39,6 +41,8 @@ const Form = observer(function Form({ close }: { close: () => void }) {
 /** A dialog above every page, as those the command palette opens. */
 function Page() {
   const [isOpen, setOpen] = useState(true);
+  const [ended, setEnded] = useState<Parameters<typeof end>[0]>();
+  end = setEnded;
   const leaves = useLeaveSession();
   leaveSession = () => leaves(() => {});
   const close = () => {
@@ -51,7 +55,7 @@ function Page() {
       <View input={behind} endsWith={(leaving) => leaving.kind === "page"} />
       <ModalCore isOpen={isOpen} handleClose={close}>
         <ModalTitle>the form</ModalTitle>
-        <Form close={close} />
+        {ended !== "taken down" && <Form close={close} held={ended === undefined} />}
         <button type="button" onClick={close}>
           close
         </button>
@@ -151,6 +155,25 @@ it("what else would be lost is asked about after the form's own question, and he
   await answerLeave("discard");
   expect(at()).toBe("/next");
 });
+it.each(["let go", "taken down"] as const)(
+  "a form whose own question is open, %s: what else would be lost is asked about in its place, and no leaving is stuck",
+  async (how) => {
+    asksItself = true;
+    behind = keptInput({ held: true });
+    await open();
+    await go();
+    expect([own === undefined, leaveQuestion()]).toEqual([false, undefined]);
+    await act(async () => end(how));
+    await settle(400);
+    expect([at(), leaveQuestion() === undefined]).toEqual(["/here", false]);
+    await answerLeave("common.cancel");
+    const signedOut = track(leaveSession());
+    await settle(400);
+    expect(leaveQuestion(), "another leaving is asked about again").toBeDefined();
+    await answerLeave("discard");
+    expect(signedOut.value).toBe(true);
+  }
+);
 it("a sign-out asks the form's own question too", async () => {
   asksItself = true;
   await open();

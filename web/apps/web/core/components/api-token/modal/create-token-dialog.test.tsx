@@ -3,6 +3,7 @@
 import { act, useState } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ApiTokenCreated } from "@nerve/api-client";
+import { isHeld } from "@/components/common/fake-held-input";
 import { button, dialog, draw, escape, find, host, press, settle, type } from "@/lib/fake-dom";
 import { heldChange, type HeldChange, lateSettlingsAnswering, switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
@@ -127,6 +128,14 @@ it("shows the token once nerve created it: named, focused, downloaded, copied wi
   expect(JSON.stringify(toasts)).not.toContain(SECRET);
 });
 
+it("holds the token until it is copied: the browser asks before a reload", async () => {
+  await sentOne();
+  await answer();
+  expect(isHeld()).toBe(true);
+  await press(SECRET, dialog());
+  expect(isHeld()).toBe(false);
+});
+
 it("downloads the token in the page's words, its expiry the day it is where the browser is", async () => {
   vi.stubEnv("TZ", "America/Los_Angeles");
   await sentOne();
@@ -144,6 +153,26 @@ it("downloads the token in the page's words, its expiry the day it is where the 
       expect.stringMatching(/^secret-key-\d+$/),
     ],
   ]);
+});
+
+it.each([
+  ["a name", () => type(label(), created.label)],
+  ["a switch turned on, and nothing typed", () => press(dialog()!.querySelector<HTMLElement>('[role="switch"]'))],
+])("%s is held until the token is made, or the dialog closed", async (_what, put) => {
+  await draw(<Page />);
+  await open();
+  expect(isHeld()).toBe(false);
+  await put();
+  expect(isHeld()).toBe(true);
+  await press("cancel", dialog());
+  expect(isHeld()).toBe(false);
+});
+it("what was sent is held no more, and what was refused is again", async () => {
+  await sentOne();
+  expect(isHeld()).toBe(false);
+  await act(async () => sent.refuse(refusal(503, "server_busy")));
+  await settle();
+  expect([title(), isHeld()]).toEqual([FORM, true]);
 });
 
 it("closes by its buttons alone: Escape and the backdrop leave the form and the token, Close takes the token away", async () => {

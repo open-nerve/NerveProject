@@ -2,9 +2,9 @@
 // What a user has put in a dialog and not sent is not lost with the page he leaves: he is asked, by a new work item's
 // dialog as it asks before it closes, by any other as a page's own input does. The page behind a dialog takes no press,
 // but the command palette opens over it, and the browser goes back.
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expectArrival } from "../../fixtures/addresses";
-import { changeProject, createProject, createWorkspace, slugFor, type Api } from "../../fixtures/api";
+import { changeProject, createProject, createWorkspace, inviteAndAccept, slugFor, type Api } from "../../fixtures/api";
 import { turnCycles } from "../../fixtures/cycle-pages";
 import { modalDialog } from "../../fixtures/dialogs";
 import { createDraft, createIssue, draftsListed } from "../../fixtures/issues";
@@ -15,6 +15,7 @@ import { createModule } from "../../fixtures/modules";
 import { mainSidebar } from "../../fixtures/locators/workspace-menu";
 import { turnModules } from "../../fixtures/module-pages";
 import { namedPerson } from "../../fixtures/people";
+import { quickAddButton } from "../../fixtures/planning-list-pages";
 import { selectCommand } from "../../fixtures/power-k";
 import { expect, test } from "../../fixtures/test";
 import { turnViews } from "../../fixtures/view-pages";
@@ -26,6 +27,9 @@ async function leavingWorld(api: Api, info: Parameters<typeof slugFor>[0]) {
   const user = await namedPerson(api, info, "writer");
   const slug = slugFor(info);
   await createWorkspace(api, user.token, { name: "Acme", slug });
+  // in the workspace, and in no project of it
+  const gus = await namedPerson(api, info, "gus");
+  await inviteAndAccept(api, user.token, slug, gus, 15);
   const project = await createProject(api, user.token, slug, { name: "Web", identifier: "WEB" });
   await turnCycles(api, user.token, project, true);
   await turnModules(api, user.token, project, true);
@@ -51,16 +55,28 @@ async function goToInbox(page: Page) {
 }
 /**
  * Goes to a page by the sidebar's link to it: the router can hold a Back only to an entry it made itself. A project's
- * pages are under its row, which opens them.
+ * pages are under its row, which opens them. The account's settings have buttons.
  */
 async function follow(page: Page, path: string) {
-  if (path.includes("/projects/")) {
+  if (path === "/settings/profile/api-tokens") {
+    await press(page, "Personal Access Tokens");
+    return expectArrival(page, path);
+  }
+  if (path.includes("/projects/") && !path.includes("/settings/")) {
     const project = mainSidebar(page).getByRole("link", { name: "Web", exact: true });
     await expect(project).toBeVisible();
     if ((await project.getAttribute("aria-expanded")) === "false") await project.click();
   }
   await page.locator(`a[href="${path}"]:not([aria-expanded]), a[href="${path}/"]:not([aria-expanded])`).first().click();
   await expectArrival(page, new RegExp(`${path}/?$`));
+}
+/** Opens the command palette over whatever is there, and closes it. */
+async function escapePalette(page: Page) {
+  await page.keyboard.press("ControlOrMeta+k");
+  const search = page.getByPlaceholder("Type a command or search");
+  await expect(search).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(search).toHaveCount(0);
 }
 const goBack = (page: Page) => page.evaluate(() => window.history.back());
 const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).first().click();
@@ -139,6 +155,38 @@ test("I2 (page): a new work item's words are asked about as the page is left, as
   });
 });
 
+test("I2 (page): Back pressed twice at once over a new work item's words asks once, and staying is at the page's own address", async ({
+  api,
+  signedInPage,
+}, info) => {
+  const w = await leavingWorld(api, info);
+  const page = await signedInPage(w.user.tokens);
+  const issues = `/${w.slug}/projects/${w.project.id}/issues`;
+  await page.goto(`/${w.slug}/drafts`);
+  await follow(page, `/${w.slug}/projects/${w.project.id}/cycles`);
+  await follow(page, `/${w.slug}/projects/${w.project.id}/modules`);
+  await follow(page, issues);
+  const dialog = newIssueDialog(page);
+  await press(page, "New work item");
+  await titleField(dialog).fill(WORDS);
+  await page.evaluate(() => {
+    window.history.back();
+    window.history.back();
+  });
+  const question = page.getByRole("dialog", { name: "Save this draft?", exact: true });
+  await expect(question.getByRole("heading")).toBeVisible();
+  await cancelButton(question).click();
+  await expect(question).toHaveCount(0);
+  await expectArrival(page, issues);
+  await expect(titleField(dialog)).toHaveValue(WORDS);
+  await test.step("The next Back is asked about as ever, and goes to the page before", async () => {
+    await goBack(page);
+    await expect(question.getByRole("heading")).toBeVisible();
+    await question.getByRole("button", { name: "Discard", exact: true }).click();
+    await expectArrival(page, `/${w.slug}/projects/${w.project.id}/modules`);
+  });
+});
+
 test("I2 (page): a person mentioned in the description of a new work item is a way out of it, asked about too, by the pointer and by Enter", async ({
   api,
   signedInPage,
@@ -172,17 +220,26 @@ test("I2 (page): a person mentioned in the description of a new work item is a w
 });
 
 const DISCARD = "Discard unsaved changes?";
+type Way = (page: Page) => Promise<void>;
 type Form = {
   of: string;
+  /** Its page, in the workspace unless it is an address of its own. */
   at: (w: World) => string;
   /** The page that links to it, where the sidebar does not; "none", and it is loaded, so that no Back is the app's. */
   linkedOn?: (w: World) => string | "none";
   /** Opens its dialog; without one, the form is the page's own. */
   open?: (page: Page, w: World) => Promise<void>;
+  /** Its field, where that is not the first of the dialog, or of the page. */
+  field?: (page: Page) => Locator;
+  /** Puts something in it that is not typed, and gives what shows that. */
+  put?: (page: Page) => Promise<Locator>;
   /** What asks: the form itself, as it does before it is closed, or the page, whose question DISCARD is. */
   asks?: string;
+  /** How its page can be left with it open, the first of them once more to discard it. */
+  ways?: Way[];
 };
 const project = (part: string) => (w: World) => `projects/${w.project.id}/${part}`;
+const projectSettings = (part: string) => (w: World) => `settings/projects/${w.project.id}/${part}`;
 const FORMS: Form[] = [
   { of: "a work item's change", at: project("issues"), open: (page, w) => chooseOf(page, w.issue.id, "Edit") },
   {
@@ -210,6 +267,7 @@ const FORMS: Form[] = [
     at: () => "browse/WEB-1",
     linkedOn: () => "none",
     open: (page) => press(page, "Add link"),
+    ways: [goToInbox],
   },
   {
     of: "a module's new link",
@@ -220,33 +278,68 @@ const FORMS: Form[] = [
       await press(page, "Add link");
     },
   },
+  {
+    of: "a new access token",
+    at: () => "/settings/profile/api-tokens",
+    linkedOn: () => "/settings/profile/general",
+    open: (page) => press(page, "Add access token"),
+    ways: [goBack],
+  },
+  { of: "an invitation", at: () => "settings/members", open: (page) => press(page, "Add member") },
+  {
+    of: "new members of a project, picked and none typed",
+    at: projectSettings("members"),
+    linkedOn: projectSettings(""),
+    open: (page) => press(page, "Add member"),
+    put: async (page) => {
+      await modalDialog(page).getByRole("button", { name: "Select co-worker" }).click();
+      await page.getByRole("option", { name: /^Gus/ }).click();
+      return modalDialog(page).getByRole("button", { name: /^Gus/ });
+    },
+  },
+  {
+    of: "a new label",
+    at: projectSettings("labels"),
+    linkedOn: projectSettings(""),
+    open: (page) => press(page, "Add label"),
+    field: (page) => page.locator("#labelName"),
+  },
+  {
+    of: "a new state",
+    at: projectSettings("states"),
+    linkedOn: projectSettings(""),
+    open: (page) => press(page, "Add a state to Backlog"),
+    field: (page) => page.locator("input#name"),
+  },
 ];
-for (const { of, at, linkedOn, open, asks = DISCARD } of FORMS)
+for (const { of, at, linkedOn, open, field, put, asks = DISCARD, ways = [goToInbox, goBack] } of FORMS)
   test(`I2 (page): what is in the form of ${of} is asked about before the page is left, and goes with it only once discarded`, async ({
     api,
     signedInPage,
   }, info) => {
     const w = await leavingWorld(api, info);
     const page = await signedInPage(w.user.tokens);
-    const path = `/${w.slug}/${at(w)}`;
+    const addressOf = (part: string) => (part.startsWith("/") ? part : `/${w.slug}/${part}`);
+    const path = addressOf(at(w));
     const from = linkedOn?.(w) ?? (path.includes("/settings/") ? "settings" : "drafts/");
-    await page.goto(from === "none" ? path : `/${w.slug}/${from}`);
+    await page.goto(from === "none" ? path : addressOf(from));
     if (from !== "none") await follow(page, path);
     await open?.(page, w);
-    const form = open ? modalDialog(page) : page.getByRole("main");
-    const field = form.locator('input[type="text"], input[type="url"]').first();
-    await field.fill(WORDS.replaceAll(" ", "-"));
+    const typed = async () => {
+      const host = open ? modalDialog(page) : page.getByRole("main");
+      const into = field?.(page) ?? host.locator('input[type="text"], input[type="url"], input[type="email"]').first();
+      await into.fill(WORDS.replaceAll(" ", "-"));
+      return into;
+    };
+    const held = await (put ? put(page) : typed());
+    const expectHeld = () => (put ? expect(held).toBeVisible() : expect(held).toHaveValue(WORDS.replaceAll(" ", "-")));
     const question = page.getByRole("dialog", { name: asks, exact: true });
 
     await test.step("An Escape in the palette over it is the palette's", async () => {
-      await page.keyboard.press("ControlOrMeta+k");
-      const search = page.getByPlaceholder("Type a command or search");
-      await expect(search).toBeFocused();
-      await page.keyboard.press("Escape");
-      await expect(search).toHaveCount(0);
-      await expect(field).toHaveValue(WORDS.replaceAll(" ", "-"));
+      await escapePalette(page);
+      await expectHeld();
     });
-    for (const leave of from === "none" ? [goToInbox] : [goToInbox, goBack]) {
+    for (const leave of ways) {
       // oxlint-disable-next-line no-await-in-loop -- one after another
       await test.step(leave.name, async () => {
         await leave(page);
@@ -254,11 +347,135 @@ for (const { of, at, linkedOn, open, asks = DISCARD } of FORMS)
         await page.keyboard.press("Escape");
         await expect(question).toHaveCount(0);
         await expectArrival(page, new RegExp(`${path}/?$`));
-        await expect(field).toHaveValue(WORDS.replaceAll(" ", "-"));
+        await expectHeld();
       });
     }
-    await goToInbox(page);
+    const [leave] = ways;
+    await leave!(page);
     await question.getByRole("button", { name: "Discard", exact: true }).click();
-    await expectArrival(page, `/${w.slug}/notifications`);
+    await expectArrival(page, new RegExp(`${leave === goBack ? addressOf(from) : `/${w.slug}/notifications`}/?$`));
     await expect(modalDialog(page)).toHaveCount(0);
+  });
+
+test("I2 (page): a work item half written in a list is lost by nothing but its own Escape or a yes", async ({
+  api,
+  signedInPage,
+}, info) => {
+  const w = await leavingWorld(api, info);
+  const page = await signedInPage(w.user.tokens);
+  const issues = `/${w.slug}/projects/${w.project.id}/issues`;
+  await page.goto(`/${w.slug}/drafts/`);
+  await follow(page, issues);
+  const begin = quickAddButton(page);
+  const field = page.locator('input[name="name"]');
+  const question = page.getByRole("dialog", { name: DISCARD, exact: true });
+  const aside = () => page.getByRole("main").click({ position: { x: 600, y: 500 } });
+
+  await test.step("Empty, it closes at a press beside it", async () => {
+    await begin.click();
+    await expect(field).toBeFocused();
+    await aside();
+    await expect(field).toHaveCount(0);
+  });
+  await begin.click();
+  await field.fill(WORDS);
+  await test.step("A press beside it, and one or an Escape in the palette, leave it", async () => {
+    await aside();
+    await expect(field).toHaveValue(WORDS);
+    await page.keyboard.press("ControlOrMeta+k");
+    await page.getByPlaceholder("Type a command or search").click();
+    await expect(field).toHaveValue(WORDS);
+    await page.keyboard.press("Escape");
+    await escapePalette(page);
+    await expect(field).toHaveValue(WORDS);
+  });
+  const byLink = () => page.locator(`a[href="/${w.slug}/projects"], a[href="/${w.slug}/projects/"]`).first().click();
+  for (const [way, leave] of Object.entries({ goToInbox, goBack, byLink })) {
+    // oxlint-disable-next-line no-await-in-loop -- one after another
+    await test.step(way, async () => {
+      await leave(page);
+      await expect(question.getByRole("heading")).toBeVisible();
+      await cancelButton(question).click();
+      await expect(question).toHaveCount(0);
+      await expectArrival(page, issues);
+      await expect(field).toHaveValue(WORDS);
+    });
+  }
+  await test.step("Its own Escape closes it, and it opens empty again", async () => {
+    await field.press("Escape");
+    await expect(field).toHaveCount(0);
+    await begin.click();
+    await expect(field).toHaveValue("");
+  });
+  await test.step("Discarded, the page is left", async () => {
+    await field.fill(WORDS);
+    await byLink();
+    await question.getByRole("button", { name: "Discard", exact: true }).click();
+    await expectArrival(page, new RegExp(`/${w.slug}/projects/?$`));
+  });
+});
+
+const SECRETS = [
+  {
+    of: "a new webhook",
+    at: (w: World) => `/${w.slug}/settings/webhooks`,
+    from: (w: World) => `/${w.slug}/settings`,
+    make: async (page: Page, w: World) => {
+      await press(page, "Add webhook");
+      await modalDialog(page).getByRole("textbox", { name: "Payload URL" }).fill(`http://127.0.0.1:9/${w.slug}/new`);
+      await modalDialog(page).getByRole("button", { name: "Create", exact: true }).click();
+    },
+    copy: /^nrv_whs_.*Copy$/,
+  },
+  {
+    of: "a webhook given another one",
+    at: (w: World) => `/${w.slug}/settings/webhooks/${w.webhook.id}`,
+    from: (w: World) => `/${w.slug}/settings/webhooks`,
+    make: async (page: Page) => {
+      await press(page, "Regenerate secret");
+      await modalDialog(page).getByRole("button", { name: "Regenerate", exact: true }).click();
+    },
+    copy: /^nrv_whs_.*Copy$/,
+  },
+  {
+    of: "a new access token",
+    at: () => "/settings/profile/api-tokens",
+    from: () => "/settings/profile/general",
+    make: async (page: Page) => {
+      await press(page, "Add access token");
+      await modalDialog(page).locator('input[type="text"]').first().fill("deploy");
+      await modalDialog(page).getByRole("switch").click();
+      await press(page, "Generate token");
+    },
+    copy: /^nrv_pat_/,
+  },
+];
+for (const { of, at, from, make, copy } of SECRETS)
+  test(`I2 (page): the secret of ${of}, shown this once, is asked about before the page is left, until it is copied`, async ({
+    api,
+    browserName,
+    signedInPage,
+  }, info) => {
+    const w = await leavingWorld(api, info);
+    const page = await signedInPage(w.user.tokens);
+    if (browserName === "chromium") await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.goto(from(w));
+    await follow(page, at(w));
+    await make(page, w);
+    const secret = modalDialog(page).getByRole("button", { name: copy });
+    await expect(secret).toBeVisible();
+    const question = page.getByRole("dialog", { name: "This key shows only this once", exact: true });
+    await goBack(page);
+    await expect(question.getByRole("heading")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(question).toHaveCount(0);
+    await expectArrival(page, at(w));
+    await expect(secret).toBeVisible();
+    await test.step("Copied, it is asked about no more", async () => {
+      await secret.click();
+      await expect(page.getByText(/copied to clipboard/)).toBeVisible();
+      await goBack(page);
+      await expectArrival(page, new RegExp(`${from(w)}/?$`));
+      await expect(modalDialog(page)).toHaveCount(0);
+    });
   });

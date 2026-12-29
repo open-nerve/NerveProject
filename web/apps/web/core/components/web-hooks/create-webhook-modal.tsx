@@ -16,7 +16,7 @@ import { useUnsentForm } from "@/components/common/leave-guard";
 import { SecretModal } from "@/components/common/secret-modal";
 // hooks
 import { useWebhooks } from "@/hooks/store/use-webhooks";
-import { useDialogEscape } from "@/hooks/use-dialog-escape";
+import { useOwnEscape } from "@/hooks/use-own-escape";
 import { useRouteWorkspace } from "@/hooks/use-route-workspace";
 import { useSecretOnce } from "@/hooks/use-secret-once";
 // lib
@@ -60,7 +60,7 @@ function CreateWebhookDialog(props: DialogProps) {
   const { createWebhook } = useWebhooks();
   const showRefusal = useWebhookRefusal();
   const { secret, busy, ask, leave } = useSecretOnce<string>(onClose);
-  useDialogEscape(leave);
+  useOwnEscape(leave);
 
   const create = async (data: WebhookCreate, underField: UnderField) => {
     if (!workspace) return;

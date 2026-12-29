@@ -17,6 +17,7 @@ import type { Label } from "@nerve/api-client";
 import { Popover } from "@nerve/ui";
 // components
 import { ColorPicker } from "@/components/common/color-picker";
+import { useUnsentForm } from "@/components/common/leave-guard";
 // lib
 import { randomLabelColor } from "@/lib/random-label-color";
 import { useRefusedFocus } from "@/lib/refused-focus";
@@ -42,7 +43,7 @@ export const CreateUpdateLabelInline = observer(function CreateUpdateLabelInline
     handleSubmit,
     control,
     setError,
-    formState: { errors, isSubmitting, submitCount },
+    formState: { errors, isSubmitting, submitCount, isDirty },
     watch,
     setFocus,
   } = useForm<TLabelFormValues>({
@@ -55,6 +56,7 @@ export const CreateUpdateLabelInline = observer(function CreateUpdateLabelInline
   });
   // the first field refused takes the focus once its message shows (useRefusedFocus), not react-hook-form's before
   const formRef = useRefusedFocus<HTMLDivElement>(submitCount);
+  useUnsentForm(isDirty && !isSubmitting);
 
   const { t } = useTranslation();
   const { create, update } = useLabelChanges();

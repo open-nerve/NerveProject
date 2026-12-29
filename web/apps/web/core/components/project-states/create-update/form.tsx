@@ -15,6 +15,7 @@ import type { StateCreate } from "@nerve/api-client";
 import { Popover } from "@nerve/ui";
 // components
 import { ColorPicker } from "@/components/common/color-picker";
+import { useUnsentForm } from "@/components/common/leave-guard";
 // lib
 import { useRefusedFocus } from "@/lib/refused-focus";
 // local imports
@@ -56,10 +57,11 @@ export function StateForm(props: TStateForm) {
     setError,
     watch,
     setFocus,
-    formState: { errors, isSubmitting, submitCount },
+    formState: { errors, isSubmitting, submitCount, isDirty },
   } = useForm<TStateFormData>({ defaultValues: data, shouldFocusError: false });
   // the first field refused takes the focus once its message shows (useRefusedFocus), not react-hook-form's before
   const formRef = useRefusedFocus<HTMLDivElement>(submitCount);
+  useUnsentForm(isDirty && !isSubmitting);
 
   // the name has the focus once the form shows
   useEffect(() => {

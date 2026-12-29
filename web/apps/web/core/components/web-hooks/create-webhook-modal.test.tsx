@@ -3,6 +3,7 @@
 import { act, useState } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Webhook } from "@nerve/api-client";
+import { isHeld } from "@/components/common/fake-held-input";
 import { button, dialog, draw, escape, find, host, press, settle, type } from "@/lib/fake-dom";
 import { heldChange, type HeldChange, lateSettlingsAnswering, switchAccount } from "@/lib/auth/fake-tab";
 import { refusal } from "@/lib/fake-refusal";
@@ -176,6 +177,18 @@ it("shows the secret once nerve created the webhook: named, focused, copied with
     },
   ]);
   expect(JSON.stringify(toasts)).not.toContain(SECRET);
+});
+
+it("holds the secret until it is copied: the browser asks before a reload, and again where it could not copy", async () => {
+  const copy = () => press(`${SECRET}workspace_settings.settings.webhooks.created.copy`, dialog());
+  await sentOne();
+  await answer();
+  expect(isHeld()).toBe(true);
+  ui.clipboard.mockRejectedValueOnce(new DOMException("Write permission denied.", "NotAllowedError"));
+  await copy();
+  expect(isHeld()).toBe(true);
+  await copy();
+  expect(isHeld()).toBe(false);
 });
 
 it("closes the secret's screen by its Close alone: Escape and the backdrop leave it, Close takes the secret away", async () => {

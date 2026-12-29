@@ -17,7 +17,7 @@ import { useOutsideClickDetector } from "@nerve/hooks";
 import { EIssueLayoutTypes } from "@nerve/types";
 // hooks
 import { useProject } from "@/hooks/store/use-project";
-import useKeypress from "@/hooks/use-keypress";
+import { useOwnEscape } from "@/hooks/use-own-escape";
 // local imports
 import type { TQuickAddIssueForm } from "../root";
 import { CalendarQuickAddIssueForm } from "./calendar";
@@ -32,20 +32,21 @@ export type TQuickAddIssueFormRoot = {
   ref: RefObject<HTMLFormElement | null>;
   error: string | undefined;
   pending: boolean;
+  /** Whether something is written in it: only Escape closes it then, not a press beside it. */
+  isWritten: boolean;
   register: UseFormRegister<Pick<Issue, "name">>;
   onSubmit: FormEventHandler<HTMLFormElement>;
   onClose: () => void;
 };
 
 export const QuickAddIssueFormRoot = observer(function QuickAddIssueFormRoot(props: TQuickAddIssueFormRoot) {
-  const { isOpen, layout, projectId, ref, error, pending, register, onSubmit, onClose } = props;
+  const { isOpen, layout, projectId, ref, error, pending, isWritten, register, onSubmit, onClose } = props;
   // store hooks
   const { getProjectById } = useProject();
   // derived values
   const projectDetail = getProjectById(projectId);
-  // click detection
-  useKeypress("Escape", onClose);
-  useOutsideClickDetector(ref, onClose);
+  useOwnEscape(onClose);
+  useOutsideClickDetector(ref, onClose, false, !isWritten);
   // set focus on name input
   useEffect(() => {
     ref.current?.querySelector<HTMLInputElement>('input[name="name"]')?.focus();
