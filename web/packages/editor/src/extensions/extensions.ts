@@ -13,6 +13,7 @@ import type { IEditorProps } from "@/types";
 // local imports
 import { AttributeTypesExtension } from "./attribute-types";
 import { BlockControlsExtension } from "./block-controls";
+import { BrowserCaretExtension } from "./browser-caret";
 import { CustomCalloutExtension } from "./callout";
 import { CustomCodeBlockExtension } from "./code";
 import { CustomCodeInlineExtension } from "./code-inline";
@@ -94,6 +95,7 @@ export const CoreEditorExtensions = (args: TArguments): Extensions => {
     LineBreakExtension,
     CompositionExtension,
     PanelMarksExtension,
+    BrowserCaretExtension,
     PastedItemsExtension,
     BlockControlsExtension,
     MarkdownPasteExtension.configure({
