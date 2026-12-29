@@ -13,6 +13,8 @@ import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
 import { ModalCore, ModalTitle } from "@nerve/ui";
+// components
+import { useUnsentForm } from "@/components/common/leave-guard";
 // hooks
 import { useModules } from "@/hooks/store/use-modules";
 import { useFollowedChange } from "@/hooks/use-followed-change";
@@ -102,12 +104,13 @@ function LinkForm(props: FormProps) {
     control,
     handleSubmit,
     setError,
-    formState: { errors, submitCount },
+    formState: { errors, submitCount, isDirty },
   } = useForm<LinkFormValues>({
     defaultValues: { url: link?.url ?? "", title: link?.title ?? "" },
     shouldFocusError: false,
   });
   const formRef = useRefusedFocus<HTMLFormElement>(submitCount);
+  useUnsentForm(isDirty && !busy, { close: onCancel });
   const underField: LinkUnderField = (field, message) => setError(field, { type: "server", message });
 
   return (

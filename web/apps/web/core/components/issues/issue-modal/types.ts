@@ -50,6 +50,8 @@ export type IssueDescriptionLoadState = "loading" | "ready" | "error";
 /** What the form says of a submission beside its values, for its command; never part of a draft's payload. */
 export type IssueFormSubmitOptions = {
   closeAfterSave?: boolean;
+  /** Called once nerve has it, as the dialog is about to close: the leaving it was saved for goes on. */
+  onClosing?: () => void;
   /** A work item's edit's sets: what the user has put in each and taken out since the form's start (P7a 2.6, R3). */
   sets?: IssueSetChanges;
   onRefused?: (error: unknown) => void;

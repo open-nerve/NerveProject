@@ -6,7 +6,7 @@
 
 // oxlint-disable-next-line no-restricted-imports -- what wraps it
 import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from "@headlessui/react";
-import React, { useEffect, useLayoutEffect, useState } from "react";
+import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { cn, isComposing } from "@nerve/utils";
 // components
 import { ErrorBoundary } from "../error-boundary";
@@ -45,6 +45,16 @@ function markOpenDialog() {
   mark(1);
   return () => mark(-1);
 }
+
+type OwnDialog = {
+  /** Whether it is open: closed, it still shows what is in it while it fades out. */
+  isOpen: boolean;
+  /** Its element, there while it is open. */
+  element: HTMLElement | null;
+};
+const OwnDialogContext = createContext<OwnDialog | undefined>(undefined);
+/** The dialog that the caller is drawn in; none, outside of any. */
+export const useOwnDialog = () => useContext(OwnDialogContext);
 
 /** How a dialog closes. Each says how it does once its content has crashed too: it would hold the page behind it. */
 type Closing =
@@ -98,6 +108,7 @@ export function ModalCore(props: Props) {
   // the dialog's element (Headless UI's, focusable from script: tabIndex -1), there while it is open
   const [dialog, setDialog] = useState<HTMLElement | null>(null);
   useEffect(() => (dialog ? keepFocusIn(dialog) : undefined), [dialog]);
+  const own = useMemo(() => ({ isOpen, element: dialog }), [isOpen, dialog]);
   const [crashed, setCrashed] = useState(false);
   const close = (crashed && dismiss) || handleClose;
 
@@ -144,14 +155,16 @@ export function ModalCore(props: Props) {
             )}
           >
             <InsideModal.Provider value={true}>
-              {/* with a ground of its own: some dialogs' panels have none */}
-              <ErrorBoundary
-                onCrash={setCrashed}
-                onClose={dismiss ?? handleClose}
-                className="rounded-lg bg-surface-1 py-10"
-              >
-                {children}
-              </ErrorBoundary>
+              <OwnDialogContext.Provider value={own}>
+                {/* with a ground of its own: some dialogs' panels have none */}
+                <ErrorBoundary
+                  onCrash={setCrashed}
+                  onClose={dismiss ?? handleClose}
+                  className="rounded-lg bg-surface-1 py-10"
+                >
+                  {children}
+                </ErrorBoundary>
+              </OwnDialogContext.Provider>
             </InsideModal.Provider>
           </DialogPanel>
         </div>

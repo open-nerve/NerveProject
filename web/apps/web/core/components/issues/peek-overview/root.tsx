@@ -14,8 +14,8 @@ import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useUserPermissions } from "@/hooks/store/user";
 // local imports
 import { useIssueOperations } from "../issue-detail/use-issue-operations";
-import type { Leaving } from "@/components/common/leave-guard";
-import { endsWithPage, IssueDetailHost } from "../detail-host";
+import { endsWithPage, type Leaving } from "@/components/common/leave-guard";
+import { IssueDetailHost } from "../detail-host";
 import type { IIssueDetail, TPeekIssue } from "@/store/issue/issue-details/root.store";
 import { usePeekIssueRead } from "./use-peek-issue-read";
 import { IssueView } from "./view";

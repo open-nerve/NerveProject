@@ -9,6 +9,8 @@ import type { Webhook } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
 import { Button } from "@nerve/propel/button";
 import { TOAST_TYPE, setToast } from "@nerve/propel/toast";
+// components
+import { useUnsentForm } from "@/components/common/leave-guard";
 // hooks
 import { useWebhooks } from "@/hooks/store/use-webhooks";
 import { useFollowingForm } from "@/hooks/use-following-form";
@@ -70,6 +72,7 @@ export function WebhookEditForm(props: Props) {
   const { sending, send } = useSending();
   const shown = watch();
   const unchanged = isEmptyChange(changedFields(opened, shown));
+  useUnsentForm(!unchanged && !sending);
 
   const save = async (values: FormValues) => {
     const change = changedFields(opened, values);

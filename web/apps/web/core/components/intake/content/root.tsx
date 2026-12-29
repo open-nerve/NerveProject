@@ -12,8 +12,8 @@ import { useTranslation } from "@nerve/i18n";
 import { setToast, TOAST_TYPE } from "@nerve/propel/toast";
 import { ContentWrapper } from "@nerve/ui";
 // components
-import type { Leaving } from "@/components/common/leave-guard";
-import { endsWithPage, IssueDetailHost } from "@/components/issues/detail-host";
+import { endsWithPage, type Leaving } from "@/components/common/leave-guard";
+import { IssueDetailHost } from "@/components/issues/detail-host";
 import { useIssueOperations } from "@/components/issues/issue-detail/use-issue-operations";
 import { useIssueSaveStatus } from "@/components/issues/use-issue-save-status";
 import { UNDER_EMBED_CLOSE } from "@/components/common/embed-close";
