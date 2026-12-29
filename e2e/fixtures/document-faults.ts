@@ -21,6 +21,9 @@ type Watched = Window & { documentFaults?: () => string[] };
  *   the pointer's alone is no Tab stop (tabindex -1), and says so where it is written.
  * - An open menu that scrolls sideways, or an item of one that reaches out of it: what is there is cut off, and nothing
  *   says that there is more.
+ * - A menu or a panel that Popper places by the window (fixed), and that stands elsewhere, away from its button: what is
+ *   translated, even by 0, holds what is fixed in it as the window would, and Popper does not know. One that something
+ *   around it still moves is not looked at.
  *
  * What it does not see: a fault that is there for less than a quarter of a second, or on nothing that a story opens; a
  * thing that acts by a click handler alone, no control by its element or its role, as is the title in the breadcrumbs'
@@ -70,6 +73,11 @@ export async function watchForFaults(context: BrowserContext): Promise<() => Pro
     const showsToPointerAlone = (classes: string) =>
       unlessHovered.test(classes) ||
       ways.some((way) => way.hidden.test(classes) && way.pointer.test(classes) && !way.keyboard.test(classes));
+    const moves = (element: Element) => {
+      for (let one: Element | null = element; one; one = one.parentElement)
+        if (one.getAnimations().some(({ playState }) => playState === "running")) return true;
+      return false;
+    };
     /* oxlint-enable unicorn/consistent-function-scoping */
     watched.documentFaults = () => {
       const page = `on ${window.location.pathname}`;
@@ -116,6 +124,17 @@ export async function watchForFaults(context: BrowserContext): Promise<() => Pro
           if (part.scrollWidth > part.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(part).overflowX))
             faults.add(`${said(menu)} scrolls sideways ${page}`);
         });
+      });
+      document.querySelectorAll<HTMLElement>("[data-popper-placement]").forEach((panel) => {
+        const { position, transform } = getComputedStyle(panel);
+        if (position !== "fixed" || moves(panel)) return;
+        const { e, f } = new DOMMatrixReadOnly(transform);
+        const { left, right, top, bottom } = panel.getBoundingClientRect();
+        const x = panel.style.right === "0px" ? right - document.documentElement.clientWidth : left;
+        const y = panel.style.bottom === "0px" ? bottom - document.documentElement.clientHeight : top;
+        // a few pixels are its own, which it comes in and goes by
+        if (Math.abs(x - e) > 8 || Math.abs(y - f) > 8)
+          faults.add(`${said(panel)} stands away from its button ${page}`);
       });
       return [...faults];
     };

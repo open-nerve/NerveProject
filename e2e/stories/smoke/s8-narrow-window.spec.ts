@@ -8,7 +8,7 @@ import { issueRow } from "../../fixtures/locators/issue-list";
 import { closePeekButton, peekView } from "../../fixtures/locators/issue-peek";
 import { mainSidebar } from "../../fixtures/locators/workspace-menu";
 import { modalDialog } from "../../fixtures/dialogs";
-import { expectItemsStacked } from "../../fixtures/menus";
+import { expectItemsStacked, expectPopupBesideButton } from "../../fixtures/menus";
 import { cyclesPath } from "../../fixtures/cycle-pages";
 import { createModule } from "../../fixtures/modules";
 import { modulePath, turnModules } from "../../fixtures/module-pages";
@@ -98,6 +98,8 @@ test("S8 (page): on a narrow window the sidebar over the page takes the focus, a
 
   await test.step("Closed by Escape, it gives the focus back to the header's toggle", async () => {
     await inside.focus();
+    // Escape closes first the tooltip of the last control that Tab was on
+    await expect(page.getByRole("tooltip")).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(toggle).toBeFocused();
   });
@@ -438,4 +440,32 @@ test("S8 (page): a menu's items stand one under another within it, on a wide win
   await page.setViewportSize({ width: 390, height: 800 });
   await openSidebar(page);
   await menusStack();
+});
+
+test("S8 (page): a menu of the sidebar's opens at its button, on a wide window and on a phone's, and as the sidebar still comes in", async ({
+  api,
+  signedInPage,
+}, testInfo) => {
+  const tokens = await registerOnboarded(api, emailFor(testInfo));
+  const slug = slugFor(testInfo);
+  await createWorkspace(api, tokens.access_token, { name: "Acme", slug });
+  await createProject(api, tokens.access_token, slug, { name: "Web", identifier: "WEB" });
+  const page = await signedInPage(tokens);
+  await page.setViewportSize(WIDE);
+  await page.goto(`/${slug}/projects`);
+  const sidebar = mainSidebar(page);
+  const button = sidebar.getByRole("button", { name: "Web quick actions", exact: true });
+  await openMenuOf(sidebar);
+  await expectPopupBesideButton(page.getByRole("menu"), button);
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 390, height: 800 });
+  await openSidebar(page);
+  await openMenuOf(sidebar);
+  await expectPopupBesideButton(page.getByRole("menu"), button);
+  await page.keyboard.press("Escape");
+  await sidebar.getByRole("button", { name: "Toggle sidebar", exact: true }).click();
+  await openSidebar(page);
+  await button.focus();
+  await page.keyboard.press("Enter");
+  await expect(() => expectPopupBesideButton(page.getByRole("menu"), button)).toPass();
 });

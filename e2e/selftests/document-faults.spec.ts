@@ -15,6 +15,11 @@ const menu = (item: string) => `
   <div role="menu" style="width: 200px; overflow: auto; white-space: nowrap">${["Copy link", "Settings"]
     .map((name) => `<button role="menuitem" style="width: 100%; ${item}">${name}</button>`)
     .join("")}</div>`;
+/** A panel as Popper places one by the window, fixed, in a sidebar of style that stands under the top bar. */
+const placed = (style: string) => `
+  <div style="position: absolute; top: 41px; left: 9px; ${style}">
+    <div data-popper-placement="bottom" style="position: fixed; inset: 0 auto auto 0; transform: translate(90px, 60px)">Panel</div>
+  </div>`;
 
 for (const { what, body, faults } of [
   { what: "an id twice", body: '<p id="a"></p><p id="a"></p>', faults: ["two elements of the id a on /"] },
@@ -92,6 +97,12 @@ for (const { what, body, faults } of [
     ],
   },
   { what: "a menu whose items stand one under another", body: menu("display: block"), faults: [] },
+  { what: "a panel that Popper placed by the window", body: placed("translate: none"), faults: [] },
+  {
+    what: "a panel that Popper placed by the window, in what is translated by nothing",
+    body: placed("translate: 0"),
+    faults: ['div "Panel" stands away from its button on /'],
+  },
 ])
   test(`the watch for a document's faults: ${what}`, async ({ page, context }) => {
     const found = await watchForFaults(context);
