@@ -66,12 +66,13 @@ export function Popover(props: TPopover) {
         </HeadlessReactPopover.Button>
       </div>
 
+      {/* Popper's transform is positioning, not motion: animate only opacity and the enter/leave translate. */}
       <Transition
         as={Fragment}
-        enter="transition ease-out duration-200"
+        enter="transition-[opacity,translate] ease-out duration-200"
         enterFrom="opacity-0 translate-y-1"
         enterTo="opacity-100 translate-y-0"
-        leave="transition ease-in duration-150"
+        leave="transition-[opacity,translate] ease-in duration-150"
         leaveFrom="opacity-100 translate-y-0"
         leaveTo="opacity-0 translate-y-1"
       >

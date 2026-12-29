@@ -20,6 +20,15 @@ const placed = (style: string) => `
   <div style="position: absolute; top: 41px; left: 9px; ${style}">
     <div data-popper-placement="bottom" style="position: fixed; inset: 0 auto auto 0; transform: translate(90px, 60px)">Panel</div>
   </div>`;
+/** A panel as Popper and Floating UI place one: drawn at the window's corner, then moved, its transition of what. */
+const moved = (what: string, style = "position: absolute", by = "transform = 'translate(90px, 60px)'") => `
+  <div id="panel" style="${style}; left: 0; top: 0; scale: 0.75; transition: ${what} 60s">Panel</div>
+  <script>
+    panel.getBoundingClientRect();
+    panel.style.${by};
+    panel.style.scale = "1";
+    panel.style.opacity = "0.5";
+  </script>`;
 
 for (const { what, body, faults } of [
   { what: "an id twice", body: '<p id="a"></p><p id="a"></p>', faults: ["two elements of the id a on /"] },
@@ -103,6 +112,28 @@ for (const { what, body, faults } of [
     body: placed("translate: 0"),
     faults: ['div "Panel" stands away from its button on /'],
   },
+  {
+    what: "a panel that slides to where it is placed",
+    body: moved("all"),
+    faults: ['div "Panel" takes its time to where it is placed on /'],
+  },
+  {
+    what: "a panel that grows, and so does the distance that it is moved by",
+    body: moved("scale"),
+    faults: ['div "Panel" takes its time to where it is placed on /'],
+  },
+  { what: "a panel that fades in where it is placed", body: moved("opacity"), faults: [] },
+  {
+    what: "a panel that grows where it is placed",
+    body: moved("scale", "position: absolute", "left = '90px'"),
+    faults: [],
+  },
+  {
+    what: "the bar over a selection, which goes with it",
+    body: moved("transform").replace("<div", "<div data-tippy-root"),
+    faults: [],
+  },
+  { what: "a bar that a transform moves where it stands", body: moved("transform", "color: red"), faults: [] },
 ])
   test(`the watch for a document's faults: ${what}`, async ({ page, context }) => {
     const found = await watchForFaults(context);
