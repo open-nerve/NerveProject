@@ -72,6 +72,7 @@ export const CyclePeekOverview = observer(function CyclePeekOverview(props: Prop
   return (
     <PageWithPanel
       label={isNotFound ? undefined : held?.name}
+      of={peekCycle}
       close={handleClose}
       className="absolute right-0 z-13 flex h-full w-full max-w-[21.5rem] flex-shrink-0 flex-col gap-3.5 overflow-y-auto border-l border-subtle bg-surface-1 px-4 duration-300 md:relative md:z-[9]"
       style={{

@@ -77,6 +77,7 @@ export const ModulePeekOverview = observer(function ModulePeekOverview(props: Pr
   return (
     <PageWithPanel
       label={isNotFound ? undefined : held?.name}
+      of={previewed}
       close={handleClose}
       className="absolute right-0 z-13 flex h-full w-full max-w-[24rem] flex-shrink-0 flex-col gap-3.5 overflow-y-auto border-l border-subtle bg-surface-1 px-6 duration-300 md:relative md:z-[9]"
       style={{
