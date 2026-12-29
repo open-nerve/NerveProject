@@ -47,7 +47,7 @@ function addTo(page: Page, name: string): Locator {
 
 /** The form page shows to create or change a state: one at a time. */
 function stateForm(page: Page): Locator {
-  return page.locator("div.rounded-sm.p-3", { has: page.locator("#name") });
+  return page.locator("div.rounded-sm.p-3", { has: page.locator("#state-name") });
 }
 
 /** rows with the state of name changed as to says. */
@@ -88,8 +88,8 @@ test("P6 (page): the admin creates, changes, orders and deletes the project's st
     // The form waits for nerve, its buttons disabled, Cancel too; it closes once nerve has made the state, last of its
     // project's.
     await addTo(page, "Started").click();
-    await expect(page.locator("#name")).toBeFocused();
-    await page.locator("#name").fill("Review");
+    await expect(page.locator("#state-name")).toBeFocused();
+    await page.locator("#state-name").fill("Review");
     const creation = await sentHeld(page, "POST", listed, () =>
       stateForm(page).getByRole("button", { name: "Create" }).click()
     );
@@ -119,17 +119,19 @@ test("P6 (page): the admin creates, changes, orders and deletes the project's st
 
   await test.step("Todo again, in the unstarted group: said under the name, the form open with what it holds", async () => {
     await addTo(page, "Unstarted").click();
-    await page.locator("#name").fill("Todo");
+    await page.locator("#state-name").fill("Todo");
     const taken = await sentTo(page, "POST", listed, () =>
       stateForm(page).getByRole("button", { name: "Create" }).click()
     );
     expect(taken.answer.status()).toBe(409);
     await expect(stateForm(page).getByText("A state of this project already has this name.")).toBeVisible();
-    await expect(page.locator("#name")).toHaveValue("Todo");
+    await expect(page.locator("#state-name")).toHaveValue("Todo");
     // the name has the focus, and is read invalid, its message its description
-    await expect(page.locator("#name")).toBeFocused();
-    await expect(page.locator("#name")).toHaveAttribute("aria-invalid", "true");
-    await expect(page.locator("#name")).toHaveAccessibleDescription("A state of this project already has this name.");
+    await expect(page.locator("#state-name")).toBeFocused();
+    await expect(page.locator("#state-name")).toHaveAttribute("aria-invalid", "true");
+    await expect(page.locator("#state-name")).toHaveAccessibleDescription(
+      "A state of this project already has this name."
+    );
     await cancelButton(stateForm(page)).click();
   });
 
@@ -265,7 +267,7 @@ test("P6 (page): the admin creates, changes, orders and deletes the project's st
     await createState(api, admin.token, docs.id, { name: longName, color: "#f59e0b", group: "started" });
     await page.goto(`/${slug}/settings/projects/${docs.id}/states`);
     await page.getByRole("button", { name: `Edit ${longName}`, exact: true }).click();
-    const nameField = page.locator("#name");
+    const nameField = page.locator("#state-name");
     await expect(nameField).toHaveValue(longName);
     await nameField.press("End");
     await nameField.press("Backspace");
@@ -324,12 +326,12 @@ test("P6 (page): the states' page by the keyboard: its groups, a row's controls 
   await test.step("The form that adds a state: Tab goes through it in its order from its colour's button", async () => {
     // The button is named, and marked as Shift+Tab reaches it.
     await addTo(page, "Started").click();
-    await expect(page.locator("#name")).toBeFocused();
-    await page.locator("#name").fill("Testing");
+    await expect(page.locator("#state-name")).toBeFocused();
+    await page.locator("#state-name").fill("Testing");
     await page.keyboard.press("Shift+Tab");
     await expect(colour).toBeFocused();
     await expect(colour).not.toHaveCSS("outline-style", "none");
-    expect(await tabCycle(page, stateForm(page), 4)).toEqual(["name", "description", "Create", "Cancel"]);
+    expect(await tabCycle(page, stateForm(page), 4)).toEqual(["state-name", "state-description", "Create", "Cancel"]);
     await cancelButton(stateForm(page)).click();
   });
 

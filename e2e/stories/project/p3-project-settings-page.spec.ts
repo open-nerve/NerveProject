@@ -46,9 +46,9 @@ test("P3 (page): the project's admin changes its general settings", async ({
   const page = await signedInPage(admin);
   const watch = await watchPage(page);
   await page.goto(`/${slug}/settings/projects/${web.id}`);
-  await expect(page.locator("#name")).toHaveValue("Web");
-  await page.locator("#name").fill("Site");
-  await page.locator("#description").fill("The site");
+  await expect(page.locator("#project-name")).toHaveValue("Web");
+  await page.locator("#project-name").fill("Site");
+  await page.locator("#project-description").fill("The site");
   await page.getByRole("button", { name: "Public" }).click();
   await page.getByRole("option", { name: /Private/ }).click();
   // the workspace's time zone, which the project took, for Shanghai's
@@ -66,8 +66,8 @@ test("P3 (page): the project's admin changes its general settings", async ({
   // An identifier another project has: the page asks nerve, says so under it, and sends no change.
   const changes = await bodiesSentTo(page, "PATCH", `/api/v0/projects/${web.id}`);
   const update = page.getByRole("button", { name: "Update project" });
-  await page.locator("#identifier").fill("o.ps");
-  await expect(page.locator("#identifier")).toHaveValue("OPS");
+  await page.locator("#project-identifier").fill("o.ps");
+  await expect(page.locator("#project-identifier")).toHaveValue("OPS");
   const checked = await answerTo(page, "GET", `/api/v0/workspaces/${slug}/project-identifiers/OPS`, () =>
     update.click()
   );
@@ -75,13 +75,13 @@ test("P3 (page): the project's admin changes its general settings", async ({
   const taken = "A project of this workspace already has this identifier.";
   await expect(page.getByText(taken)).toBeVisible();
   // the field refused takes the focus, its message its description
-  await expect(page.locator("#identifier")).toBeFocused();
-  await expect(page.locator("#identifier")).toHaveAccessibleDescription(taken);
+  await expect(page.locator("#project-identifier")).toBeFocused();
+  await expect(page.locator("#project-identifier")).toHaveAccessibleDescription(taken);
   await expect(update).toBeEnabled();
   expect(changes).toEqual([]);
 
   // Changed: every field the page edits here, the button busy until nerve answers, then with nothing to send.
-  await page.locator("#identifier").fill("site");
+  await page.locator("#project-identifier").fill("site");
   const { body, release } = await sentHeld(page, "PATCH", `/api/v0/projects/${web.id}`, () => update.click());
   const logo = { in_use: "emoji", emoji: { value: "128640" } };
   const settings = {
@@ -99,9 +99,9 @@ test("P3 (page): the project's admin changes its general settings", async ({
   await expect(update).toBeDisabled();
   expect(await projectSettingsOf(db, web.id)).toMatchObject({ ...settings, by: adminEmail });
   await page.reload();
-  await expect(page.locator("#name")).toHaveValue("Site");
-  await expect(page.locator("#identifier")).toHaveValue("SITE");
-  await expect(page.locator("#description")).toHaveValue("The site");
+  await expect(page.locator("#project-name")).toHaveValue("Site");
+  await expect(page.locator("#project-identifier")).toHaveValue("SITE");
+  await expect(page.locator("#project-description")).toHaveValue("The site");
   await expect(page.getByRole("button", { name: "Private" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Beijing" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Project icon" })).toContainText("🚀");
@@ -110,9 +110,11 @@ test("P3 (page): the project's admin changes its general settings", async ({
   const theMember = await anotherBrowser(browser, baseURL ?? "", member);
   const memberWatch = await watchPage(theMember.page);
   await theMember.page.goto(`/${slug}/settings/projects/${web.id}`);
-  await expect(theMember.page.locator("#name")).toHaveValue("Site");
+  await expect(theMember.page.locator("#project-name")).toHaveValue("Site");
   await Promise.all(
-    ["#name", "#identifier", "#description"].map((field) => expect(theMember.page.locator(field), field).toBeDisabled())
+    ["#project-name", "#project-identifier", "#project-description"].map((field) =>
+      expect(theMember.page.locator(field), field).toBeDisabled()
+    )
   );
   await Promise.all(
     ["Project icon", "Private", "Beijing", "Update project"].map((name) =>
@@ -359,14 +361,14 @@ test("P3 (page): another project's general page, reached without leaving the rou
   const watch = await watchPage(page);
   // the router's own move, as a switcher on the settings pages would make it: no link of the app does it yet
   await page.goto(`/${slug}/settings/projects/${web.id}`);
-  await expect(page.locator("#name")).toHaveValue("Web");
+  await expect(page.locator("#project-name")).toHaveValue("Web");
   await moveWithinApp(page, `/${slug}/settings/projects/${ops.id}`, () =>
-    expect(page.locator("#name")).toHaveValue("Ops")
+    expect(page.locator("#project-name")).toHaveValue("Ops")
   );
   // Web's read is in the session's cache: the wrapper, mounted afresh for Web (the layout's content is keyed by the
   // project), shows its page at once
   await moveWithinApp(page, `/${slug}/settings/projects/${web.id}`, () =>
-    expect(page.locator("#identifier")).toHaveValue("WEB")
+    expect(page.locator("#project-identifier")).toHaveValue("WEB")
   );
   // Web's archiving, asked, ends as a Back takes the route to Ops's general page, under the same layout: the dialog
   // does not stay to archive Ops (v0 design 7.7).
@@ -375,7 +377,7 @@ test("P3 (page): another project's general page, reached without leaving the rou
   await page.goBack();
   await expectArrival(page, `/${slug}/settings/projects/${ops.id}`);
   expect(await closedWithin(page)).toBe(true);
-  await expect(page.locator("#name")).toHaveValue("Ops");
+  await expect(page.locator("#project-name")).toHaveValue("Ops");
 
   expect([watch.cspViolations, watch.apiFailures, watch.oldApiRequests, watch.pageErrors]).toEqual([[], [], [], []]);
   await expectQuietConsole(page, watch);

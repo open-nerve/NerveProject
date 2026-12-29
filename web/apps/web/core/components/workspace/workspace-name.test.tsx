@@ -101,14 +101,14 @@ const FORMS = [
   })),
   {
     form: "a workspace's settings",
-    id: "name",
+    id: "workspace-name",
     show: () =>
       tab.render(
         <Routes location="/ws/settings">
           <Route path="/:workspaceSlug/settings" element={<WorkspaceDetails />} />
         </Routes>
       ),
-    fill: (name: string) => enter("name", name),
+    fill: (name: string) => enter("workspace-name", name),
     send: () => click("workspace_settings.settings.general.update_workspace"),
   },
 ];

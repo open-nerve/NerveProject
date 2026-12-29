@@ -393,7 +393,7 @@ const FORMS: Form[] = [
     at: projectSettings("states"),
     linkedOn: projectSettings(""),
     open: (page) => press(page, "Add a state to Backlog"),
-    field: (page) => page.locator("input#name"),
+    field: (page) => page.locator("#state-name"),
   },
 ];
 for (const { of, at, linkedOn, open, field, put, asks = DISCARD, ways = [goToInbox, goBack] } of FORMS)

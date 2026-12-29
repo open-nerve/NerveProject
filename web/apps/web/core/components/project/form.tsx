@@ -137,7 +137,7 @@ export const ProjectDetailsForm = observer(function ProjectDetailsForm(props: IP
                   <InputGroup size="2xl">
                     <Input
                       size="2xl"
-                      id="name"
+                      id="project-name"
                       name="name"
                       type="text"
                       ref={ref}
@@ -170,7 +170,7 @@ export const ProjectDetailsForm = observer(function ProjectDetailsForm(props: IP
                       surface="field"
                       autoResize
                       maxRows={8}
-                      id="description"
+                      id="project-description"
                       name="description"
                       value={value}
                       placeholder={t("project_description_placeholder")}
@@ -206,7 +206,7 @@ export const ProjectDetailsForm = observer(function ProjectDetailsForm(props: IP
                       <InputGroup size="2xl">
                         <Input
                           size="2xl"
-                          id="identifier"
+                          id="project-identifier"
                           name="identifier"
                           type="text"
                           value={value}
