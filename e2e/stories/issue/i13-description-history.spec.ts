@@ -1,3 +1,4 @@
+import type { Locator } from "@playwright/test";
 import { moveWithinApp } from "../../fixtures/addresses";
 import {
   addProjectMembers,
@@ -30,6 +31,7 @@ import { expect, test } from "../../fixtures/test";
 import { descriptionMounted, openIssueDetail, pastAutosave } from "../../fixtures/issue-detail-page";
 import { expectListPageQuiet, issueListProject, openIssueList } from "../../fixtures/issue-list-page";
 import { pageBehindHidden, focusInDialog } from "../../fixtures/dialogs";
+import { LONG_NAME } from "../../fixtures/page-header";
 
 // I13 creates independent history by changing author, without manipulating time.
 test("I13 (API): versions paginate newest first and details restore through ordinary PATCH; same-author saves merge and archived issues refuse restoration", async ({
@@ -233,6 +235,67 @@ test("I13 (page): history loads a second page, copies actual Markdown after sett
         ? ["Failed to load resource: the server responded with a status of 403 (Forbidden)"]
         : [],
   });
+});
+
+test("I13 (page): an author's very long name is cut short with an ellipsis, on the history's button and in its menu, and when he saved shows whole after it", async ({
+  api,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const name = `${LONG_NAME}, as the one who keeps it says`;
+  await named(api, seed.member.token, { display_name: name });
+  const issue = await createIssue(api, seed.member.token, seed.project.id, {
+    name: "Long history",
+    description_html: "<p>Mine</p>",
+  });
+  const watch = await openIssueDetail(page, seed, issue);
+  /** Expects around to show the name cut short with an ellipsis, and after it the whole of when he saved. */
+  const cutShort = (around: Locator) =>
+    expect
+      .poll(() =>
+        around.evaluate((element, long) => {
+          /** The element that lays out the line text is in, and where text is. */
+          const placed = (text: string) => {
+            const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+            while (texts.nextNode()) {
+              const node = texts.currentNode as Text;
+              if (!node.data.includes(text)) continue;
+              const range = document.createRange();
+              range.selectNodeContents(node);
+              let line = node.parentElement!;
+              while (getComputedStyle(line).display === "inline") line = line.parentElement!;
+              return { line, box: range.getBoundingClientRect() };
+            }
+            throw new Error(`no "${text}" in it`);
+          };
+          const { line } = placed(long);
+          const { box } = placed(" ago");
+          const seen = (x: number) => element.contains(document.elementFromPoint(x, box.y + box.height / 2));
+          return {
+            // text-overflow writes one in a block alone: a flex container cuts its items off without
+            ellipsis:
+              getComputedStyle(line).display === "block" &&
+              getComputedStyle(line).textOverflow === "ellipsis" &&
+              line.clientWidth > 0 &&
+              line.scrollWidth > line.clientWidth,
+            time: [seen(box.left + 1), seen(box.right - 1)],
+          };
+        }, name)
+      )
+      .toEqual({ ellipsis: true, time: [true, true] });
+  const trigger = page.getByRole("button", { name: /^Last edited by/ });
+  // a wide screen, a tablet beside whose two side panels little is left, and a phone
+  for (const width of [1280, 820, 390]) {
+    await test.step(`${width} wide`, async () => {
+      await page.setViewportSize({ width, height: 844 });
+      await cutShort(trigger);
+      await trigger.press("Enter");
+      await cutShort(page.getByRole("menuitem"));
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("menu")).toHaveCount(0);
+    });
+  }
+  await expectListPageQuiet(page, watch);
 });
 
 test("I13 (page): archived history keeps list and detail refusal retries separate and has no restore action", async ({

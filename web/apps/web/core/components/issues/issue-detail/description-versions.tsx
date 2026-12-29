@@ -36,7 +36,7 @@ export const IssueDescriptionVersions = observer(function IssueDescriptionVersio
   return (
     <DescriptionVersionsRoot
       images={images}
-      className="flex-shrink-0"
+      className="max-w-full flex-shrink-0"
       scopeKey={identity}
       workspaceSlug={ws}
       projectId={project}

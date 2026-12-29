@@ -197,7 +197,7 @@ function CustomMenu(props: ICustomMenuDropdownProps) {
                         {...said}
                       >
                         {label}
-                        {!noChevron && <ChevronDownOutline className="h-3.5 w-3.5" />}
+                        {!noChevron && <ChevronDownOutline className="h-3.5 w-3.5 flex-shrink-0" />}
                       </button>
                     </Menu.Button>
                   )}

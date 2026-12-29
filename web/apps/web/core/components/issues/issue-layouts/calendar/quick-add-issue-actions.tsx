@@ -66,7 +66,8 @@ export const CalendarQuickAddIssueActions = observer(function CalendarQuickAddIs
         prePopulatedData={prePopulatedData}
         quickAddCallback={quickAddCallback}
         customQuickAddButton={
-          <div className="overflow-hidden rounded-sm bg-layer-transparent hover:bg-layer-transparent-hover md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100 md:has-[[aria-expanded=true]]:opacity-100">
+          // on a phone's list of one day it always shows, and on a wide screen that nothing hovers, a tablet's
+          <div className="overflow-hidden rounded-sm bg-layer-transparent hover:bg-layer-transparent-hover md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100 md:has-[[aria-expanded=true]]:opacity-100 [@media(hover:none)]:opacity-100">
             <CustomMenu
               placement="bottom-start"
               className="w-full"

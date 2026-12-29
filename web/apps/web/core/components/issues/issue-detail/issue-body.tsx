@@ -77,7 +77,8 @@ export const IssueBody = observer(function IssueBody(props: Props) {
         workspaceSlug={workspaceSlug}
       />
 
-      <div className="flex items-center justify-between gap-2">
+      {/* what the history says goes below the reactions where the two do not fit beside each other */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
         {currentUser && (
           <IssueReaction
             className={props.reactionsClassName}

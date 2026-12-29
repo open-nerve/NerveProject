@@ -195,3 +195,39 @@ test("I7 (page): the keyboard alone adds a work item to a day of the calendar, w
   expect(await made.json()).toMatchObject({ name: "By the keyboard", target_date: "2026-12-30" });
   await expectListPageQuiet(page, watch);
 });
+
+test.describe("on a tablet, over which nothing hovers", () => {
+  test.use({ hasTouch: true, viewport: { width: 1024, height: 768 } });
+
+  test("I7 (page): each day of the calendar shows its button to add a work item, and a finger adds one by it", async ({
+    api,
+    page,
+  }, info) => {
+    await page.clock.setFixedTime(new Date("2026-12-31T12:00:00Z"));
+    const seed = await issueListProject(api, info);
+    const { member, project } = seed;
+    const prefs = await readProjectPreferences(api, member.token, project.id);
+    await saveListPreferences(api, seed, {
+      display_filters: {
+        ...prefs.display_filters,
+        layout: "calendar",
+        calendar: { layout: "week", show_weekends: true },
+      },
+    });
+    const { watch } = await openIssueList(page, seed);
+    expect(await page.evaluate(() => window.matchMedia("(hover: none)").matches)).toBe(true);
+    const week = page.locator('button[aria-label^="2026-1"], button[aria-label^="2027-0"]').locator("..");
+    const adds = addIssueButton(week);
+    await expect(adds).toHaveCount(7);
+    for (const add of await adds.all())
+      await expect(add.locator("xpath=ancestor::div[@data-main-menu]/..")).toHaveCSS("opacity", "1");
+    await addIssueButton(page.locator('button[aria-label="2026-12-30"]').locator("..")).tap();
+    await page.getByRole("menuitem", { name: "Add work item", exact: true }).tap();
+    const name = issueTitle(page);
+    await name.fill("By a finger");
+    const post = `/api/v0/projects/${project.id}/issues`;
+    const made = await answerTo(page, "POST", post, () => name.press("Enter"));
+    expect(await made.json()).toMatchObject({ name: "By a finger", target_date: "2026-12-30" });
+    await expectListPageQuiet(page, watch);
+  });
+});
