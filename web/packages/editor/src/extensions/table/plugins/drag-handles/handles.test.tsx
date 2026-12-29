@@ -91,21 +91,37 @@ describe("with merged cells in the first row and column", () => {
   });
 });
 
-it("closes its menu at an Escape, but not at one that is pressed in what lies over it, as the command palette", async () => {
-  await show(table(row(td("a|"), td("b"))));
-  await act(async () => handles("row")[0]!.click());
-  const palette = document.body.appendChild(document.createElement("input"));
-  const menu = document.querySelector('[role="dialog"]')!;
-  // as does the dialog that the text is in, while that may not be closed
-  menu.addEventListener("keydown", (event) => event.preventDefault());
+const menu = () => document.querySelector<HTMLElement>('[role="dialog"]');
+
+describe("the Escape of its menu", () => {
   const escape = (target: Element) =>
     act(async () =>
       target.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }))
     );
-  await escape(palette);
-  expect(menu.isConnected).toBe(true);
-  await escape(menu);
-  expect(menu.isConnected).toBe(false);
+  /** Around the text, as a dialog, that has the focus once the command palette over the menu is closed. */
+  const around = () => editor.view.dom.closest<HTMLElement>("body > div")!;
+
+  it.each([
+    { where: "in the menu", target: menu },
+    { where: "in the text", target: () => editor.view.dom },
+    { where: "in another control of the text", target: () => handles("column")[0]! },
+    { where: "in what is around the text", target: around },
+    { where: "with the focus on nothing", target: () => document.body },
+  ])("is one that is pressed $where", async ({ target }) => {
+    await show(table(row(td("a|"), td("b"))));
+    await act(async () => handles("row")[0]!.click());
+    // as does the dialog that the text is in, while that may not be closed
+    menu()!.addEventListener("keydown", (event) => event.preventDefault());
+    await escape(target()!);
+    expect(menu()).toBeNull();
+  });
+
+  it("is none that is pressed in what lies over it, as the command palette", async () => {
+    await show(table(row(td("a|"), td("b"))));
+    await act(async () => handles("row")[0]!.click());
+    await escape(document.body.appendChild(document.createElement("input")));
+    expect(menu()).not.toBeNull();
+  });
 });
 
 it("has a handle for a row that is added, and none for one that is deleted", async () => {

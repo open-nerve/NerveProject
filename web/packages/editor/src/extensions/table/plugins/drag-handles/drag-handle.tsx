@@ -131,10 +131,11 @@ export function TableDragHandle(props: TableDragHandleProps) {
     if (!isDropdownOpen) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || isComposing(event)) return;
-      // One that is pressed in something else is not the menu's: the command palette may lie over it.
+      // One that is pressed in something else is not the menu's: the command palette may lie over it. The text is nothing
+      // else, nor is what is around it: a dialog has the focus once the palette is closed, and would close itself.
       const target = event.target as Node;
       const own = [refs.floating.current, refs.domReference.current, editor.view.dom];
-      if (target !== document.body && !own.some((one) => one?.contains(target))) return;
+      if (!target.contains(editor.view.dom) && !own.some((one) => one?.contains(target))) return;
       context.onOpenChange(false);
       const trigger = refs.domReference.current;
       if (trigger instanceof HTMLElement) trigger.focus();
