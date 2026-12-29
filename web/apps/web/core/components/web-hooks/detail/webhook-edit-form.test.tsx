@@ -140,6 +140,20 @@ it("shows what another admin changes in the fields left alone, and sends none of
   expect(ui.update.mock.calls).toEqual([[hook.id, { cycle: true }]]);
 });
 
+it("keeps a URL typed to the one another admin saved, still to be saved once the answer to a save of a kind has a third", async () => {
+  await render();
+  await fill("http://127.0.0.1:9/same");
+  await render({ ...hook, url: "http://127.0.0.1:9/same" });
+  await press(kind("cycle"));
+  await press(save());
+  expect(ui.update.mock.calls).toEqual([[hook.id, { cycle: true }]]);
+  await answer({ ...hook, url: "http://127.0.0.1:9/third", cycle: true });
+  expect([url().value, on(), save().disabled]).toEqual(["http://127.0.0.1:9/same", ["project", "cycle"], false]);
+  sent = heldChange<Webhook>();
+  await press(save());
+  expect(ui.update.mock.calls[1]).toEqual([hook.id, { url: "http://127.0.0.1:9/same" }]);
+});
+
 it.each([
   ["webhook.url_not_allowed", 422],
   ["webhook.url_unresolvable", 422],
