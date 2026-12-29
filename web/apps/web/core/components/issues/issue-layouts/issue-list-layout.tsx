@@ -10,6 +10,7 @@ import { BaseKanBanRoot } from "./kanban/base-kanban-root";
 import { LIST_PAGE_PARTS } from "./list-page-parts";
 import { BaseListRoot } from "./list/base-list-root";
 import type { ListLayoutProps } from "./list/list-view-types";
+import { KeptTitles } from "./quick-add/kept-titles";
 import { BaseSpreadsheetRoot } from "./spreadsheet/base-spreadsheet-root";
 
 const LAYOUTS: Record<EIssueLayoutTypes, ComponentType<ListLayoutProps>> = {
@@ -34,5 +35,9 @@ export const IssueListLayout = observer(function IssueListLayout({ held, viewId 
   const layout = layoutOf(page, held);
   if (!layout) return null;
   const Layout = LAYOUTS[layout];
-  return <Layout QuickActions={QuickActions} readOnly={readOnly} viewId={viewId} />;
+  return (
+    <KeptTitles>
+      <Layout QuickActions={QuickActions} readOnly={readOnly} viewId={viewId} />
+    </KeptTitles>
+  );
 });

@@ -2,13 +2,14 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 
 import type { Issue, IssueCreate } from "@nerve/api-client";
-import { act } from "react";
+import { act, useState, type ReactNode } from "react";
 import type { FieldValues, UseFormProps } from "react-hook-form";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { MemoryRouter } from "react-router";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { EIssueLayoutTypes } from "@nerve/types";
 import { isHeld } from "@/components/common/fake-held-input";
-import { click, draw, host, takeDown, type } from "@/lib/fake-dom";
+import { all, button, click, draw, escape, host, takeDown, type } from "@/lib/fake-dom";
 import { type FakeNerve, json } from "@/lib/auth/fake-nerve";
 import { until } from "@/lib/auth/fake-time";
 import { IssueApiService } from "@/services/issue/issue-api.service";
@@ -16,6 +17,7 @@ import { projectOf, loadProjects } from "@/store/project/fake-projects";
 import { issueOf, issueDetailOf } from "@/store/issue/fake-issues";
 import { issueStoreTab } from "@/store/issue/fake-issue-tab";
 import { workspaceOf, loadWorkspaces } from "@/store/workspace/fake-workspaces";
+import { KeptTitles } from "./kept-titles";
 import { QuickAddIssueRoot } from "./root";
 import { signedIn } from "@/lib/auth/fake-tab";
 
@@ -105,7 +107,7 @@ async function expectPending(value: string) {
   expect(input().readOnly).toBe(true);
   expect(host.querySelector('[role="status"]')?.textContent).toBe("issue.adding");
   await act(async () => {
-    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    input().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
   });
   expect(input().value).toBe(value);
@@ -212,6 +214,114 @@ it("a press beside it closes an empty row, and leaves one that is written in, wh
   expect([field()?.value, isHeld()]).toEqual(["", false]);
   await beside();
   expect(field()).toBeNull();
+});
+
+it("an Escape closes the row it is pressed in, written or not, and no other", async () => {
+  const row = (group: string) => (
+    <QuickAddIssueRoot scopeKey={group} layout={EIssueLayoutTypes.LIST} quickAddCallback={createHTTP()} />
+  );
+  const fields = () => [...host.querySelectorAll("input")];
+  await draw(
+    <>
+      {row("a")}
+      {row("b")}
+      <button type="button">elsewhere</button>
+    </>,
+    tab.app
+  );
+  await click(all("button", host)[0]!);
+  await type(fields()[0]!, "First");
+  await click("issue.new");
+  await escape({}, document.body);
+  await escape({}, button("elsewhere"));
+  expect(fields().map(({ value }) => value)).toEqual(["First", ""]);
+  await escape({}, fields()[1]);
+  expect(fields().map(({ value }) => value)).toEqual(["First"]);
+  await escape({}, fields()[0]);
+  expect(fields()).toEqual([]);
+});
+
+describe("a row drawn anew by its list, which was read again, is in another layout, or had its group closed", () => {
+  const Row = ({ layout = EIssueLayoutTypes.LIST, group = "a" }) => (
+    <QuickAddIssueRoot scopeKey={group} layout={layout} quickAddCallback={createHTTP()} />
+  );
+  /** A day's: whoever draws it says whether it is open. */
+  function Day() {
+    const [isOpen, setIsOpen] = useState(false);
+    return (
+      <QuickAddIssueRoot
+        isQuickAddOpen={isOpen}
+        setIsQuickAddOpen={setIsOpen}
+        layout={EIssueLayoutTypes.CALENDAR}
+        prePopulatedData={{ target_date: "2026-12-01" }}
+        quickAddCallback={createHTTP()}
+      />
+    );
+  }
+  let show: (rows: ReactNode) => Promise<void>;
+  function List({ first }: { first: ReactNode }) {
+    const [rows, setRows] = useState(first);
+    show = (next) => act(async () => setRows(next));
+    return (
+      <KeptTitles>
+        <button type="button">elsewhere</button>
+        {rows}
+      </KeptTitles>
+    );
+  }
+  const list = (first: ReactNode) =>
+    draw(
+      <MemoryRouter>
+        <List first={first} />
+      </MemoryRouter>,
+      tab.app
+    );
+  const fields = () => [...host.querySelectorAll("input")].map(({ value }) => value);
+
+  it.each([
+    ["the same", <Row key="1" />, <Row key="2" />],
+    ["another layout's", <Row key="1" />, <Row key="2" layout={EIssueLayoutTypes.KANBAN} />],
+    ["a day's", <Day key="1" />, <Day key="2" />],
+  ])("%s row is open again with what was written in it, and leaves the focus where it is", async (_, first, second) => {
+    await list(first);
+    await click("issue.new");
+    await name("First");
+    await show(null);
+    expect([fields(), isHeld()], "the page holds it without its row").toEqual([[], true]);
+    button("elsewhere").focus();
+    await show(second);
+    expect([fields(), isHeld(), document.activeElement]).toEqual([["First"], true, button("elsewhere")]);
+    await escape({}, input());
+    expect([fields(), isHeld()], "closed, it is let go").toEqual([[], false]);
+    await show(null);
+    await show(first);
+    expect([fields(), isHeld()]).toEqual([[], false]);
+    await click("issue.new");
+    expect([input().value, document.activeElement]).toEqual(["", input()]);
+  });
+  it("in the place of the first at once, it has it too; another group's has not", async () => {
+    await list(<Row key="1" />);
+    await click("issue.new");
+    await name("First");
+    await show(<Row key="2" />);
+    expect(fields()).toEqual(["First"]);
+    await show(<Row key="3" group="b" />);
+    expect([fields(), isHeld()]).toEqual([[], true]);
+  });
+  it("nothing is kept of an empty row, nor of one on its way to nerve", async () => {
+    await list(<Row key="1" />);
+    await click("issue.new");
+    await show(<Row key="2" />);
+    expect(fields()).toEqual([]);
+    await click("issue.new");
+    await name("First");
+    await act(async () => submit());
+    await requestCount(1);
+    await show(<Row key="3" />);
+    expect([fields(), isHeld()]).toEqual([[], false]);
+    await answer(0, "R1");
+    expect(fields()).toEqual([]);
+  });
 });
 
 it.each(["reject", "undefined"])("%s retains input for retry", async (failure) => {

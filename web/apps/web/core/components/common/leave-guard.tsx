@@ -16,7 +16,15 @@ import {
 } from "react";
 import { computed, makeObservable, observable, runInAction, when } from "mobx";
 import { observer } from "mobx-react";
-import { useBlocker, useLocation, useNavigation, type BlockerFunction, type Location } from "react-router";
+import {
+  NavigationType,
+  useBlocker,
+  useLocation,
+  useNavigate,
+  useNavigation,
+  type BlockerFunction,
+  type Location,
+} from "react-router";
 // nerve imports
 import { useTranslation } from "@nerve/i18n";
 import { AlertModalCore, useOwnDialog } from "@nerve/ui";
@@ -155,13 +163,13 @@ class LeaveGuard {
     });
   };
   /**
-   * What a question was about is no longer held: that leaving, which it returns, is given up, and asked about anew the
-   * next time.
+   * What a question was about is no longer held: that leaving is given up, and asked about anew the next time. Says
+   * whether it was the page's.
    */
-  withdraw(): Leaving | undefined {
+  withdraw(): boolean {
     const leaving = this.question?.leaving;
     if (leaving) this.answer();
-    return leaving;
+    return leaving?.kind === "page";
   }
   answer(follow?: () => void): void {
     runInAction(() => {
@@ -242,52 +250,73 @@ const Asking = observer(function Asking({ guard }: { guard: LeaveGuard }) {
   );
 });
 
-/** What the router keeps with each entry of the browser's history that it made: its index and its location's key. */
-const entryNow = () => (window.history.state ?? {}) as { idx?: number; key?: string };
-/**
- * Has the address be the page's own again, at the entry of index own, as the leaving to a location is given up. The
- * router undoes a Back that it holds by going forward, and takes the next move of the history for that: a second Back
- * that came first leaves the address two entries back, the page as it was. While the address is still at the location
- * itself, the router's undoing is on its way.
- */
-function goBackTo(own: number | undefined, to: Location): void {
-  const { idx, key } = entryNow();
-  if (own === undefined || idx === undefined || idx === own || key === to.key) return;
-  window.history.go(own - idx);
-}
+/** The index of the entry of the browser's history that the address is at, as the router keeps it with each it made. */
+const entryNow = () => (window.history.state as { idx?: number } | null)?.idx;
 
 /**
  * The blocker is there only while input is held: with one registered, the router warns of every Back or Forward to an
  * entry it did not make itself (an in-page anchor's). It is registered by the effects of the commit that follows the
  * input's becoming held, two commits with useBlocker's own: a navigation begun before them is not asked about.
+ *
+ * The router undoes a Back that it holds by going forward, and takes the next move of the history for that. A second
+ * Back that comes first is taken for it, and has the browser drop the router's own: the address is then further than
+ * the entry asked about, the page as it was. So either answer sees to the address where the router would not.
  */
 function PageBlocker({ guard }: { guard: LeaveGuard }) {
+  const navigate = useNavigate();
+  /** The entry that the Back or Forward asked about goes to; none of a new address, which the router asks about first. */
+  const asked = useRef<number>(undefined);
+  const isLeaving = useRef(false);
   const blocks = useCallback<BlockerFunction>(
-    ({ currentLocation, nextLocation }) => guard.loses({ kind: "page", from: currentLocation, to: nextLocation }),
+    ({ currentLocation, nextLocation, historyAction }) => {
+      if (isLeaving.current || !guard.loses({ kind: "page", from: currentLocation, to: nextLocation })) return false;
+      asked.current = historyAction === NavigationType.Pop ? entryNow() : undefined;
+      return true;
+    },
     [guard]
   );
   const blocker = useBlocker(blocks);
   const from = useLocation();
   // the page left is the one it is asked on
-  const here = useRef({ from, entry: entryNow().idx });
+  const here = useRef({ from, entry: entryNow() });
   useLayoutEffect(() => {
-    here.current = { from, entry: entryNow().idx };
+    here.current = { from, entry: entryNow() };
   }, [from]);
+  /** Has the address be the page's own again; at the entry asked about still, the router's undoing is on its way. */
+  const stayHere = useCallback(() => {
+    const [now, own] = [entryNow(), here.current.entry];
+    if (now !== undefined && own !== undefined && now !== own && now !== asked.current) window.history.go(own - now);
+  }, []);
+  /** Shows the page of the address where that is further than the entry asked about, and says whether it was. */
+  const leaveToAddress = useCallback(() => {
+    const [now, own, to] = [entryNow(), here.current.entry, asked.current];
+    if (now === undefined || own === undefined || to === undefined || (now - to) * (to - own) <= 0) return false;
+    const { pathname, search, hash } = window.location;
+    isLeaving.current = true;
+    void Promise.resolve(
+      navigate({ pathname, search, hash }, { replace: true, state: (window.history.state as { usr?: unknown }).usr })
+    ).finally(() => {
+      isLeaving.current = false;
+    });
+    return true;
+  }, [navigate]);
   useEffect(() => {
     if (blocker.state !== "blocked") return;
     const leaving = { kind: "page", from: here.current.from, to: blocker.location } as const;
     const stay = () => {
       blocker.reset();
-      goBackTo(here.current.entry, leaving.to);
+      stayHere();
     };
-    guard.ask({ leaving, leave: blocker.proceed, stay });
-  }, [blocker, guard]);
+    const leave = () => {
+      if (!leaveToAddress()) blocker.proceed();
+    };
+    guard.ask({ leaving, leave, stay });
+  }, [blocker, guard, stayHere, leaveToAddress]);
   useEffect(
     () => () => {
-      const leaving = guard.withdraw();
-      if (leaving?.kind === "page") goBackTo(here.current.entry, leaving.to);
+      if (guard.withdraw()) stayHere();
     },
-    [guard]
+    [guard, stayHere]
   );
   return null;
 }
@@ -351,8 +380,8 @@ export function useLeaveConfirmation(input: KeptInput, endsWith: (leaving: Leavi
 /**
  * As useLeaveConfirmation, for a form, which knows as it is drawn whether it holds something not sent: a page's, or
  * that of the dialog it is in, while that is open; so too for a secret that shows this once and is not copied yet. A
- * dialog may outlast the page it was opened on, so close closes it with what is discarded. A form that asksItself, as it does
- * before it is closed, is given the answers of its question while that is to be asked; it is an observer.
+ * dialog may outlast the page it was opened on, so close closes it with what is discarded. A form that asksItself, as
+ * it does before it is closed, is given the answers of its question while that is to be asked; it is an observer.
  */
 export function useUnsentForm(
   held: boolean,
