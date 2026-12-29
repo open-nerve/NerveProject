@@ -107,6 +107,12 @@ export const CustomTaskItemExtension = TaskItem.extend({
         if (pos === undefined || !editor.isEditable || editor.view.hasFocus() || isOnControl(editor.state)) return;
         editor.commands.setTextSelection(pos + node.child(0).nodeSize);
       });
+      // It ticks the box, as it presses any other control. The browser would submit the form around the editor.
+      checkbox.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter") return;
+        event.preventDefault();
+        if (!event.repeat) checkbox.click();
+      });
       return {
         ...view,
         update: (updated, ...decorations) => {

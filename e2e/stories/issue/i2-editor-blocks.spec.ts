@@ -13,7 +13,7 @@ import { createDraft, createIssue, issueArchived } from "../../fixtures/issues";
 import { deleteButton } from "../../fixtures/locators/controls";
 import { editable } from "../../fixtures/locators/editor";
 import { descriptionBox, descriptionEditor, issueTitle, newCommentEditor } from "../../fixtures/locators/issue-detail";
-import { newIssueDialog } from "../../fixtures/locators/issue-dialog";
+import { newIssueDialog, titleField } from "../../fixtures/locators/issue-dialog";
 import { issueLink, issueRow } from "../../fixtures/locators/issue-list";
 import { closePeekButton, peekView } from "../../fixtures/locators/issue-peek";
 import { VISIT } from "../../fixtures/mounts";
@@ -875,5 +875,68 @@ test("C12 (review): what is done behind a click or an arrow key, on a page that 
   await page.keyboard.type("+");
   await expect(comment).toContainText("Before");
   await expect(comment.locator("strong")).toHaveText("+");
+  await expectListPageQuiet(page, watch);
+});
+
+test("C12 (review): Enter on a control in the text presses that, and sends neither the form around it nor the comment", async ({
+  api,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "With comments" });
+  const TASK = '<p>Buy</p><ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>Milk</p></li></ul>';
+  const TABLE = "<p>Buy</p><table><tbody><tr><td><p>Milk</p></td></tr></tbody></table>";
+  const { watch } = await openIssueList(page, seed);
+  const sent = () => watch.apiRequests.filter((request) => request.startsWith("POST ") && /issues/.test(request));
+  /** Holds Enter down for long enough that the page gets it again and again. */
+  const holdEnter = async () => {
+    for (let times = 0; times < 5; times++) await page.keyboard.down("Enter");
+    await page.keyboard.up("Enter");
+  };
+
+  await page.getByRole("button", { name: "New work item", exact: true }).first().click();
+  const created = newIssueDialog(page);
+  await titleField(created).fill("Shopping");
+  const text = editable(created);
+  await text.click();
+  await pasteInto(text, { "text/html": TASK });
+  const done = text.getByRole("checkbox", { name: "Task item checkbox for Milk", exact: true });
+  await goToControl(page, done);
+  await holdEnter();
+  await expect(done).toBeChecked();
+  await expect(text).toBeFocused();
+  await expect(created).toHaveCount(1);
+  expect(sent()).toEqual([]);
+  await created.getByRole("button", { name: "Discard", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "Save this draft?", exact: true })
+    .getByRole("button", { name: "Discard", exact: true })
+    .click();
+  await expect(modalDialog(page)).toHaveCount(0);
+
+  await moveWithinApp(page, `/${seed.slug}/browse/WEB-${issue.sequence_id}`, issueTitle(page));
+  const comment = newCommentEditor(page, issue.id);
+  await comment.click();
+  await pasteInto(comment, { "text/html": TASK });
+  const ticked = comment.getByRole("checkbox", { name: "Task item checkbox for Milk", exact: true });
+  await goToControl(page, ticked);
+  await page.keyboard.press("Enter");
+  await expect(ticked).toBeChecked();
+  await expect(comment).toBeFocused();
+  expect(sent()).toEqual([]);
+
+  // Held down, it opens the menu, presses the first item there, and then goes on in the text.
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("Backspace");
+  await pasteInto(comment, { "text/html": TABLE });
+  await goToControl(page, comment.getByRole("button", { name: "Table row options", exact: true }));
+  await holdEnter();
+  await expect(comment.locator("th")).toHaveText(["Milk"]);
+  await expect(comment).toBeFocused();
+  expect(sent()).toEqual([]);
+
+  // in the text, an Enter sends the comment
+  await answerTo(page, "POST", `/api/v0/issues/${issue.id}/comments`, () => page.keyboard.press("Enter"));
+  expect(sent()).toHaveLength(1);
   await expectListPageQuiet(page, watch);
 });

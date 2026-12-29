@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import type { Editor } from "@tiptap/core";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { RichTextEditorWithRef } from "@/components/editors";
+import { LiteTextEditorWithRef, RichTextEditorWithRef } from "@/components/editors";
 import { ADA, bare, getEditorMetaData, tableRows, typeText } from "../editor-test-fixture";
 import { fakeEditorImages, SOURCE_IMAGE } from "../fake-editor-images";
 
@@ -97,6 +97,8 @@ const press = async (...keys: string[]) => {
         cancelable: true,
         altKey: held.includes("Alt"),
         shiftKey: held.includes("Shift"),
+        ctrlKey: held.includes("Control"),
+        metaKey: held.includes("Meta"),
       };
       isLeft = target.dispatchEvent(new KeyboardEvent("keydown", init));
       if (isLeft && PRESSED[key] && target.matches(PRESSED[key])) target.click();
@@ -308,16 +310,22 @@ describe("by the keyboard alone", () => {
     await press("Enter");
   };
 
-  it("a task is done, with the caret where it was in it", async () => {
-    const { editor, before } = await goTo(task("says"), "says", "Task item checkbox for says");
-    await press("Enter", "x");
-    expect(editor.getHTML(), "neither breaks its line").toContain('data-checked="false"');
-    expect(editor.state.doc.textContent).toBe("says");
-    await press(" ");
-    expect(editor.getHTML()).toContain('data-checked="true"');
-    expect(focused()).toBe("the text");
-    expect(editor.state.selection.eq(before)).toBe(true);
-  });
+  // To a browser, an Enter on a checkbox submits the form around the editor. On any other control it presses that.
+  it.each([" ", "Enter", "Shift+Enter", "Control+Enter", "Meta+Enter"])(
+    "a task is done by '%s', with the caret where it was in it",
+    async (key) => {
+      const { editor, before } = await goTo(task("says"), "says", "Task item checkbox for says");
+      await press("x");
+      expect(editor.getHTML()).toContain('data-checked="false"');
+      const isLeft = await press(key);
+      expect(isLeft, "to the browser").toBe(key === " ");
+      expect(editor.getHTML()).toContain('data-checked="true"');
+      expect(editor.state.doc.textContent).toBe("says");
+      expect(editor.state.doc.childCount).toBe(1);
+      expect(focused()).toBe("the text");
+      expect(editor.state.selection.eq(before)).toBe(true);
+    }
+  );
 
   it("a callout gets another color, or none is chosen", async () => {
     const { editor, before } = await goTo(callout("<p>n</p>"), "n", "Color");
@@ -813,4 +821,78 @@ it("lets the keys of a control go on where they are held with others, or finish 
   expect(send({ key: "Escape" })).toBe(false);
   expect(heard).toHaveBeenCalledTimes(3);
   document.removeEventListener("keydown", heard);
+});
+
+describe("an Enter that is held down", () => {
+  const enter = async (repeat = false) => {
+    const target = document.activeElement as HTMLElement;
+    await act(async () => {
+      const event = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, repeat });
+      if (target.dispatchEvent(event) && target.matches("button")) target.click();
+    });
+    await act(async () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+  };
+  const sent = vi.fn<() => void>();
+  /** The editor of a comment, where an Enter in the text sends it. */
+  const openComment = async (content: string) => {
+    sent.mockClear();
+    await act(async () =>
+      root.render(
+        <LiteTextEditorWithRef
+          id="comment"
+          editable
+          disabledExtensions={noExtensionsDisabled}
+          label="Text"
+          getEditorMetaData={getEditorMetaData}
+          initialValue={content}
+          mentionHandler={mentionHandler}
+          onEnterKeyPress={sent}
+        />
+      )
+    );
+    await act(async () => new Promise((resolve) => setTimeout(resolve)));
+    return host.querySelector<HTMLElement & { editor: Editor }>(".ProseMirror")!.editor;
+  };
+
+  it("on a checkbox ticks it once, and sends no comment", async () => {
+    const editor = await openComment(task("says"));
+    await caretIn(editor, "says");
+    await press("Alt+F10");
+    await enter();
+    expect(focused()).toBe("the text");
+    for (let times = 0; times < 3; times++)
+      // oxlint-disable-next-line no-await-in-loop -- one after the other
+      await enter(true);
+    expect(editor.getHTML()).toContain('data-checked="true"');
+    expect(sent).not.toHaveBeenCalled();
+    await enter();
+    expect(sent, "pressed anew, in the text").toHaveBeenCalledOnce();
+  });
+
+  it("on a checkbox of a page that is busy, which gets all of it before the focus has gone, ticks it once too", async () => {
+    const editor = await openComment(task("says"));
+    await caretIn(editor, "says");
+    await press("Alt+F10");
+    const checkbox = document.activeElement!;
+    await act(async () => {
+      for (const repeat of [false, true, true, true])
+        checkbox.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, repeat }));
+    });
+    expect(editor.getHTML()).toContain('data-checked="true"');
+    expect(sent).not.toHaveBeenCalled();
+  });
+
+  it("on what gives the focus to the text breaks no line there, and one of the text breaks one each time", async () => {
+    const editor = await open(callout("<p>note</p>"));
+    await caretIn(editor, "note");
+    await press("Alt+F10", "Tab", "Enter", "Tab");
+    await enter();
+    expect(focused()).toBe("the text");
+    const lines = () => editor.view.dom.querySelectorAll("p").length;
+    await enter(true);
+    expect(lines()).toBe(1);
+    await enter();
+    await enter(true);
+    expect(lines()).toBe(3);
+  });
 });

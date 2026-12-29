@@ -152,6 +152,8 @@ export const BlockControlsExtension = Extension.create({
   },
 
   addProseMirrorPlugins() {
+    // since the focus has come to the text
+    let isUntouched = false;
     return [
       new Plugin<Visit | null>({
         key: KEY,
@@ -179,10 +181,21 @@ export const BlockControlsExtension = Extension.create({
         },
         props: {
           handleDOMEvents: {
-            keydown: isOfControl,
+            keydown: (view, event) => {
+              if (isOfControl(view, event)) return true;
+              // An Enter that is held down goes on where the focus has gone from what it has pressed. In the text of a
+              // comment, it would send that.
+              if (isUntouched && event.repeat && event.key === "Enter") {
+                event.preventDefault();
+                return true;
+              }
+              isUntouched = false;
+              return false;
+            },
             keypress: isOfControl,
             // What a menu does ends with the focus in the text. On a phone that comes first, and the change behind it.
             focus: (view) => {
+              isUntouched = true;
               queueMicrotask(() => {
                 if (!view.isDestroyed && view.hasFocus() && isOnControl(view.state)) goTo(view);
               });
