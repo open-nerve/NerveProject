@@ -220,7 +220,7 @@ function MenuItem(props: ICustomMenuItemProps) {
     <Menu.Item disabled={disabled}>
       {({ focus, close }) => {
         const classes = cn(
-          "w-full truncate rounded-sm px-1 py-1.5 text-left text-secondary select-none",
+          "block w-full truncate rounded-sm px-1 py-1.5 text-left text-secondary select-none",
           {
             "bg-layer-transparent-hover": focus && !disabled,
             "text-placeholder": disabled,

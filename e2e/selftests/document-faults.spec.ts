@@ -10,6 +10,11 @@ const row = (between: string, control: string) => `
     <div><button style="${control}">Options</button></div>
   </div>`;
 const over = "position: relative";
+/** A menu as the app draws one, whose lines do not break: two items, each as wide as it. */
+const menu = (item: string) => `
+  <div role="menu" style="width: 200px; overflow: auto; white-space: nowrap">${["Copy link", "Settings"]
+    .map((name) => `<button role="menuitem" style="width: 100%; ${item}">${name}</button>`)
+    .join("")}</div>`;
 
 for (const { what, body, faults } of [
   { what: "an id twice", body: '<p id="a"></p><p id="a"></p>', faults: ["two elements of the id a on /"] },
@@ -78,6 +83,15 @@ for (const { what, body, faults } of [
     body: '<span class="hidden group-hover:flex"><button tabindex="-1">Drag</button></span><button>State <svg class="hidden group-hover:inline" /></button>',
     faults: [],
   },
+  {
+    what: "a menu whose items stand side by side",
+    body: menu(""),
+    faults: [
+      'button[role=menuitem] "Settings" reaches out of its menu on /',
+      'div[role=menu] "Copy linkSettings" scrolls sideways on /',
+    ],
+  },
+  { what: "a menu whose items stand one under another", body: menu("display: block"), faults: [] },
 ])
   test(`the watch for a document's faults: ${what}`, async ({ page, context }) => {
     const found = await watchForFaults(context);

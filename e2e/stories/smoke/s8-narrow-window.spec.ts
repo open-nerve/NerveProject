@@ -8,6 +8,7 @@ import { issueRow } from "../../fixtures/locators/issue-list";
 import { closePeekButton, peekView } from "../../fixtures/locators/issue-peek";
 import { mainSidebar } from "../../fixtures/locators/workspace-menu";
 import { modalDialog } from "../../fixtures/dialogs";
+import { expectItemsStacked } from "../../fixtures/menus";
 import { cyclesPath } from "../../fixtures/cycle-pages";
 import { createModule } from "../../fixtures/modules";
 import { modulePath, turnModules } from "../../fixtures/module-pages";
@@ -410,3 +411,31 @@ for (const { way, widens = false, go } of WAYS)
     await closePeekButton(peek).click();
     await expect.poll(() => outOfReach(sidebar.getByRole("link", { name: "Web", exact: true }))).toBe(!widens);
   });
+
+// The top bar's menu and one of the sidebar's, whose words are longer than one another: on every window each says all
+// that it offers, one under another, none past the menu's side.
+test("S8 (page): a menu's items stand one under another within it, on a wide window and on a phone's", async ({
+  api,
+  signedInPage,
+}, testInfo) => {
+  const tokens = await registerOnboarded(api, emailFor(testInfo));
+  const slug = slugFor(testInfo);
+  await createWorkspace(api, tokens.access_token, { name: "Acme", slug });
+  await createProject(api, tokens.access_token, slug, { name: "Web", identifier: "WEB" });
+  const page = await signedInPage(tokens);
+  await page.setViewportSize(WIDE);
+  await page.goto(`/${slug}/projects`);
+  const sidebar = mainSidebar(page);
+  const menusStack = async () => {
+    await openMenuOf(sidebar);
+    await expectItemsStacked(page);
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Help", exact: true }).click();
+    await expectItemsStacked(page);
+    await page.keyboard.press("Escape");
+  };
+  await menusStack();
+  await page.setViewportSize({ width: 390, height: 800 });
+  await openSidebar(page);
+  await menusStack();
+});

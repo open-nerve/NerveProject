@@ -19,6 +19,8 @@ type Watched = Window & { documentFaults?: () => string[] };
  * - A Tab stop that shows as the pointer comes over what is around it (group-hover), and not as the keyboard comes to
  *   it: whoever tabs there sees nothing. One that is hidden is no stop at all, so its own focus cannot show it. What is
  *   the pointer's alone is no Tab stop (tabindex -1), and says so where it is written.
+ * - An open menu that scrolls sideways, or an item of one that reaches out of it: what is there is cut off, and nothing
+ *   says that there is more.
  *
  * What it does not see: a fault that is there for less than a quarter of a second, or on nothing that a story opens; a
  * thing that acts by a click handler alone, no control by its element or its role, as is the title in the breadcrumbs'
@@ -103,6 +105,17 @@ export async function watchForFaults(context: BrowserContext): Promise<() => Pro
         };
         report(element);
         element.querySelectorAll(controls).forEach(report);
+      });
+      document.querySelectorAll("[role=menu]").forEach((menu) => {
+        const { left, right } = menu.getBoundingClientRect();
+        menu.querySelectorAll("[role=menuitem]").forEach((item) => {
+          const box = item.getBoundingClientRect();
+          if (box.left < left - 1 || box.right > right + 1) faults.add(`${said(item)} reaches out of its menu ${page}`);
+        });
+        [menu, ...Array.from(menu.querySelectorAll("*"))].forEach((part) => {
+          if (part.scrollWidth > part.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(part).overflowX))
+            faults.add(`${said(menu)} scrolls sideways ${page}`);
+        });
       });
       return [...faults];
     };
