@@ -11,6 +11,7 @@ import { openIssueDetail } from "../../fixtures/issue-detail-page";
 import { expectListPageQuiet, issueListProject, openIssueList } from "../../fixtures/issue-list-page";
 import { createDraft, createIssue, issueArchived, updateIssue } from "../../fixtures/issues";
 import { deleteButton } from "../../fixtures/locators/controls";
+import { tabKey } from "../../fixtures/keys";
 import { editable, editorImages } from "../../fixtures/locators/editor";
 import { descriptionBox, descriptionEditor, issueTitle, newCommentEditor } from "../../fixtures/locators/issue-detail";
 import { newIssueDialog, titleField } from "../../fixtures/locators/issue-dialog";
@@ -1138,5 +1139,52 @@ test("C12 (review): a text that gets the focus back has the caret where it was l
   await leave(text);
   await page.keyboard.type("+");
   await expect(text.locator("p")).toHaveText(["First", "Last+"]);
+  await expectListPageQuiet(page, watch);
+});
+
+test("C12 (review): a press of the mouse in a long text puts the caret where it is, and moves no page under it, though the caret was left behind the image that the text begins with", async ({
+  api,
+  page,
+  browserName,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "Long, behind an image" });
+  const { id } = await storedFile(
+    api,
+    seed.member.token,
+    "ISSUE_DESCRIPTION",
+    { kind: "issue", id: issue.id },
+    filePixel,
+    "image/png",
+    "first.png"
+  );
+  const lines = Array.from({ length: 60 }, (_, line) => `<p>Line ${line + 1} of it</p>`).join("");
+  await updateIssue(api, seed.member.token, issue.id, {
+    description_html: `<image-component src="${id}"></image-component>${lines}`,
+  });
+  const { watch } = await openIssueList(page, seed);
+  await issueLink(page, issue.id).click();
+  const text = editable(peekView(page)).first();
+  const line = text.locator("p").nth(49);
+  await expect(line).toHaveText("Line 50 of it");
+  // The caret is behind the image, and stays there as the focus goes on to a button.
+  await text.focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press(tabKey(browserName));
+  await expect(text).not.toBeFocused();
+
+  await line.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  const place = async () => (await line.boundingBox())!;
+  const { x, y, height } = await place();
+  await page.mouse.move(x + 20, y + height / 2);
+  await page.mouse.down();
+  // as a hand does
+  await page.mouse.move(x + 21, y + height / 2);
+  await page.mouse.up();
+  await expect(text).toBeFocused();
+  expect((await place()).y).toBe(y);
+  await page.keyboard.type("+");
+  await expect(line).toContainText("+");
   await expectListPageQuiet(page, watch);
 });

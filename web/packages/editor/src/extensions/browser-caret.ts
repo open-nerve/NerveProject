@@ -15,22 +15,62 @@ const look = (view: EditorView) => {
 };
 
 /**
- * Puts the caret back where the user left it. A browser puts its own into the first text as the focus comes other than by
- * the mouse, and ProseMirror would take that for the user's: it does put its own back, but not if it hears of the browser's
- * later than 200 ms, as on a page that is busy with what has closed, nor if the text begins with an image.
+ * Puts the caret back where the user left it, if the browser has put its own at the start instead. It does as the focus comes
+ * other than by a press, and ProseMirror would take that for the user's: it does put its own back, but not if it hears of the
+ * browser's later than 200 ms, as on a page that is busy with what has closed, nor if the text begins with an image.
  */
-const putBack = (view: EditorView) => {
-  if (!view.hasFocus()) return;
-  const { doc, selection, tr } = view.state;
+const putBack = (view: EditorView): boolean => {
+  if (!view.hasFocus()) return false;
+  const { doc, selection } = view.state;
   // Nobody has been anywhere yet. That start may be an image, which the next letter would replace.
-  if (selection.eq(Selection.atStart(doc))) return;
+  if (selection.eq(Selection.atStart(doc))) return false;
   const browsers = view.dom.ownerDocument.getSelection();
-  if (!browsers?.isCollapsed || !browsers.anchorNode || !view.dom.contains(browsers.anchorNode)) return;
+  if (!browsers?.isCollapsed || !browsers.anchorNode || !view.dom.contains(browsers.anchorNode)) return false;
   const first = Selection.findFrom(doc.resolve(0), 1, true);
-  if (!first || view.posAtDOM(browsers.anchorNode, browsers.anchorOffset) > first.from) return;
+  if (!first) return false;
+  const at = view.posAtDOM(browsers.anchorNode, browsers.anchorOffset);
+  if (at > first.from || (selection.empty && at === selection.from)) return false;
   view.focus();
-  // the browser has gone to its own
-  view.dispatch(tr.scrollIntoView());
+  return true;
+};
+
+/** Has the focus find the caret where the user left it (putBack), but for the focus that a press in the text gives it. */
+const caretAtReturn = (view: EditorView) => {
+  const { dom } = view;
+  // A press has a place of its own for the caret, but the browser goes there only behind the focus: until then it is where it
+  // was last, which may be the start.
+  let isPressed = false;
+  let isWindows = false;
+  let frame = 0;
+  const heard = new AbortController();
+  const { signal } = heard;
+
+  const blur = () => {
+    cancelAnimationFrame(frame);
+    isPressed = false;
+    // The window loses the focus and has it again, and the text has never lost its own.
+    isWindows = view.hasFocus();
+  };
+  const press = ({ target }: Event) => {
+    cancelAnimationFrame(frame);
+    isPressed = dom.contains(target as Node);
+  };
+  const focus = () => {
+    if (isPressed || isWindows) return;
+    // Before the page hears of anything else, but behind what gives the focus, which may have a place of its own for the caret.
+    queueMicrotask(() => {
+      if (!putBack(view)) return;
+      // The browser has gone to its own. The page follows only behind the presses that it has yet to hear of, and not if there
+      // is one: that was made on what is seen now, and would be at another line of the text.
+      frame = requestAnimationFrame(() => view.dispatch(view.state.tr.scrollIntoView()));
+    });
+  };
+  dom.addEventListener("blur", blur, { signal });
+  dom.addEventListener("focus", focus, { signal });
+  dom.ownerDocument.addEventListener("pointerdown", press, { capture: true, signal });
+  return {
+    destroy: () => heard.abort(),
+  };
 };
 
 /**
@@ -46,19 +86,10 @@ export const BrowserCaretExtension = Extension.create({
 
   addProseMirrorPlugins() {
     return [
+      new Plugin({ key: new PluginKey("caretAtReturn"), view: caretAtReturn }),
       new Plugin({
         key: new PluginKey("browserCaret"),
-        props: {
-          handleDOMEvents: {
-            keydown: look,
-            // Before the page hears of anything else, but behind what gives the focus, which may have a place of its own for
-            // the caret. The mouse puts it into the text only later.
-            focus: (view) => {
-              queueMicrotask(() => putBack(view));
-              return false;
-            },
-          },
-        },
+        props: { handleDOMEvents: { keydown: look } },
         // At a press and a release of the mouse anywhere on the page, before anything else hears of it. What is pressed takes
         // the focus next, and ProseMirror reads no caret in a text without the focus. What is let go may have been dragged over
         // the cells of a table, which are selected as such only for as long as prosemirror-tables says so: until the release.
