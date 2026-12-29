@@ -6,8 +6,7 @@ import { cn } from "@nerve/utils";
 import { OutOfReach } from "@/components/common/out-of-reach";
 import { useAppTheme } from "@/hooks/store/use-app-theme";
 import useKeypress from "@/hooks/use-keypress";
-import { isFocusStranded } from "@/lib/focus";
-import { isInOverlay } from "@/lib/power-k/shortcut-handler";
+import { isFocusStranded, isInOverlay } from "@/lib/focus";
 
 type Props = {
   children: ReactNode;

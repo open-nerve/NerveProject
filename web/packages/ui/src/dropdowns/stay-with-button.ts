@@ -15,8 +15,8 @@ type Props = {
 };
 
 /**
- * A part of the page that is out of reach for itself. What a dialog holds back while it is open, Headless UI hides from
- * screen readers too: the panel may have opened that dialog, and stays under it.
+ * A part of the page that is out of reach for itself, unlike isOutOfReach's: what a dialog holds back while it is open,
+ * Headless UI hides from screen readers too, and the panel may have opened that dialog, and stays under it.
  */
 const OUT_OF_REACH = '[inert]:not([aria-hidden="true"])';
 
