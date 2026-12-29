@@ -745,7 +745,7 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
 - **浮在页面上面的都在弹窗那一层**（`z-30`）：菜单、选择框、日期、名片、编辑器的列表与菜单都是，后开的在上，不另写更高的数。从弹窗里再开的弹窗例外：它排在挂在 `body` 上、还开着的列表与菜单底下，所以列表在焦点离开时要自己收起。`@nerve/propel/popover` 的面板默认就在这一层。在上面的只有提示（`z-50`）与消息。
 - **一次 Escape 只关最上面的一层**：页面自己要听的键（收起侧栏、面板、速览）用 `hooks/use-keypress.tsx` 的 `useKeypress`，它听在 `window` 上。React 的根与 Base UI 的浮层都听在 `document` 上，同在那里的话，日历、菜单、提示关了自己也拦不住页面再关一层；现在它们拦下的，页面就听不到。不另在 `document` 上听 Escape。
 - **能打字的表单接上 `useUnsentForm`**（`components/common/leave-guard.tsx`），换页、后退、退出登录、刷新之前才会先问。只显示这一次的密钥、令牌同样，用 `components/common/shown-once-question.tsx`，复制过就不再问。自己听 Escape 来关掉的表单（点外面不关的弹窗）用 `core/hooks/use-own-escape.ts` 的 `useOwnEscape`，不直接用 `useKeypress`：命令面板与弹窗不把自己的 Escape 拦下，那样连开在它上面的面板里按的也会听去。列表里的行内新建只听按在自己那一行里的。它写了一半的标题在列表重画、换布局、收起分组时由列表记着（`issue-layouts/quick-add/kept-titles.tsx`），那一行再画出来时还在。
-- **平时藏着、指针指着一行才显出来的控件，键盘走到时也要显出来**：外面一层写 `opacity-0 group-hover:opacity-100 focus-within:opacity-100`，里面的菜单开着时也要显着的，再加 `has-[[aria-expanded=true]]:opacity-100`。藏着时不该占地方的用 `sr-only`，不用 `hidden`：`hidden` 的 Tab 走不到。只给指针用的（拖动的把手、与标题做同一件事的箭头）写 `tabIndex={-1}`，并在那里说为什么。只有指针看得见的 Tab 站，任何一条端到端故事都不过（`e2e/fixtures/document-faults.ts`）。
+- **平时藏着、指针指着一行才显出来的控件，键盘走到时也要显出来**：外面一层写 `opacity-0 group-hover:opacity-100 focus-within:opacity-100`，里面的菜单开着时也要显着的，再加 `has-[[aria-expanded=true]]:opacity-100`。没有悬停的设备（平板）上要直接显着的，加 `[@media(hover:none)]:opacity-100`，不拿屏幕宽度去猜。藏着时不该占地方的用 `sr-only`，不用 `hidden`：`hidden` 的 Tab 走不到。只给指针用的（拖动的把手、与标题做同一件事的箭头）写 `tabIndex={-1}`，并在那里说为什么。只有指针看得见的 Tab 站，任何一条端到端故事都不过（`e2e/fixtures/document-faults.ts`）。
 - **指针从消息上面划过，消息才停下来等人看**；消息自己来到不动的指针底下，不算，照样按时走。
 - **提示用 npm 的 `Tooltip`**。`@nerve/propel/tooltip` 的样子不同，只剩组件包与编辑器已有的几处在用，要退场，不加新的。
 - **`cn` 只从 `@nerve/utils` 拿**，别处不再转出。
