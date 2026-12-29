@@ -41,6 +41,43 @@ for (const { what, body, faults } of [
     body: `<div data-linked-row style="${over}"><button style="${over}">Open</button><a data-row-link href="/x">Name</a></div>`,
     faults: ['button "Open" lies under a "Name" on /'],
   },
+  {
+    what: "a button that shows as its row is pointed at alone",
+    body: '<div class="md:opacity-0 md:group-hover/row:opacity-100"><button>Add</button></div>',
+    faults: ['button "Add" shows to the pointer alone on /'],
+  },
+  ...["focus-within:opacity-100", "group-focus-within/row:opacity-100", "group-has-data-focus:opacity-100"].map(
+    (name) => ({
+      what: `a button that shows as its row is pointed at, and to the keyboard by ${name}`,
+      body: `<div class="opacity-0 group-hover:opacity-100 ${name}"><button>Add</button></div>`,
+      faults: [],
+    })
+  ),
+  {
+    what: "a button that is out of sight unless its row is pointed at",
+    body: '<button class="not-group-hover:sr-only focus-visible:outline-1">Clear</button>',
+    faults: ['button "Clear" shows to the pointer alone on /'],
+  },
+  {
+    what: "a hidden button, which its own focus cannot show",
+    body: '<button class="hidden group-hover:flex focus-visible:flex">Clear</button>',
+    faults: ['button "Clear" shows to the pointer alone on /'],
+  },
+  {
+    what: "a button out of sight, not hidden, until it is pointed at or has the focus",
+    body: '<button class="sr-only group-hover:not-sr-only focus-visible:not-sr-only">More</button><button class="not-group-hover:not-focus-visible:sr-only">Clear</button>',
+    faults: [],
+  },
+  {
+    what: "a button in sight, that its row being pointed at only dims",
+    body: '<button class="group-hover:opacity-80">Open</button>',
+    faults: [],
+  },
+  {
+    what: "a grip and an arrow, which are the pointer's alone",
+    body: '<span class="hidden group-hover:flex"><button tabindex="-1">Drag</button></span><button>State <svg class="hidden group-hover:inline" /></button>',
+    faults: [],
+  },
 ])
   test(`the watch for a document's faults: ${what}`, async ({ page, context }) => {
     const found = await watchForFaults(context);

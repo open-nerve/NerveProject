@@ -16,12 +16,15 @@ type Watched = Window & { documentFaults?: () => string[] };
  *   (the app's row-link.tsx). An element that only scripts give the focus (tabindex -1) is no control by that.
  * - A row's link (row-link.tsx) whose layer is not its row's, as something between the two is positioned: the rest of
  *   the row then does nothing. Or a control of the row under that layer: a press on it opens the work item instead.
+ * - A Tab stop that shows as the pointer comes over what is around it (group-hover), and not as the keyboard comes to
+ *   it: whoever tabs there sees nothing. One that is hidden is no stop at all, so its own focus cannot show it. What is
+ *   the pointer's alone is no Tab stop (tabindex -1), and says so where it is written.
  *
  * What it does not see: a fault that is there for less than a quarter of a second, or on nothing that a story opens; a
  * thing that acts by a click handler alone, no control by its element or its role, as is the title in the breadcrumbs'
  * button (navigation-search-dropdown.tsx says why); a control in a menu's item, an option, a tab, a summary or a label;
- * and a layer kept from its row by an element that is not positioned but holds it all the same, by a transform or by
- * containment, say.
+ * a layer kept from its row by an element that is not positioned but holds it all the same, by a transform or by
+ * containment, say; and what the pointer shows by anything but Tailwind's group-hover, as the editor's own style sheet.
  */
 export async function watchForFaults(context: BrowserContext): Promise<() => Promise<string[]>> {
   const found = new Set<string>();
@@ -47,6 +50,24 @@ export async function watchForFaults(context: BrowserContext): Promise<() => Pro
     const positioned = (element: Element) => getComputedStyle(element).position !== "static";
     const comesAfter = (first: Element, other: Element) =>
       (first.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    // by Tailwind's names of its classes: an element that is taken away, or only out of sight, until its group is
+    // hovered, and that no focus shows; one that is taken away has no focus of its own
+    const ways = [
+      {
+        hidden: /(?:^|[\s:])(?:hidden|invisible)(?!\S)/,
+        pointer: /(?:^|[\s:])group-hover(?:\/[\w-]+)?:(?:(?:inline-)?(?:flex|block|grid)|inline|visible)(?!\S)/,
+        keyboard: /group-[^\s:]*focus\S*:(?:(?:inline-)?(?:flex|block|grid)|inline|visible)(?!\S)/,
+      },
+      {
+        hidden: /(?:^|[\s:])(?:opacity-0|sr-only)(?!\S)/,
+        pointer: /(?:^|[\s:])group-hover(?:\/[\w-]+)?:(?:opacity-[1-9]\d*|not-sr-only)(?!\S)/,
+        keyboard: /focus\S*:(?:opacity-[1-9]\d*|not-sr-only)(?!\S)/,
+      },
+    ];
+    const unlessHovered = /not-group-hover(?:\/[\w-]+)?:(?!\S*focus)\S*(?:hidden|invisible|opacity-0|sr-only)(?!\S)/;
+    const showsToPointerAlone = (classes: string) =>
+      unlessHovered.test(classes) ||
+      ways.some((way) => way.hidden.test(classes) && way.pointer.test(classes) && !way.keyboard.test(classes));
     /* oxlint-enable unicorn/consistent-function-scoping */
     watched.documentFaults = () => {
       const page = `on ${window.location.pathname}`;
@@ -73,6 +94,15 @@ export async function watchForFaults(context: BrowserContext): Promise<() => Pro
           if (over === layer && !link.contains(control))
             faults.add(`${said(control)} lies under ${said(link)} ${page}`);
         });
+      });
+      document.querySelectorAll('[class*="group-hover"]').forEach((element) => {
+        if (!showsToPointerAlone(element.getAttribute("class") ?? "")) return;
+        const report = (one: Element) => {
+          if (one.matches(controls) && (one as HTMLElement).tabIndex >= 0)
+            faults.add(`${said(one)} shows to the pointer alone ${page}`);
+        };
+        report(element);
+        element.querySelectorAll(controls).forEach(report);
       });
       return [...faults];
     };

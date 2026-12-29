@@ -742,6 +742,7 @@ packages/types         ← 实体类型（Issue、Project、State……）直接
 - **按下之后在等的按钮传 `loading`，不传 `disabled`**：`loading` 时变灰、按不动，也不再提交它的表单（在字段里按 Enter 也不行），焦点还在它上面。原生的 `disabled` 会让浏览器把焦点挪到整页，再启用也不还，只给现在还不能按的。这一条只写在 `@nerve/propel` 的 `PlainButton`（`button/plain-button.tsx`）：`Button` 与 `IconButton` 由它画出，自己有样子的按钮直接用它。等完了、没有别的可按而停用的（保存过、还没有再改的表单），它把焦点还给按它之前有焦点的那一栏；那一栏不在了，给表单里第一个接得住的，再不然给所在的弹窗；页面自己给了焦点的照页面的，触屏上不还（会弹出键盘）。`CustomMenu`、`CustomSelect` 等的时候传 `busy`，键盘也打不开。测试里谁在有焦点的时候被原生停用，那条测试就红（8.1 节的环境）。
 - **消息不压住弹窗的按钮**：消息平常从右下角出来；有弹窗开着时从上边正中出来，因为弹窗的按钮都在角上，保存失败时要再按的正是底部那一个。弹窗开着时看见过的，弹窗关了也留在原处，直到走完；随弹窗关上才来的在右下角。整摞换边只在弹窗打开的那一刻，别的时候换会落到指针底下，或盖住刚打开的菜单。弹窗由 `ModalCore` 在页面的根上记 `data-dialog-open`，选边在 `toast` 的 `useEdge` 一处，各处不用管。命令面板除外（`toastsFromTop={false}`）：它底下没有按钮，上边正是在打字的搜索框，消息照旧在右下角。
 - **一次 Escape 只关最上面的一层**：页面自己要听的键（收起侧栏、面板、速览）用 `hooks/use-keypress.tsx` 的 `useKeypress`，它听在 `window` 上。React 的根与 Base UI 的浮层都听在 `document` 上，同在那里的话，日历、菜单、提示关了自己也拦不住页面再关一层；现在它们拦下的，页面就听不到。不另在 `document` 上听 Escape。
+- **平时藏着、指针指着一行才显出来的控件，键盘走到时也要显出来**：外面一层写 `opacity-0 group-hover:opacity-100 focus-within:opacity-100`，里面的菜单开着时也要显着的，再加 `has-[[aria-expanded=true]]:opacity-100`。藏着时不该占地方的用 `sr-only`，不用 `hidden`：`hidden` 的 Tab 走不到。只给指针用的（拖动的把手、与标题做同一件事的箭头）写 `tabIndex={-1}`，并在那里说为什么。只有指针看得见的 Tab 站，任何一条端到端故事都不过（`e2e/fixtures/document-faults.ts`）。
 - **指针从消息上面划过，消息才停下来等人看**；消息自己来到不动的指针底下，不算，照样按时走。
 - **提示用 npm 的 `Tooltip`**。`@nerve/propel/tooltip` 的样子不同，只剩组件包与编辑器已有的几处在用，要退场，不加新的。
 - **`cn` 只从 `@nerve/utils` 拿**，别处不再转出。
