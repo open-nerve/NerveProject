@@ -1,9 +1,9 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import { createContext, useContext, useMemo, type ReactNode } from "react";
-import { observable, runInAction, type ObservableMap } from "mobx";
+import { observable, type ObservableMap } from "mobx";
 import { observer } from "mobx-react";
 import { useLocation, useParams } from "react-router";
-import { useUnsentForm } from "@/components/common/leave-guard";
+import { endsWithPage, useLeaveConfirmation } from "@/components/common/leave-guard";
 import { usePermissionIdentity } from "@/hooks/use-permission-identity";
 
 const KeptTitlesContext = createContext<ObservableMap<string, string> | undefined>(undefined);
@@ -22,6 +22,16 @@ export const KeptTitles = observer(function KeptTitles({ children }: { children:
   const { pathname } = useLocation();
   const page = JSON.stringify([pathname, usePermissionIdentity(workspaceSlug, projectId)]);
   const titles = useMemo(() => observable.map<string, string>([], { name: page }), [page]);
-  useUnsentForm(titles.size > 0, { close: () => runInAction(() => titles.clear()) });
+  // by the titles themselves: one is held here before the row that goes lets go of it, so a question open stays
+  const input = useMemo(
+    () => ({
+      saving: false,
+      get held() {
+        return titles.size > 0;
+      },
+    }),
+    [titles]
+  );
+  useLeaveConfirmation(input, endsWithPage);
   return <KeptTitlesContext.Provider value={titles}>{children}</KeptTitlesContext.Provider>;
 });

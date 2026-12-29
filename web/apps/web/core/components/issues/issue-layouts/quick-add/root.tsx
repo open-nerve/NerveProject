@@ -202,12 +202,15 @@ const QuickAddIssueScope = observer(function QuickAddIssueScope(
     [keptTitles, group, getValues]
   );
   useLayoutEffect(() => {
-    if (kept === undefined) return;
+    if (kept === undefined || isDirty) return;
     // whoever has it open draws it anew, open: that one has the title
     if (!isOpen) return handleIsOpen(true);
-    runInAction(() => keptTitles?.delete(group));
     setValue("name", kept, { shouldDirty: true });
   });
+  // the list keeps it until the row holds it, which it does from the effects before this one
+  useEffect(() => {
+    if (holdsTitle) runInAction(() => keptTitles?.delete(group));
+  }, [holdsTitle, keptTitles, group]);
 
   const onSubmitHandler = async (formData: QuickAddValues) => {
     const sameScope = capture();
