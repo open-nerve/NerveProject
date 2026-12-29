@@ -27,6 +27,9 @@ export async function expectArrival(page: Page, path: string | RegExp, message =
  * controls with it, and what a story does next may land on them (W11, twice on CI). So this resolves once page shows
  * landed, what the page of path shows and the page left does not, which is checked before the move. Where no one
  * element tells the two apart, such as a field both pages have, landed is a check of its own.
+ *
+ * A page just loaded may not run the app yet, and a popstate that nobody hears is lost: the move waits for the page
+ * left to have its main region, which only the app draws; found by its tag, as a dialog open over it hides its role.
  */
 export async function moveWithinApp(
   page: Page,
@@ -35,6 +38,7 @@ export async function moveWithinApp(
 ): Promise<void> {
   if (typeof landed !== "function")
     expect(await landed.isVisible(), `the page left shows ${landed}, given as what tells ${path} apart`).toBe(false);
+  await expect(page.locator("main").first(), "the page left, drawn by the app").toBeAttached();
   await page.evaluate((to) => {
     window.history.pushState(null, "", to);
     window.dispatchEvent(new PopStateEvent("popstate"));
