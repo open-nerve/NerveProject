@@ -4,7 +4,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { isEqual, pickBy } from "lodash-es";
+import { isEqual, omit, pickBy } from "lodash-es";
 import { useForm, type DefaultValues, type FieldValues, type KeepStateOptions } from "react-hook-form";
 // lib
 import { changedFields, isEmptyChange } from "@/lib/changed-fields";
@@ -13,11 +13,11 @@ import { changedFields, isEmptyChange } from "@/lib/changed-fields";
 const REFUSALS: KeepStateOptions = { keepErrors: true, keepIsSubmitted: true };
 
 /**
- * A form of settings that sends the fields changed alone (changedFields of opened and its values), and so shows what the
- * store holds (held) as it changes: a value someone else has changed since would else stand there, neither sent nor
+ * A form of settings that sends the fields changed alone (changedFields of opened and its values), and so shows what
+ * the store holds (held) as it changes: a value someone else has changed since would else stand there, neither sent nor
  * true. A field changed here stays as it was left, with the reason under it while it was refused; so does one that
- * someone else has since changed to the very same, though there is nothing of it to send, until the form is saved. What
- * comes while a submission is out waits for the end of it, which calls follow with nerve's answer and what was sent.
+ * someone else has since changed to the very same, though there is nothing of it to send, until it is sent. What comes
+ * while a submission is out waits for the end of it, which calls follow with nerve's answer and what was sent.
  */
 export function useFollowingForm<T extends FieldValues>(held: T) {
   const [opened, setOpened] = useState(held);
@@ -38,8 +38,17 @@ export function useFollowingForm<T extends FieldValues>(held: T) {
     },
     [reset]
   );
-  /** The form is saved: it opens anew with next, nerve's answer, but for the fields changed since sent was. */
-  const follow = useCallback((next: T, sent: T) => open(next, changedFields(sent, getValues())), [getValues, open]);
+  /**
+   * The form is saved: it opens anew with next, nerve's answer, but for the fields changed since sent was, and those
+   * changed before that there was nothing of to send.
+   */
+  const follow = useCallback(
+    (next: T, sent: T) => {
+      const unsent = omit(agreed.current, Object.keys(changedFields(opened, sent)));
+      open(next, { ...(unsent as Partial<T>), ...changedFields(sent, getValues()) });
+    },
+    [getValues, open, opened]
+  );
   useEffect(() => {
     if (isSubmitting || isEmptyChange(changedFields(opened, held))) return;
     open(held, { ...agreed.current, ...changedFields(opened, getValues()) }, REFUSALS);

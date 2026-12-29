@@ -79,9 +79,9 @@ const selected = () =>
 /** Keys pressed in the search, which has the focus. */
 async function keys(...pressed: string[]) {
   for (const each of pressed) {
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- one key after the other
     await key(each, {}, document.querySelector('[role="combobox"]'));
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- one key after the other
     await settle(50);
   }
 }

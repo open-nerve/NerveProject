@@ -11,7 +11,8 @@ function look() {
   const held = document.activeElement;
   // on a touch screen no one works by the focus (PlainButton)
   if (!held?.matches(":disabled") || window.matchMedia("(hover: none)").matches) return;
-  // what a dialog over it, or a menu that closes, has taken the focus from already
+  // What a dialog over it, or a menu that closes, has taken the focus from already: isOutOfReach, by itself, as every
+  // test loads this file, and would load the whole of @nerve/utils by it.
   if (held.closest('[inert], [aria-hidden="true"]')) return;
   // a dialog keeps the focus of its fields, and gives it back (keepFocusIn)
   if (held.closest('[role="dialog"]') && !(held instanceof HTMLButtonElement)) return;

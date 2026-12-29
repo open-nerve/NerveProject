@@ -8,7 +8,7 @@
 
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { isComposing } from "@nerve/utils";
+import { isComposing, isOutOfReach } from "@nerve/utils";
 import { StoreContext } from "@/hooks/store/store-context";
 import type { RootStore } from "@/store/root.store";
 import { afterEach, beforeEach, vi } from "vitest";
@@ -104,7 +104,7 @@ export const all = <R extends Role>(role: R, within: Within = document): Element
   [
     ...(within?.querySelectorAll<ElementOf<R>>((ROLES as Partial<Record<Role, string>>)[role] ?? `[role="${role}"]`) ??
       []),
-  ].filter((element) => !element.closest('[inert], [aria-hidden="true"]'));
+  ].filter((element) => !isOutOfReach(element));
 
 /** The names of what has role in within. */
 export const names = (role: Role, within?: Within) => all(role, within).map(nameOf);
