@@ -108,5 +108,8 @@ for (const { what, body, faults } of [
     const found = await watchForFaults(context);
     await page.route("http://faults.test/", (route) => route.fulfill({ contentType: "text/html", body }));
     await page.goto("http://faults.test/");
+    // it takes three looks to find a panel away from its button
+    await found();
+    await found();
     expect(await found()).toEqual(faults);
   });
