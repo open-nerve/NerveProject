@@ -96,15 +96,17 @@ it("says that a read of the page or of the shells around it failed, whichever it
   const reads = [...new Set((await opened()).nerve.calls.map((call) => call.path))].filter((path) => !(path in SILENT));
   expect(alerts()).toEqual([]);
   expect(reads.length).toBeGreaterThan(10);
+  /* oxlint-disable no-await-in-loop -- one page after the other */
   for (const path of reads) {
-    await takeDown(); // oxlint-disable-line no-await-in-loop -- one page after the other
-    const { nerve } = await opened([path]); // oxlint-disable-line no-await-in-loop
+    await takeDown();
+    const { nerve } = await opened([path]);
     expect(alerts(), `alerts, ${path} refused`).toHaveLength(1);
     const sent = nerve.to(path).length;
-    await act(async () => alerts()[0]!.querySelector("button")!.click()); // oxlint-disable-line no-await-in-loop
-    await settle(1_000); // oxlint-disable-line no-await-in-loop
+    await act(async () => alerts()[0]!.querySelector("button")!.click());
+    await settle(1_000);
     expect(nerve.to(path).length, `reads of ${path} once retried`).toBeGreaterThan(sent);
   }
+  /* oxlint-enable no-await-in-loop */
 });
 
 it.each([

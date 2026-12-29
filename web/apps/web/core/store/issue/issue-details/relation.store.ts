@@ -53,7 +53,7 @@ export class IssueRelationStore {
     };
     check();
     for (const project of projects) {
-      // oxlint-disable-next-line no-await-in-loop
+      // oxlint-disable-next-line no-await-in-loop -- once the answer is outdated, no further project is read
       await this.root.rootStore.projectRoot.project.ensureProject(scope.workspaceID, project);
       check();
       this.root.assertProjectReadable(scope.workspaceSlug, project);
