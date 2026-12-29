@@ -128,6 +128,7 @@ test("I2 (page): a new cycle sent on the way to another page is there until nerv
 for (const { of, open, from, to } of [
   { of: "a new work item", open: "New work item", from: "drafts", to: "settings" },
   { of: "a new project", open: "Add Project", from: "projects", to: "settings" },
+  { of: "a new project, by the sidebar", open: "Create new project", from: "drafts", to: "settings" },
   { of: "a new cycle", open: "Add cycle", from: "cycles", to: "drafts" },
   { of: "a new module", open: "Add Module", from: "modules", to: "drafts" },
   { of: "a new view", open: "Add view", from: "views", to: "drafts" },
