@@ -189,6 +189,9 @@ test.describe("on a touch screen with a keyboard", () => {
     await openCommands(page);
     await page.keyboard.type("state");
     await expect(page.getByRole("combobox")).toHaveValue("state");
+    // the first Escape empties the search, the second closes the palette
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("combobox")).toHaveValue("");
     await page.keyboard.press("Escape");
     await page.keyboard.press("ControlOrMeta+k");
     await page.keyboard.type("again");
