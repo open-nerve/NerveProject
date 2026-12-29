@@ -2611,7 +2611,7 @@
     {
       "id": "read-result-dropped",
       "phase": "M8/P7",
-      "why": "一次读的结果不能丢下不管：没读到时，页面要说出原因并能重试，否则骨架不会停，选项与名字少了也没人知道（总体设计 7.7）。外壳替每一页读的目录由 useShellReads 交给里面的页面，列表页的一行（IssueListFrame）与 ReadGate 据它说；新加一个读，取它的结果交进去。确实不必说的，在例外里写明为什么。useListRead 的失败在列表自己的仓库里，不算。有两种丢法这条认不出，要靠人看：从包了一层的钩子解构而不取 error（const { data } = useWorkspacesFetch()），与先收下整个结果、之后只用它的 data（const read = useSessionSWR(…)，再只写 read.data）",
+      "why": "一次读的结果不能丢下不管：没读到时，页面要说出原因并能重试，否则骨架不会停，选项与名字少了也没人知道（总体设计 7.7）。外壳替每一页读的目录由 useShellReads 交给里面的页面，列表页的一行（IssueListFrame）与 ReadGate 据它说；新加一个读，取它的结果交进去。确实不必说的，在例外里写明为什么。useListRead 的失败在列表自己的仓库里，不算。有三种丢法这条认不出，要靠人看：从包了一层的钩子解构而不取 error（const { data } = useWorkspacesFetch()），与先收下整个结果、之后只用它的 data（const read = useSessionSWR(…)，再只写 read.data）；还有，包着读的钩子名字不以 Fetch、Read、Catalog 结尾的（useIntakeList、useNotificationList、useRouteWebhook 等），整个丢下也看不见",
       "files": "app",
       "but": ["web/apps/web/core/lib/"],
       "content": {
