@@ -2,6 +2,7 @@ import { type BrowserContext, expect } from "@playwright/test";
 
 import { faultsMessage, watchForFaults } from "./document-faults";
 import { holdClicks } from "./held-clicks";
+import { slowCpu } from "./slow-cpu";
 
 /**
  * The context fixture of the bases whose stories use the test's own page: its pages must have had no fault
@@ -13,6 +14,7 @@ export async function storyContext(
   use: (context: BrowserContext) => Promise<void>
 ): Promise<void> {
   holdClicks(context);
+  slowCpu(context);
   const faults = await watchForFaults(context);
   await use(context);
   expect(await faults(), faultsMessage).toEqual([]);

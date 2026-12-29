@@ -17,6 +17,7 @@ import { submitSignIn } from "./auth-pages";
 import { expectQuietConsole, type PageWatch, watchPage } from "./browser";
 import { faultsMessage, watchForFaults } from "./document-faults";
 import { holdClicks } from "./held-clicks";
+import { slowCpu } from "./slow-cpu";
 
 // The people of a story: their accounts, and the browsers they sign in with.
 
@@ -80,6 +81,7 @@ interface OwnBrowser {
 export async function newBrowser(browser: Browser, baseURL: string, timezoneId?: string): Promise<OwnBrowser> {
   const context = await browser.newContext({ baseURL, timezoneId });
   holdClicks(context);
+  slowCpu(context);
   const faults = await watchForFaults(context);
   return {
     context,

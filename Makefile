@@ -332,6 +332,10 @@ STORIES ?=
 e2e-held: build build-s3-fixture ## 每次点击都按住 250 毫秒跑故事，找按着时会被挪走的控件（平常不跑）：make e2e-held STORIES="stories/issue stories/files"
 	cd e2e && E2E_HOLD_CLICKS=250 NERVE_VERSION="$$VERSION" NERVE_COMMIT="$$COMMIT" pnpm exec playwright test --project=chromium --no-deps $(STORIES)
 
+.PHONY: e2e-slow
+e2e-slow: build build-s3-fixture ## 页面的处理器降到七分之一跑故事，找页面还没跟上就往下做的（平常不跑）：make e2e-slow STORIES="stories/issue stories/files"
+	cd e2e && E2E_SLOW_CPU=7 NERVE_VERSION="$$VERSION" NERVE_COMMIT="$$COMMIT" pnpm exec playwright test --project=chromium --no-deps $(STORIES)
+
 .PHONY: plane-schema
 plane-schema: ## 重新生成 Plane 表结构快照（需要 Docker，见 tools/plane-schema/README.md）
 	tools/plane-schema/extract.sh
