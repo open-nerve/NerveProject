@@ -202,10 +202,9 @@ export function BlockMenu(props: Props) {
             ...floatingStyles,
             animationFillMode: "forwards",
             transitionTimingFunction: "cubic-bezier(0.16, 1, 0.3, 1)", // Expo ease out
-            zIndex: 100,
           }}
           className={cn(
-            "max-h-60 min-w-[7rem] overflow-y-scroll rounded-lg border border-subtle bg-surface-1 p-1.5 shadow-raised-200",
+            "z-30 max-h-60 min-w-[7rem] overflow-y-scroll rounded-lg border border-subtle bg-surface-1 p-1.5 shadow-raised-200",
             "origin-top-right transform transition-all duration-300",
             isAnimatedIn ? "scale-100 opacity-100" : "scale-75 opacity-0"
           )}

@@ -114,7 +114,6 @@ export function DatePopover(props: Props) {
             sideOffset={4}
             initialFocus={false}
             finalFocus={() => returnFocus.current}
-            positionerClassName="z-30"
             containerRef={inPlace ? { current: container } : undefined}
             className={cn("overflow-hidden rounded-md border-[0.5px] bg-surface-1 shadow-raised-200", panelClassName)}
           >

@@ -19,18 +19,24 @@ type Dropdown<Item, Choice, Props> = {
 
 /**
  * A list to choose from, for the text that is typed behind a character such as @. It is closed when that text is left, with
- * Escape, and with a click elsewhere. In the last two cases TipTap goes on passing it the keys as long as the caret is in
- * that text, but they are the editor's again.
+ * Escape, with a click elsewhere, and when the focus goes elsewhere. In the last three cases TipTap goes on passing it the
+ * keys as long as the caret is in that text, but they are the editor's again.
  */
 export const suggestionDropdown =
   <Item, Choice, Props>({ extension, List, getProps, onClose }: Dropdown<Item, Choice, Props>) =>
   (): ReturnType<NonNullable<SuggestionOptions<Item, Choice>["render"]>> => {
     let open: { editor: Editor; list: ReactRenderer<CommandListInstance>; stopPlacing?: () => void } | null = null;
 
+    // The focus goes on from the text by a key as well: to the command palette, which the list would lie over.
+    const closeIfLeft = ({ target }: FocusEvent) => {
+      if (open && ![open.editor.view.dom, open.list.element].some((one) => one.contains(target as Node))) close();
+    };
+
     const close = () => {
       if (!open) return;
       const { editor, list, stopPlacing } = open;
       open = null;
+      document.removeEventListener("focusin", closeIfLeft);
       stopPlacing?.();
       list.element.remove();
       list.destroy();
@@ -49,9 +55,10 @@ export const suggestionDropdown =
         const list = new ReactRenderer<CommandListInstance>(List as ForwardRefExoticComponent<object>, {
           props: { ...props, ...getProps?.(editor), onClose: close },
           editor,
-          className: "fixed z-[100]",
+          className: "fixed z-30",
         });
         open = { editor, list };
+        document.addEventListener("focusin", closeIfLeft);
         editor.commands.addActiveDropbarExtension(extension);
         place(props);
       },

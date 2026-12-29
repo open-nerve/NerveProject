@@ -991,3 +991,83 @@ test("C12 (review): Enter on a control in the text presses that, and sends neith
   expect(sent()).toHaveLength(1);
   await expectListPageQuiet(page, watch);
 });
+
+/** Whether the pointer reaches it in its middle and at each of its corners: nothing is over it. */
+const isOnTop = (element: Locator) =>
+  element.evaluate((one) => {
+    const { left, right, top, bottom } = one.getBoundingClientRect();
+    return [
+      [(left + right) / 2, (top + bottom) / 2],
+      [left + 4, top + 4],
+      [right - 4, top + 4],
+      [left + 4, bottom - 4],
+      [right - 4, bottom - 4],
+    ].every(([x, y]) => one.contains(document.elementFromPoint(x!, y!)));
+  });
+
+test("C12 (review): the card of a person is seen over the peek and the dialog whose text names them, and the command palette over what the text has open", async ({
+  api,
+  page,
+}, info) => {
+  const seed = await issueListProject(api, info);
+  const TEXT = `<p>By <mention-component entity_name="user_mention" entity_identifier="${seed.member.id}"></mention-component></p><table><tbody><tr><td><p>Cell</p></td></tr></tbody></table><p>End</p>`;
+  const issue = await createIssue(api, seed.member.token, seed.project.id, { name: "Named", description_html: TEXT });
+  const { watch } = await openIssueList(page, seed);
+  const card = page.locator('[data-slot="popover-content"]');
+  const seesCard = async (text: Locator) => {
+    await text.getByRole("link", { name: /^@/ }).hover();
+    await expect(card).toBeVisible();
+    await expect.poll(() => isOnTop(card)).toBe(true);
+    await page.mouse.move(0, 0);
+    await expect(card).toHaveCount(0);
+  };
+  const menu = page.getByRole("dialog", { name: "Table row options", exact: true });
+  const seesMenu = async (text: Locator) => {
+    await text.getByText("Cell", { exact: true }).click();
+    await goToControl(page, text.getByRole("button", { name: "Table row options", exact: true }).first());
+    await page.keyboard.press("Enter");
+    await expect.poll(() => isOnTop(menu)).toBe(true);
+  };
+  const search = page.getByRole("combobox");
+  /** Opens the palette from what has the focus. */
+  const seesPalette = async () => {
+    await page.keyboard.press("ControlOrMeta+k");
+    await expect(search).toBeFocused();
+    await expect.poll(() => isOnTop(search)).toBe(true);
+    await expect.poll(() => isOnTop(page.getByRole("option").first())).toBe(true);
+  };
+
+  await issueLink(page, issue.id).click();
+  const peeked = editable(peekView(page)).first();
+  await seesCard(peeked);
+  await seesMenu(peeked);
+  await seesPalette();
+  // each Escape closes one
+  await page.keyboard.press("Escape");
+  await expect(search).toHaveCount(0);
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await closePeekButton(peekView(page)).click();
+
+  await page.getByRole("button", { name: "New work item", exact: true }).first().click();
+  const text = editable(newIssueDialog(page));
+  await text.click();
+  await pasteInto(text, { "text/html": TEXT });
+  await seesCard(text);
+  await seesMenu(text);
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await text.getByText("End", { exact: true }).click();
+  const list = page.locator("#slash-command");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("/");
+  await expect.poll(() => isOnTop(list)).toBe(true);
+  await seesPalette();
+  await expect(list).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(search).toHaveCount(0);
+  await expect(text).toBeFocused();
+  await expect(list).toHaveCount(0);
+  await expectListPageQuiet(page, watch);
+});
