@@ -1,6 +1,8 @@
 import type { Page } from "@playwright/test";
 
 import { itemMenu } from "../../fixtures/cycle-pages";
+import { favoriteLink, favoritesToggle } from "../../fixtures/favorite-pages";
+import { createFavorite } from "../../fixtures/favorites";
 import { modulePath, modulesPath, turnModules } from "../../fixtures/module-pages";
 import { createModule } from "../../fixtures/modules";
 import { LONG_NAME, expectInSight } from "../../fixtures/page-header";
@@ -96,6 +98,32 @@ test("G19 (page): the Close of the sidebar a cycle's or a module's page came wit
     await expect(sidebar).toHaveCount(0);
     await expect(toggle).toBeFocused();
   }
+});
+
+// Nor has a page come to from a link that stays beside it: the link opened the page, not its sidebar.
+test("G19 (page): the Close of the sidebar a cycle's page came with gives the focus to the header's toggle, not to the favorite that led there", async ({
+  api,
+  signedInPage,
+}, testInfo) => {
+  const w = await cycleListWorld(api, testInfo);
+  const cycle = await w.cycle("Sprint");
+  await createFavorite(api, w.mem.token, w.slug, { entity_type: "cycle", entity_id: cycle.id });
+  const page = await signedInPage(w.mem.tokens);
+  await page.goto(`/${w.slug}/projects`);
+  await favoritesToggle(page).click();
+  const link = favoriteLink(page, "Sprint");
+  await link.focus();
+  await page.keyboard.press("Enter");
+  const sidebar = page.getByRole("region", { name: "Sprint", exact: true });
+  const close = sidebar.getByRole("button", { name: "Close", exact: true });
+  await expect(close).toBeVisible();
+  await expect(link).toBeFocused();
+  await close.focus();
+  await page.keyboard.press("Enter");
+  await expect(sidebar).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Toggle details", exact: true })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(sidebar).toBeVisible();
 });
 
 // The order's button says its order where there is room for it, and is its icon alone elsewhere: the longest leaves Add

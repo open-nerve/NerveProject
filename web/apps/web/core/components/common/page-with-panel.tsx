@@ -23,7 +23,8 @@ type Props = {
 
 /**
  * A page's body with a panel at its right: a cycle's or a module's progress, a person's card. As it closes with the
- * focus in it, what had that as it opened has it again. On a narrow window the panel lies over the body, as the app's
+ * focus in it, what had that as it opened has it again; not what led to a page that came with its panel open, a link
+ * that stays beside it say, which opened no panel. On a narrow window the panel lies over the body, as the app's
  * sidebar does over a page (_sidebar.tsx): the body is no one's to reach, the panel takes the focus as it opens, and a
  * press beside it, or Escape, closes it and nothing else.
  */
@@ -36,11 +37,12 @@ export const PageWithPanel = observer(function PageWithPanel(props: Props) {
   const isOver = isWindowNarrow && isOpen;
   // what had the focus outside the panel as it opened, or came over the body
   const opener = useRef<Element | null>(null);
+  const isDrawn = useRef(false);
 
   useLayoutEffect(() => {
     if (!isOpen) return;
     if (!ref.current?.contains(document.activeElement)) {
-      opener.current = document.activeElement;
+      if (isDrawn.current) opener.current = document.activeElement;
       if (isOver) ref.current?.focus();
     }
     return () => {
@@ -51,6 +53,14 @@ export const PageWithPanel = observer(function PageWithPanel(props: Props) {
       });
     };
   }, [isOpen, isOver, of]);
+
+  // after the effect above, which runs first as the page is drawn
+  useLayoutEffect(() => {
+    isDrawn.current = true;
+    return () => {
+      isDrawn.current = false;
+    };
+  }, []);
 
   useKeypress("Escape", (event) => {
     if (!isOver || event.defaultPrevented || isInOverlay(event.target)) return;
