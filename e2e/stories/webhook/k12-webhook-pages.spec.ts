@@ -317,6 +317,8 @@ test("K6, K12 (page): a second admin's page says whose the webhook is before he 
   await expect.soft(her.page.getByText(`Owner: ${shownNameOf(bobEmail)}`), "the owner, bob").toBeVisible();
   await expect.soft(her.page.getByText(takeoverNote), "to her, the note").toContainText(`Its URL now: ${hook.url}`);
   await her.page.getByRole("link", { name: "Webhooks", exact: true }).click();
+  // the page left has a switch of the same name, which asks nothing below its note
+  await expect(her.page.getByRole("button", { name: "Add webhook", exact: true })).toBeVisible();
   const toggle = her.page.getByRole("switch", { name: `Active: ${hook.url}`, exact: true });
   const question = modalDialog(her.page);
   expect
