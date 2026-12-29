@@ -59,7 +59,7 @@ func TestBuiltInProfiles(t *testing.T) {
 		format      string
 	}{
 		{env: "dev", addr: "127.0.0.1:8080", url: devURL, autoMigrate: true, signup: true, argon2: 19456, iterations: 2, cleanup: time.Hour, limits: defaultLimits, allowCIDRs: []string{}, webhook: []string{}, delays: defaultDelays, disable: 24 * time.Hour, relink: 10 * time.Second, hooks: 20, expireLogs: time.Hour, level: "debug", format: "text"},
-		{env: "test", addr: ":8080", url: "postgres://from-env", autoMigrate: true, signup: true, argon2: 64, iterations: 1, cleanup: 2 * time.Second, limits: testLimits, allowCIDRs: []string{"127.0.0.1/32"}, webhook: []string{"127.0.0.1/32"}, delays: testDelays, disable: time.Minute, relink: time.Second, hooks: 5, expireLogs: 2 * time.Second, level: "warn", format: "text"},
+		{env: "test", addr: ":8080", url: "postgres://from-env", autoMigrate: true, signup: true, argon2: 64, iterations: 1, cleanup: 2 * time.Second, limits: testLimits, allowCIDRs: []string{"127.0.0.1/32"}, webhook: []string{"127.0.0.1/32"}, delays: testDelays, disable: 10 * time.Minute, relink: time.Second, hooks: 5, expireLogs: 2 * time.Second, level: "warn", format: "text"},
 		{env: "prod", addr: ":8080", url: "postgres://from-env", autoMigrate: false, signup: false, argon2: 19456, iterations: 2, keyFile: "/etc/nerve/jwt.pem", cleanup: time.Hour, limits: defaultLimits, allowCIDRs: []string{}, webhook: []string{}, delays: defaultDelays, disable: 24 * time.Hour, relink: 10 * time.Second, hooks: 20, expireLogs: time.Hour, level: "info", format: "json"},
 	}
 	for _, tt := range tests {
