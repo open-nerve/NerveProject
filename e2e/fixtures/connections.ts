@@ -19,7 +19,13 @@ const random = () => randomBytes(32).toString("base64url");
 type Choice = components["schemas"]["ConsentChoice"];
 type View = components["schemas"]["ConsentView"];
 type Probe = { projects: string[]; writable: string[]; ownOnly: string[] };
-type Options = { name?: string; replace?: { id: string; version: number }; keep?: boolean; readOnly?: boolean };
+type Options = {
+  name?: string;
+  replace?: { id: string; version: number };
+  keep?: boolean;
+  readOnly?: boolean;
+  daily?: boolean;
+};
 
 async function reserveAddress() {
   const socket = createServer();
@@ -150,6 +156,7 @@ export function connectionClient(baseURL: string, clientID = defaultClientID) {
     await user.goto(await start());
     await user.locator("[name=workspace_id]").selectOption(workspaceID);
     for (const id of projects) await user.locator('[name=project][value="' + id + '"]').check();
+    if (options.daily) await user.locator("button[value=daily]").click();
     if (!options.readOnly) await user.locator('[name="W.update"]').check();
     if (options.replace) await user.locator('[name=replace_id][value="' + options.replace.id + '"]').check();
     if (options.keep) await user.locator("[name=keep_existing]").check();
@@ -194,7 +201,7 @@ export function connectionClient(baseURL: string, clientID = defaultClientID) {
 export async function withConnection(
   db: Database,
   play: (world: ReturnType<typeof connectionClient>) => Promise<void>,
-  features: { dcr?: boolean; cimd?: boolean } = {}
+  features: { dcr?: boolean; cimd?: boolean; real?: boolean } = {}
 ) {
   const root = await mkdtemp(path.join(tmpdir(), "nerve-private-"));
   try {
@@ -227,7 +234,10 @@ export async function withConnection(
           ...(features.cimd ? { NERVE_MCP__CIMD: "true" } : {}),
           ...(features.dcr ? { NERVE_MCP__DCR_REDIRECT_URIS: receiver } : {}),
         },
-        { silent: true, program: path.resolve(import.meta.dirname, "../../bin/mcpfixture") }
+        {
+          silent: true,
+          ...(features.real ? {} : { program: path.resolve(import.meta.dirname, "../../bin/mcpfixture") }),
+        }
       );
       try {
         await play(connectionClient(origin));

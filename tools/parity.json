@@ -1,5 +1,9 @@
 {
   "pairs": [
+    { "id": "L8", "assert": "mcp-reads:expectIssueContext" },
+    { "id": "L7", "assert": "mcp-reads:expectVisibleIssueSet" },
+    { "id": "L6", "assert": "mcp-reads:expectEligibleCandidates" },
+    { "id": "L5", "assert": "mcp-reads:expectConnectionScope" },
     { "id": "L3", "assert": "connections:expectConnectionVersion" },
     { "id": "L2", "assert": "connections:expectConsentOutcome" },
     { "id": "L1", "assert": "connections:expectClientBinding" },
@@ -39,30 +43,6 @@
     "K18"
   ],
   "reasons": [
-    {
-      "id": "L5",
-      "lacks": ["API", "page"],
-      "until": "M9/P4",
-      "why": "M9/P3 交付发现工具和当前上下文的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
-    {
-      "id": "L6",
-      "lacks": ["API", "page"],
-      "until": "M9/P4",
-      "why": "M9/P3 交付项目词典与人员的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
-    {
-      "id": "L7",
-      "lacks": ["API", "page"],
-      "until": "M9/P4",
-      "why": "M9/P3 交付查找与简报的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
-    {
-      "id": "L8",
-      "lacks": ["API", "page"],
-      "until": "M9/P4",
-      "why": "M9/P3 交付单项详情与历史的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
     {
       "id": "L9",
       "lacks": ["API", "page"],
