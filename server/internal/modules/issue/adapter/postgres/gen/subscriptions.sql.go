@@ -33,7 +33,7 @@ func (q *Queries) IsSubscribed(ctx context.Context, arg IsSubscribedParams) (boo
 	return subscribed, err
 }
 
-const removeSubscriber = `-- name: RemoveSubscriber :exec
+const removeSubscriber = `-- name: RemoveSubscriber :execrows
 UPDATE issue_subscribers
 SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
 WHERE issue_id = $3 AND subscriber_id = $4 AND deleted_at IS NULL
@@ -49,14 +49,17 @@ type RemoveSubscriberParams struct {
 // unsubscribeIssue's row (M7 P1a spec 2.4): the work item's one undeleted row of the account, soft-deleted at the moment
 // and by the account given, under the work item's FOR SHARE (ShareIssue); none for none. A row deleted before keeps its
 // deletion. The partial unique key on (issue_id, subscriber_id) serves it.
-func (q *Queries) RemoveSubscriber(ctx context.Context, arg RemoveSubscriberParams) error {
-	_, err := q.db.Exec(ctx, removeSubscriber,
+func (q *Queries) RemoveSubscriber(ctx context.Context, arg RemoveSubscriberParams) (int64, error) {
+	result, err := q.db.Exec(ctx, removeSubscriber,
 		arg.At,
 		arg.By,
 		arg.IssueID,
 		arg.SubscriberID,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const shareIssue = `-- name: ShareIssue :one

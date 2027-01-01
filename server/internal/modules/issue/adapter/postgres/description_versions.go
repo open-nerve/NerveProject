@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/postgres/gen"
+	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
 )
 
@@ -78,6 +79,7 @@ func (s *Store) InsertDescriptionVersion(ctx context.Context, v domain.Descripti
 	if err := s.queries(ctx).InsertDescriptionVersion(ctx, p); err != nil {
 		return fmt.Errorf("insert a description version of work item %s: %w", v.IssueID, err)
 	}
+	app.ObserveVersion(ctx)
 	return nil
 }
 
@@ -87,5 +89,6 @@ func (s *Store) UpdateDescriptionVersion(ctx context.Context, v domain.Descripti
 	if err := s.queries(ctx).UpdateDescriptionVersion(ctx, p); err != nil {
 		return fmt.Errorf("update description version %s: %w", v.ID, err)
 	}
+	app.ObserveVersion(ctx)
 	return nil
 }

@@ -202,6 +202,7 @@ type Deps struct {
 
 // Module is the wired issue module.
 type Module struct {
+	native               app.NativeCommands
 	work                 workItems
 	logger               *slog.Logger
 	assets               *app.AssetAccess
@@ -220,6 +221,8 @@ type Module struct {
 // registered or injected after it (M4 design 6.6).
 func New(d Deps) *Module {
 	store := d.Ports.store
+	d.Events = app.NativeEvents{Publisher: d.Events}
+	d.BatchEvents = app.NativeBatchEvents{Publisher: d.BatchEvents}
 	visible := app.ScopedProjects{VisibleProjects: d.Projects}
 	locks := app.NewLocks(d.Projects, store, d.Authorizer, d.WriteGate, d.Tx)
 	answers := app.NewAnswers(store, d.AttachmentCounter, d.Clock)
@@ -260,7 +263,34 @@ func New(d Deps) *Module {
 		comment: app.NewCreateIssueComment(app.CreateIssueCommentDeps{ContentBindings: d.ContentBindings, Events: d.Events, Locks: locks,
 			Comments: store, Members: d.Projects, Sanitizer: sanitizer, Clock: d.Clock}),
 	}
-	return &Module{logger: d.Logger, work: work,
+	native := app.NativeCommands{ReadTx: d.ReadTx, Rows: store,
+		CreateIssue:        app.NewCreateIssue(app.CreateIssueDeps{Locks: locks, Creation: creation}),
+		UpdateIssue:        work.patch,
+		CreateIssueComment: work.comment,
+		UpdateIssueComment: app.NewUpdateIssueComment(app.UpdateIssueCommentDeps{ContentBindings: d.ContentBindings, Events: d.Events, Locks: locks,
+			Comments: store, Members: d.Projects, Sanitizer: sanitizer, Clock: d.Clock}),
+		DeleteIssueComment:    app.NewDeleteIssueComment(app.DeleteIssueCommentDeps{Events: d.Events, Locks: locks, Comments: store, Clock: d.Clock}),
+		SubscribeIssue:        app.NewSubscribeIssue(subscriptions),
+		UnsubscribeIssue:      app.NewUnsubscribeIssue(subscriptions),
+		AddCommentReaction:    app.NewAddCommentReaction(app.AddCommentReactionDeps{Events: d.Events, Locks: locks, Comments: store, Reactions: store, Clock: d.Clock}),
+		RemoveCommentReaction: app.NewRemoveCommentReaction(app.RemoveCommentReactionDeps{Events: d.Events, Locks: locks, Comments: store, Reactions: store, Clock: d.Clock}),
+		AddIssueReaction:      app.NewAddIssueReaction(app.AddIssueReactionDeps{Events: d.Events, Locks: locks, Reactions: store, Clock: d.Clock}),
+		RemoveIssueReaction:   app.NewRemoveIssueReaction(app.RemoveIssueReactionDeps{Events: d.Events, Locks: locks, Reactions: store, Clock: d.Clock}),
+		CreateIssueLink:       app.NewCreateIssueLink(app.CreateIssueLinkDeps{Locks: locks, Links: store, Clock: d.Clock, Events: d.Events}),
+		UpdateIssueLink:       app.NewUpdateIssueLink(app.UpdateIssueLinkDeps{Locks: locks, Links: store, Clock: d.Clock, Events: d.Events}),
+		DeleteIssueLink:       app.NewDeleteIssueLink(app.DeleteIssueLinkDeps{Locks: locks, Links: store, Clock: d.Clock, Events: d.Events}),
+		AddSubIssues:          app.NewAddSubIssues(app.AddSubIssuesDeps{Events: d.Events, Locks: locks, Answers: answers, Issues: store, Clock: d.Clock}),
+		CreateIssueRelations: app.NewCreateIssueRelations(app.CreateIssueRelationsDeps{Events: d.BatchEvents,
+			Locks: locks, Answers: answers, Relations: store, Clock: d.Clock,
+		}),
+		DeleteIssueRelation: app.NewDeleteIssueRelation(app.DeleteIssueRelationDeps{Events: d.Events,
+			Locks: locks, Relations: store, Clock: d.Clock,
+		}),
+		ArchiveIssue:   app.NewArchiveIssue(archive),
+		UnarchiveIssue: app.NewUnarchiveIssue(archive),
+		DeleteIssue:    app.NewDeleteIssue(app.DeleteIssueDeps{Locks: locks, Delete: removal, Clock: d.Clock}),
+	}
+	return &Module{logger: d.Logger, work: work, native: native,
 		assets: assetAccess,
 		deleteRows: &rowdeletion.Worker[riveradapter.DeleteRowsArgs]{Runner: d.Deletions, Steps: rowdeletion.Steps{
 			rowdeletion.ProjectScope: store.ProjectDeletion(relations), riveradapter.WorkspaceDraftsScope: store.WorkspaceDraftDeletion()}},
@@ -285,9 +315,9 @@ func New(d Deps) *Module {
 			CreateDraft:             app.NewCreateDraft(app.CreateDraftDeps{Locks: draftLocks, Workspaces: d.Workspaces, Drafts: store, Clock: d.Clock, Sanitizer: sanitizer, Transfer: d.DraftAssetTransfer}),
 			UpdateDraft:             app.NewUpdateDraft(app.UpdateDraftDeps{Locks: draftLocks, Drafts: store, Sanitizer: sanitizer, Transfer: d.DraftAssetTransfer}),
 			DeleteDraft:             app.NewDeleteDraft(app.DeleteDraftDeps{Locks: draftLocks, Drafts: store, Assets: d.DraftAssets, Clock: d.Clock}),
-			UpdateIssueLink:         app.NewUpdateIssueLink(app.UpdateIssueLinkDeps{Locks: locks, Links: store, Clock: d.Clock, Events: d.Events}),
-			DeleteIssueLink:         app.NewDeleteIssueLink(app.DeleteIssueLinkDeps{Locks: locks, Links: store, Clock: d.Clock, Events: d.Events}),
-			CreateIssueLink:         app.NewCreateIssueLink(app.CreateIssueLinkDeps{Locks: locks, Links: store, Clock: d.Clock, Events: d.Events}),
+			UpdateIssueLink:         native.UpdateIssueLink,
+			DeleteIssueLink:         native.DeleteIssueLink,
+			CreateIssueLink:         native.CreateIssueLink,
 			ListIssueLinks:          app.NewListIssueLinks(app.ListIssueLinksDeps{Locks: locks, Links: store, ReadTx: d.ReadTx}),
 			ListMemberIssues:        work.queries.member,
 			ListWorkspaceIssues:     work.queries.workspace,
@@ -295,18 +325,17 @@ func New(d Deps) *Module {
 			ListIssueActivities:     app.NewListIssueActivities(app.ListIssueActivitiesDeps{Locks: locks, Activities: store, Projects: visible, ReadTx: d.ReadTx}),
 			ListDescriptionVersions: app.NewListDescriptionVersions(app.ListDescriptionVersionsDeps{Locks: locks, Versions: store, ReadTx: d.ReadTx}),
 			GetDescriptionVersion:   app.NewGetDescriptionVersion(app.GetDescriptionVersionDeps{Locks: locks, Versions: store}),
-			AddCommentReaction:      app.NewAddCommentReaction(app.AddCommentReactionDeps{Events: d.Events, Locks: locks, Comments: store, Reactions: store, Clock: d.Clock}),
-			RemoveCommentReaction:   app.NewRemoveCommentReaction(app.RemoveCommentReactionDeps{Events: d.Events, Locks: locks, Comments: store, Reactions: store, Clock: d.Clock}),
-			AddIssueReaction:        app.NewAddIssueReaction(app.AddIssueReactionDeps{Events: d.Events, Locks: locks, Reactions: store, Clock: d.Clock}),
-			RemoveIssueReaction:     app.NewRemoveIssueReaction(app.RemoveIssueReactionDeps{Events: d.Events, Locks: locks, Reactions: store, Clock: d.Clock}),
+			AddCommentReaction:      native.AddCommentReaction,
+			RemoveCommentReaction:   native.RemoveCommentReaction,
+			AddIssueReaction:        native.AddIssueReaction,
+			RemoveIssueReaction:     native.RemoveIssueReaction,
 			ListIssueReactions:      app.NewListIssueReactions(app.ListIssueReactionsDeps{Locks: locks, Reactions: store, ReadTx: d.ReadTx}),
-			UpdateIssueComment: app.NewUpdateIssueComment(app.UpdateIssueCommentDeps{ContentBindings: d.ContentBindings, Events: d.Events, Locks: locks,
-				Comments: store, Members: d.Projects, Sanitizer: sanitizer, Clock: d.Clock}),
-			DeleteIssueComment: app.NewDeleteIssueComment(app.DeleteIssueCommentDeps{Events: d.Events, Locks: locks, Comments: store, Clock: d.Clock}),
-			CreateIssueComment: work.comment,
-			ListIssueComments:  app.NewListIssueComments(app.ListIssueCommentsDeps{Locks: locks, Comments: store, ReadTx: d.ReadTx}),
-			CreateIssue:        app.NewCreateIssue(app.CreateIssueDeps{Locks: locks, Creation: creation}),
-			SubmitIntakeIssue:  app.NewSubmitIntakeIssue(app.SubmitIntakeIssueDeps{Locks: locks, Answers: answers, Creation: creation, Intake: store, Issues: store}),
+			UpdateIssueComment:      native.UpdateIssueComment,
+			DeleteIssueComment:      native.DeleteIssueComment,
+			CreateIssueComment:      native.CreateIssueComment,
+			ListIssueComments:       app.NewListIssueComments(app.ListIssueCommentsDeps{Locks: locks, Comments: store, ReadTx: d.ReadTx}),
+			CreateIssue:             native.CreateIssue,
+			SubmitIntakeIssue:       app.NewSubmitIntakeIssue(app.SubmitIntakeIssueDeps{Locks: locks, Answers: answers, Creation: creation, Intake: store, Issues: store}),
 			TriageIntakeIssue: app.NewTriageIntakeIssue(app.TriageIntakeIssueDeps{Events: d.Events, Locks: locks, Answers: answers, Update: update,
 				Intake: store, Issues: store, States: d.Projects, Clock: d.Clock}),
 			ListIntakeIssues: app.NewListIntakeIssues(app.ListIntakeIssuesDeps{ReadTx: d.ReadTx, Locks: locks, Answers: answers, Rows: store, Refs: app.NewIssueRefs(store), Clock: d.Clock}),
@@ -316,21 +345,17 @@ func New(d Deps) *Module {
 			DeleteIntakeIssue:    app.NewDeleteIntakeIssue(app.DeleteIntakeIssueDeps{Locks: locks, Delete: removal, Intake: store, Clock: d.Clock}),
 			GetIssue:             app.NewGetIssue(locks, answers, d.ReadTx),
 			GetIssueByIdentifier: work.read,
-			UpdateIssue:          work.patch,
-			DeleteIssue:          app.NewDeleteIssue(app.DeleteIssueDeps{Locks: locks, Delete: removal, Clock: d.Clock}),
-			ArchiveIssue:         app.NewArchiveIssue(archive),
-			UnarchiveIssue:       app.NewUnarchiveIssue(archive),
-			SubscribeIssue:       app.NewSubscribeIssue(subscriptions),
-			UnsubscribeIssue:     app.NewUnsubscribeIssue(subscriptions),
+			UpdateIssue:          native.UpdateIssue,
+			DeleteIssue:          native.DeleteIssue,
+			ArchiveIssue:         native.ArchiveIssue,
+			UnarchiveIssue:       native.UnarchiveIssue,
+			SubscribeIssue:       native.SubscribeIssue,
+			UnsubscribeIssue:     native.UnsubscribeIssue,
 			ListSubIssues:        app.NewListSubIssues(locks, answers, store, d.ReadTx),
-			AddSubIssues:         app.NewAddSubIssues(app.AddSubIssuesDeps{Events: d.Events, Locks: locks, Answers: answers, Issues: store, Clock: d.Clock}),
+			AddSubIssues:         native.AddSubIssues,
 			ListIssueRelations:   app.NewListIssueRelations(app.ListIssueRelationsDeps{Locks: locks, Answers: answers, Relations: store, Projects: visible, ReadTx: d.ReadTx}),
-			CreateIssueRelations: app.NewCreateIssueRelations(app.CreateIssueRelationsDeps{Events: d.BatchEvents,
-				Locks: locks, Answers: answers, Relations: store, Clock: d.Clock,
-			}),
-			DeleteIssueRelation: app.NewDeleteIssueRelation(app.DeleteIssueRelationDeps{Events: d.Events,
-				Locks: locks, Relations: store, Clock: d.Clock,
-			}),
+			CreateIssueRelations: native.CreateIssueRelations,
+			DeleteIssueRelation:  native.DeleteIssueRelation,
 		}}
 }
 

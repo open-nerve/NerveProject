@@ -33,7 +33,7 @@ INSERT INTO issue_labels (id, workspace_id, project_id, issue_id, label_id, crea
 SELECT unnest(sqlc.arg(ids)::uuid[]), sqlc.arg(workspace_id), sqlc.arg(project_id), sqlc.arg(issue_id),
        unnest(sqlc.arg(label_ids)::uuid[]), sqlc.arg(by)::uuid, sqlc.arg(by), sqlc.arg(at)::timestamptz, sqlc.arg(at);
 
--- name: InsertSubscribers :exec
+-- name: InsertSubscribers :execrows
 -- A work item's new subscribers' rows, one statement, as InsertAssignees; an account that already subscribes to it, or
 -- that the accounts name twice, is subscribed once: the partial unique key skips the row (M4 design 3.12).
 -- The lock order of these rows (M7 P1a spec 2.4): every path that writes them locks the work item's row first. A

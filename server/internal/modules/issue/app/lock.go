@@ -121,7 +121,7 @@ func (l Locks) run(ctx context.Context, actor shared.Actor, w write, fn func(ctx
 		if err := w.whenArchived().refuse(h); err != nil {
 			return err
 		}
-		return fn(ctx, h)
+		return nativeLocked(ctx, func(ctx context.Context) error { return fn(ctx, h) })
 	})
 }
 

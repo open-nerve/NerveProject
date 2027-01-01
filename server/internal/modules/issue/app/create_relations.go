@@ -92,6 +92,12 @@ func (u *CreateIssueRelations) Execute(ctx context.Context, id uuid.UUID, t doma
 		if err != nil {
 			return err
 		}
+		if receipt := receiptIn(ctx); receipt != nil {
+			receipt.Relations = make(map[uuid.UUID]uuid.UUID, len(relations))
+			for _, relation := range relations {
+				receipt.Relations[relation.Other(id)] = relation.ID
+			}
+		}
 		events := make([]shared.Event, len(relations))
 		for n, r := range relations {
 			events[n] = h.own().stamp(actor.UserID, r.CreatedAt).relationEvent(domain.EventRelationAdded, r)

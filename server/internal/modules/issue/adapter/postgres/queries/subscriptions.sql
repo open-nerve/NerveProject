@@ -10,7 +10,7 @@ FROM issues
 WHERE id = sqlc.arg(id) AND deleted_at IS NULL
 FOR SHARE;
 
--- name: RemoveSubscriber :exec
+-- name: RemoveSubscriber :execrows
 -- unsubscribeIssue's row (M7 P1a spec 2.4): the work item's one undeleted row of the account, soft-deleted at the moment
 -- and by the account given, under the work item's FOR SHARE (ShareIssue); none for none. A row deleted before keeps its
 -- deletion. The partial unique key on (issue_id, subscriber_id) serves it.

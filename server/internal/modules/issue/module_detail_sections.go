@@ -15,6 +15,8 @@ import (
 // preview metadata, or attachment addresses. Position stays inside the
 // authenticated continuation, including when the delivery budget cuts a page.
 type DetailRow struct {
+	RelationID                                    uuid.UUID
+	Revision                                      string
 	ID, ProjectID                                 uuid.UUID
 	SequenceID                                    int
 	At                                            time.Time
@@ -47,7 +49,7 @@ func (m *Module) ReadSection(ctx context.Context, id uuid.UUID, section, after s
 		}
 		more = page.NextCursor != ""
 		for _, v := range page.Data {
-			r := DetailRow{ID: v.ID, ProjectID: v.ProjectID, At: v.CreatedAt, Text: v.Text, Reactions: map[string]int{}}
+			r := DetailRow{ID: v.ID, ProjectID: v.ProjectID, At: v.CreatedAt, Revision: v.UpdatedAt.UTC().Format(time.RFC3339Nano), Text: v.Text, Reactions: map[string]int{}}
 			for _, emoji := range v.Reactions {
 				r.Reactions[emoji.Reaction]++
 			}
@@ -147,7 +149,7 @@ func (m *Module) visibleRows(ctx context.Context, id uuid.UUID, section string) 
 		}
 		for _, r := range items {
 			v := r.Issue
-			rows = append(rows, attributedRow{DetailRow: DetailRow{ID: v.ID, ProjectID: v.ProjectID, SequenceID: v.SequenceID, Text: v.Name, Type: string(r.Type), At: r.CreatedAt}})
+			rows = append(rows, attributedRow{DetailRow: DetailRow{ID: v.ID, ProjectID: v.ProjectID, SequenceID: v.SequenceID, Text: v.Name, Type: string(r.Type), RelationID: r.ID, At: r.CreatedAt}})
 		}
 	case "children":
 		items, err := m.uc.ListSubIssues.Execute(ctx, id)
