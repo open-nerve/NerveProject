@@ -49,7 +49,10 @@ func inspectProject(ctx context.Context, q Query, port PeoplePort, p Project) (A
 		data["cycles"], data["modules"], data["views"], data["intake"], data["guest_view_all"] = s.Cycles, s.Modules, s.Views, s.Intake, s.GuestViewAll
 		return Success(fmt.Sprintf("%s：周期 %t、模块 %t、视图 %t、收件箱 %t、访客可查看全部 %t。", summary, s.Cycles, s.Modules, s.Views, s.Intake, s.GuestViewAll), data), nil
 	}
-	data["timezone"], data["archived"], data["archive_in_months"] = s.Timezone, s.Archived, s.ArchiveIn
+	data["timezone"], data["archived"] = s.Timezone, s.Archived
+	if s.Member {
+		data["archive_in_months"] = s.ArchiveIn
+	}
 	summary += fmt.Sprintf(" · %s，已归档 %t。", s.Timezone, s.Archived)
 	// Project settings alone are never a member directory. The native read
 	// already intersected these two accounts with active project memberships.

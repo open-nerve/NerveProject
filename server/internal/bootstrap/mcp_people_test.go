@@ -9,12 +9,42 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/open-nerve/NerveProject/server/internal/modules/mcp"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
+
+// The fixture owns one sequential connection. Count statements and returned
+// rows, never SQL text, arguments, profile fields or credentials.
+type directoryTrace struct {
+	statements              int
+	profileRows, memberRows int64
+}
+
+type directoryOperation struct{}
+
+func (d *directoryTrace) TraceQueryStart(ctx context.Context, _ *pgx.Conn, data pgx.TraceQueryStartData) context.Context {
+	d.statements++
+	switch name := listStatementName(data.SQL); name {
+	case "ListMembers", "PublicProfiles":
+		return context.WithValue(ctx, directoryOperation{}, name)
+	}
+	return ctx
+}
+
+func (d *directoryTrace) TraceQueryEnd(ctx context.Context, _ *pgx.Conn, data pgx.TraceQueryEndData) {
+	switch ctx.Value(directoryOperation{}) {
+	case "PublicProfiles":
+		d.profileRows += data.CommandTag.RowsAffected()
+	case "ListMembers":
+		d.memberRows += data.CommandTag.RowsAffected()
+	}
+}
 
 // Compare the delegated, native project reads with the same project's real
 // REST setup. The second project, ended member and active guest all share
@@ -36,7 +66,16 @@ func TestMCPPeopleDirectory(t *testing.T) {
 	for who, name := range map[string]string{"alice": "晓", "bob": "雨", "wanda": "访客", "walt": "离开"} {
 		listSeedSQL(t, w, "UPDATE users SET display_name='小林',first_name=$2,last_name='' WHERE id=$1", w.ids[who], name)
 	}
-	c := composedOn(w.pool, moduleConfig)
+	trace := &directoryTrace{}
+	cfg := w.pool.Config()
+	cfg.MaxConns = 1
+	cfg.ConnConfig.Tracer = trace
+	pool, err := pgxpool.NewWithConfig(t.Context(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	c := composedOn(pool, moduleConfig)
 	c.live.project = project.New(c.projectDeps())
 	c.live.workspace = workspace.New(c.workspaceDeps())
 	query := func(who, right, branch, text string) mcp.Query {
@@ -51,6 +90,7 @@ func TestMCPPeopleDirectory(t *testing.T) {
 	}
 	run := func(q mcp.Query) mcp.Answer {
 		t.Helper()
+		*trace = directoryTrace{}
 		ctx := shared.WithActor(pgtest.Soon(t), shared.Actor{UserID: q.User, GrantID: q.Grant})
 		var a mcp.Answer
 		if _, err := c.mcpPeople(ctx, q); err == nil {
@@ -73,16 +113,20 @@ func TestMCPPeopleDirectory(t *testing.T) {
 				t.Fatalf("unexpected data %q", bad)
 			}
 		}
+		t.Logf("branch=%s statements=%d members=%d profiles=%d", q.Right, trace.statements, trace.memberRows, trace.profileRows)
 		return a
 	}
 	a := run(query("alice", "R.assign", "assign", "小林"))
+	if trace.memberRows != 3 || trace.profileRows != 2 {
+		t.Fatal("profile read was not limited to assignable members", trace)
+	}
 	if a.Code != "ambiguous_person" || a.Data["total"] != 2 || strings.Contains(a.Summary, "访客") || !strings.Contains(a.Summary, "晓") || !strings.Contains(a.Summary, "雨") {
 		t.Fatal(a)
 	}
-	if a = run(query("wanda", "R.assign", "assign", "me")); a.Code != "not_found" {
+	if a = run(query("wanda", "R.assign", "assign", "me")); a.Code != "not_found" || trace.profileRows != 0 {
 		t.Fatal(a)
 	}
-	if a = run(query("wanda", "R.mention", "mention", "me")); a.Data["total"] != 1 || !strings.Contains(a.Summary, "访客") {
+	if a = run(query("wanda", "R.mention", "mention", "me")); a.Data["total"] != 1 || !strings.Contains(a.Summary, "访客") || trace.profileRows != 1 {
 		t.Fatal(a)
 	}
 	if a = run(query("alice", "R.member", "existing_member", "小林")); a.Data["total"] != 3 {

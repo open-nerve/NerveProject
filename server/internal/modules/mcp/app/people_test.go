@@ -169,8 +169,8 @@ func TestPeopleSettingsAndDistinctDictionary(t *testing.T) {
 	d.settings.Member = false
 	d.requested = nil
 	a = readDirectory(t, ctx, q, d)
-	if a.Data["lead"] != nil || a.Data["default_assignee"] != nil || len(d.requested) > 0 {
-		t.Fatal("overview leaked members")
+	if a.Data["lead"] != nil || a.Data["default_assignee"] != nil || a.Data["archive_in_months"] != nil || len(d.requested) > 0 {
+		t.Fatal("overview leaked members or internal settings")
 	}
 	q.Right, q.Args["include"] = "R.states", "states"
 	a = readDirectory(t, ctx, q, d)
