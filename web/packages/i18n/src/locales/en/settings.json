@@ -34,7 +34,7 @@
       "removed": "Actions removed",
       "none": "None",
       "name": "Connection name (1–80 characters)",
-      "distinct": "Choose a different name for the new connection.",
+      "distinct": "Another connection already uses this name. Choose a different name.",
       "duration": "Duration",
       "short": "Access expires after 10 minutes unless you allow continued access.",
       "persistent": "Allow continued access for up to 30 days. Ends after 7 days of inactivity.",

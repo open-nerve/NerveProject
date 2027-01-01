@@ -40,12 +40,14 @@ export function canGrant(view: ConsentView, choice: ConsentChoice) {
     (choice.all_projects || choice.projects.length > 0) &&
     choice.rights.some((key) => key.startsWith("C.")) &&
     choice.rights.some((key) => key.startsWith("R.")) &&
-    (!view.existing.length || !!choice.replace_id || (choice.keep_existing && view.multiple && !duplicate(view, name)))
+    (!view.existing.length || !!choice.replace_id || (choice.keep_existing && view.multiple)) &&
+    !duplicate(view, choice)
   );
 }
 
-function duplicate(view: ConsentView, name: string) {
-  return view.existing.some((old) => old.name.trim().toLowerCase() === name.trim().toLowerCase());
+function duplicate(view: ConsentView, choice: ConsentChoice) {
+  const name = choice.name.trim().toLowerCase();
+  return view.existing.some((old) => old.id !== choice.replace_id && old.name.trim().toLowerCase() === name);
 }
 
 function toggle(keys: string[], key: string) {
@@ -170,6 +172,7 @@ export function Access({ view, choice, update }: Props) {
 
 export function Destination({ view, choice, update }: Props) {
   const { t } = useTranslation();
+  const conflict = (choice.keep_existing || !!choice.replace_id) && duplicate(view, choice);
   const previous = view.existing.find((old) => old.id === choice.replace_id);
   const added = choice.rights.filter((key) => !previous?.rights.includes(key));
   const removed = previous?.rights.filter((key) => !choice.rights.includes(key)) ?? [];
@@ -237,15 +240,14 @@ export function Destination({ view, choice, update }: Props) {
         <input
           className={field}
           name="name"
+          aria-invalid={conflict}
           autoComplete="off"
           value={choice.name}
           required
           onChange={(e) => update({ ...choice, name: e.target.value })}
         />
       </label>
-      {choice.keep_existing && duplicate(view, choice.name) && (
-        <p role="status">{t("account_settings.connections.distinct")}</p>
-      )}
+      {conflict && <p role="status">{t("account_settings.connections.distinct")}</p>}
       <p className="text-13 text-secondary">{t("account_settings.connections.short")}</p>
       <label className="block">
         <input

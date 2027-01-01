@@ -146,6 +146,32 @@ it("makes the existing grant and the rights that will be removed visible before 
   );
 });
 
+it("allows a replacement to keep its name but blocks the name of another connection", async () => {
+  await consent({
+    existing: [
+      { ...old, name: "Office" },
+      { ...old, id: "two", name: "Travel" },
+    ],
+  });
+  await click(field("all_projects"));
+  await click(field("replace_id"));
+  expect(field("name").value).toBe("Office");
+  expect(action("allow").disabled).toBe(false);
+  await type(field("name"), "  travel ");
+  expect(action("allow").disabled).toBe(true);
+  expect(host.textContent).toContain("account_settings.connections.distinct");
+  expect(api.decide).not.toHaveBeenCalled();
+  await type(field("name"), " Office ");
+  expect(action("allow").disabled).toBe(false);
+  expect(host.textContent).not.toContain("account_settings.connections.distinct");
+  await click(action("allow"));
+  expect(api.decide).toHaveBeenCalledWith(
+    expect.objectContaining({
+      choice: expect.objectContaining({ name: "Office", replace_id: "one", replace_version: 4 }),
+    })
+  );
+});
+
 it("requires a choice among multiple grants and a distinct name when keeping them", async () => {
   await consent({ existing: [old, { ...old, id: "two", name: "Work" }] });
   await click(field("all_projects"));
