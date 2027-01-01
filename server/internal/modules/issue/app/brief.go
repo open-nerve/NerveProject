@@ -2,11 +2,12 @@ package app
 
 import (
 	"context"
-	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
-	"github.com/open-nerve/NerveProject/server/internal/shared"
 	"slices"
 	"time"
 	"uuid"
+
+	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
+	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
 type BriefRange struct {

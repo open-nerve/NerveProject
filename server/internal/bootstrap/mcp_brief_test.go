@@ -1,11 +1,12 @@
 package bootstrap
 
 import (
-	"github.com/open-nerve/NerveProject/server/internal/shared"
 	"net/http"
 	"testing"
 	"time"
 	"uuid"
+
+	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
 func TestMCPBriefBoundaries(t *testing.T) {

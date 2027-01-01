@@ -2,9 +2,10 @@ package postgresadapter
 
 import (
 	"context"
+	"uuid"
+
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/adapter/postgres/gen"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/app"
-	"uuid"
 )
 
 func (s *Store) ReadBrief(ctx context.Context, actor uuid.UUID, in app.BriefRange, projects []app.VisibleProject, states []uuid.UUID) ([]app.BriefGroup, error) {
