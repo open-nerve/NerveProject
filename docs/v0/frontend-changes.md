@@ -854,3 +854,8 @@ ProseMirror 接不上时会选中旁边的整块，再按一下，连里面的�
 
 - [连接页组件](../../web/apps/web/core/components/settings/profile/connections/)复用同源会话和连接服务，增加确认变更、拒绝、近期密码校验、过期提示和刷新入口。不同会话的迟到请求不能更新新账号视图。批准后提示返回原客户端续办。
 - [服务契约](../../api/modules/identity.yaml)补充列表、计划详情、验证与决定四个动作。审批 ID 只作定位，页面不接收 Agent 传入的确认内容。中英文沿用设置页命名空间。隔离测试覆盖审批页失败和取消后的产物检查。
+
+### 3.21 全标读与文件交接（M9 P5）
+
+- [本人操作](../../web/apps/web/core/components/settings/profile/connections/handoff.tsx)沿用审批会话，显示分栏结果、上传和绑定进度。签名仅用于当前浏览器的文件传输，不写入持久化状态。请求中断后回到原操作查看进展。
+- [交接接口](../../api/modules/identity.yaml)通过原审批 ID 识别动作。连接权限选择和服务端目录同时裁剪受限的工作区动作及偏好字段。补齐中英文提示和组件回归。

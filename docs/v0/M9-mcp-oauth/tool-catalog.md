@@ -80,7 +80,7 @@ L1–L4 验证连接与授权，L27 验证本人审计。它们通过协议、�
 | `display_preferences` | [P5 · L20](specs/P5-planning-personal.md#4-验收标准) | 查看或调整本人的页面显示。不会修改工作任务 | action=get/update、target=工作区/项目/迭代/模块。改动需 changes、revision → 当前显示或合并差异，禁止以摘要回写 | N，本人偏好按分支授权，整体覆盖加 X、批 | getWorkspacePreferences updateWorkspacePreferences getProjectPreferences updateProjectPreferences getCyclePreferences updateCyclePreferences getModulePreferences updateModulePreferences |
 | `get_files` | [P5 · L21](specs/P5-planning-personal.md#4-验收标准) | 查文件元信息和准备状态，或给本人打开入口 | parent 或 file、include=metadata/open → 工作项、评论或草稿附件状态。首版不向模型返回内容和签名链接 | R，草稿加 B，打开加 F 及宿主授权，读/交 | listIssueAttachments listCommentAttachments listDraftAttachments listDraftAssetPreparations getAsset resolveAssetContent |
 | `attach_file` | [P5 · L21](specs/P5-planning-personal.md#4-验收标准) | 请求本人上传，等待核对绑定。不能传本机路径 | parent、purpose、name、size、media_type → 同源交接、operation_ref、上传和绑定状态。新评论待发布时给 attachment_ref | F 写及父对象写权限，交 | createAsset completeAsset |
-| `manage_file` | [P5 · L21](specs/P5-planning-personal.md#4-验收标准) | 复制已有文件或删除指定文件。不会自动发布评论 | action=copy/delete、file，复制才传 destination → 新文件引用、绑定状态和影响 | F 及源/目标权限，复制写，删除加 X、批 | duplicateAsset deleteAsset |
+| `manage_file` | [P5 · L21](specs/P5-planning-personal.md#4-验收标准) | 将已绑定附件复制到工作项或本人草稿，或删除指定文件。不会自动发布评论 | action=copy/delete、file，复制才传 destination → 新文件引用、绑定状态和影响 | F 及源/目标权限，复制须批准，删除加 X 和高风险批准 | duplicateAsset deleteAsset |
 
 ### E. 项目和工作区管理
 
