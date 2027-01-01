@@ -19,7 +19,8 @@ type UpdateIssueDeps struct {
 // UpdateIssue changes a work item: PATCH /api/v0/issues/{issue_id} (M4
 // design 3.5, 3.7, 5.1, 6.7).
 type UpdateIssue struct {
-	d UpdateIssueDeps
+	d      UpdateIssueDeps
+	effect *WorkResult // only set on a delegated call’s copy
 }
 
 // NewUpdateIssue returns the use case.
@@ -46,7 +47,7 @@ func (u *UpdateIssue) Execute(ctx context.Context, id uuid.UUID, p domain.IssueP
 	w := issueWrite{issue: id, action: domain.ActionUpdate, notFound: domain.ErrIssueNotFound, check: refuseTriage}
 	var updated domain.Issue
 	err = u.d.Locks.run(ctx, actor, w, func(ctx context.Context, h held) error {
-		updated, err = u.d.Update.updateLocked(ctx, actor.UserID, h, p, u.d.Clock, nil)
+		updated, err = u.d.Update.updateLocked(ctx, actor.UserID, h, p, u.d.Clock, nil, u.effect)
 		return err
 	})
 	if err != nil {

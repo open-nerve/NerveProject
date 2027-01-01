@@ -202,6 +202,7 @@ type Deps struct {
 
 // Module is the wired issue module.
 type Module struct {
+	work                 workItems
 	logger               *slog.Logger
 	assets               *app.AssetAccess
 	deleteRows           *rowdeletion.Worker[riveradapter.DeleteRowsArgs]
@@ -238,7 +239,15 @@ func New(d Deps) *Module {
 	})
 	relations := app.NewRelationDeletions(store, d.Projects)
 	removal := app.NewIssueRemoval(app.IssueRemovalDeps{Events: d.Events, Issues: store, Rows: store.IssueDeletion(relations)})
-	return &Module{logger: d.Logger,
+	work := workItems{
+		read: app.NewGetIssueByIdentifier(app.GetIssueByIdentifierDeps{
+			Locks: locks, Answers: answers, Workspaces: d.Workspaces, Projects: d.Projects, Issues: store, ReadTx: d.ReadTx,
+		}),
+		patch: app.NewUpdateIssue(app.UpdateIssueDeps{Locks: locks, Update: update, Clock: d.Clock}),
+		comment: app.NewCreateIssueComment(app.CreateIssueCommentDeps{ContentBindings: d.ContentBindings, Events: d.Events, Locks: locks,
+			Comments: store, Members: d.Projects, Sanitizer: sanitizer, Clock: d.Clock}),
+	}
+	return &Module{logger: d.Logger, work: work,
 		assets: assetAccess,
 		deleteRows: &rowdeletion.Worker[riveradapter.DeleteRowsArgs]{Runner: d.Deletions, Steps: rowdeletion.Steps{
 			rowdeletion.ProjectScope: store.ProjectDeletion(relations), riveradapter.WorkspaceDraftsScope: store.WorkspaceDraftDeletion()}},
@@ -283,31 +292,28 @@ func New(d Deps) *Module {
 			UpdateIssueComment: app.NewUpdateIssueComment(app.UpdateIssueCommentDeps{ContentBindings: d.ContentBindings, Events: d.Events, Locks: locks,
 				Comments: store, Members: d.Projects, Sanitizer: sanitizer, Clock: d.Clock}),
 			DeleteIssueComment: app.NewDeleteIssueComment(app.DeleteIssueCommentDeps{Events: d.Events, Locks: locks, Comments: store, Clock: d.Clock}),
-			CreateIssueComment: app.NewCreateIssueComment(app.CreateIssueCommentDeps{ContentBindings: d.ContentBindings, Events: d.Events, Locks: locks,
-				Comments: store, Members: d.Projects, Sanitizer: sanitizer, Clock: d.Clock}),
-			ListIssueComments: app.NewListIssueComments(app.ListIssueCommentsDeps{Locks: locks, Comments: store, ReadTx: d.ReadTx}),
-			CreateIssue:       app.NewCreateIssue(app.CreateIssueDeps{Locks: locks, Creation: creation}),
-			SubmitIntakeIssue: app.NewSubmitIntakeIssue(app.SubmitIntakeIssueDeps{Locks: locks, Answers: answers, Creation: creation, Intake: store, Issues: store}),
+			CreateIssueComment: work.comment,
+			ListIssueComments:  app.NewListIssueComments(app.ListIssueCommentsDeps{Locks: locks, Comments: store, ReadTx: d.ReadTx}),
+			CreateIssue:        app.NewCreateIssue(app.CreateIssueDeps{Locks: locks, Creation: creation}),
+			SubmitIntakeIssue:  app.NewSubmitIntakeIssue(app.SubmitIntakeIssueDeps{Locks: locks, Answers: answers, Creation: creation, Intake: store, Issues: store}),
 			TriageIntakeIssue: app.NewTriageIntakeIssue(app.TriageIntakeIssueDeps{Events: d.Events, Locks: locks, Answers: answers, Update: update,
 				Intake: store, Issues: store, States: d.Projects, Clock: d.Clock}),
 			ListIntakeIssues: app.NewListIntakeIssues(app.ListIntakeIssuesDeps{ReadTx: d.ReadTx, Locks: locks, Answers: answers, Rows: store, Refs: app.NewIssueRefs(store), Clock: d.Clock}),
 			CountIntakeIssues: app.NewCountIntakeIssues(app.CountIntakeIssuesDeps{ReadTx: d.ReadTx, Locks: locks, Workspaces: d.Workspaces,
 				Projects: d.Projects, Intakes: d.Projects, Counts: store, Clock: d.Clock}),
-			UpdateIntakeIssue: app.NewUpdateIntakeIssue(app.UpdateIntakeIssueDeps{Locks: locks, Update: update, Clock: d.Clock}),
-			DeleteIntakeIssue: app.NewDeleteIntakeIssue(app.DeleteIntakeIssueDeps{Locks: locks, Delete: removal, Intake: store, Clock: d.Clock}),
-			GetIssue:          app.NewGetIssue(locks, answers, d.ReadTx),
-			GetIssueByIdentifier: app.NewGetIssueByIdentifier(app.GetIssueByIdentifierDeps{
-				Locks: locks, Answers: answers, Workspaces: d.Workspaces, Projects: d.Projects, Issues: store, ReadTx: d.ReadTx,
-			}),
-			UpdateIssue:        app.NewUpdateIssue(app.UpdateIssueDeps{Locks: locks, Update: update, Clock: d.Clock}),
-			DeleteIssue:        app.NewDeleteIssue(app.DeleteIssueDeps{Locks: locks, Delete: removal, Clock: d.Clock}),
-			ArchiveIssue:       app.NewArchiveIssue(archive),
-			UnarchiveIssue:     app.NewUnarchiveIssue(archive),
-			SubscribeIssue:     app.NewSubscribeIssue(subscriptions),
-			UnsubscribeIssue:   app.NewUnsubscribeIssue(subscriptions),
-			ListSubIssues:      app.NewListSubIssues(locks, answers, store, d.ReadTx),
-			AddSubIssues:       app.NewAddSubIssues(app.AddSubIssuesDeps{Events: d.Events, Locks: locks, Answers: answers, Issues: store, Clock: d.Clock}),
-			ListIssueRelations: app.NewListIssueRelations(app.ListIssueRelationsDeps{Locks: locks, Answers: answers, Relations: store, Projects: d.Projects, ReadTx: d.ReadTx}),
+			UpdateIntakeIssue:    app.NewUpdateIntakeIssue(app.UpdateIntakeIssueDeps{Locks: locks, Update: update, Clock: d.Clock}),
+			DeleteIntakeIssue:    app.NewDeleteIntakeIssue(app.DeleteIntakeIssueDeps{Locks: locks, Delete: removal, Intake: store, Clock: d.Clock}),
+			GetIssue:             app.NewGetIssue(locks, answers, d.ReadTx),
+			GetIssueByIdentifier: work.read,
+			UpdateIssue:          work.patch,
+			DeleteIssue:          app.NewDeleteIssue(app.DeleteIssueDeps{Locks: locks, Delete: removal, Clock: d.Clock}),
+			ArchiveIssue:         app.NewArchiveIssue(archive),
+			UnarchiveIssue:       app.NewUnarchiveIssue(archive),
+			SubscribeIssue:       app.NewSubscribeIssue(subscriptions),
+			UnsubscribeIssue:     app.NewUnsubscribeIssue(subscriptions),
+			ListSubIssues:        app.NewListSubIssues(locks, answers, store, d.ReadTx),
+			AddSubIssues:         app.NewAddSubIssues(app.AddSubIssuesDeps{Events: d.Events, Locks: locks, Answers: answers, Issues: store, Clock: d.Clock}),
+			ListIssueRelations:   app.NewListIssueRelations(app.ListIssueRelationsDeps{Locks: locks, Answers: answers, Relations: store, Projects: d.Projects, ReadTx: d.ReadTx}),
 			CreateIssueRelations: app.NewCreateIssueRelations(app.CreateIssueRelationsDeps{Events: d.BatchEvents,
 				Locks: locks, Answers: answers, Relations: store, Clock: d.Clock,
 			}),
