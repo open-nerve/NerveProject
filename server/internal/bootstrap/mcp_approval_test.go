@@ -29,8 +29,8 @@ func TestMCPApprovalRequiresSession(t *testing.T) {
 	_, cookie := pendingBrowser(t, w.base, nil)
 	for token, want := range map[string]int{"": http.StatusUnauthorized, pat.Token: http.StatusForbidden} {
 		for name, request := range approvalRequests(token) {
-			status, _ := browserCall(t, w.contract, w.base, request, cookie, testPublicURL)
-			if status != want {
+			status, body := browserCall(t, w.contract, w.base, request, cookie, testPublicURL)
+			if status != want || want == http.StatusForbidden && problemCode(t, []byte(body)) != "forbidden" {
 				t.Errorf("%s expected %d, status %d", name, want, status)
 			}
 		}
@@ -51,5 +51,16 @@ func TestMCPApprovalRequiresSession(t *testing.T) {
 	res, _ := send(t, req)
 	if res.StatusCode != 403 {
 		t.Fatalf("missing handoff accepted HTTP %d", res.StatusCode)
+	}
+}
+
+func TestMCPConnectionHistoryRejectsInvalidInterval(t *testing.T) {
+	t.Parallel()
+	w := newIssueWorldWith(t, browserConfig(t))
+	request := approvalRequests(w.tokens["alice"])["listConnectionHistory"]
+	request.path += "?since=2027-01-01T00:00:00Z&until=2027-01-01T00:00:00Z"
+	status, body := browserCall(t, w.contract, w.base, request, nil, testPublicURL)
+	if status != http.StatusUnprocessableEntity || refusalOf(t, []byte(body), false) != "validation_failed until out_of_range" {
+		t.Fatalf("empty history interval: HTTP %d, want 422 validation_failed for until", status)
 	}
 }

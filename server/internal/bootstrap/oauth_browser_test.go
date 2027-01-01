@@ -26,7 +26,15 @@ func browserConfig(t *testing.T) func(*config.Config) {
 
 func pendingBrowser(t *testing.T, base string, cookie *http.Cookie) (string, *http.Cookie) {
 	t.Helper()
+	return pendingBrowserWithScope(t, base, cookie, "")
+}
+
+func pendingBrowserWithScope(t *testing.T, base string, cookie *http.Cookie, scope string) (string, *http.Cookie) {
+	t.Helper()
 	v := url.Values{"response_type": {"code"}, "client_id": {"public"}, "redirect_uri": {exchangeCallback}, "resource": {exchangeResource}, "code_challenge": {exchangeChallenge}, "code_challenge_method": {"S256"}, "state": {"a+b & %"}}
+	if scope != "" {
+		v.Set("scope", scope)
+	}
 	r := newRequest(t, http.MethodGet, base+"/api/oauth/authorize?"+v.Encode(), "", nil)
 	origin, _ := url.Parse(testPublicURL)
 	r.Host = origin.Host
