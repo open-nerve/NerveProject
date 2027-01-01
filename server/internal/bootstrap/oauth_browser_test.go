@@ -97,10 +97,18 @@ func TestOAuthManagementRequiresSession(t *testing.T) {
 	sess := registerAccount(t, w.contract, w.base, "browser@corp.com")
 	pat := createPAT(t, w.contract, w.base, sess.AccessToken)
 	handle, cookie := pendingBrowser(t, w.base, nil)
-	for name, request := range browserRequests(pat.Token, handle) {
-		status, _ := browserCall(t, w.contract, w.base, request, cookie, testPublicURL)
-		if status != 403 {
-			t.Errorf("PAT %s returned %d", name, status)
+	cases := browserRequests(pat.Token, handle)
+	for name, test := range matrixExempt.forbidden {
+		if test == t.Name() {
+			if _, ok := cases[name]; !ok {
+				t.Errorf("missing PAT refusal for %s", name)
+			}
+		}
+	}
+	for name, request := range cases {
+		status, body := browserCall(t, w.contract, w.base, request, cookie, testPublicURL)
+		if status != http.StatusForbidden || problemCode(t, []byte(body)) != cellForbidden.code {
+			t.Errorf("PAT %s did not receive forbidden, status %d", name, status)
 		}
 	}
 	req := browserRequests(sess.AccessToken, handle)["presentConsent"]

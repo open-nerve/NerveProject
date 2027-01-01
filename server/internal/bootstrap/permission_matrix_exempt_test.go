@@ -33,6 +33,14 @@ var matrixExempt = matrixExemptions{
 		// and is no member of it.
 		"getAsset":            "TestAWorkItemsFileIsRefusedOutsideItsPublicProject",
 		"resolveAssetContent": "TestAWorkItemsFileIsRefusedOutsideItsPublicProject",
+		// A valid personal token cannot stand for a browser session on
+		// these own-account operations, regardless of workspace roles.
+		"presentConsent":       "TestOAuthManagementRequiresSession",
+		"verifyConsent":        "TestOAuthManagementRequiresSession",
+		"decideConsent":        "TestOAuthManagementRequiresSession",
+		"listConnections":      "TestOAuthManagementRequiresSession",
+		"getConnection":        "TestOAuthManagementRequiresSession",
+		"disconnectConnection": "TestOAuthManagementRequiresSession",
 	},
 }
 
