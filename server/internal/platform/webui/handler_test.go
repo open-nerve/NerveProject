@@ -183,3 +183,17 @@ func localHandler(t *testing.T, files fs.FS) http.Handler {
 	}
 	return h
 }
+
+func TestOAuthPagesArePrivate(t *testing.T) {
+	h, err := Handler(built, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/settings/connections", "/settings/connections/authorize", "/settings/connections/"} {
+		rec := serve(h, http.MethodGet, path)
+		head := rec.Result().Header
+		if head.Get("Referrer-Policy") != "no-referrer" || head.Get("Cache-Control") != "no-store" || head.Get("ETag") != "" || !strings.Contains(head.Get("Content-Security-Policy"), "frame-ancestors 'none'") {
+			t.Errorf("unsafe page: %s", path)
+		}
+	}
+}

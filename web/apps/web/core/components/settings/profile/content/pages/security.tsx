@@ -292,6 +292,15 @@ export const SecurityProfileSettings = observer(function SecurityProfileSettings
       </form>
       <section className="mt-12 flex flex-col gap-4">
         <ProfileSettingsHeading
+          title={t("account_settings.connections.title")}
+          description={t("account_settings.connections.description")}
+        />
+        <a href="/settings/connections" className="w-fit text-13 font-medium underline">
+          {t("account_settings.connections.manage")}
+        </a>
+      </section>
+      <section className="mt-12 flex flex-col gap-4">
+        <ProfileSettingsHeading
           title={t("account_settings.security.api_tokens.title")}
           description={t("account_settings.security.api_tokens.description")}
         />

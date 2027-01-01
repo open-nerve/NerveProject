@@ -1,0 +1,261 @@
+/** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+import type { ConsentChoice, ConsentView } from "@nerve/api-client";
+import { useTranslation } from "@nerve/i18n";
+import { panel, ConnectionDetails, field } from "./connection-details";
+
+function eligible(view: ConsentView, choice: ConsentChoice) {
+  const target = view.targets.find((w) => w.id === choice.workspace_id);
+  const projects =
+    target?.projects.filter((project) => choice.all_projects || choice.projects.includes(project.id)) ?? [];
+  const allowed = new Set([
+    ...(choice.all_projects ? (target?.rights ?? []) : []),
+    ...projects.flatMap((p) => p.rights),
+  ]);
+  return view.rights.filter((right) => allowed.has(right.key));
+}
+
+export function defaults(view: ConsentView) {
+  const previous = view.existing.length === 1 ? view.existing[0] : undefined;
+  const choice: ConsentChoice = {
+    name: previous?.name ?? view.application,
+    workspace_id: view.targets[0]?.id ?? "",
+    all_projects: false,
+    projects: [],
+    rights: [],
+    snapshot: view.snapshot,
+    persistent: false,
+    future_read: false,
+    keep_existing: false,
+    ...(previous && { replace_id: previous.id, replace_version: previous.version }),
+  };
+  return choice;
+}
+
+export function canGrant(view: ConsentView, choice: ConsentChoice) {
+  const name = choice.name.trim();
+  return (
+    !!choice.workspace_id &&
+    !!name &&
+    Array.from(name).length <= 80 &&
+    (choice.all_projects || choice.projects.length > 0) &&
+    choice.rights.some((key) => key.startsWith("C.")) &&
+    choice.rights.some((key) => key.startsWith("R.")) &&
+    (!view.existing.length || !!choice.replace_id || (choice.keep_existing && view.multiple && !duplicate(view, name)))
+  );
+}
+
+function duplicate(view: ConsentView, name: string) {
+  return view.existing.some((old) => old.name.trim().toLowerCase() === name.trim().toLowerCase());
+}
+
+function toggle(keys: string[], key: string) {
+  return keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key];
+}
+
+type Props = { view: ConsentView; choice: ConsentChoice; update: (choice: ConsentChoice) => void };
+
+export function Access({ view, choice, update }: Props) {
+  const { t } = useTranslation();
+  const target = view.targets.find((w) => w.id === choice.workspace_id);
+  const available = eligible(view, choice);
+  // Re-select the read-only defaults on any scope change. A write must never silently extend
+  // from a project to the entire workspace, or to a newly selected project.
+  function choose(scope: Partial<ConsentChoice>) {
+    const next = { ...choice, ...scope };
+    const rights = eligible(view, next)
+      .filter((right) => !right.write && !right.elevated && (right.key.startsWith("C.") || right.key.startsWith("R.")))
+      .map((right) => right.key);
+    update({ ...next, rights });
+  }
+  if (!target || !view.rights.length) return <p className={panel}>{t("account_settings.connections.unavailable")}</p>;
+  return (
+    <>
+      <section className={panel}>
+        <label className="block space-y-2 font-semibold">
+          {t("account_settings.connections.workspace")}
+          <select
+            className={field}
+            value={target.id}
+            name="workspace_id"
+            onChange={(e) =>
+              choose({ workspace_id: e.target.value, all_projects: false, future_read: false, projects: [] })
+            }
+          >
+            {view.targets.map((w) => (
+              <option key={w.id} value={w.id}>
+                {w.name} ({w.slug})
+              </option>
+            ))}
+          </select>
+        </label>
+        <fieldset className="min-w-0 space-y-2">
+          <legend className="font-medium">{t("account_settings.connections.projects")}</legend>
+          <label className="block">
+            <input
+              type="checkbox"
+              name="all_projects"
+              checked={choice.all_projects}
+              onChange={(e) => choose({ all_projects: e.target.checked, projects: [], future_read: false })}
+            />{" "}
+            {t("account_settings.connections.all")}
+          </label>
+          {choice.all_projects && (
+            <label className="block ps-4">
+              <input
+                name="future_read"
+                type="checkbox"
+                checked={choice.future_read}
+                onChange={(e) => update({ ...choice, future_read: e.target.checked })}
+              />{" "}
+              {t("account_settings.connections.future")}
+            </label>
+          )}
+          {target.projects.map((p) => (
+            <label className="block" key={p.id}>
+              <input
+                type="checkbox"
+                name="project"
+                value={p.id}
+                disabled={choice.all_projects}
+                checked={choice.all_projects || choice.projects.includes(p.id)}
+                onChange={() => choose({ projects: toggle(choice.projects, p.id) })}
+              />{" "}
+              <bdi>
+                {p.name} ({p.identifier})
+              </bdi>{" "}
+              {p.own_only && t("account_settings.connections.own_only")}
+              {(choice.all_projects || choice.projects.includes(p.id)) &&
+                available.some((r) => !p.rights.includes(r.key)) && (
+                  <span className="block ps-4 text-13 text-secondary">
+                    {t("account_settings.connections.limited")}{" "}
+                    {available
+                      .filter((r) => p.rights.includes(r.key))
+                      .map((r) => r.label)
+                      .join(", ") || t("account_settings.connections.none")}
+                  </span>
+                )}
+            </label>
+          ))}
+        </fieldset>
+      </section>
+      <fieldset className={panel}>
+        <legend className="font-semibold">{t("account_settings.connections.rights")}</legend>
+        <p className="text-13 text-secondary">{t("account_settings.connections.minimum")}</p>
+        {available.map((r) => (
+          <label className="flex gap-2" key={r.key}>
+            <input
+              type="checkbox"
+              className="mt-1 shrink-0 self-start"
+              name={r.key}
+              checked={choice.rights.includes(r.key)}
+              onChange={() => update({ ...choice, rights: toggle(choice.rights, r.key) })}
+            />
+            <span>
+              <strong>{r.label}</strong> ·{" "}
+              {r.write ? t("account_settings.connections.write") : t("account_settings.connections.read")}{" "}
+              {r.elevated && t("account_settings.connections.elevated")}
+              <span className="block text-13 text-secondary">
+                {r.description} · <code>{r.key}</code>
+              </span>
+            </span>
+          </label>
+        ))}
+        {!available.length && (choice.all_projects || choice.projects.length > 0) && (
+          <p>{t("account_settings.connections.unavailable")}</p>
+        )}
+      </fieldset>
+    </>
+  );
+}
+
+export function Destination({ view, choice, update }: Props) {
+  const { t } = useTranslation();
+  const previous = view.existing.find((old) => old.id === choice.replace_id);
+  const added = choice.rights.filter((key) => !previous?.rights.includes(key));
+  const removed = previous?.rights.filter((key) => !choice.rights.includes(key)) ?? [];
+  const labels = (keys: string[]) =>
+    keys.map((key) => view.rights.find((r) => r.key === key)?.label ?? key).join(", ") ||
+    t("account_settings.connections.none");
+  return (
+    <section className={panel}>
+      {!!view.existing.length && (
+        <fieldset className="min-w-0 space-y-3">
+          <legend className="font-semibold">{t("account_settings.connections.existing")}</legend>
+          {view.existing.map((old) => (
+            <div key={old.id} className="space-y-2">
+              <label className="block">
+                <input
+                  type="radio"
+                  name="replace_id"
+                  value={old.id}
+                  checked={choice.replace_id === old.id}
+                  onChange={() =>
+                    update({
+                      ...choice,
+                      replace_id: old.id,
+                      replace_version: old.version,
+                      keep_existing: false,
+                      name: old.name,
+                    })
+                  }
+                />{" "}
+                {t("account_settings.connections.replace")} <bdi>{old.name}</bdi>
+              </label>
+              <ConnectionDetails connection={old} view={view} />
+            </div>
+          ))}
+          {view.multiple && (
+            <label className="block">
+              <input
+                type="radio"
+                name="keep_existing"
+                checked={choice.keep_existing}
+                onChange={() => {
+                  const next = { ...choice, keep_existing: true, name: "" };
+                  delete next.replace_id;
+                  delete next.replace_version;
+                  update(next);
+                }}
+              />{" "}
+              {t("account_settings.connections.keep")}
+            </label>
+          )}
+          {previous && (
+            <div role="status">
+              <p>
+                {t("account_settings.connections.added")} {labels(added)}
+              </p>
+              <p>
+                {t("account_settings.connections.removed")} {labels(removed)}
+              </p>
+            </div>
+          )}
+        </fieldset>
+      )}
+      <label className="block space-y-2 font-medium">
+        {t("account_settings.connections.name")}
+        <input
+          className={field}
+          name="name"
+          autoComplete="off"
+          value={choice.name}
+          required
+          onChange={(e) => update({ ...choice, name: e.target.value })}
+        />
+      </label>
+      {choice.keep_existing && duplicate(view, choice.name) && (
+        <p role="status">{t("account_settings.connections.distinct")}</p>
+      )}
+      <p className="text-13 text-secondary">{t("account_settings.connections.short")}</p>
+      <label className="block">
+        <input
+          name="persistent"
+          type="checkbox"
+          checked={choice.persistent}
+          onChange={(e) => update({ ...choice, persistent: e.target.checked })}
+        />{" "}
+        {t("account_settings.connections.persistent")}
+      </label>
+    </section>
+  );
+}

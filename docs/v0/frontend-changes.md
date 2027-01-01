@@ -826,6 +826,13 @@ ProseMirror 接不上时会选中旁边的整块，再按一下，连里面的�
 - `patches/cmdk@1.1.1.patch`：改 `dist/index.mjs` 与 `dist/index.js` 各一句，一轮排好的事开始做之前先换上空的队列。原来刚打开、搜索去掉了选中的那一行、清空搜索之后，搜索框的 `aria-activedescendant` 都是空的，读屏不知道回车会执行哪一行。升级 cmdk 时先看这一条还在不在。
 - oxlint 的三类规则与 `no-unused-vars` 从警告升成错误，各包都是同一条命令，由 `tools/lint.test.mjs` 看着；`tools/lint-cap.mjs` 与上限去掉。
 
+### 3.18 授权与已连接应用（M9 P2）
+
+- [入口与路由](../../web/apps/web/app/routes/core.ts)独立验证本人会话。授权与连接管理可在创建首个工作区之前进入，普通设置仍按原先的引导条件跳转。入口使用[账户安全页](../../web/apps/web/core/components/settings/profile/content/pages/security.tsx)和同站回跳。
+- [请求恢复](../../web/apps/web/core/lib/connection-request.ts)仅在当前标签保留短期定位值。页面去掉原片段，账号变更清掉旧定位，服务端仍须核对会话、浏览器代次和单次决定。页面刷新不会自动同意。
+- [两个页面及控件](../../web/apps/web/core/components/settings/profile/connections/)通过[生成客户端的封装](../../web/apps/web/core/services/connection.service.ts)与会话绑定的数据读取区分当前权限和初始上限。选区变化回到只读，替换需确认版本，断开前再次展示对象，迟到响应不能还原上一账号的数据。校验密码只在本人交互使用，客户端回调及授权码不进入站内存储。
+- [开发代理](../../web/apps/web/vite.config.ts)与[内嵌页面](../../server/internal/platform/webui/handler.go)均限制同意和管理页面缓存、来源转发及嵌框。中英文覆盖两种结果与错误恢复。见[验收记录](M9-mcp-oauth/reviews/P2-ui.md)。
+
 ## 四、品牌
 
 | 项 | 状态 | 完成于 |

@@ -78,14 +78,14 @@ export const AuthenticationWrapper = observer(function AuthenticationWrapper(pro
 
   if (session.status === "signed-out") {
     if (pageType === EPageTypes.PUBLIC || pageType === EPageTypes.NON_AUTHENTICATED) return <>{children}</>;
-    return <Navigate to={signInPath(pathname + search + hash)} replace />;
+    return <Navigate to={signInPath(pageType === EPageTypes.SESSION ? pathname : pathname + search + hash)} replace />;
   }
 
   const held = currentUser !== undefined && currentProfile !== undefined;
   if (error && (!held || isDenied(error)))
     return <SessionUnavailable autoRetry={false} onRetry={() => void mutate()} />;
   if (!held) return <Loading />;
-  if (pageType === EPageTypes.PUBLIC) return <>{children}</>;
+  if (pageType === EPageTypes.PUBLIC || pageType === EPageTypes.SESSION) return <>{children}</>;
 
   if (landing.kind === "unavailable") return <SessionUnavailable autoRetry={false} onRetry={landing.retry} />;
   if (landing.kind === "loading") return <Loading />;

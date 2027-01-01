@@ -792,3 +792,17 @@ P5/T8附件排序沿M4完整目录与快照读取模式：asset提供完整非�
 - **改标签、负责人、模块**：Plane 的标签与负责人每次发整份，两个人差不多同时各加一个，后写的盖掉先写的；Nerve 只说加哪个、减哪个，两个都在。
 - **没有得到回答的修改**：Plane 先改页面，失败了退回并说失败；Nerve 重新读一次，存上了就算存上，读不到就说不知道。
 - **中文界面**：确认词、动态、日期、时区与表情的名字，Plane 是英文，Nerve 是中文。
+
+## 十一、外部 Agent 委托与连接管理（M9 P2）
+
+沿用 Nerve 登录、PAT、成员角色与项目可见性。用户在本站向指定客户端授权，外部应用不能据此登录网页。仅协议资源处理 OAuth 访问令牌。本人管理的六个 REST 操作只接受有效会话。发现、回调、令牌和撤销走[协议路由](../../server/internal/bootstrap/oauth_discovery.go)，不计入原 169 项原生接口的覆盖基线。
+
+| 所属与迁移 | 数据及行为 |
+|---|---|
+| identity [00070](../../server/migrations/sql/00070_identity_clients.sql) | `oauth_clients` 保存获准动态登记的公共客户端 ID、名额、名称、回调、范围和创建、停用时间。预注册策略归部署维护，远端元数据另行复核 |
+| workspace [00071](../../server/migrations/sql/00071_workspace_permission_guards.sql) | `workspace_members.membership_epoch` 从 1 起。成员终止在原事务推进。`workspace_permission_guards` 用工作区和账号组成唯一键，跨成员行重用和重建保护委托复核，父工作区或账号物理删除时级联 |
+| project [00072](../../server/migrations/sql/00072_project_membership_epoch.sql) | `project_members.membership_epoch` 与工作区代次独立。降权立即缩小可用范围，退出后原委托不随重入复活 |
+| identity [00073](../../server/migrations/sql/00073_identity_delegation.sql) | `oauth_browsers` 记录定位摘要、账号、会话和代次，`oauth_interactions` 绑定短期请求，`oauth_proofs` 绑定近期认证和意图。`oauth_grants` 区分稳定连接与授权版本，`oauth_project_limits` 保存各项目的成员代次、操作上限和本人可见限制。`oauth_credentials` 只保留短码及令牌的摘要、家族、消费和时限等核对信息。改密、重置、改邮箱、停用按原事务联动作废，普通登出保留持续授权 |
+| audit [00074](../../server/migrations/sql/00074_audit_delegation_events.sql) | `delegation_events` 仅有事件 ID、账号、可选连接 ID、固定事件名和时间。按时间清理，不保存凭证和完整地址 |
+
+[前端变化](frontend-changes.md#318-授权与已连接应用m9-p2) · [页面清单](web-pages.md#已连接应用m9-p2) · [部署与恢复](../../README.md#外部-agent-委托)

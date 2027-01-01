@@ -1,0 +1,353 @@
+// @vitest-environment jsdom
+import { act, StrictMode } from "react";
+import { beforeEach, expect, it, vi } from "vitest";
+import type { ConnectionSummary, ConsentView } from "@nerve/api-client";
+import { draw, host, click, type } from "@/lib/fake-dom";
+import { signedIn } from "@/lib/auth/fake-tab";
+import { heldChange } from "@/lib/auth/fake-tab";
+import { captureRequest, bindRequest } from "@/lib/connection-request";
+import { ConsentPage } from "./consent";
+import { ConnectionsPage } from "./connections";
+
+const api = vi.hoisted(() => ({
+  present: vi.fn(),
+  decide: vi.fn(),
+  verify: vi.fn(),
+  review: vi.fn(),
+  disconnect: vi.fn(),
+  mutate: vi.fn(),
+  items: [] as ConnectionSummary[],
+}));
+vi.mock("@/hooks/use-connections", () => ({
+  useConnectionService: () => api,
+  useConnections: () => ({ data: { items: api.items }, mutate: api.mutate }),
+}));
+vi.mock("@/hooks/store/user", () => ({ useUser: () => ({ data: { email: "me@example.org" } }) }));
+const handle = "A".repeat(43);
+const old: ConnectionSummary = {
+  id: "one",
+  version: 4,
+  name: "My old agent",
+  application: "Client",
+  client_id: "public",
+  workspace_id: "space",
+  all_projects: true,
+  future_read: true,
+  persistent: false,
+  projects: [],
+  rights: ["C.context", "R.read", "W.write"],
+  created_at: "2026-01-01",
+  expires_at: "2031-01-01",
+};
+const rights = ["C.context", "R.read", "W.write"];
+function view(): ConsentView {
+  return {
+    existing: [],
+    application: "Client",
+    client_id: "public",
+    origin: "https://agent.example.org",
+    resource: "https://app.example.org/api/mcp",
+    verified: false,
+    multiple: true,
+    scope: "nerve.delegate",
+    snapshot: "bound",
+    decision_token: "single",
+    expires_at: new Date(Date.now() + 240_000).toISOString(),
+    targets: [
+      {
+        id: "space",
+        name: "Team",
+        slug: "team",
+        rights,
+        projects: [{ id: "project", identifier: "PROJ", name: "Project", own_only: true, rights }],
+      },
+    ],
+    rights: rights.map((key) => ({
+      key,
+      tool: "example",
+      label: key,
+      description: "Native permission",
+      write: key.startsWith("W."),
+      elevated: key.startsWith("W."),
+    })),
+  };
+}
+
+function field(name: string) {
+  return host.querySelector<HTMLInputElement>(`[name="${name}"]`)!;
+}
+const action = (name: string) => host.querySelector<HTMLButtonElement>(`button[value="${name}"]`)!;
+const navigate = vi.fn();
+async function consent(overrides: Partial<ConsentView> = {}) {
+  api.present.mockResolvedValue({ ...view(), ...overrides });
+  await draw(
+    <StrictMode>
+      <ConsentPage redirect={navigate} />
+    </StrictMode>
+  );
+}
+beforeEach(() => {
+  vi.resetAllMocks();
+  api.items = [];
+  api.decide.mockResolvedValue({ redirect: "https://agent.example.org/done?state=fake" });
+  api.verify.mockResolvedValue({ proof: "verified" });
+  window.history.replaceState(null, "", "/settings/connections/authorize#request=" + handle);
+  captureRequest();
+  vi.stubGlobal("innerWidth", 320);
+});
+
+it("presents once without submitting, selects only read rights and requires an explicit target", async () => {
+  await consent();
+  expect(api.present).toHaveBeenCalledTimes(1);
+  expect(api.decide).not.toHaveBeenCalled();
+  expect(host.textContent).toContain("https://agent.example.org");
+  expect(host.textContent).toContain("me@example.org");
+  expect(host.textContent).not.toContain("single");
+  expect(action("allow").disabled).toBe(true);
+  await click(field("project"));
+  expect(field("C.context").checked).toBe(true);
+  expect(field("R.read").checked).toBe(true);
+  expect(field("W.write").checked).toBe(false);
+  expect(field("persistent").checked).toBe(false);
+  await click(action("allow"));
+  expect(api.verify).not.toHaveBeenCalled();
+  expect(api.decide).toHaveBeenCalledWith(
+    expect.objectContaining({
+      allow: true,
+      choice: expect.objectContaining({
+        projects: ["project"],
+        all_projects: false,
+        rights: rights.slice(0, 2),
+        snapshot: "bound",
+        keep_existing: false,
+      }),
+    })
+  );
+  expect(navigate).toHaveBeenCalledTimes(1);
+  expect(bindRequest("x")).toBeUndefined();
+});
+
+it("makes the existing grant and the rights that will be removed visible before replacement", async () => {
+  await consent({ existing: [old] });
+  await click(field("all_projects"));
+  expect(host.textContent).toContain(old.name);
+  expect(host.textContent).toContain("account_settings.connections.removed");
+  await click(action("allow"));
+  expect(api.decide).toHaveBeenCalledWith(
+    expect.objectContaining({
+      choice: expect.objectContaining({
+        projects: [],
+        all_projects: true,
+        replace_id: "one",
+        replace_version: 4,
+        keep_existing: false,
+      }),
+    })
+  );
+});
+
+it("requires a choice among multiple grants and a distinct name when keeping them", async () => {
+  await consent({ existing: [old, { ...old, id: "two", name: "Work" }] });
+  await click(field("all_projects"));
+  expect(action("allow").disabled).toBe(true);
+  await click(field("keep_existing"));
+  await type(field("name"), "  work ");
+  expect(action("allow").disabled).toBe(true);
+  await type(field("name"), "Home");
+  await click(field("future_read"));
+  await click(field("W.write"));
+  await type(field("password"), "test-only");
+  await click(action("allow"));
+  expect(api.verify).toHaveBeenCalledTimes(1);
+  expect(api.decide).toHaveBeenCalledWith(
+    expect.objectContaining({
+      proof: "verified",
+      choice: expect.objectContaining({ name: "Home", future_read: true, keep_existing: true }),
+    })
+  );
+  expect(api.decide.mock.calls[0][0].choice).not.toHaveProperty("replace_id");
+});
+
+it("cannot follow a late verification or reuse a request in another session", async () => {
+  const gate = heldChange<{ proof: string }>();
+  api.verify.mockReturnValue(gate.sent);
+  await consent();
+  await click(field("project"));
+  await click(field("W.write"));
+  await type(field("password"), "test-only");
+  await click(action("allow"));
+  await act(async () => {
+    signedIn("another");
+    gate.answer({ proof: "late" });
+  });
+  expect(api.decide).not.toHaveBeenCalled();
+  expect(navigate).not.toHaveBeenCalled();
+  expect(host.textContent).not.toContain("Project");
+});
+
+it.each([{ targets: [] }, { rights: [] }])("offers rejection without any workspace or tool", async (data) => {
+  await consent(data);
+  expect(action("allow").disabled).toBe(true);
+  await click(action("deny"));
+  expect(api.decide).toHaveBeenCalledWith({ handle, decision_token: "single", allow: false });
+});
+
+it("never follows an unexpected redirect, and announces failure with focus", async () => {
+  api.decide.mockResolvedValue({ redirect: "https://unrelated.example.org/done" });
+  await consent();
+  await click(action("deny"));
+  expect(navigate).not.toHaveBeenCalled();
+  expect(document.activeElement).toBe(host.querySelector('[role="alert"]'));
+});
+
+it("keeps disconnect an explicit reviewed action and revalidates the list", async () => {
+  await draw(<ConnectionsPage />);
+  expect(host.textContent).toContain("account_settings.connections.empty");
+  api.items = [old];
+  api.review.mockResolvedValue({ connection: old, decision_token: "single" });
+  await draw(<ConnectionsPage />);
+  await click(action("review"));
+  expect(api.disconnect).not.toHaveBeenCalled();
+  await click(action("disconnect"));
+  expect(api.disconnect).toHaveBeenCalledWith("one", { decision_token: "single", version: 4 });
+  expect(api.mutate).toHaveBeenCalledOnce();
+});
+
+it("drops earlier write access and password when switching project scope, and starts fresh on refresh", async () => {
+  await consent();
+  await click(field("project"));
+  await click(field("W.write"));
+  await type(field("password"), "test-only");
+  await click(field("all_projects"));
+  expect(field("W.write").checked).toBe(false);
+  expect(field("password")).toBeNull();
+  await draw(null);
+  await consent();
+  expect(api.present).toHaveBeenCalledTimes(2);
+  expect(action("allow").disabled).toBe(true);
+  expect(api.decide).not.toHaveBeenCalled();
+});
+
+it("closes an expired request and keeps a late presentation out of another login", async () => {
+  await consent({ expires_at: "2000-01-01" });
+  expect(action("allow")).toBeNull();
+  expect(bindRequest("x")).toBeUndefined();
+  await draw(null);
+  window.history.replaceState(null, "", "/settings/connections/authorize#request=" + handle);
+  captureRequest();
+  const gate = heldChange<ConsentView>();
+  api.present.mockReturnValue(gate.sent);
+  await draw(<ConsentPage />);
+  await act(async () => {
+    signedIn("another");
+    gate.answer(view());
+  });
+  expect(host.textContent).not.toContain("Client");
+  expect(action("allow")).toBeNull();
+});
+
+it("lets the user decline after a failed verification, with focus on the error and no retained password", async () => {
+  api.verify.mockRejectedValue(new Error("sensitive"));
+  await consent();
+  await click(field("project"));
+  await click(field("W.write"));
+  await type(field("password"), "test-only");
+  await click(action("allow"));
+  expect(field("password").value).toBe("");
+  expect(host.textContent).not.toContain("sensitive");
+  expect(document.activeElement).toBe(host.querySelector('[role="alert"]'));
+  expect(api.decide).not.toHaveBeenCalled();
+  await click(action("deny"));
+  expect(api.decide).toHaveBeenCalledWith({ handle, decision_token: "single", allow: false });
+});
+
+it("starts at Cancel on review and never replays a previous review after a refresh or account change", async () => {
+  api.items = [old];
+  api.review.mockResolvedValue({ connection: old, decision_token: "single" });
+  await draw(<ConnectionsPage />);
+  await click(action("review"));
+  expect(document.activeElement).toBe(action("cancel"));
+  await click(action("cancel"));
+  expect(action("disconnect")).toBeNull();
+  await click(action("review"));
+  await draw(null);
+  await draw(<ConnectionsPage />);
+  expect(action("disconnect")).toBeNull();
+  const gate = heldChange<{ connection: ConnectionSummary; decision_token: string }>();
+  api.review.mockReturnValue(gate.sent);
+  await click(action("review"));
+  api.items = [];
+  await act(async () => {
+    signedIn("another");
+    gate.answer({ connection: old, decision_token: "single" });
+  });
+  expect(host.textContent).not.toContain(old.name);
+  expect(action("disconnect")).toBeNull();
+  expect(api.disconnect).not.toHaveBeenCalled();
+});
+
+it("does not refresh the next login after a late disconnection", async () => {
+  api.items = [old];
+  api.review.mockResolvedValue({ connection: old, decision_token: "single" });
+  const gate = heldChange<void>();
+  api.disconnect.mockReturnValue(gate.sent);
+  await draw(<ConnectionsPage />);
+  await click(action("review"));
+  await click(action("disconnect"));
+  api.items = [];
+  await act(async () => {
+    signedIn("another");
+    gate.answer();
+  });
+  expect(api.mutate).not.toHaveBeenCalled();
+  expect(host.textContent).not.toContain("account_settings.connections.disconnected");
+});
+
+it("shows currently allowed actions and own-item limits separately from the original grant", async () => {
+  const effective = view().targets[0]!;
+  effective.projects[0]!.rights = ["C.context", "R.read"];
+  api.items = [{ ...old, effective }];
+  await draw(<ConnectionsPage />);
+  expect(host.textContent).toContain("account_settings.connections.ceiling");
+  expect(host.textContent).toContain("Team");
+  expect(host.textContent).toContain("Project");
+  expect(host.textContent).toContain("account_settings.connections.own_only");
+  expect(host.textContent).not.toContain("account_settings.connections.inactive");
+  api.items = [old];
+  await draw(<ConnectionsPage />);
+  expect(host.textContent).toContain("account_settings.connections.inactive");
+  expect(action("review")).not.toBeNull();
+});
+
+it("does not serialize a password or let a frozen page restore a permission decision", async () => {
+  await consent();
+  await click(field("project"));
+  await click(field("W.write"));
+  await type(field("password"), "test-only");
+  expect(host.innerHTML).not.toContain("test-only");
+  await act(async () => {
+    window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+  });
+  expect(host.textContent).toBe("");
+  await act(async () => {
+    window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+  });
+  expect(api.present).toHaveBeenCalledTimes(2);
+  expect(field("password")).toBeNull();
+  expect(action("allow").disabled).toBe(true);
+});
+
+it("discards disconnect details when the browser freezes and restores the page", async () => {
+  api.items = [old];
+  api.review.mockResolvedValue({ connection: old, decision_token: "single" });
+  await draw(<ConnectionsPage />);
+  await click(action("review"));
+  await act(async () => {
+    window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+  });
+  expect(host.textContent).toBe("");
+  await act(async () => {
+    window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+  });
+  expect(action("disconnect")).toBeNull();
+});
