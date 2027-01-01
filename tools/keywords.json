@@ -1,5 +1,5 @@
 {
-  "phase": "M8/P7",
+  "phase": "M9",
   "files": {
     "web": {
       "why": "网页与它的几个包写的东西：代码（测试也算）、JSON、样式，加上给它们列环境变量与依赖的两份配置",
@@ -2691,7 +2691,7 @@
       "match": "Intl.DateTimeFormat(",
       "count": 1,
       "reason": "首页的问候按账户的时区写此刻的日子与钟点，datetime.ts 只写浏览器的时区；语言由它自己给。M9 收尾复核",
-      "until": "M9"
+      "until": "M9/closeout"
     },
     {
       "rule": "date-writing",
@@ -2699,7 +2699,7 @@
       "match": "Intl.DateTimeFormat(",
       "count": 1,
       "reason": "暂缓到的钟点按语言写成 12 或 24 小时制，datetime.ts 只有 24 小时制；语言由调用处给。M9 收尾复核",
-      "until": "M9"
+      "until": "M9/closeout"
     },
     {
       "rule": "untranslated-text",
@@ -2803,7 +2803,7 @@
       "match": "currentProjectDetails",
       "count": 6,
       "reason": "局部变量恰好同名：值是 getProjectById(projectId)，projectId 由页面给，不读 router store。M9 收尾复核",
-      "until": "M9"
+      "until": "M9/closeout"
     },
     {
       "rule": "project-address-route",
@@ -2827,7 +2827,7 @@
       "match": "projectMemberIds",
       "count": 2,
       "reason": "局部变量恰好同名：值是 getProjectMemberIds(projectId, false)，projectId 由工作项给，不读 router store。M9 收尾复核",
-      "until": "M9"
+      "until": "M9/closeout"
     },
     {
       "rule": "project-address-route",
@@ -2851,7 +2851,7 @@
       "match": "currentProjectDetails",
       "count": 5,
       "reason": "局部变量恰好同名：值是 getProjectById(projectId)，projectId 由页签栏给，不读 router store。M9 收尾复核",
-      "until": "M9"
+      "until": "M9/closeout"
     },
     {
       "rule": "project-address-route",
@@ -2867,7 +2867,7 @@
       "match": "currentProjectDetails",
       "count": 2,
       "reason": "局部变量恰好同名：值是 getProjectById(projectId)，projectId 由路由给，不读 router store。M9 收尾复核",
-      "until": "M9"
+      "until": "M9/closeout"
     },
     {
       "rule": "project-address-route",
@@ -2875,7 +2875,7 @@
       "match": "currentProjectDetails",
       "count": 4,
       "reason": "局部变量恰好同名：值是 getProjectById(projectId)，projectId 由新建项目的弹窗给，是刚建的那个给，不读 router store。M9 收尾复核",
-      "until": "M9"
+      "until": "M9/closeout"
     },
     {
       "rule": "project-address-route",
@@ -2883,7 +2883,7 @@
       "match": "currentProjectDetails",
       "count": 2,
       "reason": "局部变量恰好同名：值是 getProjectById(projectId)，projectId 由画它的一处给，不读 router store。M9 收尾复核",
-      "until": "M9"
+      "until": "M9/closeout"
     },
     {
       "rule": "project-address-route",

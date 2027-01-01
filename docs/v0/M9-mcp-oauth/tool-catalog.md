@@ -1,8 +1,8 @@
 # M9 工具目录与覆盖账本
 
-[立项初稿](M9-proposal.md) · [授权代号与角色](protocol-and-access.md) · [提示与验收](acceptance.md)
+[专项设计](M9-design.md) · [授权代号与角色](protocol-and-access.md) · [提示与验收](acceptance.md)
 
-下表是产品契约草案。每行第二列先写给模型看的选用提示，第三列给参数和结果要点。最后一列是对应的现有 OpenAPI `operationId`，供实现者找到模块用例，**不会要求模型构造 REST 路径**。同一用例可以被多个工具复用，右列仅登记一次主归属。`组合` 表示没有对应的一条操作，`新增` 表示要补基础设施。现有对照来自[公开契约](../../../server/internal/platform/apidoc/openapi.json)，尚不表示已实现或已通过 UI 可达性核验。
+下表是专项工具交付基线。“首交”指首次交付阶段与主故事，点击可直达阶段验收。选用提示写给模型，核心入参列出参数与结果要点。最后一列是对应的现有 OpenAPI `operationId`，供实现者找到模块用例，**不会要求模型构造 REST 路径**。同一用例可以被多个工具复用，右列仅登记一次主归属。`组合` 表示没有对应的一条操作，`新增` 表示要补基础设施。现有对照来自[公开契约](../../../server/internal/platform/apidoc/openapi.json)，尚不表示已实现或已通过 UI 可达性核验。
 
 ## 1. 让小模型有把握地选择
 
@@ -17,7 +17,7 @@
 | “这单被谁卡住” / “设置 B 卡住 A” / “给 A 放个网址” | `get_issue` 关系 / `relate_issues` / `manage_web_links` | 缺方向、两端不确定或目标不可见先停 |
 | “刚刚成功了吗” / “继续上次没做完的” | `get_operation` / 回执允许时 `continue_operation` | 未知结果只查，待本人确认只给入口，均不得补写 |
 
-- **日常紧凑档建议 12 项**，为 `get_context`、`find_people`、`get_brief`、`find_issues`、`get_issue`、`create_issue`、`update_issue`、`discuss_issue`、`relate_issues`、`plan_overview`、`get_operation`、`continue_operation`。这是上限。只含当前项目定位、工作查询、指派和提及候选、计划只读、普通建改单、追加评论、添加一条关系及本人相应操作查询和续办。排除覆盖、改挂、删除、批量、评论编辑、项目设置、私有数据和外发。没有写授权时去掉续办。
+- **日常紧凑档上限 12 项**，为 `get_context`、`find_people`、`get_brief`、`find_issues`、`get_issue`、`create_issue`、`update_issue`、`discuss_issue`、`relate_issues`、`plan_overview`、`get_operation`、`continue_operation`。这是上限。只含当前项目定位、工作查询、指派和提及候选、计划只读、普通建改单、追加评论、添加一条关系及本人相应操作查询和续办。排除覆盖、改挂、删除、批量、评论编辑、项目设置、私有数据和外发。没有写授权时去掉续办。
 - **单一目录。** 同意页默认只读，另有日常、规划、项目管理、工作区管理、完整预设。按授权和角色裁剪，固定名称与顺序，`tools/list` 可分页遍历，不能依赖宿主搜索。一个工具的可选分支不会因为同一组其他工具获批而自动开放。完整档另测。
 - **字段能表达意图。** 每个工具有稳定英文名、本地化短标题、两句选择提示和带示例的参数。单一意图不加 action。相邻动作必须显式选择表中枚举，按分支校验必填与互斥，拒绝额外字段。多分支的 action 缺失绝不默认进写分支。裁剪清单、描述、示例、Schema 和 `next` 一起生成，服务端独立校验。混合工具按当前最危险分支标注破坏、外部效果与幂等性，只有全部分支纯读才可标 readOnlyHint。
 - **通用输入。** `project` 用唯一标识或稳定引用，`issue` 用完整编号、本站链接或 ref，`me` 由当前账户解析。不能传调用者、角色或授权策略。普通写带短 `request_key` 可一步做完，缺键零写并给续办入口。`preview=true` 仅看影响，不能续办。`continue_operation` 只收原可执行引用。见[样例与状态](acceptance.md)。
@@ -25,73 +25,75 @@
 
 ## 2. 工具及操作映射
 
+L1–L4 验证连接与授权，L27 验证本人审计。它们通过协议、设置页与受限回执交付，不增加同名工具。后续阶段扩展早期工具的字段或来源时回跑主故事，包括 P5 的模块链接与评论附件、P6 的管理员候选。首交只开放当时已有完整证据的分支。
+
 ### A. 定位和简报
 
-| 工具 | 给模型的选择提示 | 核心入参 → 回答 | 门槛 | 主归属操作 |
-|---|---|---|---|---|
-| `get_context` | 查连接、当前人、日期或可用权限。已有编号可直接办 | project?、issue?、need=access/time/projects → 当前别名、时区、工作区、项目候选、限制与可用入口。引导模式只给引导能力 | C，目标详情加 R，读 | getMe getProfile getInstance listTimezones listWorkspaces getWorkspace listProjects |
-| `find_people` | 查候选人。指派自己直接传 me，已有唯一人名可直接改 | project（建项选负责人时省略）、query、purpose=assign/mention/existing_member/add_to_project/project_lead → 仅合格候选的 ref、显示名、项目角色，不默认给邮箱 | R，按用途判目录权限，新增成员另需 M，建项目选负责人另需 J，读 | listWorkspaceMembers listProjectMembers |
-| `get_project` | 查项目配置和可选词典。进度用 plan_overview | project、include=settings/states/labels/features → 授权词典、默认值、开关。仅概览不带内部数据 | R，读 | getProject listStates listLabels listWorkspaceStates listWorkspaceLabels |
-| `get_brief` | 要“今天先处理什么”或风险摘要。完整清单用 find_issues | focus=mine/overdue/blocked/cycle、project?、cycle?、period?、include? → 重点工作、阻塞依据、口径、as_of、缺口和受限明细入口 | R，通知加 N，仅读可见源 | 组合 |
-| `get_operation` | 只查刚才的结果、审批进度或断线回执。永不续办 | operation_ref 或原 tool + request_key，二选一 → 已完成、未执行、未知、批准状态和可行下一步 | C，仅本人同连接，详情按现权，读 | 新增 |
-| `continue_operation` | 只按回执继续一次已准备、已获批或确定未提交的步骤。查结果用 get_operation | 只收 operation_ref → 由服务端判定剩余步骤，不能传新目标、确认或修改参数 | 重新核对原工具、分支、字段、目标、批准与租约，写 | 新增 |
+| 工具 | 首交 | 给模型的选择提示 | 核心入参 → 回答 | 门槛 | 主归属操作 |
+|---|---|---|---|---|---|
+| `get_context` | [P3 · L5](specs/P3-mcp-reads.md#4-验收标准) | 查连接、当前人、日期或可用权限。已有编号可直接办 | project?、issue?、need=access/time/projects → 当前别名、时区、工作区、项目候选、限制与可用入口。引导模式只给引导能力 | C，目标详情加 R，读 | getMe getProfile getInstance listTimezones listWorkspaces getWorkspace listProjects |
+| `find_people` | [P3 · L6](specs/P3-mcp-reads.md#4-验收标准) | 查候选人。指派自己直接传 me，已有唯一人名可直接改 | project（建项选负责人时省略）、query、purpose=assign/mention/existing_member/add_to_project/project_lead → 仅合格候选的 ref、显示名、项目角色，不默认给邮箱 | R，按用途判目录权限，新增成员另需 M，建项目选负责人另需 J，读 | listWorkspaceMembers listProjectMembers |
+| `get_project` | [P3 · L6](specs/P3-mcp-reads.md#4-验收标准) | 查项目配置和可选词典。进度用 plan_overview | project、include=settings/states/labels/features → 授权词典、默认值、开关。仅概览不带内部数据 | R，读 | getProject listStates listLabels listWorkspaceStates listWorkspaceLabels |
+| `get_brief` | [P3 · L7](specs/P3-mcp-reads.md#4-验收标准) | 要“今天先处理什么”或风险摘要。完整清单用 find_issues | focus=mine/overdue/blocked/cycle、project?、cycle?、period?、include? → 重点工作、阻塞依据、口径、as_of、缺口和受限明细入口 | R，通知加 N，仅读可见源 | 组合 |
+| `get_operation` | [P4 · L9](specs/P4-issue-operations.md#4-验收标准) | 只查刚才的结果、审批进度或断线回执。永不续办 | operation_ref 或原 tool + request_key，二选一 → 已完成、未执行、未知、批准状态和可行下一步 | C，仅本人同连接，详情按现权，读 | 新增 |
+| `continue_operation` | [P4 · L9](specs/P4-issue-operations.md#4-验收标准) | 只按回执继续一次已准备、已获批或确定未提交的步骤。查结果用 get_operation | 只收 operation_ref → 由服务端判定剩余步骤，不能传新目标、确认或修改参数 | 重新核对原工具、分支、字段、目标、批准与租约，写 | 新增 |
 
 ### B. 工作项和协作
 
-| 工具 | 给模型的选择提示 | 核心入参 → 回答 | 门槛 | 主归属操作 |
-|---|---|---|---|---|
-| `find_issues` | 按标题找候选或按条件列清单。编号直读用 get_issue | query、filters、profile 三种意图按下节分流，project?、cursor? → 紧凑卡片、命中上限或分页。候选可指定源项和关系用途 | R，仅 profile 另判 member_issue.list，读 | searchIssues listMemberIssues listWorkspaceIssues listIssues |
-| `get_issue` | 按编号看一项的当前值、最新讨论或历史。不会自动关注 | issue、include?、comments_limit?、section_cursor? → 摘要、revision，按需展开正文、父子、关联、链接、活动、评论、反应和描述版本 | R，版本另判，读 | getIssue getIssueByIdentifier listSubIssues listIssueRelations listIssueActivities listDescriptionVersions getDescriptionVersion listIssueLinks listIssueComments listIssueReactions |
-| `create_issue` | 新建一项，一次填计划和指派。省略可能使用默认负责人 | project、title，选填 description、state、priority、assignees 或 unassigned、labels、start、due、parent、cycle、modules → 编号、应用的默认值、订阅影响与链接 | W，issue.create，写 | createIssue |
-| `update_issue` | 改一项，含单项排期，可同时留言。只留言用 discuss_issue | issue、changes、comment?、revision? → 字段真实差异、日期和留言独立结果。增减、清除、覆盖分开 | W，issue.update，留言加 D，覆盖或改挂批 | updateIssue |
-| `batch_update_issues` | 把相同修改应用于列明的 2–20 项。只处理选中项 | issues、changes、on_error=stop/continue → 固定逐项差异与回执。仅共同状态、优先级、日期、指派、标签、迭代和模块，不含留言或集合覆盖。continue 只跳过独立且确定未提交的普通错误，撤权、批准漂移或未知提交一律停 | W，逐项 update，批 | 组合 |
-| `split_issue` | 拆成新子项或一次挂入已有项。两者不能混用 | parent、new_children 或 existing_children → 编号、原父级和结果。新建按项回执，挂入走一次原生命令 | W，新建判 create，已有判原生父子命令，批 | addSubIssues |
-| `relate_issues` | 设置工作项间的阻塞、重复或关联。网址用 manage_web_links | action=add/remove、source。添加传 relation 和 targets，移除传 relation_ref → 用一句话重述方向及实际变化。可选 relates_to、duplicate、blocked_by、blocking | W，同工作区两端逐一校验，单加写，多项或删批 | createIssueRelations deleteIssueRelation |
-| `archive_or_delete_issue` | 归档、撤销归档或删除。完成工作请改状态 | issue、action=archive/unarchive/delete → 可归档状态、受影响后代与最终结果。不可将完成自动升级为归档 | W，archive 或 delete；删除加 X、批，其余写 | archiveIssue unarchiveIssue deleteIssue |
-| `discuss_issue` | 只发一条评论或维护已有评论。改字段并留言用 update_issue | issue、action=add/edit/delete。新增传 text，可带 mentions、attachment_refs。编辑传 comment_ref、revision 和 text，删除仅给引用 → 评论及实际效果 | D，编辑仅作者，整条重写加 X、批，删按作者或项目管理判，文件加 F | createIssueComment updateIssueComment deleteIssueComment |
-| `watch_or_react` | 关注工作项或对工作项、评论回应，只影响本人 | issue、action=subscribe/unsubscribe/react/unreact，回应才收 reaction 和可选 comment_ref → 本人状态 | D，本人，写 | subscribeIssue unsubscribeIssue addIssueReaction removeIssueReaction addCommentReaction removeCommentReaction |
-| `manage_web_links` | 维护工作项或模块上的网址。工作项间关系用 relate_issues | parent、action=add/edit/delete，新增需要 url，修改或删除需要 link_ref → 标题、链接引用及预览抓取影响 | 工作项 W，模块 P，沿用 URL 安全校验，写，删批 | createIssueLink updateIssueLink deleteIssueLink createModuleLink updateModuleLink deleteModuleLink |
+| 工具 | 首交 | 给模型的选择提示 | 核心入参 → 回答 | 门槛 | 主归属操作 |
+|---|---|---|---|---|---|
+| `find_issues` | [P3 · L7](specs/P3-mcp-reads.md#4-验收标准) | 按标题找候选或按条件列清单。编号直读用 get_issue | query、filters、profile 三种意图按下节分流，project?、cursor? → 紧凑卡片、命中上限或分页。候选可指定源项和关系用途 | R，仅 profile 另判 member_issue.list，读 | searchIssues listMemberIssues listWorkspaceIssues listIssues |
+| `get_issue` | [P3 · L8](specs/P3-mcp-reads.md#4-验收标准) | 按编号看一项的当前值、最新讨论或历史。不会自动关注 | issue、include?、comments_limit?、section_cursor? → 摘要、revision，按需展开正文、父子、关联、链接、活动、评论、反应和描述版本 | R，版本另判，读 | getIssue getIssueByIdentifier listSubIssues listIssueRelations listIssueActivities listDescriptionVersions getDescriptionVersion listIssueLinks listIssueComments listIssueReactions |
+| `create_issue` | [P4 · L10](specs/P4-issue-operations.md#4-验收标准) | 新建一项，一次填计划和指派。省略可能使用默认负责人 | project、title，选填 description、state、priority、assignees 或 unassigned、labels、start、due、parent、cycle、modules → 编号、应用的默认值、订阅影响与链接 | W，issue.create，写 | createIssue |
+| `update_issue` | [P4 · L11](specs/P4-issue-operations.md#4-验收标准) | 改一项，含单项排期，可同时留言。只留言用 discuss_issue | issue、changes、comment?、revision? → 字段真实差异、日期和留言独立结果。增减、清除、覆盖分开 | W，issue.update，留言加 D，覆盖或改挂批 | updateIssue |
+| `batch_update_issues` | [P4 · L13](specs/P4-issue-operations.md#4-验收标准) | 把相同修改应用于列明的 2–20 项。只处理选中项 | issues、changes、on_error=stop/continue → 固定逐项差异与回执。仅共同状态、优先级、日期、指派、标签、迭代和模块，不含留言或集合覆盖。continue 只跳过独立且确定未提交的普通错误，撤权、批准漂移或未知提交一律停 | W，逐项 update，批 | 组合 |
+| `split_issue` | [P4 · L13](specs/P4-issue-operations.md#4-验收标准) | 拆成新子项或一次挂入已有项。两者不能混用 | parent、new_children 或 existing_children → 编号、原父级和结果。新建按项回执，挂入走一次原生命令 | W，新建判 create，已有判原生父子命令，批 | addSubIssues |
+| `relate_issues` | [P4 · L13](specs/P4-issue-operations.md#4-验收标准) | 设置工作项间的阻塞、重复或关联。网址用 manage_web_links | action=add/remove、source。添加传 relation 和 targets，移除传 relation_ref → 用一句话重述方向及实际变化。可选 relates_to、duplicate、blocked_by、blocking | W，同工作区两端逐一校验，单加写，多项或删批 | createIssueRelations deleteIssueRelation |
+| `archive_or_delete_issue` | [P4 · L14](specs/P4-issue-operations.md#4-验收标准) | 归档、撤销归档或删除。完成工作请改状态 | issue、action=archive/unarchive/delete → 可归档状态、受影响后代与最终结果。不可将完成自动升级为归档 | W，archive 或 delete；删除加 X、批，其余写 | archiveIssue unarchiveIssue deleteIssue |
+| `discuss_issue` | [P4 · L12](specs/P4-issue-operations.md#4-验收标准) | 只发一条评论或维护已有评论。改字段并留言用 update_issue | issue、action=add/edit/delete。新增传 text，可带 mentions、attachment_refs。编辑传 comment_ref、revision 和 text，删除仅给引用 → 评论及实际效果 | D，编辑仅作者，整条重写加 X、批，删按作者或项目管理判，文件加 F | createIssueComment updateIssueComment deleteIssueComment |
+| `watch_or_react` | [P4 · L12](specs/P4-issue-operations.md#4-验收标准) | 关注工作项或对工作项、评论回应，只影响本人 | issue、action=subscribe/unsubscribe/react/unreact，回应才收 reaction 和可选 comment_ref → 本人状态 | D，本人，写 | subscribeIssue unsubscribeIssue addIssueReaction removeIssueReaction addCommentReaction removeCommentReaction |
+| `manage_web_links` | [P4 · L12](specs/P4-issue-operations.md#4-验收标准) | 维护工作项或模块上的网址。工作项间关系用 relate_issues | parent、action=add/edit/delete，新增需要 url，修改或删除需要 link_ref → 标题、链接引用及预览抓取影响 | 工作项 W，模块 P，沿用 URL 安全校验，写，删批 | createIssueLink updateIssueLink deleteIssueLink createModuleLink updateModuleLink deleteModuleLink |
 
 ### C. 收集箱、草稿和计划
 
-| 工具 | 给模型的选择提示 | 核心入参 → 回答 | 门槛 | 主归属操作 |
-|---|---|---|---|---|
-| `list_intake` | 查某项目投稿或各项目待处理数。正式清单用 find_issues | project 有值时收 status、cursor，返回可见投稿和可办动作。无 project 只返回可见项目待处理数 | R，intake.read/count，读 | listIntakeIssues getIntakeCounts |
-| `submit_intake` | 投稿等待分诊。用户要建正式任务时不可自行改投 | project、title、description?，按角色可选 priority、assignees、labels、due → 投稿编号、默认效果与分诊状态 | W，开关开启的有效项目成员，含访客，写 | submitIntakeIssue |
-| `edit_intake` | 修改待处理投稿或删除其工作项。删除会影响子树 | issue、action=update/delete。修改传 changes。仅开放待处理或暂缓的可达分支，访客只能按原规则改本人标题与描述 | W，作者与角色约束，删批 | updateIntakeIssue deleteIntakeIssue |
-| `triage_intake` | 受理、暂缓、取消暂缓、拒绝或标重复。编辑投稿用 edit_intake | issue、decision=accept/snooze/unsnooze/decline/duplicate。分别限定 after_accept、until、duplicate_of → 分诊结果与后续改动独立回执 | T；受理后改字段另需 W；暂缓或取消暂缓为写，终局决定批 | triageIntakeIssue |
-| `manage_drafts` | 个人草稿列表、保存或发布。发布将创建正式工作项并消费草稿 | action=list/get/create/update/publish/delete。创建给 fields 和可选 project，更新给 draft、revision、changes，发布只给 draft、revision → 缺项、文件准备状态或正式编号 | B，本人工作区成员或管理，发布另判 W 与实际载荷权限、批 | listDrafts createDraft getDraft updateDraft deleteDraft publishDraft |
-| `plan_overview` | 查迭代或模块的列表、进度与未完成项。移入某项用 update_issue | project、kind=cycle/module、plan?、archived?、include? → 起止、状态、成员、模块链接、进度和统计依据。指定 plan 查详情 | R，按原用例保留访客过滤，读 | listCycles getCycle getCycleProgress listModules getModule getModuleProgress listModuleLinks |
-| `manage_cycle` | 维护迭代本身。移入任务或全量结转另有入口 | action=create/update/archive/unarchive/delete。创建给 project、name，可带 description、start 和 end，其他给 cycle，调整用 changes → 日期、约束与影响 | P，cycle.write/delete，删除另判创建者，归档/删除批 | createCycle updateCycle archiveCycle unarchiveCycle deleteCycle |
-| `manage_module` | 维护模块本身和模块成员。调整任务归属用 update_issue | action=create/update/archive/unarchive/delete。创建给 project、name，可带 description、start、due、status、lead、members，其他给 module，调整用 changes → 负责人、成员、日期与状态 | P，module.write/delete，成员集合覆盖与归档/删除批 | createModule updateModule archiveModule unarchiveModule deleteModule |
-| `transfer_cycle` | 结转整个已结束迭代，哪怕零项也可能冻结。选几项请用批量更新 | source_cycle、destination_cycle → 同项目来源和目标、纳入与排除原因、快照变化及实际转移数 | P，同项目、原生转移判定，批 | transferCycleIssues |
+| 工具 | 首交 | 给模型的选择提示 | 核心入参 → 回答 | 门槛 | 主归属操作 |
+|---|---|---|---|---|---|
+| `list_intake` | [P5 · L15](specs/P5-planning-personal.md#4-验收标准) | 查某项目投稿或各项目待处理数。正式清单用 find_issues | project 有值时收 status、cursor，返回可见投稿和可办动作。无 project 只返回可见项目待处理数 | R，intake.read/count，读 | listIntakeIssues getIntakeCounts |
+| `submit_intake` | [P5 · L15](specs/P5-planning-personal.md#4-验收标准) | 投稿等待分诊。用户要建正式任务时不可自行改投 | project、title、description?，按角色可选 priority、assignees、labels、due → 投稿编号、默认效果与分诊状态 | W，开关开启的有效项目成员，含访客，写 | submitIntakeIssue |
+| `edit_intake` | [P5 · L15](specs/P5-planning-personal.md#4-验收标准) | 修改待处理投稿或删除其工作项。删除会影响子树 | issue、action=update/delete。修改传 changes。仅开放待处理或暂缓的可达分支，访客只能按原规则改本人标题与描述 | W，作者与角色约束，删批 | updateIntakeIssue deleteIntakeIssue |
+| `triage_intake` | [P5 · L16](specs/P5-planning-personal.md#4-验收标准) | 受理、暂缓、取消暂缓、拒绝或标重复。编辑投稿用 edit_intake | issue、decision=accept/snooze/unsnooze/decline/duplicate。分别限定 after_accept、until、duplicate_of → 分诊结果与后续改动独立回执 | T；受理后改字段另需 W；暂缓或取消暂缓为写，终局决定批 | triageIntakeIssue |
+| `manage_drafts` | [P5 · L17](specs/P5-planning-personal.md#4-验收标准) | 个人草稿列表、保存或发布。发布将创建正式工作项并消费草稿 | action=list/get/create/update/publish/delete。创建给 fields 和可选 project，更新给 draft、revision、changes，发布只给 draft、revision → 缺项、文件准备状态或正式编号 | B，本人工作区成员或管理，发布另判 W 与实际载荷权限、批 | listDrafts createDraft getDraft updateDraft deleteDraft publishDraft |
+| `plan_overview` | [P5 · L18](specs/P5-planning-personal.md#4-验收标准) | 查迭代或模块的列表、进度与未完成项。移入某项用 update_issue | project、kind=cycle/module、plan?、archived?、include? → 起止、状态、成员、模块链接、进度和统计依据。指定 plan 查详情 | R，按原用例保留访客过滤，读 | listCycles getCycle getCycleProgress listModules getModule getModuleProgress listModuleLinks |
+| `manage_cycle` | [P5 · L18](specs/P5-planning-personal.md#4-验收标准) | 维护迭代本身。移入任务或全量结转另有入口 | action=create/update/archive/unarchive/delete。创建给 project、name，可带 description、start 和 end，其他给 cycle，调整用 changes → 日期、约束与影响 | P，cycle.write/delete，删除另判创建者，归档/删除批 | createCycle updateCycle archiveCycle unarchiveCycle deleteCycle |
+| `manage_module` | [P5 · L18](specs/P5-planning-personal.md#4-验收标准) | 维护模块本身和模块成员。调整任务归属用 update_issue | action=create/update/archive/unarchive/delete。创建给 project、name，可带 description、start、due、status、lead、members，其他给 module，调整用 changes → 负责人、成员、日期与状态 | P，module.write/delete，成员集合覆盖与归档/删除批 | createModule updateModule archiveModule unarchiveModule deleteModule |
+| `transfer_cycle` | [P5 · L18](specs/P5-planning-personal.md#4-验收标准) | 结转整个已结束迭代，哪怕零项也可能冻结。选几项请用批量更新 | source_cycle、destination_cycle → 同项目来源和目标、纳入与排除原因、快照变化及实际转移数 | P，同项目、原生转移判定，批 | transferCycleIssues |
 
 ### D. 通知、视图、个人组织与文件
 
-| 工具 | 给模型的选择提示 | 核心入参 → 回答 | 门槛 | 主归属操作 |
-|---|---|---|---|---|
-| `get_notifications` | 读我的消息，不自动标读。默认包含提及 | kind=both/mentions/other、read?、snoozed?、archived?、cursor? → 各栏未读数、可见消息与链接 | N 读，仅本人，读 | listNotifications getNotificationUnreadCount |
-| `update_notifications` | 只修改所列消息。整栏仅支持本人全标读 | action=read/unread/snooze/unsnooze/archive/unarchive，指定 refs，暂缓需 until。仅 read 可改用 explicit_all 加 kind → 已处理和剩余 | N 写，仅本人，多条批，整栏需整区授权、批、交 | updateNotification markAllNotificationsRead |
-| `use_view` | 列出或执行已保存视图。看不到浏览器临时条件 | action=list/run、project?、view?、cursor? → 运行需 view，返回生效筛选与可见页。条件失效停止 | R，按视图和查项两层授权，读 | listProjectViews listWorkspaceViews getView |
-| `save_view` | 把筛选保存为共享视图或维护已有视图。应用视图用 use_view | action=create/update/delete。创建给范围、name 和 filters，其他给 view → 范围、筛选及共享影响 | N 共享写，改仅所有者，删按所有者或相应管理者判，删批 | createProjectView createWorkspaceView updateView deleteView |
-| `organize_shortcuts` | 查收藏或最近访问，按明示请求整理我的快捷入口 | action=favorites/recent/add/folder/move/rename/remove/record，按分支给 target、folder、name 或 position → 引用与位置。查询不记访问 | N 按读写分支，仅本人，工作区访客无收藏，删批 | listFavorites createFavorite updateFavorite deleteFavorite listRecentVisits recordRecentVisit |
-| `display_preferences` | 查看或调整本人的页面显示。不会修改工作任务 | action=get/update、target=工作区/项目/迭代/模块。改动需 changes、revision → 当前显示或合并差异，禁止以摘要回写 | N，本人偏好按分支授权，整体覆盖加 X、批 | getWorkspacePreferences updateWorkspacePreferences getProjectPreferences updateProjectPreferences getCyclePreferences updateCyclePreferences getModulePreferences updateModulePreferences |
-| `get_files` | 查文件元信息和准备状态，或给本人打开入口 | parent 或 file、include=metadata/open → 工作项、评论或草稿附件状态。首版不向模型返回内容和签名链接 | R，草稿加 B，打开加 F 及宿主授权，读/交 | listIssueAttachments listCommentAttachments listDraftAttachments listDraftAssetPreparations getAsset resolveAssetContent |
-| `attach_file` | 请求本人上传，等待核对绑定。不能传本机路径 | parent、purpose、name、size、media_type → 同源交接、operation_ref、上传和绑定状态。新评论待发布时给 attachment_ref | F 写及父对象写权限，交 | createAsset completeAsset |
-| `manage_file` | 复制已有文件或删除指定文件。不会自动发布评论 | action=copy/delete、file，复制才传 destination → 新文件引用、绑定状态和影响 | F 及源/目标权限，复制写，删除加 X、批 | duplicateAsset deleteAsset |
+| 工具 | 首交 | 给模型的选择提示 | 核心入参 → 回答 | 门槛 | 主归属操作 |
+|---|---|---|---|---|---|
+| `get_notifications` | [P5 · L19](specs/P5-planning-personal.md#4-验收标准) | 读我的消息，不自动标读。默认包含提及 | kind=both/mentions/other、read?、snoozed?、archived?、cursor? → 各栏未读数、可见消息与链接 | N 读，仅本人，读 | listNotifications getNotificationUnreadCount |
+| `update_notifications` | [P5 · L19](specs/P5-planning-personal.md#4-验收标准) | 只修改所列消息。整栏仅支持本人全标读 | action=read/unread/snooze/unsnooze/archive/unarchive，指定 refs，暂缓需 until。仅 read 可改用 explicit_all 加 kind → 已处理和剩余 | N 写，仅本人，多条批，整栏需整区授权、批、交 | updateNotification markAllNotificationsRead |
+| `use_view` | [P5 · L20](specs/P5-planning-personal.md#4-验收标准) | 列出或执行已保存视图。看不到浏览器临时条件 | action=list/run、project?、view?、cursor? → 运行需 view，返回生效筛选与可见页。条件失效停止 | R，按视图和查项两层授权，读 | listProjectViews listWorkspaceViews getView |
+| `save_view` | [P5 · L20](specs/P5-planning-personal.md#4-验收标准) | 把筛选保存为共享视图或维护已有视图。应用视图用 use_view | action=create/update/delete。创建给范围、name 和 filters，其他给 view → 范围、筛选及共享影响 | N 共享写，改仅所有者，删按所有者或相应管理者判，删批 | createProjectView createWorkspaceView updateView deleteView |
+| `organize_shortcuts` | [P5 · L20](specs/P5-planning-personal.md#4-验收标准) | 查收藏或最近访问，按明示请求整理我的快捷入口 | action=favorites/recent/add/folder/move/rename/remove/record，按分支给 target、folder、name 或 position → 引用与位置。查询不记访问 | N 按读写分支，仅本人，工作区访客无收藏，删批 | listFavorites createFavorite updateFavorite deleteFavorite listRecentVisits recordRecentVisit |
+| `display_preferences` | [P5 · L20](specs/P5-planning-personal.md#4-验收标准) | 查看或调整本人的页面显示。不会修改工作任务 | action=get/update、target=工作区/项目/迭代/模块。改动需 changes、revision → 当前显示或合并差异，禁止以摘要回写 | N，本人偏好按分支授权，整体覆盖加 X、批 | getWorkspacePreferences updateWorkspacePreferences getProjectPreferences updateProjectPreferences getCyclePreferences updateCyclePreferences getModulePreferences updateModulePreferences |
+| `get_files` | [P5 · L21](specs/P5-planning-personal.md#4-验收标准) | 查文件元信息和准备状态，或给本人打开入口 | parent 或 file、include=metadata/open → 工作项、评论或草稿附件状态。首版不向模型返回内容和签名链接 | R，草稿加 B，打开加 F 及宿主授权，读/交 | listIssueAttachments listCommentAttachments listDraftAttachments listDraftAssetPreparations getAsset resolveAssetContent |
+| `attach_file` | [P5 · L21](specs/P5-planning-personal.md#4-验收标准) | 请求本人上传，等待核对绑定。不能传本机路径 | parent、purpose、name、size、media_type → 同源交接、operation_ref、上传和绑定状态。新评论待发布时给 attachment_ref | F 写及父对象写权限，交 | createAsset completeAsset |
+| `manage_file` | [P5 · L21](specs/P5-planning-personal.md#4-验收标准) | 复制已有文件或删除指定文件。不会自动发布评论 | action=copy/delete、file，复制才传 destination → 新文件引用、绑定状态和影响 | F 及源/目标权限，复制写，删除加 X、批 | duplicateAsset deleteAsset |
 
 ### E. 项目和工作区管理
 
-| 工具 | 给模型的选择提示 | 核心入参 → 回答 | 门槛 | 主归属操作 |
-|---|---|---|---|---|
-| `start_project` | 创建项目并可选初始化。不会自动邀请别人 | name、identifier、visibility、description?、lead?、setup? → 标识冲突、实际项目、标签、状态和首批任务逐步结果 | J，新建须工作区成员或管理、整区授权，指定他人负责人加 M，初始化按子动作授权，批 | checkProjectIdentifier createProject |
-| `manage_project` | 维护项目设置及生命周期，或本人加入退出。不会自动加入以提权 | project、action=update/join/leave/archive/unarchive/delete，只有更新收 changes → 配置及成员影响 | J，加入/退出按本人规则，其他按项目管理判，批 | updateProject joinProject leaveProject archiveProject unarchiveProject deleteProject |
-| `manage_workflow` | 维护状态或标签词典。给任务切换状态用 update_issue | project、kind=state/label、action=create/update/set_default/delete、ref?、name?、group?、color? → 原值与占用限制。仅状态支持设默认 | J，项目管理，批 | createState updateState markDefaultState deleteState createLabel updateLabel deleteLabel |
-| `manage_workspace` | 创建工作区、改设置、本人退出或删除。新建后需重新授权 | action=create/update/leave/delete，新建传 name、slug，更新传 changes → 级联影响、结果和授权状态 | A，创建限引导，退出限本人，设置/删除限工作区管理，批 | checkWorkspaceSlug createWorkspace updateWorkspace leaveWorkspace deleteWorkspace |
-| `manage_members` | 将现有成员加入项目、改角色或移除。邀请新人用 manage_invitations | target、action=add/set_role/remove、person、role? → 角色和级联差异。仅项目可 add，移除不收角色 | M，工作区/项目管理分开，批 | updateWorkspaceMember removeWorkspaceMember addProjectMembers updateProjectMember removeProjectMember |
-| `manage_invitations` | 查邀请、邀请新人、改邀请角色或撤回。不能代收件人接受 | action=list/create/set_role/revoke，新建给 addresses 和 role，修改或撤回给 invitation_ref → 状态与本人领取入口，不承诺已发邮件 | M 邀请，整区管理员，写批，令牌交 | listWorkspaceInvitations createWorkspaceInvitations updateWorkspaceInvitation deleteWorkspaceInvitation |
-| `inspect_webhook` | 查订阅与投递，不返回密钥或原始负载 | action=list/detail/deliveries，后两者需 hook，日志可传 cursor → 脱敏目标域、事件、状态码与失败摘要 | H 读，整区管理员，历史记录再判所有者，读 | listWebhooks getWebhook listWebhookDeliveries |
-| `manage_webhook` | 管理或测试对外投递。操作可能影响所有权和已排队事件 | action=create/update/test/rotate/delete、hook?、active?、events?、destination_ref? → 影响、提交状态和本人交接入口 | H 管理或独立 H 测试，整区管理员，批，机密交 | createWebhook updateWebhook pingWebhook regenerateWebhookSecret deleteWebhook |
+| 工具 | 首交 | 给模型的选择提示 | 核心入参 → 回答 | 门槛 | 主归属操作 |
+|---|---|---|---|---|---|
+| `start_project` | [P6 · L22](specs/P6-admin-audit.md#4-验收标准) | 创建项目并可选初始化。不会自动邀请别人 | name、identifier、visibility、description?、lead?、setup? → 标识冲突、实际项目、标签、状态和首批任务逐步结果 | J，新建须工作区成员或管理、整区授权，指定他人负责人加 M，初始化按子动作授权，批 | checkProjectIdentifier createProject |
+| `manage_project` | [P6 · L23](specs/P6-admin-audit.md#4-验收标准) | 维护项目设置及生命周期，或本人加入退出。不会自动加入以提权 | project、action=update/join/leave/archive/unarchive/delete，只有更新收 changes → 配置及成员影响 | J，加入/退出按本人规则，其他按项目管理判，批 | updateProject joinProject leaveProject archiveProject unarchiveProject deleteProject |
+| `manage_workflow` | [P6 · L23](specs/P6-admin-audit.md#4-验收标准) | 维护状态或标签词典。给任务切换状态用 update_issue | project、kind=state/label、action=create/update/set_default/delete、ref?、name?、group?、color? → 原值与占用限制。仅状态支持设默认 | J，项目管理，批 | createState updateState markDefaultState deleteState createLabel updateLabel deleteLabel |
+| `manage_workspace` | [P6 · L24](specs/P6-admin-audit.md#4-验收标准) | 创建工作区、改设置、本人退出或删除。新建后需重新授权 | action=create/update/leave/delete，新建传 name、slug，更新传 changes → 级联影响、结果和授权状态 | A，创建限引导，退出限本人，设置/删除限工作区管理，批 | checkWorkspaceSlug createWorkspace updateWorkspace leaveWorkspace deleteWorkspace |
+| `manage_members` | [P6 · L25](specs/P6-admin-audit.md#4-验收标准) | 将现有成员加入项目、改角色或移除。邀请新人用 manage_invitations | target、action=add/set_role/remove、person、role? → 角色和级联差异。仅项目可 add，移除不收角色 | M，工作区/项目管理分开，批 | updateWorkspaceMember removeWorkspaceMember addProjectMembers updateProjectMember removeProjectMember |
+| `manage_invitations` | [P6 · L25](specs/P6-admin-audit.md#4-验收标准) | 查邀请、邀请新人、改邀请角色或撤回。不能代收件人接受 | action=list/create/set_role/revoke，新建给 addresses 和 role，修改或撤回给 invitation_ref → 状态与本人领取入口，不承诺已发邮件 | M 邀请，整区管理员，写批，令牌交 | listWorkspaceInvitations createWorkspaceInvitations updateWorkspaceInvitation deleteWorkspaceInvitation |
+| `inspect_webhook` | [P6 · L26](specs/P6-admin-audit.md#4-验收标准) | 查订阅与投递，不返回密钥或原始负载 | action=list/detail/deliveries，后两者需 hook，日志可传 cursor → 脱敏目标域、事件、状态码与失败摘要 | H 读，整区管理员，历史记录再判所有者，读 | listWebhooks getWebhook listWebhookDeliveries |
+| `manage_webhook` | [P6 · L26](specs/P6-admin-audit.md#4-验收标准) | 管理或测试对外投递。操作可能影响所有权和已排队事件 | action=create/update/test/rotate/delete、hook?、active?、events?、destination_ref? → 影响、提交状态和本人交接入口 | H 管理或独立 H 测试，整区管理员，批，机密交 | createWebhook updateWebhook pingWebhook regenerateWebhookSecret deleteWebhook |
 
 ### F. 不进入上述工具的原接口
 
@@ -134,6 +136,7 @@
 - [结转](../../../api/modules/planning.yaml#L259)按项目当地日期从结束迭代转向同项目可接收的其他迭代，排除完成、取消和归档。即使移动 0 项也可能首次冻结快照，回执分别显示 moved、snapshot_changed。`plan_overview` 区分[实时与冻结进度](../../../server/internal/modules/planning/app/get_progress.go#L45)，OwnOnly 只有可见实时值，模块不承诺冻结快照。
 - [投稿列表](../../../api/modules/issue.yaml#L897)含 accepted 和历史状态，不能等同[待处理计数](../../../api/modules/issue.yaml#L1229)。暂缓到期按 pending 统计。关闭收集箱时不提供列表，归档项目只读，删除和分诊限 UI 允许的 pending 或 snoozed，见[权限差异表](protocol-and-access.md#34-按界面可达性收窄)。[受理](../../../api/modules/issue.yaml#L1062)先按原用例转默认状态，after_accept 再调更新。已受理后只续第二步，不能再次分诊。duplicate_of 也要按原用例验证目标。
 - [通知](../../../api/modules/notification.yaml#L31)的 all 不含 mentions。both 走两路取数，按时间与稳定 ID 归并，分别保存已消费位置。不要先计全区再过滤。提及不传 type，暂缓与归档不能同时选。[全标读](../../../api/modules/notification.yaml#L119)按条件分批，可能留下未读，交本人按栏确认。部分完成显示每栏已处理和复查结果，无全量归档或全量暂缓。
+- `organize_shortcuts` 删除[收藏文件夹](../../../api/modules/navigation.yaml#L332)会连带里面的全部收藏，必须完整覆盖并获删除批准。主动[记录访问](../../../api/modules/navigation.yaml#L351)会永久裁掉工作区最近 20 条以外的历史。限定项目的连接不提供该写入，普通查询永不附带记录。
 - [更新草稿](../../../server/internal/modules/issue/app/draft_writes.go#L88)会整份替换 payload。工具只按 revision 在完整存储值上合并增量并传 base_updated_at，不能把紧凑读取结果原样写回。未知字段不能无损保留时停止。[发布](../../../server/internal/modules/issue/app/publish_draft.go#L22)只解码锁内草稿，先查准备中文件，核对实际建单字段、附件和审批摘要。原事务内建单、转附件、消费草稿。断线先查回执。
 
 ### 3.4 文件、成员和对外操作

@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 版本 | v0（启动首版，覆盖 M0–M8） |
+| 版本 | v0（启动首版 M0–M8，追加专项 M9） |
 | 日期 | 2026-09-22 |
 | 状态 | 已批准 |
 | 代码基线 | Plane v1.4.2，提交 `02c19e1`（仅作参考，放在仓库外的 `plane/`；`02c19e1` 是 `preview` 分支，`v1.4.2` 标签指向 `5f7d927`，两者的迁移文件逐字节相同，见 [`tools/plane-schema/README.md`](../../tools/plane-schema/README.md)） |
@@ -933,7 +933,7 @@ M1 前端瘦身 ─┘                                                      │
                                                   M7 协作功能
                                                   M8 开放与发布
 ```
-M0 和 M1 可以同时进行。M2 之后按顺序推进。
+M0 和 M1 可以同时进行。M2 之后按顺序推进。2027-01-01 追加 [M9 内置 MCP Server 与 OAuth 2.1](M9-mcp-oauth/M9-design.md)，承接 M8 业务代码，独立立项和验收。原图保留启动首版的交付边界，M9 不改变已约定的首版发布条件。
 
 ### 9.2 各里程碑
 
@@ -948,10 +948,11 @@ M0 和 M1 可以同时进行。M2 之后按顺序推进。
 | M6 | `M6-cycles-modules` | 迭代（进度、燃尽图、转移工作项）、模块（链接、成员）；**迭代和模块的归档** | 同上 |
 | M7 | `M7-collaboration` | 站内通知（关注、@提及）、需求收集箱、保存的视图和跨项目列表、收藏、最近访问 | 同上 |
 | M8 | `M8-open-release` | Webhook、接口调用日志、对外接口文档页；完整的对等验收；Docker 镜像和单个可执行文件的发布；备份文档；内存实测（目标：Go 进程空闲时低于 50 MB） | 同上，并发布 v0 |
+| M9 | [M9-mcp-oauth](M9-mcp-oauth/M9-design.md) | 追加专项。外部 Agent 通过浏览器委托连接内置 MCP，共用 UI 与 REST 业务能力，逐目标限制角色、数据和动作 | L1–L27 配对、MCP 独立验收、授权与恢复验证、切换模型后客户端实测及收尾全部通过 |
 
 ### 9.3 所有 M 通用的完成标准
 - 本 M 的后端测试、前端单元测试和端到端用户故事全部通过；之前所有 M 的端到端测试也都通过。
-- 本 M 范围内的所有功能都能用 PAT 通过接口完整操作。
+- 本 M 范围内的所有功能都能用 PAT 通过接口完整操作。M9 保持既有业务 REST/PAT 对等。新增的本人委托管理与审批只接受真实登录会话，协议端点按 OAuth 验证，MCP 只收本资源的访问令牌。相应接口版须验证 PAT 不能代批或用作 MCP 凭证，见 [M9 验证策略](M9-mcp-oauth/M9-design.md#9-验证策略)。
 - 本 M 涉及的表由本 M 的迁移创建，以 Plane 表结构快照为起点；与 Plane 的差异已登记。
 - `api/` 中的接口描述随本 M 一起扩展，先写接口描述，再写代码。
 - 架构测试、depguard 和前端静态检查（类型检查、oxlint、knip 为零）全部通过。
@@ -971,6 +972,7 @@ M0 和 M1 可以同时进行。M2 之后按顺序推进。
 | M6 | 迭代与模块 | 已完成 | [M6-design.md](M6-cycles-modules/M6-design.md)、[收尾记录](M6-cycles-modules/reviews/closeout-integration.md) |
 | M7 | 协作功能 | 已完成 | [M7-design.md](M7-collaboration/M7-design.md)、[收尾记录](M7-collaboration/reviews/closeout-integration.md) |
 | M8 | 开放与发布 | 未开始 | — |
+| M9 | 内置 MCP Server 与 OAuth 2.1 委托授权（追加专项） | 进行中 | [M9-design.md](M9-mcp-oauth/M9-design.md) · [阶段进度](M9-mcp-oauth/M9-design.md#14-进度与裁定) |
 
 ---
 

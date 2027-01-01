@@ -9,7 +9,7 @@ docs/
   README.md                        本文件：文档约定
   checks.md                        检查与守卫：make lint、make knip 各管什么，红了怎么改
   release-notes/                   各版的发布说明
-  v0/                              版本目录：v0 = 启动首版（M0–M8）
+  v0/                              版本目录：v0 = 启动首版（M0–M8）及追加专项 M9
     v0-design.md                   版本总体设计 + 各里程碑（M）进度表
     plane-diff.md                  与 Plane 的差异清单（表结构 / 接口 / 行为）
     frontend-changes.md            前端改动清单（相对 Plane 前端）
@@ -41,7 +41,7 @@ docs/
 
 ## 进度追踪（唯一来源）
 
-- `v0-design.md` 中的"里程碑进度表"记录 M0–M8 的状态。
+- `v0-design.md` 中的"里程碑进度表"记录 M0–M9 的状态。
 - 每个 `M<n>-design.md` 中的"Phase 进度表"记录本 M 各 Phase 的状态，并链接到对应的 spec / plan / review。
 - 状态取值：`未开始` / `进行中` / `已完成`。
 
