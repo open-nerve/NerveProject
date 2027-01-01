@@ -116,7 +116,7 @@ func (q Query) personalDescription(t domain.Tool) string {
 		case "F.open":
 			hint += "只有本人能在浏览器取得内容。"
 		case "F.copy":
-			hint += "用 file_ref 和目标宿主，未知结果不要重建副本。"
+			hint += "传已绑定附件的 file_ref 和目标工作项或本人草稿。复制须本人批准，未知结果不要重建副本。"
 		}
 	}
 	hint += "当前支持 " + strings.Join(actions, "、") + "。"

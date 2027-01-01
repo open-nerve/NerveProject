@@ -197,6 +197,11 @@ func (c composition) prepareFiles(ctx context.Context, q mcp.Query) (mcp.Operati
 		if q.Right == "R.files" {
 			return plan, mcp.Answer{Status: "ok", Summary: "文件元信息。未获取文件内容。", Data: fileInfo(q, source)}, nil
 		}
+		// Match the attachment download and re-upload flow. Draft editor
+		// preparations and files waiting for a comment are not visible attachments.
+		if q.Right == "F.copy" && (!source.Bound || (source.Purpose != asset.FileAttachment && source.Purpose != asset.FileDraft && source.Purpose != asset.FileComment)) {
+			return plan, missing, nil
+		}
 		if !source.Uploaded && q.Right != "F.delete" {
 			return plan, missing, nil
 		}

@@ -115,3 +115,30 @@ func TestMCPWorkspaceUploadCannotSurviveCoverageLoss(t *testing.T) {
 		t.Fatal("reserved after access change")
 	}
 }
+
+func TestMCPFileCopyBindsOwnDraftAndBack(t *testing.T) {
+	t.Parallel()
+	e := newExchangeRig(t)
+	w := e.world
+	item := w.newWorkItem(t)
+	w.newWorkItem(t)
+	w.draftIn(t, `{"name":"Private review"}`)
+	uploadedAssetHTTP(t, w, "alice", "ISSUE_ATTACHMENT", attachmentScope("issue", item), "small.txt", "text/plain", []byte("hello"))
+	d := e.delegateIssues(t, "alice", nil)
+	draft := draftCommand(t, d, "get")["draft"]
+	rows := d.tool(t, "get_files", map[string]any{"parent": "WEB-1", "include": "metadata"}, "ok")
+	ref := rows["files"].([]any)[0].(map[string]any)["file_ref"]
+	for _, target := range []struct {
+		dest      any
+		name, key string
+	}{{draft, "Private review", "draft-in"}, {"WEB-2", "WEB-2", "draft-out"}} {
+		args := map[string]any{"action": "copy", "file": ref, "destination": target.dest, "request_key": target.key}
+		plan, _, _, _ := d.approveAs(t, "manage_file", args, target.name, "Private review")
+		d.tool(t, "continue_operation", plan, "ok")
+		data := d.tool(t, "get_operation", plan, "ok")
+		if data["stage"] != "bound" || data["file_ref"] == nil {
+			t.Fatal("copy not bound")
+		}
+		ref = data["file_ref"]
+	}
+}

@@ -99,6 +99,10 @@ func TestMCPFileBrowserCompletionAndNewComment(t *testing.T) {
 			if result.Status != "waiting_comment" || data["stage"] != "waiting_comment" || data["attachment_ref"] == nil {
 				t.Fatal("premature binding", result.Status)
 			}
+			if data["file_ref"] == nil {
+				t.Fatal("missing file evidence")
+			}
+			d.tool(t, "manage_file", map[string]any{"file": data["file_ref"], "action": "copy", "destination": "WEB-2", "request_key": "unposted"}, "failed")
 			in := map[string]any{"action": "add", "issue": "WEB-2", "text": "review", "attachment_refs": []any{data["attachment_ref"]}, "request_key": "discuss"}
 			d.tool(t, "discuss_issue", in, "failed")
 			in["issue"] = "WEB-1"
