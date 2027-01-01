@@ -1,0 +1,157 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"strings"
+	"time"
+
+	oauth "github.com/go-oauth2/oauth2/v4"
+	"github.com/go-oauth2/oauth2/v4/server"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"golang.org/x/oauth2"
+)
+
+type Sample struct {
+	Name    string
+	Headers map[string]string
+	Body    json.RawMessage
+	Status  int
+	Result  json.RawMessage
+}
+
+func main() {
+	s := mcp.NewServer(&mcp.Implementation{Name: "Nerve", Version: "test"}, &mcp.ServerOptions{
+		SupportedProtocolVersions: []string{"2026-07-28", "2025-11-25"},
+		Capabilities:              &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{}},
+		SetCacheable:              func(_ context.Context, _ mcp.Request, c *mcp.Cacheable) { c.CacheScope = "private"; c.TTLMs = 0 },
+	})
+	s.AddTool(&mcp.Tool{Name: "get_context", InputSchema: map[string]any{"type": "object"}}, func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: "ok"}}}, nil
+	})
+	h := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return s }, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
+	data, err := os.ReadFile("rpc.json")
+	if err != nil {
+		panic(err)
+	}
+	var samples []Sample
+	if err = json.Unmarshal(data, &samples); err != nil {
+		panic(err)
+	}
+	for _, v := range samples {
+		req := httptest.NewRequest("POST", "https://nerve.example.com/api/mcp", bytes.NewReader(v.Body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Accept", "application/json, text/event-stream")
+		for k, value := range v.Headers {
+			req.Header.Set(k, value)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		fmt.Println(v.Name, v.Status, w.Code, w.Body.String())
+		if v.Status != w.Code {
+			panic("different HTTP status")
+		}
+	}
+	for _, version := range []string{"2026-07-28", "2025-11-25"} {
+		exerciseClient(version, samples)
+	}
+	f, err := os.ReadFile("oauth.json")
+	if err != nil {
+		panic(err)
+	}
+	var auth struct {
+		Authorize string
+		Token     string
+	}
+	if err = json.Unmarshal(f, &auth); err != nil {
+		panic(err)
+	}
+	cfg := server.NewConfig()
+	cfg.AllowedResponseTypes = []oauth.ResponseType{oauth.Code}
+	cfg.AllowedCodeChallengeMethods = []oauth.CodeChallengeMethod{oauth.CodeChallengeS256}
+	cfg.ForcePKCE = true
+	srv := server.NewServer(cfg, nil)
+	for _, q := range []string{auth.Authorize, strings.Replace(auth.Authorize, "code_challenge_method=S256", "challenge_method=S256", 1), auth.Authorize + "&client_id=two", auth.Authorize + "&code_challenge_method=plain", strings.Replace(auth.Authorize, "nerve.example.com", "wrong.example.com", 1)} {
+		req := httptest.NewRequest("GET", "https://nerve.example.com/api/oauth/authorize?"+q, nil)
+		_, err := srv.ValidationAuthorizeRequest(req)
+		fmt.Println("auth", err)
+	}
+	req := httptest.NewRequest("GET", "https://nerve.example.com/api/oauth/authorize?"+auth.Authorize, nil)
+	token, err := url.ParseQuery(auth.Token)
+	if err != nil {
+		panic(err)
+	}
+	fmt.Println("challenge match:", req.URL.Query().Get("code_challenge") == oauth2.S256ChallengeFromVerifier(token.Get("code_verifier")))
+}
+
+type fixtureTransport struct {
+	version string
+	samples []Sample
+}
+
+func (p fixtureTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	w := httptest.NewRecorder()
+	if req.Method != "POST" {
+		w.WriteHeader(405)
+		return w.Result(), nil
+	}
+	defer req.Body.Close()
+	in, err := io.ReadAll(req.Body)
+	if err != nil {
+		return nil, err
+	}
+	var msg struct {
+		Method string
+		ID     json.RawMessage
+	}
+	if err := json.Unmarshal(in, &msg); err != nil {
+		return nil, err
+	}
+	fmt.Println("client", p.version, req.Header.Get("Mcp-Protocol-Version"), req.Header.Get("Mcp-Method"), req.Header.Get("Mcp-Name"), string(in))
+	for _, sample := range p.samples {
+		if sample.Status >= 400 || strings.HasPrefix(sample.Name, "legacy-") != (p.version == "2025-11-25") {
+			continue
+		}
+		var want struct{ Method string }
+		if err := json.Unmarshal(sample.Body, &want); err != nil {
+			return nil, err
+		}
+		if msg.Method != want.Method {
+			continue
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(sample.Status)
+		if sample.Status == 200 {
+			err = json.NewEncoder(w).Encode(map[string]any{"jsonrpc": "2.0", "id": msg.ID, "result": sample.Result})
+		}
+		return w.Result(), err
+	}
+	return nil, fmt.Errorf("unexpected request: %q", msg.Method)
+}
+
+func exerciseClient(version string, samples []Sample) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	c := mcp.NewClient(&mcp.Implementation{Name: "wire", Version: "test"}, nil)
+	t := &mcp.StreamableClientTransport{Endpoint: "https://nerve.example.com/api/mcp", HTTPClient: &http.Client{Transport: fixtureTransport{version, samples}}, DisableStandaloneSSE: true}
+	sess, err := c.Connect(ctx, t, &mcp.ClientSessionOptions{ProtocolVersion: version})
+	if err != nil {
+		panic(err)
+	}
+	defer sess.Close()
+	list, err := sess.ListTools(ctx, nil)
+	if err != nil || len(list.Tools) != 1 || list.Tools[0].Name != "get_context" {
+		panic(fmt.Sprintf("unexpected list: %v %v", list, err))
+	}
+	result, err := sess.CallTool(ctx, &mcp.CallToolParams{Name: list.Tools[0].Name, Arguments: map[string]any{}})
+	if err != nil || len(result.Content) != 1 || result.Content[0].(*mcp.TextContent).Text != "ok" {
+		panic(fmt.Sprintf("unexpected call: %v %v", result, err))
+	}
+}

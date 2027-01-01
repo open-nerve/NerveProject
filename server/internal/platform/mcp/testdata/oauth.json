@@ -1,0 +1,32 @@
+{
+  "challenge": "Bearer resource_metadata=\"https://nerve.example.com/.well-known/oauth-protected-resource/api/mcp\", scope=\"nerve.delegate\"",
+  "resource": {
+    "resource":"https://nerve.example.com/api/mcp",
+    "authorization_servers":["https://nerve.example.com"],
+    "scopes_supported":["nerve.read","nerve.collaborate","nerve.delegate"],
+    "bearer_methods_supported":["header"]
+  },
+  "discovery": {
+    "issuer":"https://nerve.example.com",
+    "authorization_endpoint":"https://nerve.example.com/api/oauth/authorize",
+    "token_endpoint":"https://nerve.example.com/api/oauth/token",
+    "revocation_endpoint":"https://nerve.example.com/api/oauth/revoke",
+    "response_types_supported":["code"],
+    "grant_types_supported":["authorization_code","refresh_token"],
+    "token_endpoint_auth_methods_supported":["none","client_secret_basic"],
+    "code_challenge_methods_supported":["S256"],
+    "authorization_response_iss_parameter_supported":true,
+    "client_id_metadata_document_supported":true
+  },
+  "client": {
+    "client_id":"https://client.example.org/mcp-client.json",
+    "client_name":"P1 fixture",
+    "redirect_uris":["https://client.example.org/complete"],
+    "token_endpoint_auth_method":"none"
+  },
+  "authorize":"response_type=code&client_id=https%3A%2F%2Fclient.example.org%2Fmcp-client.json&redirect_uri=https%3A%2F%2Fclient.example.org%2Fcomplete&scope=nerve.delegate&state=fixture-state&resource=https%3A%2F%2Fnerve.example.com%2Fapi%2Fmcp&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256",
+  "success":"https://client.example.org/complete?code=fixture-code&state=fixture-state&iss=https%3A%2F%2Fnerve.example.com",
+  "rejected":"https://client.example.org/complete?error=access_denied&state=fixture-state&iss=https%3A%2F%2Fnerve.example.com",
+  "token":"grant_type=authorization_code&client_id=https%3A%2F%2Fclient.example.org%2Fmcp-client.json&code=fixture-code&resource=https%3A%2F%2Fnerve.example.com%2Fapi%2Fmcp&code_verifier=dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
+  "tokenError":{"error":"invalid_grant"}
+}

@@ -52,9 +52,9 @@
 | 项 | 2026-07-28 主档 | 2025-11-25 兼容档 |
 |---|---|---|
 | 开始 | 实现 `server/discover`，每次请求自带版本及客户端元数据，允许先调用业务方法 | `initialize` 协商、`notifications/initialized`，按旧版生命周期处理 |
-| HTTP | 依[传输规范](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http)校验 `MCP-Protocol-Version`、`Mcp-Method`、调用时 `Mcp-Name` 与消息体一致，校验 `params._meta` 中的 protocolVersion、clientInfo、clientCapabilities 等规范全名字段 | 按旧版协商后的版本头处理，不强制新头或新结果字段 |
+| HTTP | 依[传输规范](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http)校验 `MCP-Protocol-Version`、`Mcp-Method`、调用时 `Mcp-Name` 与消息体一致，按[逐请求元数据](https://modelcontextprotocol.io/specification/2026-07-28/basic#per-request-protocol-fields)要求 `params._meta` 中有 `io.modelcontextprotocol/protocolVersion` 和 `io.modelcontextprotocol/clientCapabilities`。`io.modelcontextprotocol/clientInfo` 可省，不作为身份或授权依据 | 按旧版协商后的版本头处理，不强制新头或新结果字段 |
 | 返回 | 普通结果 `resultType=complete`；discover/list 带 `ttlMs=0`、`cacheScope=private`，目录按名字稳定排序 | 同一工具、同一业务结果，剔除新版信封字段；无 GET 事件流时返回 405 |
-| 失败 | 不支持的版本按[版本规范](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning)返回 `-32022` 及支持清单，头体不符返回 400 / `-32020` | 明确报告可协商版本，禁止把新版缺头误判成可降级请求 |
+| 失败 | 不支持的版本按[版本规范](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning)返回 `-32022` 及支持清单，头体不符返回 400 / `-32020`，缺必需元数据 400 / `-32602`，未知方法 404 / `-32601` | 明确报告可协商版本，禁止把新版缺头误判成可降级请求 |
 
 按明确的旧初始化、后续旧版头或新版元数据选择编解码器，拒绝互相矛盾的信号。两档共用 OAuth、工具、事务和日志。首版只声明 tools，支持对应基础方法与 `tools/list`、`tools/call`；不依赖 prompts、sampling、elicitation、订阅或私有 SDK。只用单条 JSON-RPC POST，客户端 Accept 包含 JSON 与 SSE；同步 JSON 响应，接受的通知回 202。对非预期 Origin 回 403，无 Origin 的原生客户端仍须认证。固定 Host 白名单，跨域浏览器只对已配置来源开放必要的 OPTIONS、头和可见挑战；请求断开传播取消，已提交结果按回执查。无隐式连接选区或会话授权。
 
