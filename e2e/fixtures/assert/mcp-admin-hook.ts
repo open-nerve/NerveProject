@@ -1,3 +1,4 @@
+import { observe } from "../mcp-proof";
 import { expect, type TestInfo } from "@playwright/test";
 import type { Connections, ConnectionView, DestinationView } from "@nerve/api-client";
 import { createWorkspace, inviteAndAccept, slugFor } from "../api";
@@ -79,6 +80,7 @@ export async function expectHookOwnership(
   receiver: WebhookReceiver,
   stage: "first" | "changed" | "second"
 ) {
+  observe(26);
   const { id, admin, next } = sample;
   const active = stage !== "first";
   const row = await webhookRowOf(db, id);

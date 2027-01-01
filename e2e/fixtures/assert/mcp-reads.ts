@@ -1,3 +1,4 @@
+import { observe } from "../mcp-proof";
 import { expect } from "@playwright/test";
 import type { Database } from "../db";
 import type { directoryWorld } from "../mcp-directory";
@@ -10,6 +11,7 @@ export async function expectVisibleIssueSet(
   seen: string[],
   ordered = true
 ) {
+  observe(7);
   const rows = await db.query<{ id: string; name: string; project_id: string; target_date: string | null }>(
     `SELECT i.id,i.name,i.project_id,i.target_date::text
  FROM issues i JOIN issue_assignees a ON i.id=a.issue_id AND a.assignee_id=$1 AND a.deleted_at IS NULL
@@ -34,6 +36,7 @@ export async function expectVisibleIssueSet(
 }
 
 export async function expectEligibleCandidates(db: Database, world: Awaited<ReturnType<typeof directoryWorld>>) {
+  observe(6);
   const { web, admin, member, guest, former } = world;
   const rows = await db.query(
     `SELECT m.member_id,m.role,m.is_active,w.role AS workspace_role,u.display_name
@@ -79,6 +82,7 @@ export const dailyRead = fullRead.filter(
 // Only non-secret authorization facts. The test login has two connections
 // to one workspace, each restricted to one different project.
 export async function expectConnectionScope(db: Database, user: string, workspace: string, web: string, ops: string) {
+  observe(5);
   const rows = await db.query(
     `SELECT g.workspace_id,p.project_id,
   ('R.states'=ANY(p.rights)) AS states, ('R.member'=ANY(p.rights)) AS members,

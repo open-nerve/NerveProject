@@ -1,3 +1,4 @@
+import { observe } from "../mcp-proof";
 import { expect, type TestInfo } from "@playwright/test";
 import { changeProject, type Api } from "../api";
 import type { Database } from "../db";
@@ -18,6 +19,7 @@ export async function expectCreatedIssue(
   s: Awaited<ReturnType<typeof creationSample>>,
   explicit: boolean
 ) {
+  observe(10);
   const { member, admin, web, parent, due } = s;
   const rows = await db.query<{ id: string; sort_order: number }>(
     "SELECT id,sort_order FROM issues WHERE project_id=$1 AND deleted_at IS NULL ORDER BY sequence_id",
@@ -56,6 +58,7 @@ export async function expectIssueEditAndNote(
   s: Awaited<ReturnType<typeof editSample>>,
   stage: "refused" | "edited" | "followup"
 ) {
+  observe(11);
   const { issue, member, admin } = s;
   const done = stage !== "refused";
   const notes = stage === "followup" ? ["Ready", "Confirmed"] : done ? ["Ready"] : [];

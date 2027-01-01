@@ -1,3 +1,4 @@
+import { observe } from "../mcp-proof";
 export { expectTargetEpoch } from "./mcp-membership";
 export { expectClientBinding, expectConnectionVersion } from "./mcp-clients";
 
@@ -11,6 +12,7 @@ export async function expectConsentOutcome(
   user: string,
   allowed?: { workspace: string; project: string }
 ) {
+  observe(2);
   const rows = await db.query(
     `
    SELECT g.workspace_id, g.client_id, g.version::int, g.revoked_at IS NULL AS active,

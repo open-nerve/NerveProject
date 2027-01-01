@@ -1,3 +1,4 @@
+import { observe } from "../mcp-proof";
 import { expect, type TestInfo } from "@playwright/test";
 import type { Database } from "../db";
 import { password } from "../auth";
@@ -34,6 +35,7 @@ export async function membershipIDs(db: Database, sample: MemberWorld, recipient
 }
 
 export async function expectMembershipAndInvites(db: Database, sample: MemberWorld, addresses: string[]) {
+  observe(25);
   const { workspace, admin, member } = sample;
   const members = await db.query(
     `SELECT w.role AS workspace_role,w.is_active AND m.is_active AS active, m.role,

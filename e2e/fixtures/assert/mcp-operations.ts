@@ -1,3 +1,4 @@
+import { observe } from "../mcp-proof";
 import { expect } from "@playwright/test";
 import type { Database } from "../db";
 import type { decisionSample } from "../mcp-approval";
@@ -8,6 +9,7 @@ export async function expectOperationDecision(
   id: string,
   status: "approval_required" | "prepared" | "failed" | "ok"
 ) {
+  observe(9);
   const done = status === "ok";
   const [operation] = await db.query(
     `SELECT o.status, o.approved_at IS NOT NULL AS approved, o.step_count,

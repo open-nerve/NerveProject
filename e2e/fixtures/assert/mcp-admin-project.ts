@@ -1,3 +1,4 @@
+import { observe } from "../mcp-proof";
 import { expect, type TestInfo } from "@playwright/test";
 import { createLabel, createWorkspace, slugFor, type Api } from "../api";
 import type { Database } from "../db";
@@ -17,6 +18,7 @@ export async function expectProjectSetup(
   sample: Awaited<ReturnType<typeof projectSetupSample>>,
   ready: boolean
 ) {
+  observe(22);
   const { admin, workspace } = sample;
   const projects = await db.query<{ id: string }>("SELECT id FROM projects WHERE workspace_id=$1", [workspace.id]);
   expect(projects).toHaveLength(ready ? 1 : 0);
@@ -69,6 +71,7 @@ export async function expectProjectLifecycle(
   sample: Awaited<ReturnType<typeof projectLifecycleSample>>,
   stage: "before" | "lead" | "deleted"
 ) {
+  observe(23);
   const { web, admin, member, parent, child, issue } = sample;
   expect(
     await db.query(

@@ -1,3 +1,4 @@
+import { observe } from "../mcp-proof";
 import { expect, type TestInfo } from "@playwright/test";
 
 import { addProjectMembers, createProject, createWorkspace, inviteAndAccept, slugFor, type Api } from "../api";
@@ -37,6 +38,7 @@ export async function expectTargetEpoch(
   effective: Access,
   stage: Stage
 ) {
+  observe(4);
   const { member, workspace, web, ops } = world;
   const canWrite = stage === "issued" || stage === "promoted";
   const ended = stage === "removed" || stage === "rejoined";

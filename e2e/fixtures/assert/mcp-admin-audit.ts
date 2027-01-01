@@ -1,3 +1,4 @@
+import { observe } from "../mcp-proof";
 import type { ConnectionHistoryPage, ConnectionView, Connections } from "@nerve/api-client";
 import { expect, type TestInfo } from "@playwright/test";
 import { password } from "../auth";
@@ -76,6 +77,7 @@ export async function expectConnectionHistory(
   entries: string[],
   revoked: boolean
 ) {
+  observe(27);
   await expectOperationDecision(db, sample, sample.pending.id, "ok");
   expect(entries.filter((x) => x === "step.ok").length).toBe(2);
   for (const key of [

@@ -13,6 +13,19 @@ import type {
 import BrowserList from "./browser-list";
 import { privateProject } from "./mcp-privacy";
 
+function proof(test: TestCase, result: TestResult) {
+  const count = (name: string) => result.annotations.filter((a) => a.type === "m9-" + name).length;
+  const lane = /\((?:API|page), MCP\)/.test(test.title) ? "mcp" : test.title.includes("(API)") ? "api" : "page";
+  return {
+    lane,
+    common: count("common"),
+    calls: count("calls"),
+    pat: count("pat"),
+    session: count("session"),
+    protocol: count("protocol"),
+  };
+}
+
 function assertions(steps: TestStep[]): number {
   return steps.reduce((total, step) => total + Number(step.category === "expect") + assertions(step.steps), 0);
 }
@@ -24,7 +37,13 @@ export default class Evidence implements Reporter {
   onBegin(config: FullConfig, suite: Suite) {
     if (this.listing) new BrowserList().onBegin(config, suite);
   }
-  private tests: { id: string; browser: string; status: string; assertions: number }[] = [];
+  private tests: {
+    id: string;
+    browser: string;
+    status: string;
+    assertions: number;
+    proof?: ReturnType<typeof proof>;
+  }[] = [];
   printsToStdio() {
     return this.listing;
   }
@@ -38,6 +57,7 @@ export default class Evidence implements Reporter {
       browser: project.use.browserName ?? project.use.defaultBrowserType ?? "chromium",
       status: result.status,
       assertions: assertions(result.steps),
+      ...(sensitive ? { proof: proof(test, result) } : {}),
     });
     if (!sensitive) return;
     const failure = { message: `${id} private assertion failed` };

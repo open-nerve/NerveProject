@@ -1,9 +1,11 @@
+import { observe } from "../mcp-proof";
 import { expect } from "@playwright/test";
 import type { Database } from "../db";
 import { completedLinkCrawl } from "../links";
 import type { discussionSample } from "../mcp-discussion";
 
 export async function expectDiscussionState(db: Database, sample: Awaited<ReturnType<typeof discussionSample>>) {
+  observe(12);
   const { admin, member, issue, page } = sample;
   const subscribers = await db.query<{ subscriber_id: string }>(
     "SELECT subscriber_id FROM issue_subscribers WHERE issue_id=$1 AND deleted_at IS NULL",

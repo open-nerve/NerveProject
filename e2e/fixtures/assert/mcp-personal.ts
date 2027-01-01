@@ -1,3 +1,4 @@
+import { observe } from "../mcp-proof";
 export { expectIntakeState, expectTriageOutcome, expectDraftPublication } from "./mcp-intake";
 export { expectPlanningEffects, expectPersonalNavigation } from "./mcp-planning";
 
@@ -36,6 +37,7 @@ export async function expectFilePlacement(
   host: string,
   stage: Placement
 ) {
+  observe(21);
   const rows = await db.query<StoredAttachment>(
     `SELECT ${attachmentFacts}, f.scope_kind='issue' AND f.entity_type='ISSUE_ATTACHMENT'
        AND f.project_id=i.project_id AND f.workspace_id=i.workspace_id AS placed

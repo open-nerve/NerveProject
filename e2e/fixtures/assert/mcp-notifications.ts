@@ -1,3 +1,4 @@
+import { observe } from "../mcp-proof";
 import { expect } from "@playwright/test";
 import type { Database } from "../db";
 import type { InboxSample } from "../mcp-notifications";
@@ -13,6 +14,7 @@ export async function expectInboxState(
   sample: InboxSample,
   stage: "initial" | "ready" | "done"
 ) {
+  observe(19);
   const { ids, bob, slug } = sample;
   const done = stage === "done",
     changed = stage !== "initial";

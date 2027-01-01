@@ -1,3 +1,4 @@
+import { observe } from "./mcp-proof";
 import { randomBytes, createHash } from "node:crypto";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { createServer } from "node:net";
@@ -41,6 +42,11 @@ async function reserveAddress() {
 // simulated external client never follows a redirect to the public network.
 export function connectionClient(baseURL: string, clientID = defaultClientID) {
   const api = createApi(baseURL);
+  api.use({
+    onResponse({ request, response }) {
+      if (response.ok && request.headers.get("authorization")?.startsWith("Bearer nrv_pat_")) observe("pat");
+    },
+  });
   const resource = baseURL + "/api/mcp";
   const exchanges = new Map<string, string>();
   const refresh = new Map<string, string>();
@@ -78,7 +84,7 @@ export function connectionClient(baseURL: string, clientID = defaultClientID) {
     });
   }
   async function management(token: string, endpoint: string, body?: unknown) {
-    return fetch(baseURL + "/api/v0/me/" + endpoint, {
+    const response = await fetch(baseURL + "/api/v0/me/" + endpoint, {
       method: body ? "POST" : "GET",
       headers: {
         Origin: baseURL,
@@ -89,6 +95,8 @@ export function connectionClient(baseURL: string, clientID = defaultClientID) {
       body: body ? JSON.stringify(body) : undefined,
       redirect: "manual",
     });
+    if (response.ok && !token.startsWith("nrv_pat_")) observe("session");
+    return response;
   }
   async function present(token: string, handle: string) {
     const r = await management(token, "consents", { handle });
@@ -106,11 +114,13 @@ export function connectionClient(baseURL: string, clientID = defaultClientID) {
     expect(query.get("error")).toBe(denied ? "access_denied" : null);
     return { code: query.get("code")!, code_verifier: verifier! };
   }
-  function exchange(body: Record<string, string>) {
-    return fetch(baseURL + "/api/oauth/token", {
+  async function exchange(body: Record<string, string>) {
+    const response = await fetch(baseURL + "/api/oauth/token", {
       method: "POST",
       body: new URLSearchParams({ resource, client_id: clientID, ...body }),
     });
+    if (response.ok) observe("protocol");
+    return response;
   }
   async function redeem(raw: string, persistent = true) {
     const r = await exchange({ grant_type: "authorization_code", redirect_uri: receiver, ...validate(raw) });
@@ -178,6 +188,7 @@ export function connectionClient(baseURL: string, clientID = defaultClientID) {
       },
       body: "{}",
     });
+    if (r.ok) observe("protocol");
     const result: Probe = r.ok ? ((await r.json()) as Probe) : { projects: [], writable: [], ownOnly: [] };
     return { status: r.status, ...result };
   }

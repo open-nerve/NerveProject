@@ -1,3 +1,4 @@
+import { observe } from "../mcp-proof";
 import { expect, type TestInfo } from "@playwright/test";
 import type { Api } from "../api";
 import type { Database } from "../db";
@@ -20,6 +21,7 @@ type Graph = Awaited<ReturnType<typeof seedIssueGraph>>;
 // The source reads "blocking". Storage uses the opposite end as issue_id.
 // Check the targets by identity, including each side's independent activity.
 export async function expectIssueGraph(db: Database, f: Graph, stage: "initial" | "attached" | "related") {
+  observe(13);
   const { parent, first, second, target, web, admin } = f;
   const children = await db.query<{ id: string }>(
     `SELECT id FROM issues WHERE project_id=$1 AND parent_id=$2 AND deleted_at IS NULL`,
@@ -74,6 +76,7 @@ export async function expectIssueLifecycle(
   f: Lifecycle,
   stage: "initial" | "archived" | "restored" | "again" | "deleted"
 ) {
+  observe(14);
   const { admin, web, root, child, leaf, neighbor } = f;
   const deleted = stage === "deleted";
   const archived = stage === "archived" || stage === "again" || deleted;

@@ -1,8 +1,10 @@
+import { observe } from "../mcp-proof";
 import { expect } from "@playwright/test";
 import type { Database } from "../db";
 import type { seedPlanning, seedPersonalNavigation } from "../mcp-planning";
 
 export async function expectPlanningEffects(db: Database, f: Awaited<ReturnType<typeof seedPlanning>>) {
+  observe(18);
   const { sprint, next, shipping, admin, issue } = f;
   expect(
     await db.query(
@@ -34,6 +36,7 @@ export async function expectPersonalNavigation(
   f: Awaited<ReturnType<typeof seedPersonalNavigation>>,
   names: string[]
 ) {
+  observe(20);
   const { sprint, shipping, admin, workspace, web, hot } = f;
   expect(names).toEqual(["Crash"]);
   expect(

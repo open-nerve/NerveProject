@@ -91,7 +91,15 @@ export async function publish(root, run, signal) {
   check(keys(proof, "run status tests") && proof.run === run && ["passed", "failed"].includes(proof.status));
   check(Array.isArray(proof.tests) && proof.tests.length > 0);
   for (const entry of proof.tests) {
-    check(keys(entry, "assertions browser id status"));
+    if ("proof" in entry) {
+      check(keys(entry, "assertions browser id proof status") && entry.id !== "ordinary");
+      check(keys(entry.proof, "calls common lane pat protocol session"));
+      check(["page", "api", "mcp"].includes(entry.proof.lane));
+      for (const field of ["calls", "common", "pat", "protocol", "session"]) {
+        const n = entry.proof[field];
+        check(Number.isSafeInteger(n) && n >= 0 && n <= 10000);
+      }
+    } else check(keys(entry, "assertions browser id status"));
     check(typeof entry.id === "string" && /^(L(?:[1-9]|1[0-9]|2[0-7])|ordinary)$/.test(entry.id));
     check(["chromium", "firefox", "webkit"].includes(entry.browser));
     check(["passed", "failed", "timedOut", "skipped"].includes(entry.status));

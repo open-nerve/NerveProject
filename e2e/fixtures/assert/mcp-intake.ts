@@ -1,3 +1,4 @@
+import { observe } from "../mcp-proof";
 import { expect } from "@playwright/test";
 import type { Database } from "../db";
 import type { draftWorld, submissionWorld, triageWorld } from "../mcp-intake";
@@ -8,6 +9,7 @@ type Triage = Awaited<ReturnType<typeof triageWorld>>;
 type Draft = Awaited<ReturnType<typeof draftWorld>>;
 
 export async function expectIntakeState(db: Database, f: Submission, stage: "posted" | "edited" | "removed") {
+  observe(15);
   const deleted = stage === "removed";
   const rows = await db.query(
     `SELECT i.name, i.sequence_id::integer AS number, i.deleted_at IS NOT NULL AS deleted, t.deleted_at IS NOT NULL AS removed, t.status, s.name AS state,
@@ -32,6 +34,7 @@ export async function expectIntakeState(db: Database, f: Submission, stage: "pos
 }
 
 export async function expectTriageOutcome(db: Database, f: Triage, stage: "pending" | "accepted") {
+  observe(16);
   const done = stage === "accepted";
   const rows = await db.query(
     `SELECT i.priority, s.name AS state, t.status FROM issues i JOIN states s ON s.id=i.state_id JOIN intake_issues t ON t.issue_id=i.id WHERE i.id=$1 AND i.deleted_at IS NULL AND t.deleted_at IS NULL`,
@@ -55,6 +58,7 @@ export async function expectTriageOutcome(db: Database, f: Triage, stage: "pendi
 }
 
 export async function expectDraftPublication(db: Database, f: Draft, stage: "initial" | "saved" | "published") {
+  observe(17);
   const done = stage === "published";
   const name = stage === "initial" ? "First proposal" : "Revised proposal";
   const rows = await db.query(

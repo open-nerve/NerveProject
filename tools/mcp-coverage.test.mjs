@@ -1,0 +1,44 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { compare, evidence, late, management } from "./mcp-coverage.mjs";
+
+const row = (lane) => ({
+  id: "L10",
+  browser: "chromium",
+  status: "passed",
+  assertions: 3,
+  proof: { lane, common: 1, calls: Number(lane === "mcp"), pat: Number(lane === "api"), session: 0, protocol: 0 },
+});
+
+test("a page, a native write and an independent RPC each reach the same check", () => {
+  const sample = () => ["page", "api", "mcp"].map(row);
+  assert.deepEqual(evidence(sample(), 10), [1, 1, 1, 1]);
+  for (const [i, change] of [
+    [2, (r) => (r.proof.calls = 0)],
+    [2, (r) => (r.proof.pat = 1)],
+    [1, (r) => (r.proof.pat = 0)],
+    [0, (r) => (r.proof.common = 0)],
+    [2, (r) => (r.assertions = 0)],
+    [1, (r) => (r.status = "skipped")],
+  ]) {
+    const rows = sample();
+    change(rows[i]);
+    assert.throws(() => evidence(rows, 10), /L10/);
+  }
+  assert.throws(() => evidence(sample().slice(0, 2), 10), /L10/);
+  assert.throws(() => evidence(sample().concat(row("api")), 10), /L10/);
+});
+
+test("an omitted management route cannot fall into the native denominator", () => {
+  const before = ["getMe"];
+  const current = before.concat(management);
+  compare(before, current, management);
+  assert.throws(() => compare(before, current, management.slice(1)), /presentConsent/);
+  assert.throws(() => compare(before, current.slice(1), management), /getMe/);
+});
+
+test("rollback across a milestone leaves all 27 M9 stories invalid", () => {
+  const snapshot = Array.from({ length: 27 }, (_, i) => ({ id: "L" + (i + 1), until: "M9/P7" }));
+  for (const phase of ["M8/P8", "M8/closeout", "M9/P7"]) assert.equal(late(snapshot, phase).length, 27);
+  assert.equal(late(snapshot, "M9/P6").length, 0);
+});

@@ -1,3 +1,4 @@
+import { observe } from "../mcp-proof";
 import type { ConnectionSummary, Connections } from "@nerve/api-client";
 import { expect, type TestInfo } from "@playwright/test";
 
@@ -12,9 +13,11 @@ type Client = ReturnType<typeof connectionClient>;
 // Discover from the actual 401. Never fetch a URL from a response before
 // checking that it belongs to this worker's private loopback service.
 export async function expectClientBinding(client: Client, dynamic: boolean) {
+  observe(1);
   const { baseURL, resource } = client;
   const challenge = await fetch(resource, { method: "POST", redirect: "manual" });
   expect(challenge.status).toBe(401);
+  observe("protocol");
   const bearer = challenge.headers.get("www-authenticate") ?? "";
   const metadata = /^Bearer resource_metadata="([^"]+)", scope="nerve\.delegate"$/.exec(bearer)?.[1];
   expect(metadata).toBe(baseURL + "/.well-known/oauth-protected-resource/api/mcp");
@@ -89,6 +92,7 @@ export async function expectConnectionVersion(
   token: string,
   expected: { name: string; version: number; id?: string }[]
 ) {
+  observe(3);
   const r = await client.management(token, "connections");
   expect(r.status).toBe(200);
   const { items } = (await r.json()) as Connections;

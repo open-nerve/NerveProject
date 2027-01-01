@@ -1,3 +1,4 @@
+import { observedCall } from "./mcp-proof";
 import { isDeepStrictEqual } from "node:util";
 import { expect } from "@playwright/test";
 import type { AuthTokens } from "./auth";
@@ -157,6 +158,7 @@ export async function readClient(world: ReadWorld, token: string, legacy = false
     expect(isDeepStrictEqual(answer, r.structuredContent)).toBe(true);
     if (!writing) expect(answer.written).toBe(false);
     expect(!!r.isError).toBe(["failed", "needs_input", "partial", "unknown"].includes(answer.status));
+    observedCall(name);
     return answer;
   }
   async function rejected(name: string, args: Arguments = {}) {

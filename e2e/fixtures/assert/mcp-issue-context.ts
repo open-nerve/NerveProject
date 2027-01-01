@@ -1,3 +1,4 @@
+import { observe } from "../mcp-proof";
 import { expect, type TestInfo } from "@playwright/test";
 
 import type { Api } from "../api";
@@ -36,6 +37,7 @@ export async function expectIssueContext(
   ids: string[],
   route: "page" | "api" | "mcp"
 ) {
+  observe(8);
   const { member, issue } = fixture;
   const rows = await db.query<{ id: string; tied: boolean }>(
     `SELECT id, created_at=max(created_at) OVER() AS tied FROM issue_comments

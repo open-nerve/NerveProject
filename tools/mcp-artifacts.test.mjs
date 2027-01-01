@@ -100,3 +100,16 @@ test("no publish on a marker, damaged or nested archive, or a cancelled inspecti
   await assert.rejects(publish(root, run));
   assert.deepEqual(await readdir(path.dirname(report)), ["index.html"]);
 });
+
+test("runtime evidence accepts fixed counters only, with no text in any field", async (t) => {
+  const { root, proof } = await sample(t);
+  const counters = { lane: "api", calls: 0, pat: 1, session: 0, protocol: 0, common: 1 };
+  const entry = { ...summary.tests[0], proof: counters };
+  const store = (p) => writeFile(proof, JSON.stringify({ ...summary, tests: [{ ...entry, proof: p }] }));
+  await store(counters);
+  await publish(root, run);
+  for (const change of [{ extra: marker }, { calls: marker }, { lane: marker }, { protocol: -1 }]) {
+    await store({ ...counters, ...change });
+    await assert.rejects(publish(root, run));
+  }
+});
