@@ -64,7 +64,7 @@ async function tablesUnder(db: Database, parent: string, column: string): Promis
     historical.add("mcp_calls");
 
     // A receipt outlives a workspace for duplicate suppression. Its sole
-    // parent is the key, and its steps are the only cascading children.
+    // parent is the key. Only steps and file reservations cascade with it.
     const operation = await db.query(
       `SELECT format_type(atttypid, atttypmod) AS type, attnotnull AS required
        FROM pg_attribute WHERE attrelid='mcp_operations'::regclass AND attname='workspace_id'
@@ -79,7 +79,7 @@ async function tablesUnder(db: Database, parent: string, column: string): Promis
        JOIN pg_attribute b ON b.attrelid=c.confrelid AND b.attnum=c.confkey[1]
        WHERE c.contype='f' AND 'mcp_operations'::regclass IN (c.conrelid,c.confrelid)`
     );
-    expect(edges).toHaveLength(2);
+    expect(edges).toHaveLength(3);
     expect(edges).toContainEqual({
       source: "mcp_operations",
       child: "fingerprint",
@@ -89,15 +89,16 @@ async function tablesUnder(db: Database, parent: string, column: string): Promis
       arity: 1,
       valid: true,
     });
-    expect(edges).toContainEqual({
-      source: "mcp_operation_steps",
-      child: "operation_id",
-      parent: "mcp_operations",
-      target: "id",
-      action: "c",
-      arity: 1,
-      valid: true,
-    });
+    for (const source of ["mcp_operation_steps", "mcp_file_reservations"])
+      expect(edges).toContainEqual({
+        source,
+        child: "operation_id",
+        parent: "mcp_operations",
+        target: "id",
+        action: "c",
+        arity: 1,
+        valid: true,
+      });
     expect(withColumn).toContainEqual({ name: "mcp_operations" });
     historical.add("mcp_operations");
   }

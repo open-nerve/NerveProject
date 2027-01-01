@@ -123,6 +123,18 @@ test("scope catalog retains unknown columns and only accepts the exact lifetime 
       }
     }
   }
+  // A missing or non-cascading edge must not make operation history
+  // count as a third owner in the workspace graph.
+  await db.query("ALTER TABLE mcp_file_reservations DROP CONSTRAINT mcp_file_reservations_operation_id_fkey");
+  await expect(workspaceTables(db)).rejects.toThrow();
+  await db.query(
+    "ALTER TABLE mcp_file_reservations ADD FOREIGN KEY(operation_id) REFERENCES mcp_operations(id) ON DELETE RESTRICT"
+  );
+  await expect(workspaceTables(db)).rejects.toThrow();
+  await db.query(
+    "ALTER TABLE mcp_file_reservations DROP CONSTRAINT mcp_file_reservations_operation_id_fkey, ADD FOREIGN KEY(operation_id) REFERENCES mcp_operations(id) ON DELETE CASCADE"
+  );
+  expect(await workspaceTables(db)).toEqual(workspaces);
   expect(projects).toContain("project_members");
   expect(projects).not.toContain("oauth_project_limits");
 
