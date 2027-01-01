@@ -49,6 +49,11 @@ test("L3 (API): serialize competing approvals, replace one version and revoke it
         },
       };
     };
+    const duplicate = await prepare(" travel ");
+    expect((await c.management(token, "consents/decision", duplicate)).status).toBe(403);
+    await expectConnectionVersion(c, token, [office!, travel!]);
+    expect((await c.access(first)).status).toBe(200);
+    expect((await c.access(second)).status).toBe(200);
     const left = await prepare("Desktop"),
       right = await prepare("Laptop");
     const decisions = await Promise.all([left, right].map((body) => c.management(token, "consents/decision", body)));

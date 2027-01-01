@@ -151,12 +151,15 @@ func (s *Delegations) version(ctx context.Context, user uuid.UUID, v ConsentView
 		}
 		return uuid.NewV7(), 1, nil
 	}
-	if c.KeepExisting && v.Multiple && c.ReplaceID == nil && c.ReplaceVersion == nil {
-		for _, old := range v.Existing {
-			if strings.EqualFold(old.Name, strings.TrimSpace(c.Name)) {
-				return zero, 0, shared.Forbidden()
-			}
+	for _, old := range v.Existing {
+		if c.ReplaceID != nil && old.ID == *c.ReplaceID {
+			continue
 		}
+		if strings.EqualFold(old.Name, strings.TrimSpace(c.Name)) {
+			return zero, 0, shared.Forbidden()
+		}
+	}
+	if c.KeepExisting && v.Multiple && c.ReplaceID == nil && c.ReplaceVersion == nil {
 		return uuid.NewV7(), 1, nil
 	}
 	if c.KeepExisting || c.ReplaceID == nil || c.ReplaceVersion == nil {
