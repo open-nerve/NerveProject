@@ -105,6 +105,19 @@ func (p adminProjectPort) inspect(ctx context.Context, s mcp.NativeStep, lock bo
 			if s.Right == "J.delete" {
 				i.Users = slices.Clone(v.RowOwners)
 				check.ActiveMembers = len(v.Members)
+				live, _, err := p.project.AdminWorkspaceProjects(ctx, s.Workspace)
+				if err != nil {
+					return check, err
+				}
+				items, count, err := p.issue.ScopeRevision(ctx, s.Workspace, s.Project, live...)
+				if err != nil {
+					return check, err
+				}
+				other, err := p.composition.cascadeStamp(ctx, s.Workspace, []uuid.UUID{s.Project}, false)
+				if err != nil {
+					return check, err
+				}
+				i.Count = count
 				files, err := p.asset.ScopeEffects(ctx, s.Workspace, s.Project, lock)
 				if err != nil {
 					return check, err
@@ -112,7 +125,7 @@ func (p adminProjectPort) inspect(ctx context.Context, s mcp.NativeStep, lock bo
 				for _, f := range files {
 					i.Files = append(i.Files, f.ID)
 				}
-				facts = append(facts, files)
+				facts = append(facts, items, other, files)
 			}
 		case "J.delete_workflow":
 			if c.Kind == "label" {

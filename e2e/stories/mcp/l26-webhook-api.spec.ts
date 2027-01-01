@@ -1,5 +1,5 @@
 import { expectHookOwnership } from "../../fixtures/assert/mcp-admin";
-import { hookOwners, withHookWorker } from "../../fixtures/assert/mcp-admin-hook";
+import { hookCreationSample, hookOwners, withHookWorker } from "../../fixtures/assert/mcp-admin-hook";
 import { bearer, createPAT, password } from "../../fixtures/auth";
 import { approveOperation } from "../../fixtures/mcp-approval";
 import { writeAccess, writeClient } from "../../fixtures/mcp-operations";
@@ -83,5 +83,23 @@ test("L26 (API, MCP): outgoing tests require approval and the receipt only certi
     const attempts = await logs();
     expect(attempts).toHaveLength(1);
     expect(attempts[0]?.response_status).toBe(200);
+  });
+});
+
+test("L26 (API, MCP): an approved subscription still needs its owner's browser to submit", async ({
+  webhookReceiver,
+}, info) => {
+  await withHookWorker(info, async (world, db) => {
+    const address = webhookReceiver.url("/owner-review-only");
+    const { admin, space, client, answer } = await hookCreationSample(world, info, address);
+    await approveOperation(world, admin.tokens, answer.data.approval_url, password);
+    for (const name of ["get_operation", "continue_operation"]) {
+      const result = await client.call(name, { operation_ref: answer.data.operation_ref });
+      expect(result.status).toBe("pending");
+      expect(result.data.handoff).toBe("webhook");
+      expect(result.written).toBe(false);
+      expect(JSON.stringify(result).includes(address)).toBe(false);
+    }
+    expect(await db.query("SELECT id FROM webhooks WHERE workspace_id=$1", [space.id])).toHaveLength(0);
   });
 });

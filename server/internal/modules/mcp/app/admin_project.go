@@ -276,7 +276,7 @@ func (b *projectPlanner) describe(ctx context.Context, d ProjectPayload, s Nativ
 	case "J.unarchive":
 		parts = append(parts, "按当前角色恢复写入，已失效的授权不会自动恢复")
 	case "J.delete":
-		parts = append(parts, fmt.Sprintf("终止 %d 位成员资格，清理 %d 份文件（含准备中）", f.ActiveMembers, len(f.Impact.Files)))
+		parts = append(parts, fmt.Sprintf("终止 %d 位成员资格，删除 %d 条工作项（含归档）及其关联，清理 %d 份文件（含准备中）", f.ActiveMembers, f.Impact.Count, len(f.Impact.Files)))
 	case "J.update":
 		if c.Name != "" && c.Name != f.Name {
 			parts = append(parts, "项目列表将显示新名称")

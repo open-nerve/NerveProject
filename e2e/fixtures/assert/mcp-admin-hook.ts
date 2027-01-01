@@ -69,7 +69,7 @@ export async function hookCreationSample(world: ReadWorld, info: TestInfo, url: 
     request_key: "setup-hook",
   });
   expect(answer.status).toBe("approval_required");
-  return { admin, client, answer };
+  return { admin, space, client, answer };
 }
 
 export async function expectHookOwnership(

@@ -220,3 +220,30 @@ func TestMCPAdminFutureProjectsAreReadOnly(t *testing.T) {
 		t.Fatal("cross-project effects bypassed future read limits")
 	}
 }
+
+func TestMCPAdminWorkspaceCascadeDrift(t *testing.T) {
+	t.Parallel()
+	e := newExchangeRig(t)
+	w := e.world
+	d := e.delegateIssues(t, "alice", nil)
+	for _, change := range []struct {
+		name   string
+		change func()
+	}{
+		{"member", func() { w.makeMember(t, "walt", w.web, 15) }},
+		{"subscription", func() {
+			recv := newReceiver(t, func(received, int) (int, []byte) { return 200, nil })
+			w.newHook(t, "wanda", "acme", hookBody(recv.url("/private")))
+		}},
+		{"issue", func() { w.newWorkItemBy(t, "bob", w.web, `{"name":"After approval"}`) }},
+	} {
+		t.Run(change.name, func(t *testing.T) {
+			op := d.approved(t, "manage_workspace", planArgs{"action": "delete", "request_key": "before-" + change.name})
+			change.change()
+			d.tool(t, "continue_operation", op, "failed")
+			if len(queryIDs(t, w.pool, "SELECT id FROM workspaces WHERE id=$1 AND deleted_at IS NULL", w.acme)) != 1 {
+				t.Fatal("deleted on drift")
+			}
+		})
+	}
+}

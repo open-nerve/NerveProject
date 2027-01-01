@@ -140,10 +140,18 @@ func (c composition) workspaceImpact(ctx context.Context, ws uuid.UUID, cmd work
 			}
 			i.Files = append(i.Files, f.ID)
 		}
-		facts = append(facts, ids, revs, files)
+		rest, err := c.cascadeStamp(ctx, ws, ids, true)
+		if err != nil {
+			return i, "", err
+		}
+		issues, count, err := c.issue.ScopeRevision(ctx, ws, uuid.Nil(), ids...)
+		if err != nil {
+			return i, "", err
+		}
+		facts = append(facts, ids, revs, files, rest, issues)
 		i.Users = v.Members
 		i.Projects = ids
-		summary = fmt.Sprintf("删除工作区 %s 以及 %d 个项目、%d 名成员资格、%d 份邀请和相关偏好。工作项、订阅及 %d 个文件记录将随父级清理。原连接将失效。", target, len(ids), len(v.Roles), len(v.Invites), len(files))
+		summary = fmt.Sprintf("删除工作区 %s 以及 %d 个项目、%d 名成员资格、%d 份邀请和相关偏好。%d 个工作项、订阅及 %d 个文件记录将随父级清理。原连接将失效。", target, len(ids), len(v.Roles), len(v.Invites), count, len(files))
 	}
 	i.Stamp = projectStamp(facts...)
 	return i, summary, nil
