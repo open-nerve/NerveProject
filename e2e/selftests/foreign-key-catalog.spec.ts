@@ -111,11 +111,13 @@ test("scope catalog retains unknown columns and only accepts the exact lifetime 
   expect(workspaces).not.toContain("workspace_permission_guards");
   expect(workspaces).not.toContain("oauth_grants");
   expect(workspaces).not.toContain("mcp_calls");
-  await db.query(
-    "ALTER TABLE mcp_calls ADD CONSTRAINT unexpected_owner FOREIGN KEY(workspace_id) REFERENCES workspaces(id)"
-  );
-  await expect(workspaceTables(db)).rejects.toThrow();
-  await db.query("ALTER TABLE mcp_calls DROP CONSTRAINT unexpected_owner");
+  for (const action of ["CASCADE", "RESTRICT"]) {
+    await db.query(
+      `ALTER TABLE mcp_calls ADD CONSTRAINT unexpected_owner FOREIGN KEY(workspace_id) REFERENCES workspaces(id) ON DELETE ${action}`
+    );
+    await expect(workspaceTables(db)).rejects.toThrow();
+    await db.query("ALTER TABLE mcp_calls DROP CONSTRAINT unexpected_owner");
+  }
   expect(projects).toContain("project_members");
   expect(projects).not.toContain("oauth_project_limits");
 
