@@ -1,6 +1,8 @@
 // Run from the repository root against an independent, already sanitized run.json.
 // The P1 snapshot is read from git, never checked out over the current worktree.
+import { ROOT } from "./repo.mjs";
 import assert from "node:assert/strict";
+import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { comparePhase, parsePhase, PHASE_RE } from "./phase.mjs";
@@ -88,6 +90,8 @@ export function evidence(tests, i) {
 }
 
 if (import.meta.main) {
+  const reportPath = path.resolve(process.argv[2]);
+  process.chdir(ROOT);
   const read = (file) => readFileSync(file, "utf8");
   const baseline = (file) => execFileSync("git", ["show", "79bf193a2:" + file], { encoding: "utf8" });
   const parity = JSON.parse(read("tools/parity.json"));
@@ -133,7 +137,7 @@ if (import.meta.main) {
   assert.equal(new Set(contracts.map((c) => c.tool)).size, 43);
   assert.equal(new Set(contracts.map((c) => c.right)).size, 134);
   assert.equal(contracts.length, 134);
-  const report = JSON.parse(readFileSync(process.argv[2], "utf8"));
+  const report = JSON.parse(readFileSync(reportPath, "utf8"));
   assert.equal(report.status, "passed");
   const tests = report.tests.filter((r) => r.id !== "ordinary");
   const browsers = process.argv.includes("--browsers") ? ["chromium", "firefox", "webkit"] : ["chromium"];

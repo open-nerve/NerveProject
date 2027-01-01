@@ -1,0 +1,88 @@
+// Measure real dispatch, not declarations. Compile a disposable go test overlay;
+// neither the executable nor the submitted sources get an instrumentation switch.
+// Only allowlisted branch names and counters are printed, even on a failing run.
+import { ROOT } from "./repo.mjs";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
+if (import.meta.main) {
+  process.chdir(ROOT);
+  const file = path.resolve("server/internal/bootstrap/mcp_dispatch.go");
+  const cases = JSON.parse(readFileSync("server/internal/modules/mcp/domain/testdata/branches.json", "utf8"));
+  cases.push(...JSON.parse(readFileSync("server/internal/modules/mcp/domain/testdata/release-additions.json", "utf8")));
+  const counters = new Map(cases.map((c) => [c.right, [0, 0, 0]]));
+  assert.equal(counters.size, 136);
+
+  const dir = mkdtempSync(path.join(tmpdir(), "nerve-branches-"));
+  try {
+    const source = readFileSync(file, "utf8");
+    const marker = 'reply.Replayed = result.Data["replayed"] == true';
+    assert.equal(source.split(marker).length, 2);
+    const updated = source.replace(
+      marker,
+      marker +
+        `
+ if err == nil {
+    forged:=map[string]any{}
+    for k,v := range q.Args { forged[k]=v }
+    forged["caller"]="admin"
+    if _,matched:=q.Match(q.Tool,forged); matched { panic("forged principal accepted for dispatch") }
+    next := false
+    if hint, ok := reply.Structured["next"].(map[string]any); ok {
+      tool, _ := hint["tool"].(string)
+      args, _ := hint["arguments"].(map[string]any)
+      if _, matched := q.Match(tool, args); !matched { panic("unavailable next in dispatched answer") }
+      next = true
+    }
+    println("M9_BRANCH",b.Right,result.Status,next)
+ }`
+    );
+    const target = path.join(dir, "instrumented.go");
+    const overlay = path.join(dir, "test.json");
+    writeFileSync(target, updated);
+    writeFileSync(overlay, JSON.stringify({ Replace: { [file]: target } }));
+    const result = spawnSync(
+      "go",
+      [
+        "-C",
+        "server",
+        "test",
+        "-overlay=" + overlay,
+        "-v",
+        "-count=1",
+        "-parallel=3",
+        "-run",
+        "^TestMCP",
+        "-timeout=15m",
+        "./internal/bootstrap",
+      ],
+      { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, env: { ...process.env, GOMAXPROCS: "3" } }
+    );
+    if (result.status !== 0) {
+      for (const match of result.stdout.matchAll(/^--- FAIL: (TestMCP\w+)/gm)) console.error(match[1]);
+      throw new Error("instrumented test run failed");
+    }
+    for (const match of result.stdout.matchAll(/^M9_BRANCH ([A-Z]\.[a-z_]+) ([a-z_]+) (true|false)$/gm)) {
+      const count = counters.get(match[1]);
+      if (!count) {
+        console.error("unclassified branch", match[1]);
+        process.exitCode = 1;
+        continue;
+      }
+      const good = ["ok", "unchanged", "prepared", "previewed", "approval_required", "pending"].includes(match[2]);
+      count[good ? 0 : 1]++;
+      if (match[3] === "true") count[2]++;
+    }
+    let missed = 0;
+    for (const [name, [positive, other, next]] of counters) {
+      console.log(name, positive, other, next);
+      if (!positive) missed++;
+    }
+    if (missed) process.exitCode = 1;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
