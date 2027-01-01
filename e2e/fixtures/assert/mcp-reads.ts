@@ -59,7 +59,15 @@ export async function expectEligibleCandidates(db: Database, world: Awaited<Retu
   expect(terms).toEqual([{ completed: ["Done", "Shipped"], labels: ["Review"], issues: 0 }]);
 }
 
-export const fullRead = ["find_issues", "find_people", "get_brief", "get_context", "get_issue", "get_project"];
+export const fullRead = [
+  "find_issues",
+  "find_people",
+  "get_brief",
+  "get_context",
+  "get_issue",
+  "get_operation",
+  "get_project",
+];
 export const dailyRead = fullRead.filter((name) => name !== "get_project");
 
 // Only non-secret authorization facts. The test login has two connections

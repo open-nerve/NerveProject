@@ -44,7 +44,7 @@ export function connectionClient(baseURL: string, clientID = defaultClientID) {
   const exchanges = new Map<string, string>();
   const refresh = new Map<string, string>();
   let cookie = "";
-  async function start() {
+  async function start(scope = "nerve.read nerve.collaborate") {
     const state = random(),
       verifier = random();
     exchanges.set(state, verifier);
@@ -56,12 +56,12 @@ export function connectionClient(baseURL: string, clientID = defaultClientID) {
       resource,
       code_challenge_method: "S256",
       code_challenge: createHash("sha256").update(verifier).digest("base64url"),
-      scope: "nerve.read nerve.collaborate",
+      scope,
     });
     return baseURL + "/api/oauth/authorize?" + query;
   }
-  async function open() {
-    const r = await fetch(await start(), { redirect: "manual", headers: { cookie } });
+  async function open(scope?: string) {
+    const r = await fetch(await start(scope), { redirect: "manual", headers: { cookie } });
     expect(r.status).toBe(303);
     cookie = r.headers.get("set-cookie")!.split(";")[0]!;
     const location = new URL(r.headers.get("location")!);
@@ -217,7 +217,7 @@ export async function withConnection(
           multiple: true,
           redirect_uris: [receiver],
           token_endpoint_auth_method: "none",
-          scopes: ["nerve.read", "nerve.collaborate"],
+          scopes: ["nerve.read", "nerve.collaborate", ...(features.real ? ["nerve.delegate"] : [])],
         }))
       ),
       { mode: 0o600 }

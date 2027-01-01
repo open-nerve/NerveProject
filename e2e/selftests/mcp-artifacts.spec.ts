@@ -37,6 +37,37 @@ test("L1 (page) private failure", async ({ page, db, nerve }, info) => {
 });
 `;
 
+// Exercise the real, isolated browser review too. A failure or worker interruption can
+// happen while private content is on screen and before the owner takes a decision.
+const approvalProbe = `
+import { test, expect } from "../../../fixtures/test";
+import { withConnection } from "../../../fixtures/connections";
+import { decisionSample } from "../../../fixtures/mcp-approval";
+import { writeFileSync } from "node:fs";
+
+test("L9 (page) private approval failure", async ({ db, signedInPage }, info) => {
+  await withConnection(db, async (world) => {
+    const values = process.env.SYNTHETIC_VALUES.split(",");
+    const body = values.join(" ");
+    const sample = await decisionSample(world, info, values[3]);
+    const pending = await sample.plan("approval-failure");
+    const page = await signedInPage(sample.admin.tokens, world.baseURL);
+    await page.goto(pending.link);
+    await expect(page.locator('button[value="approve"]')).toBeVisible();
+    await expect(page.locator("ol")).toContainText("WEB-1");
+    await page.evaluate(value => {
+      document.querySelector("ol").append(value);
+      console.log(value);
+    }, body);
+    console.log(body);
+    process.stderr.write(body);
+    writeFileSync("started", JSON.stringify([db.name, info.workerIndex]));
+    if (process.env.INTERRUPT_RUN) await new Promise(() => {});
+    expect(body, body).toBe("intentionally different");
+  }, {real:true});
+});
+`;
+
 const ordinary = `
 import { test, expect } from "../../fixtures/test";
 import { writeFileSync } from "node:fs";
@@ -68,18 +99,21 @@ async function scanned(file: string) {
   return code === 0;
 }
 
-type Scenario = "original" | "isolated" | "cancelled";
+type Scenario = "original" | "isolated" | "cancelled" | "approval" | "approval-cancelled";
 
 // Never pass raw output through expect or an exception. Even a broken privacy guard must not
 // turn this self-test into a way to put a deliberately unsafe report in the outer run's results.
 async function scenario(kind: Scenario) {
+  const onApproval = kind.startsWith("approval");
+  const interrupt = kind === "cancelled" || kind === "approval-cancelled";
+  const publishable = kind === "isolated" || kind === "approval";
   const root = await mkdtemp(path.join(e2e, ".mcp-private-"));
   const markers = ["callback", "invitation", "secret", "content"].map(
     (field) => `M9_${"SENTINEL"}_${field}_${randomBytes(12).toString("hex")}`
   );
   try {
     await mkdir(path.join(root, "stories/mcp"), { recursive: true });
-    await writeFile(path.join(root, "stories/mcp/probe-page.spec.ts"), probe);
+    await writeFile(path.join(root, "stories/mcp/probe-page.spec.ts"), onApproval ? approvalProbe : probe);
     if (kind === "isolated") await writeFile(path.join(root, "stories/plain.spec.ts"), ordinary);
     await writeFile(
       path.join(root, "playwright.config.ts"),
@@ -98,7 +132,7 @@ async function scenario(kind: Scenario) {
         PLAYWRIGHT_HTML_OUTPUT_DIR: path.join(root, "playwright-report"),
         SYNTHETIC_VALUES: markers.join(","),
         NERVE_E2E_ARTIFACT_RUN: "1-1-1",
-        INTERRUPT_RUN: kind === "cancelled" ? "yes" : "",
+        INTERRUPT_RUN: interrupt ? "yes" : "",
       },
       stdio: ["ignore", "pipe", "pipe"],
       timeout: 60_000,
@@ -112,7 +146,7 @@ async function scenario(kind: Scenario) {
     child.stderr.on("data", (chunk) => {
       output += String(chunk);
     });
-    if (kind === "cancelled") {
+    if (interrupt) {
       while (child.exitCode === null && child.signalCode === null && !existsSync(path.join(root, "started")))
         await sleep(50);
       child.kill("SIGINT");
@@ -142,6 +176,9 @@ async function scenario(kind: Scenario) {
       ).toBe(false);
       const [db, worker] = JSON.parse(await readFile(path.join(root, "started"), "utf8"));
       expect(db.startsWith("e2e_mcp_")).toBe(true);
+      if (onApproval) {
+        expect(names.some((name) => /(?:database\.sql|trace\.zip|\.webm|\.png)$/.test(name))).toBe(false);
+      }
       if (kind === "isolated") {
         const [other, otherWorker] = JSON.parse(await readFile(path.join(root, "adjacent"), "utf8"));
         expect(db).not.toBe(other);
@@ -166,15 +203,15 @@ async function scenario(kind: Scenario) {
       env: { ...process.env, NERVE_E2E_ARTIFACT_RUN: "1-1-1" },
     });
     const [checkedCode] = await once(checked, "close");
-    expect(checkedCode === 0, "upload only a completed, sanitized run").toBe(kind === "isolated");
+    expect(checkedCode === 0, "upload only a completed, sanitized run").toBe(publishable);
     const published = (await files(root)).filter((file) => file.includes("/verified-"));
-    expect(published.length).toBe(kind === "isolated" ? 1 : 0);
-    if (kind === "isolated") {
+    expect(published.length).toBe(publishable ? 1 : 0);
+    if (publishable) {
       const report = JSON.parse(await readFile(published[0]!, "utf8"));
       expect(
         report.tests.some(
           (row: { id: string; status: string; assertions: number }) =>
-            row.id === "L1" && row.status === "failed" && row.assertions > 0
+            row.id === (onApproval ? "L9" : "L1") && row.status === "failed" && row.assertions > 0
         )
       ).toBe(true);
       expect(await scanned(published[0]!)).toBe(true);
@@ -187,6 +224,11 @@ async function scenario(kind: Scenario) {
 test("MCP artifacts: failure, a neighbouring ordinary failure and cancellation", async () => {
   test.setTimeout(220_000);
   for (const kind of ["original", "isolated", "cancelled"] as const) await scenario(kind);
+});
+
+test("MCP artifacts: an open approval on failure and cancellation", async () => {
+  test.setTimeout(180_000);
+  for (const kind of ["approval", "approval-cancelled"] as const) await scenario(kind);
 });
 
 test("MCP projects: the default collects both versions, all three browsers collect only the page", async () => {

@@ -69,7 +69,7 @@ export async function readAccess(
 
 // Independent wire client. Neither an SDK nor the production transport
 // constructs our frames. No reporter or attachment receives a response body.
-export async function readClient(world: ReadWorld, token: string, legacy = false) {
+export async function readClient(world: ReadWorld, token: string, legacy = false, writing = false) {
   const version = legacy ? "2025-11-25" : "2026-07-28";
   let seq = 0;
   async function rpc(method: string, params: Arguments = {}, failure = false): Promise<Arguments> {
@@ -137,7 +137,7 @@ export async function readClient(world: ReadWorld, token: string, legacy = false
     do {
       const page = await rpc("tools/list", cursor ? { cursor } : {});
       const next = page.tools as Card[];
-      expect(next.every((c) => c.annotations.readOnlyHint && c.description && c.inputSchema)).toBe(true);
+      expect(next.every((c) => (writing || c.annotations.readOnlyHint) && c.description && c.inputSchema)).toBe(true);
       cards.push(...next);
       cursor = page.nextCursor;
       if (cursor && (!next.length || cards.length > 100)) throw new Error("Unbounded directory");
@@ -155,8 +155,8 @@ export async function readClient(world: ReadWorld, token: string, legacy = false
     expect(text.includes(token) || /https?:\/\/.*[?&](?:signature|X-Amz-Signature)=/i.test(text)).toBe(false);
     const answer = JSON.parse(text) as Answer;
     expect(isDeepStrictEqual(answer, r.structuredContent)).toBe(true);
-    expect(answer.written).toBe(false);
-    expect(!!r.isError).toBe(answer.status !== "ok");
+    if (!writing) expect(answer.written).toBe(false);
+    expect(!!r.isError).toBe(["failed", "needs_input", "partial", "unknown"].includes(answer.status));
     return answer;
   }
   async function rejected(name: string, args: Arguments = {}) {
