@@ -232,7 +232,7 @@ func (s *Delegations) current(ctx context.Context, g DelegatedGrant, scope strin
 			saved[p.ID] = row
 		}
 	}
-	out, projects := effectiveLimits(w, saved)
+	out, projects := restrictedLimits(w, saved, x.AllProjects)
 	workspace := intersect(x.WorkspaceRights, w.Rights)
 	if active != nil {
 		*active = w
