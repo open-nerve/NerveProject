@@ -106,6 +106,16 @@ async function asBoard(page: Page): Promise<void> {
   await expect(text(NAMES.issue)(page)).toBeVisible();
 }
 
+// This ordinary tour visits only the empty list and a page without a pending
+// request. Decisions and details belong to the isolated connection stories.
+async function noDecision(page: Page, watch: PageWatch) {
+  const privateRequests = watch.requestUrls.filter((url) =>
+    /^\/api\/v0\/me\/(?:consents(?:\/|$)|connections\/)/.test(new URL(url).pathname)
+  );
+  expect(privateRequests.length).toBe(0);
+  await expect(main(page).locator('button[value="allow"], button[value="disconnect"]')).toHaveCount(0);
+}
+
 type More = Partial<Pick<TourStop, "address" | "redirectsTo" | "act">>;
 /** A stop of ①, ② or ③: its route, its page, its main area and what more it has. */
 const stopOf =
@@ -214,6 +224,23 @@ export const TOUR: readonly TourStop[] = [
     set("/settings/profile/:profileTabId", `the account's settings, ${tab}`, shown, {
       address: `/settings/profile/${tab}`,
     })
+  ),
+  set("/settings/connections", "the account's empty connected apps", text("No apps are connected to this account."), {
+    act: async (page, watch) => {
+      await expect(heading("Connected apps")(page)).toBeVisible();
+      await noDecision(page, watch);
+    },
+  }),
+  set(
+    "/settings/connections/authorize",
+    "a connection review with no request",
+    text("This request is unavailable or expired. Try again or start a new request from the app."),
+    {
+      act: async (page, watch) => {
+        await expect(button("Try again")(page)).toBeVisible();
+        await noDecision(page, watch);
+      },
+    }
   ),
 ];
 
