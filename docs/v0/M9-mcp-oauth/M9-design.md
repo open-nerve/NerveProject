@@ -1,6 +1,6 @@
 # M9 内置 MCP Server 与 OAuth 2.1 委托授权
 
-> 2027-01-01 正式立项。业务基线 `main@082de1da8c2ee6a48d52df5bc25d1bf1fa65c82b`，承接初稿 `108f22636` 和复审 `79eea0610`。本次完成范围、故事和实施计划的登记。当前尚无 MCP 服务、OAuth 授权端点或测试成绩。
+> 2027-01-01 正式立项。业务基线 `main@082de1da8c2ee6a48d52df5bc25d1bf1fa65c82b`，承接初稿 `108f22636` 和复审 `79eea0610`。按[阶段进度](#14-进度与裁定)逐项实施、复核并记录验收证据。
 >
 > 从 [Phase 进度表](#14-进度与裁定)进入各阶段的规格与计划。共 27 个用户故事、68 个实施任务、269 个执行步骤和 54 项阶段验收标准。实施按 P1 至 P8 串行推进，完成标准见[第 13 节](#13-完成标准)。
 >
@@ -248,11 +248,11 @@ Agent 只收可执行分支。已知编号直接办理，同名集中澄清，�
 
 ## 14. 进度与裁定
 
-专项状态只记在[总体进度表](../v0-design.md#94-里程碑进度表)。这里记录实施进度。规格与计划已编制，未启动实施。完成评审后将最后一列替换为评审记录链接与实际结论。
+专项状态只记在[总体进度表](../v0-design.md#94-里程碑进度表)。这里记录实施进度。只在该阶段退出检查通过后更新评审与结论。
 
 | Phase | 状态 | 任务数 | 验收项 | 文档 | 评审 |
 |---|---|---:|---|---|---|
-| P1 契约与共用端口 | 未开始 | 7 | P1-A1–A6 | [规格](specs/P1-contracts-ports.md) · [计划](plans/P1-contracts-ports.md) | 待实施 |
+| P1 契约与共用端口 | 已通过 | 7 | P1-A1–A6 | [规格](specs/P1-contracts-ports.md) · [计划](plans/P1-contracts-ports.md) | [P1 评审](reviews/P1-contracts-ports-review.md) · 0 个线上工具，允许进入 P2 |
 | P2 OAuth 与连接管理 | 未开始 | 8 | P2-A1–A6 | [规格](specs/P2-oauth-connections.md) · [计划](plans/P2-oauth-connections.md) | 待实施 |
 | P3 MCP 协议与只读查询 | 未开始 | 9 | P3-A1–A6 | [规格](specs/P3-mcp-reads.md) · [计划](plans/P3-mcp-reads.md) | 待实施 |
 | P4 工作项、批准与续办 | 未开始 | 9 | P4-A1–A7 | [规格](specs/P4-issue-operations.md) · [计划](plans/P4-issue-operations.md) | 待实施 |
