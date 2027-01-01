@@ -62,6 +62,7 @@ func TestMCPCalledDiscussion(t *testing.T) {
 }
 
 func TestMCPCalledReactions(t *testing.T) {
+	t.Parallel()
 	for _, target := range []string{"issue", "comment"} {
 		t.Run(target, func(t *testing.T) {
 			t.Parallel()
@@ -111,6 +112,7 @@ func TestMCPCalledReactions(t *testing.T) {
 }
 
 func TestMCPCalledLinks(t *testing.T) {
+	t.Parallel()
 	for _, target := range []string{"issue", "module"} {
 		t.Run(target, func(t *testing.T) {
 			t.Parallel()

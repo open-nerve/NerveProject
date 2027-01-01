@@ -13,6 +13,7 @@ import (
 // committed batch and the next selection. Remaining unread rows alone
 // cannot tell which transaction actually marked the last row.
 func TestMCPRecoveryNotificationBatches(t *testing.T) {
+	t.Parallel()
 	for _, fault := range []string{"other-tab", "skip-locked"} {
 		t.Run(fault, func(t *testing.T) {
 			t.Parallel()

@@ -151,6 +151,7 @@ func recoveryDecision(t *testing.T, a map[string]any, status, next string) {
 }
 
 func TestMCPRecovery(t *testing.T) {
+	t.Parallel()
 	t.Run("abandoned-claim", abandonedClaim)
 	t.Run("comment", func(t *testing.T) { lostCommit(t, false) })
 	t.Run("consume-draft", func(t *testing.T) { lostCommit(t, true) })

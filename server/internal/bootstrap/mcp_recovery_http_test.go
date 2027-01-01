@@ -214,6 +214,7 @@ AND other.query LIKE '-- name: '||$2::text||' %')`, int64(holder.Conn().PgConn()
 }
 
 func TestMCPRevokeWhileWaiting(t *testing.T) {
+	t.Parallel()
 	for _, fault := range []string{"demote", "switch", "revoke", "expire", "other-device", "switch-rollback"} {
 		for _, last := range []bool{false, true} {
 			if last && fault != "demote" && fault != "switch" && fault != "revoke" {
@@ -378,6 +379,7 @@ FOR EACH ROW WHEN (OLD.generation IS DISTINCT FROM NEW.generation) EXECUTE FUNCT
 // revocation must stop the field update. A rolled-back second receipt can
 // instead be explicitly resumed, using the revision saved by T.accept.
 func TestMCPRecoveryTriage(t *testing.T) {
+	t.Parallel()
 	for _, fault := range []string{"revoke", "followup-rollback"} {
 		t.Run(fault, func(t *testing.T) {
 			t.Parallel()

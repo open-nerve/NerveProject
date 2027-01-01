@@ -16,7 +16,7 @@ import (
 // budgetOrigin raises the outer HTTP deadline to a minute. Losing the inner
 // cap must fail here, not just in a test that returns DeadlineExceeded itself.
 func TestMCPReleaseSlowDependency(t *testing.T) {
-	t.Parallel()
+	alone(t, timesItself)
 	pool := openPool(t, pgtest.NewDatabase(t))
 	attempt := 0
 	h := budgetOrigin(t, budgetConfig(), mcpBudgetSession, func(ctx context.Context, a identity.DelegatedAccess, q mcp.ToolRequest) (mcp.ToolReply, error) {
