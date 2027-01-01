@@ -23,6 +23,11 @@ func serverPaths(t *testing.T, a *app, dirs fs.FS) []string {
 	t.Helper()
 	paths := map[string]bool{}
 	for _, pattern := range a.router.Patterns() {
+		// These two protocol patterns begin with a dot, which no workspace
+		// slug can contain. The full router contract still counts both.
+		if pattern == "/.well-known" || pattern == "/.well-known/" {
+			continue
+		}
 		path := pattern
 		if _, rest, ok := strings.Cut(pattern, " "); ok {
 			path = rest

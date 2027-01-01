@@ -99,6 +99,13 @@ function d1({ config, blocks }) {
     if (!rows.has(section)) report(ref.begin, `section ${section} of config.yaml has no row`);
   }
   for (const [section, count] of rows) if (count > 1) report(ref.begin, `section ${section} has ${count} rows`);
+  for (const key of ["enabled", "cimd", "allow_loopback"]) {
+    if (config.mcp?.[key] !== false) report(ref.begin, `mcp.${key} must default to false`);
+  }
+  for (const key of ["dcr_redirect_uris", "trusted_origins"]) {
+    const value = config.mcp?.[key];
+    if (!Array.isArray(value) || value.length !== 0) report(ref.begin, `mcp.${key} must default to []`);
+  }
   return { problems, count: `config reference: ${rows.size} sections, ${keys} keys` };
 }
 

@@ -32,6 +32,7 @@ func assertStorageDriverRoutes(t *testing.T, a *app, driver string) {
 		t.Fatalf("unknown storage contract driver %q", driver)
 	}
 	want := append([]string{"GET /healthz", "GET /readyz", "/api/", "/"}, storage...)
+	want = append(want, "/api/mcp", "/api/mcp/", "/api/oauth", "/api/oauth/", "/.well-known", "/.well-known/")
 	for _, op := range apitest.Load(t).Operations() {
 		want = append(want, op.Pattern())
 	}

@@ -342,6 +342,7 @@ rm compose.override.yaml && docker compose up -d --wait
 | `auth` | `signup_enabled`、`access_token_ttl`、`session_ttl`、`refresh_deadline`、`session_cleanup_interval`、`jwt.private_key_file`、`password.argon2_memory_kib`、`password.argon2_iterations`、`password.argon2_parallelism`、`password.max_concurrent_hashes`、`password.max_wait` | 注册、访问令牌与会话的期限、签名密钥、口令的哈希 | “注册”“签名密钥” |
 | `ratelimit` | `ipv6_prefix_len`、`anonymous`、`auth_failure`、`authenticated`、`login_ip`、`login_ip_email`、`register_ip`、`password_user` | 按客户端 IP、凭据与账户的限流 | “反向代理”“注册” |
 | `clock` | `offset` | 业务时钟的偏移（只 test 可非零） | “后台任务与自动归档” |
+| `mcp` | `enabled`、`public_url`、`allow_loopback`、`cimd`、`dcr_redirect_uris`、`clients_file`、`trusted_origins` | 协议入口、规范地址、客户端准入与浏览器来源 | “外部 Agent 委托” |
 | `outbound` | `allow_cidrs` | 链接抓取的地址放行（只 test 可非空） | —（“链接抓取与出站安全”一节） |
 | `webhook` | `allow_cidrs`、`delivery_enabled`、`retry_delays`、`disable_after`、`relink_interval`、`log_retention`、`max_per_workspace` | Webhook 的地址放行、投递的总开关、重试与停用、补链、投递记录的保留、每个工作区的上限 | “Webhook 的出站”“接口调用日志”（投递记录的清理） |
 | `audit` | `retention` | 接口调用日志的保留 | “接口调用日志” |
@@ -503,6 +504,32 @@ rm compose.override.yaml && docker compose up -d --wait
   - **怎么改**：改 `compose.yaml` 开头 `x-logging` 的 `max-size`、`max-file`，再 `docker compose up -d --wait`。
   - **容器重建时，旧日志跟着旧容器删掉**：改了 `compose.yaml` 或换了镜像（升级）之后的 `up` 会重建，`stop` 再 `up` 不会。要留的先存下来：`docker compose logs nerve > nerve.log`。
   - 记多细由 `log.level` 定（`debug`、`info`、`warn`、`error`，默认 `info`），格式由 `log.format` 定（`json`、`text`，默认 `json`）。后台任务用的库 River 自己的日常记录（例如每隔几秒报一次各队列跑了几个任务）只在 `debug` 时出现，它的告警与出错照常记。
+
+## 外部 Agent 委托
+
+默认关闭。启用前把 `mcp.public_url` 设为浏览器和 Agent 都能访问的同一个 HTTPS 源，例如 `https://nerve.example.com`，不含路径、查询或结尾斜杠。把 `/api/mcp`、`/api/oauth/` 和 `/.well-known/` 原样转发给服务，保留 Host、Authorization、WWW-Authenticate 和 MCP 协议头。代理按部署设置 `server.trusted_proxies`，清除外部伪造的转发头。日志和追踪禁记查询串、表单、请求头、会话、响应体及完整回调。浏览器同源访问无需额外放行，跨源时只向 `mcp.trusted_origins` 加精确的受信源。只在 dev 或 test 显式设置 `mcp.allow_loopback=true` 才允许将规范源设为 HTTP 回环地址。
+
+配置至少一种可用的客户端准入方式，再设置 `mcp.enabled=true` 并重启。唯一连接地址是规范源加 `/api/mcp`。无凭证 POST 应得 401 和 Bearer 发现挑战，不能跳到登录页。登记客户端后仍须本人同意。各方式可独立启用。
+
+- **预注册**　为 `mcp.clients_file` 指定服务账号可读的独立 JSON 文件，按只读文件挂载，避免放入 Web 静态资源。公共客户端示例为 `[{"client_id":"agent","client_name":"Agent","token_endpoint_auth_method":"none","redirect_uris":["https://agent.example.org/callback"],"scopes":["nerve.read"]}]`。机密客户端使用 `client_secret_basic` 和 `secret_sha256`，只保存高熵随机密钥的 SHA-256 十六进制摘要。仅已识别的本机原生应用可设 `native=true`，并只对登记的回环 IP 允许端口浮动。只向已验证能隔离多凭据的客户端授予 `multiple=true`。改文件后重启生效。
+- **元数据文档**　`mcp.cimd=true` 允许公共客户端用带路径的 HTTPS 地址作 client_id。服务端限制公网出站，禁止重定向。文档须含一致的 client_id、client_name 和合法 redirect_uris。名称由应用自报，不能证明身份。
+- **兼容动态登记**　`mcp.dcr_redirect_uris` 默认为空。仅列出预先核对过的 HTTPS 回调完整地址后才公布登记端点。仅可注册公共 Web 客户端，显式使用 none。每个部署最多 256 个持久登记名额，禁用后保留记录，避免历史客户端标识被复用。移出白名单即拒绝相应登记的后续认证。
+
+**从备份恢复**　先停止所有副本，保持入口关闭。迁移完成后、服务接流量前，用数据库所有者在恢复库执行下列事务。交互和证明由浏览器绑定级联清理，旧令牌及尚未换取令牌的授权码因授权被撤销而失效。检查末尾两项均为零，再复核当前客户端登记和回调，按需重新启用。用户需要重新同意。恢复时不要把客户端配置、日志或数据库内容交给 Agent。
+
+```sql
+BEGIN;
+DELETE FROM oauth_browsers;
+WITH revoked AS (
+  UPDATE oauth_grants SET revoked_at = now()
+  WHERE revoked_at IS NULL RETURNING user_id, connection_id
+)
+INSERT INTO delegation_events(id, actor_id, connection_id, event, created_at)
+SELECT uuidv7(), user_id, connection_id, 'invalidated', now() FROM revoked;
+SELECT (SELECT count(*) FROM oauth_interactions) AS pending,
+       (SELECT count(*) FROM oauth_grants WHERE revoked_at IS NULL) AS active;
+COMMIT;
+```
 
 ## 链接抓取与出站安全
 

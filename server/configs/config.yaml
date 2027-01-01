@@ -84,6 +84,17 @@ ratelimit:
 clock:
   offset: 0s
 
+# 委托授权默认关闭。public_url 只写规范 HTTPS 源，不带路径或末尾斜杠。
+# clients_file 是预注册 JSON 文件路径。仅精确列出的 HTTPS 回调可动态登记。
+mcp:
+  enabled: false
+  public_url: ""
+  allow_loopback: false
+  cimd: false
+  dcr_redirect_uris: []
+  clients_file: ""
+  trusted_origins: []
+
 # 链接抓取的地址放行（CIDR 列表），仅 NERVE_ENV=test 可非空；dev/prod 必须为空。
 # 环境变量仍用逗号列表，例如 NERVE_OUTBOUND__ALLOW_CIDRS=127.0.0.1/32,::1/128。
 outbound:

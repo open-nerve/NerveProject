@@ -109,6 +109,7 @@ func (c Config) validateKeys(fail failFunc) {
 		}
 	}
 	c.Webhook.validate(fail)
+	c.MCP.validate(c.Env, fail)
 	c.Audit.validate(fail)
 	c.Auth.validate(c.Env, fail)
 	switch {
