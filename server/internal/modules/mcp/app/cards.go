@@ -13,39 +13,59 @@ import (
 type object = map[string]any
 
 var hints = map[string]string{
-	"project":        "项目键（如 WEB）或本连接的项目引用。",
-	"issue":          "完整编号（如 WEB-42）、本站链接或本连接的 issue ref。不会模糊匹配。",
-	"source":         "已知源工作项。查询关联候选时与 purpose 同时传。",
-	"cursor":         "原样使用上一页的 cursor，不得更改原查询。",
-	"section_cursor": "同一工作项和分区返回的下一页凭据，和 issue 一起传。",
-	"query":          "非空标题片段、序号或完整编号。不搜正文。",
-	"purpose":        "指定候选关系类型，同时传入 source。",
-	"filters":        "传一个或多个筛选条件，全部满足才会命中。",
-	"open":           "true 表示待办、未开始或进行中。",
-	"profile":        "按成员主页查清单。传 person 和 relation，受成员页权限限制。",
-	"assignee":       "指定 me、none 或已选择的指派候选引用。",
-	"assignees":      "多个指派人用引用数组，查本人可传 [\"me\"]。",
-	"state":          "项目内的状态引用。",
-	"state_group":    "状态组，例如 started 或 completed。",
-	"cycle":          "指定项目后，可按迭代引用筛选。",
-	"modules":        "指定项目后，可按模块引用筛选。",
-	"labels":         "项目内的标签引用数组。",
-	"archived":       "限指定项目，true 表示仅查已归档项。",
-	"created_by":     "创建人，自己用 me。",
-	"mention":        "提及的人，自己用 me。",
-	"subscriber":     "关注人，自己用 me。",
-	"sub_issue":      "默认包含子项，false 排除子项。",
-	"limit":          "条数，默认 10，最多 25。",
-	"comments_limit": "最近留言条数，默认 2，范围 1 到 10。",
-	"need":           "指定要核对的连接信息。",
-	"include":        "只指定一个要展开的分区。",
-	"person":         "当前人用 me，其他人用可见的指派候选引用。",
-	"relation":       "按被指派、创建或关注的关系选择工作项。",
-	"period":         "限定日期窗口，起止均按项目当地日历。",
-	"start":          "起始日期，格式 YYYY-MM-DD。",
-	"end":            "结束日期，格式 YYYY-MM-DD。",
-	"due":            "截止日期或区间，例如 2026-08-01..2026-08-31。",
-	"priority":       "优先级，例如 high。",
+	"request_key":       "同一意图复用同一键（1–64 位非敏感 ASCII）。参数变更用新键。断线先查 get_operation。",
+	"tool":              "最初发起的工具名，与原请求键一起查询。",
+	"preview":           "true 仅看影响，不执行、不留可续办单。",
+	"operation_ref":     "复制上次返回的 operation_ref。不要传审批 ID 或更改计划。",
+	"revision":          "复制当前对象完整 revision，含秒的小数部分。过期请重读。",
+	"comment_ref":       "复制此项评论分区的 comment_ref。",
+	"link_ref":          "复制此项网址分区的 link_ref。",
+	"relation_ref":      "复制源项关系分区的 relation_ref。",
+	"comment":           "字段修改后另发一条纯文本评论。部分成功时只续办余项。",
+	"unassigned":        "明确要求无人负责时传 true。项目有默认负责人会停止。",
+	"mentions":          "显式提及用合格成员姓名或 mention 引用。文本 @ 不会替代授权。",
+	"changes":           "仅列希望改变的字段。集合优先用增减，覆盖需完整修订和本人批准。",
+	"due_shift_days":    "在原截止日上增加日历天数。不能与 due 或清除截止日并用。",
+	"issues":            "明确列出 2 至 20 个不同工作项的完整编号、链接或引用。",
+	"targets":           "目标工作项编号、链接或引用。blocked_by 表示目标阻塞源。",
+	"existing_children": "同项目已有项，一次原子挂入。不得同时提供新子项。",
+	"new_children":      "逐个新建，统一使用父项所在项目。不得同时挂入已有项。",
+	"on_error":          "默认 stop。continue 只跳过确定未写入的独立普通错误。",
+	"clear":             "明确清空的字段名。清空集合等同覆盖，需对应授权和完整修订。",
+	"reaction":          "使用界面支持的回应代码，例如 128077。",
+	"project":           "项目键（如 WEB）或本连接的项目引用。",
+	"issue":             "完整编号（如 WEB-42）、本站链接或本连接的 issue ref。不会模糊匹配。",
+	"source":            "已知源工作项。查询关联候选时与 purpose 同时传。",
+	"cursor":            "原样使用上一页的 cursor，不得更改原查询。",
+	"section_cursor":    "同一工作项和分区返回的下一页凭据，和 issue 一起传。",
+	"query":             "非空标题片段、序号或完整编号。不搜正文。",
+	"purpose":           "指定候选关系类型，同时传入 source。",
+	"filters":           "传一个或多个筛选条件，全部满足才会命中。",
+	"open":              "true 表示待办、未开始或进行中。",
+	"profile":           "按成员主页查清单。传 person 和 relation，受成员页权限限制。",
+	"assignee":          "指定 me、none 或已选择的指派候选引用。",
+	"assignees":         "多个指派人用引用数组，查本人可传 [\"me\"]。",
+	"state":             "项目内的状态引用。",
+	"state_group":       "状态组，例如 started 或 completed。",
+	"cycle":             "指定项目后，可按迭代引用筛选。",
+	"modules":           "指定项目后，可按模块引用筛选。",
+	"labels":            "项目内的标签引用数组。",
+	"archived":          "限指定项目，true 表示仅查已归档项。",
+	"created_by":        "创建人，自己用 me。",
+	"mention":           "提及的人，自己用 me。",
+	"subscriber":        "关注人，自己用 me。",
+	"sub_issue":         "默认包含子项，false 排除子项。",
+	"limit":             "条数，默认 10，最多 25。",
+	"comments_limit":    "最近留言条数，默认 2，范围 1 到 10。",
+	"need":              "指定要核对的连接信息。",
+	"include":           "只指定一个要展开的分区。",
+	"person":            "当前人用 me，其他人用可见的指派候选引用。",
+	"relation":          "按被指派、创建或关注的关系选择工作项。",
+	"period":            "限定日期窗口，起止均按项目当地日历。",
+	"start":             "起始日期，格式 YYYY-MM-DD。",
+	"end":               "结束日期，格式 YYYY-MM-DD。",
+	"due":               "截止日期或区间，例如 2026-08-01..2026-08-31。",
+	"priority":          "优先级，例如 high。",
 }
 
 var optionText = map[string]string{
@@ -57,6 +77,10 @@ var optionText = map[string]string{
 
 func fieldHint(tool, key string, f domain.Argument) string {
 	switch {
+	case (key == "start" || key == "due") && (tool == "create_issue" || tool == "update_issue" || tool == "split_issue" || tool == "batch_update_issues"):
+		return "项目当地日期 YYYY-MM-DD、today、tomorrow 或 next_friday（下一自然周周五）。"
+	case key == "source" && tool == "relate_issues":
+		return "源项完整编号或已选引用。按源项视角确定关系方向。"
 	case key == "include" && tool == "get_issue":
 		return "可指定一个或多个分区，默认取最近两条留言。"
 	case key == "query" && tool == "find_people":
@@ -112,6 +136,13 @@ func schemaFor(tool string, fields map[string]domain.Argument) object {
 				items = schemaFor(tool, f.Fields)
 			}
 			v = object{"type": "array", "items": items, "minItems": 1, "uniqueItems": true}
+			switch k {
+			case "issues":
+				v["minItems"] = 2
+				v["maxItems"] = 20
+			case "targets", "existing_children", "new_children":
+				v["maxItems"] = 20
+			}
 			if f.Kind == "values" {
 				v = object{"anyOf": []object{items, v}}
 			}
@@ -244,8 +275,34 @@ func example(b domain.Branch) object {
 			continue
 		}
 		switch k {
-		case "issue":
+		case "issue", "source", "parent":
 			a[k] = "WEB-42"
+		case "operation_ref":
+			a[k] = "op_从回执复制"
+		case "request_key":
+			a[k] = "task-47"
+		case "tool":
+			a[k] = "create_issue"
+		case "comment_ref", "link_ref", "relation_ref":
+			a[k] = "ref_从详情复制"
+		case "revision":
+			a[k] = "2026-08-03T08:00:00.123456Z"
+		case "title":
+			a[k] = "检查移动端登录"
+		case "url":
+			a[k] = "https://example.org/brief"
+		case "reaction":
+			a[k] = "128077"
+		case "changes":
+			a[k] = object{"priority": "high"}
+		case "targets", "existing_children":
+			a[k] = []any{"WEB-43"}
+		case "issues":
+			a[k] = []any{"WEB-42", "WEB-43"}
+		case "new_children":
+			a[k] = []any{object{"title": "测试登录"}}
+		case "text":
+			a[k] = "已在本地复核"
 		case "project":
 			a[k] = "WEB"
 		case "query":
@@ -280,6 +337,9 @@ func example(b domain.Branch) object {
 				return nil
 			}
 		}
+	}
+	if _, ok := b.Input["preview"]; ok {
+		a["preview"] = true
 	}
 	if !b.ValidInput(a) {
 		return nil

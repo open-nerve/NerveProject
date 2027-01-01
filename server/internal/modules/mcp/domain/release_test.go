@@ -6,7 +6,7 @@ import (
 )
 
 func TestReleasedReadBranches(t *testing.T) {
-	c := Released()
+	c := ReadCatalog()
 	names := func(daily bool) []string {
 		var out []string
 		for _, v := range c.Project(c.Choices(), daily) {

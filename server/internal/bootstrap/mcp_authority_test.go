@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -22,10 +23,19 @@ func (e *exchangeRig) readToken(t *testing.T, user, workspace uuid.UUID, project
 }
 func (e *exchangeRig) selectedToken(t *testing.T, user, workspace uuid.UUID, daily bool, projects ...uuid.UUID) string {
 	t.Helper()
+	return e.issuedToken(t, user, workspace, "nerve.read", daily, projects...)
+}
+func (e *exchangeRig) issuedToken(t *testing.T, user, workspace uuid.UUID, scope string, daily bool, projects ...uuid.UUID) string {
+	t.Helper()
+	return e.omitRightsToken(t, user, workspace, scope, daily, nil, projects...)
+}
+
+func (e *exchangeRig) omitRightsToken(t *testing.T, user, workspace uuid.UUID, scope string, daily bool, omit []string, projects ...uuid.UUID) string {
+	t.Helper()
 	if fixture, ok := e.service.Targets.(exchangeTargets); ok {
 		e.service.Targets = fixture.ConsentTargets
 	}
-	values := url.Values{"client_id": {"public"}, "scope": {"nerve.read"}, "redirect_uri": {exchangeCallback}, "response_type": {"code"}, "resource": {exchangeResource}, "code_challenge": {exchangeChallenge}, "code_challenge_method": {"S256"}}
+	values := url.Values{"client_id": {"public"}, "scope": {scope}, "redirect_uri": {exchangeCallback}, "response_type": {"code"}, "resource": {exchangeResource}, "code_challenge": {exchangeChallenge}, "code_challenge_method": {"S256"}}
 	req := httptest.NewRequest(http.MethodGet, testPublicURL+"/api/oauth/authorize?"+values.Encode(), nil)
 	rec := httptest.NewRecorder()
 	e.router.ServeHTTP(rec, req)
@@ -63,11 +73,18 @@ func (e *exchangeRig) selectedToken(t *testing.T, user, workspace uuid.UUID, dai
 		}
 	}
 	for _, r := range view.Rights {
-		if allowed[r.Key] && (!daily || r.Daily) {
+		if allowed[r.Key] && !slices.Contains(omit, r.Key) && (!daily || r.Daily) {
 			choice.Rights = append(choice.Rights, r.Key)
 		}
 	}
-	redirect, err := e.service.Decide(ctx, handle, view.Csrf, true, &choice, "")
+	proof := ""
+	if scope == "nerve.delegate" {
+		proof, err = e.service.VerifyChoice(ctx, handle, view.Csrf, "Tr0ub4dor&3", choice)
+		if err != nil {
+			t.Fatal("verify choice", err)
+		}
+	}
+	redirect, err := e.service.Decide(ctx, handle, view.Csrf, true, &choice, proof)
 	if err != nil {
 		t.Fatal("read consent", err)
 	}
@@ -92,9 +109,9 @@ func TestMCPDirectoryByConnection(t *testing.T) {
 			}
 			data := a["data"].(map[string]any)
 			names := data["tools"].([]any)
-			expected := 6
+			expected := 7
 			if compact {
-				expected = 5
+				expected = 6
 			}
 			if len(names) != expected || data["project_count"] != float64(1) {
 				t.Fatal("directory count", len(names))

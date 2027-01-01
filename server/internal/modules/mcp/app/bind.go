@@ -30,6 +30,12 @@ func (q Query) Bind() (Query, domain.Branch, bool) {
 		}
 		// Reproject the selected branch including required fields, conditional
 		// permissions and limits nested within an object or array.
+		if b.Right == "C.resume" {
+			if p.Keys["C.resume:operation_ref"] && p.Keys["C.receipt"] {
+				q.Projects = append(q.Projects, p)
+			}
+			continue
+		}
 		projected := domain.Catalog{{Name: q.Tool, Branches: []domain.Branch{b}}}.Project(p.Keys, false)
 		if len(projected) == 0 {
 			continue

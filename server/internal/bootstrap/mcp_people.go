@@ -41,6 +41,21 @@ func (d mcpDirectory) Settings(ctx context.Context, id uuid.UUID) (mcp.ProjectSe
 
 func (d mcpDirectory) Dictionary(ctx context.Context, id uuid.UUID, section string) ([]mcp.ProjectTerm, error) {
 	switch section {
+	case "cycles", "modules":
+		directory := d.planning.IssueDirectory
+		lookup := directory.CycleNames
+		if section == "modules" {
+			lookup = directory.ModuleNames
+		}
+		rows, err := lookup(ctx, []uuid.UUID{id})
+		if err != nil {
+			return nil, err
+		}
+		out := make([]mcp.ProjectTerm, len(rows))
+		for i, row := range rows {
+			out[i] = mcp.ProjectTerm{ID: row.ID, Name: row.Name}
+		}
+		return out, nil
 	case "states":
 		states, err := d.live.project.States(ctx, id)
 		if err != nil {

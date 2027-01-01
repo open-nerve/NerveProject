@@ -25,7 +25,7 @@ func ValidRequestKey(key string) bool {
 		return false
 	}
 	for _, c := range key {
-		if !(c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || strings.ContainsRune("-_:.~", c)) {
+		if (c < 'A' || c > 'Z') && (c < 'a' || c > 'z') && (c < '0' || c > '9') && !strings.ContainsRune("-_:.~", c) {
 			return false
 		}
 	}

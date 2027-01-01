@@ -66,7 +66,7 @@ func (c composition) toolQuery(a identity.DelegatedAccess) (mcp.Query, error) {
 	return q, nil
 }
 
-func (c composition) mcpTools(ctx context.Context, a identity.DelegatedAccess, req mcp.ToolRequest) (mcp.ToolReply, error) {
+func (c composition) mcpTools(ctx context.Context, s *identity.Delegations, a identity.DelegatedAccess, req mcp.ToolRequest) (mcp.ToolReply, error) {
 	var reply mcp.ToolReply
 	q, err := c.toolQuery(a)
 	if err != nil {
@@ -95,11 +95,15 @@ func (c composition) mcpTools(ctx context.Context, a identity.DelegatedAccess, r
 	// Bound each slow native read independently of connection state.
 	ctx = shared.WithActor(ctx, a.Actor())
 	var result mcp.Answer
-	err = c.tx.snapshots.WithinTx(ctx, func(ctx context.Context) error {
-		var cause error
-		result, cause = c.readTool(ctx, q)
-		return cause
-	})
+	if b.Confirmation != 0 || req.Name == "get_operation" {
+		result, err = c.runOperation(ctx, s, a, q)
+	} else {
+		err = c.tx.snapshots.WithinTx(ctx, func(ctx context.Context) error {
+			var cause error
+			result, cause = c.readTool(ctx, q)
+			return cause
+		})
+	}
 	if err != nil {
 		var problem *shared.Error
 		if !errors.As(err, &problem) {

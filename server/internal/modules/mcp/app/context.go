@@ -41,6 +41,36 @@ func (q Query) Description(tool domain.Tool) string {
 	case "get_issue":
 		return "凭准确编号、本站链接或工作项引用读取一项。找不到时请核对原编号。"
 	}
+	if tool.Phase == 4 {
+		if tool.Name == "get_operation" || tool.Name == "continue_operation" {
+			return tool.Hint
+		}
+		actions := []string{}
+		for _, b := range tool.Branches {
+			actions = append(actions, b.Name)
+		}
+		hint := map[string]string{
+			"create_issue":            "新建一个工作项。省略负责人可能自动指派并订阅。",
+			"update_issue":            "用一个补丁修改一项，完成请改状态。",
+			"split_issue":             "拆分为同项目子项。按本次开放的方式提交一种。",
+			"batch_update_issues":     "只对明确选定的 2–20 项应用同一补丁，须本人批准。",
+			"relate_issues":           "维护工作项关系。A blocked_by B 表示 B 阻塞 A。",
+			"archive_or_delete_issue": "维护工作项生命周期。完成工作请改状态。",
+			"watch_or_react":          "只改变本人的关注或回应。",
+			"manage_web_links":        "维护工作项上的网址。parent 传工作项编号。",
+			"discuss_issue":           "在一个工作项上维护评论。只允许编辑自己的评论。",
+		}[tool.Name]
+		if tool.Name == "update_issue" && tool.Branches[0].Input["comment"].Kind != "" {
+			hint += "可顺带留言。"
+		}
+		if len(actions) > 1 {
+			hint += "可选 " + strings.Join(actions, "、") + "。"
+		}
+		if tool.Branches[0].Input["request_key"].Kind != "" {
+			hint += "执行时提供稳定 request_key，省略则只准备。"
+		}
+		return hint + "如需批准，请本人打开 approval_url。断线先查回执。"
+	}
 	parts := strings.Split(tool.Hint, "。")
 	if len(parts) > 1 {
 		for _, other := range domain.Inventory() {
