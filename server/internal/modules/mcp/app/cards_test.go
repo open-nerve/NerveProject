@@ -92,3 +92,79 @@ func TestProjectFieldsCannotBeBorrowed(t *testing.T) {
 		}
 	}
 }
+
+func readCards(t *testing.T, remove ...string) (Query, map[string]object) {
+	t.Helper()
+	q := querySample(t)
+	c := domain.Released()
+	keys := c.Choices()
+	for _, key := range remove {
+		delete(keys, key)
+	}
+	q.Catalog = c.Project(keys, false)
+	page, _, ok := q.Cards("", 20)
+	if !ok {
+		t.Fatal("directory unavailable")
+	}
+	all := map[string]object{}
+	for _, card := range page {
+		all[card["name"].(string)] = card
+	}
+	return q, all
+}
+
+func TestCardsDoNotTeachUnavailableInputs(t *testing.T) {
+	_, cards := readCards(t, "R.mine", "R.overdue", "R.assign", "R.mention", "R.list", "R.search", "R.states", "R.labels", "R.features")
+	for name, forbidden := range map[string][]string{
+		"get_brief":   {"mine", "overdue", "本人负责", "逾期"},
+		"find_people": {"指派", "直接改", "assign", "mention", "结算"},
+		"find_issues": {"assignee", "query", "搜索", "标题", "字段之间取交集"},
+		"get_project": {"词典", "省略时", "states", "labels", "features"},
+	} {
+		raw, _ := json.Marshal(cards[name])
+		for _, word := range forbidden {
+			if strings.Contains(string(raw), word) {
+				t.Errorf("%s still recommends %s", name, word)
+			}
+		}
+	}
+}
+
+func TestCardsMergeNarrowedBranchesWithoutForbiddingProfiles(t *testing.T) {
+	q, cards := readCards(t, "R.list:filters.open", "R.search:source")
+	args := object{"profile": object{"person": "me", "relation": "assigned"}, "filters": object{"open": true}}
+	if b, ok := q.Match("find_issues", args); !ok || b.Right != "R.profile" {
+		t.Fatal("a legal profile query was lost")
+	}
+	root := cards["find_issues"]["inputSchema"].(object)
+	props := root["properties"].(object)
+	filters := props["filters"].(object)["properties"].(object)
+	if filters["open"] == nil || filters["assignee"] == nil {
+		t.Error("the outer schema forbids one of its alternatives")
+	}
+	if props["source"] != nil || props["purpose"] != nil {
+		t.Error("source and purpose must be offered together")
+	}
+}
+
+func TestCardExamplesAreProjectedAndRunnable(t *testing.T) {
+	q, cards := readCards(t, "R.list:filters.assignee")
+	for name, c := range cards {
+		examples, ok := c["inputSchema"].(object)["examples"].([]object)
+		if !ok || len(examples) == 0 {
+			t.Errorf("%s lacks examples", name)
+			continue
+		}
+		covered := map[string]bool{}
+		for _, input := range examples {
+			b, ok := q.Match(name, input)
+			if !ok {
+				t.Errorf("%s recommends rejected arguments", name)
+			}
+			covered[b.Right] = true
+		}
+		if name == "get_issue" && !covered["R.versions"] || name == "find_issues" && !covered["R.list"] {
+			t.Errorf("missing usable %s example", name)
+		}
+	}
+}

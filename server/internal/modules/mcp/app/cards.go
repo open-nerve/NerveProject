@@ -13,26 +13,75 @@ import (
 type object = map[string]any
 
 var hints = map[string]string{
-	"project":        "项目键（如 WEB）或项目 ref。省略时只涵盖本连接获准的项目。",
+	"project":        "项目键（如 WEB）或本连接的项目引用。",
 	"issue":          "完整编号（如 WEB-42）、本站链接或本连接的 issue ref。不会模糊匹配。",
 	"source":         "已知源工作项。查询关联候选时与 purpose 同时传。",
 	"cursor":         "原样使用上一页的 cursor，不得更改原查询。",
 	"section_cursor": "同一工作项和分区返回的下一页凭据，和 issue 一起传。",
 	"query":          "非空标题片段、序号或完整编号。不搜正文。",
-	"focus":          "mine 仅统计本人负责的未完成项。逾期按各项目当地日期，阻塞只统计可见的显式关系。",
-	"purpose":        "选择用途。人员引用不能跨用途使用。",
-	"filters":        "传一个或多个条件，字段之间取交集。查本人用 assignee=me。",
+	"purpose":        "指定候选关系类型，同时传入 source。",
+	"filters":        "传一个或多个筛选条件，全部满足才会命中。",
 	"open":           "true 表示待办、未开始或进行中。",
 	"profile":        "按成员主页查清单。传 person 和 relation，受成员页权限限制。",
-	"assignee":       "指定 me 或已选择的人员引用。",
+	"assignee":       "指定 me、none 或已选择的指派候选引用。",
+	"assignees":      "多个指派人用引用数组，查本人可传 [\"me\"]。",
+	"state":          "项目内的状态引用。",
+	"state_group":    "状态组，例如 started 或 completed。",
+	"cycle":          "指定项目后，可按迭代引用筛选。",
+	"modules":        "指定项目后，可按模块引用筛选。",
+	"labels":         "项目内的标签引用数组。",
+	"archived":       "限指定项目，true 表示仅查已归档项。",
+	"created_by":     "创建人，自己用 me。",
+	"mention":        "提及的人，自己用 me。",
+	"subscriber":     "关注人，自己用 me。",
+	"sub_issue":      "默认包含子项，false 排除子项。",
 	"limit":          "条数，默认 10，最多 25。",
 	"comments_limit": "最近留言条数，默认 2，范围 1 到 10。",
-	"need":           "指定要查的连接信息，省略则只取当前范围。",
+	"need":           "指定要核对的连接信息。",
 	"include":        "只指定一个要展开的分区。",
-	"person":         "当前人用 me，其他人用可见的成员引用。",
+	"person":         "当前人用 me，其他人用可见的指派候选引用。",
+	"relation":       "按被指派、创建或关注的关系选择工作项。",
 	"period":         "限定日期窗口，起止均按项目当地日历。",
-	"start":          "起始日期，格式 YYYY-MM-DD。", "end": "结束日期，格式 YYYY-MM-DD。",
-	"due": "截止日期条件。", "priority": "优先级，例如 high。",
+	"start":          "起始日期，格式 YYYY-MM-DD。",
+	"end":            "结束日期，格式 YYYY-MM-DD。",
+	"due":            "截止日期或区间，例如 2026-08-01..2026-08-31。",
+	"priority":       "优先级，例如 high。",
+}
+
+var optionText = map[string]string{
+	"mine": "本人被指派的未完成项", "overdue": "按项目当地日期已逾期的未完成项", "blocked": "被可见未完成项显式阻塞的工作",
+	"assign": "可指派成员", "mention": "可提及成员", "existing_member": "现有项目成员关系",
+	"settings": "项目设置", "states": "状态及默认值", "labels": "标签和父标签", "features": "功能开关",
+	"access": "当前范围", "time": "当地日期和时区", "projects": "可用项目",
+}
+
+func fieldHint(tool, key string, f domain.Argument) string {
+	switch {
+	case key == "include" && tool == "get_issue":
+		return "可指定一个或多个分区，默认取最近两条留言。"
+	case key == "query" && tool == "find_people":
+		return "按公开姓名匹配，自己用 me，也可传所选候选的同用途引用。"
+	case key == "cursor" && tool == "find_issues":
+		return "下一页只传 cursor。切换项目、条件或连接时重新查询。"
+	case key == "cursor" && tool == "get_project":
+		return "续页须保留原 project 和 include，原样复制 next.arguments。"
+	case key == "filters" && f.Fields["assignee"].Kind != "":
+		return hints[key] + "查本人用 assignee=me。"
+	case key == "focus" || key == "purpose" && tool == "find_people" || key == "include" && tool == "get_project" || key == "need":
+		var options []string
+		for _, value := range f.Options {
+			if label := optionText[value]; label != "" {
+				options = append(options, value+" 表示"+label)
+			}
+		}
+		if len(options) > 0 {
+			return strings.Join(options, "，") + "。"
+		}
+	}
+	if hint := hints[key]; hint != "" {
+		return hint
+	}
+	return strings.ReplaceAll(key, "_", " ")
 }
 
 func schemaFor(tool string, fields map[string]domain.Argument) object {
@@ -69,20 +118,7 @@ func schemaFor(tool string, fields map[string]domain.Argument) object {
 		case "string":
 			v["minLength"] = 1
 		}
-		hint := hints[k]
-		if k == "include" && tool == "get_issue" {
-			hint = "可指定一个或多个分区，默认取最近两条留言。"
-		}
-		if k == "query" && tool == "find_people" {
-			hint = "按公开显示名匹配，自己用 me，歧义时请用户选择。"
-		}
-		if k == "cursor" && tool == "find_issues" {
-			hint = "下一页只传 cursor。切换项目、条件或连接时重新查询。"
-		}
-		if hint == "" {
-			hint = strings.ReplaceAll(k, "_", " ")
-		}
-		v["description"] = hint
+		v["description"] = fieldHint(tool, k, f)
 		props[k] = v
 		if f.Required {
 			required = append(required, k)
@@ -101,6 +137,9 @@ func continued(tool string, b domain.Branch) bool {
 }
 
 func (q Query) Match(name string, args object) (domain.Branch, bool) {
+	if name == "get_context" && args["project"] != nil && args["issue"] != nil {
+		return domain.Branch{}, false
+	}
 	for _, t := range q.Catalog {
 		if t.Name != name {
 			continue
@@ -121,9 +160,45 @@ func (q Query) Match(name string, args object) (domain.Branch, bool) {
 	return domain.Branch{}, false
 }
 
+// The outer properties are a guide for clients that do not expand anyOf.
+// Keep every authorized nested field. Each alternative remains the source
+// of truth for its own requirements and additionalProperties checks.
+func outerFields(all, next map[string]domain.Argument) map[string]domain.Argument {
+	if all == nil {
+		return maps.Clone(next)
+	}
+	merged := maps.Clone(all)
+	for k, a := range merged {
+		if _, ok := next[k]; !ok {
+			a.Required = false
+			merged[k] = a
+		}
+	}
+	for k, a := range next {
+		old, both := all[k]
+		a.Required = both && old.Required && a.Required
+		if both {
+			if a.Fields != nil {
+				a.Fields = outerFields(old.Fields, a.Fields)
+			}
+			if len(old.Options) > 0 && len(a.Options) > 0 {
+				options := slices.Clone(old.Options)
+				for _, v := range a.Options {
+					if !slices.Contains(options, v) {
+						options = append(options, v)
+					}
+				}
+				a.Options = options
+			}
+		}
+		merged[k] = a
+	}
+	return merged
+}
+
 func inputSchema(t domain.Tool) object {
 	var cases []object
-	all := map[string]domain.Argument{}
+	var all map[string]domain.Argument
 	var cursor bool
 	for _, b := range t.Branches {
 		fields := maps.Clone(b.Input)
@@ -135,25 +210,23 @@ func inputSchema(t domain.Tool) object {
 		if b.Right == "R.search" && fields["source"].Kind != "" {
 			v["dependentRequired"] = map[string][]string{"source": {"purpose"}, "purpose": {"source"}}
 		}
-		cases = append(cases, v)
-		for key, a := range b.Input {
-			if _, ok := all[key]; ok && key == "filters" {
-				continue
-			}
-			if old, ok := all[key]; ok && a.Kind == "enum" {
-				a.Options = append(slices.Clone(old.Options), a.Options...)
-			}
-			all[key] = a
+		if b.Right == "C.context" && fields["issue"].Kind != "" && fields["project"].Kind != "" {
+			v["not"] = object{"required": []string{"project", "issue"}}
 		}
+		cases = append(cases, v)
+		all = outerFields(all, fields)
 	}
 	if cursor {
-		cases = append(cases, schemaFor(t.Name, map[string]domain.Argument{"cursor": {Required: true, Kind: "string"}}))
+		fields := map[string]domain.Argument{"cursor": {Required: true, Kind: "string"}}
+		cases = append(cases, schemaFor(t.Name, fields))
+		all = outerFields(all, fields)
 	}
 	if len(cases) == 1 {
 		return cases[0]
 	}
-	props := schemaFor(t.Name, all)["properties"]
-	return object{"type": "object", "properties": props, "anyOf": cases, "additionalProperties": false}
+	schema := schemaFor(t.Name, all)
+	schema["anyOf"] = cases
+	return schema
 }
 
 func outputSchema() object {
@@ -177,10 +250,29 @@ func example(b domain.Branch) object {
 			a[k] = "WEB"
 		case "query":
 			a[k] = "结算"
+			if b.Right != "R.search" {
+				a[k] = "小林"
+			}
 		case "filters":
-			a[k] = object{"open": true, "assignee": "me"}
+			filters := object{}
+			if v.Fields["open"].Kind != "" {
+				filters["open"] = true
+			}
+			if v.Fields["assignee"].Kind != "" {
+				filters["assignee"] = "me"
+			}
+			if len(filters) == 0 && v.Fields["priority"].Kind != "" {
+				filters["priority"] = "high"
+			}
+			a[k] = filters
 		case "profile":
 			a[k] = object{"person": "me", "relation": "assigned"}
+		case "include":
+			if b.Right == "R.versions" {
+				a[k] = "versions"
+			} else if len(v.Options) > 0 {
+				a[k] = v.Options[0]
+			}
 		default:
 			if len(v.Options) > 0 {
 				a[k] = v.Options[0]
@@ -217,7 +309,7 @@ func (q Query) Cards(cursor string, size int) ([]object, string, bool) {
 		if len(examples) > 0 {
 			schema["examples"] = examples
 		}
-		page = append(page, object{"name": t.Name, "title": strings.Split(t.Hint, "。")[0], "description": q.Description(t), "inputSchema": schema, "outputSchema": outputSchema(),
+		page = append(page, object{"name": t.Name, "title": cardTitle(t), "description": q.Description(t), "inputSchema": schema, "outputSchema": outputSchema(),
 			"annotations": object{"readOnlyHint": read, "destructiveHint": !read, "idempotentHint": read, "openWorldHint": false}})
 	}
 	next := ""

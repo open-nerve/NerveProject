@@ -64,3 +64,17 @@ func TestFindRoutesAndBudget(t *testing.T) {
 		t.Fatal("continued on new grant")
 	}
 }
+
+func TestNoContinuationWithoutField(t *testing.T) {
+	q := querySample(t)
+	c := domain.Released()
+	keys := c.Choices()
+	delete(keys, "R.list:cursor")
+	q.Projects[0].Keys = keys
+	q.Tool, q.Right, q.Args = "find_issues", "R.list", object{"filters": object{"open": true}, "project": "WEB"}
+	q.Catalog = c.Project(keys, false)
+	a, err := Find(t.Context(), q, new(pageDouble))
+	if err != nil || !a.Truncated || a.Next != nil || a.Data["cursor"] != nil || strings.Contains(a.Summary, "还有下一页") {
+		t.Fatal("unusable continuation")
+	}
+}

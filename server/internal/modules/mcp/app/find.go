@@ -193,8 +193,10 @@ func Find(ctx context.Context, q Query, p Finder) (Answer, error) {
 			return detailFailure(err)
 		}
 		a := q.pageAnswer(req, page)
-		if _, _, err := q.Render(a, 4096); err == nil || req.Size <= 1 {
-			return a, err
+		if _, _, err := q.Render(a, 4096); err == nil {
+			return a, nil
+		} else if req.Size <= 1 {
+			return Invalid("unsupported_filter", "条件过长，结果无法安全续读。请缩短条件。"), nil
 		}
 		req.Size = max(1, req.Size/2)
 	}
@@ -245,6 +247,13 @@ func (q Query) pageAnswer(r FindRequest, p FoundPage) Answer {
 		data["order_by"] = "-created_at"
 		a.Summary = fmt.Sprintf("可见范围共 %d 项，本页 %d 项。", p.Total, len(items))
 		if p.After != "" {
+			for _, project := range q.Allowed(r.Right) {
+				if (r.Project == uuid.Nil() || r.Project == project.ID) && !project.Keys[r.Right+":cursor"] {
+					a.Truncated = true
+					a.Summary += "当前范围不能续页，请缩小条件。"
+					return a
+				}
+			}
 			r.Raw = maps.Clone(r.Raw)
 			r.Raw["cursor"] = []string{p.After}
 			cursor := q.Cursor("issue-list", r)
