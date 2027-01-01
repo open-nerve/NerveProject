@@ -10,6 +10,7 @@ import (
 )
 
 func TestMCPWriteConsentActionsAreDistinct(t *testing.T) {
+	t.Parallel()
 	rights := consentActions("nerve.delegate")
 	names := map[string]string{}
 	for _, r := range rights {
