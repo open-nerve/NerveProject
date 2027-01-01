@@ -270,7 +270,17 @@ export async function withConnection(
       }
     }
     if (test.info().project.name === "mcp-webkit") {
-      await withSecureLoopback(root, Number(new URL("http://" + addr).port), run);
+      await withSecureLoopback(root, Number(new URL("http://" + addr).port), async (origin) => {
+        if (!bucket) return run(origin);
+        // WebKit blocks an HTTP PUT from this secure page. Preserve the signed
+        // Host and trust only the extra loopback certificate in this Go child.
+        const dir = await mkdtemp(path.join(root, "storage-"));
+        await withSecureLoopback(dir, Number(new URL(bucket.connection.endpoint).port), async (endpoint) => {
+          driver.NERVE_FILES__S3__ENDPOINT = endpoint;
+          driver.SSL_CERT_FILE = path.join(dir, "local.crt");
+          await run(origin);
+        });
+      });
     } else {
       await run("http://" + addr);
     }
