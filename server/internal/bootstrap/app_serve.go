@@ -34,7 +34,7 @@ func (c composition) purgeModules() []purgeModule {
 }
 
 // logs are the logs that go once past their retention: the webhook
-// deliveries' (M8 P2c spec §2.7, R16), then the calls' (M8 P3a spec §2.8,
+// deliveries' (M8 P2c spec `2.7, R16), then the calls' (M8 P3a spec `2.8,
 // R8).
 func (c composition) logs() []expiringLogs {
 	return []expiringLogs{
@@ -72,7 +72,7 @@ const webhookPollInterval = 200 * time.Millisecond
 // jobsConfig is the jobs runner's config, from jobs.*: the shutdown timeout,
 // and the queues River works and their workers: River's default queue, the
 // periodic housekeeping's, and the webhook deliveries', so that slow
-// receivers hold no other job (M8 P2c spec §2.3), which alone River polls
+// receivers hold no other job (M8 P2c spec `2.3), which alone River polls
 // every webhookPollInterval; the other two at River's 1 s.
 func jobsConfig(c config.JobsConfig, logger *slog.Logger) jobs.Config {
 	return jobs.Config{ShutdownTimeout: c.ShutdownTimeout, Logger: logger,
@@ -82,7 +82,7 @@ func jobsConfig(c config.JobsConfig, logger *slog.Logger) jobs.Config {
 
 // route gives the app its router: the health checks, each module's routes
 // behind the API's middlewares, which hand the calls that reach their hook to
-// the call log (M8 P3a spec §2.8), and last the web UI.
+// the call log (M8 P3a spec `2.8), and last the web UI.
 func (a *app) route(c composition, m modules, all []served, webFiles fs.FS) error {
 	a.router = httpserver.NewRouter(c.logger,
 		httpserver.Check{Name: "database", Run: a.pool.Ping},
@@ -113,6 +113,8 @@ func (a *app) route(c composition, m modules, all []served, webFiles fs.FS) erro
 	for _, s := range all {
 		s.register(a.router, api)
 	}
+	protocol := m.identity.Protocol()
+	mountOAuth(a.router, c, protocol.Clients, protocol.Authorize, protocol.Token, protocol.Revoke, c.resource(m.identity.Delegations()))
 	// The web UI takes every path no other pattern claims. It must be the
 	// method-less "/": "GET /" and the method-less "/api/" would conflict.
 	webHandler, err := webui.Handler(webFiles, webui.Options{StorageOrigin: c.storage.origin})

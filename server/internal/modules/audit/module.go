@@ -118,3 +118,7 @@ func (m *Module) Start(every time.Duration) {
 func (m *Module) Stop(ctx context.Context) {
 	m.writer.Stop(ctx)
 }
+
+func (p Provided) RecordDelegation(ctx context.Context, user, connection uuid.UUID, event string, now time.Time) error {
+	return p.store.RecordDelegation(ctx, user, connection, event, now)
+}

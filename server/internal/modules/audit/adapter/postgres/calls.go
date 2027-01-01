@@ -103,6 +103,9 @@ func (s *Store) ExpireLogs(ctx context.Context, before time.Time, batch int) (in
 	if batch < 1 || batch > math.MaxInt32 {
 		return 0, fmt.Errorf("expire the api calls: the batch must be from 1 to 2147483647, got %d", batch)
 	}
+	if _, err := s.q.ExpireDelegationEvents(ctx, gen.ExpireDelegationEventsParams{BeforeTime: before, Batch: int32(batch)}); err != nil {
+		return 0, err
+	}
 	n, err := s.q.ExpireLogs(ctx, gen.ExpireLogsParams{Before: before, Batch: int32(batch)})
 	if err != nil {
 		return 0, fmt.Errorf("expire the api calls before %s: %w", before.Format(time.RFC3339Nano), err)

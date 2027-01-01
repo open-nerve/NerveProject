@@ -6845,6 +6845,8 @@ components:
         - created_at
         - expires_at
       properties:
+        effective:
+          $ref: '#/components/schemas/ConsentWorkspace'
         id:
           type: string
           format: uuid

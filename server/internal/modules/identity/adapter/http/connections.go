@@ -71,10 +71,28 @@ func (h handler) session(ctx context.Context) error {
 	return nil
 }
 
+func workspace(v app.ConsentWorkspace) gen.ConsentWorkspace {
+	out := gen.ConsentWorkspace{ID: v.ID, Name: v.Name, Slug: v.Slug, Rights: append([]string{}, v.Rights...), Projects: []gen.ConsentProject{}}
+	for _, p := range v.Projects {
+		out.Projects = append(out.Projects, gen.ConsentProject{ID: p.ID, Name: p.Name, Identifier: p.Identifier, OwnOnly: p.OwnOnly, Rights: append([]string{}, p.Rights...)})
+	}
+	return out
+}
+
+func summary(c app.ConnectionSummary) gen.ConnectionSummary {
+	result := gen.ConnectionSummary{ID: c.ID, Version: c.Version, Name: c.Name, Application: c.Application, ClientID: c.ClientID,
+		CreatedAt: c.CreatedAt, ExpiresAt: c.ExpiresAt, LastUsedAt: c.LastUsedAt, WorkspaceID: c.WorkspaceID,
+		Projects: c.Projects, Rights: c.Rights, AllProjects: c.AllProjects, FutureRead: c.FutureRead, Persistent: c.Persistent}
+	if c.Effective != nil {
+		current := workspace(*c.Effective)
+		result.Effective = &current
+	}
+	return result
+}
 func summaries(items []app.ConnectionSummary) []gen.ConnectionSummary {
 	out := make([]gen.ConnectionSummary, len(items))
 	for i, c := range items {
-		out[i] = gen.ConnectionSummary(c)
+		out[i] = summary(c)
 	}
 	return out
 }
@@ -93,11 +111,7 @@ func (h handler) PresentConsent(ctx context.Context, req gen.PresentConsentReque
 		dest.Rights = append(dest.Rights, gen.ConsentRight(r))
 	}
 	for _, w := range v.Targets {
-		item := gen.ConsentWorkspace{ID: w.ID, Name: w.Name, Slug: w.Slug, Rights: w.Rights, Projects: []gen.ConsentProject{}}
-		for _, p := range w.Projects {
-			item.Projects = append(item.Projects, gen.ConsentProject{ID: p.ID, Identifier: p.Identifier, Name: p.Name, OwnOnly: p.OwnOnly, Rights: p.Rights})
-		}
-		dest.Targets = append(dest.Targets, item)
+		dest.Targets = append(dest.Targets, workspace(w))
 	}
 	return dest, nil
 }
@@ -152,7 +166,7 @@ func (h handler) GetConnection(ctx context.Context, req gen.GetConnectionRequest
 	if err != nil {
 		return nil, err
 	}
-	return gen.GetConnection200JSONResponse{Connection: gen.ConnectionSummary(item), DecisionToken: csrf}, nil
+	return gen.GetConnection200JSONResponse{Connection: summary(item), DecisionToken: csrf}, nil
 }
 
 func (h handler) DisconnectConnection(ctx context.Context, req gen.DisconnectConnectionRequestObject) (gen.DisconnectConnectionResponseObject, error) {

@@ -17,7 +17,8 @@ import (
 
 // Store implements the identity repository ports of app.
 type Store struct {
-	pool *pgxpool.Pool
+	pool   *pgxpool.Pool
+	Ledger app.DelegationAudit
 }
 
 // New returns the store over pool.

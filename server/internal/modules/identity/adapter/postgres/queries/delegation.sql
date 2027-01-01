@@ -59,25 +59,32 @@ VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14);
 SELECT * FROM oauth_grants WHERE user_id=$1 AND revoked_at IS NULL AND expires_at>$2 ORDER BY created_at,id;
 
 -- name: GetGrant :one
-SELECT * FROM oauth_grants WHERE id=$1;
+SELECT g.* FROM oauth_grants g JOIN users u ON u.id=g.user_id WHERE g.id=$1 AND u.is_active;
 
 -- name: LockGrant :one
 SELECT * FROM oauth_grants WHERE id=$1 FOR UPDATE;
 
 -- name: ShareGrant :one
-SELECT * FROM oauth_grants WHERE id=$1 FOR SHARE;
+SELECT g.* FROM oauth_grants g JOIN users u ON u.id=g.user_id
+WHERE g.id=$1 AND u.is_active FOR SHARE OF g;
 
 -- name: RevokeGrant :execrows
 UPDATE oauth_grants SET revoked_at=$2 WHERE id=$1 AND revoked_at IS NULL;
 
 -- name: InvalidateGrants :many
-UPDATE oauth_grants SET revoked_at=$2 WHERE user_id=$1 AND revoked_at IS NULL RETURNING connection_id;
+WITH ordered AS MATERIALIZED (
+ SELECT g.id FROM oauth_grants g WHERE g.user_id=$1 AND g.revoked_at IS NULL ORDER BY g.id FOR UPDATE
+)
+UPDATE oauth_grants AS t SET revoked_at=$2 FROM ordered WHERE t.id=ordered.id RETURNING t.connection_id;
 
 -- name: ShortenGrant :execrows
 UPDATE oauth_grants SET expires_at=$2 WHERE id=$1 AND revoked_at IS NULL AND expires_at>=$2;
 
 -- name: InvalidateBrowsers :exec
-UPDATE oauth_browsers SET generation=generation+1 WHERE user_id=$1;
+WITH ordered AS MATERIALIZED (
+ SELECT b.locator FROM oauth_browsers b WHERE b.user_id=$1 ORDER BY b.locator FOR UPDATE
+)
+UPDATE oauth_browsers AS t SET generation=t.generation+1 FROM ordered WHERE t.locator=ordered.locator;
 
 -- name: TouchGrant :exec
 UPDATE oauth_grants SET last_used_at=$2 WHERE id=$1 AND revoked_at IS NULL;
@@ -94,7 +101,9 @@ INSERT INTO oauth_credentials(digest,grant_id,kind,family_id,scope,challenge,ses
 VALUES ($1,$2,$3,$4,$5,$6,$7,$8);
 
 -- name: GetCredential :one
-SELECT * FROM oauth_credentials WHERE digest=$1;
+SELECT c.* FROM oauth_credentials c
+JOIN oauth_grants g ON g.id=c.grant_id JOIN users u ON u.id=g.user_id
+WHERE c.digest=$1 AND u.is_active;
 
 -- name: ConsumeCredential :execrows
 UPDATE oauth_credentials SET consumed_at=sqlc.arg(now)

@@ -54,7 +54,7 @@ type base struct {
 	// (M6 P2 spec R12).
 	previews linkPreviews
 	// The webhook module's sealer of its secrets and its own instance of the
-	// outbound client, which the link preview never gets (M8 P2b spec §2.10).
+	// outbound client, which the link preview never gets (M8 P2b spec `2.10).
 	webhookSealer   identity.Sealer
 	webhookOutbound *outbound.Client
 }
@@ -99,8 +99,9 @@ func compose(b base) (composition, error) {
 // webhooks' subscribers go by deliveries too, how the instance is set to
 // deliver.
 func provide(pool *pgxpool.Pool, deliveries webhook.Scheduling) ports {
+	ledger := audit.Provide(pool)
 	return ports{
-		identity.Provide(pool),
+		identity.ProvideWithAudit(pool, ledger),
 		asset.Provide(pool),
 		workspace.Provide(pool),
 		project.Provide(pool),
@@ -109,7 +110,7 @@ func provide(pool *pgxpool.Pool, deliveries webhook.Scheduling) ports {
 		notification.Provide(pool),
 		navigation.Provide(pool),
 		webhook.Provide(pool, deliveries),
-		audit.Provide(pool),
+		ledger,
 	}
 }
 

@@ -78,7 +78,10 @@ func (u *ResetPassword) Execute(ctx context.Context, email, password string) (Re
 			return err
 		}
 		result.APITokens, err = u.d.APITokens.RevokeAllAPITokens(ctx, id, now)
-		return err
+		if err != nil {
+			return err
+		}
+		return u.d.Sessions.RevokeDelegations(ctx, id, now)
 	})
 	if err != nil {
 		return ResetPasswordResult{}, err

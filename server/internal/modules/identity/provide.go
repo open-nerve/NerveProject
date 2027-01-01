@@ -79,7 +79,13 @@ type Provided struct {
 
 // Provide builds identity's adapters for the other modules.
 func Provide(pool *pgxpool.Pool) Provided {
+	return ProvideWithAudit(pool, nil)
+}
+
+// ProvideWithAudit also records invalidations from administrative account changes.
+func ProvideWithAudit(pool *pgxpool.Pool, ledger DelegationAudit) Provided {
 	store := postgresadapter.New(pool)
+	store.Ledger = ledger
 	return Provided{
 		ImageReferences: store.ImageReferences(),
 		Purger:          store.Purger(),

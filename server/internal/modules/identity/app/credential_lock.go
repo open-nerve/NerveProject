@@ -23,6 +23,10 @@ type CredentialCheck struct {
 // unexpired, and its account active. Otherwise it is 401 unauthorized; a
 // failed read is returned as itself.
 func (c CredentialCheck) CheckCaller(ctx context.Context, actor shared.Actor, now time.Time) error {
+	// Delegations require the scope, target and version recheck, never a session fallback.
+	if actor.GrantID != uuid.Nil() || actor.SessionID != uuid.Nil() && actor.APITokenID != uuid.Nil() {
+		return shared.Unauthenticated()
+	}
 	if actor.APITokenID != uuid.Nil() {
 		cred, err := c.APITokens.APITokenByID(ctx, actor.APITokenID)
 		return tokenInvalid(cred, err, actor.UserID, now)

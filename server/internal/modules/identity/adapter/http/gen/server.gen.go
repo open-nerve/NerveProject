@@ -189,20 +189,21 @@ type ChangePasswordRequest struct {
 
 // ConnectionSummary defines model for ConnectionSummary.
 type ConnectionSummary struct {
-	AllProjects bool        `json:"all_projects"`
-	Application string      `json:"application"`
-	ClientID    string      `json:"client_id"`
-	CreatedAt   time.Time   `json:"created_at"`
-	ExpiresAt   time.Time   `json:"expires_at"`
-	FutureRead  bool        `json:"future_read"`
-	ID          uuid.UUID   `json:"id"`
-	LastUsedAt  *time.Time  `json:"last_used_at,omitempty"`
-	Name        string      `json:"name"`
-	Persistent  bool        `json:"persistent"`
-	Projects    []uuid.UUID `json:"projects"`
-	Rights      []string    `json:"rights"`
-	Version     int64       `json:"version"`
-	WorkspaceID uuid.UUID   `json:"workspace_id"`
+	AllProjects bool              `json:"all_projects"`
+	Application string            `json:"application"`
+	ClientID    string            `json:"client_id"`
+	CreatedAt   time.Time         `json:"created_at"`
+	Effective   *ConsentWorkspace `json:"effective,omitempty"`
+	ExpiresAt   time.Time         `json:"expires_at"`
+	FutureRead  bool              `json:"future_read"`
+	ID          uuid.UUID         `json:"id"`
+	LastUsedAt  *time.Time        `json:"last_used_at,omitempty"`
+	Name        string            `json:"name"`
+	Persistent  bool              `json:"persistent"`
+	Projects    []uuid.UUID       `json:"projects"`
+	Rights      []string          `json:"rights"`
+	Version     int64             `json:"version"`
+	WorkspaceID uuid.UUID         `json:"workspace_id"`
 }
 
 // ConnectionView defines model for ConnectionView.

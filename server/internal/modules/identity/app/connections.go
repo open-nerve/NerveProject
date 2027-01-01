@@ -15,7 +15,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-func (s *Delegations) summary(ctx context.Context, g DelegatedGrant) (ConnectionSummary, error) {
+func (s *Delegations) summary(ctx context.Context, g DelegatedGrant, byScope map[string][]ConsentWorkspace) (ConnectionSummary, error) {
 	var x Selection
 	if err := json.Unmarshal(g.Selection, &x); err != nil {
 		return ConnectionSummary{}, err
@@ -28,7 +28,33 @@ func (s *Delegations) summary(ctx context.Context, g DelegatedGrant) (Connection
 	for i, row := range rows {
 		ids[i] = row.ProjectID
 	}
-	return ConnectionSummary{ID: g.ConnectionID, Version: g.Version, Name: x.Name, Application: x.Application, ClientID: g.ClientID,
+	var effective *ConsentWorkspace
+	if s.Enabled && g.Issuer == s.Issuer && g.Resource == s.Issuer+"/api/mcp" {
+		targets, ok := byScope[x.Scope]
+		if !ok {
+			targets, _, err = s.Targets.ListConsentTargets(ctx, g.UserID, x.Scope)
+			if err != nil {
+				return ConnectionSummary{}, err
+			}
+			byScope[x.Scope] = targets
+		}
+		for _, target := range targets {
+			if target.ID != g.WorkspaceID || target.Epoch != g.MembershipEpoch {
+				continue
+			}
+			saved := make(map[uuid.UUID]DelegatedProjectLimit, len(rows))
+			for _, row := range rows {
+				saved[row.ProjectID] = row
+			}
+			_, target.Projects = effectiveLimits(target, saved)
+			target.Rights = intersect(x.WorkspaceRights, target.Rights)
+			if len(target.Rights)+len(target.Projects) > 0 {
+				effective = &target
+			}
+			break
+		}
+	}
+	return ConnectionSummary{Effective: effective, ID: g.ConnectionID, Version: g.Version, Name: x.Name, Application: x.Application, ClientID: g.ClientID,
 		WorkspaceID: g.WorkspaceID, Rights: x.Rights, Projects: ids, AllProjects: x.AllProjects, FutureRead: x.FutureRead, Persistent: x.Persistent,
 		CreatedAt: g.CreatedAt, ExpiresAt: g.ExpiresAt, LastUsedAt: g.LastUsedAt}, nil
 }
@@ -39,11 +65,12 @@ func (s *Delegations) summaries(ctx context.Context, user uuid.UUID, client stri
 		return nil, err
 	}
 	out := []ConnectionSummary{}
+	byScope := map[string][]ConsentWorkspace{}
 	for _, g := range grants {
 		if client != "" && g.ClientID != client {
 			continue
 		}
-		item, err := s.summary(ctx, g)
+		item, err := s.summary(ctx, g, byScope)
 		if err != nil {
 			return nil, err
 		}

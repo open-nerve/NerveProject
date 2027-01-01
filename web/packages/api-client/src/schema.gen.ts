@@ -4984,6 +4984,7 @@ export interface components {
             elevated: boolean;
         };
         ConnectionSummary: {
+            effective?: components["schemas"]["ConsentWorkspace"];
             /** Format: uuid */
             id: string;
             /** Format: int64 */

@@ -361,7 +361,9 @@ func (q *Queries) CreateProof(ctx context.Context, arg CreateProofParams) error 
 }
 
 const getCredential = `-- name: GetCredential :one
-SELECT digest, grant_id, kind, family_id, scope, challenge, session_id, expires_at, consumed_at FROM oauth_credentials WHERE digest=$1
+SELECT c.digest, c.grant_id, c.kind, c.family_id, c.scope, c.challenge, c.session_id, c.expires_at, c.consumed_at FROM oauth_credentials c
+JOIN oauth_grants g ON g.id=c.grant_id JOIN users u ON u.id=g.user_id
+WHERE c.digest=$1 AND u.is_active
 `
 
 func (q *Queries) GetCredential(ctx context.Context, digest []byte) (OauthCredential, error) {
@@ -382,7 +384,7 @@ func (q *Queries) GetCredential(ctx context.Context, digest []byte) (OauthCreden
 }
 
 const getGrant = `-- name: GetGrant :one
-SELECT id, connection_id, version, user_id, client_id, client_digest, issuer, resource, redirect_uri, workspace_id, membership_epoch, selection, created_at, expires_at, revoked_at, last_used_at FROM oauth_grants WHERE id=$1
+SELECT g.id, g.connection_id, g.version, g.user_id, g.client_id, g.client_digest, g.issuer, g.resource, g.redirect_uri, g.workspace_id, g.membership_epoch, g.selection, g.created_at, g.expires_at, g.revoked_at, g.last_used_at FROM oauth_grants g JOIN users u ON u.id=g.user_id WHERE g.id=$1 AND u.is_active
 `
 
 func (q *Queries) GetGrant(ctx context.Context, id uuid.UUID) (OauthGrant, error) {
@@ -431,7 +433,10 @@ func (q *Queries) Interaction(ctx context.Context, handleHash []byte) (OauthInte
 }
 
 const invalidateBrowsers = `-- name: InvalidateBrowsers :exec
-UPDATE oauth_browsers SET generation=generation+1 WHERE user_id=$1
+WITH ordered AS MATERIALIZED (
+ SELECT b.locator FROM oauth_browsers b WHERE b.user_id=$1 ORDER BY b.locator FOR UPDATE
+)
+UPDATE oauth_browsers AS t SET generation=t.generation+1 FROM ordered WHERE t.locator=ordered.locator
 `
 
 func (q *Queries) InvalidateBrowsers(ctx context.Context, userID *uuid.UUID) error {
@@ -440,7 +445,10 @@ func (q *Queries) InvalidateBrowsers(ctx context.Context, userID *uuid.UUID) err
 }
 
 const invalidateGrants = `-- name: InvalidateGrants :many
-UPDATE oauth_grants SET revoked_at=$2 WHERE user_id=$1 AND revoked_at IS NULL RETURNING connection_id
+WITH ordered AS MATERIALIZED (
+ SELECT g.id FROM oauth_grants g WHERE g.user_id=$1 AND g.revoked_at IS NULL ORDER BY g.id FOR UPDATE
+)
+UPDATE oauth_grants AS t SET revoked_at=$2 FROM ordered WHERE t.id=ordered.id RETURNING t.connection_id
 `
 
 type InvalidateGrantsParams struct {
@@ -680,7 +688,8 @@ func (q *Queries) ShareBrowser(ctx context.Context, locator []byte) (OauthBrowse
 }
 
 const shareGrant = `-- name: ShareGrant :one
-SELECT id, connection_id, version, user_id, client_id, client_digest, issuer, resource, redirect_uri, workspace_id, membership_epoch, selection, created_at, expires_at, revoked_at, last_used_at FROM oauth_grants WHERE id=$1 FOR SHARE
+SELECT g.id, g.connection_id, g.version, g.user_id, g.client_id, g.client_digest, g.issuer, g.resource, g.redirect_uri, g.workspace_id, g.membership_epoch, g.selection, g.created_at, g.expires_at, g.revoked_at, g.last_used_at FROM oauth_grants g JOIN users u ON u.id=g.user_id
+WHERE g.id=$1 AND u.is_active FOR SHARE OF g
 `
 
 func (q *Queries) ShareGrant(ctx context.Context, id uuid.UUID) (OauthGrant, error) {

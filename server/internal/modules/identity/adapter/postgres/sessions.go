@@ -2,6 +2,7 @@ package postgresadapter
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/netip"
 	"time"
@@ -24,6 +25,13 @@ func (s *Store) CreateSession(ctx context.Context, n app.NewSession) error {
 	})
 	if err != nil {
 		return fmt.Errorf("create session: %w", err)
+	}
+	// The browser generation advances in the login transaction. A
+	// missing or expired browser must not block a normal sign-in.
+	if locator := app.Browser(ctx); len(locator) > 0 {
+		if _, err := s.BindBrowser(ctx, locator, n.UserID, n.ID, n.Now, true); err != nil && !errors.Is(err, app.ErrNotFound) {
+			return err
+		}
 	}
 	return nil
 }
@@ -84,11 +92,34 @@ func (s *Store) RevokeForReuse(ctx context.Context, id uuid.UUID, now time.Time)
 // RevokeSessions revokes userID's live sessions but keep at now, with
 // reason, and returns how many.
 func (s *Store) RevokeSessions(ctx context.Context, userID, keep uuid.UUID, reason domain.RevokeReason, now time.Time) (int, error) {
-	n, err := s.queries(ctx).RevokeSessions(ctx, gen.RevokeSessionsParams{Now: now, Reason: string(reason), UserID: userID, Keep: keep})
+	q := s.queries(ctx)
+	n, err := q.RevokeSessions(ctx, gen.RevokeSessionsParams{Now: now, Reason: string(reason), UserID: userID, Keep: keep})
 	if err != nil {
 		return 0, fmt.Errorf("revoke sessions: %w", err)
 	}
 	return int(n), nil
+}
+
+// RevokeDelegations participates in the account change's transaction.
+func (s *Store) RevokeDelegations(ctx context.Context, userID uuid.UUID, now time.Time) error {
+	q := s.queries(ctx)
+	if err := q.InvalidateBrowsers(ctx, &userID); err != nil {
+		return err
+	}
+	revoked, err := q.InvalidateGrants(ctx, gen.InvalidateGrantsParams{UserID: userID, RevokedAt: &now})
+	if err != nil {
+		return err
+	}
+	for _, connection := range revoked {
+		if s.Ledger == nil {
+			return errors.New("missing delegation ledger")
+		}
+		if err := s.Ledger.RecordDelegation(ctx, userID, connection, "invalidated", now); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // EndSession revokes the session with reason logout while it is at g;
@@ -107,7 +138,11 @@ func (s *Store) EndSession(ctx context.Context, g app.SessionGeneration) (bool, 
 // now, skipping those another transaction has locked, and returns how many
 // it deleted.
 func (s *Store) DeleteExpiredSessions(ctx context.Context, now time.Time, limit int) (int, error) {
-	n, err := s.queries(ctx).DeleteExpiredSessions(ctx, gen.DeleteExpiredSessionsParams{Now: now, Batch: int32(limit)})
+	q := s.queries(ctx)
+	if err := s.cleanDelegations(ctx, now, int32(limit)); err != nil {
+		return 0, err
+	}
+	n, err := q.DeleteExpiredSessions(ctx, gen.DeleteExpiredSessionsParams{Now: now, Batch: int32(limit)})
 	if err != nil {
 		return 0, fmt.Errorf("delete expired sessions: %w", err)
 	}

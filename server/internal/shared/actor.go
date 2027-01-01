@@ -11,10 +11,11 @@ import (
 // account it is (v0 design 0.2, principle 1).
 type Actor struct {
 	UserID uuid.UUID
-	// The credential: the login session of an access token, or a personal
-	// access token. Exactly one of them is set.
+	// The credential: the login session of an access token, a personal
+	// access token or a delegated grant. Exactly one of them is set.
 	SessionID  uuid.UUID
 	APITokenID uuid.UUID
+	GrantID    uuid.UUID
 }
 
 type actorKey struct{}

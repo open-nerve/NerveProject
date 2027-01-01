@@ -259,3 +259,5 @@ func (f *fakeCredentials) SessionCredential(ctx context.Context, id uuid.UUID) (
 	f.log.add(ctx, "session "+id.String())
 	return f.session, f.sessionErr
 }
+
+func (f *fakeCredentials) RevokeDelegations(context.Context, uuid.UUID, time.Time) error { return nil }

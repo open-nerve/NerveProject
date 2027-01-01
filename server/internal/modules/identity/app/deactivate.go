@@ -22,7 +22,7 @@ type DeactivationDeps struct {
 
 // deactivate writes in the global lock order (M2 design 3.5, 6.4; M3 design
 // 3.6): the account inactive, its onboarding started over, every session
-// revoked with reason deactivated, then, last, its memberships ended and
+// revoked with reason deactivated, then its memberships ended and
 // the invitations to email, its address under the lock, deleted (M3 design
 // 3.9); it returns how many sessions. The password and the personal access
 // tokens stay; authentication refuses the tokens while the account is
@@ -38,7 +38,10 @@ func (d DeactivationDeps) deactivate(ctx context.Context, id uuid.UUID, email st
 	if err != nil {
 		return 0, err
 	}
-	return revoked, d.Memberships.DeactivateMemberships(ctx, id, email)
+	if err := d.Memberships.DeactivateMemberships(ctx, id, email); err != nil {
+		return 0, err
+	}
+	return revoked, d.Sessions.RevokeDelegations(ctx, id, now)
 }
 
 // DeactivateDeps are Deactivate's collaborators.

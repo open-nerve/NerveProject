@@ -3,10 +3,13 @@ package bootstrap
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"testing"
 	"time"
 	"uuid"
+
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
@@ -254,5 +257,147 @@ func TestOAuthMembershipRoleRollback(t *testing.T) {
 		return err
 	}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// Deactivation may touch many workspaces and grants. Pause it on the
+// second workspace. A transaction already holding that share must still
+// be able to lock the browser, then the grants, without waiting back on
+// the deactivation. NOWAIT proves the absence of that reverse edge.
+func TestOAuthMembershipDeactivateLockOrder(t *testing.T) {
+	t.Parallel()
+	for _, scenario := range []string{"commit", "rollback"} {
+		t.Run(scenario, func(t *testing.T) {
+			w := newObservedMemberWorld(t)
+			user := w.ids["carol"]
+			p := workspace.Provide(w.pool)
+			ctx, cancel := context.WithTimeout(t.Context(), 12*time.Second)
+			defer cancel()
+			rows, err := p.OAuthWorkspaces(ctx, user)
+			if err != nil || len(rows) != 2 || rows[0].WorkspaceID.Compare(rows[1].WorkspaceID) >= 0 {
+				t.Fatal(rows, err)
+			}
+			if _, err := w.pool.Exec(ctx, `INSERT INTO oauth_browsers(locator,generation,user_id,session_id,touched_at)
+ VALUES (decode(repeat('07',32),'hex'),1,$1,$2,now())`, user, uuid.NewV7()); err != nil {
+				t.Fatal(err)
+			}
+			for _, row := range rows {
+				if _, err := w.pool.Exec(ctx, `INSERT INTO oauth_grants(id,connection_id,version,user_id,client_id,client_digest,issuer,resource,
+ redirect_uri,workspace_id,membership_epoch,selection,created_at,expires_at)
+ VALUES ($1,$2,1,$3,'fixture','fixture','fixture','fixture','fixture',$4,1,'{}',now(),now()+interval '1 hour')`, uuid.NewV7(), uuid.NewV7(), user, row.WorkspaceID); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if scenario == "rollback" {
+				restore := refusingCommits(t, w.pool, "workspace_members")
+				defer restore()
+			}
+			req := newRequest(t, http.MethodPost, w.base+"/api/v0/me/deactivate", w.tokens["carol"], nil)
+			w.contract.CheckRequest(t, req)
+			probe := w.requests.observe(req)
+			var replied <-chan answer
+			err = postgres.NewTxManager(w.pool, 2*time.Second).WithinTx(ctx, func(ctx context.Context) error {
+				key := workspace.PermissionLock{WorkspaceID: rows[1].WorkspaceID, UserID: user}
+				if e := p.ProtectMemberships(ctx, []workspace.PermissionLock{key}); e != nil {
+					return e
+				}
+				tx, _ := postgres.Tx(ctx)
+				replied = sendInBackground(req)
+				requestBlocked(t, w.pool, probe, tx.Conn().PgConn().PID(), "workspace_permission_guards")
+				// An independent reader cannot share the first key at this point.
+				_, e := w.pool.Exec(ctx, `SELECT 1 FROM workspace_permission_guards WHERE workspace_id=$1 AND user_id=$2 FOR SHARE NOWAIT`, rows[0].WorkspaceID, user)
+				if pg, ok := errors.AsType[*pgconn.PgError](e); !ok || pg.Code != "55P03" {
+					return fmt.Errorf("first qualification not exclusively held: %v", e)
+				}
+				for _, q := range []struct {
+					table, order string
+					want         int64
+				}{{"oauth_browsers", "locator", 1}, {"oauth_grants", "id", 2}} {
+					tag, e := tx.Exec(ctx, `SELECT 1 FROM `+q.table+` WHERE user_id=$1 ORDER BY `+q.order+` FOR SHARE NOWAIT`, user)
+					if e != nil || tag.RowsAffected() != q.want {
+						return fmt.Errorf("%s taken before all qualification locks: %d, %v", q.table, tag.RowsAffected(), e)
+					}
+				}
+				return nil
+			})
+			if replied == nil {
+				t.Fatal(err)
+			}
+			a := receiveWithin(t, replied, 10*time.Second, "deactivation")
+			if err != nil || a.err != nil {
+				t.Fatal(err, a.err)
+			}
+			w.contract.CheckResponse(t, req, a.res)
+			var generation, revoked, ended, events int
+			if err := w.pool.QueryRow(ctx, `SELECT generation,
+ (SELECT count(*) FROM oauth_grants WHERE user_id=$1 AND revoked_at IS NOT NULL),
+ (SELECT count(*) FROM workspace_members WHERE member_id=$1 AND NOT is_active AND membership_epoch=2),
+ (SELECT count(*) FROM delegation_events WHERE actor_id=$1 AND event='invalidated')
+ FROM oauth_browsers WHERE user_id=$1`, user).Scan(&generation, &revoked, &ended, &events); err != nil {
+				t.Fatal(err)
+			}
+			want := [5]int{204, 2, 2, 2, 2}
+			if scenario == "rollback" {
+				want = [5]int{500, 1, 0, 0, 0}
+			}
+			if got := [5]int{a.res.StatusCode, generation, revoked, ended, events}; got != want {
+				t.Fatalf("status, browser generation, revoked, ended, events = %v, want %v", got, want)
+			}
+		})
+	}
+}
+
+// Existing A sorts before missing B. The mixed-mode request holds A and
+// is about to share B. A second request asking for X on both must wait
+// on A before creating B, or each would wait for the other transaction.
+func TestOAuthMembershipBatchKeepsFirstUseInKeyOrder(t *testing.T) {
+	t.Parallel()
+	w := newMemberWorld(t)
+	p := workspace.Provide(w.pool)
+	ctx, cancel := context.WithTimeout(t.Context(), 12*time.Second)
+	defer cancel()
+	user, other := w.ids["alice"], w.ids["carol"]
+	if user.Compare(other) > 0 {
+		user, other = other, user
+	}
+	rows, err := p.OAuthWorkspaces(ctx, w.ids["alice"])
+	if err != nil || len(rows) != 1 {
+		t.Fatal(rows, err)
+	}
+	ws := rows[0].WorkspaceID
+	if tag, err := w.pool.Exec(ctx, "DELETE FROM workspace_permission_guards WHERE workspace_id=$1 AND user_id=$2", ws, other); err != nil || tag.RowsAffected() != 1 {
+		t.Fatal(tag, err)
+	}
+	a := workspace.PermissionLock{WorkspaceID: ws, UserID: user, Exclusive: true}
+	b := workspace.PermissionLock{WorkspaceID: ws, UserID: other, Exclusive: true}
+	txs := postgres.NewTxManager(w.pool, 4*time.Second)
+	done := make(chan error, 1)
+	launched := false
+	err = txs.WithinTx(ctx, func(ctx context.Context) error {
+		if err := p.ProtectMemberships(ctx, []workspace.PermissionLock{a}); err != nil {
+			return err
+		}
+		launched = true
+		go func() {
+			done <- txs.WithinTx(t.Context(), func(ctx context.Context) error {
+				return p.ProtectMemberships(ctx, []workspace.PermissionLock{b, a})
+			})
+		}()
+		pgtest.WaitForStatementLockWaitOn(t, w.pool, "workspace_permission_guards", 2*time.Second, "LockPermissionGuards")
+		// The conflicting insert is transactional, invisible to an ordinary
+		// SELECT. Request the key before releasing A to prove B is still free.
+		tx, _ := postgres.Tx(ctx)
+		if _, err := tx.Exec(ctx, `SET LOCAL lock_timeout='500ms'`); err != nil {
+			return err
+		}
+		return p.ProtectMemberships(ctx, []workspace.PermissionLock{{WorkspaceID: ws, UserID: other}})
+	})
+	if launched {
+		if e := receiveWithin(t, done, 8*time.Second, "waiting batch"); e != nil {
+			t.Fatal(e)
+		}
+	}
+	if err != nil {
+		t.Fatal("first use inverted a qualified lock", err)
 	}
 }

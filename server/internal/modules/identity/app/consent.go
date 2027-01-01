@@ -66,6 +66,7 @@ type ConsentView struct {
 	Verified                    bool
 }
 type ConnectionSummary struct {
+	Effective             *ConsentWorkspace
 	AllProjects           bool
 	Application, ClientID string
 	CreatedAt, ExpiresAt  time.Time

@@ -7,6 +7,8 @@ package postgresadapter
 
 import (
 	"context"
+	"time"
+	"uuid"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -18,7 +20,10 @@ import (
 // Store implements the call log's ports of app: the writer's CallStore and
 // the reads' CallLog (calls.go), and the expiry bootstrap's
 // cleanup.expire_logs runs (ExpireLogs).
-type Store struct{ q *gen.Queries }
+type Store struct {
+	q    *gen.Queries
+	pool *pgxpool.Pool
+}
 
 var (
 	_ app.CallStore = (*Store)(nil)
@@ -28,5 +33,11 @@ var (
 // New returns the store over pool: on it alone, whatever transaction the
 // context of a call may carry.
 func New(pool *pgxpool.Pool) *Store {
-	return &Store{q: gen.New(postgres.DB(context.Background(), pool))}
+	return &Store{pool: pool, q: gen.New(postgres.DB(context.Background(), pool))}
+}
+
+// Authorization events belong to the decision's transaction. API access
+// logs continue to use the independent writer and pool.
+func (s *Store) RecordDelegation(ctx context.Context, user, connection uuid.UUID, event string, now time.Time) error {
+	return gen.New(postgres.DB(ctx, s.pool)).RecordDelegation(ctx, gen.RecordDelegationParams{ID: uuid.NewV7(), ActorID: user, ConnectionID: connection, Event: event, CreatedAt: now})
 }

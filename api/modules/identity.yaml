@@ -626,6 +626,8 @@ components:
       additionalProperties: false
       required: [id, version, name, application, client_id, workspace_id, projects, rights, all_projects, future_read, persistent, created_at, expires_at]
       properties:
+        effective:
+          $ref: '#/components/schemas/ConsentWorkspace'
         id: {type: string, format: uuid}
         version: {type: integer, format: int64}
         name: {type: string}
