@@ -449,3 +449,50 @@ func TestOAuthFreshManagementCookieCannotRebindAfterLogin(t *testing.T) {
 	}
 	e.access(t, raw, true)
 }
+
+func TestOAuthNewRequestAfterSessionEnd(t *testing.T) {
+	t.Parallel()
+	for _, how := range []string{"logout", "expired", "removed"} {
+		t.Run(how, func(t *testing.T) {
+			w := newIssueWorldWith(t, browserConfig(t))
+			session := registerAccount(t, w.contract, w.base, "return@corp.com")
+			old, cookie := pendingBrowser(t, w.base, nil)
+			present := func(token, handle string) int {
+				req := browserRequests(token, handle)["presentConsent"]
+				status, _ := browserCall(t, w.contract, w.base, req, cookie, testPublicURL)
+				return status
+			}
+			if got := present(session.AccessToken, old); got != 200 {
+				t.Fatal("initial binding", got)
+			}
+			stale, _ := pendingBrowser(t, w.base, cookie)
+			switch how {
+			case "logout":
+				if s, _ := postTokens(t, w.contract, w.base, "/api/v0/auth/logout", session.RefreshToken); s != 204 {
+					t.Fatal("logout", s)
+				}
+			case "expired", "removed":
+				stmt := "UPDATE auth_sessions SET expires_at = now() - interval '1 minute', created_at = now() - interval '2 minutes'"
+				if how == "removed" {
+					stmt = "DELETE FROM auth_sessions"
+				}
+				if _, err := w.pool.Exec(t.Context(), stmt+" WHERE user_id = (SELECT id FROM users WHERE email='return@corp.com')"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			fresh, _ := pendingBrowser(t, w.base, cookie)
+			req := heldWrite{"POST", "/api/v0/auth/login", "", `{"email":"return@corp.com","password":"Tr0ub4dor&3"}`}
+			status, body := browserCall(t, w.contract, w.base, req, cookie, testPublicURL)
+			var current authTokens
+			if status != 200 || json.Unmarshal([]byte(body), &current) != nil {
+				t.Fatal("login", status)
+			}
+			if present(current.AccessToken, old) != 403 || present(current.AccessToken, stale) != 403 {
+				t.Error("new session resumed a request started before logout")
+			}
+			if got := present(current.AccessToken, fresh); got != 200 {
+				t.Errorf("could not resume the new request: HTTP %d", got)
+			}
+		})
+	}
+}

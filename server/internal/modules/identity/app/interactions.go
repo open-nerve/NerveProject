@@ -68,6 +68,20 @@ func (s *Delegations) BeginInteraction(ctx context.Context, req AuthorizationReq
 		if err != nil {
 			return err
 		}
+		// RegisterBrowser holds the browser row. After logout or expiry a
+		// fresh request can only resume with the *next* login. Reserve its
+		// generation on this request alone. Do not unbind the row (a delayed
+		// bearer from another tab must not win the next binding) or move
+		// earlier, even as-yet unpresented, requests to the new generation.
+		if b.SessionID != nil && b.UserID != nil {
+			cred, err := s.Lock.Check.Sessions.SessionCredential(ctx, *b.SessionID)
+			if err != nil && !errors.Is(err, ErrNotFound) {
+				return err
+			}
+			if sessionInvalid(cred, err, *b.UserID, s.Clock.Now()) != nil {
+				b.Generation++
+			}
+		}
 		return s.Store.CreateInteraction(ctx, DelegatedInteraction{HandleHash: digest(h), Browser: b.Locator, Generation: b.Generation, Request: data, ExpiresAt: now.Add(5 * time.Minute)})
 	})
 	return h, err
