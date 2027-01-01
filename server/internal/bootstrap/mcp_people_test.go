@@ -144,4 +144,12 @@ func TestMCPPeopleDirectory(t *testing.T) {
 	if a = run(query("walt", "R.project", "settings", "")); a.Status != "ok" || a.Data["lead"] != nil || a.Data["states"] != nil {
 		t.Fatal(a)
 	}
+	// A workspace guest has a narrower native profile projection. Its
+	// project search must return exactly the same two eligible names,
+	// never the admin's contact fields or the guest's credentials.
+	inWorkspaceOf(t, w.pool, w.web, w.ids["olga"], w.ids["alice"], shared.RoleGuest)
+	w.makeMember(t, "olga", w.web, shared.RoleGuest)
+	if a = run(query("olga", "R.assign", "assign", "小林")); a.Code != "ambiguous_person" || a.Data["total"] != 2 || trace.memberRows != 4 || trace.profileRows != 2 {
+		t.Fatal("workspace guest expanded the visible profile set")
+	}
 }
