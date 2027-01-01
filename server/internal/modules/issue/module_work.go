@@ -17,6 +17,7 @@ type (
 	NoteResult  = app.NoteResult
 )
 type workItems struct {
+	queries  issueQueries
 	latest   *app.ListIssueComments
 	profiles app.PublicProfiles
 	states   app.StateCatalog
