@@ -149,6 +149,9 @@ func TestTheGrantsFileCoversEveryRelationAndFunction(t *testing.T) {
 		"oauth_grants":                dml,
 		"oauth_credentials":           dml,
 		"delegation_events":           dml,
+		"mcp_operation_keys":          dml,
+		"mcp_operations":              dml,
+		"mcp_operation_steps":         {"SELECT", "INSERT", "UPDATE"},
 	}
 	seen := map[string]int{}
 	for rows.Next() {

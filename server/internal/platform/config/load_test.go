@@ -27,6 +27,7 @@ func TestLoadAppliesLayersInOrder(t *testing.T) {
 			"NERVE_RATELIMIT__LOGIN_IP__BURST=3",
 			"NERVE_RATELIMIT__PASSWORD_USER__PER_MINUTE=7",
 			"NERVE_AUTH__SESSION_CLEANUP_INTERVAL=90s",
+			"NERVE_MCP__RECOVERY_INTERVAL=45s",
 			"NERVE_JOBS__SHUTDOWN_TIMEOUT=7s",
 			"NERVE_WORKSPACE__CREATION_ENABLED=false",
 			"NERVE_ISSUE__WRITE_GATE__MAX_QUEUE=8",
@@ -39,6 +40,7 @@ func TestLoadAppliesLayersInOrder(t *testing.T) {
 	}
 
 	want := Config{
+		MCP: MCPConfig{RecoveryInterval: 45 * time.Second},
 		Env: EnvDev, // NERVE_ENV defaults to dev
 		Server: ServerConfig{
 			Addr:              ":8080",         // built-in config.yaml

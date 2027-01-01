@@ -188,3 +188,13 @@ sql:
         out: internal/modules/audit/adapter/postgres/gen
         sql_package: pgx/v5
         emit_pointers_for_null_types: true
+  - engine: postgresql
+    schema:
+      - migrations/sql/00076_mcp_operations.sql
+    queries: internal/modules/mcp/adapter/postgres/queries
+    gen:
+      go:
+        package: gen
+        out: internal/modules/mcp/adapter/postgres/gen
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true

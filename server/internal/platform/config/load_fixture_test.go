@@ -28,6 +28,8 @@ database:
   auto_migrate: true
   commit_timeout: 2s
   lock_timeout: 5s
+mcp:
+  recovery_interval: 1m
 auth:
   signup_enabled: false
   access_token_ttl: 15m

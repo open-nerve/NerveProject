@@ -112,6 +112,7 @@ func testConfig(t *testing.T, dbURL string, autoMigrate bool) config.Config {
 	jobs := config.JobsConfig{DefaultWorkers: 10, PeriodicWorkers: 4, WebhookWorkers: 5, ShutdownTimeout: 5 * time.Second}
 	return config.Config{
 		Env: config.EnvTest,
+		MCP: config.MCPConfig{RecoveryInterval: time.Hour},
 		Server: config.ServerConfig{
 			Addr:              "127.0.0.1:0",
 			AddrFile:          filepath.Join(t.TempDir(), "addr"),

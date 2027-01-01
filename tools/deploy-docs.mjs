@@ -102,6 +102,7 @@ function d1({ config, blocks }) {
   for (const key of ["enabled", "cimd", "allow_loopback"]) {
     if (config.mcp?.[key] !== false) report(ref.begin, `mcp.${key} must default to false`);
   }
+  if (config.mcp?.recovery_interval !== "1m") report(ref.begin, "mcp.recovery_interval must default to 1m");
   for (const key of ["dcr_redirect_uris", "trusted_origins"]) {
     const value = config.mcp?.[key];
     if (!Array.isArray(value) || value.length !== 0) report(ref.begin, `mcp.${key} must default to []`);

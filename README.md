@@ -342,7 +342,7 @@ rm compose.override.yaml && docker compose up -d --wait
 | `auth` | `signup_enabled`、`access_token_ttl`、`session_ttl`、`refresh_deadline`、`session_cleanup_interval`、`jwt.private_key_file`、`password.argon2_memory_kib`、`password.argon2_iterations`、`password.argon2_parallelism`、`password.max_concurrent_hashes`、`password.max_wait` | 注册、访问令牌与会话的期限、签名密钥、口令的哈希 | “注册”“签名密钥” |
 | `ratelimit` | `ipv6_prefix_len`、`anonymous`、`auth_failure`、`authenticated`、`login_ip`、`login_ip_email`、`register_ip`、`password_user` | 按客户端 IP、凭据与账户的限流 | “反向代理”“注册” |
 | `clock` | `offset` | 业务时钟的偏移（只 test 可非零） | “后台任务与自动归档” |
-| `mcp` | `enabled`、`public_url`、`allow_loopback`、`cimd`、`dcr_redirect_uris`、`clients_file`、`trusted_origins` | 协议入口、规范地址、客户端准入与浏览器来源 | “外部 Agent 委托” |
+| `mcp` | `enabled`、`public_url`、`allow_loopback`、`cimd`、`dcr_redirect_uris`、`clients_file`、`trusted_origins`、`recovery_interval` | 协议入口、规范地址、客户端准入与浏览器来源 | “外部 Agent 委托” |
 | `outbound` | `allow_cidrs` | 链接抓取的地址放行（只 test 可非空） | —（“链接抓取与出站安全”一节） |
 | `webhook` | `allow_cidrs`、`delivery_enabled`、`retry_delays`、`disable_after`、`relink_interval`、`log_retention`、`max_per_workspace` | Webhook 的地址放行、投递的总开关、重试与停用、补链、投递记录的保留、每个工作区的上限 | “Webhook 的出站”“接口调用日志”（投递记录的清理） |
 | `audit` | `retention` | 接口调用日志的保留 | “接口调用日志” |
@@ -520,6 +520,8 @@ rm compose.override.yaml && docker compose up -d --wait
 ### 服务配置
 
 默认关闭。启用前把 `mcp.public_url` 设为浏览器和 Agent 都能访问的同一个 HTTPS 源，例如 `https://nerve.example.com`，不含路径、查询或结尾斜杠。把 `/api/mcp`、`/api/oauth/` 和 `/.well-known/` 原样转发给服务，保留 Host、Authorization、WWW-Authenticate 和 MCP 协议头。代理按部署设置 `server.trusted_proxies`，清除外部伪造的转发头。日志和追踪禁记查询串、表单、请求头、会话、响应体及完整回调。浏览器同源访问无需额外放行，跨源时只向 `mcp.trusted_origins` 加精确的受信源。只在 dev 或 test 显式设置 `mcp.allow_loopback=true` 才允许将规范源设为 HTTP 回环地址。
+
+服务启动时及之后每隔 `mcp.recovery_interval`（默认 1 分钟，最短 1 秒），后台任务核查失联的执行租约，清理过期参数和回执。关闭协议入口后也会清理。恢复只核对已经提交的数据库回执，不代用户批准或重做。回执保留 7 天，之后仅保留防止误重试的联合摘要 30 天。
 
 配置至少一种可用的客户端准入方式，再设置 `mcp.enabled=true` 并重启。唯一连接地址是规范源加 `/api/mcp`。无凭证 POST 应得 401 和 Bearer 发现挑战，不能跳到登录页。登记客户端后仍须本人同意。各方式可独立启用。
 

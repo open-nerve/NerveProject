@@ -5,21 +5,26 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // MCPConfig fixes canonical origins at startup. Client registrations are
 // mounted separately so hashes and callback lists never enter the log.
 type MCPConfig struct {
-	Enabled         bool     `koanf:"enabled"`
-	PublicURL       string   `koanf:"public_url"`
-	AllowLoopback   bool     `koanf:"allow_loopback"`
-	CIMD            bool     `koanf:"cimd"`
-	DCRRedirectURIs []string `koanf:"dcr_redirect_uris"`
-	ClientsFile     string   `koanf:"clients_file"`
-	TrustedOrigins  []string `koanf:"trusted_origins"`
+	RecoveryInterval time.Duration `koanf:"recovery_interval"`
+	Enabled          bool          `koanf:"enabled"`
+	PublicURL        string        `koanf:"public_url"`
+	AllowLoopback    bool          `koanf:"allow_loopback"`
+	CIMD             bool          `koanf:"cimd"`
+	DCRRedirectURIs  []string      `koanf:"dcr_redirect_uris"`
+	ClientsFile      string        `koanf:"clients_file"`
+	TrustedOrigins   []string      `koanf:"trusted_origins"`
 }
 
 func (m MCPConfig) validate(env string, fail failFunc) {
+	if m.RecoveryInterval < time.Second {
+		fail("mcp.recovery_interval", "must be at least 1s, got %s", m.RecoveryInterval)
+	}
 	loopback := m.AllowLoopback && (env == EnvDev || env == EnvTest)
 	if m.AllowLoopback && !loopback {
 		fail("mcp.allow_loopback", "only available in dev and test")

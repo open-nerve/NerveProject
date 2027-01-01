@@ -55,7 +55,7 @@ func (c composition) schedule(all []served, check func(ctx context.Context) erro
 	for _, m := range all {
 		definitions = append(definitions, m.jobs...)
 	}
-	definitions = append(definitions, purgeJob(purge, cleanup.PurgeInterval), expireLogsJob(expire, cleanup.ExpireLogsInterval))
+	definitions = append(definitions, purgeJob(purge, cleanup.PurgeInterval), expireLogsJob(expire, cleanup.ExpireLogsInterval), c.mcpRecoveryJob())
 	runs := jobsConfig(c.cfg.Jobs, c.logger)
 	runs.Check = check
 	return jobs.New(c.pool, runs, definitions, c.inserter.client)
