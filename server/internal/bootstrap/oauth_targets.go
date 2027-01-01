@@ -107,7 +107,11 @@ func consentActions(scope string) []identity.ConsentRight {
 			if !all && !write && !strings.Contains("CR", b.Right[:1]) {
 				continue
 			}
-			out = append(out, identity.ConsentRight{Key: b.Right, Daily: b.Daily, Tool: t.Name, Label: strings.Split(t.Hint, "。")[0], Description: t.English, Write: write, Elevated: b.Confirmation > 1})
+			label, explanation := strings.Split(t.Hint, "。")[0], t.English
+			if wording, ok := operationLabels[b.Right]; ok && !fixtureRight(b.Right) {
+				label, explanation = wording[0], wording[1]
+			}
+			out = append(out, identity.ConsentRight{Key: b.Right, Daily: b.Daily, Tool: t.Name, Label: label, Description: explanation, Write: write, Elevated: b.Confirmation > 1})
 		}
 	}
 	if !fixtureRight("C.context") && (all || slices.Contains(scopes, "nerve.collaborate")) {

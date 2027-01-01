@@ -15,6 +15,40 @@ function eligible(view: ConsentView, choice: ConsentChoice) {
   return view.rights.filter((right) => allowed.has(right.key));
 }
 
+// A preset can only offer writes already available together on at least
+// one selected project. A write on one project and resume on another do
+// not form a usable permission. Effects on other people stay opt-in.
+function collaborativeWrites(view: ConsentView, choice: ConsentChoice) {
+  const target = view.targets.find((w) => w.id === choice.workspace_id);
+  const ordinary = view.rights.filter((r) => r.daily && !r.elevated);
+  const granted = new Set<string>();
+  for (const project of target?.projects ?? []) {
+    if (!choice.all_projects && !choice.projects.includes(project.id)) continue;
+    const projectRights = ordinary.filter((r) => project.rights.includes(r.key));
+    const reads = new Set(projectRights.filter((r) => !r.write).map((r) => r.key));
+    const writes = new Set(projectRights.filter((r) => r.write).map((r) => r.key));
+    if (!reads.has("R.issue") || !reads.has("C.receipt") || !writes.has("C.resume")) continue;
+    const actions = ["W.create", "W.update", "W.relate", "D.add"].filter((key) => writes.has(key));
+    if (!actions.length) continue;
+    granted.add("C.resume");
+    for (const action of actions) granted.add(action);
+    if (writes.has("W.create") || writes.has("W.update")) {
+      for (const permission of [
+        "W.title",
+        "W.description",
+        "W.state",
+        "W.priority",
+        "W.labels",
+        "W.schedule",
+        "W.parent",
+      ]) {
+        if (writes.has(permission)) granted.add(permission);
+      }
+    }
+  }
+  return granted;
+}
+
 export function defaults(view: ConsentView) {
   const previous = view.existing.length === 1 ? view.existing[0] : undefined;
   const choice: ConsentChoice = {
@@ -61,14 +95,20 @@ export function Access({ view, choice, update }: Props) {
   const { t } = useTranslation();
   const target = view.targets.find((w) => w.id === choice.workspace_id);
   const available = eligible(view, choice);
+  const collaboration = collaborativeWrites(view, choice);
   const [compact, setCompact] = useState(false);
   // Re-select the read-only defaults on any scope change. A write must never silently extend
   // from a project to the entire workspace, or to a newly selected project.
-  function choose(scope: Partial<ConsentChoice>, daily = compact) {
+  function choose(scope: Partial<ConsentChoice>, daily = compact, collaborate = false) {
     const next = { ...choice, ...scope };
     const rights = eligible(view, next)
       .filter((right) => !daily || right.daily)
-      .filter((right) => !right.write && !right.elevated && (right.key.startsWith("C.") || right.key.startsWith("R.")))
+      .filter(
+        (right) =>
+          !right.elevated &&
+          ((!right.write && (right.key.startsWith("C.") || right.key.startsWith("R."))) ||
+            (collaborate && collaboration.has(right.key)))
+      )
       .map((right) => right.key);
     setCompact(daily);
     update({ ...next, rights });
@@ -147,11 +187,20 @@ export function Access({ view, choice, update }: Props) {
       <fieldset className={panel}>
         <legend className="font-semibold">{t("account_settings.connections.rights")}</legend>
         <p className="text-13 text-secondary">{t("account_settings.connections.minimum")}</p>
+        {view.rights.some((r) => r.key === "C.resume") &&
+          available.some((r) => r.write && (r.key.startsWith("W.") || r.key.startsWith("D."))) && (
+            <p className="text-13 text-secondary">{t("account_settings.connections.write_dependencies")}</p>
+          )}
         {available.some((r) => r.daily && r.key.startsWith("R.") && !r.write && !r.elevated) && (
           <div className="flex flex-wrap gap-2">
             <button type="button" className={button} value="daily" onClick={() => choose({}, true)}>
               {t("account_settings.connections.daily")}
             </button>
+            {collaboration.size > 0 && (
+              <button type="button" className={button} value="collaborate" onClick={() => choose({}, true, true)}>
+                {t("account_settings.connections.collaborate")}
+              </button>
+            )}
             <button type="button" className={button} value="read-only" onClick={() => choose({}, false)}>
               {t("account_settings.connections.read_only")}
             </button>

@@ -7,7 +7,7 @@ import { writeAccess, writeClient } from "./mcp-operations";
 import type { AuthTokens } from "./auth";
 import type { ReadWorld } from "./mcp-reads";
 
-export function approvalId(world: ReadWorld, approvalURL: unknown) {
+function approvalId(world: ReadWorld, approvalURL: unknown) {
   const url = new URL(String(approvalURL), world.baseURL);
   expect(url.origin).toBe(world.baseURL);
   expect(url.pathname).toBe("/settings/connections");

@@ -32,6 +32,8 @@
       "effective": "当前可访问的范围",
       "tools": "当前可用工具",
       "daily": "选择日常只读权限",
+      "collaborate": "选择日常协作权限",
+      "write_dependencies": "写入工作项需要 R.issue、C.receipt 和 C.resume。日常协作包含常用读写权限，各字段可单独调整。请另行勾选默认指派 W.default、指定负责人 W.assign（还需 R.assign）或提及成员 D.mention（还需 R.mention）。需要本人批准的操作仍须在此账号下逐项确认。",
       "read_only": "选择全部常规只读权限",
       "actions": "允许的操作",
       "insufficient_access": "当前权限不足以使用任何工具，仍可断开此连接。",

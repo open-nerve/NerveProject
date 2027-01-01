@@ -218,7 +218,11 @@ const SAMPLES = [
   fail("a Makefile without VERSION ?=", "VERSION ?= occurs 0 times, not once", [M, "VERSION ?=", "VERSION :="]),
   fail("a default VERSION that is no version", "VERSION ?= dev is no X.Y.Z", [M, "0.1.0-dev", "dev"]),
   // D1 the configuration reference
-  fail("D1 recovery interval", "D1 mcp.recovery_interval must default to 1m", [C, "recovery_interval: 1m", "recovery_interval: 0s"]),
+  fail("D1 recovery interval", "D1 mcp.recovery_interval must default to 1m", [
+    C,
+    "recovery_interval: 1m",
+    "recovery_interval: 0s",
+  ]),
   fail("D1 delegation opt in", "D1 mcp.enabled must default to false", [C, "enabled: false", "enabled: true"]),
   fail("D1 avoid implicit registration", "D1 mcp.dcr_redirect_uris must default to []", [
     C,

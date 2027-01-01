@@ -156,6 +156,111 @@ it("applies the daily preset from this grant only and never carries elevated rig
   expect(field("W.write").checked).toBe(false);
 });
 
+function writingView() {
+  const current = view();
+  const more = [
+    "C.receipt",
+    "C.resume",
+    "R.issue",
+    "R.assign",
+    "R.mention",
+    "W.create",
+    "W.update",
+    "W.title",
+    "W.default",
+    "W.assign",
+    "D.add",
+    "D.mention",
+    "W.batch",
+    "R.project",
+  ];
+  current.rights.push(
+    ...more.map((key) => ({
+      ...current.rights[1]!,
+      key,
+      daily: key !== "W.batch" && key !== "R.project",
+      write: key === "C.resume" || key.startsWith("W.") || key.startsWith("D."),
+    }))
+  );
+  current.targets[0]!.projects[0]!.rights = [...rights, ...more];
+  return current;
+}
+
+it("offers everyday collaboration explicitly within one selected scope, without elevated or person-changing effects", async () => {
+  await consent(writingView());
+  expect(action("collaborate")).toBeNull();
+  await click(field("project"));
+  expect(host.textContent).toContain("account_settings.connections.write_dependencies");
+  expect(field("C.resume").checked).toBe(false);
+  expect(field("W.create").checked).toBe(false);
+  await click(field("W.write"));
+  await click(action("collaborate"));
+  for (const key of ["C.context", "C.resume", "C.receipt", "R.issue", "W.create", "W.update", "W.title", "D.add"]) {
+    expect(field(key).checked, key).toBe(true);
+  }
+  for (const key of ["R.project", "W.write", "W.batch", "W.assign", "W.default", "D.mention"]) {
+    expect(field(key).checked, key).toBe(false);
+  }
+  await click(field("W.default"));
+  expect(field("W.default").checked).toBe(true);
+  await click(field("all_projects"));
+  expect(field("W.default").checked).toBe(false);
+  expect(field("W.update").checked).toBe(false);
+  expect(field("C.resume").checked).toBe(false);
+  expect(field("R.issue").checked).toBe(true);
+});
+
+it("submits only the daily collaboration selection and the default assignment chosen by the user", async () => {
+  await consent(writingView());
+  await click(field("project"));
+  await click(action("collaborate"));
+  await click(field("W.default"));
+  await click(field("W.title"));
+  await click(action("allow"));
+  expect(api.verify).not.toHaveBeenCalled();
+  expect(api.decide).toHaveBeenCalledWith(
+    expect.objectContaining({
+      allow: true,
+      choice: expect.objectContaining({
+        rights: [
+          "C.context",
+          "R.read",
+          "C.receipt",
+          "C.resume",
+          "R.issue",
+          "R.assign",
+          "R.mention",
+          "W.create",
+          "W.update",
+          "D.add",
+          "W.default",
+        ],
+      }),
+    })
+  );
+});
+
+it("never joins disjoint projects to offer collaboration", async () => {
+  const current = writingView();
+  const left = current.targets[0]!.projects[0]!;
+  const right = { ...left, id: "other", identifier: "ALT", rights: ["C.context", "R.issue", "C.receipt", "C.resume"] };
+  left.rights = left.rights.filter((k) => k !== "C.resume");
+  current.targets[0]!.projects.push(right);
+  await consent(current);
+  await click(field("all_projects"));
+  expect(field("W.create")).not.toBeNull();
+  expect(field("C.resume")).not.toBeNull();
+  expect(action("collaborate")).toBeNull();
+});
+
+it("withholds the preset if the only continuation would require elevated consent", async () => {
+  const current = writingView();
+  current.rights.find((r) => r.key === "C.resume")!.elevated = true;
+  await consent(current);
+  await click(field("project"));
+  expect(action("collaborate")).toBeNull();
+});
+
 it("makes the existing grant and the rights that will be removed visible before replacement", async () => {
   await consent({ existing: [old] });
   await click(field("all_projects"));

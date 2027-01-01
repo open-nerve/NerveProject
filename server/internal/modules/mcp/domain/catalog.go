@@ -169,6 +169,10 @@ func (c Catalog) Project(allowed Choices, daily bool) Catalog {
 					b.Input[k] = p
 				}
 			}
+			narrowClear(&b)
+			if changes, found := b.Input["changes"]; found && changes.Required && len(changes.Fields) == 0 {
+				missing = true
+			}
 			if !missing {
 				t.Branches = append(t.Branches, b)
 				writes = writes || b.Confirmation != Read && b.Right != "C.resume"

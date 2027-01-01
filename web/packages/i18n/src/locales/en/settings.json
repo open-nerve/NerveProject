@@ -32,6 +32,8 @@
       "effective": "Current access",
       "tools": "Available tools",
       "daily": "Select everyday reads",
+      "collaborate": "Select everyday collaboration",
+      "write_dependencies": "Writing work items requires R.issue, C.receipt and C.resume. Everyday collaboration selects common reads and writes. Adjust each field separately. Opt in separately to default assignment (W.default), choosing assignees (W.assign with R.assign) and mentions (D.mention with R.mention). Actions that require your approval still need your personal review.",
       "read_only": "Select all standard reads",
       "actions": "Allowed actions",
       "insufficient_access": "Current permissions do not allow any tools. You can still disconnect this app.",

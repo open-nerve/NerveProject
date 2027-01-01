@@ -94,3 +94,25 @@ func TestIssueCatalogSafety(t *testing.T) {
 		t.Fatal("unrecoverable write")
 	}
 }
+
+func TestDelegatedFieldGroupsAreIndependent(t *testing.T) {
+	c := IssueCatalog()
+	keys := c.Choices()
+	for _, deny := range []string{"W.schedule", "W.state", "W.labels", "W.description", "R.assign", "R.mention"} {
+		delete(keys, deny)
+	}
+	for _, tool := range c.Project(keys, false) {
+		for _, b := range tool.Branches {
+			for _, fields := range []map[string]Argument{b.Input, b.Input["changes"].Fields, b.Input["new_children"].Fields} {
+				for _, name := range []string{"state", "start", "due_shift_days", "modules_add", "description_append", "labels", "labels_remove", "assignees_replace", "mentions"} {
+					if fields[name].Kind != "" && tool.Phase == 4 {
+						t.Errorf("unapproved %s.%s", b.Right, name)
+					}
+				}
+			}
+			if b.Right == "W.update" && (!b.ValidInput(map[string]any{"issue": "WEB-1", "changes": map[string]any{"priority": "low"}}) || b.ValidInput(map[string]any{"issue": "WEB-1", "changes": map[string]any{"clear": []any{"due"}}})) {
+				t.Fatal("clear bypass or unrelated field loss")
+			}
+		}
+	}
+}
