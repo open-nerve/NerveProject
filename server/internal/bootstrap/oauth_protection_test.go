@@ -13,6 +13,7 @@ import (
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
+	identityapp "github.com/open-nerve/NerveProject/server/internal/modules/identity/app"
 	"github.com/open-nerve/NerveProject/server/internal/platform/clock/clocktest"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres"
@@ -62,7 +63,7 @@ func (e *exchangeRig) proofFor(t *testing.T, clientID string, existing *http.Coo
 	}
 	cookie := rec.Result().Cookies()[0]
 	handle := strings.TrimPrefix(rec.Header().Get("Location"), testPublicURL+"/settings/connections/authorize#request=")
-	ctx := identity.WithBrowser(t.Context(), cookie.Value)
+	ctx := identityapp.WithBrowser(t.Context(), cookie.Value)
 	actor := shared.Actor{UserID: e.world.ids["alice"]}
 	if err := e.world.pool.QueryRow(ctx, "SELECT id FROM auth_sessions WHERE user_id=$1 ORDER BY created_at DESC LIMIT 1", actor.UserID).Scan(&actor.SessionID); err != nil {
 		t.Fatal(err)

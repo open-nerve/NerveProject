@@ -1,7 +1,6 @@
 package identity
 
 import (
-	"context"
 	"net/http"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/adapter/delegation"
@@ -37,8 +36,4 @@ type Protocol struct {
 func (m *Module) Protocol() Protocol {
 	s := m.Delegations()
 	return Protocol{Clients: m.clients, Authorize: delegation.Authorize(s), Token: delegation.Token(s), Revoke: delegation.Revoke(s)}
-}
-
-func WithBrowser(ctx context.Context, raw string) context.Context {
-	return app.WithBrowser(ctx, raw)
 }
