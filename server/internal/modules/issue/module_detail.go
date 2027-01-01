@@ -12,6 +12,8 @@ import (
 // DetailItem is a visible work item without markup, intake data, asset
 // addresses, or related objects. An ID is meaningful only within its parent.
 type DetailItem struct {
+	State                               string
+	Assignees                           []string
 	ID, ProjectID, WorkspaceID, StateID uuid.UUID
 	ParentID                            *uuid.UUID
 	SequenceID                          int
@@ -43,9 +45,32 @@ func (m *Module) ReadTarget(ctx context.Context, slug, key string, project, id u
 	if id != uuid.Nil() && (i.ProjectID != project || i.ID != id) {
 		return DetailItem{}, shared.ErrNotVisible
 	}
-	out := DetailItem{ID: i.ID, ProjectID: i.ProjectID, WorkspaceID: i.WorkspaceID, StateID: i.StateID, ParentID: i.ParentID, SequenceID: i.SequenceID, Name: i.Name, Priority: string(i.Priority), TargetDate: i.TargetDate, UpdatedAt: i.UpdatedAt, Archived: i.ArchivedAt != nil}
+	out := DetailItem{ID: i.ID, ProjectID: i.ProjectID, WorkspaceID: i.WorkspaceID, StateID: i.StateID,
+		ParentID: i.ParentID, SequenceID: i.SequenceID, Name: i.Name, Priority: string(i.Priority),
+		TargetDate: i.TargetDate, UpdatedAt: i.UpdatedAt, Archived: i.ArchivedAt != nil}
 	if body && i.DescriptionStripped != nil {
 		out.Description = *i.DescriptionStripped
+	}
+	states, err := m.work.states.States(ctx, i.ProjectID)
+	if err != nil {
+		return DetailItem{}, err
+	}
+	for _, state := range states {
+		if state.ID == i.StateID {
+			out.State = state.Name
+			break
+		}
+	}
+	if len(i.AssigneeIDs) != 0 {
+		names, err := m.work.profiles.DisplayNames(ctx, i.AssigneeIDs)
+		if err != nil {
+			return DetailItem{}, err
+		}
+		for _, id := range i.AssigneeIDs {
+			if name := names[id]; name != "" {
+				out.Assignees = append(out.Assignees, name)
+			}
+		}
 	}
 	return out, nil
 }

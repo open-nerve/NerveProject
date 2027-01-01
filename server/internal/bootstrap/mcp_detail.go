@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
 	"github.com/open-nerve/NerveProject/server/internal/modules/mcp"
@@ -25,4 +26,16 @@ func (c composition) mcpDetail(ctx context.Context, q mcp.Query) (mcp.Answer, er
 		return mcp.Answer{}, err
 	}
 	return answer, nil
+}
+
+func (p detailPort) LoadSection(ctx context.Context, id uuid.UUID, name, cursor string, size int) ([]mcp.DetailRow, bool, error) {
+	rows, more, err := p.issues.ReadSection(ctx, id, name, cursor, size)
+	if err != nil {
+		return nil, false, err
+	}
+	out := make([]mcp.DetailRow, len(rows))
+	for i, r := range rows {
+		out[i] = mcp.DetailRow(r)
+	}
+	return out, more, nil
 }

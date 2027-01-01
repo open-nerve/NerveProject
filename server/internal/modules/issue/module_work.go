@@ -17,9 +17,12 @@ type (
 	NoteResult  = app.NoteResult
 )
 type workItems struct {
-	read    *app.GetIssueByIdentifier
-	patch   *app.UpdateIssue
-	comment *app.CreateIssueComment
+	latest   *app.ListIssueComments
+	profiles app.PublicProfiles
+	states   app.StateCatalog
+	read     *app.GetIssueByIdentifier
+	patch    *app.UpdateIssue
+	comment  *app.CreateIssueComment
 }
 
 func (m *Module) ReadByKey(ctx context.Context, s WorkScope, slug, key string) (WorkSummary, error) {

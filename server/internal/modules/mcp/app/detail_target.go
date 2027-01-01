@@ -19,6 +19,8 @@ type DetailTarget struct {
 }
 
 type DetailItem struct {
+	State                               string
+	Assignees                           []string
 	ID, ProjectID, WorkspaceID, StateID uuid.UUID
 	ParentID                            *uuid.UUID
 	SequenceID                          int
@@ -30,6 +32,7 @@ type DetailItem struct {
 
 type DetailPort interface {
 	LoadIssue(context.Context, string, DetailTarget, bool) (DetailItem, error)
+	LoadSection(context.Context, uuid.UUID, string, string, int) ([]DetailRow, bool, error)
 }
 
 func (q Query) detailLocator(raw string) (DetailTarget, bool) {
@@ -90,21 +93,6 @@ func detailFailure(err error) (Answer, error) {
 		return Missing(), nil
 	}
 	return Answer{}, err
-}
-
-func Detail(ctx context.Context, q Query, p DetailPort) (Answer, error) {
-	raw, _ := q.Args["issue"].(string)
-	target, ok := q.detailLocator(raw)
-	if !ok {
-		return Missing(), nil
-	}
-	ctx = q.Scoped(ctx, "R.issue")
-	item, key, err := q.loadDetail(ctx, p, target, false)
-	if err != nil {
-		return detailFailure(err)
-	}
-	data := map[string]any{"key": key, "ref": q.Ref("issue", item.ProjectID, item.ID), "name": item.Name, "revision": item.UpdatedAt.UTC().Format(time.RFC3339Nano), "archived": item.Archived}
-	return Success(key+" "+item.Name, data), nil
 }
 
 // LocateIssue shares the exact detail resolver with operations that need a

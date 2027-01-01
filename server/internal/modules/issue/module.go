@@ -241,6 +241,9 @@ func New(d Deps) *Module {
 	relations := app.NewRelationDeletions(store, d.Projects)
 	removal := app.NewIssueRemoval(app.IssueRemovalDeps{Events: d.Events, Issues: store, Rows: store.IssueDeletion(relations)})
 	work := workItems{
+		latest:   app.NewLatestIssueComments(locks, store, d.ReadTx),
+		profiles: d.Profiles,
+		states:   d.Projects,
 		read: app.NewGetIssueByIdentifier(app.GetIssueByIdentifierDeps{
 			Locks: locks, Answers: answers, Workspaces: d.Workspaces, Projects: d.Projects, Issues: store, ReadTx: d.ReadTx,
 		}),

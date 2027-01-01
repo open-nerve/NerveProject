@@ -41,6 +41,23 @@ func (s *Store) Comments(ctx context.Context, id uuid.UUID, after *domain.RowCur
 	return out, nil
 }
 
+// LatestComments reads only this issue's live rows in descending creation order.
+func (s *Store) LatestComments(ctx context.Context, id uuid.UUID, after *domain.RowCursor, limit int) ([]domain.Comment, error) {
+	p := gen.LatestCommentsParams{IssueID: id, PageLimit: int32(limit)}
+	if after != nil {
+		p.HasAfter, p.AfterAt, p.AfterID = true, after.At, after.ID
+	}
+	rows, err := s.queries(ctx).LatestComments(ctx, p)
+	if err != nil {
+		return nil, fmt.Errorf("read latest comments of work item %s: %w", id, err)
+	}
+	out := make([]domain.Comment, len(rows))
+	for n, r := range rows {
+		out[n] = commentOf(gen.CommentsRow(r))
+	}
+	return out, nil
+}
+
 // GetComment reads a live comment, without deciding visibility of its issue.
 func (s *Store) GetComment(ctx context.Context, id uuid.UUID) (domain.Comment, bool, error) {
 	r, err := s.queries(ctx).GetComment(ctx, id)

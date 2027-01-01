@@ -7,6 +7,7 @@ import (
 )
 
 type (
+	DetailRow    = app.DetailRow
 	DetailPort   = app.DetailPort
 	DetailTarget = app.DetailTarget
 	DetailItem   = app.DetailItem

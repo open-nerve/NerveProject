@@ -164,6 +164,72 @@ func (q *Queries) InsertComment(ctx context.Context, arg InsertCommentParams) er
 	return err
 }
 
+const latestComments = `-- name: LatestComments :many
+SELECT id, workspace_id, project_id, issue_id, actor_id, comment_html, comment_stripped, edited_at, created_at, updated_at
+FROM issue_comments
+WHERE issue_id = $1 AND deleted_at IS NULL
+    AND (NOT $2::boolean OR (created_at, id) < ($3::timestamptz, $4::uuid))
+ORDER BY created_at DESC, id DESC LIMIT $5
+`
+
+type LatestCommentsParams struct {
+	IssueID   uuid.UUID
+	HasAfter  bool
+	AfterAt   time.Time
+	AfterID   uuid.UUID
+	PageLimit int32
+}
+
+type LatestCommentsRow struct {
+	ID              uuid.UUID
+	WorkspaceID     uuid.UUID
+	ProjectID       uuid.UUID
+	IssueID         uuid.UUID
+	ActorID         uuid.UUID
+	CommentHtml     string
+	CommentStripped string
+	EditedAt        *time.Time
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+}
+
+func (q *Queries) LatestComments(ctx context.Context, arg LatestCommentsParams) ([]LatestCommentsRow, error) {
+	rows, err := q.db.Query(ctx, latestComments,
+		arg.IssueID,
+		arg.HasAfter,
+		arg.AfterAt,
+		arg.AfterID,
+		arg.PageLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LatestCommentsRow
+	for rows.Next() {
+		var i LatestCommentsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.ProjectID,
+			&i.IssueID,
+			&i.ActorID,
+			&i.CommentHtml,
+			&i.CommentStripped,
+			&i.EditedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateComment = `-- name: UpdateComment :exec
 UPDATE issue_comments SET comment_html=$1, comment_stripped=$2,
     edited_at=$3::timestamptz, updated_at=$3, updated_by_id=$4::uuid
