@@ -13,6 +13,7 @@ import (
 // workspace or project lock. Hold the same FOR SHARE as unsubscribe while
 // the delete runs, then commit the change the original review did not see.
 func TestMCPAdminProjectDeletionWaitsForSubscribers(t *testing.T) {
+	t.Parallel()
 	for _, tool := range []string{"manage_project", "manage_workspace"} {
 		t.Run(tool, func(t *testing.T) {
 			t.Parallel()
