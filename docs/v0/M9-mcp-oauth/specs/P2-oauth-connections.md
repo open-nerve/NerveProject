@@ -1,5 +1,7 @@
 # M9 / P2 委托授权与已连接应用
 
+**阶段结论**　[验收记录](../reviews/P2-oauth-connections-review.md) · 0 个线上工具，允许进入 P3
+
 [总设计](../M9-design.md) · [前置规格](P1-contracts-ports.md) · [实施计划](../plans/P2-oauth-connections.md) · [协议和权限](../protocol-and-access.md) · [实施前审查](../reviews/M9-design-review.md)
 
 ## 1. 目标与边界
