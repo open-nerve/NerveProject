@@ -111,12 +111,13 @@ export function connectionClient(baseURL: string, clientID = defaultClientID) {
       body: new URLSearchParams({ resource, client_id: clientID, ...body }),
     });
   }
-  async function redeem(raw: string) {
+  async function redeem(raw: string, persistent = true) {
     const r = await exchange({ grant_type: "authorization_code", redirect_uri: receiver, ...validate(raw) });
     expect(r.status).toBe(200);
-    const tokens = (await r.json()) as { access_token: string; refresh_token: string };
-    expect(Boolean(tokens.access_token && tokens.refresh_token)).toBe(true);
-    refresh.set(tokens.access_token, tokens.refresh_token);
+    const tokens = (await r.json()) as { access_token: string; refresh_token?: string };
+    expect(Boolean(tokens.access_token)).toBe(true);
+    expect(Boolean(tokens.refresh_token)).toBe(persistent);
+    if (tokens.refresh_token) refresh.set(tokens.access_token, tokens.refresh_token);
     return tokens.access_token;
   }
   async function receive(page: Page) {

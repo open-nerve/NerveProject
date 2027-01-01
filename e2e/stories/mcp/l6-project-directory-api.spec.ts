@@ -1,6 +1,6 @@
 import { expectEligibleCandidates } from "../../fixtures/assert/mcp-reads";
 import { bearer, createPAT } from "../../fixtures/auth";
-import { withConnection } from "../../fixtures/connections";
+import { connectionClient, withConnection } from "../../fixtures/connections";
 import { directoryWorld } from "../../fixtures/mcp-directory";
 import { readAccess, readClient, type Arguments } from "../../fixtures/mcp-reads";
 import { listStates } from "../../fixtures/states";
@@ -44,7 +44,9 @@ test("L6 (API, MCP): scoped dictionaries and purpose-bound names across both edi
       const w = await directoryWorld(world.api, info);
       const { admin, workspace, web, guest } = w;
       const adminAccess = await readAccess(world, admin.tokens, workspace.id, [web.id]);
-      const guestAccess = await readAccess(world, guest.tokens, workspace.id, [web.id]);
+      // Distinct users must never share a browser-bound consent session.
+      const visitor = connectionClient(world.baseURL);
+      const guestAccess = await readAccess(visitor, guest.tokens, workspace.id, [web.id]);
       for (const legacy of [false, true]) {
         const { call, rejected } = await readClient(world, adminAccess, legacy);
         const project = "WEB";
@@ -78,7 +80,7 @@ test("L6 (API, MCP): scoped dictionaries and purpose-bound names across both edi
         expect((await call("find_people", { project, purpose: "mention", query: choice.ref })).code).toBe("not_found");
         expect((await call("find_people", { project, purpose: "existing_member", query: "小林" })).data.total).toBe(3);
         await rejected("find_people", { project, purpose: "add_to_project", query: "小林" });
-        const self = await readClient(world, guestAccess, legacy);
+        const self = await readClient(visitor, guestAccess, legacy);
         expect((await self.call("find_people", { project, purpose: "assign", query: "me" })).code).toBe("not_found");
         expect((await self.call("find_people", { project, purpose: "mention", query: "me" })).data.total).toBe(1);
       }

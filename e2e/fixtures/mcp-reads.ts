@@ -64,7 +64,7 @@ export async function readAccess(
     },
   });
   expect(response.status, "approval").toBe(200);
-  return world.redeem(((await response.json()) as { redirect: string }).redirect);
+  return world.redeem(((await response.json()) as { redirect: string }).redirect, false);
 }
 
 // Independent wire client. Neither an SDK nor the production transport
