@@ -103,6 +103,40 @@ test("${inbox ? "L19" : "L21"} (page) private handoff failure",async({db,signedI
 `;
 }
 
+function privateProbe(invitation: boolean) {
+  return `
+import {test,expect} from "../../../fixtures/test";
+import {withConnection} from "../../../fixtures/connections";
+import {password} from "../../../fixtures/auth";
+import {hookCreationSample} from "../../../fixtures/assert/mcp-admin-hook";
+import {invitationSample} from "../../../fixtures/assert/mcp-admin-member";
+import {writeFileSync} from "node:fs";
+
+test("${invitation ? "L25" : "L26"} (page) private handoff failure",async({db,signedInPage,webhookReceiver},info)=>{
+ await withConnection(db,async world=>{
+ const values=process.env.SYNTHETIC_VALUES.split(",");
+ const body=values.join(" ");
+ const {admin,answer}=${invitation ? 'await invitationSample(world,info,[values[1].toLowerCase()+"@team.test"])' : 'await hookCreationSample(world,info,webhookReceiver.url("/"+values[3]))'};
+ const page=await signedInPage(admin.tokens,world.baseURL);
+ await page.goto(String(answer.data.approval_url));
+ await expect(page.locator("button[value=approve]")).toBeVisible();
+ if(await page.locator("input[name=approval-password]").isVisible())await page.locator("input[name=approval-password]").fill(password);
+ await page.locator("button[value=approve]").click();
+ await page.locator("button[value=handoff-${invitation ? "invitations" : "webhook"}]").click();
+ const material=page.getByTestId("handoff-${invitation ? "invite" : "secret"}");
+ await expect(material).toBeVisible();
+ expect((await material.inputValue()).length>40).toBe(true);
+ await material.evaluate((field,markers)=>{field.value+=" "+markers;console.log(markers)},body);
+ console.log(body);
+ process.stderr.write(body);
+ writeFileSync("started",JSON.stringify([db.name,info.workerIndex]));
+ if(process.env.INTERRUPT_RUN) await new Promise(()=>{});
+ expect(body,body).toBe("intentionally different");
+ },{real:true});
+});
+`;
+}
+
 const approvalProbe = `
 import { test, expect } from "../../../fixtures/test";
 import { withConnection } from "../../../fixtures/connections";
@@ -172,7 +206,11 @@ type Scenario =
   | "inbox"
   | "inbox-cancelled"
   | "file"
-  | "file-cancelled";
+  | "file-cancelled"
+  | "invite"
+  | "invite-cancelled"
+  | "webhook"
+  | "webhook-cancelled";
 
 // Never pass raw output through expect or an exception. Even a broken privacy guard must not
 // turn this self-test into a way to put a deliberately unsafe report in the outer run's results.
@@ -180,7 +218,9 @@ async function scenario(kind: Scenario) {
   const onApproval = kind.startsWith("approval");
   const inbox = kind.startsWith("inbox"),
     onFile = kind.startsWith("file");
-  const id = onApproval ? "L9" : inbox ? "L19" : onFile ? "L21" : "L1";
+  const invite = kind.startsWith("invite"),
+    webhook = kind.startsWith("webhook");
+  const id = invite ? "L25" : webhook ? "L26" : onApproval ? "L9" : inbox ? "L19" : onFile ? "L21" : "L1";
   const interrupt = kind.endsWith("cancelled");
   const publishable = !interrupt && kind !== "original";
   const root = await mkdtemp(path.join(e2e, ".mcp-private-"));
@@ -191,7 +231,13 @@ async function scenario(kind: Scenario) {
     await mkdir(path.join(root, "stories/mcp"), { recursive: true });
     await writeFile(
       path.join(root, "stories/mcp/probe-page.spec.ts"),
-      onApproval ? approvalProbe : inbox || onFile ? handoffProbe(inbox) : probe
+      invite || webhook
+        ? privateProbe(invite)
+        : onApproval
+          ? approvalProbe
+          : inbox || onFile
+            ? handoffProbe(inbox)
+            : probe
     );
     if (kind === "isolated") await writeFile(path.join(root, "stories/plain.spec.ts"), ordinary);
     await writeFile(
@@ -255,7 +301,7 @@ async function scenario(kind: Scenario) {
       ).toBe(false);
       const [db, worker] = JSON.parse(await readFile(path.join(root, "started"), "utf8"));
       expect(db.startsWith("e2e_mcp_")).toBe(true);
-      if (onApproval || inbox || onFile) {
+      if (onApproval || inbox || onFile || invite || webhook) {
         expect(names.some((name) => /(?:database\.sql|trace\.zip|\.webm|\.png)$/.test(name))).toBe(false);
       }
       if (kind === "isolated") {
@@ -310,11 +356,11 @@ test("MCP artifacts: an open approval on failure and cancellation", async () => 
   for (const kind of ["approval", "approval-cancelled"] as const) await scenario(kind);
 });
 
-for (const kind of ["inbox", "file"] as const) {
+for (const kind of ["inbox", "file", "invite", "webhook"] as const) {
   test("MCP artifacts: " + kind + " handoff failure and cancellation", async () => {
     test.setTimeout(180000);
     await scenario(kind);
-    await scenario(kind === "inbox" ? "inbox-cancelled" : "file-cancelled");
+    await scenario(`${kind}-cancelled`);
   });
 }
 

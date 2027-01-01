@@ -1,5 +1,11 @@
 {
   "pairs": [
+    { "id": "L22", "assert": "mcp-admin:expectProjectSetup" },
+    { "id": "L23", "assert": "mcp-admin:expectProjectLifecycle" },
+    { "id": "L24", "assert": "mcp-admin:expectWorkspaceLifecycle" },
+    { "id": "L25", "assert": "mcp-admin:expectMembershipAndInvites" },
+    { "id": "L26", "assert": "mcp-admin:expectHookOwnership" },
+    { "id": "L27", "assert": "mcp-admin:expectConnectionHistory" },
     { "id": "L19", "assert": "mcp-personal:expectInboxState" },
     { "id": "L21", "assert": "mcp-personal:expectFilePlacement" },
     { "id": "L17", "assert": "mcp-personal:expectDraftPublication" },
@@ -57,124 +63,88 @@
   ],
   "reasons": [
     {
-      "id": "L22",
-      "lacks": ["API", "page"],
-      "until": "M9/P7",
-      "why": "M9/P6 交付建项目与初始化的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
-    {
-      "id": "L23",
-      "lacks": ["API", "page"],
-      "until": "M9/P7",
-      "why": "M9/P6 交付项目管理与工作流的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
-    {
-      "id": "L24",
-      "lacks": ["API", "page"],
-      "until": "M9/P7",
-      "why": "M9/P6 交付工作区与引导的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
-    {
-      "id": "L25",
-      "lacks": ["API", "page"],
-      "until": "M9/P7",
-      "why": "M9/P6 交付成员与邀请的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
-    {
-      "id": "L26",
-      "lacks": ["API", "page"],
-      "until": "M9/P7",
-      "why": "M9/P6 交付Webhook 管理与投递的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
-    {
-      "id": "L27",
-      "lacks": ["API", "page"],
-      "until": "M9/P7",
-      "why": "M9/P6 交付本人审计与对账的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
-    {
       "id": "A13",
       "class": "command",
       "lacks": ["API", "page"],
-      "why": "命令行：`nerve users reset-password` 就是这个故事，没有页面，它自己就是接口；M2 设计 `:78`“命令行和后台任务的故事（A13、A14、A16、A17）没有页面版本”；不带标签的标题在 `e2e/stories/identity/a13-reset-password.spec.ts`（M8 P6 spec §2.4）"
+      "why": "命令行：`nerve users reset-password` 就是这个故事，没有页面，它自己就是接口；M2 设计 `:78`“命令行和后台任务的故事（A13、A14、A16、A17）没有页面版本”；不带标签的标题在 `e2e/stories/identity/a13-reset-password.spec.ts`（M8 P6 spec `2.4）"
     },
     {
       "id": "A16",
       "class": "command",
       "lacks": ["API", "page"],
-      "why": "命令行：`nerve users set-email`（M2 设计 `:78`）；不带标签的标题在 `e2e/stories/identity/a16-set-email.spec.ts`（M8 P6 spec §2.4）"
+      "why": "命令行：`nerve users set-email`（M2 设计 `:78`）；不带标签的标题在 `e2e/stories/identity/a16-set-email.spec.ts`（M8 P6 spec `2.4）"
     },
     {
       "id": "A17",
       "class": "command",
       "lacks": ["API", "page"],
-      "why": "命令行：`nerve users create`（M2 设计 `:78`）；不带标签的标题在 `e2e/stories/identity/a17-create-user.spec.ts`（M8 P6 spec §2.4）"
+      "why": "命令行：`nerve users create`（M2 设计 `:78`）；不带标签的标题在 `e2e/stories/identity/a17-create-user.spec.ts`（M8 P6 spec `2.4）"
     },
     {
       "id": "W10",
       "class": "command",
       "lacks": ["API", "page"],
-      "why": "命令行：`nerve workspaces create`（M3 设计 `:111`，页面版本一格“—”）；不带标签的标题在 `e2e/stories/workspace/w10-admin-create-workspace.spec.ts`（M8 P6 spec §2.4）"
+      "why": "命令行：`nerve workspaces create`（M3 设计 `:111`，页面版本一格“—”）；不带标签的标题在 `e2e/stories/workspace/w10-admin-create-workspace.spec.ts`（M8 P6 spec `2.4）"
     },
     {
       "id": "W12",
       "class": "command",
       "lacks": ["API", "page"],
-      "why": "命令行：`nerve workspaces reactivate-member`（M3 设计 `:113`，页面版本一格“—”）；不带标签的标题在 `e2e/stories/workspace/w12-reactivate-member.spec.ts`（M8 P6 spec §2.4）"
+      "why": "命令行：`nerve workspaces reactivate-member`（M3 设计 `:113`，页面版本一格“—”）；不带标签的标题在 `e2e/stories/workspace/w12-reactivate-member.spec.ts`（M8 P6 spec `2.4）"
     },
     {
       "id": "A14",
       "class": "task",
       "lacks": ["API", "page"],
-      "why": "任务：清理过期会话的周期任务，没有用户的写（M2 设计 `:78`）；不带标签的标题在 `e2e/stories/identity/a14-session-cleanup.spec.ts`（M8 P6 spec §2.4）"
+      "why": "任务：清理过期会话的周期任务，没有用户的写（M2 设计 `:78`）；不带标签的标题在 `e2e/stories/identity/a14-session-cleanup.spec.ts`（M8 P6 spec `2.4）"
     },
     {
       "id": "I21",
       "class": "task",
       "lacks": ["page"],
-      "why": "任务：物理清理由周期任务 `cleanup.purge_deleted` 做，M4 设计 `:132`“只有任务一条路”；等任务结果的接口版在 `e2e/stories/issue/i21-purge.spec.ts`（M8 P6 spec §2.4）"
+      "why": "任务：物理清理由周期任务 `cleanup.purge_deleted` 做，M4 设计 `:132`“只有任务一条路”；等任务结果的接口版在 `e2e/stories/issue/i21-purge.spec.ts`（M8 P6 spec `2.4）"
     },
     {
       "id": "F15",
       "class": "task",
       "lacks": ["page"],
-      "why": "任务：未完成的上传、未绑定的准备件、过期的墓碑由清理任务做（M5 设计 `:47`）；等任务结果的接口版在 `e2e/stories/files/f15-cleanup.spec.ts`（M8 P6 spec §2.4）"
+      "why": "任务：未完成的上传、未绑定的准备件、过期的墓碑由清理任务做（M5 设计 `:47`）；等任务结果的接口版在 `e2e/stories/files/f15-cleanup.spec.ts`（M8 P6 spec `2.4）"
     },
     {
       "id": "G16",
       "class": "task",
       "lacks": ["API", "page"],
-      "why": "任务：自动归档的周期任务跳过未结束的迭代与模块里的工作项（M6 设计 `:43`），由 Go 的 `server/internal/bootstrap/issue_auto_archive_planning_test.go:34` 核（M8 P6 spec §2.4）"
+      "why": "任务：自动归档的周期任务跳过未结束的迭代与模块里的工作项（M6 设计 `:43`），由 Go 的 `server/internal/bootstrap/issue_auto_archive_planning_test.go:34` 核（M8 P6 spec `2.4）"
     },
     {
       "id": "K2",
       "class": "task",
       "lacks": ["page"],
-      "why": "任务：投递（`webhook.drain`）核的是接收端收到的负载；投递由用户的写触发，但用户的写不是它的主体，投递本身没有页面或接口可调（M8 设计 `:470` 点了“投递”，告知负责人：M8 P6 spec R4、§7）；接口版在 `e2e/stories/webhook/k2-webhook-delivery.spec.ts`"
+      "why": "任务：投递（`webhook.drain`）核的是接收端收到的负载；投递由用户的写触发，但用户的写不是它的主体，投递本身没有页面或接口可调（M8 设计 `:470` 点了“投递”，告知负责人：M8 P6 spec R4、`7）；接口版在 `e2e/stories/webhook/k2-webhook-delivery.spec.ts`"
     },
     {
       "id": "K3",
       "class": "task",
       "lacks": ["API", "page"],
-      "why": "任务：连带事件的投递（同 K2 的读法，M8 P6 spec R4、§7），由 Go 的 `server/internal/bootstrap/webhook_cascades_test.go`、`webhook_external_types_test.go`、`webhook_relation_readings_test.go` 核"
+      "why": "任务：连带事件的投递（同 K2 的读法，M8 P6 spec R4、`7），由 Go 的 `server/internal/bootstrap/webhook_cascades_test.go`、`webhook_external_types_test.go`、`webhook_relation_readings_test.go` 核"
     },
     {
       "id": "K4",
       "class": "task",
       "lacks": ["page"],
-      "why": "任务：投递的请求头与签名（同 K2 的读法，M8 P6 spec R4、§7）；接口版在 `e2e/stories/webhook/k2-webhook-delivery.spec.ts`"
+      "why": "任务：投递的请求头与签名（同 K2 的读法，M8 P6 spec R4、`7）；接口版在 `e2e/stories/webhook/k2-webhook-delivery.spec.ts`"
     },
     {
       "id": "K5",
       "class": "task",
       "lacks": ["page"],
-      "why": "任务：投递的重试与停用（同 K2 的读法，M8 P6 spec R4、§7）；接口版在 `e2e/stories/webhook/k2-webhook-delivery.spec.ts`；停用原因在页面上由 K12 的 `e2e/stories/webhook/k12-webhook-detail-pages.spec.ts` 核（re-117 o3）"
+      "why": "任务：投递的重试与停用（同 K2 的读法，M8 P6 spec R4、`7）；接口版在 `e2e/stories/webhook/k2-webhook-delivery.spec.ts`；停用原因在页面上由 K12 的 `e2e/stories/webhook/k12-webhook-detail-pages.spec.ts` 核（re-117 o3）"
     },
     {
       "id": "K8",
       "class": "task",
       "lacks": ["API", "page"],
-      "why": "任务：删除之后不再投递与 60 天的清理（同 K2 的读法，M8 P6 spec R4、§7），由 Go 的 `server/internal/bootstrap/webhook_retry_test.go:190`、`webhook_purge_test.go:21` 核"
+      "why": "任务：删除之后不再投递与 60 天的清理（同 K2 的读法，M8 P6 spec R4、`7），由 Go 的 `server/internal/bootstrap/webhook_retry_test.go:190`、`webhook_purge_test.go:21` 核"
     },
     {
       "id": "P9",
@@ -216,76 +186,76 @@
       "id": "K12",
       "class": "ui",
       "lacks": ["API"],
-      "why": "纯界面：“Webhook 页面：”一行与 G19、H20 同形，键盘与焦点、换会话与迟到的回答（M8 设计 `:43`；主控照 re-117 I7 ②）；`e2e/stories/webhook/k12-webhook-pages.spec.ts` 写明它是接口故事的页面版；它的三格另标 K1/K9、K6、K7，作那三个编号的页面版（M8 P6 spec §2.10）"
+      "why": "纯界面：“Webhook 页面：”一行与 G19、H20 同形，键盘与焦点、换会话与迟到的回答（M8 设计 `:43`；主控照 re-117 I7 ②）；`e2e/stories/webhook/k12-webhook-pages.spec.ts` 写明它是接口故事的页面版；它的三格另标 K1/K9、K6、K7，作那三个编号的页面版（M8 P6 spec `2.10）"
     },
     {
       "id": "G20",
       "class": "closeout",
       "lacks": ["API", "page"],
-      "why": "收尾与发布（闭名单，负责人 2026-12-12，M8 设计 §15 J）：M6 的收尾，没有旧的迭代与模块服务与地址、到期的关键词例外、死成员与告警（M6 设计 `:47`），由关键词守卫（`tools/keywords.mjs`）与 knip 守；不会有页面或接口的版本"
+      "why": "收尾与发布（闭名单，负责人 2026-12-12，M8 设计 `15 J）：M6 的收尾，没有旧的迭代与模块服务与地址、到期的关键词例外、死成员与告警（M6 设计 `:47`），由关键词守卫（`tools/keywords.mjs`）与 knip 守；不会有页面或接口的版本"
     },
     {
       "id": "H21",
       "class": "closeout",
       "lacks": ["API", "page"],
-      "why": "收尾与发布（闭名单，负责人 2026-12-12，M8 设计 §15 J）：M7 的收尾，没有旧服务、地址、类型与到期的关键词例外、死成员（M7 设计 `:48`），由关键词守卫（`tools/keywords.mjs`）与 knip 守；不会有页面或接口的版本"
+      "why": "收尾与发布（闭名单，负责人 2026-12-12，M8 设计 `15 J）：M7 的收尾，没有旧服务、地址、类型与到期的关键词例外、死成员（M7 设计 `:48`），由关键词守卫（`tools/keywords.mjs`）与 knip 守；不会有页面或接口的版本"
     },
     {
       "id": "K17",
       "class": "closeout",
       "lacks": ["API", "page"],
-      "why": "收尾与发布（闭名单，负责人 2026-12-12，M8 设计 §15 J）：对等本身（M8 设计 `:48`），由这个检查守（`tools/parity.mjs`，在 `make lint-web` 里）；不会有页面或接口的版本"
+      "why": "收尾与发布（闭名单，负责人 2026-12-12，M8 设计 `15 J）：对等本身（M8 设计 `:48`），由这个检查守（`tools/parity.mjs`，在 `make lint-web` 里）；不会有页面或接口的版本"
     },
     {
       "id": "K19",
       "class": "closeout",
       "lacks": ["API", "page"],
-      "why": "收尾与发布（闭名单，负责人 2026-12-12，M8 设计 §15 J）：M8 的收尾与发布，没有 `APIService`、`axios`、旧 Webhook 地址与 `copy-hook` 的例外（M8 设计 `:50`），由关键词守卫（`tools/keywords.mjs`）与 knip 守；不会有页面或接口的版本"
+      "why": "收尾与发布（闭名单，负责人 2026-12-12，M8 设计 `15 J）：M8 的收尾与发布，没有 `APIService`、`axios`、旧 Webhook 地址与 `copy-hook` 的例外（M8 设计 `:50`），由关键词守卫（`tools/keywords.mjs`）与 knip 守；不会有页面或接口的版本"
     },
     {
       "id": "H19",
       "class": "crosscut",
       "lacks": ["API", "page"],
-      "why": "横切的规则，由 Go 测试逐格核（闭名单，负责人 2026-12-12，M8 设计 §15 J）：M7 的权限矩阵（M7 设计 `:46`）逐格由 Go 的 `TestPermissionMatrix`（`server/internal/bootstrap/permission_matrix_test.go:181`）核；H13 是读的故事，没有落库可共用（M8 P6 spec R5）"
+      "why": "横切的规则，由 Go 测试逐格核（闭名单，负责人 2026-12-12，M8 设计 `15 J）：M7 的权限矩阵（M7 设计 `:46`）逐格由 Go 的 `TestPermissionMatrix`（`server/internal/bootstrap/permission_matrix_test.go:181`）核；H13 是读的故事，没有落库可共用（M8 P6 spec R5）"
     },
     {
       "id": "K15",
       "class": "command",
       "lacks": ["API", "page"],
-      "why": "命令行：备份与恢复由 pg_dumpall、pg_dump、pg_restore、拷文件与密钥、以配置起 nerve 做，没有页面、不是一个接口；演练 e2e/drills/k15-backup-restore.spec.ts、k15-another-key.spec.ts（test:release-drill，不进默认套件；P8 在 Linux runner 上以发布的程序跑）逐句核 K15（M8 P7b spec §2.9、§2.11、R5）"
+      "why": "命令行：备份与恢复由 pg_dumpall、pg_dump、pg_restore、拷文件与密钥、以配置起 nerve 做，没有页面、不是一个接口；演练 e2e/drills/k15-backup-restore.spec.ts、k15-another-key.spec.ts（test:release-drill，不进默认套件；P8 在 Linux runner 上以发布的程序跑）逐句核 K15（M8 P7b spec `2.9、`2.11、R5）"
     },
     {
       "id": "K16",
       "class": "command",
       "lacks": ["API", "page"],
-      "why": "命令行：内存由演练 e2e/drills/k16-memory.spec.ts 以发布镜像照 README 的示例 compose 起、经接口与静态资源预热、读进程的 /proc 测（test:release-measure，不进默认套件；M8 P7c spec §2.11、R4）"
+      "why": "命令行：内存由演练 e2e/drills/k16-memory.spec.ts 以发布镜像照 README 的示例 compose 起、经接口与静态资源预热、读进程的 /proc 测（test:release-measure，不进默认套件；M8 P7c spec `2.11、R4）"
     }
   ],
   "outside": [
     {
       "id": "S1",
-      "source": "M0 设计 §9“用户故事（M0 冒烟）”（`docs/v0/M0-foundation/M0-design.md:485-494`）",
-      "why": "M0 的冒烟：服务就绪；`:496` 写明“不涉及 PAT 对等验收”，不是 §2 的故事表的行，不计入分母（M8 P6 spec R2）；不带标签的标题在 `e2e/stories/smoke/s1-server-ready.spec.ts`"
+      "source": "M0 设计 `9“用户故事（M0 冒烟）”（`docs/v0/M0-foundation/M0-design.md:485-494`）",
+      "why": "M0 的冒烟：服务就绪；`:496` 写明“不涉及 PAT 对等验收”，不是 `2 的故事表的行，不计入分母（M8 P6 spec R2）；不带标签的标题在 `e2e/stories/smoke/s1-server-ready.spec.ts`"
     },
     {
       "id": "S2",
-      "source": "M0 设计 §9“用户故事（M0 冒烟）”（`docs/v0/M0-foundation/M0-design.md:485-494`）",
-      "why": "M0 的冒烟：在浏览器中打开首页（M2–M4 设计 §2 的“冒烟故事的更新”列表随之改它）；不计入分母（M8 P6 spec R2）；不带标签与 `detail` 的标题 8 条在 `e2e/stories/smoke/s2-web-app.spec.ts`"
+      "source": "M0 设计 `9“用户故事（M0 冒烟）”（`docs/v0/M0-foundation/M0-design.md:485-494`）",
+      "why": "M0 的冒烟：在浏览器中打开首页（M2–M4 设计 `2 的“冒烟故事的更新”列表随之改它）；不计入分母（M8 P6 spec R2）；不带标签与 `detail` 的标题 8 条在 `e2e/stories/smoke/s2-web-app.spec.ts`"
     },
     {
       "id": "S3",
-      "source": "M0 设计 §9“用户故事（M0 冒烟）”（`docs/v0/M0-foundation/M0-design.md:485-494`）",
+      "source": "M0 设计 `9“用户故事（M0 冒烟）”（`docs/v0/M0-foundation/M0-design.md:485-494`）",
       "why": "M0 的冒烟：查询实例信息；不计入分母（M8 P6 spec R2）；不带标签的标题在 `e2e/stories/smoke/s3-instance-info.spec.ts`"
     },
     {
       "id": "S4",
-      "source": "M0 设计 §9“用户故事（M0 冒烟）”（`docs/v0/M0-foundation/M0-design.md:485-494`）",
+      "source": "M0 设计 `9“用户故事（M0 冒烟）”（`docs/v0/M0-foundation/M0-design.md:485-494`）",
       "why": "M0 的冒烟：访问不存在的接口；不计入分母（M8 P6 spec R2）；不带标签的标题在 `e2e/stories/smoke/s4-unknown-api.spec.ts`"
     },
     {
       "id": "S5",
       "source": "M2/P5 收尾加的冒烟（`618a6594`）",
-      "why": "维护页：nerve 不回答实例的设置时页面说出、回答之后自己接着走；改动没有得到回答时说连不上服务器，页面的一块渲染出错时只坏那一块，页面的文件取不到时至多自动重新加载一次、再说出来（2026-12-27 加的三样，后两样在 `e2e/stories/smoke/s5-region-crash.spec.ts`、`s5-route-file.spec.ts`）；冒烟，不是 §2 的故事表的行，不计入分母（M8 P6 spec R2）；不带标签的标题在 `e2e/stories/smoke/s5-maintenance.spec.ts`"
+      "why": "维护页：nerve 不回答实例的设置时页面说出、回答之后自己接着走；改动没有得到回答时说连不上服务器，页面的一块渲染出错时只坏那一块，页面的文件取不到时至多自动重新加载一次、再说出来（2026-12-27 加的三样，后两样在 `e2e/stories/smoke/s5-region-crash.spec.ts`、`s5-route-file.spec.ts`）；冒烟，不是 `2 的故事表的行，不计入分母（M8 P6 spec R2）；不带标签的标题在 `e2e/stories/smoke/s5-maintenance.spec.ts`"
     },
     {
       "id": "S6",
@@ -307,50 +277,50 @@
     },
     {
       "id": "C2",
-      "source": "M4 设计 §9.7“控制者的浏览器核对”（`docs/v0/M4-issue-core/M4-design.md:1833-1847`）",
-      "why": "浏览器核对：筛选的工具栏与显示设置；不是 §2 的故事表的行，不计入分母（M8 P6 spec R2；M5 设计 `:29` 并称“M4 已完成的 I / C 编号”）；不带标签的标题 5 条在 `e2e/stories/issue/i5-filters-display.spec.ts`"
+      "source": "M4 设计 `9.7“控制者的浏览器核对”（`docs/v0/M4-issue-core/M4-design.md:1833-1847`）",
+      "why": "浏览器核对：筛选的工具栏与显示设置；不是 `2 的故事表的行，不计入分母（M8 P6 spec R2；M5 设计 `:29` 并称“M4 已完成的 I / C 编号”）；不带标签的标题 5 条在 `e2e/stories/issue/i5-filters-display.spec.ts`"
     },
     {
       "id": "C3",
-      "source": "M4 设计 §9.7“控制者的浏览器核对”（`docs/v0/M4-issue-core/M4-design.md:1833-1847`）",
+      "source": "M4 设计 `9.7“控制者的浏览器核对”（`docs/v0/M4-issue-core/M4-design.md:1833-1847`）",
       "why": "浏览器核对：下拉框；不计入分母（M8 P6 spec R2）；不带标签的标题 6 条在 `e2e/stories/issue/i3-list-controls.spec.ts`"
     },
     {
       "id": "C4",
       "class": "ui",
-      "source": "M4 设计 §9.7“控制者的浏览器核对”（`docs/v0/M4-issue-core/M4-design.md:1833-1847`）",
+      "source": "M4 设计 `9.7“控制者的浏览器核对”（`docs/v0/M4-issue-core/M4-design.md:1833-1847`）",
       "why": "纯界面：工作项弹窗里 Tab、Escape、点外面与焦点的回归；不计入分母（M8 P6 spec R2）；页面版在 `e2e/stories/issue/i2-copy-link.spec.ts`，另两条不带标签，在 `i1-create-issue.spec.ts`"
     },
     {
       "id": "C6",
-      "source": "M4 设计 §9.7“控制者的浏览器核对”（`docs/v0/M4-issue-core/M4-design.md:1833-1847`）",
+      "source": "M4 设计 `9.7“控制者的浏览器核对”（`docs/v0/M4-issue-core/M4-design.md:1833-1847`）",
       "why": "浏览器核对：评论；不计入分母（M8 P6 spec R2）；不带标签的标题 2 条在 `e2e/stories/issue/i11-comments-reactions.spec.ts`、`i12-activity.spec.ts`"
     },
     {
       "id": "C7",
-      "source": "M4 设计 §9.7“控制者的浏览器核对”（`docs/v0/M4-issue-core/M4-design.md:1833-1847`）",
+      "source": "M4 设计 `9.7“控制者的浏览器核对”（`docs/v0/M4-issue-core/M4-design.md:1833-1847`）",
       "why": "浏览器核对：命令面板；不计入分母（M8 P6 spec R2）；不带标签的标题 4 条在 `e2e/stories/issue/i18-commands.spec.ts`"
     },
     {
       "id": "C8",
-      "source": "M4 设计 §9.7“控制者的浏览器核对”（`docs/v0/M4-issue-core/M4-design.md:1833-1847`）",
+      "source": "M4 设计 `9.7“控制者的浏览器核对”（`docs/v0/M4-issue-core/M4-design.md:1833-1847`）",
       "why": "浏览器核对：局域网 HTTP 上的复制；不计入分母（M8 P6 spec R2）；不带标签的标题在 `e2e/stories/issue/i2-copy-link.spec.ts` 的三元式里"
     },
     {
       "id": "C9",
-      "source": "M4 设计 §9.7“控制者的浏览器核对”（`docs/v0/M4-issue-core/M4-design.md:1833-1847`）",
+      "source": "M4 设计 `9.7“控制者的浏览器核对”（`docs/v0/M4-issue-core/M4-design.md:1833-1847`）",
       "why": "浏览器核对：草稿、归档页与个人主页；不计入分母（M8 P6 spec R2）；不带标签的标题 5 条在 `e2e/stories/issue/i14-drafts.spec.ts`、`i15-archive-issue.spec.ts`"
     },
     {
       "id": "C10",
       "class": "ui",
-      "source": "M4 设计 §9.7“控制者的浏览器核对”（`docs/v0/M4-issue-core/M4-design.md:1833-1847`）",
+      "source": "M4 设计 `9.7“控制者的浏览器核对”（`docs/v0/M4-issue-core/M4-design.md:1833-1847`）",
       "why": "纯界面：编辑器的块晚到、没有 CDN 的请求与 CSP 违规；不计入分母（M8 P6 spec R2）；页面版 5 条在 `e2e/stories/issue/i2-editor-loading.spec.ts`"
     },
     {
       "id": "C12",
       "class": "ui",
-      "source": "M4 设计 §9.7“控制者的浏览器核对”（`docs/v0/M4-issue-core/M4-design.md:1833-1847`）",
+      "source": "M4 设计 `9.7“控制者的浏览器核对”（`docs/v0/M4-issue-core/M4-design.md:1833-1847`）",
       "why": "纯界面：三个浏览器各走一遍主路径、焦点的轮廓、右键菜单（浏览器兼容）；不计入分母（M8 P6 spec R2）；页面版在 `e2e/stories/issue/i2-editor-loading.spec.ts`，另 28 条带 `review`、`cleanup` 标签或不带标签"
     }
   ]
