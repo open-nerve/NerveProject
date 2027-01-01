@@ -169,14 +169,26 @@ func (q Query) findInput() (FindRequest, bool) {
 	return r, false
 }
 
-func badFilter() Answer {
-	return Invalid("unsupported_filter", "请检查筛选组合。搜索用 query，列清单用 filters，成员页用 profile。续页只传原 cursor。")
+func (q Query) badFilter() Answer {
+	switch q.Right {
+	case "R.profile":
+		return Invalid("unsupported_filter", "请核对成员页关系和筛选条件。查自己请把 person 设为 me。")
+	case "R.search":
+		if q.Args["purpose"] != nil || q.Args["source"] != nil {
+			return Invalid("unsupported_filter", "限定用途时，请同时提供 source 和 purpose。")
+		}
+		return Invalid("unsupported_filter", "请检查标题或编号，并核对起止日期。")
+	}
+	if q.Args["project"] == nil {
+		return Invalid("unsupported_filter", "请核对筛选组合。项目专用条件须同时指定 project。")
+	}
+	return Invalid("unsupported_filter", "请核对筛选条件是否冲突，或使用同一个项目的有效引用。")
 }
 
 func Find(ctx context.Context, q Query, p Finder) (Answer, error) {
 	req, ok := q.findInput()
 	if !ok {
-		return badFilter(), nil
+		return q.badFilter(), nil
 	}
 	ctx = q.Scoped(ctx, req.Right)
 	// If the encoded projection cannot fit, repeat the bounded native
@@ -188,7 +200,7 @@ func Find(ctx context.Context, q Query, p Finder) (Answer, error) {
 		if err != nil {
 			var problem *shared.Error
 			if errors.As(err, &problem) && problem.Kind == shared.KindInvalid {
-				return badFilter(), nil
+				return q.badFilter(), nil
 			}
 			return detailFailure(err)
 		}

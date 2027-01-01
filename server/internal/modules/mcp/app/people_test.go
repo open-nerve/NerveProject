@@ -214,3 +214,19 @@ func TestPeopleLongNamesFitAndResolveWithoutGuessing(t *testing.T) {
 		t.Fatal("long names exceeded the ordinary answer budget")
 	}
 }
+
+func TestPeopleEscapedTermBudget(t *testing.T) {
+	ctx, q, d := sampleDirectory(t)
+	q.Tool, q.Right = "get_project", "R.labels"
+	q.Args = map[string]any{"project": "WEB", "include": "labels"}
+	long := strings.Repeat("&", 255)
+	parent := uuid.NewV7()
+	d.terms = []ProjectTerm{{ID: uuid.NewV7(), Parent: parent, Name: long}, {ID: parent, Name: strings.Repeat("<", 255)}}
+	a := readDirectory(t, ctx, q, d)
+	if _, _, err := q.Render(a, 4096); err != nil || a.Next == nil || !a.Truncated {
+		t.Fatal("one escaped dictionary row lost its continuation")
+	}
+	if a.Data["labels"].([]map[string]any)[0]["name"] != long {
+		t.Fatal("the exact name is needed to distinguish terms")
+	}
+}

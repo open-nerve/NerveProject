@@ -120,8 +120,13 @@ func projectDictionary(ctx context.Context, q Query, port PeoplePort, p Project,
 	var labels []string
 	size := 0
 	for _, t := range terms[start:] {
-		item := map[string]any{"ref": q.Ref(kind, p.ID, t.ID), "name": t.Name, "color": t.Color}
-		label := fmt.Sprintf("%q", t.Name)
+		// Keep the exact name in data. State colors are free text and need
+		// not be returned when unusually long or containing an address.
+		item := map[string]any{"ref": q.Ref(kind, p.ID, t.ID), "name": t.Name}
+		if len(t.Color) <= 32 && !strings.Contains(t.Color, "://") {
+			item["color"] = t.Color
+		}
+		label := fmt.Sprintf("%q", shortName(t.Name))
 		if kind == "state" {
 			item["group"], item["default"] = t.Group, t.Default
 			label += " (" + t.Group + ")"
@@ -129,11 +134,16 @@ func projectDictionary(ctx context.Context, q Query, port PeoplePort, p Project,
 				label += " 默认"
 			}
 		} else if parent, ok := parents[t.Parent]; ok {
-			item["parent"] = parent
-			label = fmt.Sprintf("%q / ", parent) + label
+			if brief := shortName(parent); brief != parent {
+				item["parent_ref"] = q.Ref("label", p.ID, t.Parent)
+			} else {
+				item["parent"] = parent
+				label = fmt.Sprintf("%q / ", parent) + label
+			}
 		}
 		encoded, _ := json.Marshal(item)
-		size += len(encoded) + len(label)
+		rendered, _ := json.Marshal(label)
+		size += len(encoded) + len(rendered)
 		if len(items) > 0 && size > 2800 {
 			break
 		}
