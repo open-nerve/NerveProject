@@ -258,7 +258,7 @@ func TestOAuthSwitchWaitsForProtectedProof(t *testing.T) {
 			return err
 		}
 		replies = sendInBackground(req)
-		waitDelegationWaiter(t, e, tx.Conn().PgConn().PID(), "BindBrowser")
+		waitDelegationWaiter(t, e, tx.Conn().PgConn().PID(), "RegisterBrowser")
 		return nil
 	})
 	if err != nil {
