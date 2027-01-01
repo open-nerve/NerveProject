@@ -35,6 +35,7 @@ sql:
       - migrations/sql/00064_identity_api_tokens_moments.sql
       - migrations/sql/00070_identity_clients.sql
       - migrations/sql/00073_identity_delegation.sql
+      - migrations/sql/00079_identity_workspace_creation.sql
     queries: internal/modules/identity/adapter/postgres/queries
     gen:
       go:
@@ -182,6 +183,7 @@ sql:
       - migrations/sql/00059_audit_api_activity_logs.sql
       - migrations/sql/00074_audit_delegation_events.sql
       - migrations/sql/00075_audit_mcp_calls.sql
+      - migrations/sql/00080_audit_connection_history.sql
     queries: internal/modules/audit/adapter/postgres/queries
     gen:
       go:

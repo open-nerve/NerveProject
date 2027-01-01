@@ -15,9 +15,16 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
+// Reserved version-8 target. Native workspaces use v7. It never resolves
+// a workspace row or contributes a normal membership.
+func creationTarget() uuid.UUID { return uuid.MustParse("00000000-0000-8000-8000-000000000001") }
+
 type consentTargets struct{ c composition }
 
 func (t consentTargets) ProtectConsentTarget(ctx context.Context, workspaceID, userID uuid.UUID) error {
+	if workspaceID == creationTarget() && userID != uuid.Nil() && t.c.cfg.Workspace.CreationEnabled {
+		return nil
+	}
 	// Never materialize a guard for an arbitrary caller-supplied target.
 	// This precheck is not the decision. The lock holder must re-read
 	// current roles and epochs in a new statement before committing.
@@ -39,15 +46,14 @@ func (t consentTargets) ListConsentTargets(ctx context.Context, user uuid.UUID, 
 	actions := consentActions(scope)
 	out := make([]identity.ConsentWorkspace, 0, len(rows))
 	for _, row := range rows {
+		if row.WorkspaceID == creationTarget() {
+			return nil, nil, shared.Forbidden()
+		}
 		w := identity.ConsentWorkspace{ID: row.WorkspaceID, Name: row.Name, Slug: row.Slug, Epoch: row.Epoch, Rights: []string{}, Projects: []identity.ConsentProject{}}
 		if fixtureRight("C.context") {
 			w.Rights = []string{"C.context"}
 		} else {
-			for _, k := range eligibleKeys(actions, access.Eligibility{Workspace: row.Role, Public: true}, false) {
-				if strings.HasPrefix(k, "C.") {
-					w.Rights = append(w.Rights, k)
-				}
-			}
+			w.Rights = workspaceCapabilities(actions, row.Role)
 		}
 		active, err := t.c.project.OAuthProjects(ctx, w.ID, user)
 		if err != nil {
@@ -84,6 +90,9 @@ func (t consentTargets) ListConsentTargets(ctx context.Context, user uuid.UUID, 
 		}
 		out = append(out, w)
 	}
+	if t.c.cfg.Workspace.CreationEnabled && !fixtureRight("C.context") && slices.ContainsFunc(actions, func(r identity.ConsentRight) bool { return r.Key == "A.create_workspace" }) {
+		out = append(out, creationConsent())
+	}
 	return out, actions, nil
 }
 
@@ -100,6 +109,7 @@ func consentActions(scope string) []identity.ConsentRight {
 			if !b.Released && !fixtureRight(b.Right) {
 				continue
 			}
+
 			write := b.Confirmation != 0
 			if !all && write && (!slices.Contains(scopes, "nerve.collaborate") || b.Confirmation > 1 || b.Right != "C.resume" && !strings.Contains("WDPN", b.Right[:1])) {
 				continue
@@ -143,4 +153,18 @@ func (c composition) resource(s *identity.Delegations) http.Handler {
 		}
 		next(w, r, acc)
 	})
+}
+
+func creationConsent() identity.ConsentWorkspace {
+	w := identity.ConsentWorkspace{ID: creationTarget(), Name: "创建一个新工作区", Epoch: 1, CreationOnly: true, Projects: []identity.ConsentProject{}}
+	for k := range (mcp.Contracts{}).Released().Choices() {
+		root, _, _ := strings.Cut(k, ":")
+		root, _, _ = strings.Cut(root, "@")
+		switch root {
+		case "C.receipt", "C.key", "C.resume", "A.create_workspace":
+			w.Rights = append(w.Rights, k)
+		}
+	}
+	slices.Sort(w.Rights)
+	return w
 }

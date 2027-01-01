@@ -62,6 +62,9 @@ func (u *UpdateProjectMember) Execute(ctx context.Context, id uuid.UUID, role sh
 			WorkspaceRole: workspaceRole, To: role}); err != nil {
 			return err
 		}
+		if err := protectProjectMembership(ctx, actor); err != nil {
+			return err
+		}
 		if updated, err = u.members.UpdateMemberRole(ctx, m.ID, role, actor.UserID, u.clock.Now()); err != nil {
 			return err
 		}

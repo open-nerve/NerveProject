@@ -41,7 +41,7 @@ func (u *CreateWebhook) Execute(ctx context.Context, slug string, n NewWebhook) 
 		return WithSecret{}, err
 	}
 	var out WithSecret
-	err = u.d.run(ctx, actor, write{named: named{slug: slug}, creates: true, url: &n.URL}, func(ctx context.Context, h held) error {
+	err = u.d.run(ctx, actor, write{named: named{slug: slug}, creates: true, createdID: &out.ID, url: &n.URL}, func(ctx context.Context, h held) error {
 		now, by := u.d.Clock.Now(), actor.UserID
 		id := u.d.NewID()
 		secret, sealed := u.d.newSecret(id)

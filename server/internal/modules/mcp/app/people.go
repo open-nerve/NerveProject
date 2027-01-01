@@ -61,13 +61,21 @@ func shortName(name string) string {
 }
 
 // People handles the two directory tools inside the authenticated read
-// snapshot. Never widen a lookup to the user's whole workspace.
+// snapshot. Only explicitly granted purposes can read a whole workspace.
 func People(ctx context.Context, q Query, port PeoplePort) (Answer, error) {
 	a, err := shared.RequireActor(ctx)
 	if err != nil || a.UserID != q.User || a.GrantID == uuid.Nil() || a.GrantID != q.Grant || a.SessionID != uuid.Nil() || a.APITokenID != uuid.Nil() {
 		return Answer{}, shared.Unauthenticated()
 	}
 	raw, _ := q.Args["project"].(string)
+	if q.Tool == "find_people" && q.AllProjects && q.WorkspaceKeys[q.Right] {
+		if q.Right == "J.directory" && q.Args["purpose"] == "project_lead" && raw == "" {
+			return findPeople(q.Scoped(ctx, q.Right), q, port, Project{Identifier: q.Slug, ID: q.Workspace}, "project_lead")
+		}
+		if q.Right == "R.member" && q.Args["purpose"] == "existing_member" && raw == "workspace" {
+			return findPeople(q.Scoped(ctx, q.Right), q, port, Project{Identifier: raw}, "existing_member")
+		}
+	}
 	p, ok := q.Project(raw, q.Right)
 	if !ok {
 		return Missing(), nil
@@ -76,8 +84,8 @@ func People(ctx context.Context, q Query, port PeoplePort) (Answer, error) {
 	switch q.Tool {
 	case "find_people":
 		purpose, _ := q.Args["purpose"].(string)
-		right := map[string]string{"assign": "R.assign", "mention": "R.mention", "existing_member": "R.member"}[purpose]
-		if right == "" || right != q.Right {
+		right := map[string]string{"assign": "R.assign", "mention": "R.mention", "existing_member": "R.member", "add_to_project": "M.directory"}[purpose]
+		if purpose == "add_to_project" && !q.AllProjects || right == "" || right != q.Right {
 			return Missing(), nil
 		}
 		return findPeople(ctx, q, port, p, purpose)
@@ -156,11 +164,18 @@ func findPeople(ctx context.Context, q Query, port PeoplePort, p Project, purpos
 	}
 	summary := fmt.Sprintf("%s · %s 共 %d 人：%s。", p.Identifier, purpose, total, strings.Join(labels, "、"))
 	data := map[string]any{"project": p.Identifier, "purpose": purpose, "candidates": choices, "total": total}
+	if purpose == "project_lead" {
+		delete(data, "project")
+	}
 	if total == 1 {
 		return Success(summary, data), nil
 	}
 	for _, choice := range choices {
-		choice["next"] = Next{Tool: q.Tool, Arguments: map[string]any{"project": p.Identifier, "purpose": purpose, "query": choice["ref"]}}
+		args := map[string]any{"purpose": purpose, "query": choice["ref"]}
+		if purpose != "project_lead" {
+			args["project"] = p.Identifier
+		}
+		choice["next"] = Next{Tool: q.Tool, Arguments: args}
 	}
 	if total > len(choices) {
 		summary += "仅列前五人，请补全姓名缩小范围。"

@@ -24,3 +24,8 @@ type Branch = domain.Branch
 type Argument = domain.Argument
 
 func (Contracts) Released() Catalog { return domain.Released() }
+
+func (Contracts) WorkspaceOnly(right string) bool { return domain.WorkspaceOnly(right) }
+func (Contracts) AdminCatalog() Catalog           { return domain.AdminCatalog() }
+
+func (Contracts) PersonalCatalog() Catalog { return domain.PersonalCatalog() }

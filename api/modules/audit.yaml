@@ -8,6 +8,48 @@ info:
   title: Nerve audit API
   version: v0
 paths:
+  /api/v0/me/connection-history:
+    get:
+      operationId: listConnectionHistory
+      tags: [audit]
+      summary: Reconcile the signed-in account's delegated actions
+      description: >-
+        A live browser session is required. Personal and delegated tokens cannot
+        perform this operation. Returns only the caller's events, including
+        disconnected applications. Newest first, then descending event ID.
+        A call is a best-effort statistic, never evidence that a write was
+        committed. Only step rows are commit receipts. Missing or expired
+        history does not mean an operation was not executed. Never cache.
+      security: [{bearer: []}]
+      x-problem-codes: [forbidden, validation_failed]
+      parameters:
+        - $ref: '../common.yaml#/components/parameters/Limit'
+        - $ref: '../common.yaml#/components/parameters/Cursor'
+        - name: connection_id
+          in: query
+          description: Only this connection of the caller, even if disconnected.
+          schema: {type: string, format: uuid}
+        - name: request_id
+          in: query
+          description: Only this server-assigned request ID.
+          schema: {type: string, format: uuid}
+        - name: since
+          in: query
+          description: Inclusive lower bound, RFC 3339.
+          schema: {type: string, maxLength: 40}
+        - name: until
+          in: query
+          description: Exclusive upper bound, RFC 3339.
+          schema: {type: string, maxLength: 40}
+      responses:
+        '200':
+          description: One page of minimal events for the current session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectionHistoryPage'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v0/me/api-calls:
     get:
       operationId: listApiCalls
@@ -97,6 +139,43 @@ components:
           schema:
             $ref: '../common.yaml#/components/schemas/Problem'
   schemas:
+    ConnectionHistoryPage:
+      type: object
+      additionalProperties: false
+      required: [data, next_cursor, retained_since]
+      properties:
+        data:
+          type: array
+          items: {$ref: '#/components/schemas/ConnectionEvent'}
+        next_cursor:
+          $ref: '../common.yaml#/components/schemas/NextCursor'
+        retained_since:
+          description: Older records are no longer available.
+          type: string
+          format: date-time
+    ConnectionEvent:
+      type: object
+      additionalProperties: false
+      required: [id, connection_id, created_at, kind, event, request_id, operation_id, tool, action, step, affected]
+      properties:
+        id: {type: string, format: uuid}
+        connection_id:
+          description: Null for a denial before a connection was created.
+          type: [string, 'null']
+          format: uuid
+        created_at: {type: string, format: date-time}
+        kind: {type: string, enum: [delegation, call, approval, step, settlement]}
+        event: {type: string, maxLength: 64}
+        request_id: {type: [string, 'null'], format: uuid}
+        operation_id: {type: [string, 'null'], format: uuid}
+        tool: {type: string, maxLength: 64}
+        action: {type: string, maxLength: 64}
+        step:
+          description: One-based step number. Zero outside a step receipt.
+          type: integer
+          minimum: 0
+          maximum: 20
+        affected: {type: integer, minimum: 0}
     ApiCallPage:
       description: One page of the caller's API calls.
       type: object

@@ -62,6 +62,33 @@ func (e APICallMethod) Valid() bool {
 	}
 }
 
+// Defines values for ConnectionEventKind.
+const (
+	ConnectionEventKindApproval   ConnectionEventKind = "approval"
+	ConnectionEventKindCall       ConnectionEventKind = "call"
+	ConnectionEventKindDelegation ConnectionEventKind = "delegation"
+	ConnectionEventKindSettlement ConnectionEventKind = "settlement"
+	ConnectionEventKindStep       ConnectionEventKind = "step"
+)
+
+// Valid indicates whether the value is a known member of the ConnectionEventKind enum.
+func (e ConnectionEventKind) Valid() bool {
+	switch e {
+	case ConnectionEventKindApproval:
+		return true
+	case ConnectionEventKindCall:
+		return true
+	case ConnectionEventKindDelegation:
+		return true
+	case ConnectionEventKindSettlement:
+		return true
+	case ConnectionEventKindStep:
+		return true
+	default:
+		return false
+	}
+}
+
 // APICall An authenticated write of the caller's: what the instance knew of it, never its body, its query or a header but User-Agent and X-Request-Id.
 type APICall struct {
 	// APITokenID The personal access token's id (ApiToken.id); null for a session.
@@ -113,6 +140,39 @@ type APICallPage struct {
 	NextCursor nullable.Nullable[externalRef0.NextCursor] `json:"next_cursor"`
 }
 
+// ConnectionEvent defines model for ConnectionEvent.
+type ConnectionEvent struct {
+	Action   string `json:"action"`
+	Affected int    `json:"affected"`
+
+	// ConnectionID Null for a denial before a connection was created.
+	ConnectionID nullable.Nullable[uuid.UUID] `json:"connection_id"`
+	CreatedAt    time.Time                    `json:"created_at"`
+	Event        string                       `json:"event"`
+	ID           uuid.UUID                    `json:"id"`
+	Kind         ConnectionEventKind          `json:"kind"`
+	OperationID  nullable.Nullable[uuid.UUID] `json:"operation_id"`
+	RequestID    nullable.Nullable[uuid.UUID] `json:"request_id"`
+
+	// Step One-based step number. Zero outside a step receipt.
+	Step int    `json:"step"`
+	Tool string `json:"tool"`
+}
+
+// ConnectionEventKind defines model for ConnectionEvent.Kind.
+type ConnectionEventKind string
+
+// ConnectionHistoryPage defines model for ConnectionHistoryPage.
+type ConnectionHistoryPage struct {
+	Data []ConnectionEvent `json:"data"`
+
+	// NextCursor The cursor of the next page; null on the last page.
+	NextCursor nullable.Nullable[externalRef0.NextCursor] `json:"next_cursor"`
+
+	// RetainedSince Older records are no longer available.
+	RetainedSince time.Time `json:"retained_since"`
+}
+
 // Problem What went wrong, as RFC 9457 has it. Branch on `code`; `title` is the HTTP status in words, and `detail` a sentence for people about this occurrence.
 type Problem = externalRef0.Problem
 
@@ -128,11 +188,35 @@ type ListAPICallsParams struct {
 	APITokenID *uuid.UUID `form:"api_token_id,omitempty" json:"api_token_id,omitempty"`
 }
 
+// ListConnectionHistoryParams defines parameters for ListConnectionHistory.
+type ListConnectionHistoryParams struct {
+	// Limit The page size, 1–100; 50 when absent. Outside that range the answer is 422 validation_failed on limit.
+	Limit *externalRef0.Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The next_cursor of the page before; absent for the first page. A cursor that does not decode, has an unknown version or a payload of another shape than this list's, or is not spelled as the server writes it is 400 bad_request on cursor.
+	Cursor *externalRef0.Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// ConnectionID Only this connection of the caller, even if disconnected.
+	ConnectionID *uuid.UUID `form:"connection_id,omitempty" json:"connection_id,omitempty"`
+
+	// RequestID Only this server-assigned request ID.
+	RequestID *uuid.UUID `form:"request_id,omitempty" json:"request_id,omitempty"`
+
+	// Since Inclusive lower bound, RFC 3339.
+	Since *string `form:"since,omitempty" json:"since,omitempty"`
+
+	// Until Exclusive upper bound, RFC 3339.
+	Until *string `form:"until,omitempty" json:"until,omitempty"`
+}
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// ListAPICalls List the caller's own API calls
 	// (GET /api/v0/me/api-calls)
 	ListAPICalls(w http.ResponseWriter, r *http.Request, params ListAPICallsParams)
+	// ListConnectionHistory Reconcile the signed-in account's delegated actions
+	// (GET /api/v0/me/connection-history)
+	ListConnectionHistory(w http.ResponseWriter, r *http.Request, params ListConnectionHistoryParams)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -194,6 +278,104 @@ func (siw *ServerInterfaceWrapper) ListAPICalls(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListAPICalls(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListConnectionHistory operation middleware
+func (siw *ServerInterfaceWrapper) ListConnectionHistory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListConnectionHistoryParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "connection_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "connection_id", r.URL.Query(), &params.ConnectionID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "connection_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "connection_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "request_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "request_id", r.URL.Query(), &params.RequestID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "request_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "request_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "since" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "since", r.URL.Query(), &params.Since, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "since"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "since", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "until" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "until", r.URL.Query(), &params.Until, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "until"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "until", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListConnectionHistory(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -323,6 +505,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 		ErrorHandlerFunc:   options.ErrorHandlerFunc,
 	}
 
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v0/me/connection-history", wrapper.ListConnectionHistory)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v0/me/api-calls", wrapper.ListAPICalls)
 
 	return m
@@ -384,11 +567,60 @@ func (response ListAPICallsdefaultApplicationProblemPlusJSONResponse) VisitListA
 	return err
 }
 
+type ListConnectionHistoryRequestObject struct {
+	Params ListConnectionHistoryParams
+}
+
+type ListConnectionHistoryResponseObject interface {
+	VisitListConnectionHistoryResponse(w http.ResponseWriter) error
+}
+
+type ListConnectionHistory200JSONResponse ConnectionHistoryPage
+
+func (response ListConnectionHistory200JSONResponse) VisitListConnectionHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConnectionHistorydefaultApplicationProblemPlusJSONResponse struct {
+	Body       externalRef0.Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListConnectionHistorydefaultApplicationProblemPlusJSONResponse) VisitListConnectionHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// ListAPICalls List the caller's own API calls
 	// (GET /api/v0/me/api-calls)
 	ListAPICalls(ctx context.Context, request ListAPICallsRequestObject) (ListAPICallsResponseObject, error)
+	// ListConnectionHistory Reconcile the signed-in account's delegated actions
+	// (GET /api/v0/me/connection-history)
+	ListConnectionHistory(ctx context.Context, request ListConnectionHistoryRequestObject) (ListConnectionHistoryResponseObject, error)
 }
 
 type StrictHandlerFunc func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error)
@@ -449,6 +681,32 @@ func (sh *strictHandler) ListAPICalls(w http.ResponseWriter, r *http.Request, pa
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListAPICallsResponseObject); ok {
 		if err := validResponse.VisitListAPICallsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListConnectionHistory operation middleware
+func (sh *strictHandler) ListConnectionHistory(w http.ResponseWriter, r *http.Request, params ListConnectionHistoryParams) {
+	var request ListConnectionHistoryRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListConnectionHistory(ctx, request.(ListConnectionHistoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListConnectionHistory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListConnectionHistoryResponseObject); ok {
+		if err := validResponse.VisitListConnectionHistoryResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -23,7 +23,7 @@ func TestMCPUsageTimeline(t *testing.T) {
 	c := budgetConfig()
 	c.cfg.RateLimit.Authenticated = config.BucketConfig{Burst: 6, PerMinute: 1}
 	c.businessClock.Base = clock.System{}
-	c.live.audit = audit.New(audit.Deps{Ports: audit.Provide(pool), Clock: c.businessClock, Logger: slog.New(slog.DiscardHandler)})
+	c.live.audit = audit.New(audit.Deps{Retention: c.cfg.Audit.Retention, Ports: audit.Provide(pool), Clock: c.businessClock, Logger: slog.New(slog.DiscardHandler)})
 	a := mcpBudgetSession()
 	a.Grant.WorkspaceID = uuid.NewV7()
 	const marker = "private-marker"

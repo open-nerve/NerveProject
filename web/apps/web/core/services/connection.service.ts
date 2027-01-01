@@ -7,12 +7,20 @@ import type {
   DecideConsentRequest,
   VerifyConsentRequest,
   DisconnectConnectionRequest,
+  PrepareDestinationRequest,
 } from "@nerve/api-client";
 import { unwrap } from "@/lib/api-error";
 
 // The session-bound client enforces the current login even on the second half of a verification.
 // Short-lived proof and decision material never enter a shared store.
 const privateRequest = { cache: "no-store", referrerPolicy: "no-referrer", redirect: "error" } as const;
+export type HistoryQuery = {
+  connection_id?: string;
+  request_id?: string;
+  since?: string;
+  until?: string;
+  cursor?: string;
+};
 export class ConnectionService {
   constructor(private readonly api: ApiClient) {}
   async present(handle: string) {
@@ -57,6 +65,11 @@ export class ConnectionService {
       })
     );
   }
+  async history(query: HistoryQuery, signal?: AbortSignal) {
+    return unwrap(
+      await this.api.GET("/api/v0/me/connection-history", { ...privateRequest, signal, params: { query } })
+    );
+  }
   async list() {
     return unwrap(await this.api.GET("/api/v0/me/connections", privateRequest));
   }
@@ -65,6 +78,15 @@ export class ConnectionService {
       await this.api.GET("/api/v0/me/connections/{connection_id}", {
         ...privateRequest,
         params: { path: { connection_id: id } },
+      })
+    );
+  }
+  async prepareDestination(id: string, body: PrepareDestinationRequest) {
+    return unwrap(
+      await this.api.POST("/api/v0/me/connections/{connection_id}/destination", {
+        ...privateRequest,
+        params: { path: { connection_id: id } },
+        body,
       })
     );
   }

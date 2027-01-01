@@ -32,6 +32,10 @@ func (e *exchangeRig) issuedToken(t *testing.T, user, workspace uuid.UUID, scope
 
 func (e *exchangeRig) omitRightsToken(t *testing.T, user, workspace uuid.UUID, scope string, daily bool, omit []string, projects ...uuid.UUID) string {
 	t.Helper()
+	return e.targetToken(t, user, workspace, scope, daily, false, omit, projects...)
+}
+func (e *exchangeRig) targetToken(t *testing.T, user, workspace uuid.UUID, scope string, daily, future bool, omit []string, projects ...uuid.UUID) string {
+	t.Helper()
 	if fixture, ok := e.service.Targets.(exchangeTargets); ok {
 		e.service.Targets = fixture.ConsentTargets
 	}
@@ -53,10 +57,15 @@ func (e *exchangeRig) omitRightsToken(t *testing.T, user, workspace uuid.UUID, s
 	if err != nil {
 		t.Fatal("present", err)
 	}
-	choice := identity.ConsentChoice{WorkspaceID: workspace, Projects: projects, AllProjects: len(projects) == 0, KeepExisting: len(view.Existing) > 0, Name: "Read " + strconv.Itoa(len(view.Existing)), Snapshot: view.Snapshot}
+	choice := identity.ConsentChoice{WorkspaceID: workspace, FutureRead: future, Projects: projects, AllProjects: len(projects) == 0, KeepExisting: len(view.Existing) > 0, Name: "Read " + strconv.Itoa(len(view.Existing)), Snapshot: view.Snapshot}
 	allowed := map[string]bool{}
 	for _, w := range view.Targets {
 		if w.ID == workspace {
+			if len(projects) == 0 {
+				for _, key := range w.Rights {
+					allowed[key] = true
+				}
+			}
 			for _, p := range w.Projects {
 				include := len(projects) == 0
 				for _, id := range projects {

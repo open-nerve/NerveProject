@@ -15,7 +15,7 @@ func (c composition) mcpRecoveryJob() jobs.Job {
 		interval = time.Minute
 	}
 	worker := &mcpRecoveryWorker{expireBatches: c.notification.ExpireMarkBatches,
-		store: mcp.NewOperationRecovery(c.pool, c.tx.jobs, mcp.PublicationChecks{Copy: c.asset.CopyPublished, Upload: c.asset.UploadedPublication}),
+		store: mcp.NewOperationRecovery(c.pool, c.tx.jobs, operationAudit(c.audit), mcp.PublicationChecks{Copy: c.asset.CopyPublished, Upload: c.asset.UploadedPublication}),
 		clock: c.businessClock}
 	return jobs.Job{
 		Worker:   jobs.Register(worker),

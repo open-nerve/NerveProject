@@ -89,6 +89,9 @@ func (u *UpdateProject) Execute(ctx context.Context, id uuid.UUID, p domain.Proj
 		if err != nil {
 			return err
 		}
+		if err := shared.ProtectDelegatedChange(ctx); err != nil {
+			return err
+		}
 		if err := u.d.Projects.UpdateProject(ctx, id, p, actor.UserID, at); err != nil {
 			return err
 		}
@@ -113,9 +116,11 @@ func (u *UpdateProject) Execute(ctx context.Context, id uuid.UUID, p domain.Proj
 		// every active member whose effective eligibility may change.
 		if current.GuestViewAllFeatures != updated.GuestViewAllFeatures || current.IntakeView != updated.IntakeView ||
 			current.CycleView != updated.CycleView || current.ModuleView != updated.ModuleView || current.IssueViewsView != updated.IssueViewsView {
-			return u.d.Locks.members.ProtectChanges(ctx, h.project.WorkspaceID, updated.MemberIDs)
+			if err := u.d.Locks.members.ProtectChanges(ctx, h.project.WorkspaceID, updated.MemberIDs); err != nil {
+				return err
+			}
 		}
-		return nil
+		return saveUpdateReceipt(ctx)
 	})
 	if err != nil {
 		return domain.Project{}, err

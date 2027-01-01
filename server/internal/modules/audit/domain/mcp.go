@@ -27,6 +27,7 @@ type MCPCall struct {
 	Steps           int         `json:"steps"`
 	Status          int         `json:"status"`
 	DurationMS      int64       `json:"duration_ms"`
+	Replayed        bool        `json:"replayed"`
 	CreatedAt       time.Time   `json:"created_at"`
 }
 

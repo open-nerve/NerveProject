@@ -33,6 +33,7 @@ type DelegationEvent struct {
 	ConnectionID uuid.UUID
 	Event        string
 	CreatedAt    time.Time
+	RequestID    *uuid.UUID
 }
 
 type McpCall struct {
@@ -55,4 +56,24 @@ type McpCall struct {
 	Status          int32
 	DurationMs      int32
 	CreatedAt       time.Time
+	Replayed        bool
+}
+
+type McpOperationEvent struct {
+	ID            uuid.UUID
+	ActorID       uuid.UUID
+	ConnectionID  uuid.UUID
+	OperationID   uuid.UUID
+	GrantID       uuid.UUID
+	GrantVersion  int64
+	ClaimAccepted bool
+	RequestID     *uuid.UUID
+	Tool          string
+	Action        string
+	Kind          string
+	Event         string
+	Step          int32
+	Affected      int32
+	PlanDigest    string
+	CreatedAt     time.Time
 }

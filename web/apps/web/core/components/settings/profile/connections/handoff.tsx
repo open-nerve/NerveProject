@@ -8,6 +8,7 @@ import { capabilityFailure } from "@/lib/asset-capability";
 import { putAsset } from "@/lib/asset-upload";
 import { sessionGuard } from "@/lib/in-session";
 import { bindApproval } from "@/lib/connection-request";
+import { invitationLink } from "@/lib/invitation-link";
 import { button, field } from "./connection-details";
 
 export function NotificationFacts({ rows }: { rows?: HandoffProgress[] }) {
@@ -40,9 +41,12 @@ export function NotificationFacts({ rows }: { rows?: HandoffProgress[] }) {
 }
 
 type UploadPhase = "prepare" | "transfer" | "confirm";
-function Outcome({ result, phase }: { result: HandoffResult; phase?: UploadPhase }) {
+function Outcome({ result, phase, kind }: { result: HandoffResult; phase?: UploadPhase; kind?: string }) {
   const { t, language } = useTranslation();
   const status: Record<string, string> = {
+    secret_created: t("account_settings.handoff.created"),
+    secret_rotated: t("account_settings.handoff.rotated"),
+    invites_created: t("account_settings.handoff.invites_created"),
     opened: t("account_settings.handoff.opened"),
     bound: t("account_settings.handoff.bound"),
     uploaded: t("account_settings.handoff.uploaded"),
@@ -68,8 +72,45 @@ function Outcome({ result, phase }: { result: HandoffResult; phase?: UploadPhase
             : phase === "transfer"
               ? t("account_settings.handoff.transfer_failed")
               : t("account_settings.handoff.confirm_unknown")
-          : (status[result.status] ?? t("account_settings.approvals.unknown"))}
+          : result.status === "unknown" && kind === "webhook"
+            ? t("account_settings.handoff.unknown_secret")
+            : result.status === "unknown" && kind === "invitations"
+              ? t("account_settings.handoff.unknown_invites")
+              : (status[result.status] ?? t("account_settings.approvals.unknown"))}
       </p>
+      {kind === "webhook" && result.secret && (
+        <label>
+          {t("account_settings.handoff.secret")}
+          <input
+            name="handoff-secret"
+            data-testid="handoff-secret"
+            type="text"
+            autoComplete="off"
+            spellCheck={false}
+            readOnly
+            className={field}
+            value={result.secret}
+            onFocus={(event) => event.currentTarget.select()}
+          />
+        </label>
+      )}
+      {kind === "invitations" &&
+        result.invitations?.map((row) => (
+          <label className="block" key={row.id}>
+            {t("account_settings.handoff.invite")} <bdi>{row.email}</bdi>
+            <input
+              name="handoff-invite"
+              data-testid="handoff-invite"
+              type="text"
+              autoComplete="off"
+              spellCheck={false}
+              readOnly
+              className={field}
+              value={invitationLink(window.location.origin, row)}
+              onFocus={(event) => event.currentTarget.select()}
+            />
+          </label>
+        ))}
       <NotificationFacts rows={result.notifications} />
       {result.status === "opened" &&
         url &&
@@ -166,7 +207,19 @@ export function PersonalHandoff({ view, login, close }: { view: ApprovalView; lo
         setResult({ status: "unknown" });
         return;
       }
-      setResult(last);
+      if (kind === "webhook") {
+        if (!last.secret || !["secret_created", "secret_rotated"].includes(last.status))
+          setResult({ status: "unknown" });
+        else setResult({ status: last.status, secret: last.secret });
+      } else if (kind === "invitations") {
+        if (
+          last.status !== "invites_created" ||
+          !last.invitations?.length ||
+          last.invitations.some((row) => !row.email || !row.id || !row.token)
+        )
+          setResult({ status: "unknown" });
+        else setResult({ status: last.status, invitations: last.invitations });
+      } else setResult(last);
     } catch {
       if (active()) setResult({ status: "unknown" });
     } finally {
@@ -180,15 +233,19 @@ export function PersonalHandoff({ view, login, close }: { view: ApprovalView; lo
   return (
     <div className="space-y-3" aria-busy={busy}>
       {result ? (
-        <Outcome result={result} phase={phase} />
+        <Outcome result={result} phase={phase} kind={kind} />
       ) : (
         <>
           <p>
-            {kind === "upload"
-              ? t("account_settings.handoff.choose")
-              : kind === "open"
-                ? t("account_settings.handoff.private")
-                : t("account_settings.handoff.mark")}
+            {kind === "webhook"
+              ? t("account_settings.handoff.webhook")
+              : kind === "invitations"
+                ? t("account_settings.handoff.invitations")
+                : kind === "upload"
+                  ? t("account_settings.handoff.choose")
+                  : kind === "open"
+                    ? t("account_settings.handoff.private")
+                    : t("account_settings.handoff.mark")}
           </p>
           {kind === "upload" && (
             <label className="block">
@@ -212,11 +269,15 @@ export function PersonalHandoff({ view, login, close }: { view: ApprovalView; lo
               disabled={kind === "upload" && !selected}
               onClick={() => void submit()}
             >
-              {kind === "upload"
-                ? t("account_settings.handoff.send")
-                : kind === "open"
-                  ? t("account_settings.handoff.open")
-                  : t("account_settings.handoff.read")}
+              {kind === "webhook"
+                ? t("account_settings.handoff.generate")
+                : kind === "invitations"
+                  ? t("account_settings.handoff.receive")
+                  : kind === "upload"
+                    ? t("account_settings.handoff.send")
+                    : kind === "open"
+                      ? t("account_settings.handoff.open")
+                      : t("account_settings.handoff.read")}
             </button>
           )}
         </>

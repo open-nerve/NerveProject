@@ -114,6 +114,15 @@ describe("RootStore", () => {
     await expect(x.connections.handoffApproval("id", { decision_token: "test" })).rejects.toBeInstanceOf(
       SessionChangedError
     );
+    await expect(
+      x.connections.prepareDestination("item", {
+        decision_token: "unused",
+        version: 1,
+        action: "create",
+        url: "https://test.invalid/",
+      })
+    ).rejects.toBeInstanceOf(SessionChangedError);
+    await expect(x.connections.history({})).rejects.toBeInstanceOf(SessionChangedError);
     await expect(x.connections.approvals()).rejects.toBeInstanceOf(SessionChangedError);
     await expect(x.connections.presentApproval("id")).rejects.toBeInstanceOf(SessionChangedError);
     await expect(

@@ -23,6 +23,10 @@ func externalAction(r OperationRecord, box ReferenceBox) string {
 		return ""
 	}
 	switch {
+	case r.HighRisk && r.Tool == "manage_webhook" && s.Area == "admin_hook" && (s.Right == "H.create" || s.Right == "H.rotate"):
+		return "webhook"
+	case r.HighRisk && r.Tool == "manage_invitations" && s.Area == "admin_member" && s.Right == "M.invite":
+		return "invitations"
 	case r.Tool == "update_notifications" && s.Area == "notifications" && s.Right == "N.mark_all":
 		return "notifications"
 	case r.Tool == "get_files" && s.Area == "files" && s.Right == "F.open":

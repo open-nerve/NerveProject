@@ -24,11 +24,15 @@ type OperationPlan struct {
 // Complete is read from the current grant, independently of the frozen
 // set. A new, unselected project can invalidate coverage without changing IDs.
 type OperationScope struct {
-	Complete bool
-	Limits   map[uuid.UUID]domain.Limit
+	WorkspaceKeys domain.Choices
+	Excluded      []uuid.UUID
+	Complete      bool
+	Limits        map[uuid.UUID]domain.Limit
 }
 
 type PlannedStep struct {
+	PrivateSummary   string
+	WorkspaceKeys    domain.Choices
 	RequiresComplete bool
 	Command          NativeStep
 	TargetProjects   map[uuid.UUID]uuid.UUID
@@ -114,13 +118,24 @@ func OperationSummary(r OperationRecord, box ReferenceBox) ([]string, error) {
 	}
 	out := make([]string, 0, len(p.Steps))
 	for _, s := range p.Steps {
-		out = append(out, s.Summary)
+		summary := s.PrivateSummary
+		if summary == "" {
+			summary = s.Summary
+		}
+		out = append(out, summary)
 	}
 	return out, nil
 }
 
 func (s PlannedStep) permitted(active OperationScope) bool {
-	if len(s.Limits) == 0 || s.RequiresComplete && (!active.Complete || len(active.Limits) != len(s.Limits)) {
+	if len(s.WorkspaceKeys) > 0 {
+		for k, required := range s.WorkspaceKeys {
+			if required && !active.WorkspaceKeys[k] {
+				return false
+			}
+		}
+	}
+	if len(s.Limits) == 0 && len(s.WorkspaceKeys) == 0 || s.RequiresComplete && (!active.Complete || len(active.Limits) != len(s.Limits)) {
 		return false
 	}
 	for _, limit := range s.Limits {
@@ -142,7 +157,7 @@ func CanReview(r OperationRecord, box ReferenceBox, active OperationScope) bool 
 		return false
 	}
 	for _, s := range p.Steps {
-		if !s.permitted(active) {
+		if !s.permitted(active.forStep(s, r)) {
 			return false
 		}
 	}

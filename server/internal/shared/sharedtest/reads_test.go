@@ -16,6 +16,7 @@ import (
 // as they are. The assertions do not read this list: a call they do not know
 // is a write.
 var writes = []string{"Accept*", "Activate*", "Apply*", "Auto*", "Beat", "Bind*", "Change*", "Clear*", "Create*", "Deactivate*", "Decline*",
+	"SpendCreation",
 	"RetireClientBinding", "CommitPersonal", "ReserveFile", "RunHandoff",
 	"ProtectOperation", "Review", "Claim", "Receipt", "Renew",
 	"SupersedeConsents", "ShortenGrant", "RegisterOAuthClient", "RegisterBrowser", "ConsumeCredential", "ConsumeInteraction", "ConsumeProof", "ProtectMemberships", "ProtectChanges", "ProtectConsentTarget",

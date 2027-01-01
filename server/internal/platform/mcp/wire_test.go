@@ -201,3 +201,29 @@ func TestLegacyNegotiation(t *testing.T) {
 		}
 	}
 }
+
+func TestWireMemberRoleIsTargetOnly(t *testing.T) {
+	t.Parallel()
+	for _, version := range []string{"2026-07-28", "2025-11-25"} {
+		for _, tool := range []string{"manage_members", "manage_invitations", "get_context", "manage_member"} {
+			for _, field := range []string{"role", "ROLE", "actor", "workspace_id", "grant_id"} {
+				h := http.Header{}
+				h.Set("Content-Type", "application/json")
+				h.Set("Accept", "application/json, text/event-stream")
+				h.Set("MCP-Protocol-Version", version)
+				params := map[string]any{"name": tool, "arguments": map[string]any{field: "admin"}}
+				if version == "2026-07-28" {
+					params["_meta"] = map[string]any{"io.modelcontextprotocol/protocolVersion": version, "io.modelcontextprotocol/clientCapabilities": map[string]any{}}
+					h.Set("Mcp-Name", tool)
+					h.Set("Mcp-Method", "tools/call")
+				}
+				raw, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 14, "method": "tools/call", "params": params})
+				_, err := Decode(h, raw)
+				target := field == "role" && (tool == "manage_members" || tool == "manage_invitations")
+				if (err == nil) != target {
+					t.Errorf("edition %s, tool %s, field %s accepted=%t", version, tool, field, err == nil)
+				}
+			}
+		}
+	}
+}

@@ -73,7 +73,7 @@ func TestMCPFileCopyLeaseFence(t *testing.T) {
 			}
 			recover := func() {
 				t.Helper()
-				n, err := mcp.NewOperationRecovery(w.pool, c.tx.jobs, mcp.PublicationChecks{Copy: c.asset.CopyPublished, Upload: c.asset.UploadedPublication}).Recover(ctx, e.clock.Now().Add(35*time.Second), 1)
+				n, err := mcp.NewOperationRecovery(w.pool, c.tx.jobs, operationAudit(c.audit), mcp.PublicationChecks{Copy: c.asset.CopyPublished, Upload: c.asset.UploadedPublication}).Recover(ctx, e.clock.Now().Add(35*time.Second), 1)
 				if err != nil || n != 1 {
 					t.Fatal("recover", n, err)
 				}

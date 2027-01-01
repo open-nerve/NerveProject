@@ -3,6 +3,7 @@ package app
 import (
 	"slices"
 	"strings"
+	"time"
 	"uuid"
 )
 
@@ -52,4 +53,24 @@ func restrictedLimits(w ConsentWorkspace, saved map[uuid.UUID]DelegatedProjectLi
 		limits[i].Rights, view[i].Rights = rights, rights
 	}
 	return limits, view
+}
+
+// The project read ceiling and the set whose side effects were approved
+// are distinct. FutureRead can add R.* only. A later target must never
+// restore the ability to delete, mark or administer across the workspace.
+func (w *ConsentWorkspace) applyLimits(saved map[uuid.UUID]DelegatedProjectLimit, x Selection, created time.Time) []DelegatedProjectLimit {
+	w.Complete = x.AllProjects
+	w.Excluded = nil
+	if x.AllProjects {
+		for _, p := range w.Projects {
+			l, ok := saved[p.ID]
+			if !ok || l.MembershipEpoch != p.Epoch || x.FutureRead && p.CreatedAt.After(created) || len(intersect(p.Rights, l.Rights)) == 0 {
+				w.Excluded = append(w.Excluded, p.ID)
+				w.Complete = false
+			}
+		}
+	}
+	limits, projects := restrictedLimits(*w, saved, w.Complete)
+	w.Projects = projects
+	return limits
 }

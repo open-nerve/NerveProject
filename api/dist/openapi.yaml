@@ -807,6 +807,41 @@ paths:
                 $ref: '#/components/schemas/ConnectionView'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v0/me/connections/{connection_id}/destination:
+    parameters:
+      - name: connection_id
+        description: Stable ID of a connection owned by the signed-in account.
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: prepareDestination
+      tags:
+        - identity
+      summary: Prepare a private webhook address for a single action on this connection
+      description: Requires a live browser session and the connection review token. Returns only a short-lived reference. No webhook is changed until separately approved. Never cache this response.
+      security:
+        - bearer: []
+      x-problem-codes:
+        - forbidden
+        - server_busy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PrepareDestinationRequest'
+      responses:
+        '200':
+          description: Private destination reference bound to this account, connection version and action.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DestinationView'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v0/me/connections/{connection_id}/disconnect:
     parameters:
       - name: connection_id
@@ -5788,6 +5823,54 @@ paths:
                 $ref: '#/components/schemas/WebhookDeliveryPage'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v0/me/connection-history:
+    get:
+      operationId: listConnectionHistory
+      tags:
+        - audit
+      summary: Reconcile the signed-in account's delegated actions
+      description: A live browser session is required. Personal and delegated tokens cannot perform this operation. Returns only the caller's events, including disconnected applications. Newest first, then descending event ID. A call is a best-effort statistic, never evidence that a write was committed. Only step rows are commit receipts. Missing or expired history does not mean an operation was not executed. Never cache.
+      security:
+        - bearer: []
+      x-problem-codes:
+        - forbidden
+        - validation_failed
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - name: connection_id
+          in: query
+          description: Only this connection of the caller, even if disconnected.
+          schema:
+            type: string
+            format: uuid
+        - name: request_id
+          in: query
+          description: Only this server-assigned request ID.
+          schema:
+            type: string
+            format: uuid
+        - name: since
+          in: query
+          description: Inclusive lower bound, RFC 3339.
+          schema:
+            type: string
+            maxLength: 40
+        - name: until
+          in: query
+          description: Exclusive upper bound, RFC 3339.
+          schema:
+            type: string
+            maxLength: 40
+      responses:
+        '200':
+          description: One page of minimal events for the current session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectionHistoryPage'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v0/me/api-calls:
     get:
       operationId: listApiCalls
@@ -7400,6 +7483,21 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/HandoffHeader'
+    HandoffInvitation:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - email
+        - token
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        token:
+          type: string
     HandoffResult:
       type: object
       additionalProperties: false
@@ -7419,6 +7517,12 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/HandoffProgress'
+        secret:
+          type: string
+        invitations:
+          type: array
+          items:
+            $ref: '#/components/schemas/HandoffInvitation'
     Connections:
       type: object
       additionalProperties: false
@@ -7440,6 +7544,41 @@ components:
           $ref: '#/components/schemas/ConnectionSummary'
         decision_token:
           type: string
+    PrepareDestinationRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - version
+        - decision_token
+        - action
+        - url
+      properties:
+        version:
+          type: integer
+          format: int64
+        decision_token:
+          type: string
+        action:
+          type: string
+        url:
+          type: string
+        hook:
+          type: string
+    DestinationView:
+      type: object
+      additionalProperties: false
+      required:
+        - destination_ref
+        - domain
+        - expires_at
+      properties:
+        destination_ref:
+          type: string
+        domain:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
     DisconnectConnectionRequest:
       type: object
       additionalProperties: false
@@ -12739,6 +12878,87 @@ components:
             $ref: '#/components/schemas/WebhookDelivery'
         next_cursor:
           $ref: '#/components/schemas/NextCursor'
+    ConnectionEvent:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - connection_id
+        - created_at
+        - kind
+        - event
+        - request_id
+        - operation_id
+        - tool
+        - action
+        - step
+        - affected
+      properties:
+        id:
+          type: string
+          format: uuid
+        connection_id:
+          description: Null for a denial before a connection was created.
+          type:
+            - string
+            - 'null'
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        kind:
+          type: string
+          enum:
+            - delegation
+            - call
+            - approval
+            - step
+            - settlement
+        event:
+          type: string
+          maxLength: 64
+        request_id:
+          type:
+            - string
+            - 'null'
+          format: uuid
+        operation_id:
+          type:
+            - string
+            - 'null'
+          format: uuid
+        tool:
+          type: string
+          maxLength: 64
+        action:
+          type: string
+          maxLength: 64
+        step:
+          description: One-based step number. Zero outside a step receipt.
+          type: integer
+          minimum: 0
+          maximum: 20
+        affected:
+          type: integer
+          minimum: 0
+    ConnectionHistoryPage:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+        - next_cursor
+        - retained_since
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConnectionEvent'
+        next_cursor:
+          $ref: '#/components/schemas/NextCursor'
+        retained_since:
+          description: Older records are no longer available.
+          type: string
+          format: date-time
     ApiCall:
       description: 'An authenticated write of the caller''s: what the instance knew of it, never its body, its query or a header but User-Agent and X-Request-Id.'
       type: object

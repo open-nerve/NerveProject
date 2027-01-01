@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"time"
 	"uuid"
 
@@ -17,6 +18,7 @@ import (
 // UI permissions. Every committing transaction revalidates both.
 func (c composition) RunHandoff(ctx context.Context, s *identity.Delegations, access identity.DelegatedAccess,
 	before identity.ApprovalRecord, input identity.HandoffInput) (identity.HandoffResult, error) {
+	ctx = s.CommandContext(ctx, access)
 	var empty identity.HandoffResult
 	q, err := c.toolQuery(access)
 	if err != nil {
@@ -40,6 +42,9 @@ func (c composition) RunHandoff(ctx context.Context, s *identity.Delegations, ac
 	}
 	step := plan.Steps[0]
 	q.Tool, q.Right = r.Tool, step.Command.Right
+	if before.Handoff == "webhook" || before.Handoff == "invitations" {
+		return c.handoffSecrets(q.PersonalScope(ctx), engine, q, r, step, before.Handoff)
+	}
 	if before.Handoff != "notifications" {
 		return c.handoffFile(ctx, engine, q, r, step, input)
 	}
@@ -128,4 +133,46 @@ func (c composition) settleMarks(ctx context.Context, engine mcp.OperationEngine
 		}
 	}
 	return result, nil
+}
+
+// Only the submitting browser can receive one-time material. A lost response
+// leaves the typed receipt for recovery, never the secret.
+func (c composition) handoffSecrets(ctx context.Context, engine mcp.OperationEngine, q mcp.Query, r mcp.OperationRecord, step mcp.PlannedStep, kind string) (identity.HandoffResult, error) {
+	var empty identity.HandoffResult
+	now := engine.Now()
+	claim, err := engine.Store.Claim(ctx, q.Binding, r.ID, now, now.Add(30*time.Second))
+	if err != nil || claim.Binding != r.Binding || claim.PlanDigest != r.PlanDigest || claim.Approval == nil || *claim.Approval != *r.Approval || len(claim.Receipts) != 0 {
+		return empty, shared.Forbidden()
+	}
+	protected, saved := false, false
+	hooks := mcp.NativeHooks{OperationID: r.ID, Binding: q.Binding,
+		Protect: func(ctx context.Context, i mcp.NativeImpact) error {
+			if protected {
+				return shared.Forbidden()
+			}
+			err := engine.ProtectStep(ctx, claim, step, 0, i)
+			protected = err == nil
+			return err
+		}, Receipt: func(ctx context.Context, result mcp.NativeReceipt) error {
+			if !protected || saved || !result.Changed {
+				return shared.Forbidden()
+			}
+			err := engine.SaveStep(ctx, claim, step, 0, result)
+			saved = err == nil
+			return err
+		}}
+	commit := c.handoffHook
+	if kind == "invitations" {
+		commit = c.handoffInvitations
+	}
+	_, out, err := commit(ctx, step.Command, hooks)
+	if !saved && errors.Is(err, shared.ErrNotVisible) {
+		if closeErr := engine.Store.EndExecution(ctx, r.ID, claim.LeaseEpoch, "failed", "target_changed", engine.Now()); closeErr != nil {
+			return empty, closeErr
+		}
+	}
+	if err != nil || !protected || !saved || engine.Store.Finish(ctx, r.ID, claim.LeaseEpoch, "ok", engine.Now()) != nil {
+		return empty, shared.Forbidden()
+	}
+	return out, nil
 }

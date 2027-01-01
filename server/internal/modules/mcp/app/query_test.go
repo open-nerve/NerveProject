@@ -56,3 +56,24 @@ func TestBoundReferenceAndCursor(t *testing.T) {
 		t.Fatal("continued after a visibility change")
 	}
 }
+
+func TestManagementCursorScope(t *testing.T) {
+	t.Parallel()
+	q := querySample(t)
+	q.AllProjects = true
+	q.WorkspaceKeys = map[string]bool{"H.test": true}
+	cursor := q.Cursor("tools", 12)
+	var n int
+	if !q.Resume("tools", cursor, &n) || n != 12 {
+		t.Fatal("initial cursor")
+	}
+	q.AllProjects = false
+	if q.Resume("tools", cursor, &n) {
+		t.Fatal("workspace coverage change")
+	}
+	q.AllProjects = true
+	delete(q.WorkspaceKeys, "H.test")
+	if q.Resume("tools", cursor, &n) {
+		t.Fatal("workspace demotion")
+	}
+}

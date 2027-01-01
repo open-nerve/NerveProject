@@ -23,6 +23,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/notification"
 	"github.com/open-nerve/NerveProject/server/internal/modules/planning"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project"
+	"github.com/open-nerve/NerveProject/server/internal/modules/webhook"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
 	"github.com/open-nerve/NerveProject/server/internal/platform/clock/clocktest"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
@@ -86,7 +87,6 @@ func (e *exchangeRig) prepare(t *testing.T) *identity.Module {
 	c := composedOn(e.world.pool, e.cfg)
 	c.live.issue = issue.New(c.issueDeps())
 	c.live.project = project.New(c.projectDeps())
-	c.live.workspace = workspace.New(c.workspaceDeps())
 	c.live.planning = planning.New(c.planningDeps(c.live.issue))
 	c.live.navigation = navigation.New(c.navigationDeps())
 	c.live.notification = notification.New(c.notificationDeps())
@@ -107,6 +107,15 @@ func (e *exchangeRig) prepare(t *testing.T) *identity.Module {
 	if err != nil {
 		t.Fatal(err)
 	}
+	c.webhookSealer, err = transferKeys.Sealer(webhook.SecretSealerPurpose)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.webhookOutbound, err = newWebhookOutbound(e.cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.live.webhook = c.webhookModule(c.live.issue, c.live.planning, c.live.project)
 	c.storage, err = newAssets(t.Context(), c.cfg.Files, transferKeys, c.logger)
 	if err != nil {
 		t.Fatal(err)
@@ -114,6 +123,7 @@ func (e *exchangeRig) prepare(t *testing.T) *identity.Module {
 	if c.storage.close != nil {
 		t.Cleanup(func() { _ = c.storage.close() })
 	}
+	c.live.workspace = workspace.New(c.workspaceDeps())
 	c.live.asset, err = c.assetModule(c.live.workspace, c.live.project, c.live.issue)
 	if err != nil {
 		t.Fatal(err)
@@ -125,6 +135,7 @@ func (e *exchangeRig) prepare(t *testing.T) *identity.Module {
 	e.composition = c
 	e.service = m.Delegations()
 	e.service.Handoffs = c
+	e.service.Destinations = c
 	e.service.Targets = exchangeTargets{e.service.Targets}
 	p := m.Protocol()
 	r := httpserver.NewRouter(c.logger)

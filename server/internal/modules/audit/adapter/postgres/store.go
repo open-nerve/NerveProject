@@ -38,6 +38,6 @@ func New(pool *pgxpool.Pool) *Store {
 
 // Authorization events belong to the decision's transaction. API access
 // logs continue to use the independent writer and pool.
-func (s *Store) RecordDelegation(ctx context.Context, user, connection uuid.UUID, event string, now time.Time) error {
-	return gen.New(postgres.DB(ctx, s.pool)).RecordDelegation(ctx, gen.RecordDelegationParams{ID: uuid.NewV7(), ActorID: user, ConnectionID: connection, Event: event, CreatedAt: now})
+func (s *Store) RecordDelegation(ctx context.Context, user, connection uuid.UUID, event string, now time.Time, request *uuid.UUID) error {
+	return gen.New(postgres.DB(ctx, s.pool)).RecordDelegation(ctx, gen.RecordDelegationParams{ID: uuid.NewV7(), ActorID: user, ConnectionID: connection, Event: event, CreatedAt: now, RequestID: request})
 }

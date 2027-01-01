@@ -39,14 +39,14 @@ func (q *Queries) ExpireMCPCalls(ctx context.Context, arg ExpireMCPCallsParams) 
 const insertMCPCalls = `-- name: InsertMCPCalls :exec
 INSERT INTO mcp_calls (
     request_id, actor_id, client_digest, workspace_id, connection_id, grant_id, grant_version, protocol_version,
-    method, tool, branch, resource_ids, required_right, outcome, error_code, steps, status, duration_ms, created_at
+    method, tool, branch, resource_ids, required_right, outcome, error_code, steps, status, duration_ms, created_at, replayed
 )
 SELECT request_id, actor_id, client_digest, workspace_id, connection_id, grant_id, grant_version, protocol_version,
-       method, tool, branch, resource_ids, required_right, outcome, error_code, steps, status, duration_ms, created_at
+       method, tool, branch, resource_ids, required_right, outcome, error_code, steps, status, duration_ms, created_at, replayed
 FROM jsonb_to_recordset($1::jsonb) AS entry (
     request_id uuid, actor_id uuid, client_digest text, workspace_id uuid, connection_id uuid, grant_id uuid, grant_version bigint, protocol_version text,
     method text, tool text, branch text, resource_ids uuid[], required_right text, outcome text, error_code text, steps integer,
-    status integer, duration_ms integer, created_at timestamptz
+    status integer, duration_ms integer, created_at timestamptz, replayed boolean
 )
 ON CONFLICT (request_id) DO NOTHING
 `

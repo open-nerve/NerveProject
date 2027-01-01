@@ -39,16 +39,17 @@ func (s *Delegations) summary(ctx context.Context, g DelegatedGrant, byScope map
 			byScope[x.Scope] = targets
 		}
 		for _, target := range targets {
-			if target.ID != g.WorkspaceID || target.Epoch != g.MembershipEpoch {
+			if target.CreationOnly != x.CreationOnly || target.ID != g.WorkspaceID || target.Epoch != g.MembershipEpoch {
 				continue
 			}
 			saved := make(map[uuid.UUID]DelegatedProjectLimit, len(rows))
 			for _, row := range rows {
 				saved[row.ProjectID] = row
 			}
-			current := len(target.Projects)
-			_, target.Projects = restrictedLimits(target, saved, x.AllProjects)
-			target.Complete = x.AllProjects && len(target.Projects) == current
+			target.applyLimits(saved, x, g.CreatedAt)
+			if err := s.creationRights(ctx, g.ID, &target); err != nil {
+				return ConnectionSummary{}, err
+			}
 			target.Rights = intersect(x.WorkspaceRights, target.Rights)
 			if len(target.Rights)+len(target.Projects) > 0 {
 				effective = &target
@@ -126,12 +127,17 @@ func (s *Delegations) Connection(ctx context.Context, id uuid.UUID) (ConnectionS
 	return ConnectionSummary{}, "", shared.Forbidden()
 }
 
+func (s *Delegations) validConnectionToken(ctx context.Context, a shared.Actor, id uuid.UUID, version int64, token string) bool {
+	prefix, _, _ := strings.Cut(token, ".")
+	deadline, err := strconv.ParseInt(prefix, 10, 64)
+	now := s.Clock.Now()
+	return err == nil && len(Browser(ctx)) == 32 && deadline > now.Unix() && deadline <= now.Add(5*time.Minute).Unix() &&
+		hmac.Equal([]byte(token), []byte(disconnectToken(Browser(ctx), a, id, version, deadline)))
+}
+
 func (s *Delegations) Disconnect(ctx context.Context, id uuid.UUID, version int64, csrf string) error {
 	return s.withSession(ctx, uuid.Nil(), true, func(ctx context.Context, a shared.Actor, _ DelegatedBrowser, _ LockedAccount) error {
-		prefix, _, _ := strings.Cut(csrf, ".")
-		deadline, err := strconv.ParseInt(prefix, 10, 64)
-		now := s.Clock.Now()
-		if err != nil || deadline <= now.Unix() || deadline > now.Add(5*time.Minute).Unix() || !hmac.Equal([]byte(csrf), []byte(disconnectToken(Browser(ctx), a, id, version, deadline))) {
+		if !s.validConnectionToken(ctx, a, id, version, csrf) {
 			return shared.Forbidden()
 		}
 		grants, err := s.Store.ListGrants(ctx, a.UserID, s.Clock.Now())

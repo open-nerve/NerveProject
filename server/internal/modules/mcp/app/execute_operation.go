@@ -113,6 +113,9 @@ func (e OperationEngine) SaveStep(ctx context.Context, r OperationRecord, s Plan
 			rc.Resources = append(rc.Resources, id)
 		}
 	}
+	if rc.Code == "M.invite" {
+		rc.Targets = slices.Clone(result.Targets)
+	}
 	if rc.Code == "W.relate" || rc.Code == "W.attach_children" {
 		rc.Targets, rc.Unchanged, rc.Relations = result.Targets, result.Unchanged, result.Relations
 		// Resolve each returned ID independently. The native command is free
@@ -162,7 +165,7 @@ func (e OperationEngine) ProtectStep(ctx context.Context, r OperationRecord, s P
 	if err != nil {
 		return err
 	}
-	if !s.permitted(active) {
+	if !s.permitted(active.forStep(s, r)) {
 		return shared.ErrNotVisible
 	}
 	return nil
@@ -170,7 +173,8 @@ func (e OperationEngine) ProtectStep(ctx context.Context, r OperationRecord, s P
 
 func (e OperationEngine) apply(ctx context.Context, q Query, r OperationRecord, s PlannedStep, n int) (bool, error) {
 	protected, saved, changed := false, false, false
-	hooks := NativeHooks{OperationID: r.ID, Reserve: func(ctx context.Context, impact NativeImpact) error { return e.ProtectStep(ctx, r, s, n, impact) },
+	hooks := NativeHooks{OperationID: r.ID, Binding: r.Binding, Prior: slices.Clone(r.Receipts),
+		Reserve: func(ctx context.Context, impact NativeImpact) error { return e.ProtectStep(ctx, r, s, n, impact) },
 		Protect: func(ctx context.Context, impact NativeImpact) error {
 			if protected {
 				return ErrOperationState
@@ -192,6 +196,13 @@ func (e OperationEngine) apply(ctx context.Context, q Query, r OperationRecord, 
 	scoped := q.Scoped(ctx, "R.issue")
 	if s.Command.Area != "" {
 		scoped = q.PersonalScope(ctx)
+		if r.Tool == "start_project" && s.Command.Area == "admin_project" && n > 0 {
+			if len(r.Receipts) != n || r.Receipts[0].Code != "J.create" || r.Receipts[0].Step != 0 || r.Receipts[0].Status != "ok" || len(r.Receipts[0].Resources) == 0 {
+				return false, shared.ErrNotVisible
+			}
+			ids := r.Receipts[0].Resources
+			scoped = shared.WithProjectScope(ctx, q.User, q.Workspace, []shared.ProjectGrant{{ProjectID: ids[len(ids)-1]}})
+		}
 	}
 	_, err := e.Native.Apply(scoped, s.Command, hooks)
 	if err == nil && (!saved || !protected) {
@@ -247,6 +258,13 @@ func (e OperationEngine) execute(ctx context.Context, q Query, r OperationRecord
 			}
 			s.Command.Revision = revision
 		}
+		if s.Command.Area == "admin_project" && n > 0 {
+			fresh, cause := e.Store.Get(ctx, q.Binding, claim.ID, e.Now())
+			if cause != nil || fresh.LeaseEpoch != claim.LeaseEpoch || len(fresh.Receipts) != n {
+				return e.uncertain(q, r.ID)
+			}
+			claim.Receipts = fresh.Receipts
+		}
 		changed, cause := e.apply(ctx, q, claim, s, n)
 		wrote = wrote || changed
 		if cause == nil {
@@ -300,5 +318,5 @@ func (q Query) currentLimits() OperationScope {
 	for _, p := range q.Current.Projects {
 		active[p.Project] = p
 	}
-	return OperationScope{Complete: q.AllProjects, Limits: active}
+	return OperationScope{Complete: q.AllProjects, WorkspaceKeys: q.WorkspaceKeys, Excluded: q.Excluded, Limits: active}
 }

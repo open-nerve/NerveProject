@@ -120,6 +120,11 @@ type OauthProof struct {
 	ExpiresAt  time.Time
 }
 
+type OauthWorkspaceCreation struct {
+	GrantID     uuid.UUID
+	OperationID uuid.UUID
+}
+
 type Profile struct {
 	ID              uuid.UUID
 	UserID          uuid.UUID

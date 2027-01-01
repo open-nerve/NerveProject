@@ -60,6 +60,7 @@ type Report struct {
 	Method, Edition, Tool, Branch, Right, Code, Outcome string
 	References                                          []uuid.UUID
 	Steps, Status                                       int
+	Replayed                                            bool
 }
 
 func (p *Protocol) Serve(w http.ResponseWriter, r *http.Request, a Session) Report {
@@ -115,6 +116,7 @@ func (p *Protocol) Serve(w http.ResponseWriter, r *http.Request, a Session) Repo
 		reply, err := a.Invoke(ctx, request)
 		if !request.List && !errors.Is(err, ErrUnknownTool) && !errors.Is(err, ErrInvalidArguments) {
 			rpt.Tool = msg.Name
+			rpt.Replayed = reply.Replayed
 			rpt.Branch, rpt.Right, rpt.Code, rpt.Steps, rpt.References = reply.Branch, reply.Right, reply.Code, reply.Steps, reply.References
 		}
 		if ctx.Err() != nil {
@@ -207,6 +209,9 @@ func (p *Protocol) aborted(w http.ResponseWriter, msg wire.Request, rpt Report, 
 	if errors.Is(err, context.DeadlineExceeded) {
 		rpt.Outcome, rpt.Code = "timeout", "deadline"
 		return send(w, rpt, wire.Encode(msg, p.Version, nil, &wire.Failure{Status: 504, Code: -32603, Message: "Read timed out. Retry with a narrower request."}))
+	}
+	if errors.Is(err, ErrAccessEnded) {
+		return p.challenge(w, rpt, nil)
 	}
 	if errors.Is(err, ErrAccessChanged) {
 		return p.changed(w, msg, rpt)

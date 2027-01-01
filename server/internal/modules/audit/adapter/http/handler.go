@@ -23,14 +23,13 @@ type ListCallsUseCase interface {
 }
 
 // Register mounts the module's route on router behind api's per-route
-// middlewares; api.Errors answers binding, decoding and handler errors. Its
-// one operation, listApiCalls, needs a token.
-func Register(router *httpserver.Router, api *httpserver.API, list ListCallsUseCase) {
-	strict := gen.NewStrictHandlerWithOptions(handler{list: list}, nil, gen.StrictHTTPServerOptions{
+// middlewares. Both routes are authenticated. History also requires a session.
+func Register(router *httpserver.Router, api *httpserver.API, list ListCallsUseCase, history HistoryUseCase) {
+	strict := gen.NewStrictHandlerWithOptions(handler{list: list, history: history}, nil, gen.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  api.Errors.BodyError,
 		ResponseErrorHandlerFunc: api.Errors.Write,
 	})
-	var middlewares []gen.MiddlewareFunc
+	middlewares := []gen.MiddlewareFunc{historyHeaders}
 	for _, m := range api.Middlewares(gen.BodyShapes()) {
 		middlewares = append(middlewares, m)
 	}
@@ -44,7 +43,8 @@ func Register(router *httpserver.Router, api *httpserver.API, list ListCallsUseC
 // handler implements gen.StrictServerInterface: it only translates between
 // the generated types and the use case.
 type handler struct {
-	list ListCallsUseCase
+	list    ListCallsUseCase
+	history HistoryUseCase
 }
 
 // ListAPICalls serves GET /api/v0/me/api-calls: the page of the caller's

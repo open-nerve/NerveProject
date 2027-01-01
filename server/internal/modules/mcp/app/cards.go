@@ -70,12 +70,15 @@ var hints = map[string]string{
 
 var optionText = map[string]string{
 	"mine": "本人被指派的未完成项", "overdue": "按项目当地日期已逾期的未完成项", "blocked": "被可见未完成项显式阻塞的工作",
-	"assign": "可指派成员", "mention": "可提及成员", "existing_member": "现有项目成员关系",
+	"assign": "可指派成员", "mention": "可提及成员", "existing_member": "现有成员关系", "project_lead": "新项目负责人", "add_to_project": "待添加的项目成员",
 	"settings": "项目设置", "states": "状态及默认值", "labels": "标签和父标签", "features": "功能开关",
 	"access": "当前范围", "time": "当地日期和时区", "projects": "可用项目",
 }
 
 func fieldHint(tool, key string, f domain.Argument) string {
+	if v := adminFieldHint(tool, key, f); v != "" {
+		return v
+	}
 	if v := personalFieldHint(tool, key, f); v != "" {
 		return v
 	}
@@ -147,8 +150,20 @@ func schemaFor(tool string, fields map[string]domain.Argument) object {
 			}
 			switch k {
 			case "issues":
-				v["minItems"] = 2
-				v["maxItems"] = 20
+				if tool == "start_project" {
+					v["maxItems"] = 19
+				} else {
+					v["minItems"] = 2
+					v["maxItems"] = 20
+				}
+			case "addresses":
+				if tool == "manage_invitations" {
+					v["maxItems"] = 20
+				}
+			case "states", "labels":
+				if tool == "start_project" && len(f.Fields) > 0 {
+					v["maxItems"] = 19
+				}
 			case "targets", "existing_children", "new_children", "refs":
 				v["maxItems"] = 20
 			}
@@ -228,6 +243,7 @@ func outerFields(all, next map[string]domain.Argument) map[string]domain.Argumen
 		old, both := all[k]
 		a.Required = both && old.Required && a.Required
 		if both {
+			a.AllowEmpty = a.AllowEmpty || old.AllowEmpty
 			if a.Fields != nil {
 				a.Fields = outerFields(old.Fields, a.Fields)
 			}
@@ -290,6 +306,8 @@ func inputSchema(t domain.Tool) object {
 		case "R.files":
 			v["dependentRequired"] = map[string][]string{"cursor": {"parent"}}
 			v["oneOf"] = []object{{"required": []string{"parent"}}, {"required": []string{"file"}}}
+		case "J.create_workflow", "J.update_workflow":
+			workflowConditions(v, b)
 		case "T.accept":
 			patchRevision(v, fields, "after_accept")
 		case "W.update":
@@ -331,6 +349,9 @@ func outputSchema() object {
 }
 
 func example(b domain.Branch) object {
+	if strings.Contains("JAMH", b.Right[:1]) && b.Right != "M.directory" && b.Right != "J.directory" {
+		return adminExample(b)
+	}
 	a := object{}
 	if b.Right == "R.files" {
 		if b.Input["parent"].Kind != "" {
@@ -355,7 +376,7 @@ func example(b domain.Branch) object {
 		case "request_key":
 			a[k] = "task-47"
 		case "tool":
-			a[k] = "create_issue"
+			a[k] = "原请求中的工具名"
 		case "comment_ref", "link_ref", "relation_ref":
 			a[k] = "ref_从详情复制"
 		case "revision":
@@ -435,15 +456,13 @@ func (q Query) Cards(cursor string, size int) ([]object, string, bool) {
 		read := true
 		for _, b := range t.Branches {
 			read = read && b.Confirmation == domain.Read
-			if a := example(b); a != nil {
-				examples = append(examples, a)
-			}
+			examples = append(examples, q.cardExamples(t.Name, b)...)
 		}
 		if len(examples) > 0 {
 			schema["examples"] = examples
 		}
 		page = append(page, object{"name": t.Name, "title": cardTitle(t), "description": q.Description(t), "inputSchema": schema, "outputSchema": outputSchema(),
-			"annotations": object{"readOnlyHint": read, "destructiveHint": !read, "idempotentHint": read, "openWorldHint": false}})
+			"annotations": object{"readOnlyHint": read, "destructiveHint": !read, "idempotentHint": read, "openWorldHint": t.Name == "manage_webhook"}})
 	}
 	next := ""
 	if end < len(q.Catalog) {

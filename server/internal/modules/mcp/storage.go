@@ -19,6 +19,8 @@ func NewFileStore(pool *pgxpool.Pool, manager shared.TxManager) FileStore {
 }
 
 type OperationRecord = app.OperationRecord
+type RecordOperation = app.RecordOperation
+type OperationEvent = app.OperationEvent
 type OperationApproval = app.OperationApproval
 type StepReceipt = app.StepReceipt
 type OperationStore = app.OperationStore
@@ -31,8 +33,17 @@ var (
 	ErrOperationLease    = app.ErrOperationLease
 )
 
-func NewOperationStore(pool *pgxpool.Pool, manager shared.TxManager) OperationStore {
-	return repository.New(pool, manager)
+func auditedStore(pool *pgxpool.Pool, manager shared.TxManager, record RecordOperation) *repository.Store {
+	store := repository.New(pool, manager)
+	if record == nil {
+		record = func(context.Context, OperationEvent) error { return ErrOperationState }
+	}
+	store.Record = record
+	return store
+}
+
+func NewOperationStore(pool *pgxpool.Pool, manager shared.TxManager, record RecordOperation) OperationStore {
+	return auditedStore(pool, manager, record)
 }
 
 type OperationRecovery interface {
@@ -42,8 +53,8 @@ type OperationRecovery interface {
 
 type PublicationChecks = app.PublicationChecks
 
-func NewOperationRecovery(pool *pgxpool.Pool, manager shared.TxManager, evidence ...PublicationChecks) OperationRecovery {
-	store := repository.New(pool, manager)
+func NewOperationRecovery(pool *pgxpool.Pool, manager shared.TxManager, record RecordOperation, evidence ...PublicationChecks) OperationRecovery {
+	store := auditedStore(pool, manager, record)
 	if len(evidence) == 1 {
 		store.Checks = evidence[0]
 	}

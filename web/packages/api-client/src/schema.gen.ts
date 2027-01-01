@@ -419,6 +419,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v0/me/connections/{connection_id}/destination": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Stable ID of a connection owned by the signed-in account. */
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Prepare a private webhook address for a single action on this connection
+         * @description Requires a live browser session and the connection review token. Returns only a short-lived reference. No webhook is changed until separately approved. Never cache this response.
+         */
+        post: operations["prepareDestination"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v0/me/connections/{connection_id}/disconnect": {
         parameters: {
             query?: never;
@@ -3282,6 +3305,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v0/me/connection-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reconcile the signed-in account's delegated actions
+         * @description A live browser session is required. Personal and delegated tokens cannot perform this operation. Returns only the caller's events, including disconnected applications. Newest first, then descending event ID. A call is a best-effort statistic, never evidence that a write was committed. Only step rows are commit receipts. Missing or expired history does not mean an operation was not executed. Never cache.
+         */
+        get: operations["listConnectionHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v0/me/api-calls": {
         parameters: {
             query?: never;
@@ -5233,6 +5276,12 @@ export interface components {
             expires_at: string;
             headers: components["schemas"]["HandoffHeader"][];
         };
+        HandoffInvitation: {
+            /** Format: uuid */
+            id: string;
+            email: string;
+            token: string;
+        };
         HandoffResult: {
             status: string;
             url?: string;
@@ -5240,6 +5289,8 @@ export interface components {
             expires_at?: string;
             upload?: components["schemas"]["HandoffUpload"];
             notifications?: components["schemas"]["HandoffProgress"][];
+            secret?: string;
+            invitations?: components["schemas"]["HandoffInvitation"][];
         };
         Connections: {
             items: components["schemas"]["ConnectionSummary"][];
@@ -5247,6 +5298,20 @@ export interface components {
         ConnectionView: {
             connection: components["schemas"]["ConnectionSummary"];
             decision_token: string;
+        };
+        PrepareDestinationRequest: {
+            /** Format: int64 */
+            version: number;
+            decision_token: string;
+            action: string;
+            url: string;
+            hook?: string;
+        };
+        DestinationView: {
+            destination_ref: string;
+            domain: string;
+            /** Format: date-time */
+            expires_at: string;
         };
         DisconnectConnectionRequest: {
             /** Format: int64 */
@@ -7988,6 +8053,38 @@ export interface components {
             data: components["schemas"]["WebhookDelivery"][];
             next_cursor: components["schemas"]["NextCursor"];
         };
+        ConnectionEvent: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Null for a denial before a connection was created.
+             */
+            connection_id: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** @enum {string} */
+            kind: "delegation" | "call" | "approval" | "step" | "settlement";
+            event: string;
+            /** Format: uuid */
+            request_id: string | null;
+            /** Format: uuid */
+            operation_id: string | null;
+            tool: string;
+            action: string;
+            /** @description One-based step number. Zero outside a step receipt. */
+            step: number;
+            affected: number;
+        };
+        ConnectionHistoryPage: {
+            data: components["schemas"]["ConnectionEvent"][];
+            next_cursor: components["schemas"]["NextCursor"];
+            /**
+             * Format: date-time
+             * @description Older records are no longer available.
+             */
+            retained_since: string;
+        };
         /** @description An authenticated write of the caller's: what the instance knew of it, never its body, its query or a header but User-Agent and X-Request-Id. */
         ApiCall: {
             /** Format: uuid */
@@ -8487,9 +8584,12 @@ export type HandoffFile = components['schemas']['HandoffFile'];
 export type HandoffApprovalRequest = components['schemas']['HandoffApprovalRequest'];
 export type HandoffHeader = components['schemas']['HandoffHeader'];
 export type HandoffUpload = components['schemas']['HandoffUpload'];
+export type HandoffInvitation = components['schemas']['HandoffInvitation'];
 export type HandoffResult = components['schemas']['HandoffResult'];
 export type Connections = components['schemas']['Connections'];
 export type ConnectionView = components['schemas']['ConnectionView'];
+export type PrepareDestinationRequest = components['schemas']['PrepareDestinationRequest'];
+export type DestinationView = components['schemas']['DestinationView'];
 export type DisconnectConnectionRequest = components['schemas']['DisconnectConnectionRequest'];
 export type User = components['schemas']['User'];
 export type UserUpdate = components['schemas']['UserUpdate'];
@@ -8688,6 +8788,8 @@ export type WebhookDeliveryHeaders = components['schemas']['WebhookDeliveryHeade
 export type WebhookDeliveryError = components['schemas']['WebhookDeliveryError'];
 export type WebhookDelivery = components['schemas']['WebhookDelivery'];
 export type WebhookDeliveryPage = components['schemas']['WebhookDeliveryPage'];
+export type ConnectionEvent = components['schemas']['ConnectionEvent'];
+export type ConnectionHistoryPage = components['schemas']['ConnectionHistoryPage'];
 export type ApiCall = components['schemas']['ApiCall'];
 export type ApiCallPage = components['schemas']['ApiCallPage'];
 export type WebhookIssue = components['schemas']['WebhookIssue'];
@@ -9249,6 +9351,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConnectionView"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    prepareDestination: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Stable ID of a connection owned by the signed-in account. */
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrepareDestinationRequest"];
+            };
+        };
+        responses: {
+            /** @description Private destination reference bound to this account, connection version and action. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DestinationView"];
                 };
             };
             default: components["responses"]["Problem"];
@@ -13421,6 +13551,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WebhookDeliveryPage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listConnectionHistory: {
+        parameters: {
+            query?: {
+                /** @description The page size, 1–100; 50 when absent. Outside that range the answer is 422 validation_failed on limit. */
+                limit?: components["parameters"]["Limit"];
+                /** @description The next_cursor of the page before; absent for the first page. A cursor that does not decode, has an unknown version or a payload of another shape than this list's, or is not spelled as the server writes it is 400 bad_request on cursor. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Only this connection of the caller, even if disconnected. */
+                connection_id?: string;
+                /** @description Only this server-assigned request ID. */
+                request_id?: string;
+                /** @description Inclusive lower bound, RFC 3339. */
+                since?: string;
+                /** @description Exclusive upper bound, RFC 3339. */
+                until?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of minimal events for the current session. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionHistoryPage"];
                 };
             };
             default: components["responses"]["Problem"];

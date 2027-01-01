@@ -134,3 +134,15 @@ func memberUser(p PublicProfile, seesEmails bool) domain.MemberUser {
 	}
 	return user
 }
+
+// Directory returns just the active memberships in the caller's snapshot.
+func (u *ListWorkspaceMembers) Directory(ctx context.Context, workspace uuid.UUID) ([]domain.Membership, error) {
+	a, err := shared.RequireActor(ctx)
+	if err != nil || a.GrantID == uuid.Nil() || !shared.ProjectScoped(ctx) {
+		return nil, shared.Unauthenticated()
+	}
+	if _, err := decide(ctx, u.d.Auth, a, domain.ActionMemberList, workspace, domain.ErrNotFound); err != nil {
+		return nil, err
+	}
+	return u.d.Members.ListMembers(ctx, workspace)
+}

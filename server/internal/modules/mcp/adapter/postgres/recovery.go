@@ -35,7 +35,7 @@ func (s *Store) Recover(ctx context.Context, now time.Time, batch int) (int, err
 			ops := []app.OperationRecord{unpack(row)}
 			err = readSteps(ctx, q, ops)
 			if errors.Is(err, app.ErrOperationState) {
-				return saveSettlement(ctx, q, ops[0], "unknown", "missing_evidence", now, true)
+				return s.saveSettlement(ctx, q, ops[0], "unknown", "missing_evidence", now, true)
 			}
 			if err != nil {
 				return err
@@ -59,7 +59,7 @@ func (s *Store) Recover(ctx context.Context, now time.Time, batch int) (int, err
 				}
 				status, code, end = app.PublicationDecision(ops[0], reservation, verified)
 			}
-			return saveSettlement(ctx, q, ops[0], status, code, now, end)
+			return s.saveSettlement(ctx, q, ops[0], status, code, now, end)
 		})
 		if err != nil || !found {
 			return n, err

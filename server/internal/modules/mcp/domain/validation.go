@@ -42,7 +42,7 @@ func (b Branch) ValidInput(in map[string]any) bool {
 	case "J.create_workflow", "J.update_workflow", "J.default", "J.delete_workflow":
 		switch in["kind"] {
 		case "state":
-			return b.Right != "J.create_workflow" || in["group"] != nil
+			return in["parent"] == nil && (b.Right != "J.create_workflow" || in["group"] != nil)
 		case "label":
 			return b.Right != "J.default" && in["group"] == nil && in["description"] == nil
 		default:
@@ -51,6 +51,9 @@ func (b Branch) ValidInput(in map[string]any) bool {
 	case "P.update_module":
 		changes, _ := in["changes"].(map[string]any)
 		return changes["members"] == nil || in["revision"] != nil
+	case "M.invite":
+		rows, _ := in["addresses"].([]any)
+		return len(rows) > 0 && len(rows) <= 20
 	case "W.batch":
 		issues, ok := in["issues"].([]any)
 		return ok && len(issues) >= 2 && len(issues) <= 20

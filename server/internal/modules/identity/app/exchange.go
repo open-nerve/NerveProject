@@ -199,7 +199,7 @@ func (s *Delegations) current(ctx context.Context, g DelegatedGrant, scope strin
 			break
 		}
 	}
-	if w.Epoch != g.MembershipEpoch || w.ID == uuid.Nil() {
+	if w.CreationOnly != x.CreationOnly || w.Epoch != g.MembershipEpoch || w.ID == uuid.Nil() {
 		return x, nil, nil, ErrInvalidGrant
 	}
 	rows, err := s.Store.ListProjectLimits(ctx, g.ID)
@@ -232,12 +232,14 @@ func (s *Delegations) current(ctx context.Context, g DelegatedGrant, scope strin
 			saved[p.ID] = row
 		}
 	}
-	out, projects := restrictedLimits(w, saved, x.AllProjects)
-	w.Complete = x.AllProjects && len(w.Projects) == len(out)
+	out := w.applyLimits(saved, x, g.CreatedAt)
+	if err := s.creationRights(ctx, g.ID, &w); err != nil {
+		return x, nil, nil, err
+	}
 	workspace := intersect(x.WorkspaceRights, w.Rights)
 	if active != nil {
 		*active = w
-		active.Projects, active.Rights = projects, workspace
+		active.Rights = workspace
 	}
 	if len(out) == 0 && len(workspace) == 0 {
 		return x, nil, nil, ErrInvalidGrant
@@ -373,4 +375,25 @@ func (s *Delegations) restrict(ctx context.Context, g DelegatedGrant, initial De
 		return DelegatedAccess{}, ErrInvalidGrant
 	}
 	return initial, nil
+}
+
+func (s *Delegations) creationRights(ctx context.Context, g uuid.UUID, w *ConsentWorkspace) error {
+	if !w.CreationOnly {
+		return nil
+	}
+	used, err := s.Store.CreationUsed(ctx, g)
+	if err != nil {
+		return err
+	}
+	if used {
+		w.Rights = consentKeys(w.Rights, []string{"C.key", "C.receipt"})
+	}
+	return nil
+}
+func SpendWorkspaceCreation(ctx context.Context, g, op uuid.UUID) error {
+	c, ok := ctx.Value(commandKey{}).(commandCredential)
+	if !ok || c.service == nil || !c.access.Active.CreationOnly || g != c.access.Grant.ID || op == uuid.Nil() || !slices.Contains(c.access.WorkspaceRights, "A.create_workspace") {
+		return shared.Forbidden()
+	}
+	return c.service.Store.SpendCreation(ctx, g, op)
 }

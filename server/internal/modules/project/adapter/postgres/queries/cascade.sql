@@ -104,3 +104,8 @@ FROM projects
 WHERE workspace_id = sqlc.arg(workspace_id) AND deleted_at IS NULL
 ORDER BY id
 FOR NO KEY UPDATE;
+
+-- name: AdminWorkspaceProjects :many
+-- The native workspace cascade includes even archived and private projects.
+SELECT id, updated_at FROM projects
+WHERE workspace_id = $1 AND deleted_at IS NULL ORDER BY id;

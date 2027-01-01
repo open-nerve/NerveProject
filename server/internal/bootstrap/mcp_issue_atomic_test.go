@@ -202,7 +202,7 @@ func testAtomicDelete(t *testing.T, scenario string) {
 	}
 	recoverLease := func(want int) {
 		t.Helper()
-		n, err := mcp.NewOperationRecovery(w.pool, c.tx.jobs).Recover(pgtest.Soon(t), e.clock.Now().Add(31*time.Second), 1)
+		n, err := mcp.NewOperationRecovery(w.pool, c.tx.jobs, operationAudit(c.audit)).Recover(pgtest.Soon(t), e.clock.Now().Add(31*time.Second), 1)
 		if err != nil || n != want {
 			t.Fatal("recovery count", n, err)
 		}

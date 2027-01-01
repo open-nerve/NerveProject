@@ -51,6 +51,9 @@ func (u *RemoveProjectMember) Execute(ctx context.Context, id uuid.UUID) error {
 		if err := domain.CheckRemoval(h.grant.ProjectRole, m.MemberID == actor.UserID, m.Role); err != nil {
 			return err
 		}
+		if err := protectProjectMembership(ctx, actor); err != nil {
+			return err
+		}
 		if err := u.members.EndMember(ctx, m.ProjectID, m.MemberID, actor.UserID, u.clock.Now()); err != nil {
 			return err
 		}

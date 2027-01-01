@@ -348,7 +348,7 @@ func (c composition) assetModule(workspaces *workspace.Module, projects *project
 // clock's moment and writes it on a goroutine of its own, apart from any
 // business transaction (M8 P3a spec §2.7, R5).
 func (c composition) auditModule() *audit.Module {
-	return audit.New(audit.Deps{Ports: c.audit, Clock: c.businessClock, Logger: c.logger})
+	return audit.New(audit.Deps{Retention: c.cfg.Audit.Retention, Ports: c.audit, Clock: c.businessClock, Logger: c.logger})
 }
 
 // instanceModule hands the module the API document that platform/apidoc

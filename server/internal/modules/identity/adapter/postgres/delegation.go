@@ -150,3 +150,10 @@ func (s *Store) ShortenGrant(ctx context.Context, id uuid.UUID, until time.Time)
 func (s *Store) SupersedeConsents(ctx context.Context, user uuid.UUID, client string, at time.Time) error {
 	return s.queries(ctx).SupersedeConsents(ctx, gen.SupersedeConsentsParams{Account: user, Client: client, Now: &at})
 }
+
+func (s *Store) SpendCreation(ctx context.Context, g, op uuid.UUID) error {
+	return exactlyOnce(s.queries(ctx).SpendCreation(ctx, gen.SpendCreationParams{GrantID: g, OperationID: op}))
+}
+func (s *Store) CreationUsed(ctx context.Context, id uuid.UUID) (bool, error) {
+	return s.queries(ctx).CreationUsed(ctx, id)
+}

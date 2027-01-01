@@ -37,6 +37,16 @@ func (h handler) HandoffApproval(ctx context.Context, req gen.HandoffApprovalReq
 		return nil, err
 	}
 	out := gen.HandoffApproval200JSONResponse{Status: result.Status, Notifications: handoffProgress(result.Notifications)}
+	if result.Secret != "" {
+		out.Secret = &result.Secret
+	}
+	if len(result.Invitations) > 0 {
+		rows := make([]gen.HandoffInvitation, len(result.Invitations))
+		for i, row := range result.Invitations {
+			rows[i] = gen.HandoffInvitation{ID: row.ID, Email: row.Email, Token: row.Token}
+		}
+		out.Invitations = &rows
+	}
 	if result.URL != "" {
 		out.URL = &result.URL
 		out.ExpiresAt = &result.ExpiresAt
@@ -49,4 +59,19 @@ func (h handler) HandoffApproval(ctx context.Context, req gen.HandoffApprovalReq
 		out.Upload = &gen.HandoffUpload{Method: "PUT", URL: grant.URL, ExpiresAt: grant.ExpiresAt, Headers: headers}
 	}
 	return out, nil
+}
+
+func (h handler) PrepareDestination(ctx context.Context, req gen.PrepareDestinationRequestObject) (gen.PrepareDestinationResponseObject, error) {
+	if err := h.session(ctx); err != nil {
+		return nil, err
+	}
+	in := app.DestinationInput{Action: req.Body.Action, URL: req.Body.URL}
+	if req.Body.Hook != nil {
+		in.Hook = *req.Body.Hook
+	}
+	v, err := h.s.Connections.PrepareDestination(ctx, req.ConnectionID, req.Body.Version, req.Body.DecisionToken, in)
+	if err != nil {
+		return nil, err
+	}
+	return gen.PrepareDestination200JSONResponse{DestinationRef: v.Reference, Domain: v.Domain, ExpiresAt: v.ExpiresAt}, nil
 }

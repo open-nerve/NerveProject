@@ -164,6 +164,11 @@ type Deps struct {
 
 // Module is the wired workspace module.
 type Module struct {
+	create          *app.CreateWorkspace
+	update          *app.UpdateWorkspace
+	deleteWorkspace *app.DeleteWorkspace
+	leave           *app.LeaveWorkspace
+
 	members     *app.ListWorkspaceMembers
 	assets      *app.AssetAccess
 	uc          httpadapter.UseCases
@@ -186,34 +191,39 @@ func New(d Deps) *Module {
 	deactivator := NewDeactivator(DeactivatorDeps{Ports: d.Ports, Clock: d.Clock, Projects: d.Projects})
 	members := app.NewListWorkspaceMembers(app.ListMembersDeps{Members: store, Profiles: d.Profiles, Auth: d.Authorizer, Caller: d.CallerCheck,
 		Images: d.MemberAvatars, ReadTx: d.ReadTx, Clock: d.Clock})
-	return &Module{members: members, assets: app.NewAssetAccess(d.Authorizer), signup: app.NewSignupInvitations(store, d.InvitationMAC), deactivator: deactivator, uc: httpadapter.UseCases{
-		ListWorkspaces: app.NewListWorkspaces(app.ListWorkspacesDeps{Workspaces: store, Caller: d.CallerCheck, Images: d.Images, ReadTx: d.ReadTx, Clock: d.Clock}),
-		CreateWorkspace: app.NewCreateWorkspace(app.CreateWorkspaceDeps{
-			Accounts: d.Accounts, Workspaces: store, Tx: d.Tx, Clock: d.Clock, Logger: d.Logger, Enabled: d.CreationEnabled,
-		}),
-		GetWorkspace:    app.NewGetWorkspace(app.GetWorkspaceDeps{Workspaces: store, Auth: d.Authorizer, Caller: d.CallerCheck, Images: d.Images, ReadTx: d.ReadTx, Clock: d.Clock}),
-		UpdateWorkspace: app.NewUpdateWorkspace(app.UpdateWorkspaceDeps{Workspaces: store, Auth: d.Authorizer, Caller: d.CallerLock, Images: d.Images, Bindings: d.ImageBindings, Tx: d.Tx, Clock: d.Clock}),
-		DeleteWorkspace: app.NewDeleteWorkspace(app.DeleteWorkspaceDeps{Workspaces: store, Projects: d.Projects, Auth: d.Authorizer, Tx: d.Tx, Clock: d.Clock, Events: d.Events, Logger: d.Logger}),
-		Leave:           app.NewLeaveWorkspace(app.LeaveWorkspaceDeps{Workspaces: store, Profiles: d.Profiles, Projects: d.Projects, Auth: d.Authorizer, Tx: d.Tx, Clock: d.Clock}),
-		ListMembers:     members,
-		UpdateMember: app.NewUpdateWorkspaceMember(app.UpdateMemberDeps{Members: store, Projects: d.Projects, Profiles: d.Profiles, Auth: d.Authorizer,
-			Caller: d.CallerLock, Images: d.MemberAvatars, Tx: d.Tx, Clock: d.Clock}),
-		RemoveMember:      app.NewRemoveWorkspaceMember(app.RemoveMemberDeps{Members: store, Profiles: d.Profiles, Projects: d.Projects, Auth: d.Authorizer, Tx: d.Tx, Clock: d.Clock}),
-		CheckSlug:         app.NewCheckSlug(store),
-		GetPreferences:    app.NewGetWorkspacePreferences(store, d.Authorizer),
-		UpdatePreferences: app.NewUpdateWorkspacePreferences(store, d.Authorizer, d.Tx, d.Clock),
-		ListInvitations:   app.NewListWorkspaceInvitations(store, d.Authorizer, d.InvitationMAC),
-		CreateInvitations: app.NewCreateWorkspaceInvitations(app.CreateInvitationsDeps{
-			Caller: d.CallerLock, Invitations: store, Profiles: d.Profiles, Auth: d.Authorizer, Tx: d.Tx, Clock: d.Clock, MAC: d.InvitationMAC,
-		}),
-		GetInvitation:    app.NewGetWorkspaceInvitation(app.GetInvitationDeps{Invitations: store, Images: d.Images, ReadTx: d.ReadTx, MAC: d.InvitationMAC}),
-		UpdateInvitation: app.NewUpdateWorkspaceInvitation(app.UpdateInvitationDeps{Invitations: store, Auth: d.Authorizer, Tx: d.Tx, Clock: d.Clock, MAC: d.InvitationMAC}),
-		DeleteInvitation: app.NewDeleteWorkspaceInvitation(store, d.Authorizer, d.Tx, d.Clock),
-		AcceptInvitation: app.NewAcceptWorkspaceInvitation(app.AcceptInvitationDeps{Caller: d.CallerAccountLock, Images: d.Images,
-			Invitations: store, Projects: d.Projects, Tx: d.Tx, Clock: d.Clock, MAC: d.InvitationMAC,
-		}),
-		DeclineInvitation: app.NewDeclineWorkspaceInvitation(app.DeclineInvitationDeps{Accounts: d.Accounts, Invitations: store, Tx: d.Tx, Clock: d.Clock, MAC: d.InvitationMAC}),
-	}}
+	create := app.NewCreateWorkspace(app.CreateWorkspaceDeps{
+		Accounts: d.Accounts, Workspaces: store, Tx: d.Tx, Clock: d.Clock, Logger: d.Logger, Enabled: d.CreationEnabled,
+	})
+	update := app.NewUpdateWorkspace(app.UpdateWorkspaceDeps{Workspaces: store, Auth: d.Authorizer, Caller: d.CallerLock, Images: d.Images, Bindings: d.ImageBindings, Tx: d.Tx, Clock: d.Clock})
+	deleteWorkspace := app.NewDeleteWorkspace(app.DeleteWorkspaceDeps{Workspaces: store, Projects: d.Projects, Auth: d.Authorizer, Tx: d.Tx, Clock: d.Clock, Events: d.Events, Logger: d.Logger})
+	leave := app.NewLeaveWorkspace(app.LeaveWorkspaceDeps{Workspaces: store, Profiles: d.Profiles, Projects: d.Projects, Auth: d.Authorizer, Tx: d.Tx, Clock: d.Clock})
+	return &Module{create: create, update: update, deleteWorkspace: deleteWorkspace, leave: leave,
+		members: members, assets: app.NewAssetAccess(d.Authorizer), signup: app.NewSignupInvitations(store, d.InvitationMAC), deactivator: deactivator, uc: httpadapter.UseCases{
+			ListWorkspaces:  app.NewListWorkspaces(app.ListWorkspacesDeps{Workspaces: store, Caller: d.CallerCheck, Images: d.Images, ReadTx: d.ReadTx, Clock: d.Clock}),
+			CreateWorkspace: create,
+			GetWorkspace:    app.NewGetWorkspace(app.GetWorkspaceDeps{Workspaces: store, Auth: d.Authorizer, Caller: d.CallerCheck, Images: d.Images, ReadTx: d.ReadTx, Clock: d.Clock}),
+			UpdateWorkspace: update,
+			DeleteWorkspace: deleteWorkspace,
+			Leave:           leave,
+			ListMembers:     members,
+			UpdateMember: app.NewUpdateWorkspaceMember(app.UpdateMemberDeps{Members: store, Projects: d.Projects, Profiles: d.Profiles, Auth: d.Authorizer,
+				Caller: d.CallerLock, Images: d.MemberAvatars, Tx: d.Tx, Clock: d.Clock}),
+			RemoveMember:      app.NewRemoveWorkspaceMember(app.RemoveMemberDeps{Members: store, Profiles: d.Profiles, Projects: d.Projects, Auth: d.Authorizer, Tx: d.Tx, Clock: d.Clock}),
+			CheckSlug:         app.NewCheckSlug(store),
+			GetPreferences:    app.NewGetWorkspacePreferences(store, d.Authorizer),
+			UpdatePreferences: app.NewUpdateWorkspacePreferences(store, d.Authorizer, d.Tx, d.Clock),
+			ListInvitations:   app.NewListWorkspaceInvitations(store, d.Authorizer, d.InvitationMAC),
+			CreateInvitations: app.NewCreateWorkspaceInvitations(app.CreateInvitationsDeps{
+				Caller: d.CallerLock, Invitations: store, Profiles: d.Profiles, Auth: d.Authorizer, Tx: d.Tx, Clock: d.Clock, MAC: d.InvitationMAC,
+			}),
+			GetInvitation:    app.NewGetWorkspaceInvitation(app.GetInvitationDeps{Invitations: store, Images: d.Images, ReadTx: d.ReadTx, MAC: d.InvitationMAC}),
+			UpdateInvitation: app.NewUpdateWorkspaceInvitation(app.UpdateInvitationDeps{Invitations: store, Auth: d.Authorizer, Tx: d.Tx, Clock: d.Clock, MAC: d.InvitationMAC}),
+			DeleteInvitation: app.NewDeleteWorkspaceInvitation(store, d.Authorizer, d.Tx, d.Clock),
+			AcceptInvitation: app.NewAcceptWorkspaceInvitation(app.AcceptInvitationDeps{Caller: d.CallerAccountLock, Images: d.Images,
+				Invitations: store, Projects: d.Projects, Tx: d.Tx, Clock: d.Clock, MAC: d.InvitationMAC,
+			}),
+			DeclineInvitation: app.NewDeclineWorkspaceInvitation(app.DeclineInvitationDeps{Accounts: d.Accounts, Invitations: store, Tx: d.Tx, Clock: d.Clock, MAC: d.InvitationMAC}),
+		}}
 }
 
 // Register mounts the module's API on router behind api's middlewares.

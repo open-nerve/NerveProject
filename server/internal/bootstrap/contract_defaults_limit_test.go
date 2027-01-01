@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
@@ -51,6 +52,7 @@ var limitDefaultCases = []limitDefaultCase{
 	{contractDefault{"listNotifications", "limit", "50"}, nextCursor},
 	{contractDefault{"listWebhookDeliveries", "limit", "50"}, nextCursor},
 	{contractDefault{"listApiCalls", "limit", "50"}, nextCursor},
+	{contractDefault{"listConnectionHistory", "limit", "50"}, nextCursor},
 }
 
 // pastAPage is how many rows the cells seed for each list: one more than a
@@ -109,7 +111,29 @@ func (w issueWorld) checkLimit(t *testing.T, row limitDefaultCase, path string) 
 	if row.page == withTotal && (page.Total == nil || *page.Total != pastAPage) {
 		t.Errorf("GET %s without limit answers total %v; want %d, the rows seeded", path, page.Total, pastAPage)
 	}
-	if written := w.send(t, "alice", http.MethodGet, withParam(path, row.param, row.value), "", http.StatusOK); written != answer {
+	written := w.send(t, "alice", http.MethodGet, withParam(path, row.param, row.value), "", http.StatusOK)
+	// The retention boundary moves between HTTP calls. Compare all other
+	// fields including the cursor and verify the boundary is monotonic.
+	if row.op == "listConnectionHistory" {
+		normalize := func(raw string) (string, time.Time) {
+			var body map[string]json.RawMessage
+			decodeAnswer(t, raw, &body)
+			var cutoff time.Time
+			if err := json.Unmarshal(body["retained_since"], &cutoff); err != nil || cutoff.IsZero() {
+				t.Fatal("invalid retention boundary")
+			}
+			delete(body, "retained_since")
+			b, _ := json.Marshal(body)
+			return string(b), cutoff
+		}
+		var from, to time.Time
+		answer, from = normalize(answer)
+		written, to = normalize(written)
+		if to.Before(from) {
+			t.Fatal("history boundary moved backwards")
+		}
+	}
+	if written != answer {
 		t.Errorf("GET %s with %s=%s answers %d bytes unlike the %d without it", path, row.param, row.value, len(written), len(answer))
 	}
 	var more limitAnswer
@@ -172,6 +196,10 @@ func (w issueWorld) seedPagesPastFifty(t *testing.T) map[string]string {
 	}
 	hook := w.newHook(t, "alice", "acme", hookBody("http://127.0.0.1:9/paged"))
 	w.seedPageRows(t, items[0], comment.ID, draft.ID, hook.ID)
+	if _, err := w.pool.Exec(pgtest.Soon(t), `INSERT INTO delegation_events (id,actor_id,connection_id,event,created_at)
+ SELECT uuidv7(),$1,$2,'consent',now() FROM generate_series(1,$3::int)`, alice, uuid.NewV7(), pastAPage); err != nil {
+		t.Fatal(err)
+	}
 	marker := tracedRequest(t, "p3b-limit-marker", "p3b-test/1.0", http.MethodPatch, w.base+"/api/v0/me", w.tokens["alice"], `{"first_name":"Paged"}`)
 	if res, out := send(t, marker); res.StatusCode != http.StatusOK {
 		t.Fatalf("PATCH /me = %d %s, want 200", res.StatusCode, out)
@@ -198,6 +226,7 @@ func (w issueWorld) seedPagesPastFifty(t *testing.T) map[string]string {
 		"listNotifications":          inboxPath + "?tab=all&archived=false&snoozed=false",
 		"listWebhookDeliveries":      "/api/v0/webhooks/" + hook.ID.String() + "/deliveries",
 		"listApiCalls":               "/api/v0/me/api-calls",
+		"listConnectionHistory":      "/api/v0/me/connection-history",
 	}
 }
 

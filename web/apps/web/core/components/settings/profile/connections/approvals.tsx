@@ -45,7 +45,9 @@ function ApprovalReview({ login, id, removed, close }: ReviewProps) {
         if (
           row.id !== id ||
           (row.status !== "approval_required" && !(row.status === "prepared" && row.handoff)) ||
-          (row.handoff && (!["open", "upload", "notifications"].includes(row.handoff) || row.steps !== 1)) ||
+          (row.handoff &&
+            (!["open", "upload", "notifications", "webhook", "invitations"].includes(row.handoff) ||
+              row.steps !== 1)) ||
           !view.decision_token ||
           row.steps < 1 ||
           row.changes.length !== row.steps ||

@@ -95,7 +95,7 @@ func (s *Store) ListCalls(ctx context.Context, actorID uuid.UUID, tokenID *uuid.
 	return out, nil
 }
 
-// ExpireLogs shares the cleanup budget across all three audit tables.
+// ExpireLogs shares the cleanup budget across all audit tables.
 // Each table uses a bounded DELETE and skips rows held elsewhere.
 func (s *Store) ExpireLogs(ctx context.Context, before time.Time, batch int) (int, error) {
 	if batch < 1 || batch > math.MaxInt32 {
@@ -114,5 +114,10 @@ func (s *Store) ExpireLogs(ctx context.Context, before time.Time, batch int) (in
 		return int(n), err
 	}
 	calls, err := s.q.ExpireMCPCalls(ctx, gen.ExpireMCPCallsParams{BeforeTime: before, Batch: int32(batch) - int32(n)})
-	return int(n + calls), err
+	n += calls
+	if err != nil || n >= int64(batch) {
+		return int(n), err
+	}
+	receipts, err := s.q.ExpireOperationEvents(ctx, gen.ExpireOperationEventsParams{BeforeTime: before, Batch: int32(batch) - int32(n)})
+	return int(n + receipts), err
 }

@@ -49,5 +49,12 @@ func (s *Store) RecordDecision(ctx context.Context, user, id uuid.UUID, plan str
 		arg.ApprovalExpiresAt = &a.ExpiresAt
 	}
 	n, err := q.DecideApproval(ctx, arg)
-	return updated(n, err, app.ErrOperationState)
+	if err := updated(n, err, app.ErrOperationState); err != nil {
+		return err
+	}
+	event := "refused"
+	if a != nil {
+		event = "approved"
+	}
+	return s.recordEvent(ctx, op, "approval", event, now, nil)
 }

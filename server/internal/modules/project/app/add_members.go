@@ -71,6 +71,27 @@ func (u *AddProjectMembers) Execute(ctx context.Context, projectID uuid.UUID, in
 		if err := domain.CheckTargets(targets); err != nil {
 			return err
 		}
+		if actor.GrantID != uuid.Nil() {
+			// A second approval cannot turn restoration into a promotion
+			// the caller could not have made on the original membership.
+			for _, next := range in {
+				old, ok := memberships[next.MemberID]
+				if !ok || old.Role == next.Role {
+					continue
+				}
+				grant, err := decide(ctx, u.d.Locks.auth, actor, domain.ActionMemberUpdate, h.project.WorkspaceID, projectID, domain.ErrNotFound)
+				if err != nil {
+					return err
+				}
+				if err := domain.CheckRoleChange(domain.RoleChange{Caller: grant, Own: next.MemberID == actor.UserID,
+					From: old.Role, WorkspaceRole: h.roles[next.MemberID], To: next.Role}); err != nil {
+					return err
+				}
+			}
+			if err := protectProjectMembership(ctx, actor); err != nil {
+				return err
+			}
+		}
 		now := u.d.Clock.Now()
 		for _, m := range in {
 			lowest, err := u.d.Projects.LowestSortOrder(ctx, h.project.WorkspaceID, m.MemberID)
@@ -92,6 +113,16 @@ func (u *AddProjectMembers) Execute(ctx context.Context, projectID uuid.UUID, in
 		return nil, err
 	}
 	return added, nil
+}
+
+func protectProjectMembership(ctx context.Context, actor shared.Actor) error {
+	if actor.GrantID == uuid.Nil() {
+		return nil
+	}
+	if !shared.DelegatedChange(ctx) {
+		return shared.ErrNotVisible
+	}
+	return shared.ProtectDelegatedChange(ctx)
 }
 
 // storedMembers are ids' active memberships of the project as stored, in

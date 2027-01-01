@@ -97,6 +97,9 @@ func (u *CreateProject) Execute(ctx context.Context, slug string, in domain.NewP
 		if err != nil {
 			return err
 		}
+		if err := shared.ProtectDelegatedChange(ctx); err != nil {
+			return err
+		}
 		if err := u.insert(ctx, u.row(id, ws, in, actor.UserID, at), admins); err != nil {
 			return err
 		}

@@ -25,6 +25,7 @@ const receiptWindow = 7 * 24 * time.Hour
 
 type Store struct {
 	Checks app.PublicationChecks
+	Record app.RecordOperation
 	pool   *pgxpool.Pool
 	tx     shared.TxManager
 }

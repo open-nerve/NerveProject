@@ -41,6 +41,9 @@ func NewCreateWorkspace(d CreateWorkspaceDeps) *CreateWorkspace {
 // read under its lock, is no longer active (M3 design 3.6 convention 6);
 // workspace.slug_taken.
 func (u *CreateWorkspace) Execute(ctx context.Context, w domain.NewWorkspace) (domain.Workspace, error) {
+	return u.Guarded(ctx, w, LifecycleHooks{})
+}
+func (u *CreateWorkspace) Guarded(ctx context.Context, w domain.NewWorkspace, h LifecycleHooks) (domain.Workspace, error) {
 	if !u.d.Enabled {
 		return domain.Workspace{}, domain.ErrCreationDisabled
 	}
@@ -48,7 +51,7 @@ func (u *CreateWorkspace) Execute(ctx context.Context, w domain.NewWorkspace) (d
 	if err != nil {
 		return domain.Workspace{}, err
 	}
-	return u.create(ctx, w, byAPI, func(ctx context.Context) (AccountState, error) {
+	return u.create(ctx, w, byAPI, h, func(ctx context.Context) (AccountState, error) {
 		state, found, err := u.d.Accounts.ShareAccount(ctx, actor.UserID)
 		switch {
 		case err != nil:
@@ -67,7 +70,7 @@ func (u *CreateWorkspace) Execute(ctx context.Context, w domain.NewWorkspace) (d
 // workspace.account_deactivated.
 func (u *CreateWorkspace) ExecuteForAdmin(ctx context.Context, email string, w domain.NewWorkspace) (domain.Workspace, error) {
 	email = shared.NormalizeEmail(email)
-	return u.create(ctx, w, byCLI, func(ctx context.Context) (AccountState, error) {
+	return u.create(ctx, w, byCLI, LifecycleHooks{}, func(ctx context.Context) (AccountState, error) {
 		state, found, err := shareAccountByEmail(ctx, u.d.Accounts, email)
 		switch {
 		case err != nil:
@@ -104,7 +107,7 @@ const (
 // decides on the account's state as read under the lock; then the workspace
 // and its admin membership. Creating a workspace enqueues nothing: no demo
 // data (M3 design 3.11).
-func (u *CreateWorkspace) create(ctx context.Context, w domain.NewWorkspace, by string,
+func (u *CreateWorkspace) create(ctx context.Context, w domain.NewWorkspace, by string, h LifecycleHooks,
 	lock func(ctx context.Context) (AccountState, error)) (domain.Workspace, error) {
 	if err := domain.CheckNewWorkspace(w); err != nil {
 		return domain.Workspace{}, err
@@ -121,6 +124,9 @@ func (u *CreateWorkspace) create(ctx context.Context, w domain.NewWorkspace, by 
 		if admin, err = lock(ctx); err != nil {
 			return err
 		}
+		if err := h.before(ctx, uuid.Nil()); err != nil {
+			return err
+		}
 		created, err = u.d.Workspaces.CreateWorkspace(ctx, WorkspaceRow{
 			ID: uuid.NewV7(), Name: w.Name, Slug: w.Slug, OrganizationSize: w.OrganizationSize, Timezone: zone,
 			CreatedBy: admin.ID, Now: now,
@@ -133,7 +139,10 @@ func (u *CreateWorkspace) create(ctx context.Context, w domain.NewWorkspace, by 
 		}); err != nil {
 			return err
 		}
-		return protectMember(ctx, u.d.Workspaces, created.ID, admin.ID)
+		if err := protectMember(ctx, u.d.Workspaces, created.ID, admin.ID); err != nil {
+			return err
+		}
+		return h.after(ctx, created.ID)
 	})
 	if err != nil {
 		return domain.Workspace{}, err

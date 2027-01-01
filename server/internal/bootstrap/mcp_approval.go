@@ -20,7 +20,7 @@ type operationReviews struct {
 
 func (c composition) operationReviews() (operationReviews, error) {
 	box, err := c.keys.Sealer("mcp-operation")
-	return operationReviews{store: mcp.NewOperationStore(c.pool, c.tx.requests), box: box, notification: c.notification}, err
+	return operationReviews{store: mcp.NewOperationStore(c.pool, c.tx.requests, operationAudit(c.audit)), box: box, notification: c.notification}, err
 }
 
 func approvalRecord(r mcp.OperationRecord) identity.ApprovalRecord {
@@ -108,7 +108,7 @@ func (o operationReviews) Review(ctx context.Context, before identity.ApprovalRe
 		before.HighRisk != r.HighRisk || !before.ExpiresAt.Equal(r.ExpiresAt) || (!bind && r.Approval == nil) {
 		return nil, shared.Forbidden()
 	}
-	active := mcp.OperationScope{Complete: w.Complete, Limits: map[uuid.UUID]mcp.Limit{}}
+	active := mcp.OperationScope{Complete: w.Complete, WorkspaceKeys: capabilityKeys(w.Rights), Excluded: w.Excluded, Limits: map[uuid.UUID]mcp.Limit{}}
 	for _, p := range w.Projects {
 		active.Limits[p.ID] = mcp.Limit{Project: p.ID, Epoch: p.Epoch, OwnOnly: p.OwnOnly, Keys: capabilityKeys(p.Rights)}
 	}

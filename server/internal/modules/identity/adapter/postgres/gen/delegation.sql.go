@@ -377,6 +377,17 @@ func (q *Queries) CreateProof(ctx context.Context, arg CreateProofParams) error 
 	return err
 }
 
+const creationUsed = `-- name: CreationUsed :one
+SELECT EXISTS (SELECT FROM oauth_workspace_creations WHERE grant_id = $1)
+`
+
+func (q *Queries) CreationUsed(ctx context.Context, grantID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, creationUsed, grantID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const getCredential = `-- name: GetCredential :one
 SELECT c.digest, c.grant_id, c.kind, c.family_id, c.scope, c.challenge, c.session_id, c.expires_at, c.consumed_at FROM oauth_credentials c
 JOIN oauth_grants g ON g.id=c.grant_id JOIN users u ON u.id=g.user_id
@@ -764,6 +775,24 @@ type ShortenGrantParams struct {
 
 func (q *Queries) ShortenGrant(ctx context.Context, arg ShortenGrantParams) (int64, error) {
 	result, err := q.db.Exec(ctx, shortenGrant, arg.ID, arg.ExpiresAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const spendCreation = `-- name: SpendCreation :execrows
+INSERT INTO oauth_workspace_creations(grant_id, operation_id) VALUES ($1,$2)
+ON CONFLICT DO NOTHING
+`
+
+type SpendCreationParams struct {
+	GrantID     uuid.UUID
+	OperationID uuid.UUID
+}
+
+func (q *Queries) SpendCreation(ctx context.Context, arg SpendCreationParams) (int64, error) {
+	result, err := q.db.Exec(ctx, spendCreation, arg.GrantID, arg.OperationID)
 	if err != nil {
 		return 0, err
 	}

@@ -12,6 +12,37 @@ import (
 	"uuid"
 )
 
+const adminWorkspaceProjects = `-- name: AdminWorkspaceProjects :many
+SELECT id, updated_at FROM projects
+WHERE workspace_id = $1 AND deleted_at IS NULL ORDER BY id
+`
+
+type AdminWorkspaceProjectsRow struct {
+	ID        uuid.UUID
+	UpdatedAt time.Time
+}
+
+// The native workspace cascade includes even archived and private projects.
+func (q *Queries) AdminWorkspaceProjects(ctx context.Context, workspaceID uuid.UUID) ([]AdminWorkspaceProjectsRow, error) {
+	rows, err := q.db.Query(ctx, adminWorkspaceProjects, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AdminWorkspaceProjectsRow
+	for rows.Next() {
+		var i AdminWorkspaceProjectsRow
+		if err := rows.Scan(&i.ID, &i.UpdatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const deleteLabels = `-- name: DeleteLabels :exec
 UPDATE labels
 SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid

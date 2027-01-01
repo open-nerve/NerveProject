@@ -87,6 +87,7 @@ func (a *app) route(c composition, m modules, all []served, webFiles fs.FS) erro
 	c.live = m
 	if d := m.identity.Delegations(); d != nil {
 		d.Handoffs = c
+		d.Destinations = c
 	}
 	a.router = httpserver.NewRouter(c.logger,
 		httpserver.Check{Name: "database", Run: a.pool.Ping},

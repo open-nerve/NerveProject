@@ -76,7 +76,8 @@ type Deps struct {
 	// P3a spec R5, R13).
 	Clock app.Clock
 	// Logger logs the calls dropped and the writer's stop.
-	Logger *slog.Logger
+	Logger    *slog.Logger
+	Retention time.Duration
 }
 
 // Module is the audit module.
@@ -85,6 +86,7 @@ type Module struct {
 	mcp      *app.MCPWriter
 	recorder httpadapter.Recorder
 	list     *app.ListCalls
+	history  *app.History
 }
 
 // New builds the module from d: the writer over the store, its ticks and
@@ -95,7 +97,7 @@ func New(d Deps) *Module {
 	store := d.Ports.store
 	writer := app.NewWriter(store, d.Logger, time.Now)
 	return &Module{writer: writer, mcp: app.NewMCPWriter(store, d.Logger, time.Now), recorder: httpadapter.NewRecorder(app.NewRecordCall(writer, d.Clock, uuid.NewV7)),
-		list: app.NewListCalls(store)}
+		list: app.NewListCalls(store), history: app.NewHistory(store, d.Clock, d.Retention)}
 }
 
 // Calls is the call log's end of the platform's hook, the API's
@@ -107,7 +109,7 @@ func (m *Module) Calls() httpserver.CallRecorder {
 // Register mounts the module's API on router behind api's per-route
 // middlewares.
 func (m *Module) Register(router *httpserver.Router, api *httpserver.API) {
-	httpadapter.Register(router, api, m.list)
+	httpadapter.Register(router, api, m.list, m.history)
 }
 
 // Start starts the writer, which writes its buffer every every,
@@ -127,5 +129,5 @@ func (m *Module) Stop(ctx context.Context) {
 }
 
 func (p Provided) RecordDelegation(ctx context.Context, user, connection uuid.UUID, event string, now time.Time) error {
-	return p.store.RecordDelegation(ctx, user, connection, event, now)
+	return p.store.RecordDelegation(ctx, user, connection, event, now, auditRequest(ctx))
 }

@@ -577,6 +577,35 @@ paths:
                 $ref: '#/components/schemas/ConnectionView'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v0/me/connections/{connection_id}/destination:
+    parameters:
+      - name: connection_id
+        description: Stable ID of a connection owned by the signed-in account.
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    post:
+      operationId: prepareDestination
+      tags: [identity]
+      summary: Prepare a private webhook address for a single action on this connection
+      description: Requires a live browser session and the connection review token. Returns only a short-lived reference. No webhook is changed until separately approved. Never cache this response.
+      security: [{bearer: []}]
+      x-problem-codes: [forbidden, server_busy]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PrepareDestinationRequest'
+      responses:
+        '200':
+          description: Private destination reference bound to this account, connection version and action.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DestinationView'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v0/me/connections/{connection_id}/disconnect:
     parameters:
       - name: connection_id
@@ -687,6 +716,24 @@ components:
         replace_version: {type: integer, format: int64}
         keep_existing: {type: boolean}
         snapshot: {type: string}
+    PrepareDestinationRequest:
+      type: object
+      additionalProperties: false
+      required: [version, decision_token, action, url]
+      properties:
+        version: {type: integer, format: int64}
+        decision_token: {type: string}
+        action: {type: string}
+        url: {type: string}
+        hook: {type: string}
+    DestinationView:
+      type: object
+      additionalProperties: false
+      required: [destination_ref, domain, expires_at]
+      properties:
+        destination_ref: {type: string}
+        domain: {type: string}
+        expires_at: {type: string, format: date-time}
     DisconnectConnectionRequest:
       type: object
       additionalProperties: false
@@ -868,6 +915,16 @@ components:
         expires_at: {type: string, format: date-time}
         upload: {$ref: '#/components/schemas/HandoffUpload'}
         notifications: {type: array, items: {$ref: '#/components/schemas/HandoffProgress'}}
+        secret: {type: string}
+        invitations: {type: array, items: {$ref: '#/components/schemas/HandoffInvitation'}}
+    HandoffInvitation:
+      type: object
+      additionalProperties: false
+      required: [id, email, token]
+      properties:
+        id: {type: string, format: uuid}
+        email: {type: string}
+        token: {type: string}
     HandoffUpload:
       type: object
       additionalProperties: false

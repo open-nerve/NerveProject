@@ -4,6 +4,16 @@ import type { ConsentChoice, ConsentView } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
 import { panel, button, ConnectionDetails, field } from "./connection-details";
 
+const creationRight = "A.create_workspace";
+const creationKeys = ["C.receipt", "C.key", "C.resume", creationRight];
+function bootstrap(view: ConsentView, id: string) {
+  return view.targets.some((target) => target.id === id && target.rights.includes(creationRight));
+}
+function creationAvailable(view: ConsentView, id: string) {
+  const target = view.targets.find((w) => w.id === id);
+  return creationKeys.every((key) => target?.rights.includes(key) && view.rights.some((r) => r.key === key));
+}
+
 function eligible(view: ConsentView, choice: ConsentChoice) {
   const target = view.targets.find((w) => w.id === choice.workspace_id);
   const projects =
@@ -14,6 +24,20 @@ function eligible(view: ConsentView, choice: ConsentChoice) {
   ]);
   return view.rights.filter((right) => {
     if (!allowed.has(right.key)) return false;
+    // Selecting each project by hand is still a project-limited grant.
+    // Direct role changes remain separate from looking up a new member.
+    if (["M.directory", "M.add"].includes(right.key)) return choice.all_projects;
+    if (
+      ["W.delete", "W.delete_intake", "X.issue", "J.delete", "X.project", "A.delete", "X.workspace"].includes(right.key)
+    ) {
+      const workspace = ["A.delete", "X.workspace"].includes(right.key);
+      return (
+        choice.all_projects &&
+        (workspace || projects.length > 0) &&
+        projects.every((p) => !p.own_only && p.rights.includes("R.issue"))
+      );
+    }
+    if (right.key === "D.delete") return projects.some((p) => !p.own_only && p.rights.includes(right.key));
     if (!["N.mark_all", "N.record", "N.folder", "N.rename"].includes(right.key)) return true;
     return (
       choice.all_projects &&
@@ -76,13 +100,23 @@ export function defaults(view: ConsentView) {
 
 export function canGrant(view: ConsentView, choice: ConsentChoice) {
   const name = choice.name.trim();
+  const validRights = bootstrap(view, choice.workspace_id)
+    ? creationAvailable(view, choice.workspace_id) &&
+      choice.all_projects &&
+      !choice.persistent &&
+      !choice.future_read &&
+      !choice.projects.length &&
+      choice.rights.length === creationKeys.length &&
+      creationKeys.every((key) => choice.rights.includes(key))
+    : choice.rights.some((key) => key.startsWith("C.")) &&
+      choice.rights.some((key) => key.startsWith("R.")) &&
+      !choice.rights.includes(creationRight);
   return (
     !!choice.workspace_id &&
     !!name &&
     Array.from(name).length <= 80 &&
     (choice.all_projects || choice.projects.length > 0) &&
-    choice.rights.some((key) => key.startsWith("C.")) &&
-    choice.rights.some((key) => key.startsWith("R.")) &&
+    validRights &&
     (!view.existing.length || !!choice.replace_id || (choice.keep_existing && view.multiple)) &&
     !duplicate(view, choice)
   );
@@ -102,6 +136,7 @@ type Props = { view: ConsentView; choice: ConsentChoice; update: (choice: Consen
 export function Access({ view, choice, update }: Props) {
   const { t } = useTranslation();
   const target = view.targets.find((w) => w.id === choice.workspace_id);
+  const initial = bootstrap(view, choice.workspace_id);
   const available = eligible(view, choice);
   const collaboration = collaborativeWrites(view, choice);
   const [compact, setCompact] = useState(false);
@@ -132,111 +167,158 @@ export function Access({ view, choice, update }: Props) {
             value={target.id}
             name="workspace_id"
             onChange={(e) =>
-              choose({ workspace_id: e.target.value, all_projects: false, future_read: false, projects: [] })
+              choose({
+                workspace_id: e.target.value,
+                all_projects: false,
+                future_read: false,
+                persistent: false,
+                projects: [],
+              })
             }
           >
             {view.targets.map((w) => (
               <option key={w.id} value={w.id}>
-                {w.name} ({w.slug})
+                {w.rights.includes(creationRight)
+                  ? t("account_settings.bootstrap.title")
+                  : w.name + " (" + w.slug + ")"}
               </option>
             ))}
           </select>
         </label>
-        <fieldset className="min-w-0 space-y-2">
-          <legend className="font-medium">{t("account_settings.connections.projects")}</legend>
-          <label className="block">
-            <input
-              type="checkbox"
-              name="all_projects"
-              checked={choice.all_projects}
-              onChange={(e) => choose({ all_projects: e.target.checked, projects: [], future_read: false })}
-            />{" "}
-            {t("account_settings.connections.all")}
-          </label>
-          {choice.all_projects && (
-            <label className="block ps-4">
+        {initial ? (
+          <div className="space-y-2">
+            <p>{t("account_settings.bootstrap.explain")}</p>
+            {creationAvailable(view, target.id) ? (
+              <>
+                <label className="block">
+                  <input
+                    type="checkbox"
+                    name="bootstrap"
+                    checked={choice.all_projects}
+                    onChange={(event) =>
+                      update({
+                        ...choice,
+                        all_projects: event.target.checked,
+                        projects: [],
+                        rights: event.target.checked ? [...creationKeys] : [],
+                        future_read: false,
+                        persistent: false,
+                      })
+                    }
+                  />{" "}
+                  {t("account_settings.bootstrap.confirm")}
+                </label>
+                <ul className="list-disc ps-5 text-13 text-secondary">
+                  {creationKeys.map((key) => (
+                    <li key={key}>
+                      {view.rights.find((r) => r.key === key)?.label} · <code>{key}</code>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <p>{t("account_settings.connections.unavailable")}</p>
+            )}
+          </div>
+        ) : (
+          <fieldset className="min-w-0 space-y-2">
+            <legend className="font-medium">{t("account_settings.connections.projects")}</legend>
+            <label className="block">
               <input
-                name="future_read"
                 type="checkbox"
-                checked={choice.future_read}
-                onChange={(e) => update({ ...choice, future_read: e.target.checked })}
+                name="all_projects"
+                checked={choice.all_projects}
+                onChange={(e) => choose({ all_projects: e.target.checked, projects: [], future_read: false })}
               />{" "}
-              {t("account_settings.connections.future")}
+              {t("account_settings.connections.all")}
             </label>
+            {choice.all_projects && (
+              <label className="block ps-4">
+                <input
+                  name="future_read"
+                  type="checkbox"
+                  checked={choice.future_read}
+                  onChange={(e) => update({ ...choice, future_read: e.target.checked })}
+                />{" "}
+                {t("account_settings.connections.future")}
+              </label>
+            )}
+            {target.projects.map((p) => (
+              <label className="block" key={p.id}>
+                <input
+                  type="checkbox"
+                  name="project"
+                  value={p.id}
+                  disabled={choice.all_projects}
+                  checked={choice.all_projects || choice.projects.includes(p.id)}
+                  onChange={() => choose({ projects: toggle(choice.projects, p.id) })}
+                />{" "}
+                <bdi>
+                  {p.name} ({p.identifier})
+                </bdi>{" "}
+                {p.own_only && t("account_settings.connections.own_only")}
+                {(choice.all_projects || choice.projects.includes(p.id)) &&
+                  available.some((r) => !p.rights.includes(r.key)) && (
+                    <span className="block ps-4 text-13 text-secondary">
+                      {t("account_settings.connections.limited")}{" "}
+                      {available
+                        .filter((r) => p.rights.includes(r.key))
+                        .map((r) => r.label)
+                        .join(", ") || t("account_settings.connections.none")}
+                    </span>
+                  )}
+              </label>
+            ))}
+          </fieldset>
+        )}
+      </section>
+      {!initial && (
+        <fieldset className={panel}>
+          <legend className="font-semibold">{t("account_settings.connections.rights")}</legend>
+          <p className="text-13 text-secondary">{t("account_settings.connections.minimum")}</p>
+          {view.rights.some((r) => r.key === "C.resume") &&
+            available.some((r) => r.write && (r.key.startsWith("W.") || r.key.startsWith("D."))) && (
+              <p className="text-13 text-secondary">{t("account_settings.connections.write_dependencies")}</p>
+            )}
+          {available.some((r) => r.daily && r.key.startsWith("R.") && !r.write && !r.elevated) && (
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className={button} value="daily" onClick={() => choose({}, true)}>
+                {t("account_settings.connections.daily")}
+              </button>
+              {collaboration.size > 0 && (
+                <button type="button" className={button} value="collaborate" onClick={() => choose({}, true, true)}>
+                  {t("account_settings.connections.collaborate")}
+                </button>
+              )}
+              <button type="button" className={button} value="read-only" onClick={() => choose({}, false)}>
+                {t("account_settings.connections.read_only")}
+              </button>
+            </div>
           )}
-          {target.projects.map((p) => (
-            <label className="block" key={p.id}>
+          {available.map((r) => (
+            <label className="flex gap-2" key={r.key}>
               <input
                 type="checkbox"
-                name="project"
-                value={p.id}
-                disabled={choice.all_projects}
-                checked={choice.all_projects || choice.projects.includes(p.id)}
-                onChange={() => choose({ projects: toggle(choice.projects, p.id) })}
-              />{" "}
-              <bdi>
-                {p.name} ({p.identifier})
-              </bdi>{" "}
-              {p.own_only && t("account_settings.connections.own_only")}
-              {(choice.all_projects || choice.projects.includes(p.id)) &&
-                available.some((r) => !p.rights.includes(r.key)) && (
-                  <span className="block ps-4 text-13 text-secondary">
-                    {t("account_settings.connections.limited")}{" "}
-                    {available
-                      .filter((r) => p.rights.includes(r.key))
-                      .map((r) => r.label)
-                      .join(", ") || t("account_settings.connections.none")}
-                  </span>
-                )}
+                className="mt-1 shrink-0 self-start"
+                name={r.key}
+                checked={choice.rights.includes(r.key)}
+                onChange={() => update({ ...choice, rights: toggle(choice.rights, r.key) })}
+              />
+              <span>
+                <strong>{r.label}</strong> ·{" "}
+                {r.write ? t("account_settings.connections.write") : t("account_settings.connections.read")}{" "}
+                {r.elevated && t("account_settings.connections.elevated")}
+                <span className="block text-13 text-secondary">
+                  {r.description} · <code>{r.key}</code>
+                </span>
+              </span>
             </label>
           ))}
-        </fieldset>
-      </section>
-      <fieldset className={panel}>
-        <legend className="font-semibold">{t("account_settings.connections.rights")}</legend>
-        <p className="text-13 text-secondary">{t("account_settings.connections.minimum")}</p>
-        {view.rights.some((r) => r.key === "C.resume") &&
-          available.some((r) => r.write && (r.key.startsWith("W.") || r.key.startsWith("D."))) && (
-            <p className="text-13 text-secondary">{t("account_settings.connections.write_dependencies")}</p>
+          {!available.length && (choice.all_projects || choice.projects.length > 0) && (
+            <p>{t("account_settings.connections.unavailable")}</p>
           )}
-        {available.some((r) => r.daily && r.key.startsWith("R.") && !r.write && !r.elevated) && (
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className={button} value="daily" onClick={() => choose({}, true)}>
-              {t("account_settings.connections.daily")}
-            </button>
-            {collaboration.size > 0 && (
-              <button type="button" className={button} value="collaborate" onClick={() => choose({}, true, true)}>
-                {t("account_settings.connections.collaborate")}
-              </button>
-            )}
-            <button type="button" className={button} value="read-only" onClick={() => choose({}, false)}>
-              {t("account_settings.connections.read_only")}
-            </button>
-          </div>
-        )}
-        {available.map((r) => (
-          <label className="flex gap-2" key={r.key}>
-            <input
-              type="checkbox"
-              className="mt-1 shrink-0 self-start"
-              name={r.key}
-              checked={choice.rights.includes(r.key)}
-              onChange={() => update({ ...choice, rights: toggle(choice.rights, r.key) })}
-            />
-            <span>
-              <strong>{r.label}</strong> ·{" "}
-              {r.write ? t("account_settings.connections.write") : t("account_settings.connections.read")}{" "}
-              {r.elevated && t("account_settings.connections.elevated")}
-              <span className="block text-13 text-secondary">
-                {r.description} · <code>{r.key}</code>
-              </span>
-            </span>
-          </label>
-        ))}
-        {!available.length && (choice.all_projects || choice.projects.length > 0) && (
-          <p>{t("account_settings.connections.unavailable")}</p>
-        )}
-      </fieldset>
+        </fieldset>
+      )}
     </>
   );
 }
@@ -320,15 +402,19 @@ export function Destination({ view, choice, update }: Props) {
       </label>
       {conflict && <p role="status">{t("account_settings.connections.distinct")}</p>}
       <p className="text-13 text-secondary">{t("account_settings.connections.short")}</p>
-      <label className="block">
-        <input
-          name="persistent"
-          type="checkbox"
-          checked={choice.persistent}
-          onChange={(e) => update({ ...choice, persistent: e.target.checked })}
-        />{" "}
-        {t("account_settings.connections.persistent")}
-      </label>
+      {!bootstrap(view, choice.workspace_id) && (
+        <>
+          <label className="block">
+            <input
+              name="persistent"
+              type="checkbox"
+              checked={choice.persistent}
+              onChange={(e) => update({ ...choice, persistent: e.target.checked })}
+            />{" "}
+            {t("account_settings.connections.persistent")}
+          </label>
+        </>
+      )}
     </section>
   );
 }

@@ -55,6 +55,9 @@ func (u *DeleteWorkspace) cascade(ctx context.Context, id uuid.UUID, invitations
 // has committed by then, so the deletion's moment is never earlier than
 // its. Nobody's last_workspace_id is cleared (M3 design 3.14).
 func (u *DeleteWorkspace) Execute(ctx context.Context, slug string) error {
+	return u.Guarded(ctx, slug, LifecycleHooks{})
+}
+func (u *DeleteWorkspace) Guarded(ctx context.Context, slug string, h LifecycleHooks) error {
 	actor, err := shared.RequireActor(ctx)
 	if err != nil {
 		return err
@@ -77,6 +80,9 @@ func (u *DeleteWorkspace) Execute(ctx context.Context, slug string) error {
 		if err != nil {
 			return err
 		}
+		if err := h.before(ctx, id); err != nil {
+			return err
+		}
 		now := u.d.Clock.Now()
 		if err := u.cascade(ctx, id, invitations, actor.UserID, now); err != nil {
 			return err
@@ -85,7 +91,10 @@ func (u *DeleteWorkspace) Execute(ctx context.Context, slug string) error {
 			return err
 		}
 		deleted = id
-		return u.d.Workspaces.ProtectMemberships(ctx, ChangedMembers(id, users))
+		if err := u.d.Workspaces.ProtectMemberships(ctx, ChangedMembers(id, users)); err != nil {
+			return err
+		}
+		return h.after(ctx, id)
 	})
 	if err != nil {
 		return err

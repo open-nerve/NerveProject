@@ -67,7 +67,7 @@ func TestMCPUploadLostSettlement(t *testing.T) {
 			if missing {
 				checks.Upload = nil
 			}
-			n, err := mcp.NewOperationRecovery(w.pool, c.tx.jobs, checks).Recover(ctx, e.clock.Now().Add(35*time.Second), 1)
+			n, err := mcp.NewOperationRecovery(w.pool, c.tx.jobs, operationAudit(c.audit), checks).Recover(ctx, e.clock.Now().Add(35*time.Second), 1)
 			if err != nil || n != 1 {
 				t.Fatal("recover", n, err)
 			}

@@ -44,12 +44,14 @@ type ConsentProject struct {
 	CreatedAt        time.Time
 }
 type ConsentWorkspace struct {
-	Complete   bool
-	ID         uuid.UUID
-	Name, Slug string
-	Projects   []ConsentProject
-	Rights     []string
-	Epoch      int64
+	CreationOnly bool
+	Excluded     []uuid.UUID
+	Complete     bool
+	ID           uuid.UUID
+	Name, Slug   string
+	Projects     []ConsentProject
+	Rights       []string
+	Epoch        int64
 }
 type ConsentRight struct {
 	Daily            bool
@@ -92,6 +94,7 @@ type ConnectionTool struct {
 }
 
 type Selection struct {
+	CreationOnly                        bool
 	FutureKeys                          []string
 	InteractionDigest                   []byte
 	Name, Application, Scope            string
@@ -187,6 +190,7 @@ func (v ConsentView) selectLimits(c ConsentChoice) (Selection, []DelegatedProjec
 	out := Selection{Name: strings.TrimSpace(c.Name), Application: v.Application, Scope: v.Scope, Epoch: w.Epoch,
 		AllProjects: c.AllProjects, FutureRead: c.FutureRead, Persistent: c.Persistent, Rights: slices.Clone(c.Rights)}
 	available := map[string]bool{}
+	futureSeen := map[string]bool{}
 	var ls []DelegatedProjectLimit
 	if c.AllProjects {
 		out.WorkspaceRights = consentKeys(w.Rights, c.Rights)
@@ -200,7 +204,8 @@ func (v ConsentView) selectLimits(c ConsentChoice) (Selection, []DelegatedProjec
 		}
 		rights := consentKeys(p.Rights, c.Rights)
 		for _, key := range rights {
-			if c.FutureRead && !available[key] && strings.HasPrefix(key, "R.") {
+			if c.FutureRead && !futureSeen[key] && strings.HasPrefix(key, "R.") {
+				futureSeen[key] = true
 				out.FutureKeys = append(out.FutureKeys, key)
 			}
 			available[key] = true
@@ -218,7 +223,13 @@ func (v ConsentView) selectLimits(c ConsentChoice) (Selection, []DelegatedProjec
 		contextOK = contextOK || strings.HasPrefix(key, "C.")
 		readOK = readOK || strings.HasPrefix(key, "R.")
 	}
-	if !contextOK || !readOK {
+	if w.CreationOnly {
+		if len(w.Projects) > 0 || !c.AllProjects || c.FutureRead || c.Persistent || len(c.Rights) != 4 ||
+			!slices.Contains(c.Rights, "A.create_workspace") || !slices.Contains(c.Rights, "C.receipt") || !slices.Contains(c.Rights, "C.key") || !slices.Contains(c.Rights, "C.resume") {
+			return deny()
+		}
+		out.CreationOnly = true
+	} else if !contextOK || !readOK || slices.Contains(c.Rights, "A.create_workspace") {
 		return deny()
 	}
 	return out, ls, nil

@@ -14,7 +14,9 @@ import (
 // Query contains the ceiling for a single authenticated request. The adapter
 // only supplies Args, Tool and the cursor. No client sets the binding.
 type Query struct {
-	AllProjects bool
+	AllProjects   bool
+	WorkspaceKeys domain.Choices
+	Excluded      []uuid.UUID
 	Authorization
 	Now                                      time.Time
 	Slug, Name, Alias, Timezone, Tool, Right string
@@ -83,7 +85,11 @@ func (q Query) associated(kind string, continuation bool) []byte {
 			scope = q.unfiltered
 		}
 	}
-	aad, _ := json.Marshal([]any{"mcp/v1", q.Binding, q.Epoch, kind, continuation, scope})
+	parts := []any{"mcp/v1", q.Binding, q.Epoch, kind, continuation, scope}
+	if continuation {
+		parts = append(parts, q.AllProjects, q.WorkspaceKeys, q.Excluded)
+	}
+	aad, _ := json.Marshal(parts)
 	return aad
 }
 
@@ -134,6 +140,9 @@ func (q Query) Resolve(kind, raw string) (project, id uuid.UUID, ok bool) {
 	}
 	copy(project[:], v[:16])
 	copy(id[:], v[16:])
+	if kind == "project_lead" {
+		return project, id, q.AllProjects && q.WorkspaceKeys["J.directory"] && project == q.Workspace && project != uuid.Nil()
+	}
 	if project != uuid.Nil() {
 		for _, p := range q.Projects {
 			if p.ID == project {

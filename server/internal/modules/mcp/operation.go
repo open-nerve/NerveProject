@@ -29,3 +29,7 @@ func (Contracts) PlanIssue(ctx context.Context, q Query, dir PeoplePort, details
 func (Contracts) PersonalStep(q Query, s NativeStep, impact NativeImpact, key, summary string, extra ...uuid.UUID) (PlannedStep, error) {
 	return app.PersonalStep(q, s, impact, key, summary, extra...)
 }
+
+func (Contracts) AdminStep(q Query, s NativeStep, i NativeImpact, key, summary string) (PlannedStep, error) {
+	return app.AdminStep(q, s, i, key, summary)
+}

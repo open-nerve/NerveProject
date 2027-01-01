@@ -28,8 +28,8 @@ func TestMCPWriteConsentActionsAreDistinct(t *testing.T) {
 		choices := consentActions(scope)
 		roles := access.Eligibility{Workspace: shared.RoleAdmin, Project: shared.RoleAdmin}
 		keys := eligibleKeys(choices, roles, false)
-		tools := directoryFor(identity.ConsentWorkspace{Projects: []identity.ConsentProject{{Rights: keys}}})
-		if scope == "nerve.delegate" && len(tools) != 35 {
+		tools := directoryFor(identity.ConsentWorkspace{Complete: true, Rights: workspaceCapabilities(choices, shared.RoleAdmin), Projects: []identity.ConsentProject{{Rights: keys}}})
+		if scope == "nerve.delegate" && len(tools) != 43 {
 			t.Error("unexpected issue tool count", len(tools))
 		}
 		if (scope == "nerve.read") == slices.Contains(keys, "C.resume") {
@@ -57,7 +57,9 @@ func TestMCPPersonalGrantProjection(t *testing.T) {
 		t.Error("collaboration ceiling")
 	}
 	full := keys("nerve.delegate", shared.RoleAdmin)
-	for k := range (mcp.Contracts{}).Released().Choices() {
+	// T1 keeps the P5 project ceiling intact. Additional effects may
+	// require workspace scope, archival, or a different membership state.
+	for k := range (mcp.Contracts{}).PersonalCatalog().Choices() {
 		if !full[k] {
 			t.Error("admin missing", k)
 		}

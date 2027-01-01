@@ -14,19 +14,20 @@ import (
 )
 
 type Delegations struct {
-	Enabled  bool
-	Issuer   string
-	Clients  ClientRegistry
-	Store    DelegationStore
-	Audit    DelegationAudit
-	Reviews  ApprovalPort
-	Handoffs HandoffPort
-	Targets  ConsentTargets
-	Accounts PasswordAccountReader
-	Hasher   PasswordHasher
-	Lock     CredentialLock
-	Tx       shared.TxManager
-	Clock    Clock
+	Enabled      bool
+	Issuer       string
+	Clients      ClientRegistry
+	Store        DelegationStore
+	Audit        DelegationAudit
+	Reviews      ApprovalPort
+	Handoffs     HandoffPort
+	Destinations DestinationPort
+	Targets      ConsentTargets
+	Accounts     PasswordAccountReader
+	Hasher       PasswordHasher
+	Lock         CredentialLock
+	Tx           shared.TxManager
+	Clock        Clock
 }
 
 // AuthorizationRequest contains only validated request values. No verifier

@@ -26,6 +26,14 @@ func (p nativePort) Apply(ctx context.Context, s mcp.NativeStep, hooks mcp.Nativ
 		return mcp.NativeReceipt{}, shared.ErrNotVisible
 	}
 	switch s.Area {
+	case "admin_workspace":
+		return p.c.applyWorkspaceAdmin(ctx, s, hooks)
+	case "admin_hook":
+		return p.c.applyHookAdmin(ctx, s, hooks)
+	case "admin_member":
+		return p.c.applyMemberAdmin(ctx, s, hooks)
+	case "admin_project":
+		return p.c.applyProjectAdmin(ctx, s, hooks)
 	case "notifications":
 		return p.c.applyNotifications(ctx, s, hooks)
 	case "files":

@@ -35,7 +35,7 @@ func (q *Queries) ExpireDelegationEvents(ctx context.Context, arg ExpireDelegati
 }
 
 const recordDelegation = `-- name: RecordDelegation :exec
-INSERT INTO delegation_events(id,actor_id,connection_id,event,created_at) VALUES($1,$2,$3,$4,$5)
+INSERT INTO delegation_events(id,actor_id,connection_id,event,created_at,request_id) VALUES($1,$2,$3,$4,$5,$6)
 `
 
 type RecordDelegationParams struct {
@@ -44,6 +44,7 @@ type RecordDelegationParams struct {
 	ConnectionID uuid.UUID
 	Event        string
 	CreatedAt    time.Time
+	RequestID    *uuid.UUID
 }
 
 func (q *Queries) RecordDelegation(ctx context.Context, arg RecordDelegationParams) error {
@@ -53,6 +54,7 @@ func (q *Queries) RecordDelegation(ctx context.Context, arg RecordDelegationPara
 		arg.ConnectionID,
 		arg.Event,
 		arg.CreatedAt,
+		arg.RequestID,
 	)
 	return err
 }

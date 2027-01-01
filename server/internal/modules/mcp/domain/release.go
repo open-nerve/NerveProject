@@ -7,7 +7,7 @@ import (
 
 // Released is deliberately opt-in, even for a new branch of a live tool.
 // Keep the planning inventory immutable for migration and coverage checks.
-func Released() Catalog { return PersonalCatalog() }
+func Released() Catalog { return AdminCatalog() }
 func ReadCatalog() Catalog {
 	var out Catalog
 	for _, t := range Inventory() {

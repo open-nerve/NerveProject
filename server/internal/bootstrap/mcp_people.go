@@ -18,7 +18,7 @@ func (c composition) mcpPeople(ctx context.Context, q mcp.Query) (mcp.Answer, er
 	if _, ok := postgres.Tx(ctx); !ok {
 		return mcp.Answer{}, shared.Unauthenticated()
 	}
-	return (mcp.Contracts{}).People(ctx, q, mcpDirectory{c})
+	return (mcp.Contracts{}).People(ctx, q, purposeDirectory{mcpDirectory{c}, q.Workspace})
 }
 
 func (d mcpDirectory) Settings(ctx context.Context, id uuid.UUID) (mcp.ProjectSettings, error) {
@@ -136,6 +136,39 @@ func (d mcpDirectory) Names(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID
 	out := make(map[uuid.UUID]mcp.PersonProfile, len(names))
 	for _, n := range names {
 		out[n.ID] = mcp.PersonProfile{Display: n.Display, Full: strings.TrimSpace(n.First + " " + n.Last)}
+	}
+	return out, nil
+}
+
+type purposeDirectory struct {
+	mcpDirectory
+	workspace uuid.UUID
+}
+
+func (d purposeDirectory) Members(ctx context.Context, id uuid.UUID, purpose string) ([]mcp.PersonMember, error) {
+	if purpose != "project_lead" && purpose != "add_to_project" && (purpose != "existing_member" || id != uuid.Nil()) {
+		return d.mcpDirectory.Members(ctx, id, purpose)
+	}
+	active := map[uuid.UUID]bool{}
+	if purpose == "add_to_project" {
+		members, err := d.live.project.ActiveMembers(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		for _, m := range members {
+			active[m.MemberID] = true
+		}
+	}
+	rows, err := d.live.workspace.Directory(ctx, d.workspace)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]mcp.PersonMember, 0, len(rows))
+	for _, m := range rows {
+		if m.WorkspaceID != d.workspace || !m.IsActive || active[m.MemberID] || purpose == "project_lead" && m.Role == shared.RoleGuest {
+			continue
+		}
+		out = append(out, mcp.PersonMember{Account: m.MemberID, ID: m.ID, Role: m.Role})
 	}
 	return out, nil
 }

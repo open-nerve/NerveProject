@@ -283,6 +283,8 @@ paths:
     $ref: 'modules/identity.yaml#/paths/~1api~1v0~1me~1connections'
   /api/v0/me/connections/{connection_id}:
     $ref: 'modules/identity.yaml#/paths/~1api~1v0~1me~1connections~1{connection_id}'
+  /api/v0/me/connections/{connection_id}/destination:
+    $ref: 'modules/identity.yaml#/paths/~1api~1v0~1me~1connections~1{connection_id}~1destination'
   /api/v0/me/connections/{connection_id}/disconnect:
     $ref: 'modules/identity.yaml#/paths/~1api~1v0~1me~1connections~1{connection_id}~1disconnect'
   /api/v0/me:
@@ -489,6 +491,8 @@ paths:
     $ref: 'modules/webhook.yaml#/paths/~1api~1v0~1webhooks~1{webhook_id}~1ping'
   /api/v0/webhooks/{webhook_id}/deliveries:
     $ref: 'modules/webhook.yaml#/paths/~1api~1v0~1webhooks~1{webhook_id}~1deliveries'
+  /api/v0/me/connection-history:
+    $ref: 'modules/audit.yaml#/paths/~1api~1v0~1me~1connection-history'
   /api/v0/me/api-calls:
     $ref: 'modules/audit.yaml#/paths/~1api~1v0~1me~1api-calls'
 # Webhook 发给接收端的请求（M8 P2c spec §2.6）：23 种外部类型各一项与测试投递，形状在 modules/webhook.yaml

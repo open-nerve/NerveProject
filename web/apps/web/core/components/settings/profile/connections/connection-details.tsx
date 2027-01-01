@@ -46,6 +46,7 @@ export function Failure({ children }: { children: ReactNode }) {
 export function ConnectionDetails({ connection, view }: { connection: ConnectionSummary; view?: ConsentView }) {
   const { t, language } = useTranslation();
   const active = connection.effective;
+  const bootstrap = connection.rights.includes("A.create_workspace");
   const target = view?.targets.find((w) => w.id === connection.workspace_id) ?? active;
   const label = (key: string) => view?.rights.find((right) => right.key === key)?.label ?? key;
   const projectNames = connection.projects.map((id) => target?.projects.find((p) => p.id === id)?.name ?? id);
@@ -55,9 +56,7 @@ export function ConnectionDetails({ connection, view }: { connection: Connection
       {active && (
         <div className="space-y-1 text-13">
           <p>
-            <bdi>
-              {active.name} ({active.slug})
-            </bdi>{" "}
+            <bdi>{bootstrap ? t("account_settings.bootstrap.title") : active.name + " (" + active.slug + ")"}</bdi>{" "}
             {active.rights.map(label).join(", ")}
           </p>
           <ul className="list-disc ps-5">
@@ -101,13 +100,22 @@ export function ConnectionDetails({ connection, view }: { connection: Connection
       <dl className="grid gap-1 text-13 text-secondary sm:grid-cols-[minmax(7rem,auto)_1fr] sm:gap-x-4">
         <dt>{t("account_settings.connections.workspace")}</dt>
         <dd>
-          <bdi>{target?.name ?? connection.workspace_id}</bdi>
+          <bdi>{bootstrap ? t("account_settings.bootstrap.title") : (target?.name ?? connection.workspace_id)}</bdi>
         </dd>
-        <dt>{t("account_settings.connections.projects")}</dt>
-        <dd>
-          {connection.all_projects ? t("account_settings.connections.all") : projectNames.join(", ")}{" "}
-          {connection.future_read && t("account_settings.connections.future")}
-        </dd>
+        {bootstrap ? (
+          <>
+            <dt>{t("account_settings.connections.scope")}</dt>
+            <dd>{t("account_settings.bootstrap.explain")}</dd>
+          </>
+        ) : (
+          <>
+            <dt>{t("account_settings.connections.projects")}</dt>
+            <dd>
+              {connection.all_projects ? t("account_settings.connections.all") : projectNames.join(", ")}{" "}
+              {connection.future_read && t("account_settings.connections.future")}
+            </dd>
+          </>
+        )}
         <dt>{t("account_settings.connections.rights")}</dt>
         <dd>{connection.rights.map(label).join(", ")}</dd>
         <dt>{t("account_settings.connections.duration")}</dt>

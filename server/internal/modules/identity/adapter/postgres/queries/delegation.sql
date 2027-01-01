@@ -152,3 +152,10 @@ WITH expired AS MATERIALIZED (
 DELETE FROM oauth_browsers AS t
 USING expired
 WHERE t.locator = expired.locator;
+
+-- name: SpendCreation :execrows
+INSERT INTO oauth_workspace_creations(grant_id, operation_id) VALUES ($1,$2)
+ON CONFLICT DO NOTHING;
+
+-- name: CreationUsed :one
+SELECT EXISTS (SELECT FROM oauth_workspace_creations WHERE grant_id = $1);

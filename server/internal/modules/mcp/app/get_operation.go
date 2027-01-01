@@ -142,6 +142,10 @@ func (e OperationEngine) report(ctx context.Context, q Query, r OperationRecord,
 			data["handoff"] = kind
 			data["approval_url"] = q.Issuer + "/settings/connections#approval=" + r.ID.String()
 			data["expires_at"] = operationState(r).ApprovalUntil.UTC().Format(time.RFC3339)
+			if kind == "webhook" || kind == "invitations" {
+				data["stage"] = "waiting_owner"
+				a.Summary = "请批准人回原浏览器提交并领取一次性内容。代理只需查询结果，请勿向本人索取密钥或邀请链接。"
+			}
 			if kind == "upload" {
 				data["stage"] = "waiting_upload"
 			}
@@ -269,4 +273,23 @@ func (e OperationEngine) graphEffects(ctx context.Context, q Query, rc StepRecei
 		}
 	}
 	row["targets"] = items
+}
+
+// Committed renders the just-completed write using a fresh, potentially
+// narrower grant. Unlike lookup, this path cannot claim a lease.
+func (e OperationEngine) Committed(ctx context.Context, q Query) (Answer, error) {
+	raw, _ := q.Args["operation_ref"].(string)
+	id, ok := q.operationID(raw)
+	if !ok || q.Right != "C.receipt" {
+		return Missing(), nil
+	}
+	r, err := e.Store.Get(ctx, q.Binding, id, e.Now())
+	if err != nil {
+		return e.storeFailure(err), nil
+	}
+	if len(r.Receipts) == 0 {
+		return e.uncertain(q, id), nil
+	}
+	q.Tool = "continue_operation"
+	return e.report(ctx, q, r, false, true), nil
 }

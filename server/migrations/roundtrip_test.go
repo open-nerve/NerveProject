@@ -60,8 +60,8 @@ func testMigrationsRoundTrip(t *testing.T, preexisting bool) {
 		names []string
 	}{
 		{tablesQuery, []string{"api_activity_logs", "api_tokens", "auth_sessions", "comment_reactions", "cycle_issues", "cycle_user_properties", "cycles", "delegation_events", "draft_issues", "file_assets", "intake_issues", "issue_activities", "issue_assignees", "issue_comments", "issue_description_versions", "issue_labels", "issue_links", "issue_mentions", "issue_reactions", "issue_relations",
-			"issue_subscribers", "issue_views", "issues", "labels", "mcp_calls", "mcp_file_reservations", "mcp_operation_keys", "mcp_operation_steps", "mcp_operations", "module_issues", "module_links", "module_members", "module_user_properties", "modules", "notification_mark_batches", "notifications",
-			"oauth_browsers", "oauth_clients", "oauth_credentials", "oauth_grants", "oauth_interactions", "oauth_project_limits", "oauth_proofs", "profiles", "project_members",
+			"issue_subscribers", "issue_views", "issues", "labels", "mcp_calls", "mcp_file_reservations", "mcp_operation_events", "mcp_operation_keys", "mcp_operation_steps", "mcp_operations", "module_issues", "module_links", "module_members", "module_user_properties", "modules", "notification_mark_batches", "notifications",
+			"oauth_browsers", "oauth_clients", "oauth_credentials", "oauth_grants", "oauth_interactions", "oauth_project_limits", "oauth_proofs", "oauth_workspace_creations", "profiles", "project_members",
 			"project_user_properties", "projects", "river_job", "river_leader", "river_notification", "river_queue", "states", "user_favorites", "user_recent_visits", "users",
 			"webhook_deliveries", "webhook_logs", "webhooks", "workspace_member_invites", "workspace_members", "workspace_permission_guards", "workspace_user_properties", "workspaces"}},
 		{enumsQuery, []string{"river_job_state"}},

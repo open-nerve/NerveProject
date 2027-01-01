@@ -110,7 +110,7 @@ func TestMCPNotificationCommittedFacts(t *testing.T) {
 				}
 			}
 			e.clock.Advance(time.Minute)
-			worker := mcp.NewOperationRecovery(w.pool, e.composition.tx.requests)
+			worker := mcp.NewOperationRecovery(w.pool, e.composition.tx.requests, operationAudit(e.composition.audit))
 			if _, err := worker.Recover(ctx, e.clock.Now(), 100); err != nil {
 				t.Fatal(err)
 			}

@@ -180,6 +180,7 @@ type Deps struct {
 
 // Module is the wired project module.
 type Module struct {
+	admin           app.AdminPreview
 	settings        *app.GetProject
 	assets          *app.AssetAccess
 	uc              httpadapter.UseCases
@@ -193,7 +194,8 @@ func New(d Deps) *Module {
 	locks := app.NewLocks(store, d.Workspaces, d.Members, d.Authorizer)
 	webhookRenderer := httpadapter.NewWebhookRenderer(app.NewWebhookRender(app.WebhookRenderDeps{Rows: store, Projects: store, Auth: d.Authorizer}))
 	settings := app.NewGetProject(app.GetProjectDeps{Projects: store, Auth: d.Authorizer, Caller: d.CallerCheck, Images: d.Images, ReadTx: d.ReadTx, Clock: d.Clock})
-	return &Module{settings: settings, assets: app.NewAssetAccess(store, d.Authorizer), webhookRenderer: webhookRenderer, uc: httpadapter.UseCases{
+	admin := app.AdminPreview{Workspaces: d.Workspaces, Auth: d.Authorizer, Projects: store, States: store, Labels: store, Issues: d.Issues}
+	return &Module{admin: admin, settings: settings, assets: app.NewAssetAccess(store, d.Authorizer), webhookRenderer: webhookRenderer, uc: httpadapter.UseCases{
 		CreateProject: app.NewCreateProject(app.CreateProjectDeps{
 			Workspaces: d.Workspaces, Members: d.Members, Projects: store, Auth: d.Authorizer, Tx: d.Tx, Clock: d.Clock, Caller: d.Caller, Bindings: d.ImageBindings, Images: d.Images, Events: d.Events,
 		}),

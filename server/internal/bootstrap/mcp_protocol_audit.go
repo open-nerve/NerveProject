@@ -36,6 +36,7 @@ func mcpCall(ctx context.Context, catalog mcp.Catalog, a identity.DelegatedAcces
 			if b.Name == report.Branch && b.Right == report.Right {
 				record.Tool, record.Branch, record.RequiredRight = tool.Name, b.Name, b.Right
 				record.Steps = max(1, report.Steps)
+				record.Replayed = report.Replayed
 				record.ResourceIDs = report.References
 				return record
 			}

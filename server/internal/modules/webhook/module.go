@@ -184,6 +184,7 @@ type Deps struct {
 
 // Module is the webhook module.
 type Module struct {
+	admin          app.Deps
 	uc             httpadapter.UseCases
 	drain          *app.Drain
 	relink         *app.Relink
@@ -200,7 +201,7 @@ type Module struct {
 // the module's lease (§2.6).
 func New(d Deps) *Module {
 	store, scheduling := d.Ports.store, d.Ports.scheduling
-	deps := app.Deps{Workspaces: d.Workspaces, Store: store, HostNames: hostNames{}, Addresses: d.Addresses,
+	deps := app.Deps{Workspaces: d.Workspaces, Store: store, Generations: store, DeliveryEnabled: scheduling.Enabled, HostNames: hostNames{}, Addresses: d.Addresses,
 		Sealer: d.Sealer, Clock: d.Clock, NewID: uuid.NewV7, Authorizer: d.Authorizer, Tx: d.Tx, ReadTx: d.ReadTx, MaxPerWorkspace: d.MaxPerWorkspace}
 	drains := riveradapter.NewDrains(d.Inserter)
 	drain := app.NewDrain(app.DrainDeps{Store: store, Authorizer: d.Authorizer, Sealer: d.Sealer, Renderer: d.Renderer, Poster: d.Poster,
@@ -209,7 +210,7 @@ func New(d Deps) *Module {
 		Slice: slice, SlowAttempt: slowAttempt, StartedAt: d.Clock.Now(), Logger: d.Logger})
 	relink := app.NewRelink(app.RelinkDeps{Chains: store, Drains: drains, Tx: d.JobTx, RuntimeNow: scheduling.RuntimeNow, Lease: lease,
 		Enabled: scheduling.Enabled})
-	return &Module{uc: httpadapter.UseCases{
+	return &Module{admin: deps, uc: httpadapter.UseCases{
 		ListWebhooks: app.NewListWebhooks(deps), GetWebhook: app.NewGetWebhook(deps), CreateWebhook: app.NewCreateWebhook(deps),
 		UpdateWebhook: app.NewUpdateWebhook(deps), DeleteWebhook: app.NewDeleteWebhook(deps),
 		RegenerateWebhookSecret: app.NewRegenerateWebhookSecret(deps),

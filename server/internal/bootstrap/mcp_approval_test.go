@@ -11,11 +11,13 @@ func approvalRequests(token string) map[string]heldWrite {
 	id := uuid.NewV7().String()
 	one := base + "/" + id
 	return map[string]heldWrite{
-		"listApprovals":   {"GET", base, token, ""},
-		"presentApproval": {"POST", base, token, `{"approval_id":"` + id + `"}`},
-		"verifyApproval":  {"POST", one + "/verify", token, `{"decision_token":"example","password":"Tr0ub4dor&3"}`},
-		"handoffApproval": {"POST", one + "/handoff", token, `{"decision_token":"example"}`},
-		"decideApproval":  {"POST", one + "/decision", token, `{"decision_token":"example","allow":false}`},
+		"listApprovals":         {"GET", base, token, ""},
+		"presentApproval":       {"POST", base, token, `{"approval_id":"` + id + `"}`},
+		"verifyApproval":        {"POST", one + "/verify", token, `{"decision_token":"example","password":"Tr0ub4dor&3"}`},
+		"prepareDestination":    {"POST", "/api/v0/me/connections/" + id + "/destination", token, `{"version":1,"action":"create","decision_token":"example","url":"https://example.org/path"}`},
+		"listConnectionHistory": {"GET", "/api/v0/me/connection-history", token, ""},
+		"handoffApproval":       {"POST", one + "/handoff", token, `{"decision_token":"example"}`},
+		"decideApproval":        {"POST", one + "/decision", token, `{"decision_token":"example","allow":false}`},
 	}
 }
 

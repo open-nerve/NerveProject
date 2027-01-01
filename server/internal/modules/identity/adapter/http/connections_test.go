@@ -26,6 +26,10 @@ func (busyManager) VerifyChoice(context.Context, string, string, string, app.Con
 func (busyManager) Decide(context.Context, string, string, bool, *app.ConsentChoice, string) (string, error) {
 	return "", shared.ServerBusy(time.Second)
 }
+func (busyManager) PrepareDestination(context.Context, uuid.UUID, int64, string, app.DestinationInput) (app.DestinationView, error) {
+	return app.DestinationView{}, shared.ServerBusy(time.Second)
+}
+
 func (busyManager) Disconnect(context.Context, uuid.UUID, int64, string) error {
 	return shared.ServerBusy(time.Second)
 }
@@ -56,7 +60,8 @@ func TestOAuthBrowserBoundary(t *testing.T) {
 		"consents":          `{"handle":"test"}`,
 		"consents/decision": `{"handle":"test","decision_token":"token","allow":false}`,
 		"consents/verify":   `{"handle":"test","decision_token":"token","password":"Tr0ub4dor&3","choice":{"workspace_id":"0199a2b4-0000-7000-8000-000000000003","projects":[],"rights":[],"all_projects":true,"future_read":false,"persistent":false,"name":"Test","keep_existing":false,"snapshot":"test"}}`,
-		"connections/0199a2b4-0000-7000-8000-000000000003/disconnect": `{"version":1,"decision_token":"token"}`,
+		"connections/0199a2b4-0000-7000-8000-000000000003/disconnect":  `{"version":1,"decision_token":"token"}`,
+		"connections/0199a2b4-0000-7000-8000-000000000003/destination": `{"version":1,"decision_token":"token","action":"create","url":"https://test.invalid"}`,
 		"connections": "", "connections/0199a2b4-0000-7000-8000-000000000003": "",
 	} {
 		for _, check := range []struct {

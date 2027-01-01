@@ -9,6 +9,14 @@ import (
 
 func personalArea(q mcp.Query) string {
 	switch q.Tool {
+	case "manage_workspace":
+		return "admin_workspace"
+	case "manage_webhook", "inspect_webhook":
+		return "admin_hook"
+	case "manage_members", "manage_invitations":
+		return "admin_member"
+	case "start_project", "manage_project", "manage_workflow":
+		return "admin_project"
 	case "list_intake", "submit_intake", "edit_intake", "triage_intake", "manage_drafts":
 		return "intake"
 	case "manage_web_links":
@@ -28,6 +36,14 @@ func personalArea(q mcp.Query) string {
 func (c composition) preparePersonal(ctx context.Context, q mcp.Query) (mcp.OperationPlan, mcp.Answer, error) {
 	ctx = q.PersonalScope(ctx)
 	switch personalArea(q) {
+	case "admin_workspace":
+		return c.prepareWorkspaceAdmin(ctx, q)
+	case "admin_hook":
+		return c.prepareHookAdmin(ctx, q)
+	case "admin_member":
+		return c.prepareMemberAdmin(ctx, q)
+	case "admin_project":
+		return c.prepareProjectAdmin(ctx, q)
 	case "notifications":
 		return c.prepareNotifications(ctx, q)
 	case "files":
@@ -42,6 +58,20 @@ func (c composition) preparePersonal(ctx context.Context, q mcp.Query) (mcp.Oper
 
 func (c composition) personalProgress(ctx context.Context, q mcp.Query, r mcp.OperationRecord, a *mcp.Answer) error {
 	ctx = q.PersonalScope(ctx)
+	switch r.Tool {
+	case "manage_workspace":
+		if len(r.Receipts) > 0 && r.Receipts[0].Code == "A.create_workspace" {
+			a.Data["reauthorize"] = true
+			a.Summary = "工作区已创建。此连接只能核对结果，请本人重新授权新工作区。"
+		}
+		return nil
+	case "start_project", "manage_project", "manage_workflow":
+		return c.projectAdminProgress(ctx, q, r, a)
+	case "manage_webhook", "inspect_webhook":
+		return c.hookAdminProgress(ctx, q, r, a)
+	case "manage_members", "manage_invitations":
+		return c.memberAdminProgress(ctx, q, r, a)
+	}
 	if err := c.intakeProgress(ctx, q, r, a); err != nil {
 		return err
 	}

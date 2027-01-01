@@ -33,9 +33,14 @@ func (c composition) protocolHandler(invoke toolInvocation, recheck beforeReleas
 			report = mcpLimited(w, retry)
 			return
 		}
+		release := a
 		report = p.Serve(w, r, mcp.Session{GrantID: a.Grant.ID,
-			Invoke:  func(ctx context.Context, req mcp.ToolRequest) (mcp.ToolReply, error) { return invoke(ctx, a, req) },
-			Recheck: func(ctx context.Context) error { return recheck(ctx, a) },
+			Invoke: func(ctx context.Context, req mcp.ToolRequest) (mcp.ToolReply, error) {
+				return invoke(context.WithValue(ctx, receiptScopeKey{}, &release), a, req)
+			},
+			Recheck: func(ctx context.Context) error {
+				return recheck(ctx, release)
+			},
 		})
 	}
 }

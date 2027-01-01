@@ -93,6 +93,8 @@ type DelegationStore interface {
 	ShareGrant(context.Context, uuid.UUID) (DelegatedGrant, error)
 	RevokeGrant(context.Context, uuid.UUID, time.Time) error
 	ShortenGrant(context.Context, uuid.UUID, time.Time) error
+	SpendCreation(context.Context, uuid.UUID, uuid.UUID) error
+	CreationUsed(context.Context, uuid.UUID) (bool, error)
 	TouchGrant(context.Context, uuid.UUID, time.Time) error
 	InsertProjectLimit(context.Context, DelegatedProjectLimit) error
 	ListProjectLimits(context.Context, uuid.UUID) ([]DelegatedProjectLimit, error)

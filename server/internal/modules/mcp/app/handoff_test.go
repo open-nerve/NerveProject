@@ -14,6 +14,11 @@ func TestHandoffRequiresCurrentPersonalDecision(t *testing.T) {
 	p := q.Projects[0].ID
 	subject := OperationApproval{UserID: q.User, SessionID: uuid.NewV7(), BrowserKey: strings.Repeat("a", 64), BrowserEpoch: 1}
 	for _, tc := range []struct{ tool, area, right, kind string }{
+		{"manage_invitations", "admin_member", "M.invite", "invitations"},
+		{"manage_webhook", "admin_hook", "H.create", "webhook"},
+		{"manage_webhook", "admin_hook", "H.rotate", "webhook"},
+		{"manage_webhook", "admin_hook", "H.update", ""},
+		{"manage_invitations", "admin_hook", "M.invite", ""},
 		{"update_notifications", "notifications", "N.mark_all", "notifications"},
 		{"get_files", "files", "F.open", "open"},
 		{"attach_file", "files", "F.upload", "upload"},
@@ -24,7 +29,7 @@ func TestHandoffRequiresCurrentPersonalDecision(t *testing.T) {
 		q.Tool = tc.tool
 		limit := domain.Limit{Project: p, Epoch: 1, Keys: domain.Choices{tc.right: true}}
 		active := OperationScope{Limits: map[uuid.UUID]domain.Limit{p: limit}}
-		plan := OperationPlan{Approval: true, External: true, Steps: []PlannedStep{{Summary: "frozen", Limits: []domain.Limit{limit}, Command: NativeStep{Area: tc.area, Right: tc.right, Workspace: q.Workspace}}}}
+		plan := OperationPlan{HighRisk: strings.HasPrefix(tc.area, "admin_"), Approval: true, External: true, Steps: []PlannedStep{{Summary: "frozen", Limits: []domain.Limit{limit}, Command: NativeStep{Area: tc.area, Right: tc.right, Workspace: q.Workspace}}}}
 		record, err := q.freeze(plan, q.Box, "sample")
 		if err != nil {
 			t.Fatal(err)

@@ -6,10 +6,20 @@ import { useUser } from "@/hooks/store/user";
 import { useConnectionService, useConnections } from "@/hooks/use-connections";
 import { useSession } from "@/lib/auth/use-session";
 import { sessionGuard } from "@/lib/in-session";
+import { ConnectionHistory } from "./history";
 import { Approvals } from "./approvals";
+import { Destination } from "./destination";
 import { ConnectionDetails, Failure, button, panel, PrivateView } from "./connection-details";
 
-function ConnectionRow({ item, disconnected }: { item: ConnectionSummary; disconnected: () => void }) {
+function ConnectionRow({
+  item,
+  disconnected,
+  showHistory,
+}: {
+  item: ConnectionSummary;
+  disconnected: () => void;
+  showHistory: () => void;
+}) {
   const { t } = useTranslation();
   const service = useConnectionService();
   // A project role change can shrink a connection without bumping its version.
@@ -67,6 +77,12 @@ function ConnectionRow({ item, disconnected }: { item: ConnectionSummary; discon
         <bdi>{connection.application}</bdi> · <bdi>{connection.client_id}</bdi>
       </p>
       <ConnectionDetails connection={connection} />
+      {!review && (
+        <button className={button} type="button" value="history" onClick={showHistory}>
+          {t("account_settings.history.open")}
+        </button>
+      )}
+      {!review && <Destination connection={connection} />}
       {failed && <Failure>{t("account_settings.connections.change_failed")}</Failure>}
       <button
         className={button}
@@ -119,6 +135,7 @@ function Connections({ login }: { login: string }) {
   const { t } = useTranslation();
   const { data: user } = useUser();
   const { data, error, mutate } = useConnections();
+  const [history, setHistory] = useState<string>();
   const [removed, setRemoved] = useState<string[]>([]);
   const remaining = data?.items.filter((item) => !removed.includes(item.id));
   return (
@@ -129,6 +146,13 @@ function Connections({ login }: { login: string }) {
       </p>
       <p className="text-secondary">{t("account_settings.connections.description")}</p>
       <Approvals login={login} removed={removed} />
+      {history === undefined ? (
+        <button className={button} type="button" value="all-history" onClick={() => setHistory("")}>
+          {t("account_settings.history.all")}
+        </button>
+      ) : (
+        <ConnectionHistory key={history} selected={history} items={remaining ?? []} choose={setHistory} />
+      )}
       {removed.length > 0 && <p role="status">{t("account_settings.connections.disconnected")}</p>}
       {error ? (
         <>
@@ -146,7 +170,9 @@ function Connections({ login }: { login: string }) {
           <ConnectionRow
             key={item.id + ":" + item.version}
             item={item}
+            showHistory={() => setHistory(item.id)}
             disconnected={() => {
+              setHistory(undefined);
               setRemoved((previous) => [...previous, item.id]);
               void mutate();
             }}

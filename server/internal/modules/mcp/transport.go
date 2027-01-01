@@ -8,6 +8,7 @@ type ToolReply = transport.ToolReply
 var (
 	ErrUnknownTool      = transport.ErrUnknownTool
 	ErrInvalidArguments = transport.ErrInvalidArguments
+	ErrAccessEnded      = transport.ErrAccessEnded
 	ErrAccessChanged    = transport.ErrAccessChanged
 )
 

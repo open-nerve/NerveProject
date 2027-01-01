@@ -64,7 +64,7 @@ func TestConsentFieldsCannotGrowWithTheCatalog(t *testing.T) {
 	w, id := uuid.NewV7(), uuid.NewV7()
 	rights := []string{"C.context", "R.list"}
 	initial := []string{"C.context", "R.list", "R.list:filters", "R.list:filters.open"}
-	view := ConsentView{Rights: []ConsentRight{{Key: "C.context"}, {Key: "R.list"}}, Targets: []ConsentWorkspace{{ID: w, Epoch: 1, Projects: []ConsentProject{{ID: id, Epoch: 1, Rights: initial}}}}}
+	view := ConsentView{Rights: []ConsentRight{{Key: "C.context"}, {Key: "R.list"}}, Targets: []ConsentWorkspace{{ID: w, Epoch: 1, Rights: initial, Projects: []ConsentProject{{ID: id, Epoch: 1, Rights: initial}}}}}
 	view.Snapshot = view.fingerprint()
 	choice := ConsentChoice{Snapshot: view.Snapshot, Name: "mine", WorkspaceID: w, AllProjects: true, FutureRead: true, Rights: rights}
 	x, limits, err := view.selectLimits(choice)

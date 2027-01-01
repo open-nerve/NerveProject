@@ -16,7 +16,20 @@ func (q Query) Description(tool domain.Tool) string {
 	case "get_context":
 		return "核对当前账号、授权范围和当地日期。无需先调用本工具。"
 	case "find_people":
-		return "按项目、姓名和用途查合格成员。自己用 me。同名先询问用户，取得选择后再用对应引用。"
+		s := "按姓名和用途查合格成员。自己用 me。同名先请用户选择，引用不可跨用途。"
+		for _, b := range tool.Branches {
+			switch b.Right {
+			case "J.directory":
+				s += "新建项目选负责人用 project_lead，省略 project。"
+			case "M.directory":
+				s += "加人用 add_to_project 和目标项目键。"
+			case "R.member":
+				if q.AllProjects && q.WorkspaceKeys["R.member"] {
+					s += "查已有工作区成员用 existing_member，project 填 workspace。"
+				}
+			}
+		}
+		return s
 	case "get_project":
 		s := "按项目键或项目引用读取项目资料。"
 		if slices.ContainsFunc(tool.Branches, func(b domain.Branch) bool { return b.Right == "R.states" }) {
@@ -40,6 +53,9 @@ func (q Query) Description(tool domain.Tool) string {
 		return "按 focus 汇总工作项，分项目核对日期。只列少量证据编号。"
 	case "get_issue":
 		return "凭准确编号、本站链接或工作项引用读取一项。找不到时请核对原编号。"
+	}
+	if tool.Phase == 6 {
+		return q.adminDescription(tool)
 	}
 	if tool.Phase == 5 {
 		return q.personalDescription(tool)
@@ -96,6 +112,9 @@ func (q Query) Description(tool domain.Tool) string {
 }
 
 func cardTitle(tool domain.Tool) string {
+	if name := adminTitles[tool.Name]; name != "" {
+		return name
+	}
 	if name := personalTitles[tool.Name]; name != "" {
 		return name
 	}

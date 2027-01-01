@@ -171,7 +171,7 @@ func (c Catalog) Project(allowed Choices, daily bool) Catalog {
 				}
 			}
 			narrowClear(&b)
-			if !personalDependencies(&b, allowed) {
+			if !personalDependencies(&b, allowed) || !projectAdminDependencies(&b, allowed) {
 				missing = true
 			}
 			if changes, found := b.Input["changes"]; found && changes.Required && len(changes.Fields) == 0 {

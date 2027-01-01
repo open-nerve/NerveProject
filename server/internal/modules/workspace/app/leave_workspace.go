@@ -41,6 +41,9 @@ func NewLeaveWorkspace(d LeaveWorkspaceDeps) *LeaveWorkspace {
 // active members, project.sole_admin (3.7 rule 2), and the whole leaving
 // rolls back.
 func (u *LeaveWorkspace) Execute(ctx context.Context, slug string) error {
+	return u.Guarded(ctx, slug, LifecycleHooks{})
+}
+func (u *LeaveWorkspace) Guarded(ctx context.Context, slug string, h LifecycleHooks) error {
 	actor, err := shared.RequireActor(ctx)
 	if err != nil {
 		return err
@@ -59,6 +62,12 @@ func (u *LeaveWorkspace) Execute(ctx context.Context, slug string) error {
 				return domain.ErrSoleAdmin
 			}
 		}
-		return u.end.run(ctx, id, actor.UserID, actor.UserID, u.d.Clock.Now())
+		if err := h.before(ctx, id); err != nil {
+			return err
+		}
+		if err := u.end.run(ctx, id, actor.UserID, actor.UserID, u.d.Clock.Now()); err != nil {
+			return err
+		}
+		return h.after(ctx, id)
 	})
 }

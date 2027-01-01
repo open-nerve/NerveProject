@@ -146,7 +146,14 @@ func (s *Store) Receipt(ctx context.Context, id uuid.UUID, epoch int64, r app.St
 		Versions: int32(r.Versions), Affected: int32(r.Count), Fields: append([]string{}, r.Fields...), ResourceIds: append([]uuid.UUID{}, r.Resources...),
 		TargetIds: append([]uuid.UUID{}, r.Targets...), UnchangedIds: append([]uuid.UUID{}, r.Unchanged...), RelationTargets: targets, RelationIds: ids,
 	})
-	return updated(n, err, app.ErrOperationLease)
+	if err := updated(n, err, app.ErrOperationLease); err != nil {
+		return err
+	}
+	row, err := q.ByOperation(ctx, id)
+	if err != nil {
+		return err
+	}
+	return s.recordEvent(ctx, unpack(row), "step", r.Status, r.At, &r)
 }
 func (s *Store) Finish(ctx context.Context, id uuid.UUID, epoch int64, status string, now time.Time) error {
 	return s.settle(ctx, id, epoch, status, "", now, false)
@@ -171,11 +178,14 @@ func (s *Store) settle(ctx context.Context, id uuid.UUID, epoch int64, status, c
 		if !app.ValidSettlement(op, status) {
 			return app.ErrOperationState
 		}
-		return saveSettlement(ctx, q, op, status, code, now, end)
+		return s.saveSettlement(ctx, q, op, status, code, now, end)
 	})
 }
-func saveSettlement(ctx context.Context, q *gen.Queries, op app.OperationRecord, status, code string, now time.Time, end bool) error {
+func (s *Store) saveSettlement(ctx context.Context, q *gen.Queries, op app.OperationRecord, status, code string, now time.Time, end bool) error {
 	n, err := q.SettleLease(ctx, gen.SettleLeaseParams{ID: op.ID, LeaseEpoch: op.LeaseEpoch, Status: status, FailureCode: code, Moment: now,
 		Erase: end || status != "prepared" && status != "partial", RetainUntil: now.Add(receiptWindow)})
-	return updated(n, err, app.ErrOperationLease)
+	if err := updated(n, err, app.ErrOperationLease); err != nil {
+		return err
+	}
+	return s.recordEvent(ctx, op, "settlement", status, now, nil)
 }

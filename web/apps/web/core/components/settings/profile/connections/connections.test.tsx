@@ -14,6 +14,7 @@ const api = vi.hoisted(() => ({
   decide: vi.fn(),
   verify: vi.fn(),
   review: vi.fn(),
+  prepareDestination: vi.fn(),
   presentApproval: vi.fn(),
   decideApproval: vi.fn(),
   handoffApproval: vi.fn(),
@@ -838,4 +839,223 @@ it("offers whole-tab actions only for full coverage and avoids visit trimming in
   expect(field("N.mark_all")).not.toBeNull();
   expect(field("N.folder")).not.toBeNull();
   expect(field("N.record")).toBeNull();
+});
+
+const hookConnection = {
+  ...old,
+  tools: [{ name: "manage_webhook", actions: ["create", "update"], description: "Manage webhooks" }],
+};
+it("requests a fresh connection review before sending an address and clears it after use", async () => {
+  api.items = [old];
+  await draw(<ConnectionsPage />);
+  expect(action("destination")).toBeNull();
+  api.items = [hookConnection];
+  api.review.mockResolvedValue({ connection: hookConnection, decision_token: "reviewed" });
+  api.prepareDestination.mockResolvedValue({
+    destination_ref: "dest_only",
+    domain: "…",
+    expires_at: new Date(Date.now() + 60000).toISOString(),
+  });
+  await draw(<ConnectionsPage />);
+  await click(action("destination"));
+  await type(field("destination-url"), "https://webhook.invalid/secret");
+  await click(action("prepare-destination"));
+  expect(api.prepareDestination).toHaveBeenCalledExactlyOnceWith(old.id, {
+    action: "create",
+    url: "https://webhook.invalid/secret",
+    decision_token: "reviewed",
+    version: 4,
+  });
+  expect(api.disconnect).not.toHaveBeenCalled();
+  expect(field("destination-ref").value).toBe("dest_only");
+  expect(field("destination-url")).toBeNull();
+  expect(host.innerHTML).not.toContain("/secret");
+  await click(action("close-destination"));
+  expect(field("destination-ref")).toBeNull();
+});
+it("requires a target for updates and discards a destination answer in another login", async () => {
+  const item = { ...hookConnection, tools: [{ ...hookConnection.tools[0]!, actions: ["update"] }] };
+  api.items = [item];
+  api.review.mockResolvedValue({ connection: item, decision_token: "reviewed" });
+  const gate = heldChange<{ destination_ref: string }>();
+  api.prepareDestination.mockReturnValue(gate.sent);
+  await draw(<ConnectionsPage />);
+  await click(action("destination"));
+  await type(field("destination-url"), "https://webhook.invalid");
+  expect(action("prepare-destination").disabled).toBe(true);
+  await type(field("destination-hook"), "ref_one");
+  await click(action("prepare-destination"));
+  expect(api.prepareDestination).toHaveBeenCalledWith(
+    old.id,
+    expect.objectContaining({ action: "update", hook: "ref_one" })
+  );
+  api.items = [];
+  await act(async () => {
+    signedIn("another");
+    gate.answer({ destination_ref: "foreign" });
+  });
+  expect(host.innerHTML).not.toContain("foreign");
+});
+it("shows one-time webhook material only in this session after personal submission", async () => {
+  await approvals(personalReview("webhook", true));
+  api.handoffApproval.mockResolvedValue({ status: "secret_rotated", secret: "private-value" });
+  await click(action("handoff-webhook"));
+  expect(api.handoffApproval).toHaveBeenCalledExactlyOnceWith(approvalID, { decision_token: "private-challenge" });
+  expect(field("handoff-secret").value).toBe("private-value");
+  expect(action("handoff-webhook")).toBeNull();
+  await click(action("finish-handoff"));
+  expect(host.innerHTML).not.toContain("private-value");
+});
+it("builds private invitation links without navigating or sending on the user's behalf", async () => {
+  await approvals(personalReview("invitations", true));
+  api.handoffApproval.mockResolvedValue({
+    status: "invites_created",
+    invitations: [{ id: "id1", email: "someone@example.org", token: "local only" }],
+  });
+  await click(action("handoff-invitations"));
+  expect(field("handoff-invite").value).toBe(
+    window.location.origin + "/workspace-invitations?invitation_id=id1&token=local+only"
+  );
+  expect(host.querySelector('a[href*="token="]')).toBeNull();
+  expect(action("handoff-invitations")).toBeNull();
+  await click(action("finish-handoff"));
+  expect(field("handoff-invite")).toBeNull();
+});
+it("does not retry a lost private response or expose a mismatched secret", async () => {
+  await approvals(personalReview("webhook", true));
+  api.handoffApproval.mockRejectedValue(new Error("ambiguous"));
+  await click(action("handoff-webhook"));
+  expect(action("handoff-webhook")).toBeNull();
+  expect(host.textContent).toContain("account_settings.handoff.unknown_secret");
+  await draw(null);
+  await approvals(personalReview("invitations", true));
+  api.handoffApproval.mockResolvedValue({ status: "secret_created", secret: "wrong-kind" });
+  await click(action("handoff-invitations"));
+  expect(host.innerHTML).not.toContain("wrong-kind");
+});
+
+const bootstrapRights = ["C.receipt", "C.key", "C.resume", "A.create_workspace"];
+function initialView() {
+  const target = { id: "bootstrap", name: "Create a workspace", slug: "", rights: bootstrapRights, projects: [] };
+  const viewRights = bootstrapRights.map((key) => ({
+    key,
+    tool: "manage_workspace",
+    daily: false,
+    label: key,
+    description: key,
+    write: !key.startsWith("C."),
+    elevated: key.startsWith("A."),
+  }));
+  return { targets: [target], existing: [], rights: viewRights };
+}
+it("requires an explicit, non-persistent bootstrap request for a user without a workspace", async () => {
+  await consent(initialView());
+  expect(action("allow").disabled).toBe(true);
+  expect(field("all_projects")).toBeNull();
+  expect(field("future_read")).toBeNull();
+  expect(field("persistent")).toBeNull();
+  expect(field("bootstrap").checked).toBe(false);
+  await click(field("bootstrap"));
+  expect(action("allow").disabled).toBe(true);
+  await type(field("password"), "test-only");
+  await click(action("allow"));
+  expect(api.verify).toHaveBeenCalledTimes(1);
+  expect(api.decide).toHaveBeenCalledWith(
+    expect.objectContaining({
+      choice: expect.objectContaining({
+        workspace_id: "bootstrap",
+        all_projects: true,
+        rights: bootstrapRights,
+        projects: [],
+        future_read: false,
+        persistent: false,
+      }),
+    })
+  );
+});
+it("clears ordinary selection, future access and persistence before offering one-time creation", async () => {
+  const initial = initialView();
+  const ordinary = view();
+  await consent({
+    targets: [...ordinary.targets, ...initial.targets],
+    rights: [...ordinary.rights, ...initial.rights],
+  });
+  await click(field("all_projects"));
+  await click(field("future_read"));
+  await click(field("persistent"));
+  const select = host.querySelector<HTMLSelectElement>("select[name=workspace_id]")!;
+  await act(async () => {
+    select.value = "bootstrap";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(action("allow").disabled).toBe(true);
+  expect(field("bootstrap").checked).toBe(false);
+  await click(field("bootstrap"));
+  await type(field("password"), "test-only");
+  await act(async () => {
+    select.value = "space";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(field("persistent").checked).toBe(false);
+  expect(field("all_projects").checked).toBe(false);
+  expect(field("password")).toBeNull();
+  expect(action("allow").disabled).toBe(true);
+});
+it("does not describe a one-time bootstrap as access to every project", async () => {
+  api.items = [{ ...old, workspace_id: "bootstrap", rights: bootstrapRights, future_read: false }];
+  await draw(<ConnectionsPage />);
+  expect(host.textContent).toContain("account_settings.bootstrap.title");
+  expect(host.textContent).not.toContain("account_settings.connections.all");
+});
+
+it("distinguishes workspace-only admin choices from project membership changes", async () => {
+  const v = view();
+  const whole = ["M.directory", "M.add", "J.delete", "X.project", "W.delete", "W.delete_intake", "X.issue"];
+  const local = ["M.set_role", "M.remove", "J.update", "R.issue", "D.delete"];
+  const project = v.targets[0]!.projects[0]!;
+  project.own_only = false;
+  project.rights = [...project.rights, ...whole, ...local];
+  for (const key of [...whole, ...local]) v.rights.push({ ...v.rights[2]!, key, label: key });
+  await consent(v);
+  await click(field("project"));
+  for (const key of whole) expect(field(key) !== null, key).toBe(false);
+  for (const key of local) expect(field(key) !== null, key).toBe(true);
+  await click(field("all_projects"));
+  for (const key of [...whole, ...local]) expect(field(key) !== null, key).toBe(true);
+  await click(field("M.add"));
+  await click(field("all_projects"));
+  await click(field("project"));
+  expect(field("M.add")).toBeNull();
+  await click(field("all_projects"));
+  expect(field("M.add").checked).toBe(false);
+});
+it("does not offer an issue cascade through an own-only or unreadable project", async () => {
+  const v = view();
+  const project = v.targets[0]!.projects[0]!;
+  const denied = [
+    "W.delete",
+    "W.delete_intake",
+    "X.issue",
+    "D.delete",
+    "J.delete",
+    "X.project",
+    "A.delete",
+    "X.workspace",
+  ];
+  project.rights = [...project.rights, ...denied, "R.issue"];
+  for (const key of [...denied, "R.issue"]) v.rights.push({ ...v.rights[2]!, key, label: key });
+  await consent(v);
+  await click(field("all_projects"));
+  for (const key of denied) expect(field(key) !== null, key).toBe(false);
+});
+
+it("keeps workspace removal available to the owner of an empty workspace", async () => {
+  const v = view();
+  const keys = ["A.delete", "X.workspace"];
+  v.targets[0]!.projects = [];
+  v.targets[0]!.rights = [...rights, ...keys];
+  for (const key of keys) v.rights.push({ ...v.rights[2]!, key, label: key });
+  await consent(v);
+  await click(field("all_projects"));
+  for (const key of keys) expect(field(key) !== null, key).toBe(true);
 });

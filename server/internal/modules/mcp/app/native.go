@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"uuid"
+
+	"github.com/open-nerve/NerveProject/server/internal/modules/mcp/domain"
 )
 
 // NativeStep contains only resolved IDs, local calendar dates and plain text.
@@ -59,6 +61,8 @@ type NativeReceipt struct {
 
 type NativeHooks struct {
 	OperationID uuid.UUID
+	Prior       []StepReceipt
+	Binding     domain.Binding
 	Reserve     func(context.Context, NativeImpact) error
 	Protect     func(context.Context, NativeImpact) error
 	Receipt     func(context.Context, NativeReceipt) error

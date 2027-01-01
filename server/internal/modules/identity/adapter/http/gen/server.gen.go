@@ -384,6 +384,13 @@ type DecideConsentRequest struct {
 	Proof         *string        `json:"proof,omitempty"`
 }
 
+// DestinationView defines model for DestinationView.
+type DestinationView struct {
+	DestinationRef string    `json:"destination_ref"`
+	Domain         string    `json:"domain"`
+	ExpiresAt      time.Time `json:"expires_at"`
+}
+
 // DisconnectConnectionRequest defines model for DisconnectConnectionRequest.
 type DisconnectConnectionRequest struct {
 	DecisionToken string `json:"decision_token"`
@@ -410,6 +417,13 @@ type HandoffHeader struct {
 	Value string `json:"value"`
 }
 
+// HandoffInvitation defines model for HandoffInvitation.
+type HandoffInvitation struct {
+	Email string    `json:"email"`
+	ID    uuid.UUID `json:"id"`
+	Token string    `json:"token"`
+}
+
 // HandoffProgress defines model for HandoffProgress.
 type HandoffProgress struct {
 	Batches   int    `json:"batches"`
@@ -421,11 +435,13 @@ type HandoffProgress struct {
 
 // HandoffResult defines model for HandoffResult.
 type HandoffResult struct {
-	ExpiresAt     *time.Time         `json:"expires_at,omitempty"`
-	Notifications *[]HandoffProgress `json:"notifications,omitempty"`
-	Status        string             `json:"status"`
-	Upload        *HandoffUpload     `json:"upload,omitempty"`
-	URL           *string            `json:"url,omitempty"`
+	ExpiresAt     *time.Time           `json:"expires_at,omitempty"`
+	Invitations   *[]HandoffInvitation `json:"invitations,omitempty"`
+	Notifications *[]HandoffProgress   `json:"notifications,omitempty"`
+	Secret        *string              `json:"secret,omitempty"`
+	Status        string               `json:"status"`
+	Upload        *HandoffUpload       `json:"upload,omitempty"`
+	URL           *string              `json:"url,omitempty"`
 }
 
 // HandoffUpload defines model for HandoffUpload.
@@ -469,6 +485,15 @@ type OnboardingStepsUpdate struct {
 	WorkspaceCreate *bool `json:"workspace_create,omitempty"`
 	WorkspaceInvite *bool `json:"workspace_invite,omitempty"`
 	WorkspaceJoin   *bool `json:"workspace_join,omitempty"`
+}
+
+// PrepareDestinationRequest defines model for PrepareDestinationRequest.
+type PrepareDestinationRequest struct {
+	Action        string  `json:"action"`
+	DecisionToken string  `json:"decision_token"`
+	Hook          *string `json:"hook,omitempty"`
+	URL           string  `json:"url"`
+	Version       int64   `json:"version"`
 }
 
 // PresentApprovalRequest defines model for PresentApprovalRequest.
@@ -654,6 +679,9 @@ type VerifyApprovalJSONRequestBody = VerifyApprovalRequest
 // ChangePasswordJSONRequestBody defines body for ChangePassword for application/json ContentType.
 type ChangePasswordJSONRequestBody = ChangePasswordRequest
 
+// PrepareDestinationJSONRequestBody defines body for PrepareDestination for application/json ContentType.
+type PrepareDestinationJSONRequestBody = PrepareDestinationRequest
+
 // DisconnectConnectionJSONRequestBody defines body for DisconnectConnection for application/json ContentType.
 type DisconnectConnectionJSONRequestBody = DisconnectConnectionRequest
 
@@ -722,6 +750,9 @@ type ServerInterface interface {
 	// GetConnection Review one connection and obtain a single-use disconnect token
 	// (GET /api/v0/me/connections/{connection_id})
 	GetConnection(w http.ResponseWriter, r *http.Request, connectionID uuid.UUID)
+	// PrepareDestination Prepare a private webhook address for a single action on this connection
+	// (POST /api/v0/me/connections/{connection_id}/destination)
+	PrepareDestination(w http.ResponseWriter, r *http.Request, connectionID uuid.UUID)
 	// DisconnectConnection Disconnect a named version of a connection
 	// (POST /api/v0/me/connections/{connection_id}/disconnect)
 	DisconnectConnection(w http.ResponseWriter, r *http.Request, connectionID uuid.UUID)
@@ -1084,6 +1115,32 @@ func (siw *ServerInterfaceWrapper) GetConnection(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// PrepareDestination operation middleware
+func (siw *ServerInterfaceWrapper) PrepareDestination(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "connection_id" -------------
+	var connectionID uuid.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "connection_id", r.PathValue("connection_id"), &connectionID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "connection_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PrepareDestination(w, r, connectionID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DisconnectConnection operation middleware
 func (siw *ServerInterfaceWrapper) DisconnectConnection(w http.ResponseWriter, r *http.Request) {
 
@@ -1337,6 +1394,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v0/me/approvals/{approval_id}/handoff", wrapper.HandoffApproval)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v0/me/connections", wrapper.ListConnections)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v0/me/connections/{connection_id}", wrapper.GetConnection)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v0/me/connections/{connection_id}/destination", wrapper.PrepareDestination)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v0/me/connections/{connection_id}/disconnect", wrapper.DisconnectConnection)
 
 	return m
@@ -2110,6 +2168,53 @@ func (response GetConnectiondefaultApplicationProblemPlusJSONResponse) VisitGetC
 	return err
 }
 
+type PrepareDestinationRequestObject struct {
+	ConnectionID uuid.UUID `json:"connection_id"`
+	Body         *PrepareDestinationJSONRequestBody
+}
+
+type PrepareDestinationResponseObject interface {
+	VisitPrepareDestinationResponse(w http.ResponseWriter) error
+}
+
+type PrepareDestination200JSONResponse DestinationView
+
+func (response PrepareDestination200JSONResponse) VisitPrepareDestinationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PrepareDestinationdefaultApplicationProblemPlusJSONResponse struct {
+	Body       externalRef0.Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response PrepareDestinationdefaultApplicationProblemPlusJSONResponse) VisitPrepareDestinationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type DisconnectConnectionRequestObject struct {
 	ConnectionID uuid.UUID `json:"connection_id"`
 	Body         *DisconnectConnectionJSONRequestBody
@@ -2472,6 +2577,9 @@ type StrictServerInterface interface {
 	// GetConnection Review one connection and obtain a single-use disconnect token
 	// (GET /api/v0/me/connections/{connection_id})
 	GetConnection(ctx context.Context, request GetConnectionRequestObject) (GetConnectionResponseObject, error)
+	// PrepareDestination Prepare a private webhook address for a single action on this connection
+	// (POST /api/v0/me/connections/{connection_id}/destination)
+	PrepareDestination(ctx context.Context, request PrepareDestinationRequestObject) (PrepareDestinationResponseObject, error)
 	// DisconnectConnection Disconnect a named version of a connection
 	// (POST /api/v0/me/connections/{connection_id}/disconnect)
 	DisconnectConnection(ctx context.Context, request DisconnectConnectionRequestObject) (DisconnectConnectionResponseObject, error)
@@ -3024,6 +3132,39 @@ func (sh *strictHandler) GetConnection(w http.ResponseWriter, r *http.Request, c
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetConnectionResponseObject); ok {
 		if err := validResponse.VisitGetConnectionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PrepareDestination operation middleware
+func (sh *strictHandler) PrepareDestination(w http.ResponseWriter, r *http.Request, connectionID uuid.UUID) {
+	var request PrepareDestinationRequestObject
+
+	request.ConnectionID = connectionID
+
+	var body PrepareDestinationJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PrepareDestination(ctx, request.(PrepareDestinationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PrepareDestination")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PrepareDestinationResponseObject); ok {
+		if err := validResponse.VisitPrepareDestinationResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

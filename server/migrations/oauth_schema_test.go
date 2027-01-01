@@ -9,7 +9,7 @@ import (
 
 func TestDelegationSchema(t *testing.T) {
 	p := newPool(t, pgtest.NewDatabase(t))
-	for _, name := range []string{"oauth_browsers", "oauth_interactions", "oauth_grants", "oauth_credentials", "oauth_proofs", "delegation_events"} {
+	for _, name := range []string{"oauth_browsers", "oauth_interactions", "oauth_grants", "oauth_credentials", "oauth_proofs", "oauth_workspace_creations", "delegation_events"} {
 		cols := columnsOf(t, p, name)
 		if len(cols) == 0 || len(indexesOf(t, p, name)) < 2 {
 			t.Errorf("missing schema or expiry index on %s", name)
@@ -104,6 +104,11 @@ var delegationNames = []string{
 	"oauth_proofs_pkey p",
 	"oauth_proofs_proof_hash_check c",
 	"oauth_proofs_user_idx i",
+	"oauth_workspace_creations_grant_id_fkey f c",
+	"oauth_workspace_creations_operation_id_key iu",
+	"oauth_workspace_creations_operation_id_key u",
+	"oauth_workspace_creations_pkey iu",
+	"oauth_workspace_creations_pkey p",
 	"project_members_membership_epoch_check c",
 	"workspace_members_membership_epoch_check c",
 	"workspace_permission_guards_pkey iu",

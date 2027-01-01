@@ -8,6 +8,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/open-nerve/NerveProject/server/internal/modules/audit"
 	"github.com/open-nerve/NerveProject/server/internal/modules/mcp"
 	"github.com/open-nerve/NerveProject/server/internal/platform/postgres/pgtest"
 	"github.com/open-nerve/NerveProject/server/migrations"
@@ -18,7 +19,8 @@ func TestMCPRecoveryOnRuntimeRole(t *testing.T) {
 	roles := newSplitRoles(t)
 	ctx := t.Context()
 	tx := newTransactions(roles.server, testDatabaseConfig)
-	ledger := mcp.NewOperationStore(roles.server, tx.requests)
+	record := operationAudit(audit.Provide(roles.server))
+	ledger := mcp.NewOperationStore(roles.server, tx.requests, record)
 	now := time.Now().UTC().Truncate(time.Microsecond).Add(-2 * time.Minute)
 	binding := mcp.Binding{User: uuid.NewV7(), Workspace: uuid.NewV7(), Grant: uuid.NewV7(), Connection: uuid.NewV7(), Version: 1, Issuer: testPublicURL, Resource: testPublicURL + "/api/mcp", Client: "registered"}
 	op := mcp.OperationRecord{ID: uuid.NewV7(), Binding: binding, Status: "prepared", Tool: "create_issue", Plan: []byte("opaque"), StepCount: 1,
@@ -55,12 +57,12 @@ func TestMCPRecoveryOnRuntimeRole(t *testing.T) {
 	cfg.MCP.RecoveryInterval = atStart
 	startApp(t, cfg, migrations.FS())
 	waitForStartupRuns(t, roles.server, mcpRecoveryKind)
-	reopened := mcp.NewOperationStore(roles.server, tx.requests)
+	reopened := mcp.NewOperationStore(roles.server, tx.requests, record)
 	got, err := reopened.Get(ctx, binding, op.ID, time.Now())
 	if err != nil || got.Status != "ok" || got.LeaseEpoch <= claim.LeaseEpoch || len(got.Receipts) != 1 || len(got.Plan) > 0 {
 		t.Fatal("startup failed to reconcile committed step")
 	}
-	worker := mcp.NewOperationRecovery(roles.server, tx.jobs)
+	worker := mcp.NewOperationRecovery(roles.server, tx.jobs, record)
 	expire := got.UpdatedAt.Add(7 * 24 * time.Hour)
 	if n, err := worker.Cleanup(ctx, expire.Add(-time.Microsecond), 100); err != nil || n != 0 {
 		t.Fatal("receipt expired too early")

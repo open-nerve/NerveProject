@@ -1,7 +1,9 @@
 package identity
 
 import (
+	"context"
 	"net/http"
+	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/adapter/delegation"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/app"
@@ -41,4 +43,8 @@ type Protocol struct {
 func (m *Module) Protocol() Protocol {
 	s := m.Delegations()
 	return Protocol{Clients: m.clients, Authorize: delegation.Authorize(s), Token: delegation.Token(s), Revoke: delegation.Revoke(s)}
+}
+
+func SpendWorkspaceCreation(ctx context.Context, grant, operation uuid.UUID) error {
+	return app.SpendWorkspaceCreation(ctx, grant, operation)
 }

@@ -38,6 +38,9 @@ func NewUpdateWorkspace(d UpdateWorkspaceDeps) *UpdateWorkspace { return &Update
 // answer is the workspace as stored, its logo signed before the commit, so a
 // failure there changes nothing.
 func (u *UpdateWorkspace) Execute(ctx context.Context, slug string, p domain.WorkspacePatch) (domain.Workspace, error) {
+	return u.Guarded(ctx, slug, p, LifecycleHooks{})
+}
+func (u *UpdateWorkspace) Guarded(ctx context.Context, slug string, p domain.WorkspacePatch, h LifecycleHooks) (domain.Workspace, error) {
 	actor, err := shared.RequireActor(ctx)
 	if err != nil {
 		return domain.Workspace{}, err
@@ -66,6 +69,9 @@ func (u *UpdateWorkspace) Execute(ctx context.Context, slug string, p domain.Wor
 		if err != nil {
 			return err
 		}
+		if err := h.before(ctx, id); err != nil {
+			return err
+		}
 		updated, err := u.d.Workspaces.UpdateWorkspace(ctx, id, p, actor.UserID, at)
 		if err != nil {
 			return err
@@ -74,6 +80,11 @@ func (u *UpdateWorkspace) Execute(ctx context.Context, slug string, p domain.Wor
 			return err
 		}
 		updated.Role = grant.WorkspaceRole
+		if h.After != nil {
+			// Delegated settings never sign or return a temporary logo URL.
+			out = updated
+			return h.after(ctx, id)
+		}
 		list, err := withWorkspaceImages(ctx, u.d.Images, actor.UserID, []domain.Workspace{updated})
 		if err != nil {
 			return err

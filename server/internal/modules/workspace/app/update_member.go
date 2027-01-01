@@ -62,8 +62,10 @@ func (u *UpdateWorkspaceMember) Execute(ctx context.Context, id uuid.UUID, role 
 	}
 	var updated domain.Member
 	err = u.tx.WithinTx(ctx, func(ctx context.Context) error {
-		if err := u.caller.LockCaller(ctx, actor, u.clock.Now()); err != nil {
-			return err
+		if actor.GrantID == uuid.Nil() {
+			if err := u.caller.LockCaller(ctx, actor, u.clock.Now()); err != nil {
+				return err
+			}
 		}
 		m, err := lockedMember(ctx, u.members, id)
 		if err != nil {
@@ -79,6 +81,9 @@ func (u *UpdateWorkspaceMember) Execute(ctx context.Context, id uuid.UUID, role 
 		case m.MemberID == actor.UserID:
 			return domain.ErrOwnMembership
 		}
+		if err := protectMemberAdmin(ctx, actor); err != nil {
+			return err
+		}
 		now := u.clock.Now()
 		if m, err = u.members.UpdateMemberRole(ctx, m.ID, role, actor.UserID, now); err != nil {
 			return err
@@ -87,6 +92,12 @@ func (u *UpdateWorkspaceMember) Execute(ctx context.Context, id uuid.UUID, role 
 			if err := u.projects.DemoteToGuest(ctx, m.WorkspaceID, m.MemberID, actor.UserID, now); err != nil {
 				return err
 			}
+		}
+		// Delegated writes return membership facts only. Never build signed
+		// profile images or include an address in the delegated response.
+		if actor.GrantID != uuid.Nil() {
+			updated.Membership = m
+			return protectMember(ctx, u.members, m.WorkspaceID, m.MemberID)
 		}
 		updated, err = u.withProfile(ctx, m, grant.WorkspaceRole)
 		if err != nil {

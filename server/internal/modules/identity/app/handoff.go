@@ -32,7 +32,13 @@ type HandoffProgress struct {
 	Finished        bool
 	Remaining       *int
 }
+type HandoffInvitation struct {
+	ID           uuid.UUID
+	Email, Token string
+}
 type HandoffResult struct {
+	Secret        string
+	Invitations   []HandoffInvitation
 	Status        string
 	Upload        *HandoffUpload
 	URL           string
@@ -63,7 +69,7 @@ func (s *Delegations) HandoffApproval(ctx context.Context, id uuid.UUID, token s
 			if (input.File != nil) == input.Complete {
 				return shared.Forbidden()
 			}
-		case "notifications", "open":
+		case "notifications", "open", "invitations", "webhook":
 			if input.File != nil || input.Complete {
 				return shared.Forbidden()
 			}

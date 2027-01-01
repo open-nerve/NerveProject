@@ -81,6 +81,14 @@ func (l Locks) lockAndDecide(ctx context.Context, actor shared.Actor, w write) (
 	if h.grant, err = decide(ctx, l.auth, actor, w.action, p.WorkspaceID, w.project, domain.ErrNotFound); err != nil {
 		return held{}, err
 	}
+	// The settings command also locks image rows. Its protection point
+	// follows those locks in UpdateProject itself.
+	switch w.action {
+	case domain.ActionJoin, domain.ActionLeave, domain.ActionArchive, domain.ActionUnarchive, domain.ActionDelete, domain.ActionLabelCreate, domain.ActionStateCreate:
+		if err := shared.ProtectDelegatedChange(ctx); err != nil {
+			return held{}, err
+		}
+	}
 	return h, nil
 }
 
@@ -151,6 +159,12 @@ func lockRowAndDecide[R placed](ctx context.Context, l Locks, actor shared.Actor
 	}
 	if h.grant, err = decide(ctx, l.auth, actor, rw.action, workspaceID, projectID, rw.notFound); err != nil {
 		return held{}, none, err
+	}
+	switch rw.action {
+	case domain.ActionLabelDelete, domain.ActionLabelUpdate, domain.ActionStateUpdate, domain.ActionStateMarkDefault, domain.ActionStateDelete:
+		if err := shared.ProtectDelegatedChange(ctx); err != nil {
+			return held{}, none, err
+		}
 	}
 	return h, again, nil
 }

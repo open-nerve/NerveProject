@@ -11,6 +11,7 @@ import (
 var (
 	ErrUnknownTool      = errors.New("unknown tool")
 	ErrInvalidArguments = errors.New("invalid tool arguments")
+	ErrAccessEnded      = errors.New("workspace credential no longer valid")
 	ErrAccessChanged    = errors.New("access changed")
 )
 
@@ -31,6 +32,7 @@ type ToolReply struct {
 	Branch, Right, Code string
 	References          []uuid.UUID
 	Steps               int
+	Replayed            bool
 	// Only an OAuth protocol scope mismatch may request more scopes.
 	RequiredScopes []string
 }

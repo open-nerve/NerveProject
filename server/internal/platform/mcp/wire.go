@@ -239,6 +239,11 @@ func (req *Request) checkMethod(h http.Header, p parameters) *Failure {
 			return invalidParams()
 		}
 		for key := range fields {
+			// Only these two tools may specify the new role of a target.
+			// Branch validation still rejects role on list, remove and revoke.
+			if key == "role" && (req.Name == "manage_members" || req.Name == "manage_invitations") {
+				continue
+			}
 			switch strings.ToLower(key) {
 			case "caller", "actor", "principal", "workspace_id", "workspaceid", "role", "grant_id", "session_id", "client_id":
 				return invalidParams()
