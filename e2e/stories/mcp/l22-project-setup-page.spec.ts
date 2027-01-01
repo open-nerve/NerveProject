@@ -29,11 +29,15 @@ test("L22 (page): give a newly created project its timezone and first work item"
       await page.goto(world.baseURL + "/" + workspace.slug + "/settings/projects/" + id);
       await page.getByRole("button", { name: "UTC" }).click();
       await page.getByRole("combobox", { name: "Search" }).fill("Asia/Shanghai");
-      await page.keyboard.press("ArrowDown");
-      await page.keyboard.press("Enter");
-      const changed = await answerTo(page, "PATCH", "/api/v0/projects/" + id, () =>
-        page.getByRole("button", { name: "Update project" }).click()
-      );
+      // Select the filtered result before starting the PATCH window. Filling the
+      // query does not mean the combobox has activated the requested zone.
+      const zone = page.getByRole("option");
+      await expect(zone).toHaveCount(1);
+      await zone.click();
+      await expect(page.getByRole("listbox")).toHaveCount(0);
+      const update = page.getByRole("button", { name: "Update project" });
+      await expect(update).toBeEnabled();
+      const changed = await answerTo(page, "PATCH", "/api/v0/projects/" + id, () => update.click());
       expect(changed.status()).toBe(200);
       await page.goto(world.baseURL + "/" + workspace.slug + "/projects/" + id + "/issues");
       await page.getByRole("button", { name: "New work item", exact: true }).first().click();
