@@ -531,6 +531,164 @@ paths:
           description: Done, whatever the token was.
         default:
           $ref: '#/components/responses/Problem'
+  /api/v0/me/consents:
+    post:
+      operationId: presentConsent
+      tags:
+        - identity
+      summary: Inspect the application and eligible targets
+      description: A live browser session is required. Personal and delegated tokens cannot perform this operation. Responses must not be cached.
+      security:
+        - bearer: []
+      x-problem-codes:
+        - forbidden
+        - server_busy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PresentConsentRequest'
+      responses:
+        '200':
+          description: Session-bound response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsentView'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v0/me/consents/verify:
+    post:
+      operationId: verifyConsent
+      tags:
+        - identity
+      summary: Verify the current password for one choice
+      description: A live browser session is required. Personal and delegated tokens cannot perform this operation. Responses must not be cached.
+      security:
+        - bearer: []
+      x-problem-codes:
+        - forbidden
+        - server_busy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyConsentRequest'
+      responses:
+        '200':
+          description: Session-bound response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsentProof'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v0/me/consents/decision:
+    post:
+      operationId: decideConsent
+      tags:
+        - identity
+      summary: Allow or deny a single authorization request
+      description: A live browser session is required. Personal and delegated tokens cannot perform this operation. Responses must not be cached.
+      security:
+        - bearer: []
+      x-problem-codes:
+        - forbidden
+        - server_busy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DecideConsentRequest'
+      responses:
+        '200':
+          description: Session-bound response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsentOutcome'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v0/me/connections:
+    get:
+      operationId: listConnections
+      tags:
+        - identity
+      summary: List the current account's active connections
+      description: A live browser session is required. Personal and delegated tokens cannot perform this operation. Responses must not be cached.
+      security:
+        - bearer: []
+      x-problem-codes:
+        - forbidden
+      responses:
+        '200':
+          description: Session-bound response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Connections'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v0/me/connections/{connection_id}:
+    parameters:
+      - name: connection_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getConnection
+      tags:
+        - identity
+      summary: Review one connection and obtain a single-use disconnect token
+      description: A live browser session is required. Personal and delegated tokens cannot perform this operation. Responses must not be cached.
+      security:
+        - bearer: []
+      x-problem-codes:
+        - forbidden
+      responses:
+        '200':
+          description: Session-bound response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectionView'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v0/me/connections/{connection_id}/disconnect:
+    parameters:
+      - name: connection_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: disconnectConnection
+      tags:
+        - identity
+      summary: Disconnect a named version of a connection
+      description: A live browser session is required. Personal and delegated tokens cannot perform this operation. Responses must not be cached.
+      security:
+        - bearer: []
+      x-problem-codes:
+        - forbidden
+        - server_busy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DisconnectConnectionRequest'
+      responses:
+        '204':
+          description: Connection revoked.
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v0/me:
     get:
       operationId: getMe
@@ -6589,6 +6747,321 @@ components:
       properties:
         refresh_token:
           description: The refresh_token of the last AuthTokens of the session.
+          type: string
+    PresentConsentRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - handle
+      properties:
+        handle:
+          type: string
+    ConsentProject:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - identifier
+        - own_only
+        - rights
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        identifier:
+          type: string
+        own_only:
+          type: boolean
+        rights:
+          type: array
+          items:
+            type: string
+    ConsentWorkspace:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - slug
+        - rights
+        - projects
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+        rights:
+          type: array
+          items:
+            type: string
+        projects:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConsentProject'
+    ConsentRight:
+      type: object
+      additionalProperties: false
+      required:
+        - key
+        - tool
+        - label
+        - description
+        - write
+        - elevated
+      properties:
+        key:
+          type: string
+        tool:
+          type: string
+        label:
+          type: string
+        description:
+          type: string
+        write:
+          type: boolean
+        elevated:
+          type: boolean
+    ConnectionSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - version
+        - name
+        - application
+        - client_id
+        - workspace_id
+        - projects
+        - rights
+        - all_projects
+        - future_read
+        - persistent
+        - created_at
+        - expires_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          format: int64
+        name:
+          type: string
+        application:
+          type: string
+        client_id:
+          type: string
+        workspace_id:
+          type: string
+          format: uuid
+        projects:
+          type: array
+          items:
+            type: string
+            format: uuid
+        rights:
+          type: array
+          items:
+            type: string
+        all_projects:
+          type: boolean
+        future_read:
+          type: boolean
+        persistent:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+        last_used_at:
+          type: string
+          format: date-time
+    ConsentView:
+      type: object
+      additionalProperties: false
+      required:
+        - application
+        - client_id
+        - verified
+        - multiple
+        - origin
+        - resource
+        - scope
+        - expires_at
+        - decision_token
+        - snapshot
+        - targets
+        - rights
+        - existing
+      properties:
+        application:
+          type: string
+        client_id:
+          type: string
+        verified:
+          type: boolean
+        multiple:
+          type: boolean
+        origin:
+          type: string
+        resource:
+          type: string
+        scope:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+        decision_token:
+          type: string
+        snapshot:
+          type: string
+        targets:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConsentWorkspace'
+        rights:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConsentRight'
+        existing:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConnectionSummary'
+    ConsentChoice:
+      type: object
+      additionalProperties: false
+      required:
+        - workspace_id
+        - projects
+        - rights
+        - all_projects
+        - future_read
+        - persistent
+        - name
+        - keep_existing
+        - snapshot
+      properties:
+        workspace_id:
+          type: string
+          format: uuid
+        projects:
+          type: array
+          items:
+            type: string
+            format: uuid
+        rights:
+          type: array
+          items:
+            type: string
+        all_projects:
+          type: boolean
+        future_read:
+          type: boolean
+        persistent:
+          type: boolean
+        name:
+          type: string
+        replace_id:
+          type: string
+          format: uuid
+        replace_version:
+          type: integer
+          format: int64
+        keep_existing:
+          type: boolean
+        snapshot:
+          type: string
+    VerifyConsentRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - handle
+        - decision_token
+        - choice
+        - password
+      properties:
+        handle:
+          type: string
+        decision_token:
+          type: string
+        choice:
+          $ref: '#/components/schemas/ConsentChoice'
+        password:
+          type: string
+    ConsentProof:
+      type: object
+      additionalProperties: false
+      required:
+        - proof
+      properties:
+        proof:
+          type: string
+    DecideConsentRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - handle
+        - decision_token
+        - allow
+      properties:
+        handle:
+          type: string
+        decision_token:
+          type: string
+        allow:
+          type: boolean
+        choice:
+          $ref: '#/components/schemas/ConsentChoice'
+        proof:
+          type: string
+    ConsentOutcome:
+      type: object
+      additionalProperties: false
+      required:
+        - redirect
+      properties:
+        redirect:
+          type: string
+    Connections:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConnectionSummary'
+    ConnectionView:
+      type: object
+      additionalProperties: false
+      required:
+        - connection
+        - decision_token
+      properties:
+        connection:
+          $ref: '#/components/schemas/ConnectionSummary'
+        decision_token:
+          type: string
+    DisconnectConnectionRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - version
+        - decision_token
+      properties:
+        version:
+          type: integer
+          format: int64
+        decision_token:
           type: string
     User:
       type: object

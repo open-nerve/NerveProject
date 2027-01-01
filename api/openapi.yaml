@@ -151,7 +151,7 @@ info:
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
-# 提供这份文档的实例本身：相对的 /，路径都以 /api/v0 起头，不需要配置（M8 P3b spec §2.5、R1）。
+# 提供这份文档的实例本身：相对的 /，路径都以 /api/v0 起头，不需要配置（M8 P3b spec `2.5、R1）。
 # 只写在根：模块文件是 oapi-codegen 的输入，apitest 的 load 为路由剥掉它
 servers:
   - url: /
@@ -265,6 +265,18 @@ paths:
     $ref: 'modules/identity.yaml#/paths/~1api~1v0~1auth~1refresh'
   /api/v0/auth/logout:
     $ref: 'modules/identity.yaml#/paths/~1api~1v0~1auth~1logout'
+  /api/v0/me/consents:
+    $ref: 'modules/identity.yaml#/paths/~1api~1v0~1me~1consents'
+  /api/v0/me/consents/verify:
+    $ref: 'modules/identity.yaml#/paths/~1api~1v0~1me~1consents~1verify'
+  /api/v0/me/consents/decision:
+    $ref: 'modules/identity.yaml#/paths/~1api~1v0~1me~1consents~1decision'
+  /api/v0/me/connections:
+    $ref: 'modules/identity.yaml#/paths/~1api~1v0~1me~1connections'
+  /api/v0/me/connections/{connection_id}:
+    $ref: 'modules/identity.yaml#/paths/~1api~1v0~1me~1connections~1{connection_id}'
+  /api/v0/me/connections/{connection_id}/disconnect:
+    $ref: 'modules/identity.yaml#/paths/~1api~1v0~1me~1connections~1{connection_id}~1disconnect'
   /api/v0/me:
     $ref: 'modules/identity.yaml#/paths/~1api~1v0~1me'
   /api/v0/me/deactivate:
@@ -471,7 +483,7 @@ paths:
     $ref: 'modules/webhook.yaml#/paths/~1api~1v0~1webhooks~1{webhook_id}~1deliveries'
   /api/v0/me/api-calls:
     $ref: 'modules/audit.yaml#/paths/~1api~1v0~1me~1api-calls'
-# Webhook 发给接收端的请求（M8 P2c spec §2.6）：23 种外部类型各一项与测试投递，形状在 modules/webhook.yaml
+# Webhook 发给接收端的请求（M8 P2c spec `2.6）：23 种外部类型各一项与测试投递，形状在 modules/webhook.yaml
 webhooks:
   issue.created:
     post:

@@ -44,8 +44,14 @@ func TestEveryWriteThatMayBeBusyRunsInARequestsTransaction(t *testing.T) {
 	ping := rows["pingWebhook"]
 	ping.prepare = seedMatrixWebhooks
 	rows["pingWebhook"] = ping
-	shared := heldApp(t, d, matrixRow{}, "")
+	shared := heldApp(t, d, matrixRow{config: browserConfig(t)}, "")
 	others := writesOutsideTheMatrix(t, contract, shared)
+	handle, cookie := pendingBrowser(t, shared.base, nil)
+	for op, req := range browserRequests(others["updateMe"].token, handle) {
+		if req.method == http.MethodPost {
+			others[op] = req
+		}
+	}
 	shared.hold(t)
 	for _, op := range contract.Operations() {
 		if op.Method == http.MethodGet || !slices.Contains(op.Problems, "server_busy") {
@@ -70,7 +76,13 @@ func TestEveryWriteThatMayBeBusyRunsInARequestsTransaction(t *testing.T) {
 				w.method, w.path, w.body = r.request(c, d.seeded.in(t))
 			}
 			sent := time.Now()
-			status, answer := call(t, contract, w.method, app.base+w.path, w.token, w.body)
+			var status int
+			var answer string
+			if strings.HasPrefix(w.path, "/api/v0/me/con") {
+				status, answer = browserCall(t, contract, app.base, w, cookie, testPublicURL)
+			} else {
+				status, answer = call(t, contract, w.method, app.base+w.path, w.token, w.body)
+			}
 			if status != http.StatusServiceUnavailable || problemCode(t, []byte(answer)) != "server_busy" {
 				t.Errorf("%s %s while no table lets it write = %d %s after %s; want 503 server_busy", w.method, w.path, status, strings.TrimSpace(answer), time.Since(sent))
 			}

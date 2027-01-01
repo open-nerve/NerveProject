@@ -1,0 +1,166 @@
+package httpadapter
+
+import (
+	"context"
+	"net/http"
+	"strings"
+	"time"
+	"uuid"
+
+	"github.com/open-nerve/NerveProject/server/internal/modules/identity/adapter/http/gen"
+	"github.com/open-nerve/NerveProject/server/internal/modules/identity/app"
+	"github.com/open-nerve/NerveProject/server/internal/shared"
+)
+
+type ConnectionManager interface {
+	Present(ctx context.Context, handle string) (app.ConsentView, error)
+	VerifyChoice(ctx context.Context, handle, csrf, password string, c app.ConsentChoice) (string, error)
+	Decide(ctx context.Context, handle, csrf string, approve bool, c *app.ConsentChoice, proof string) (string, error)
+	Connections(ctx context.Context) ([]app.ConnectionSummary, error)
+	Connection(ctx context.Context, id uuid.UUID) (app.ConnectionSummary, string, error)
+	Disconnect(ctx context.Context, id uuid.UUID, version int64, csrf string) error
+}
+
+type invalidOrigin struct{}
+
+// Attach only a host-bound random locator. The authenticated session is
+// mandatory separately and is rechecked inside each decision transaction.
+func (h handler) browser(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path := r.URL.Path
+		management := strings.HasPrefix(path, "/api/v0/me/connections") || strings.HasPrefix(path, "/api/v0/me/consents")
+		login := path == "/api/v0/auth/login" || path == "/api/v0/auth/register"
+		if !management && !login {
+			next.ServeHTTP(w, r)
+			return
+		}
+		if management {
+			w.Header().Set("Cache-Control", "no-store")
+			w.Header().Set("Referrer-Policy", "no-referrer")
+			issuer := h.s.Issuer
+			if issuer == "" {
+				issuer = "https://" + r.Host
+			}
+			if r.Method != http.MethodGet && (len(r.Header.Values("Origin")) != 1 || r.Header.Get("Origin") != issuer) {
+				r = r.WithContext(context.WithValue(r.Context(), invalidOrigin{}, true))
+			}
+		}
+		var raw string
+		if cookies := r.CookiesNamed(app.BrowserCookie); len(cookies) == 1 && app.ValidLocator(cookies[0].Value) {
+			raw = cookies[0].Value
+		}
+		if raw == "" && management && r.Method == http.MethodGet {
+			raw = app.NewLocator()
+			http.SetCookie(w, &http.Cookie{Name: app.BrowserCookie, Value: raw, Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode, MaxAge: int((30 * 24 * time.Hour).Seconds())})
+		}
+		if raw != "" {
+			r = r.WithContext(app.WithBrowser(r.Context(), raw))
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (h handler) session(ctx context.Context) error {
+	a, err := shared.RequireActor(ctx)
+	if err != nil {
+		return err
+	}
+	if h.s.Connections == nil || a.GrantID != uuid.Nil() || ctx.Value(invalidOrigin{}) != nil || a.SessionID == uuid.Nil() || a.APITokenID != uuid.Nil() {
+		return shared.Forbidden()
+	}
+	return nil
+}
+
+func summaries(items []app.ConnectionSummary) []gen.ConnectionSummary {
+	out := make([]gen.ConnectionSummary, len(items))
+	for i, c := range items {
+		out[i] = gen.ConnectionSummary(c)
+	}
+	return out
+}
+func (h handler) PresentConsent(ctx context.Context, req gen.PresentConsentRequestObject) (gen.PresentConsentResponseObject, error) {
+	if err := h.session(ctx); err != nil {
+		return nil, err
+	}
+	v, err := h.s.Connections.Present(ctx, req.Body.Handle)
+	if err != nil {
+		return nil, err
+	}
+	dest := gen.PresentConsent200JSONResponse{Application: v.Application, ClientID: v.ClientID, DecisionToken: v.Csrf, Existing: summaries(v.Existing),
+		ExpiresAt: v.ExpiresAt, Multiple: v.Multiple, Origin: v.Origin, Resource: v.Resource,
+		Scope: v.Scope, Snapshot: v.Snapshot, Verified: v.Verified, Rights: []gen.ConsentRight{}, Targets: []gen.ConsentWorkspace{}}
+	for _, r := range v.Rights {
+		dest.Rights = append(dest.Rights, gen.ConsentRight(r))
+	}
+	for _, w := range v.Targets {
+		item := gen.ConsentWorkspace{ID: w.ID, Name: w.Name, Slug: w.Slug, Rights: w.Rights, Projects: []gen.ConsentProject{}}
+		for _, p := range w.Projects {
+			item.Projects = append(item.Projects, gen.ConsentProject{ID: p.ID, Identifier: p.Identifier, Name: p.Name, OwnOnly: p.OwnOnly, Rights: p.Rights})
+		}
+		dest.Targets = append(dest.Targets, item)
+	}
+	return dest, nil
+}
+
+func (h handler) VerifyConsent(ctx context.Context, req gen.VerifyConsentRequestObject) (gen.VerifyConsentResponseObject, error) {
+	if err := h.session(ctx); err != nil {
+		return nil, err
+	}
+	if err := h.limitPassword(ctx); err != nil {
+		return nil, err
+	}
+	v := req.Body
+	proof, err := h.s.Connections.VerifyChoice(ctx, v.Handle, v.DecisionToken, v.Password, app.ConsentChoice(v.Choice))
+	if err != nil {
+		return nil, err
+	}
+	return gen.VerifyConsent200JSONResponse{Proof: proof}, nil
+}
+
+func (h handler) DecideConsent(ctx context.Context, req gen.DecideConsentRequestObject) (gen.DecideConsentResponseObject, error) {
+	if err := h.session(ctx); err != nil {
+		return nil, err
+	}
+	v := req.Body
+	var proof string
+	if v.Proof != nil {
+		proof = *v.Proof
+	}
+	redirect, err := h.s.Connections.Decide(ctx, v.Handle, v.DecisionToken, v.Allow, (*app.ConsentChoice)(v.Choice), proof)
+	if err != nil {
+		return nil, err
+	}
+	return gen.DecideConsent200JSONResponse{Redirect: redirect}, nil
+}
+
+func (h handler) ListConnections(ctx context.Context, _ gen.ListConnectionsRequestObject) (gen.ListConnectionsResponseObject, error) {
+	if err := h.session(ctx); err != nil {
+		return nil, err
+	}
+	rows, err := h.s.Connections.Connections(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return gen.ListConnections200JSONResponse{Items: summaries(rows)}, nil
+}
+
+func (h handler) GetConnection(ctx context.Context, req gen.GetConnectionRequestObject) (gen.GetConnectionResponseObject, error) {
+	if err := h.session(ctx); err != nil {
+		return nil, err
+	}
+	item, csrf, err := h.s.Connections.Connection(ctx, req.ConnectionID)
+	if err != nil {
+		return nil, err
+	}
+	return gen.GetConnection200JSONResponse{Connection: gen.ConnectionSummary(item), DecisionToken: csrf}, nil
+}
+
+func (h handler) DisconnectConnection(ctx context.Context, req gen.DisconnectConnectionRequestObject) (gen.DisconnectConnectionResponseObject, error) {
+	if err := h.session(ctx); err != nil {
+		return nil, err
+	}
+	if err := h.s.Connections.Disconnect(ctx, req.ConnectionID, req.Body.Version, req.Body.DecisionToken); err != nil {
+		return nil, err
+	}
+	return gen.DisconnectConnection204Response{}, nil
+}

@@ -223,6 +223,130 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v0/me/consents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Inspect the application and eligible targets
+         * @description A live browser session is required. Personal and delegated tokens cannot perform this operation. Responses must not be cached.
+         */
+        post: operations["presentConsent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v0/me/consents/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify the current password for one choice
+         * @description A live browser session is required. Personal and delegated tokens cannot perform this operation. Responses must not be cached.
+         */
+        post: operations["verifyConsent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v0/me/consents/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Allow or deny a single authorization request
+         * @description A live browser session is required. Personal and delegated tokens cannot perform this operation. Responses must not be cached.
+         */
+        post: operations["decideConsent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v0/me/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the current account's active connections
+         * @description A live browser session is required. Personal and delegated tokens cannot perform this operation. Responses must not be cached.
+         */
+        get: operations["listConnections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v0/me/connections/{connection_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Review one connection and obtain a single-use disconnect token
+         * @description A live browser session is required. Personal and delegated tokens cannot perform this operation. Responses must not be cached.
+         */
+        get: operations["getConnection"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v0/me/connections/{connection_id}/disconnect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Disconnect a named version of a connection
+         * @description A live browser session is required. Personal and delegated tokens cannot perform this operation. Responses must not be cached.
+         */
+        post: operations["disconnectConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v0/me": {
         parameters: {
             query?: never;
@@ -4832,6 +4956,118 @@ export interface components {
             /** @description The refresh_token of the last AuthTokens of the session. */
             refresh_token: string;
         };
+        PresentConsentRequest: {
+            handle: string;
+        };
+        ConsentProject: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            identifier: string;
+            own_only: boolean;
+            rights: string[];
+        };
+        ConsentWorkspace: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            slug: string;
+            rights: string[];
+            projects: components["schemas"]["ConsentProject"][];
+        };
+        ConsentRight: {
+            key: string;
+            tool: string;
+            label: string;
+            description: string;
+            write: boolean;
+            elevated: boolean;
+        };
+        ConnectionSummary: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            version: number;
+            name: string;
+            application: string;
+            client_id: string;
+            /** Format: uuid */
+            workspace_id: string;
+            projects: string[];
+            rights: string[];
+            all_projects: boolean;
+            future_read: boolean;
+            persistent: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: date-time */
+            last_used_at?: string;
+        };
+        ConsentView: {
+            application: string;
+            client_id: string;
+            verified: boolean;
+            multiple: boolean;
+            origin: string;
+            resource: string;
+            scope: string;
+            /** Format: date-time */
+            expires_at: string;
+            decision_token: string;
+            snapshot: string;
+            targets: components["schemas"]["ConsentWorkspace"][];
+            rights: components["schemas"]["ConsentRight"][];
+            existing: components["schemas"]["ConnectionSummary"][];
+        };
+        ConsentChoice: {
+            /** Format: uuid */
+            workspace_id: string;
+            projects: string[];
+            rights: string[];
+            all_projects: boolean;
+            future_read: boolean;
+            persistent: boolean;
+            name: string;
+            /** Format: uuid */
+            replace_id?: string;
+            /** Format: int64 */
+            replace_version?: number;
+            keep_existing: boolean;
+            snapshot: string;
+        };
+        VerifyConsentRequest: {
+            handle: string;
+            decision_token: string;
+            choice: components["schemas"]["ConsentChoice"];
+            password: string;
+        };
+        ConsentProof: {
+            proof: string;
+        };
+        DecideConsentRequest: {
+            handle: string;
+            decision_token: string;
+            allow: boolean;
+            choice?: components["schemas"]["ConsentChoice"];
+            proof?: string;
+        };
+        ConsentOutcome: {
+            redirect: string;
+        };
+        Connections: {
+            items: components["schemas"]["ConnectionSummary"][];
+        };
+        ConnectionView: {
+            connection: components["schemas"]["ConnectionSummary"];
+            decision_token: string;
+        };
+        DisconnectConnectionRequest: {
+            /** Format: int64 */
+            version: number;
+            decision_token: string;
+        };
         User: {
             /** Format: uuid */
             id: string;
@@ -8043,6 +8279,20 @@ export type AuthTokens = components['schemas']['AuthTokens'];
 export type LoginRequest = components['schemas']['LoginRequest'];
 export type RefreshTokensRequest = components['schemas']['RefreshTokensRequest'];
 export type LogoutRequest = components['schemas']['LogoutRequest'];
+export type PresentConsentRequest = components['schemas']['PresentConsentRequest'];
+export type ConsentProject = components['schemas']['ConsentProject'];
+export type ConsentWorkspace = components['schemas']['ConsentWorkspace'];
+export type ConsentRight = components['schemas']['ConsentRight'];
+export type ConnectionSummary = components['schemas']['ConnectionSummary'];
+export type ConsentView = components['schemas']['ConsentView'];
+export type ConsentChoice = components['schemas']['ConsentChoice'];
+export type VerifyConsentRequest = components['schemas']['VerifyConsentRequest'];
+export type ConsentProof = components['schemas']['ConsentProof'];
+export type DecideConsentRequest = components['schemas']['DecideConsentRequest'];
+export type ConsentOutcome = components['schemas']['ConsentOutcome'];
+export type Connections = components['schemas']['Connections'];
+export type ConnectionView = components['schemas']['ConnectionView'];
+export type DisconnectConnectionRequest = components['schemas']['DisconnectConnectionRequest'];
 export type User = components['schemas']['User'];
 export type UserUpdate = components['schemas']['UserUpdate'];
 export type ChangePasswordRequest = components['schemas']['ChangePasswordRequest'];
@@ -8549,6 +8799,150 @@ export interface operations {
         };
         responses: {
             /** @description Done, whatever the token was. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    presentConsent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PresentConsentRequest"];
+            };
+        };
+        responses: {
+            /** @description Session-bound response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentView"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    verifyConsent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifyConsentRequest"];
+            };
+        };
+        responses: {
+            /** @description Session-bound response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentProof"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    decideConsent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideConsentRequest"];
+            };
+        };
+        responses: {
+            /** @description Session-bound response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentOutcome"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listConnections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Session-bound response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Connections"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Session-bound response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionView"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    disconnectConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisconnectConnectionRequest"];
+            };
+        };
+        responses: {
+            /** @description Connection revoked. */
             204: {
                 headers: {
                     [name: string]: unknown;
