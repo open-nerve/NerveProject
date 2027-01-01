@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"slices"
 	"strings"
@@ -117,7 +118,15 @@ func (c composition) resource(s *identity.Delegations) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, raw, _ := strings.Cut(r.Header.Get("Authorization"), " ")
 		acc, err := s.Access(r.Context(), raw)
-		if err != nil {
+		// A cancelled lookup may deliberately hide the storage cause as an
+		// invalid credential. Do not start a reauthorization loop on timeout.
+		switch {
+		case errors.Is(r.Context().Err(), context.Canceled):
+			return
+		case errors.Is(r.Context().Err(), context.DeadlineExceeded):
+			w.WriteHeader(http.StatusGatewayTimeout)
+			return
+		case err != nil:
 			identity.Challenge(w, c.cfg.MCP.PublicURL)
 			return
 		}

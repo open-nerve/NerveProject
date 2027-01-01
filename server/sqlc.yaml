@@ -180,6 +180,7 @@ sql:
     schema:
       - migrations/sql/00059_audit_api_activity_logs.sql
       - migrations/sql/00074_audit_delegation_events.sql
+      - migrations/sql/00075_audit_mcp_calls.sql
     queries: internal/modules/audit/adapter/postgres/queries
     gen:
       go:

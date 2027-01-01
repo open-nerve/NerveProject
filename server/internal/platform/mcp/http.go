@@ -7,6 +7,7 @@ import (
 	"maps"
 	"mime"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 )
@@ -55,6 +56,9 @@ func ReadHTTP(r *http.Request) (Request, *Failure) {
 	}
 	raw, err := io.ReadAll(r.Body)
 	if err != nil {
+		if errors.Is(err, os.ErrDeadlineExceeded) {
+			return Request{}, &Failure{Status: http.StatusRequestTimeout, Code: -32600, Message: "Request body timed out"}
+		}
 		var large *http.MaxBytesError
 		if errors.As(err, &large) {
 			return Request{}, &Failure{Status: 413, Code: -32600, Message: "Request too large"}

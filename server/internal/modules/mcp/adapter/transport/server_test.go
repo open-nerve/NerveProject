@@ -115,3 +115,44 @@ func TestMCPRequestCancellation(t *testing.T) {
 		}
 	}
 }
+
+func TestMCPInflightBudget(t *testing.T) {
+	p := &Protocol{Inflight: make(chan struct{}, 1)}
+	first := operation()
+	done, entered := make(chan struct{}), make(chan struct{})
+	first.Invoke = func(ctx context.Context, _ ToolRequest) (ToolReply, error) {
+		close(entered)
+		<-ctx.Done()
+		return ToolReply{}, ctx.Err()
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	req := legacy(t, ctx, call)
+	go func() { defer close(done); p.Serve(httptest.NewRecorder(), req, first) }()
+	select {
+	case <-entered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("slot not occupied")
+	}
+	other := operation()
+	w := httptest.NewRecorder()
+	report := p.Serve(w, legacy(t, t.Context(), call), other)
+	if w.Code != 429 || w.Header().Get("Retry-After") == "" || report.Outcome != "rate_limited" {
+		t.Fatal("full budget started more reads")
+	}
+	ack := httptest.NewRecorder()
+	p.Serve(ack, legacy(t, t.Context(), cancelRequest), first)
+	if ack.Code != 202 {
+		t.Fatal("full budget rejected cancellation")
+	}
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("cancelled slot not released")
+	}
+	again := httptest.NewRecorder()
+	p.Serve(again, legacy(t, t.Context(), call), other)
+	if again.Code != 200 {
+		t.Fatal("cancelled call occupied a slot")
+	}
+}

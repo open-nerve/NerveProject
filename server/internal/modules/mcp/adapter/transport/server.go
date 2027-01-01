@@ -26,7 +26,10 @@ type Session struct {
 // discovery result outlives its authenticated request.
 type Protocol struct {
 	Origin, Version string
-	active          sync.Map
+	// Inflight bounds concurrent tool work. Cancellation bypasses this
+	// semaphore, never waiting for the operation it needs to interrupt.
+	Inflight chan struct{}
+	active   sync.Map
 }
 
 type requestKey struct {
@@ -86,6 +89,16 @@ func (p *Protocol) Serve(w http.ResponseWriter, r *http.Request, a Session) Repo
 			}
 		}
 	case "tools/call", "tools/list":
+		if p.Inflight != nil {
+			select {
+			case p.Inflight <- struct{}{}:
+				defer func() { <-p.Inflight }()
+			default:
+				w.Header().Set("Retry-After", "1")
+				rpt.Outcome, rpt.Code = "rate_limited", "rate_limited"
+				return send(w, rpt, wire.Response{Status: http.StatusTooManyRequests})
+			}
+		}
 		// Only the legacy edition has cross-request cancellation. A
 		// stateless modern client can reuse IDs on independent HTTP calls.
 		if msg.Version == wire.Legacy {
@@ -100,6 +113,10 @@ func (p *Protocol) Serve(w http.ResponseWriter, r *http.Request, a Session) Repo
 		}
 		request := ToolRequest{List: msg.Method == "tools/list", Name: msg.Name, Cursor: msg.Cursor, Arguments: msg.Arguments}
 		reply, err := a.Invoke(ctx, request)
+		if !request.List && !errors.Is(err, ErrUnknownTool) && !errors.Is(err, ErrInvalidArguments) {
+			rpt.Tool = msg.Name
+			rpt.Branch, rpt.Right, rpt.Code, rpt.Steps, rpt.References = reply.Branch, reply.Right, reply.Code, reply.Steps, reply.References
+		}
 		if ctx.Err() != nil {
 			return p.aborted(w, msg, rpt, ctx.Err())
 		}
@@ -113,10 +130,6 @@ func (p *Protocol) Serve(w http.ResponseWriter, r *http.Request, a Session) Repo
 		case len(reply.RequiredScopes) > 0:
 			return p.challenge(w, rpt, reply.RequiredScopes)
 		}
-		if !request.List {
-			rpt.Tool = msg.Name
-		}
-		rpt.Branch, rpt.Right, rpt.Code, rpt.Steps, rpt.References = reply.Branch, reply.Right, reply.Code, reply.Steps, reply.References
 		if reply.IsError {
 			rpt.Outcome = "tool_error"
 		}
@@ -203,7 +216,9 @@ func (p *Protocol) aborted(w http.ResponseWriter, msg wire.Request, rpt Report, 
 
 func (p *Protocol) failure(w http.ResponseWriter, msg wire.Request, rpt Report, f *wire.Failure) Report {
 	rpt.Outcome = "protocol_error"
-	if f.Status >= 500 {
+	if f.Status == http.StatusRequestTimeout {
+		rpt.Outcome = "timeout"
+	} else if f.Status >= 500 {
 		rpt.Outcome = "internal_error"
 	}
 	rpt.Code = strconv.Itoa(f.Code)

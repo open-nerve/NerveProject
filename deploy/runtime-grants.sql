@@ -20,6 +20,7 @@ GRANT SELECT, INSERT ON oauth_clients TO nerve_runtime;
 GRANT SELECT, INSERT, UPDATE, DELETE ON oauth_browsers, oauth_interactions, oauth_proofs, oauth_grants, oauth_credentials TO nerve_runtime;
 GRANT SELECT, INSERT ON oauth_project_limits TO nerve_runtime;
 GRANT SELECT, INSERT, DELETE, UPDATE ON delegation_events TO nerve_runtime;
+GRANT SELECT, INSERT, DELETE, UPDATE ON mcp_calls TO nerve_runtime;
 GRANT SELECT, INSERT, UPDATE ON workspace_permission_guards TO nerve_runtime;
 GRANT SELECT, INSERT, UPDATE, DELETE ON workspaces, workspace_members, workspace_user_properties, workspace_member_invites
     TO nerve_runtime;

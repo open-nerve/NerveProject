@@ -34,3 +34,25 @@ type DelegationEvent struct {
 	Event        string
 	CreatedAt    time.Time
 }
+
+type McpCall struct {
+	RequestID       uuid.UUID
+	ActorID         uuid.UUID
+	ClientDigest    string
+	WorkspaceID     uuid.UUID
+	ConnectionID    uuid.UUID
+	GrantID         uuid.UUID
+	GrantVersion    int64
+	ProtocolVersion string
+	Method          string
+	Tool            string
+	Branch          string
+	ResourceIds     []uuid.UUID
+	RequiredRight   string
+	Outcome         string
+	ErrorCode       string
+	Steps           int32
+	Status          int32
+	DurationMs      int32
+	CreatedAt       time.Time
+}

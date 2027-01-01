@@ -42,13 +42,7 @@ func mountOAuth(router *httpserver.Router, c composition, clients *identity.Clie
 			registration.Bucket = bucket(c.limiter, "oauth_register", c.cfg.RateLimit.RegisterIP)
 			endpoints["/api/oauth/register"] = protocolEndpoint{http.MethodPost, registration.Wrap(identity.RegisterClient(clients))}
 		}
-		endpoints["/api/mcp"] = protocolEndpoint{http.MethodPost, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if mcp == nil || !httpserver.HasBearer(r) {
-				identity.Challenge(w, cfg.PublicURL)
-				return
-			}
-			mcp.ServeHTTP(w, r)
-		})}
+		endpoints["/api/mcp"] = protocolEndpoint{http.MethodPost, c.admitMCP(mcp)}
 	}
 	if cfg.PublicURL != "" {
 		endpoints["/api/oauth/revoke"] = protocolEndpoint{http.MethodPost, revoke}

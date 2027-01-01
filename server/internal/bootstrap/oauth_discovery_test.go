@@ -24,7 +24,7 @@ const testPublicURL = "https://nerve.example.com"
 func protocolFixture(t *testing.T, settings config.MCPConfig) *httpserver.Router {
 	t.Helper()
 	cfg := config.Config{MCP: settings, Server: config.ServerConfig{RequestTimeout: 15 * time.Second, MaxBodyBytes: 1 << 20}, RateLimit: config.RateLimitConfig{
-		IPv6PrefixLen: 64, Anonymous: config.BucketConfig{PerMinute: 200, Burst: 30}, RegisterIP: config.BucketConfig{PerMinute: 5, Burst: 3},
+		IPv6PrefixLen: 64, AuthFailure: roomy, Anonymous: config.BucketConfig{PerMinute: 200, Burst: 30}, RegisterIP: config.BucketConfig{PerMinute: 5, Burst: 3},
 	}}
 	c := composition{base: base{cfg: cfg, logger: slog.New(slog.NewTextHandler(io.Discard, nil)), limiter: ratelimit.New(time.Now)}}
 	r := httpserver.NewRouter(c.logger)

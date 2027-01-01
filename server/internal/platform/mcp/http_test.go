@@ -3,11 +3,14 @@ package mcp
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
+	"testing/iotest"
 )
 
 func fixtureRequest(s sample) *http.Request {
@@ -90,6 +93,11 @@ func TestMCPHTTPMedia(t *testing.T) {
 	r.Body = http.MaxBytesReader(httptest.NewRecorder(), r.Body, 10)
 	if _, f := ReadHTTP(r); f == nil || f.Status != 413 {
 		t.Fatal("oversized request")
+	}
+	r = fixtureRequest(cases[0])
+	r.Body = io.NopCloser(iotest.ErrReader(os.ErrDeadlineExceeded))
+	if _, f := ReadHTTP(r); f == nil || f.Status != 408 {
+		t.Fatal("body deadline mistaken for parse failure")
 	}
 	r = fixtureRequest(cases[0])
 	r.URL.RawQuery = "access_token=ignored"
