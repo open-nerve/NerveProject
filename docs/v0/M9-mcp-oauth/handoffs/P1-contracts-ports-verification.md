@@ -1,5 +1,5 @@
 ---
-status: open
+status: closed
 from: M9/P1
 to: M9/P7
 created: 2027-01-01
@@ -11,4 +11,4 @@ created: 2027-01-01
 
 沿用 [原始性能基线](../reviews/P1-performance.md) 数据与独立探针，对照发布镜像开关两组。覆盖所有已发布工具、各分支与拒绝样本、两种协议和 27 条故事。P7 交付封存题本和环境清单后停下，待负责人切换模型。
 
-由 P7 评审附实际验证证据后更新状态。
+2027-01-01 已接收并验证。见 [P7 评审](../reviews/P7-automated-acceptance-review.md)。

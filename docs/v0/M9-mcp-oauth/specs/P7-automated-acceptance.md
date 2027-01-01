@@ -1,5 +1,7 @@
 # M9 / P7 自动验收与小模型试用准备
 
+**阶段结论**　[验收记录](../reviews/P7-automated-acceptance-review.md) · 43 个工具、136 个分支、27 组三端核对及部署演练通过，题本已封存，等待切换模型
+
 [专项设计](../M9-design.md) · [实施计划](../plans/P7-automated-acceptance.md) · [验收与停点](../acceptance.md) · [协议和授权](../protocol-and-access.md)
 
 ## 1. 目标与边界

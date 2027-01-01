@@ -865,3 +865,8 @@ ProseMirror 接不上时会选中旁边的整块，再按一下，连里面的�
 - 沿用设置页和受控登录回跳。引导目标不显示项目复选框，切换目标后重置写入选择。项目限定授权隐藏全区目录和级联，恢复旧成员并调整角色需要单独的角色修改权限。
 - [身份契约](../../api/modules/identity.yaml)新增本人填写 Webhook 目标地址的 `prepareDestination`，扩展 `handoffApproval` 的本人一次性响应。原生邀请、订阅 API 与管理员角色限制保留。新增地址、原始邀请链接和一次性密钥只能由本人经受控页面交接，地址引用可供工具使用。
 - [审计契约](../../api/modules/audit.yaml)新增 `listConnectionHistory`。账号变更时清除旧结果，页面区分撤销、重放、拒绝和待核对。中英文提示、组件与[三端验收](../../e2e/fixtures/assert/mcp-admin.ts)覆盖同一动作的请求和结果。
+
+### 3.23 专属浏览器项目和回应输入（M9 P7）
+
+- 页面交互与地址沿用 P2 至 P6。既有选择器的反应码表作为 [服务端共享资源](../../server/internal/modules/issue/domain/picker_reaction.go)，工具可直接接收一个完整表情，界面继续提交十进制编码。
+- [覆盖检查](../../tools/mcp-coverage.mjs)按渠道及实际共同断言计数核对同一故事的页面、原生请求和授权客户端。检查专属浏览器项目，隔离受限证据。9 条关键词记录按原命中数交 P8 处理，见 [P7 复核](M9-mcp-oauth/reviews/P7-automated-acceptance-review.md)。

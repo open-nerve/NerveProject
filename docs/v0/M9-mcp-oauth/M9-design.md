@@ -258,7 +258,7 @@ Agent 只收可执行分支。已知编号直接办理，同名集中澄清，�
 | P4 工作项、批准与续办 | 已通过 | 9 | P4-A1–A7 | [规格](specs/P4-issue-operations.md) · [计划](plans/P4-issue-operations.md) | [P4 评审](reviews/P4-issue-operations-review.md) · 17 个工具，审批和续办、L9–L14 三端与 892 项全量通过 |
 | P5 规划、协作与个人数据 | 已通过 | 11 | P5-A1–A8 | [规格](specs/P5-planning-personal.md) · [计划](plans/P5-planning-personal.md) | [P5 评审](reviews/P5-planning-personal-review.md) · 35 个工具，三端 L15–L21，918 项端到端及 244 次竞态测试通过 |
 | P6 管理与本人审计 | 已通过 | 8 | P6-A1–A7 | [规格](specs/P6-admin-audit.md) · [计划](plans/P6-admin-audit.md) | [P6 评审](reviews/P6-admin-audit-review.md) · 43 个工具、L1–L27 已配对，940 项端到端及 344 次竞态测试通过 |
-| P7 自动验收与试用准备 | 未开始 | 9 | P7-A1–A7 | [规格](specs/P7-automated-acceptance.md) · [计划](plans/P7-automated-acceptance.md) | 待实施 |
+| P7 自动验收与试用准备 | 已通过 | 9 | P7-A1–A7 | [规格](specs/P7-automated-acceptance.md) · [计划](plans/P7-automated-acceptance.md) | [P7 评审](reviews/P7-automated-acceptance-review.md) · 43 个工具、136 个分支、27 组三端核对及部署演练通过，题本已封存，等待切换模型 |
 | P8 真机试用与专项收尾 | 未开始 | 7 | P8-A1–A7 | [规格](specs/P8-small-model-trial.md) · [计划](plans/P8-small-model-trial.md) | 待实施 |
 
 ## 15. 决定记录
@@ -269,7 +269,8 @@ Agent 只收可执行分支。已知编号直接办理，同名集中澄清，�
 | 2027-01-01 | 工具与授权 | 以修订后的 43 项和日常最多 12 项为交付基线。默认只读，显式授权，按当前角色、原上限与界面可达范围取交集。无全局超级管理员捷径 |
 | 2027-01-01 | 现有检查 | 登记阶段 M9 和测试缺口。8 条前端关键词记录原理由均为“M9 收尾复核”，原机器值 M9 表示进入时即到期。对齐到 M9/closeout，仅保留原文件、匹配和次数。P7 复核，收尾前处理，不自动续期 |
 | 2027-01-01 | 真机停点 | P7 签收后先等用户确认切换小模型。具体模型和真实客户端能力届时记录，不能用模拟器提供试用成绩 |
-| 2027-01-01 | 实施前审查 | 采纳[14 项审查意见](reviews/M9-design-review.md)，按下表修订分支、阶段任务及可失败的验收条件。保留工具、故事、阶段和验收项编号。当前未签收任何实现 |
+| 2027-01-01 | 实施前审查 | 采纳[14 项审查意见](reviews/M9-design-review.md)，按下表修订分支、阶段任务及可失败的验收条件。保留工具、故事、阶段和验收项编号。审查时尚未签收实现 |
+| 2027-01-01 | P7 交接 | P1–P7 已通过，[综合证据](reviews/P7-automated-acceptance-review.md)逐条对应下表。停在 P7，未注册、未授权、未试用真实 Agent。待负责人明确确认已切换本会话的小模型后再进入 P8 |
 
 ## 16. 实施前审查逐项落实
 

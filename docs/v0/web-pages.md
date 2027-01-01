@@ -67,3 +67,7 @@ M9 P3 在连接详情补充当前可用的工具和分支。展开同一账号�
 - 登录后返回 `/settings/connections/authorize`。[同意页](../../web/apps/web/core/components/settings/profile/connections/choices.tsx)在实例开放建区且客户端请求委托时提供独立的一次性创建选项。本人明确选择后仅能申请建区和查本人结果。无工作区、未完成引导也能到达同意、审批和结果页。
 - `/settings/connections` 的[连接详情](../../web/apps/web/core/components/settings/profile/connections/destination.tsx)可为本人管理的 Webhook 填写新地址。只把短时引用交给 Agent。创建邀请或创建、轮换 Webhook 时，在[原审批页](../../web/apps/web/core/components/settings/profile/connections/handoff.tsx)提交并领取，离开前妥善保存。丢失响应时先查原回执，不重提。
 - [本人历史](../../web/apps/web/core/components/settings/profile/connections/history.tsx)按连接、请求和时间核对授权、调用、批准、执行和清理范围。断开连接后原用户仍可在保留期内核对，其他账号和管理员没有代查入口。只以提交回执判断业务写入，投递排队和实际送达分开核对。
+
+## 连接与交接页面复验（M9 P7）
+
+本阶段未增加页面或路由。核对既有同意、连接设置、本人批准、文件交接、敏感材料领取及历史页面。浏览器登录态和外部连接分别检查，换号后旧交互不能再提交。页面、原生 API 及对应的协议或工具证据按 [L1–L27](M9-mcp-oauth/reviews/P7-coverage.md) 汇总。受控自动化使用隔离副本，实际宿主接入留给 P8。
