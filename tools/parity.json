@@ -1,5 +1,12 @@
 {
   "pairs": [
+    { "id": "L19", "assert": "mcp-personal:expectInboxState" },
+    { "id": "L21", "assert": "mcp-personal:expectFilePlacement" },
+    { "id": "L17", "assert": "mcp-personal:expectDraftPublication" },
+    { "id": "L16", "assert": "mcp-personal:expectTriageOutcome" },
+    { "id": "L20", "assert": "mcp-personal:expectPersonalNavigation" },
+    { "id": "L18", "assert": "mcp-personal:expectPlanningEffects" },
+    { "id": "L15", "assert": "mcp-personal:expectIntakeState" },
     { "id": "L11", "assert": "mcp-operations:expectIssueEditAndNote" },
     { "id": "L10", "assert": "mcp-operations:expectCreatedIssue" },
     { "id": "L12", "assert": "mcp-operations:expectDiscussionState" },
@@ -49,48 +56,6 @@
     "K18"
   ],
   "reasons": [
-    {
-      "id": "L15",
-      "lacks": ["API", "page"],
-      "until": "M9/P6",
-      "why": "M9/P5 交付投稿与维护的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
-    {
-      "id": "L16",
-      "lacks": ["API", "page"],
-      "until": "M9/P6",
-      "why": "M9/P5 交付收集箱分诊的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
-    {
-      "id": "L17",
-      "lacks": ["API", "page"],
-      "until": "M9/P6",
-      "why": "M9/P5 交付私有草稿发布的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
-    {
-      "id": "L18",
-      "lacks": ["API", "page"],
-      "until": "M9/P6",
-      "why": "M9/P5 交付规划与结转的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
-    {
-      "id": "L19",
-      "lacks": ["API", "page"],
-      "until": "M9/P6",
-      "why": "M9/P5 交付本人通知的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
-    {
-      "id": "L20",
-      "lacks": ["API", "page"],
-      "until": "M9/P6",
-      "why": "M9/P5 交付视图和个人组织的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
-    {
-      "id": "L21",
-      "lacks": ["API", "page"],
-      "until": "M9/P6",
-      "why": "M9/P5 交付附件与交接的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
     {
       "id": "L22",
       "lacks": ["API", "page"],

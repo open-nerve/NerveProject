@@ -64,11 +64,17 @@ export const fullRead = [
   "find_people",
   "get_brief",
   "get_context",
+  "get_files",
   "get_issue",
   "get_operation",
   "get_project",
+  "list_intake",
+  "plan_overview",
+  "use_view",
 ];
-export const dailyRead = fullRead.filter((name) => name !== "get_project");
+export const dailyRead = fullRead.filter(
+  (name) => !["get_project", "get_files", "list_intake", "use_view"].includes(name)
+);
 
 // Only non-secret authorization facts. The test login has two connections
 // to one workspace, each restricted to one different project.

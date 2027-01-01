@@ -39,6 +39,70 @@ test("L1 (page) private failure", async ({ page, db, nerve }, info) => {
 
 // Exercise the real, isolated browser review too. A failure or worker interruption can
 // happen while private content is on screen and before the owner takes a decision.
+// Exercise both real handoff pages with synthetic users only. The upload
+// request is intercepted after local reservation and before storage.
+function handoffProbe(inbox: boolean) {
+  return `
+import {test,expect} from "../../../fixtures/test";
+import {withConnection} from "../../../fixtures/connections";
+import {decisionSample} from "../../../fixtures/mcp-approval";
+import {seedInbox,inboxClient,planInbox} from "../../../fixtures/mcp-notifications";
+import {writeFileSync} from "node:fs";
+
+test("${inbox ? "L19" : "L21"} (page) private handoff failure",async({db,signedInPage},info)=>{
+ await withConnection(db,async world=>{
+ const values=process.env.SYNTHETIC_VALUES.split(",");
+ const body=values.join(" ");
+ const signature="?X-Amz-Signature="+values[2];
+ const file={name:"private.txt",mimeType:"text/plain",buffer:Buffer.from(body)};
+ let page;
+ if(${inbox}){
+ const sample=await seedInbox(world,info,values[3]);
+ const client=await inboxClient(world,sample);
+ const response=await client.call("get_notifications",{kind:"mentions"});
+ expect(response.status).toBe("ok");
+ const pending=await planInbox(client,"mentions");
+ page=await signedInPage(sample.bob.tokens,world.baseURL);
+ await page.goto(pending.link);
+ }else{
+ const {client,admin}=await decisionSample(world,info);
+ const request=await client.call("attach_file",{parent:"WEB-1",purpose:"attachment",name:file.name,size:file.buffer.length,media_type:file.mimeType,request_key:"private-upload"});
+ expect(request.status).toBe("approval_required");
+ page=await signedInPage(admin.tokens,world.baseURL);
+ await page.goto(String(request.data.approval_url));
+ }
+ await page.locator("button[value=approve]").click();
+ const handoff=page.locator("button[value=handoff-${inbox ? "notifications" : "upload"}]");
+ await expect(handoff).toBeVisible();
+ if(!${inbox}){
+ await page.locator("input[name=handoff-file]").setInputFiles(file);
+ await page.route("**/handoff",async route=>{
+ const response=await route.fetch();
+ const receipt=await response.json();
+ receipt.upload.url=world.baseURL+"/private-upload"+signature;
+ await route.fulfill({response,json:receipt});
+ });
+ let resolve;
+ const intercepted=new Promise(done=>{resolve=done});
+ await page.route("**/private-upload?*",async route=>{
+ resolve(route.request().postDataBuffer()?.equals(file.buffer)===true);
+ await route.fulfill({status:403});
+ });
+ await handoff.click();
+ expect(await intercepted).toBe(true);
+ await expect(page.getByTestId("handoff-status")).toHaveAttribute("data-status","unknown");
+ }
+ await page.evaluate(v=>{document.querySelector("ol").append(v);console.log(v)},body+signature);
+ console.log(body);
+ process.stderr.write(body);
+ writeFileSync("started",JSON.stringify([db.name,info.workerIndex]));
+ if(process.env.INTERRUPT_RUN) await new Promise(()=>{});
+ expect(body,body).toBe("intentionally different");
+ },{real:true});
+});
+`;
+}
+
 const approvalProbe = `
 import { test, expect } from "../../../fixtures/test";
 import { withConnection } from "../../../fixtures/connections";
@@ -99,21 +163,36 @@ async function scanned(file: string) {
   return code === 0;
 }
 
-type Scenario = "original" | "isolated" | "cancelled" | "approval" | "approval-cancelled";
+type Scenario =
+  | "original"
+  | "isolated"
+  | "cancelled"
+  | "approval"
+  | "approval-cancelled"
+  | "inbox"
+  | "inbox-cancelled"
+  | "file"
+  | "file-cancelled";
 
 // Never pass raw output through expect or an exception. Even a broken privacy guard must not
 // turn this self-test into a way to put a deliberately unsafe report in the outer run's results.
 async function scenario(kind: Scenario) {
   const onApproval = kind.startsWith("approval");
-  const interrupt = kind === "cancelled" || kind === "approval-cancelled";
-  const publishable = kind === "isolated" || kind === "approval";
+  const inbox = kind.startsWith("inbox"),
+    onFile = kind.startsWith("file");
+  const id = onApproval ? "L9" : inbox ? "L19" : onFile ? "L21" : "L1";
+  const interrupt = kind.endsWith("cancelled");
+  const publishable = !interrupt && kind !== "original";
   const root = await mkdtemp(path.join(e2e, ".mcp-private-"));
   const markers = ["callback", "invitation", "secret", "content"].map(
     (field) => `M9_${"SENTINEL"}_${field}_${randomBytes(12).toString("hex")}`
   );
   try {
     await mkdir(path.join(root, "stories/mcp"), { recursive: true });
-    await writeFile(path.join(root, "stories/mcp/probe-page.spec.ts"), onApproval ? approvalProbe : probe);
+    await writeFile(
+      path.join(root, "stories/mcp/probe-page.spec.ts"),
+      onApproval ? approvalProbe : inbox || onFile ? handoffProbe(inbox) : probe
+    );
     if (kind === "isolated") await writeFile(path.join(root, "stories/plain.spec.ts"), ordinary);
     await writeFile(
       path.join(root, "playwright.config.ts"),
@@ -176,7 +255,7 @@ async function scenario(kind: Scenario) {
       ).toBe(false);
       const [db, worker] = JSON.parse(await readFile(path.join(root, "started"), "utf8"));
       expect(db.startsWith("e2e_mcp_")).toBe(true);
-      if (onApproval) {
+      if (onApproval || inbox || onFile) {
         expect(names.some((name) => /(?:database\.sql|trace\.zip|\.webm|\.png)$/.test(name))).toBe(false);
       }
       if (kind === "isolated") {
@@ -211,7 +290,7 @@ async function scenario(kind: Scenario) {
       expect(
         report.tests.some(
           (row: { id: string; status: string; assertions: number }) =>
-            row.id === (onApproval ? "L9" : "L1") && row.status === "failed" && row.assertions > 0
+            row.id === id && row.status === "failed" && row.assertions > 0
         )
       ).toBe(true);
       expect(await scanned(published[0]!)).toBe(true);
@@ -230,6 +309,14 @@ test("MCP artifacts: an open approval on failure and cancellation", async () => 
   test.setTimeout(180_000);
   for (const kind of ["approval", "approval-cancelled"] as const) await scenario(kind);
 });
+
+for (const kind of ["inbox", "file"] as const) {
+  test("MCP artifacts: " + kind + " handoff failure and cancellation", async () => {
+    test.setTimeout(180000);
+    await scenario(kind);
+    await scenario(kind === "inbox" ? "inbox-cancelled" : "file-cancelled");
+  });
+}
 
 test("MCP projects: the default collects both versions, all three browsers collect only the page", async () => {
   const root = await mkdtemp(path.join(e2e, ".mcp-private-"));

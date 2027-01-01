@@ -11,6 +11,7 @@ import { withSecureLoopback } from "./mcp-https";
 import { createApi } from "./api";
 import type { AuthTokens } from "./auth";
 import type { Database } from "./db";
+import { sharedS3 } from "./s3";
 import { startNerve } from "./server";
 
 const receiver = "https://agent.example/callback";
@@ -202,10 +203,30 @@ export function connectionClient(baseURL: string, clientID = defaultClientID) {
 export async function withConnection(
   db: Database,
   play: (world: ReturnType<typeof connectionClient>) => Promise<void>,
-  features: { dcr?: boolean; cimd?: boolean; real?: boolean } = {}
+  features: { dcr?: boolean; cimd?: boolean; real?: boolean; s3?: boolean } = {}
 ) {
   const root = await mkdtemp(path.join(tmpdir(), "nerve-private-"));
+  const storage = features.s3 ? sharedS3() : undefined;
   try {
+    const bucket = await storage?.createBucket();
+    const driver: Record<string, string> = {};
+    if (bucket) {
+      const { connection: c } = bucket;
+      const access = path.join(root, "access"),
+        secret = path.join(root, "secret");
+      await writeFile(access, c.access_key_id, { mode: 0o600 });
+      await writeFile(secret, c.secret_access_key, { mode: 0o600 });
+      Object.assign(driver, {
+        NERVE_FILES__DRIVER: "s3",
+        NERVE_FILES__S3__ENDPOINT: c.endpoint,
+        NERVE_FILES__S3__REGION: c.region,
+        NERVE_FILES__S3__BUCKET: c.bucket,
+        NERVE_FILES__S3__PREFIX: c.prefix,
+        NERVE_FILES__S3__PATH_STYLE: "true",
+        NERVE_FILES__S3__ACCESS_KEY_ID_FILE: access,
+        NERVE_FILES__S3__SECRET_ACCESS_KEY_FILE: secret,
+      });
+    }
     const addr = await reserveAddress();
     const clients = path.join(root, "clients.json");
     await writeFile(
@@ -227,6 +248,7 @@ export async function withConnection(
         db.url,
         path.join(root, "private.log"),
         {
+          ...driver,
           NERVE_SERVER__ADDR: addr,
           NERVE_MCP__ENABLED: "true",
           NERVE_MCP__PUBLIC_URL: origin,
@@ -241,6 +263,7 @@ export async function withConnection(
         }
       );
       try {
+        await bucket?.cors(origin);
         await play(connectionClient(origin));
       } finally {
         await nerve.stop();
@@ -252,6 +275,6 @@ export async function withConnection(
       await run("http://" + addr);
     }
   } finally {
-    await rm(root, { recursive: true, force: true });
+    await Promise.all([storage?.close(), rm(root, { recursive: true, force: true })]);
   }
 }
