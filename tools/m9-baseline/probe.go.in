@@ -1,0 +1,93 @@
+// Bench-only overlay for platform/postgres. Never part of the release build.
+// Record only the synthetic request number, protocol flushes and acquisition time.
+package postgres
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgproto3"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver"
+)
+
+type countedWriter struct {
+	io.Writer
+	sends atomic.Uint64
+}
+
+func (w *countedWriter) Write(buf []byte) (int, error) {
+	n, err := w.Writer.Write(buf)
+	if err == nil && n > 0 {
+		w.sends.Add(1)
+	}
+	return n, err
+}
+
+type runProbe struct {
+	writers  sync.Map
+	borrowed sync.Map
+	out      *os.File
+}
+
+func measurePool(cfg *pgxpool.Config) {
+	f, err := os.OpenFile("acquisitions", os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600)
+	if err != nil {
+		panic(err)
+	}
+	p := &runProbe{out: f}
+	newFrontend := cfg.ConnConfig.BuildFrontend
+	cfg.ConnConfig.BuildFrontend = func(r io.Reader, w io.Writer) *pgproto3.Frontend {
+		counter := &countedWriter{Writer: w}
+		frontend := newFrontend(r, counter)
+		p.writers.Store(frontend, counter)
+		return frontend
+	}
+	cfg.ConnConfig.Tracer = p
+}
+
+type startKey struct{}
+
+type checkout struct {
+	id     string
+	before uint64
+	ns     int64
+}
+
+// pgxpool requires a QueryTracer to install the pool acquire/release hooks.
+// The benchmark does not inspect query text, parameters, responses or credentials.
+func (*runProbe) TraceQueryStart(ctx context.Context, _ *pgx.Conn, _ pgx.TraceQueryStartData) context.Context {
+	return ctx
+}
+func (*runProbe) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
+
+func (*runProbe) TraceAcquireStart(ctx context.Context, _ *pgxpool.Pool, _ pgxpool.TraceAcquireStartData) context.Context {
+	return context.WithValue(ctx, startKey{}, time.Now())
+}
+func (p *runProbe) TraceAcquireEnd(ctx context.Context, _ *pgxpool.Pool, data pgxpool.TraceAcquireEndData) {
+	elapsed := time.Since(ctx.Value(startKey{}).(time.Time))
+	id := httpserver.RequestID(ctx)
+	if data.Err != nil || !strings.HasPrefix(id, "m9-probe-") {
+		return
+	}
+	w, _ := p.writers.Load(data.Conn.PgConn().Frontend())
+	p.borrowed.Store(data.Conn, checkout{id, w.(*countedWriter).sends.Load(), elapsed.Nanoseconds()})
+}
+func (p *runProbe) TraceRelease(_ *pgxpool.Pool, data pgxpool.TraceReleaseData) {
+	if item, ok := p.borrowed.LoadAndDelete(data.Conn); ok {
+		s := item.(checkout)
+		w, _ := p.writers.Load(data.Conn.PgConn().Frontend())
+		sends := w.(*countedWriter).sends.Load() - s.before
+		if _, err := fmt.Fprintln(p.out, s.id, sends, s.ns); err != nil {
+			panic(err)
+		}
+	}
+}
