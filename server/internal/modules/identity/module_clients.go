@@ -1,6 +1,7 @@
 package identity
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"time"
@@ -17,6 +18,11 @@ import (
 type Clients = app.RegisteredClients
 type RegisteredClient = app.RegisteredClient
 type ClientRegistry = app.ClientRegistry
+
+// ReconcileClients runs only during server startup, after migration.
+func (m *Module) ReconcileClients(ctx context.Context) error {
+	return m.delegations.ReconcileClients(ctx, m.clients, m.clientBindings)
+}
 
 // NewClients needs no registration file, outbound stack or database when disabled.
 func NewClients(cfg config.MCPConfig, pool *pgxpool.Pool, now func() time.Time) (*Clients, error) {

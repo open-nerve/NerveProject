@@ -46,14 +46,15 @@ const versionCheckTimeout = 5 * time.Second
 
 // app is a fully wired nerve server.
 type app struct {
-	cfg        config.Config
-	logger     *slog.Logger
-	pool       *pgxpool.Pool
-	migrator   *postgres.Migrator
-	jobs       *jobs.Runner
-	router     *httpserver.Router
-	assetClose func() error
-	closeOnce  sync.Once
+	cfg              config.Config
+	logger           *slog.Logger
+	pool             *pgxpool.Pool
+	migrator         *postgres.Migrator
+	jobs             *jobs.Runner
+	router           *httpserver.Router
+	assetClose       func() error
+	closeOnce        sync.Once
+	reconcileClients func(context.Context) error
 	// poolCloseTimeout and callLogStopTimeout are the package's, but for
 	// tests.
 	poolCloseTimeout, callLogStopTimeout time.Duration
@@ -161,6 +162,7 @@ func (a *app) build(keys *identity.Keys, invitations identity.MAC, webhookSealer
 		return err
 	}
 	a.callLog = m.audit
+	a.reconcileClients = m.identity.ReconcileClients
 	all := m.served()
 	if a.jobs, err = c.schedule(all, a.checkNotNewer); err != nil {
 		return err
@@ -195,6 +197,12 @@ func (a *app) run(ctx context.Context) error {
 		}
 	} else if err := a.refuseNewerDatabase(ctx); err != nil {
 		return err
+	}
+	// Retire withdrawn client grants before any request can use them.
+	if a.cfg.MCP.Enabled {
+		if err := a.reconcileClients(ctx); err != nil {
+			return errors.New("could not reconcile OAuth client registrations")
+		}
 	}
 	a.callLog.Start(a.callFlushEvery)
 	a.jobs.Start(ctx)

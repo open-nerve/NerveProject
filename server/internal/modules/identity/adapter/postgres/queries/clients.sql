@@ -13,3 +13,24 @@ ON CONFLICT DO NOTHING;
 SELECT id, name, redirect_uris, scopes
 FROM oauth_clients
 WHERE id = sqlc.arg(id) AND disabled_at IS NULL;
+
+-- name: ActiveClientBindings :many
+-- Unbound browser requests count too. Never depend on a user having
+-- presented the request before the policy was withdrawn.
+SELECT g.client_id, g.client_digest FROM oauth_grants AS g
+ WHERE g.issuer = sqlc.arg(issuer) AND g.revoked_at IS NULL AND g.expires_at > sqlc.arg(at_time)
+UNION
+SELECT i.request->>'ClientID' AS client_id, i.request->>'ClientDigest' AS client_digest FROM oauth_interactions AS i
+ WHERE i.request->>'Issuer' = sqlc.arg(issuer) AND i.decided_at IS NULL AND i.expires_at > sqlc.arg(at_time)
+ORDER BY client_id,client_digest;
+
+-- name: RetireClientInteractions :exec
+UPDATE oauth_interactions SET decided_at = sqlc.arg(at_time), csrf_hash = NULL
+ WHERE request->>'Issuer' = sqlc.arg(issuer)::text AND request->>'ClientID' = sqlc.arg(client_id)::text
+   AND request->>'ClientDigest' = sqlc.arg(client_digest)::text AND decided_at IS NULL;
+
+-- name: RetireClientGrants :many
+UPDATE oauth_grants SET revoked_at = sqlc.arg(at_time)
+ WHERE issuer = sqlc.arg(issuer) AND client_id = sqlc.arg(client_id)
+   AND client_digest = sqlc.arg(client_digest) AND revoked_at IS NULL AND expires_at > sqlc.arg(at_time)
+RETURNING user_id, connection_id;

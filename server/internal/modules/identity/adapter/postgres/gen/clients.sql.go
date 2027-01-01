@@ -8,7 +8,50 @@ package gen
 import (
 	"context"
 	"time"
+
+	"uuid"
 )
+
+const activeClientBindings = `-- name: ActiveClientBindings :many
+SELECT g.client_id, g.client_digest FROM oauth_grants AS g
+ WHERE g.issuer = $1 AND g.revoked_at IS NULL AND g.expires_at > $2
+UNION
+SELECT i.request->>'ClientID' AS client_id, i.request->>'ClientDigest' AS client_digest FROM oauth_interactions AS i
+ WHERE i.request->>'Issuer' = $1 AND i.decided_at IS NULL AND i.expires_at > $2
+ORDER BY client_id,client_digest
+`
+
+type ActiveClientBindingsParams struct {
+	Issuer string
+	AtTime time.Time
+}
+
+type ActiveClientBindingsRow struct {
+	ClientID     string
+	ClientDigest string
+}
+
+// Unbound browser requests count too. Never depend on a user having
+// presented the request before the policy was withdrawn.
+func (q *Queries) ActiveClientBindings(ctx context.Context, arg ActiveClientBindingsParams) ([]ActiveClientBindingsRow, error) {
+	rows, err := q.db.Query(ctx, activeClientBindings, arg.Issuer, arg.AtTime)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ActiveClientBindingsRow
+	for rows.Next() {
+		var i ActiveClientBindingsRow
+		if err := rows.Scan(&i.ClientID, &i.ClientDigest); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
 
 const registerOAuthClient = `-- name: RegisterOAuthClient :execrows
 INSERT INTO oauth_clients (id, slot, name, redirect_uris, scopes, created_at)
@@ -67,4 +110,71 @@ func (q *Queries) RegisteredOAuthClient(ctx context.Context, id string) (Registe
 		&i.Scopes,
 	)
 	return i, err
+}
+
+const retireClientGrants = `-- name: RetireClientGrants :many
+UPDATE oauth_grants SET revoked_at = $1
+ WHERE issuer = $2 AND client_id = $3
+   AND client_digest = $4 AND revoked_at IS NULL AND expires_at > $1
+RETURNING user_id, connection_id
+`
+
+type RetireClientGrantsParams struct {
+	AtTime       *time.Time
+	Issuer       string
+	ClientID     string
+	ClientDigest string
+}
+
+type RetireClientGrantsRow struct {
+	UserID       uuid.UUID
+	ConnectionID uuid.UUID
+}
+
+func (q *Queries) RetireClientGrants(ctx context.Context, arg RetireClientGrantsParams) ([]RetireClientGrantsRow, error) {
+	rows, err := q.db.Query(ctx, retireClientGrants,
+		arg.AtTime,
+		arg.Issuer,
+		arg.ClientID,
+		arg.ClientDigest,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RetireClientGrantsRow
+	for rows.Next() {
+		var i RetireClientGrantsRow
+		if err := rows.Scan(&i.UserID, &i.ConnectionID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const retireClientInteractions = `-- name: RetireClientInteractions :exec
+UPDATE oauth_interactions SET decided_at = $1, csrf_hash = NULL
+ WHERE request->>'Issuer' = $2::text AND request->>'ClientID' = $3::text
+   AND request->>'ClientDigest' = $4::text AND decided_at IS NULL
+`
+
+type RetireClientInteractionsParams struct {
+	AtTime       *time.Time
+	Issuer       string
+	ClientID     string
+	ClientDigest string
+}
+
+func (q *Queries) RetireClientInteractions(ctx context.Context, arg RetireClientInteractionsParams) error {
+	_, err := q.db.Exec(ctx, retireClientInteractions,
+		arg.AtTime,
+		arg.Issuer,
+		arg.ClientID,
+		arg.ClientDigest,
+	)
+	return err
 }

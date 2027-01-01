@@ -24,6 +24,9 @@ CREATE TABLE oauth_interactions (
 CREATE INDEX oauth_interactions_expiry_idx ON oauth_interactions(expires_at);
 CREATE INDEX oauth_interactions_browser_idx ON oauth_interactions(browser);
 CREATE INDEX oauth_interactions_user_idx ON oauth_interactions(user_id);
+-- Client digests also cover the client id. Keep unbounded remote URLs
+-- out of btree tuples when a rollout withdraws a registration.
+CREATE INDEX oauth_interactions_client_idx ON oauth_interactions((request->>'ClientDigest')) WHERE decided_at IS NULL;
 
 CREATE TABLE oauth_proofs (
     proof_hash bytea PRIMARY KEY CHECK(octet_length(proof_hash) = 32),
@@ -54,6 +57,7 @@ CREATE TABLE oauth_grants (
 );
 CREATE UNIQUE INDEX oauth_grants_current_idx ON oauth_grants(connection_id) WHERE revoked_at IS NULL;
 CREATE INDEX oauth_grants_user_idx ON oauth_grants(user_id,client_id,created_at);
+CREATE INDEX oauth_grants_client_idx ON oauth_grants(client_digest) WHERE revoked_at IS NULL;
 CREATE INDEX oauth_grants_expiry_idx ON oauth_grants(expires_at);
 
 -- Persist the first observed ceiling once. Rejoining cannot overwrite it.
