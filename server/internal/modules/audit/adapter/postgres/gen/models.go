@@ -26,3 +26,11 @@ type ApiActivityLog struct {
 	RequestID      string
 	CreatedAt      time.Time
 }
+
+type DelegationEvent struct {
+	ID           uuid.UUID
+	ActorID      uuid.UUID
+	ConnectionID uuid.UUID
+	Event        string
+	CreatedAt    time.Time
+}

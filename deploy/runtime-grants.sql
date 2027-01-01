@@ -16,6 +16,11 @@ GRANT USAGE ON SCHEMA public TO nerve_runtime;
 
 -- The modules' tables.
 GRANT SELECT, INSERT, UPDATE, DELETE ON users, profiles, auth_sessions, api_tokens TO nerve_runtime;
+GRANT SELECT, INSERT ON oauth_clients TO nerve_runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON oauth_browsers, oauth_interactions, oauth_proofs, oauth_grants, oauth_credentials TO nerve_runtime;
+GRANT SELECT, INSERT ON oauth_project_limits TO nerve_runtime;
+GRANT SELECT, INSERT, DELETE, UPDATE ON delegation_events TO nerve_runtime;
+GRANT SELECT, INSERT, UPDATE ON workspace_permission_guards TO nerve_runtime;
 GRANT SELECT, INSERT, UPDATE, DELETE ON workspaces, workspace_members, workspace_user_properties, workspace_member_invites
     TO nerve_runtime;
 GRANT SELECT, INSERT, UPDATE, DELETE ON projects, project_members, project_user_properties, states, labels TO nerve_runtime;

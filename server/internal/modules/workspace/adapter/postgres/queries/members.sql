@@ -41,7 +41,8 @@ RETURNING id, workspace_id, member_id, role, is_active, created_at;
 -- deleteWorkspace's cascade: every undeleted membership of the workspace, active or not, one statement in scan order
 -- under the workspace's FOR NO KEY UPDATE (M3 design 3.6 convention 5). A row deleted before keeps its time.
 UPDATE workspace_members
-SET deleted_at = sqlc.arg(now)::timestamptz, updated_at = sqlc.arg(now), updated_by_id = sqlc.arg(deleted_by)::uuid
+SET membership_epoch = membership_epoch + CASE WHEN is_active THEN 1 ELSE 0 END,
+    deleted_at = sqlc.arg(now)::timestamptz, updated_at = sqlc.arg(now), updated_by_id = sqlc.arg(deleted_by)::uuid
 WHERE workspace_id = sqlc.arg(workspace_id) AND deleted_at IS NULL;
 
 -- name: ActiveRole :one
@@ -70,7 +71,7 @@ ORDER BY m.member_id;
 -- pair, so a deleted one, which keeps its columns, is the only other row the pair can name. An ended one is not ended
 -- again: its ender and moment stay.
 UPDATE workspace_members
-SET is_active = false, updated_at = sqlc.arg(now), updated_by_id = sqlc.arg(ended_by)::uuid
+SET is_active = false, membership_epoch = membership_epoch + 1, updated_at = sqlc.arg(now), updated_by_id = sqlc.arg(ended_by)::uuid
 WHERE workspace_id = sqlc.arg(workspace_id) AND member_id = sqlc.arg(member_id) AND deleted_at IS NULL AND is_active;
 
 -- name: HasOtherAdmin :one

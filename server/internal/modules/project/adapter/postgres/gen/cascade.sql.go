@@ -39,7 +39,8 @@ func (q *Queries) DeleteLabels(ctx context.Context, arg DeleteLabelsParams) erro
 
 const deleteProjectMembers = `-- name: DeleteProjectMembers :exec
 UPDATE project_members
-SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
+SET membership_epoch = membership_epoch + CASE WHEN is_active THEN 1 ELSE 0 END,
+    deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
 WHERE workspace_id = $3 AND ($4::uuid IS NULL OR project_id = $4)
   AND deleted_at IS NULL
 `
@@ -169,7 +170,7 @@ func (q *Queries) DemoteMemberships(ctx context.Context, arg DemoteMembershipsPa
 
 const endMemberships = `-- name: EndMemberships :exec
 UPDATE project_members
-SET is_active = false, updated_at = $1::timestamptz, updated_by_id = $2::uuid
+SET is_active = false, membership_epoch = membership_epoch + 1, updated_at = $1::timestamptz, updated_by_id = $2::uuid
 WHERE project_id = ANY ($3::uuid[]) AND member_id = $4 AND is_active AND deleted_at IS NULL
 `
 

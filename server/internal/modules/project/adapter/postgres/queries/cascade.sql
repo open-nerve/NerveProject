@@ -11,7 +11,8 @@ WHERE workspace_id = sqlc.arg(workspace_id) AND (sqlc.narg(project_id)::uuid IS 
 -- name: DeleteProjectMembers :exec
 -- The memberships of those projects, active and ended ones alike.
 UPDATE project_members
-SET deleted_at = sqlc.arg(now)::timestamptz, updated_at = sqlc.arg(now), updated_by_id = sqlc.arg(deleted_by)::uuid
+SET membership_epoch = membership_epoch + CASE WHEN is_active THEN 1 ELSE 0 END,
+    deleted_at = sqlc.arg(now)::timestamptz, updated_at = sqlc.arg(now), updated_by_id = sqlc.arg(deleted_by)::uuid
 WHERE workspace_id = sqlc.arg(workspace_id) AND (sqlc.narg(project_id)::uuid IS NULL OR project_id = sqlc.narg(project_id))
   AND deleted_at IS NULL;
 
@@ -88,7 +89,7 @@ SELECT EXISTS (
 -- The last step, one statement under the projects' locks (convention 5): the account's active memberships of the
 -- projects end, at the moment and by the account given; the rows stay, and an ended or deleted one keeps its columns.
 UPDATE project_members
-SET is_active = false, updated_at = sqlc.arg(now)::timestamptz, updated_by_id = sqlc.arg(ended_by)::uuid
+SET is_active = false, membership_epoch = membership_epoch + 1, updated_at = sqlc.arg(now)::timestamptz, updated_by_id = sqlc.arg(ended_by)::uuid
 WHERE project_id = ANY (sqlc.arg(project_ids)::uuid[]) AND member_id = sqlc.arg(member_id) AND is_active AND deleted_at IS NULL;
 
 -- name: LockWorkspaceProjects :many

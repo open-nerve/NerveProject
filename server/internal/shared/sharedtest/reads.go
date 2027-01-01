@@ -15,6 +15,7 @@ import (
 // verb alone. TestEachPortMethodIsAReadOrAWrite holds the ports' methods to this
 // list and its own list of the writes.
 var reads = []string{
+	"RegisteredOAuthClient", "Resolve", "Revalidate", "PermissionUsersForWorkspace",
 	"Authenticate", "Recheck", "RecheckCurrent", "ProtectBrowser", "ProtectGrant", "ProtectLease",
 	// What is asked of the store and of the other modules.
 	"ActiveHooks", "ActiveRole", "ActiveRoles", "Activities", "Ancestry", "APITokenByHash", "APITokenByID", "ArchiveProjects", "AssetProject",

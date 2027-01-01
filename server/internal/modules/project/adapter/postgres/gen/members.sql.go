@@ -63,7 +63,7 @@ func (q *Queries) CreateMember(ctx context.Context, arg CreateMemberParams) erro
 
 const endMember = `-- name: EndMember :execrows
 UPDATE project_members
-SET is_active = false, updated_at = $1, updated_by_id = $2::uuid
+SET is_active = false, membership_epoch = membership_epoch + 1, updated_at = $1, updated_by_id = $2::uuid
 WHERE project_id = $3 AND member_id = $4 AND is_active AND deleted_at IS NULL
 `
 

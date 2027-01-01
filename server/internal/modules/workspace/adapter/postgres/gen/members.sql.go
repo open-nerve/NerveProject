@@ -105,7 +105,8 @@ func (q *Queries) CreateMember(ctx context.Context, arg CreateMemberParams) erro
 
 const deleteWorkspaceMembers = `-- name: DeleteWorkspaceMembers :exec
 UPDATE workspace_members
-SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
+SET membership_epoch = membership_epoch + CASE WHEN is_active THEN 1 ELSE 0 END,
+    deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
 WHERE workspace_id = $3 AND deleted_at IS NULL
 `
 
@@ -124,7 +125,7 @@ func (q *Queries) DeleteWorkspaceMembers(ctx context.Context, arg DeleteWorkspac
 
 const endMember = `-- name: EndMember :execrows
 UPDATE workspace_members
-SET is_active = false, updated_at = $1, updated_by_id = $2::uuid
+SET is_active = false, membership_epoch = membership_epoch + 1, updated_at = $1, updated_by_id = $2::uuid
 WHERE workspace_id = $3 AND member_id = $4 AND deleted_at IS NULL AND is_active
 `
 

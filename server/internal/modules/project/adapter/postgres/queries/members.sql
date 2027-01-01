@@ -54,7 +54,7 @@ RETURNING id, project_id, member_id, role, created_at;
 -- removeProjectMember and leaveProject, under the project's FOR NO KEY UPDATE (M3 design 3.5, 3.7): the account's
 -- active membership of the project ends, at the moment and by the account given; the row stays, its role too.
 UPDATE project_members
-SET is_active = false, updated_at = sqlc.arg(now), updated_by_id = sqlc.arg(ended_by)::uuid
+SET is_active = false, membership_epoch = membership_epoch + 1, updated_at = sqlc.arg(now), updated_by_id = sqlc.arg(ended_by)::uuid
 WHERE project_id = sqlc.arg(project_id) AND member_id = sqlc.arg(member_id) AND is_active AND deleted_at IS NULL;
 
 -- name: HasOtherAdmin :one

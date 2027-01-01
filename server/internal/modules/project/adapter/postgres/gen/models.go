@@ -54,17 +54,18 @@ type Project struct {
 }
 
 type ProjectMember struct {
-	ID          uuid.UUID
-	WorkspaceID uuid.UUID
-	ProjectID   uuid.UUID
-	MemberID    uuid.UUID
-	Role        int16
-	IsActive    bool
-	CreatedByID *uuid.UUID
-	UpdatedByID *uuid.UUID
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-	DeletedAt   *time.Time
+	ID              uuid.UUID
+	WorkspaceID     uuid.UUID
+	ProjectID       uuid.UUID
+	MemberID        uuid.UUID
+	Role            int16
+	IsActive        bool
+	CreatedByID     *uuid.UUID
+	UpdatedByID     *uuid.UUID
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+	DeletedAt       *time.Time
+	MembershipEpoch int64
 }
 
 type ProjectUserProperty struct {
