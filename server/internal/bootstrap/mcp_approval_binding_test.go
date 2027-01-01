@@ -187,6 +187,10 @@ func TestMCPApprovalCannotFollowBrowserSwitch(t *testing.T) {
 	if status, _ := browserCall(t, p.world.contract, p.world.base, login, nil, testPublicURL); status != 200 || check() != nil {
 		t.Fatal("independent browser invalidated a decision")
 	}
+	rows, err := p.service.Approvals(p.ctx)
+	if err != nil || len(rows) != 2 || rows[0].Status == "expired" || rows[1].Status == "expired" {
+		t.Fatal("valid decisions falsely expired", err)
+	}
 	if status, _ := browserCall(t, p.world.contract, p.world.base, login, p.cookie, testPublicURL); status != 200 || check() == nil {
 		t.Fatal("stale decision after same-browser login")
 	}
@@ -198,5 +202,34 @@ func TestMCPApprovalCannotFollowBrowserSwitch(t *testing.T) {
 	}
 	p.record(t, id, "prepared")
 	p.record(t, other, "approval_required")
+	rows, err = p.service.Approvals(p.ctx)
+	if err != nil || len(rows) != 2 || rows[0].Status != "expired" || rows[1].Status != "expired" {
+		t.Fatal("inactive browser still actionable in the owner list", err)
+	}
 	p.exchangeRig.access(t, p.access, true)
+}
+
+func TestMCPApprovalDoesNotRenewPasswordProof(t *testing.T) {
+	t.Parallel()
+	p := setupPendingDecision(t)
+	id := p.freeze(t, true)
+	token := p.review(t, id)
+	proof, err := p.service.VerifyApproval(p.ctx, id, token, "Tr0ub4dor&3")
+	if err != nil {
+		t.Fatal(err)
+	}
+	until := p.clock.Now().Add(5 * time.Minute).Truncate(time.Microsecond)
+	p.clock.Advance(4 * time.Minute)
+	if err := p.service.DecideApproval(p.ctx, id, token, true, proof); err != nil {
+		t.Fatal(err)
+	}
+	approved := p.record(t, id, "prepared")
+	if approved.Approval == nil || !approved.Approval.ExpiresAt.Equal(until) || !approved.ExpiresAt.After(until) {
+		t.Fatal("approval restarted the proof window")
+	}
+	p.clock.Advance(time.Minute)
+	rows, err := p.service.Approvals(p.ctx)
+	if err != nil || len(rows) != 1 || rows[0].Status != "expired" {
+		t.Fatal("expired proof still actionable in the owner list", err)
+	}
 }

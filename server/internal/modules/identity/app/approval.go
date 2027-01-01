@@ -25,6 +25,7 @@ type ApprovalRecord struct {
 	HighRisk                                         bool
 	CreatedAt, ExpiresAt                             time.Time
 	Steps, Completed                                 int
+	Bound                                            *ApprovalSubject
 	Changes                                          []string
 }
 
@@ -73,6 +74,9 @@ func (s *Delegations) approvalBinding(ctx context.Context, user, session uuid.UU
 		read = s.Store.ShareBrowser
 	}
 	b, err := read(ctx, key)
+	if err != nil && !errors.Is(err, ErrNotFound) {
+		return err
+	}
 	if err != nil || b.Generation != generation || b.UserID == nil || *b.UserID != user || b.SessionID == nil || *b.SessionID != session {
 		return shared.Forbidden()
 	}
@@ -102,6 +106,9 @@ func (s *Delegations) Approvals(ctx context.Context) ([]ApprovalRecord, error) {
 		byID[g.ID] = g
 	}
 	result := []ApprovalRecord{}
+	// A login on another device must leave this browser's decisions untouched.
+	// Check each distinct binding at most once, on this read only.
+	valid := map[ApprovalSubject]bool{}
 	for _, row := range rows {
 		g, ok := byID[row.Grant]
 		if !ok || !s.approvalGrant(row, g, actor.UserID) {
@@ -111,7 +118,20 @@ func (s *Delegations) Approvals(ctx context.Context) ([]ApprovalRecord, error) {
 		if err := json.Unmarshal(g.Selection, &x); err != nil {
 			return nil, err
 		}
-		row.Connection, row.Application, row.Changes = x.Name, x.Application, nil
+		if p := row.Bound; p != nil && (row.Status == "prepared" || row.Status == "approval_required") {
+			if _, known := valid[*p]; !known {
+				err := s.CheckApprovalBinding(ctx, actor.UserID, p.SessionID, p.BrowserKey, p.BrowserEpoch)
+				var denied *shared.Error
+				if err != nil && (!errors.As(err, &denied) || (denied.Kind != shared.KindForbidden && denied.Kind != shared.KindUnauthenticated)) {
+					return nil, err
+				}
+				valid[*p] = err == nil && p.UserID == actor.UserID
+			}
+			if !valid[*p] {
+				row.Status = "expired"
+			}
+		}
+		row.Connection, row.Application, row.Changes, row.Bound = x.Name, x.Application, nil, nil
 		result = append(result, row)
 	}
 	return result, nil

@@ -51,8 +51,11 @@ func (o operationReviews) Recent(ctx context.Context, user uuid.UUID, now time.T
 		}
 		seen[r.ID] = true
 		item := approvalRecord(r)
-		if p := r.Approval; p != nil && !p.ApprovedAt.IsZero() && p.ExpiresAt.Before(item.ExpiresAt) {
-			item.ExpiresAt = p.ExpiresAt
+		if p := r.Approval; p != nil {
+			item.Bound = &identity.ApprovalSubject{UserID: p.UserID, SessionID: p.SessionID, BrowserKey: p.BrowserKey, BrowserEpoch: p.BrowserEpoch}
+			if !p.ApprovedAt.IsZero() && p.ExpiresAt.Before(item.ExpiresAt) {
+				item.ExpiresAt = p.ExpiresAt
+			}
 		}
 		if r.FailureCode == "rejected" {
 			item.Status = "rejected"
