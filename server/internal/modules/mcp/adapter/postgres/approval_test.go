@@ -26,7 +26,9 @@ func (f fixture) bind(t *testing.T, op app.OperationRecord, p app.OperationAppro
 }
 func (f fixture) decide(t *testing.T, op app.OperationRecord, a *app.OperationApproval, now time.Time) error {
 	t.Helper()
-	return f.tx.WithinTx(t.Context(), func(ctx context.Context) error { return f.s.RecordDecision(ctx, op.Binding.User, op.ID, op.PlanDigest, a, now) })
+	return f.tx.WithinTx(t.Context(), func(ctx context.Context) error {
+		return f.s.RecordDecision(ctx, op.Binding.User, op.ID, op.PlanDigest, a, now)
+	})
 }
 func TestMCPOwnerApproval(t *testing.T) {
 	t.Parallel()
