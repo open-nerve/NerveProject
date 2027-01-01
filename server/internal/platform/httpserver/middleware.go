@@ -65,12 +65,29 @@ func RequestID(ctx context.Context) string {
 	return id
 }
 
-// withRequestID keeps the caller's X-Request-Id when it is a safe token and
-// otherwise assigns a new UUIDv7. The ID is echoed in the response.
+// The protocol endpoints can receive secrets that look like safe request
+// IDs. Use a server-generated UUID and never log user-controlled suffixes.
+func protectedPath(path string) string {
+	for _, root := range []string{"/api/mcp", "/api/oauth", "/api/v0/me/consents", "/api/v0/me/connections"} {
+		if path == root || strings.HasPrefix(path, root+"/") {
+			return root
+		}
+	}
+	return ""
+}
+
+func logPath(path string) string {
+	if root := protectedPath(path); root != "" {
+		return root
+	}
+	return path
+}
+
+// The ID is also echoed in the response.
 func withRequestID(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		id := r.Header.Get(HeaderRequestID)
-		if !validRequestID(id) {
+		if !validRequestID(id) || protectedPath(r.URL.Path) != "" {
 			id = uuid.NewV7().String()
 		}
 		w.Header().Set(HeaderRequestID, id)
@@ -112,10 +129,13 @@ func withRecover(logger *slog.Logger, next http.Handler) http.Handler {
 			if v == http.ErrAbortHandler { //nolint:errorlint // deliberate abort, the value itself: let net/http handle it
 				panic(v)
 			}
+			if protectedPath(r.URL.Path) != "" {
+				v = "redacted"
+			}
 			logger.ErrorContext(r.Context(), "panic serving request",
 				slog.String("request_id", RequestID(r.Context())),
 				slog.String("method", r.Method),
-				slog.String("path", r.URL.Path),
+				slog.String("path", logPath(r.URL.Path)),
 				slog.Any("panic", v),
 				slog.String("stack", string(debug.Stack())),
 			)
@@ -157,7 +177,7 @@ func withAccessLog(logger *slog.Logger, next http.Handler) http.Handler {
 			logger.LogAttrs(r.Context(), level, "http request",
 				slog.String("request_id", RequestID(r.Context())),
 				slog.String("method", r.Method),
-				slog.String("path", r.URL.Path),
+				slog.String("path", logPath(r.URL.Path)),
 				slog.Int("status", status),
 				slog.Duration("duration", time.Since(start)),
 			)

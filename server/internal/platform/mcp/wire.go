@@ -20,6 +20,8 @@ const (
 type Request struct {
 	Version, Method, Name string
 	ID, Params            json.RawMessage
+	Arguments, CancelID   json.RawMessage
+	Cursor                string
 }
 
 // Failure contains a JSON-RPC error object and its HTTP status. The envelope's
@@ -62,6 +64,7 @@ type parameters struct {
 	Capabilities jsontext.Value `json:"capabilities"`
 	Meta         jsontext.Value `json:"_meta"`
 	RequestID    jsontext.Value `json:"requestId"`
+	Reason       string         `json:"reason"`
 }
 
 type metadata struct {
@@ -80,7 +83,7 @@ func validID(id jsontext.Value) bool {
 func Decode(h http.Header, body []byte) (Request, *Failure) {
 	var req Request
 	var e envelope
-	if err := jsonv2.Unmarshal(body, &e); err != nil {
+	if err := jsonv2.Unmarshal(body, &e, jsonv2.RejectUnknownMembers(true)); err != nil {
 		if !json.Valid(body) {
 			return req, &Failure{Status: 400, Code: -32700, Message: "Parse error"}
 		}
@@ -92,7 +95,7 @@ func Decode(h http.Header, body []byte) (Request, *Failure) {
 	}
 	req = Request{ID: json.RawMessage(e.ID), Method: e.Method, Params: json.RawMessage(e.Params)}
 	var p parameters
-	if e.Params != nil && (e.Params.Kind() != '{' || jsonv2.Unmarshal(e.Params, &p) != nil) {
+	if e.Params != nil && (e.Params.Kind() != '{' || jsonv2.Unmarshal(e.Params, &p, jsonv2.RejectUnknownMembers(true)) != nil) {
 		return req, invalidParams()
 	}
 	var meta metadata
@@ -134,6 +137,9 @@ func (req *Request) checkEdition(h http.Header, p parameters, meta metadata) *Fa
 		}
 		req.Version = Legacy
 		return nil
+	}
+	if p.Version != "" || p.Client != nil || p.Capabilities != nil {
+		return mismatch()
 	}
 	if version == Legacy {
 		if modern {
@@ -180,16 +186,31 @@ func (req *Request) checkMethod(h http.Header, p parameters) *Failure {
 			if !validID(p.RequestID) {
 				return invalidParams()
 			}
+			req.CancelID = json.RawMessage(p.RequestID)
 			return nil
 		}
 	case "tools/list":
-		if p.Cursor != nil && p.Cursor.Kind() != '"' {
+		if p.Cursor != nil && (p.Cursor.Kind() != '"' || jsonv2.Unmarshal(p.Cursor, &req.Cursor) != nil || req.Cursor == "") {
 			return invalidParams()
 		}
 		return nil
 	case "tools/call":
 		if jsonv2.Unmarshal(p.Name, &req.Name) != nil || req.Name == "" || p.Arguments != nil && p.Arguments.Kind() != '{' {
 			return invalidParams()
+		}
+		req.Arguments = json.RawMessage(p.Arguments)
+		if req.Arguments == nil {
+			req.Arguments = json.RawMessage("{}")
+		}
+		var fields map[string]jsontext.Value
+		if err := jsonv2.Unmarshal(req.Arguments, &fields); err != nil {
+			return invalidParams()
+		}
+		for key := range fields {
+			switch strings.ToLower(key) {
+			case "caller", "actor", "principal", "workspace_id", "workspaceid", "role", "grant_id", "session_id", "client_id":
+				return invalidParams()
+			}
 		}
 		name := h.Get("Mcp-Name")
 		if req.Version == Legacy && name == "" {
