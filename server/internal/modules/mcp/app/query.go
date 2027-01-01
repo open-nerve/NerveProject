@@ -87,10 +87,13 @@ func (q Query) associated(kind string, continuation bool) []byte {
 }
 
 func (q Query) encode(kind string, data []byte, continuation bool) string {
+	return q.encodeUntil(kind, data, continuation, q.Now.Add(15*time.Minute))
+}
+func (q Query) encodeUntil(kind string, data []byte, continuation bool, deadline time.Time) string {
 	if q.Box == nil || kind == "" || len(data) > 24576 {
 		return ""
 	}
-	deadline := q.Now.Add(15 * time.Minute)
+
 	plain := binary.BigEndian.AppendUint64(nil, uint64(deadline.Unix()))
 	sealed := q.Box.Seal(append(plain, data...), q.associated(kind, continuation))
 	return base64.RawURLEncoding.EncodeToString(sealed)

@@ -95,6 +95,9 @@ func (c Catalog) Choices() Choices {
 	for _, t := range c {
 		for _, b := range t.Branches {
 			m[b.Right] = true
+			for _, k := range b.Requires {
+				m[k] = true
+			}
 			for _, e := range b.Effects {
 				if scopedEffect(e) {
 					m[b.Right+"@"+e] = true
@@ -238,6 +241,9 @@ func (b Branch) validateEffects(tool string) error {
 
 func (m Choices) put(key string, a Argument) {
 	m[key] = true
+	for _, required := range a.Requires {
+		m[required] = true
+	}
 	if a.Needs != "" {
 		m[a.Needs] = true
 	}
