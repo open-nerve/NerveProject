@@ -1,10 +1,16 @@
--- name: EnsurePermissionGuards :exec
--- Called in the same order as the row locks. An uncommitted first use by
--- another transaction is waited for before the lock query's new snapshot.
+-- name: HavePermissionGuards :one
+-- A batch may take ordered row locks only if it need not INSERT a later
+-- key ahead of an earlier existing one. This read takes no row locks.
+SELECT count(*) = cardinality(sqlc.arg(user_ids)::uuid[]) AS complete
+FROM workspace_permission_guards
+WHERE workspace_id = sqlc.arg(workspace_id)::uuid AND user_id = ANY(sqlc.arg(user_ids)::uuid[]);
+
+-- name: EnsurePermissionGuard :exec
+-- First use can wait on another INSERT. Always lock the resulting row
+-- again with a fresh statement snapshot at READ COMMITTED.
 INSERT INTO workspace_permission_guards (workspace_id, user_id)
-SELECT sqlc.arg(workspace_id)::uuid, u.id
-FROM unnest(sqlc.arg(user_ids)::uuid[]) AS u(id)
-ORDER BY u.id ON CONFLICT (workspace_id, user_id) DO NOTHING;
+VALUES (sqlc.arg(workspace_id)::uuid, sqlc.arg(user_id)::uuid)
+ON CONFLICT (workspace_id, user_id) DO NOTHING;
 
 -- name: SharePermissionGuards :many
 SELECT user_id FROM workspace_permission_guards

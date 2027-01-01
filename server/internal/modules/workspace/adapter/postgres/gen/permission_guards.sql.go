@@ -11,23 +11,42 @@ import (
 	"uuid"
 )
 
-const ensurePermissionGuards = `-- name: EnsurePermissionGuards :exec
+const ensurePermissionGuard = `-- name: EnsurePermissionGuard :exec
 INSERT INTO workspace_permission_guards (workspace_id, user_id)
-SELECT $1::uuid, u.id
-FROM unnest($2::uuid[]) AS u(id)
-ORDER BY u.id ON CONFLICT (workspace_id, user_id) DO NOTHING
+VALUES ($1::uuid, $2::uuid)
+ON CONFLICT (workspace_id, user_id) DO NOTHING
 `
 
-type EnsurePermissionGuardsParams struct {
+type EnsurePermissionGuardParams struct {
 	WorkspaceID uuid.UUID
-	UserIds     []uuid.UUID
+	UserID      uuid.UUID
 }
 
-// Called in the same order as the row locks. An uncommitted first use by
-// another transaction is waited for before the lock query's new snapshot.
-func (q *Queries) EnsurePermissionGuards(ctx context.Context, arg EnsurePermissionGuardsParams) error {
-	_, err := q.db.Exec(ctx, ensurePermissionGuards, arg.WorkspaceID, arg.UserIds)
+// First use can wait on another INSERT. Always lock the resulting row
+// again with a fresh statement snapshot at READ COMMITTED.
+func (q *Queries) EnsurePermissionGuard(ctx context.Context, arg EnsurePermissionGuardParams) error {
+	_, err := q.db.Exec(ctx, ensurePermissionGuard, arg.WorkspaceID, arg.UserID)
 	return err
+}
+
+const havePermissionGuards = `-- name: HavePermissionGuards :one
+SELECT count(*) = cardinality($1::uuid[]) AS complete
+FROM workspace_permission_guards
+WHERE workspace_id = $2::uuid AND user_id = ANY($1::uuid[])
+`
+
+type HavePermissionGuardsParams struct {
+	UserIds     []uuid.UUID
+	WorkspaceID uuid.UUID
+}
+
+// A batch may take ordered row locks only if it need not INSERT a later
+// key ahead of an earlier existing one. This read takes no row locks.
+func (q *Queries) HavePermissionGuards(ctx context.Context, arg HavePermissionGuardsParams) (bool, error) {
+	row := q.db.QueryRow(ctx, havePermissionGuards, arg.UserIds, arg.WorkspaceID)
+	var complete bool
+	err := row.Scan(&complete)
+	return complete, err
 }
 
 const lockPermissionGuards = `-- name: LockPermissionGuards :many

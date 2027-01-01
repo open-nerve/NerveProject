@@ -74,23 +74,59 @@ func (s *Store) ProtectMemberships(ctx context.Context, locks []app.PermissionLo
 			}
 			users = append(users, item.UserID)
 		}
-		ids := gen.EnsurePermissionGuardsParams{WorkspaceID: first.WorkspaceID, UserIds: users}
-		if err := q.EnsurePermissionGuards(ctx, ids); err != nil {
+		if err := lockGroup(ctx, q, first, users); err != nil {
 			return err
 		}
-		var held []uuid.UUID
-		if first.Exclusive {
-			held, err = q.LockPermissionGuards(ctx, gen.LockPermissionGuardsParams(ids))
-		} else {
-			held, err = q.SharePermissionGuards(ctx, gen.SharePermissionGuardsParams(ids))
-		}
+		ordered = ordered[len(users):]
+	}
+	return nil
+}
+
+// lockGroup batches only established keys. With established A and absent B,
+// inserting B before waiting on A inverts the order against a writer which
+// already holds A and still needs B. The count is only a batching hint.
+// Every batch must still return exactly the requested rows under lock.
+func lockGroup(ctx context.Context, q *gen.Queries, first app.PermissionLock, users []uuid.UUID) error {
+	if len(users) > 1 {
+		complete, err := q.HavePermissionGuards(ctx, gen.HavePermissionGuardsParams{WorkspaceID: first.WorkspaceID, UserIds: users})
 		if err != nil {
 			return err
 		}
-		if !slices.Equal(users, held) {
-			return fmt.Errorf("permission lock: a required guard is missing")
+		if !complete {
+			for i := range users {
+				if err := lockRows(ctx, q, first, users[i:i+1]); err != nil {
+					return err
+				}
+			}
+			return nil
 		}
-		ordered = ordered[len(users):]
+	}
+	return lockRows(ctx, q, first, users)
+}
+
+func lockRows(ctx context.Context, q *gen.Queries, first app.PermissionLock, users []uuid.UUID) error {
+	ids := gen.LockPermissionGuardsParams{WorkspaceID: first.WorkspaceID, UserIds: users}
+	take := func() ([]uuid.UUID, error) {
+		if first.Exclusive {
+			return q.LockPermissionGuards(ctx, ids)
+		}
+		return q.SharePermissionGuards(ctx, gen.SharePermissionGuardsParams(ids))
+	}
+	held, err := take()
+	if err != nil {
+		return err
+	}
+	if len(held) == 0 && len(users) == 1 {
+		if err := q.EnsurePermissionGuard(ctx, gen.EnsurePermissionGuardParams{WorkspaceID: first.WorkspaceID, UserID: users[0]}); err != nil {
+			return err
+		}
+		held, err = take()
+		if err != nil {
+			return err
+		}
+	}
+	if !slices.Equal(users, held) {
+		return fmt.Errorf("permission lock: a required guard is missing")
 	}
 	return nil
 }
