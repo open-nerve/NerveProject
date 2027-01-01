@@ -1,5 +1,7 @@
 # M9 / P3 MCP 协议与六个只读工具
 
+**阶段结论**　[验收记录](../reviews/P3-mcp-reads-review.md) · 六项只读工具，允许进入 P4
+
 [总设计](../M9-design.md) · [前置规格](P2-oauth-connections.md) · [实施计划](../plans/P3-mcp-reads.md) · [工具目录](../tool-catalog.md) · [实施前审查](../reviews/M9-design-review.md)
 
 ## 1. 目标与边界

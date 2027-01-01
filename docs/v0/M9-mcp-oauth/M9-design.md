@@ -254,7 +254,7 @@ Agent 只收可执行分支。已知编号直接办理，同名集中澄清，�
 |---|---|---:|---|---|---|
 | P1 契约与共用端口 | 已通过 | 7 | P1-A1–A6 | [规格](specs/P1-contracts-ports.md) · [计划](plans/P1-contracts-ports.md) | [P1 评审](reviews/P1-contracts-ports-review.md) · 0 个线上工具，允许进入 P2 |
 | P2 OAuth 与连接管理 | 已通过 | 8 | P2-A1–A6 | [规格](specs/P2-oauth-connections.md) · [计划](plans/P2-oauth-connections.md) | [P2 评审](reviews/P2-oauth-connections-review.md) · 0 个线上工具，允许进入 P3 |
-| P3 MCP 协议与只读查询 | 未开始 | 9 | P3-A1–A6 | [规格](specs/P3-mcp-reads.md) · [计划](plans/P3-mcp-reads.md) | 待实施 |
+| P3 MCP 协议与只读查询 | 已通过 | 9 | P3-A1–A6 | [规格](specs/P3-mcp-reads.md) · [计划](plans/P3-mcp-reads.md) | [P3 评审](reviews/P3-mcp-reads-review.md) · 六项只读工具，允许进入 P4 |
 | P4 工作项、批准与续办 | 未开始 | 9 | P4-A1–A7 | [规格](specs/P4-issue-operations.md) · [计划](plans/P4-issue-operations.md) | 待实施 |
 | P5 规划、协作与个人数据 | 未开始 | 11 | P5-A1–A8 | [规格](specs/P5-planning-personal.md) · [计划](plans/P5-planning-personal.md) | 待实施 |
 | P6 管理与本人审计 | 未开始 | 8 | P6-A1–A7 | [规格](specs/P6-admin-audit.md) · [计划](plans/P6-admin-audit.md) | 待实施 |

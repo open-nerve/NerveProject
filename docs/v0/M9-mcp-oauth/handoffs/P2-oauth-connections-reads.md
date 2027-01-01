@@ -1,5 +1,5 @@
 ---
-status: open
+status: closed
 from: M9/P2
 to: M9/P3
 created: 2027-01-01
@@ -13,3 +13,5 @@ created: 2027-01-01
 - P2 生产没有候选能力。以已验收的目录分支为上限，按目标和原生权限填充具体动作及字段。区别工作区级与逐项目权限，保护 OwnOnly、代次和历史上限。保留旧授权不能随发版扩大的反例。隔离夹具只服务测试，不能经配置切入生产。
 - [Access](../../../../server/internal/modules/identity/app/exchange.go) 在入站验证和记录最近使用。读回答正式发送前在原快照之外调用 `RevalidateRead` 并对本次实际用过的全部目标和字段核对差异，失权不得把原结果交给客户端。P2 返回的项目数组仅限私有探针，不是线上报文。
 - 继续使用 [私有项目](../../../../e2e/playwright.config.ts)与 [独立客户端](../../../../e2e/fixtures/connections.ts)。L5–L8 的 MCP 版走真实协议，不把探针结果当工具结果。
+
+2027-01-01 已接收并验证。见 [P3 评审](../reviews/P3-mcp-reads-review.md)。
