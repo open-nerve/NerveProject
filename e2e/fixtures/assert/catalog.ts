@@ -7,7 +7,7 @@ import { imageReferenceOIDs } from "./image-references";
 // design 3.6), so that a table or a key a later phase adds is read too.
 
 /**
- * The tables under parent: each table whose foreign key names parent. Consent records retain historical IDs.
+ * The tables under parent: each table whose foreign key names parent. Consent and MCP call records retain historical IDs.
  * Every other table with a column named column must have a physical foreign key. Both lists sort their names under "C":
  * a regclass's text would sort under the database's collation and an information_schema name under "C", two orders
  * that differ (issues, issue_subscribers).
@@ -48,8 +48,23 @@ async function tablesUnder(db: Database, parent: string, column: string): Promis
     },
   ]);
   expect(withColumn).toContainEqual({ name: history });
+  const historical = new Set([history]);
+  if (workspace) {
+    // The audit module expires these rows on its own schedule. Verify
+    // ownership and the historical identifier before excluding only this table.
+    const audit = await db.query(
+      `SELECT format_type(a.atttypid, a.atttypmod) AS type, a.attnotnull AS required,
+              EXISTS(SELECT FROM pg_constraint c WHERE c.contype='f'
+                     AND (c.conrelid=a.attrelid OR c.confrelid=a.attrelid)) AS linked
+       FROM pg_attribute a WHERE a.attrelid='mcp_calls'::regclass AND a.attname='workspace_id'
+         AND a.attnum>0 AND NOT a.attisdropped`
+    );
+    expect(audit).toEqual([{ type: "uuid", required: true, linked: false }]);
+    expect(withColumn).toContainEqual({ name: "mcp_calls" });
+    historical.add("mcp_calls");
+  }
   expect(tables, `the owners under ${parent} with ${column}`).toEqual(
-    withColumn.filter(({ name }) => name !== history)
+    withColumn.filter(({ name }) => !historical.has(name))
   );
   return tables.map(({ name }) => name);
 }
