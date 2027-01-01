@@ -308,6 +308,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
+                /** @description Stable ID of a connection owned by the signed-in account. This is distinct from the client ID. */
                 connection_id: string;
             };
             cookie?: never;
@@ -330,6 +331,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
+                /** @description Stable ID of a connection owned by the signed-in account. This is distinct from the client ID. */
                 connection_id: string;
             };
             cookie?: never;
@@ -8910,6 +8912,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Stable ID of a connection owned by the signed-in account. This is distinct from the client ID. */
                 connection_id: string;
             };
             cookie?: never;
@@ -8933,6 +8936,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Stable ID of a connection owned by the signed-in account. This is distinct from the client ID. */
                 connection_id: string;
             };
             cookie?: never;

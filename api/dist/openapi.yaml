@@ -635,6 +635,7 @@ paths:
   /api/v0/me/connections/{connection_id}:
     parameters:
       - name: connection_id
+        description: Stable ID of a connection owned by the signed-in account. This is distinct from the client ID.
         in: path
         required: true
         schema:
@@ -662,6 +663,7 @@ paths:
   /api/v0/me/connections/{connection_id}/disconnect:
     parameters:
       - name: connection_id
+        description: Stable ID of a connection owned by the signed-in account. This is distinct from the client ID.
         in: path
         required: true
         schema:

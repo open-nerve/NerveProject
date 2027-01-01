@@ -741,6 +741,7 @@
       "parameters": [
         {
           "name": "connection_id",
+          "description": "Stable ID of a connection owned by the signed-in account. This is distinct from the client ID.",
           "in": "path",
           "required": true,
           "schema": {
@@ -785,6 +786,7 @@
       "parameters": [
         {
           "name": "connection_id",
+          "description": "Stable ID of a connection owned by the signed-in account. This is distinct from the client ID.",
           "in": "path",
           "required": true,
           "schema": {
