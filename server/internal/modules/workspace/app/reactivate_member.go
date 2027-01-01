@@ -103,7 +103,10 @@ func (u *ReactivateMember) Execute(ctx context.Context, slug, email string) (Rea
 			return err
 		}
 		r.EndedProjectMemberships, err = u.d.Counts.CountInactive(ctx, workspaceID, userID)
-		return err
+		if err != nil {
+			return err
+		}
+		return protectMember(ctx, u.d.Members, workspaceID, userID)
 	})
 	if err != nil {
 		return Reactivation{}, err

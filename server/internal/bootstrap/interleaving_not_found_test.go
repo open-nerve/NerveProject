@@ -32,14 +32,20 @@ import (
 
 // underWeb is every row under Web, deleted ones too, in each table the
 // catalog ties to projects (keysTo), by table and id: its columns but the
-// three a deletion writes, then ", deleted with Web" when alice's deletion
+// three deletion stamps (projecting the one advance of the epoch when
+// the deletion will end a live membership), then ", deleted with Web" when alice's deletion
 // of Web, or of acme, wrote those last: deleted_at and updated_at Web's
 // deleted_at, updated_by_id alice.
 func (r growthRace) underWeb(t *testing.T) []string {
 	t.Helper()
 	var all []string
 	for _, k := range keysTo(t, r.pool, "projects") {
-		rows, err := r.pool.Query(context.Background(), `SELECT (to_jsonb(r) - 'deleted_at' - 'updated_at' - 'updated_by_id')::text ||
+		row := "to_jsonb(r)"
+		if k.table == "project_members" {
+			row = `CASE WHEN r.deleted_at IS NULL AND r.is_active
+ THEN jsonb_set(to_jsonb(r), '{membership_epoch}', to_jsonb(r.membership_epoch+1)) ELSE to_jsonb(r) END`
+		}
+		rows, err := r.pool.Query(context.Background(), `SELECT (`+row+` - 'deleted_at' - 'updated_at' - 'updated_by_id')::text ||
 			CASE WHEN (r.deleted_at, r.updated_at, r.updated_by_id) = (w.deleted_at, w.deleted_at, $2::uuid) THEN ', deleted with Web' ELSE '' END
 			FROM `+k.table+` r JOIN projects w ON w.id = $1 WHERE r.`+pgx.Identifier{k.column}.Sanitize()+` = $1 ORDER BY r.id`, r.web, r.alice)
 		if err != nil {

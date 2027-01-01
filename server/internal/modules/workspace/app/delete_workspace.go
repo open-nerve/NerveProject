@@ -73,6 +73,10 @@ func (u *DeleteWorkspace) Execute(ctx context.Context, slug string) error {
 		if err != nil {
 			return err
 		}
+		users, err := u.d.Workspaces.PermissionUsersForWorkspace(ctx, id)
+		if err != nil {
+			return err
+		}
 		now := u.d.Clock.Now()
 		if err := u.cascade(ctx, id, invitations, actor.UserID, now); err != nil {
 			return err
@@ -81,7 +85,7 @@ func (u *DeleteWorkspace) Execute(ctx context.Context, slug string) error {
 			return err
 		}
 		deleted = id
-		return nil
+		return u.d.Workspaces.ProtectMemberships(ctx, ChangedMembers(id, users))
 	})
 	if err != nil {
 		return err

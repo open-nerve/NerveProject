@@ -83,7 +83,10 @@ func (u *AddProjectMembers) Execute(ctx context.Context, projectID uuid.UUID, in
 			}
 		}
 		added, err = storedMembers(ctx, u.d.Projects, projectID, ids)
-		return err
+		if err != nil {
+			return err
+		}
+		return u.d.Locks.members.ProtectChanges(ctx, h.project.WorkspaceID, ids)
 	})
 	if err != nil {
 		return nil, err

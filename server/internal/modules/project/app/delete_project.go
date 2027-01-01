@@ -10,11 +10,14 @@ import (
 
 // DeleteProjectDeps are DeleteProject's collaborators.
 type DeleteProjectDeps struct {
-	Projects ProjectsDeleter
-	Events   shared.EventPublisher
-	Locks    Locks
-	Tx       shared.TxManager
-	Clock    Clock
+	Projects interface {
+		ProjectsDeleter
+		PermissionUsersForProject(context.Context, uuid.UUID) ([]uuid.UUID, error)
+	}
+	Events shared.EventPublisher
+	Locks  Locks
+	Tx     shared.TxManager
+	Clock  Clock
 }
 
 // DeleteProject deletes a project: DELETE /api/v0/projects/{project_id}
@@ -41,10 +44,17 @@ func (u *DeleteProject) Execute(ctx context.Context, id uuid.UUID) error {
 		if err != nil {
 			return err
 		}
+		users, err := u.d.Projects.PermissionUsersForProject(ctx, id)
+		if err != nil {
+			return err
+		}
 		now := u.d.Clock.Now()
 		if err := deleteProjects(ctx, u.d.Projects, Deletion{WorkspaceID: h.project.WorkspaceID, ProjectID: &id, By: actor.UserID, Now: now}); err != nil {
 			return err
 		}
-		return u.d.Events.Publish(ctx, shared.ProjectDeletion{WorkspaceID: h.project.WorkspaceID, ProjectID: id, By: actor.UserID, At: now}.Event())
+		if err := u.d.Events.Publish(ctx, shared.ProjectDeletion{WorkspaceID: h.project.WorkspaceID, ProjectID: id, By: actor.UserID, At: now}.Event()); err != nil {
+			return err
+		}
+		return u.d.Locks.members.ProtectChanges(ctx, h.project.WorkspaceID, users)
 	})
 }

@@ -97,7 +97,9 @@ func (u *UpdateWorkspaceMember) Execute(ctx context.Context, id uuid.UUID, role 
 			return err
 		}
 		updated = images[0]
-		return nil
+		// A guest demotion above locks its projects. Guard only after that
+		// cascade. A plain downgrade to member must take the same guard.
+		return protectMember(ctx, u.members, m.WorkspaceID, m.MemberID)
 	})
 	if err != nil {
 		return domain.Member{}, err

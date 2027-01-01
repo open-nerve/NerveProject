@@ -72,6 +72,7 @@ type WorkspaceLocks interface {
 // WorkspaceMembers locks the memberships that a write of the project
 // module makes project members from (M3 design 3.6 convention 3).
 type WorkspaceMembers interface {
+	ProtectChanges(ctx context.Context, workspaceID uuid.UUID, users []uuid.UUID) error
 	// ShareMembers locks userIDs' undeleted memberships of workspaceID,
 	// active or not, FOR SHARE in id order until the transaction ctx
 	// carries ends, and returns the roles of the active ones by account.

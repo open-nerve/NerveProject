@@ -265,7 +265,7 @@ func TestEndWorkspaceMemberships(t *testing.T) {
 	exec(t, pool, "UPDATE workspace_members SET is_active = false, updated_by_id = $3 WHERE workspace_id = $1 AND member_id = $2", beta, bob, alice)
 	joinAt(t, s, acme, carol, shared.RoleMember, now)
 	joinAt(t, s, delta, bob, shared.RoleMember, now)
-	before := tableRows(t, pool, "workspace_members", ended, "is_active", "updated_at", "updated_by_id")
+	before := tableRows(t, pool, "workspace_members", ended, "is_active", "membership_epoch", "updated_at", "updated_by_id")
 	later := now.Add(time.Hour)
 
 	if err := s.EndWorkspaceMemberships(context.Background(), []uuid.UUID{acme, beta, gamma}, bob, dave, later); err != nil {
@@ -273,11 +273,15 @@ func TestEndWorkspaceMemberships(t *testing.T) {
 	}
 
 	for i, id := range ended {
+		var epoch int64
+		if err := pool.QueryRow(t.Context(), "SELECT membership_epoch FROM workspace_members WHERE id=$1", id).Scan(&epoch); err != nil || epoch != 2 {
+			t.Fatalf("membership generation after ending = %d, %v", epoch, err)
+		}
 		if got, want := stamp(t, pool, "workspace_members", id), fmt.Sprintf("ended at %s by %s", at(t, pool, later), dave); got != want {
 			t.Errorf("bob's membership %d: %s, want %s", i, got, want)
 		}
 	}
-	if after := tableRows(t, pool, "workspace_members", ended, "is_active", "updated_at", "updated_by_id"); after != before {
+	if after := tableRows(t, pool, "workspace_members", ended, "is_active", "membership_epoch", "updated_at", "updated_by_id"); after != before {
 		t.Errorf("the memberships, bob's two ended without the columns written:\n%s\nwant them as they were:\n%s", after, before)
 	}
 }

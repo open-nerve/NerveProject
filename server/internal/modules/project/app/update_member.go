@@ -68,7 +68,7 @@ func (u *UpdateProjectMember) Execute(ctx context.Context, id uuid.UUID, role sh
 		if updated.ID != m.ID {
 			return fmt.Errorf("project membership %s changed as %s", m.ID, updated.ID)
 		}
-		return nil
+		return u.locks.members.ProtectChanges(ctx, h.project.WorkspaceID, []uuid.UUID{m.MemberID})
 	})
 	if err != nil {
 		return domain.Member{}, err

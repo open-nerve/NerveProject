@@ -129,6 +129,7 @@ func TestAnEndingEndsTheMembershipsAndLeavesNoInvitation(t *testing.T) {
 					want["deleted_at"] = moment
 				} else {
 					want["is_active"] = false
+					want["membership_epoch"] = want["membership_epoch"].(float64) + 1
 				}
 				if !maps.Equal(after, want) {
 					t.Errorf("%s %s after the ending:\n%v\nwant\n%v", tables[i], id, after, want)

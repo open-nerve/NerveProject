@@ -149,8 +149,17 @@ func keysTo(t testing.TB, pool *pgxpool.Pool, parent string) []foreignKey {
 	// Only the four fully proved reverse image references are non-ownership
 	// edges. Exact OIDs prevent a same-name FK on another table being ignored.
 	referenceOIDs := validatedImageReferenceConstraints(t, pool)
+	// Guard rows are stable coordination keys. They have no soft-delete
+	// stamp. Check the exact two-column schema and CASCADE before leaving
+	// this one edge to the physical purge proof (TestLateDeleteRowsAfterPurge).
+	if parent == "workspaces" {
+		requirePermissionGuardCascade(t, pool)
+	}
 	keys := []foreignKey{{parent, parent, "id"}}
 	for _, key := range foreignKeysTo(t, pool, parent) {
+		if key.foreignKey == (foreignKey{"workspaces", "workspace_permission_guards", "workspace_id"}) {
+			continue
+		}
 		keys = append(keys, key.foreignKey)
 	}
 	if len(keys) == 1 {
@@ -227,4 +236,29 @@ func keysTo(t testing.TB, pool *pgxpool.Pool, parent string) []foreignKey {
 			strings.Join(unkeyed, "; "), parent, parent, rowOf(parent))
 	}
 	return keys
+}
+
+func requirePermissionGuardCascade(t testing.TB, pool *pgxpool.Pool) {
+	t.Helper()
+	var exact bool
+	err := pool.QueryRow(context.Background(), `
+ WITH guard AS (
+ SELECT 'workspace_permission_guards'::regclass AS tab
+ ), names AS (
+ SELECT attname,attnum FROM pg_attribute, guard WHERE attrelid=tab AND attnum>0 AND NOT attisdropped
+ )
+ SELECT (SELECT count(*) FROM names)=2 AND
+ EXISTS(SELECT 1 FROM pg_constraint,guard WHERE conrelid=tab AND contype='p' AND conkey=ARRAY[
+ (SELECT attnum FROM names WHERE attname='workspace_id'),(SELECT attnum FROM names WHERE attname='user_id')])
+ AND count(*)=2 AND
+ count(*) FILTER (WHERE a.attname='workspace_id' AND c.confrelid='workspaces'::regclass)=1 AND
+ count(*) FILTER (WHERE a.attname='user_id' AND c.confrelid='users'::regclass)=1 AND
+ bool_and(c.convalidated AND c.confdeltype='c' AND cardinality(c.conkey)=1 AND cardinality(c.confkey)=1 AND b.attname='id')
+ FROM guard JOIN pg_constraint c ON c.conrelid=tab
+ JOIN names a ON a.attnum=c.conkey[1]
+ JOIN pg_attribute b ON b.attrelid=c.confrelid AND b.attnum=c.confkey[1]
+ WHERE c.contype='f'`).Scan(&exact)
+	if err != nil || !exact {
+		t.Fatalf("workspace_permission_guards: require only the composite key and exact cascading workspace and user FK endpoints: %v", err)
+	}
 }

@@ -109,6 +109,12 @@ func (u *UpdateProject) Execute(ctx context.Context, id uuid.UUID, p domain.Proj
 			return err
 		}
 		updated = images[0]
+		// A workspace-level consent has no project row lock. Protect
+		// every active member whose effective eligibility may change.
+		if current.GuestViewAllFeatures != updated.GuestViewAllFeatures || current.IntakeView != updated.IntakeView ||
+			current.CycleView != updated.CycleView || current.ModuleView != updated.ModuleView || current.IssueViewsView != updated.IssueViewsView {
+			return u.d.Locks.members.ProtectChanges(ctx, h.project.WorkspaceID, updated.MemberIDs)
+		}
 		return nil
 	})
 	if err != nil {

@@ -73,6 +73,11 @@ func endedMembers(t *testing.T, url string) *pgxpool.Pool {
 				t.Fatal(err)
 			}
 		}
+		// These rows bypass the use case above. Supply the same stable
+		// permission guard that a real membership ending leaves behind.
+		if _, err := pool.Exec(ctx, "INSERT INTO workspace_permission_guards (workspace_id,user_id) VALUES ($1,$2)", acme, ids[m.name]); err != nil {
+			t.Fatal(err)
+		}
 		if err := workspaces.EndMember(ctx, acme, ids[m.name], ids["alice"], now); err != nil {
 			t.Fatal(err)
 		}

@@ -173,6 +173,20 @@ func checkDeletions(t *testing.T, pool *pgxpool.Pool, workspace uuid.UUID, want 
 		under := map[uuid.UUID]int{}
 		for id, d := range read[table.name] {
 			under[d.project]++
+			if table.name == "project_members" {
+				var epoch int64
+				var active bool
+				if err := pool.QueryRow(t.Context(), "SELECT membership_epoch,is_active FROM project_members WHERE id=$1", id).Scan(&epoch, &active); err != nil {
+					t.Fatal(err)
+				}
+				expected := int64(1)
+				if active && want[d.project] == "deleted" {
+					expected++
+				}
+				if epoch != expected {
+					t.Fatalf("membership %s epoch %d want %d", id, epoch, expected)
+				}
+			}
 			var ok bool
 			switch want[d.project] {
 			case "deleted":
@@ -241,7 +255,7 @@ func unwritten(t *testing.T, pool *pgxpool.Pool, workspace uuid.UUID) string {
 	var all string
 	for _, table := range projectTables {
 		var rows string
-		if err := pool.QueryRow(context.Background(), `SELECT coalesce(string_agg((to_jsonb(r) - 'deleted_at' - 'updated_at' - 'updated_by_id')::text,
+		if err := pool.QueryRow(context.Background(), `SELECT coalesce(string_agg((to_jsonb(r) - 'deleted_at' - 'updated_at' - 'updated_by_id' - 'membership_epoch')::text,
 			E'\n' ORDER BY r.id), '') FROM `+table.name+` r WHERE r.workspace_id = $1`, workspace).Scan(&rows); err != nil {
 			t.Fatal(err)
 		}

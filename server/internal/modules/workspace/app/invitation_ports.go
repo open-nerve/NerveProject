@@ -128,6 +128,7 @@ type InvitationDeleter interface {
 // InvitationAccepter accepts an invitation under its workspace's FOR NO KEY
 // UPDATE, the lock of a write of a membership.
 type InvitationAccepter interface {
+	PermissionProtector
 	InvitationLocker
 	// LockWorkspace locks the undeleted workspace id FOR NO KEY UPDATE until
 	// the transaction ends; ErrNotFound when there is none, also when it was

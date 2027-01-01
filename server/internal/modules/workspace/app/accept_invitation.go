@@ -95,7 +95,10 @@ func (u *AcceptWorkspaceInvitation) Execute(ctx context.Context, id uuid.UUID, t
 			return err
 		}
 		joined = list[0]
-		return nil
+		if member && m.IsActive {
+			return nil
+		}
+		return protectMember(ctx, u.invitations, inv.WorkspaceID, account.ID)
 	})
 	if err != nil {
 		return domain.Workspace{}, err

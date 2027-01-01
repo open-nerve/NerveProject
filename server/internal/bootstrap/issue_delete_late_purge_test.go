@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/url"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -33,6 +34,15 @@ func TestLateDeleteRowsAfterPurge(t *testing.T) {
 				id = queryIDs(t, w.pool, `SELECT id FROM projects WHERE workspace_id=$1 ORDER BY id`, ws)[0]
 				path = "/api/v0/projects/" + id.String()
 			}
+			// The fixture seeds one member directly, without a guard. Both
+			// keys must exist after the soft deletion, through the actual purge.
+			guards := func() []uuid.UUID {
+				return queryIDs(t, w.pool, "SELECT user_id FROM workspace_permission_guards WHERE workspace_id=$1 ORDER BY user_id", ws)
+			}
+			guarded := queryIDs(t, w.pool, "SELECT member_id FROM workspace_members WHERE workspace_id=$1 ORDER BY member_id", ws)
+			if len(guarded) != 2 {
+				t.Fatal("missing guard targets")
+			}
 			catalog := map[foreignKey][]uuid.UUID{}
 			for _, k := range keysTo(t, w.pool, parent) {
 				catalog[k] = append(k.undeleted(t, w.pool, id), k.deleted(t, w.pool, id)...)
@@ -51,6 +61,9 @@ func TestLateDeleteRowsAfterPurge(t *testing.T) {
 				actor = "member"
 			}
 			w.send(t, actor, "DELETE", path, "", 204)
+			if got := guards(); !slices.Equal(got, guarded) {
+				t.Fatal("soft deletion did not protect both members")
+			}
 			var pending []deletionJob
 			if parent == "projects" {
 				pending = append(pending, projectDeletionJob(t, w.pool, id))
@@ -84,6 +97,12 @@ func TestLateDeleteRowsAfterPurge(t *testing.T) {
 			recoverAssetRows(t, w, time.Now())
 			if _, err := drainPurge(retentionPurge(w, time.Now()), pgtest.Soon(t)); err != nil {
 				t.Fatal(err)
+			}
+			if parent == "workspaces" {
+				guarded = nil
+			}
+			if got := guards(); !slices.Equal(got, guarded) {
+				t.Fatal("workspace guards must leave with their workspace alone")
 			}
 			assertLateCatalogEmpty(t, w, catalog)
 			setDeletionControl(t, w.pool, false, false)

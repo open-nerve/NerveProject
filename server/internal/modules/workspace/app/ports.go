@@ -86,6 +86,7 @@ type MemberProfiles interface {
 
 // WorkspaceCreator inserts a workspace and its first member.
 type WorkspaceCreator interface {
+	PermissionProtector
 	// CreateWorkspace inserts w and returns it as stored, without a role and
 	// with no member counted; domain.ErrSlugTaken when an undeleted
 	// workspace has its slug.
@@ -133,6 +134,7 @@ type MemberLocker interface {
 
 // MemberUpdater changes a membership's role under its workspace's lock.
 type MemberUpdater interface {
+	PermissionProtector
 	MemberLocker
 	// UpdateMemberRole sets the membership's role, by the account by at now,
 	// and returns it as stored.
@@ -142,6 +144,7 @@ type MemberUpdater interface {
 // MembershipEnder ends a membership of a workspace under the workspace's
 // FOR NO KEY UPDATE (M3 design 3.6, 3.8), in the transaction ctx carries.
 type MembershipEnder interface {
+	PermissionProtector
 	// DeletePendingInvitations soft-deletes the workspace's pending
 	// invitation to email, if there is one, by the account by at now; a
 	// declined one stays.
@@ -199,6 +202,8 @@ type WorkspaceUpdater interface {
 // lock. Each step sets deleted_at and updated_at to now and updated_by_id to
 // by, on the undeleted rows only.
 type WorkspaceDeleter interface {
+	PermissionProtector
+	PermissionUsersForWorkspace(context.Context, uuid.UUID) ([]uuid.UUID, error)
 	WorkspaceLocker
 	// LockWorkspaceInvitations locks the workspace's undeleted invitations,
 	// pending or declined, FOR NO KEY UPDATE in id order, until the
@@ -224,6 +229,7 @@ type WorkspaceDeleter interface {
 // transaction ctx carries, which identity's deactivation began and holds
 // the account row's FOR NO KEY UPDATE in.
 type AllMembershipsEnder interface {
+	PermissionProtector
 	// LockMemberWorkspaces locks the undeleted workspaces of which userID is
 	// an active member FOR NO KEY UPDATE in id order, until the transaction
 	// ends, and returns their ids in that order. One deleted while the lock
@@ -297,6 +303,7 @@ type ProjectMembershipCounts interface {
 // MemberReactivator restores an account's ended membership of a workspace
 // named by its slug, under the workspace's lock (M3 design 3.11).
 type MemberReactivator interface {
+	PermissionProtector
 	WorkspaceLocker
 	// MemberOf returns userID's undeleted membership of the workspace,
 	// active or ended; found is false when there is none.

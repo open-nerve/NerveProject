@@ -44,5 +44,8 @@ func (e membershipEnd) run(ctx context.Context, workspaceID, userID, by uuid.UUI
 	if err := e.members.EndMember(ctx, workspaceID, userID, by, now); err != nil {
 		return err
 	}
-	return e.projects.EndMemberships(ctx, []uuid.UUID{workspaceID}, userID, by, now)
+	if err := e.projects.EndMemberships(ctx, []uuid.UUID{workspaceID}, userID, by, now); err != nil {
+		return err
+	}
+	return protectMember(ctx, e.members, workspaceID, userID)
 }

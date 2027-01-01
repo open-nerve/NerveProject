@@ -128,9 +128,12 @@ func (u *CreateWorkspace) create(ctx context.Context, w domain.NewWorkspace, by 
 		if err != nil {
 			return err
 		}
-		return u.d.Workspaces.CreateMember(ctx, MemberRow{
+		if err := u.d.Workspaces.CreateMember(ctx, MemberRow{
 			ID: uuid.NewV7(), WorkspaceID: created.ID, MemberID: admin.ID, Role: shared.RoleAdmin, CreatedBy: admin.ID, Now: now,
-		})
+		}); err != nil {
+			return err
+		}
+		return protectMember(ctx, u.d.Workspaces, created.ID, admin.ID)
 	})
 	if err != nil {
 		return domain.Workspace{}, err

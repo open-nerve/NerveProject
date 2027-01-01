@@ -136,6 +136,10 @@ func TestUpdateMemberRole(t *testing.T) {
 			if got, want := written(t, pool, bobs), fmt.Sprintf("role %d, active true, at ", to)+later.UTC().Format(time.RFC3339Nano)+" by "+alice.String(); got != want {
 				t.Errorf("bob's membership of Web: %s; want %s", got, want)
 			}
+			var epoch int64
+			if err := pool.QueryRow(t.Context(), "SELECT membership_epoch FROM project_members WHERE id=$1", bobs).Scan(&epoch); err != nil || epoch != 1 {
+				t.Fatalf("membership generation after a role change = %d, %v", epoch, err)
+			}
 			if after := rowsBut(t, pool, "project_members", bobs, "role", "updated_at", "updated_by_id"); after != before {
 				t.Errorf("the memberships, bob's of Web without role, updated_at and updated_by_id:\n%s\nwant them as they were:\n%s", after, before)
 			}
@@ -191,7 +195,7 @@ func TestEndMember(t *testing.T) {
 			seedMember(t, pool, acme, docs, bob, 15, false)
 			deleted(gone)
 			madeByAnother(t, pool)
-			before := rowsBut(t, pool, "project_members", bobs, "is_active", "updated_at", "updated_by_id")
+			before := rowsBut(t, pool, "project_members", bobs, "is_active", "membership_epoch", "updated_at", "updated_by_id")
 			later := now.Add(time.Hour)
 
 			if err := s.EndMember(context.Background(), web, bob, alice, later); err != nil {
@@ -200,7 +204,11 @@ func TestEndMember(t *testing.T) {
 			if got, want := written(t, pool, bobs), fmt.Sprintf("role %d, active false, at ", role)+later.UTC().Format(time.RFC3339Nano)+" by "+alice.String(); got != want {
 				t.Errorf("bob's membership of Web: %s; want %s", got, want)
 			}
-			if after := rowsBut(t, pool, "project_members", bobs, "is_active", "updated_at", "updated_by_id"); after != before {
+			var epoch int64
+			if err := pool.QueryRow(t.Context(), "SELECT membership_epoch FROM project_members WHERE id=$1", bobs).Scan(&epoch); err != nil || epoch != 2 {
+				t.Fatalf("membership generation after ending = %d, %v", epoch, err)
+			}
+			if after := rowsBut(t, pool, "project_members", bobs, "is_active", "membership_epoch", "updated_at", "updated_by_id"); after != before {
 				t.Errorf("the memberships, bob's of Web without is_active, updated_at and updated_by_id:\n%s\nwant them as they were:\n%s", after,
 					before)
 			}

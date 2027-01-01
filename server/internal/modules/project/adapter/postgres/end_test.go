@@ -20,7 +20,7 @@ func endedRows(t *testing.T, pool *pgxpool.Pool, ended []uuid.UUID) string {
 	t.Helper()
 	var rows string
 	if err := pool.QueryRow(context.Background(), `SELECT string_agg(CASE WHEN r.id = ANY ($1)
-		THEN (to_jsonb(r) - 'is_active' - 'updated_at' - 'updated_by_id')::text ELSE r::text END, E'\n' ORDER BY r.id)
+		THEN (to_jsonb(r) - 'is_active' - 'membership_epoch' - 'updated_at' - 'updated_by_id')::text ELSE r::text END, E'\n' ORDER BY r.id)
 		FROM project_members r`, ended).Scan(&rows); err != nil {
 		t.Fatal(err)
 	}
@@ -105,12 +105,16 @@ func TestEndingAMembersProjectMemberships(t *testing.T) {
 			}
 			for i, id := range ended {
 				var role int
+				var epoch int64
 				var active bool
 				var updatedAt time.Time
 				var updatedBy uuid.UUID
-				if err := pool.QueryRow(context.Background(), "SELECT role, is_active, updated_at, updated_by_id FROM project_members WHERE id = $1",
-					id).Scan(&role, &active, &updatedAt, &updatedBy); err != nil {
+				if err := pool.QueryRow(context.Background(), "SELECT role, is_active, membership_epoch, updated_at, updated_by_id FROM project_members WHERE id = $1",
+					id).Scan(&role, &active, &epoch, &updatedAt, &updatedBy); err != nil {
 					t.Fatal(err)
+				}
+				if epoch != 2 {
+					t.Fatalf("project epoch %d after ending %s", epoch, id)
 				}
 				if want := []int{20, 15, 5, 15}[i]; role != want || active || !updatedAt.Equal(later) || updatedBy != alice {
 					t.Errorf("membership %s: role %d, active %v, at %v by %s; want %d, ended, at %v by alice", id, role, active, updatedAt, updatedBy,
