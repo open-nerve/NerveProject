@@ -34,7 +34,7 @@
 
 `manage_project` 的更新、本人加入或退出、归档、恢复、删除分别使用原命令。公开项目可见不等于已加入，不能自动加入以完成下一步。加入后重新同意才能扩权。改变现有项目负责人只可选[有效非访客成员](../../../../server/internal/modules/project/app/update_project.go#L128)，不新增管理员。改名、可见性、归档、删除的预览列明影响和锁内失效条件。
 
-`manage_workflow` 按 kind 和 action 区分状态、标签。只允许状态设置默认，拒绝用词典命令改变具体工作项状态。删除状态检查[含归档任务的实际占用、默认状态和组内最后一个状态](../../../../server/internal/modules/project/app/delete_state.go#L29)。[删除标签](../../../../server/internal/modules/project/app/delete_label.go#L29)要列出子标签与解除挂接影响。只看本人工作项或无法覆盖全部影响的类别不开放该级联。归档后原 API 仍可接受部分命令，MCP 逐项以可达页面和角色证明为上限。
+`manage_workflow` 按 kind 和 action 区分状态、标签。只允许状态设置默认，拒绝用词典命令改变具体工作项状态。删除状态检查[含归档任务的实际占用、默认状态和组内最后一个状态](../../../../server/internal/modules/project/app/delete_state.go#L29)。[删除标签](../../../../server/internal/modules/project/app/delete_label.go#L29)要列出子标签与解除挂接影响。只看本人工作项或无法覆盖全部影响的类别不开放该级联。归档后原 API 仍可接受部分命令，MCP 逐项以可达页面和角色证明为上限。 新建状态缺分组时澄清，颜色显式指定或取同组表单默认值并在批准页显示。状态支持描述，标签拒绝状态分组与描述。锁内发现已经归档时拒绝再次归档和词典写，零事件。
 
 ### 2.4 L24 工作区引导与生命周期
 

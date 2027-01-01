@@ -43,6 +43,9 @@ func moduleActions() map[string][]shared.Action {
 // actionlessModules are the modules that declare no action, each for its
 // reason.
 var actionlessModules = []string{
+	// Delegated operations only narrow the native actions of the module
+	// executing them. The catalog's references are checked against RuleKeys.
+	"mcp",
 	// Account-level (M2): a caller acts on his own account only, and no rule
 	// decides it.
 	"identity",

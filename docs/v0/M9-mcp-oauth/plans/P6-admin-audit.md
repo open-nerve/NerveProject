@@ -49,7 +49,7 @@
 范围为 `modules/project/app/` 的 join、leave、archive、delete、update、state 和 label 用例，`modules/project/domain/membership.go` 与 MCP 管理编排。输出为针对单动作的影响和真实变更。
 
 - [ ] 先测管理员未加入、公开项目可见、改项目负责人、批准后改键、删除含归档占用的状态、默认状态和组内唯一状态。增加标签父子及工作项挂接夹具，限定域不能拿到隐藏数量。
-- [ ] 将两工具分支接回现有原子命令。确认退出与加入不会提升旧 grant。对照项目归档、标签删除、状态新增、删除与标默认的真实 UI 路径。原生角色和界面不一致时记录原因并收窄。
+- [ ] 将两工具分支接回现有原子命令。确认退出与加入不会提升旧 grant。对照项目归档、标签删除、状态新增、删除与标默认的真实 UI 路径。原生角色和界面不一致时记录原因并收窄。 测归档后重试与状态或标签写均无新事件，未给分组不创建状态，颜色与描述在批准前可见。
 - [ ] 按审查 06 把 `modules/asset/app/delete_rows.go` 的文件清理范围纳入项目及 T4 工作区删除的预览与锁内复核，复用 P4 文件影响端口。测无附件、有附件缺 F.delete 或文件类 X、批准后新增文件、已授权全覆盖和隐藏影响统一关闭。拒绝时宿主与清理事件均不变，成功时分别核对删除提交与后续清理进度。
 - [ ] 在 `expectProjectLifecycle` 验证项目角色、标签树、关联、状态组完整性及失败回滚。复跑项目测试和 `go -C server test ./internal/bootstrap -run 'TestMCPAdmin|TestPermissionMatrix' -count=1`。对应 P6-A2、R02、R08。
 

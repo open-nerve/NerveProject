@@ -1,0 +1,121 @@
+package domain
+
+import (
+	"maps"
+	"math"
+	"slices"
+	"strings"
+)
+
+func (b Branch) ResponseLimit() int {
+	switch b.Right {
+	case "R.issue", "R.versions", "B.get", "C.receipt", "C.key":
+		return 16384
+	}
+	return 4096
+}
+
+func (b Branch) States() []string {
+	out := []string{"ok", "needs_input", "failed"}
+	if b.Confirmation != Read || slices.Contains(b.Effects, "receipt") {
+		out = append(out, "unchanged", "prepared", "previewed", "approval_required", "pending", "partial", "unknown")
+	}
+	return out
+}
+
+// ValidInput checks decoded JSON, only after projecting the exact target.
+// Commands still validate values, references and effects after resolution.
+func (b Branch) ValidInput(in map[string]any) bool {
+	if !b.Accepts(slices.Collect(maps.Keys(in))) {
+		return false
+	}
+	for k, v := range in {
+		if !b.Input[k].valid(v) {
+			return false
+		}
+	}
+	switch b.Right {
+	case "N.mark_all":
+		return in["explicit_all"] == true
+	case "J.create_workflow", "J.update_workflow", "J.default", "J.delete_workflow":
+		switch in["kind"] {
+		case "state":
+			return b.Right != "J.create_workflow" || in["group"] != nil
+		case "label":
+			return b.Right != "J.default" && in["group"] == nil && in["description"] == nil
+		default:
+			return false
+		}
+	case "W.batch":
+		n := len(in["issues"].([]any))
+		return n >= 2 && n <= 20
+	}
+	return true
+}
+
+func (a Argument) valid(value any) bool {
+	switch v := value.(type) {
+	case string:
+		return a.Kind == "string" && strings.TrimSpace(v) != "" || a.Kind == "enum" && slices.Contains(a.Options, v)
+	case bool:
+		return a.Kind == "boolean"
+	case float64:
+		return a.Kind == "integer" && math.Trunc(v) == v
+	case []any:
+		if a.Kind != "array" || len(v) == 0 {
+			return false
+		}
+		for _, item := range v {
+			if item == nil {
+				return false
+			}
+			if s, ok := item.(string); ok && strings.TrimSpace(s) == "" {
+				return false
+			}
+		}
+		return true
+	case map[string]any:
+		if a.Kind != "object" || len(v) == 0 || len(a.Fields) == 0 {
+			return false
+		}
+		for sub, item := range v {
+			if !a.Fields[sub].valid(item) {
+				return false
+			}
+		}
+		return compatible(v, a.Fields)
+	}
+	return false
+}
+
+func compatible(v map[string]any, fields map[string]Argument) bool {
+	if v["due_shift_days"] != nil && v["due"] != nil {
+		return false
+	}
+	clear, _ := v["clear"].([]any)
+	seenClear := map[string]bool{}
+	for _, k := range clear {
+		name, ok := k.(string)
+		if !ok || seenClear[name] || !slices.Contains([]string{"due", "start", "cycle", "parent"}, name) || fields[name].Kind == "" || v[name] != nil || name == "due" && v["due_shift_days"] != nil {
+			return false
+		}
+		seenClear[name] = true
+	}
+	for _, field := range []string{"assignees", "modules", "labels"} {
+		seen := map[string]bool{}
+		for _, suffix := range []string{"_add", "_remove", "_replace"} {
+			list, _ := v[field+suffix].([]any)
+			if len(list) > 0 && suffix == "_replace" && len(seen) > 0 {
+				return false
+			}
+			for _, item := range list {
+				ref, ok := item.(string)
+				if !ok || seen[ref] {
+					return false
+				}
+				seen[ref] = true
+			}
+		}
+	}
+	return true
+}

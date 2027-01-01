@@ -1,0 +1,20 @@
+// Package mcp owns the delegated task contracts. No transport is activated
+// by loading the inventory.
+package mcp
+
+import "github.com/open-nerve/NerveProject/server/internal/modules/mcp/domain"
+
+type Catalog = domain.Catalog
+
+// Contracts provides definitions for coverage checks and directory projection.
+type Contracts struct{}
+
+func (Contracts) Inventory() Catalog { return domain.Inventory() }
+
+type (
+	Binding    = domain.Binding
+	Current    = domain.Current
+	Delegation = domain.Delegation
+	Limit      = domain.Limit
+	Choices    = domain.Choices
+)
