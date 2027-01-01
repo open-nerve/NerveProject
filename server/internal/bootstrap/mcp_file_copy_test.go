@@ -137,8 +137,19 @@ func TestMCPFileCopyLeaseFence(t *testing.T) {
 			if point == "published" {
 				want, published = "ok", 1
 			}
-			if point != "revoked" {
-				d.tool(t, "continue_operation", args, want)
+			next := "get_operation"
+			if published == 1 {
+				next = ""
+			}
+			for _, tool := range []string{"get_operation", "continue_operation"} {
+				if point == "revoked" {
+					if reply := mcpToolRequest(t, d.router, d.token, "2026-07-28", tool, args); reply.Code != 401 {
+						t.Fatal("revoked caller retained access", reply.Code)
+					}
+					continue
+				}
+				answer, _, _ := mcpToolHTTP(t, d.router, d.token, "2026-07-28", tool, args)
+				recoveryDecision(t, answer, want, next)
 			}
 			var state string
 			var reservations, available, same, withdrawn int

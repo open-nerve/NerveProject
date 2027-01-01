@@ -71,7 +71,14 @@ func TestMCPUploadLostSettlement(t *testing.T) {
 			if err != nil || n != 1 {
 				t.Fatal("recover", n, err)
 			}
-			d.tool(t, "get_operation", op, want)
+			next := ""
+			if missing {
+				next = "get_operation"
+			}
+			for _, tool := range []string{"get_operation", "continue_operation"} {
+				answer, _, _ := mcpToolHTTP(t, d.router, d.token, "2026-07-28", tool, op)
+				recoveryDecision(t, answer, want, next)
+			}
 			if attachmentActivityCount(t, w, item) != 1 {
 				t.Fatal("duplicated publication")
 			}
