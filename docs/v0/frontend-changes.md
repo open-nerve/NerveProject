@@ -833,6 +833,11 @@ ProseMirror 接不上时会选中旁边的整块，再按一下，连里面的�
 - [两个页面及控件](../../web/apps/web/core/components/settings/profile/connections/)通过[生成客户端的封装](../../web/apps/web/core/services/connection.service.ts)与会话绑定的数据读取区分当前权限和初始上限。选区变化回到只读，替换需确认版本，断开前再次展示对象，迟到响应不能还原上一账号的数据。校验密码只在本人交互使用，客户端回调及授权码不进入站内存储。
 - [开发代理](../../web/apps/web/vite.config.ts)与[内嵌页面](../../server/internal/platform/webui/handler.go)均限制同意和管理页面缓存、来源转发及嵌框。中英文覆盖两种结果与错误恢复。见[验收记录](M9-mcp-oauth/reviews/P2-ui.md)。
 
+### 3.19 按连接显示当前工具（M9 P3）
+
+- [已连接应用](../../web/apps/web/core/components/settings/profile/connections/)将原授权和当前工具分开。按工具名称、简述和可用动作解释当前权限，服务端按连接和项目裁剪。选择日常预设时不预选扩展工具。
+- [连接接口](../../api/modules/identity.yaml)中的摘要和实际工具目录由同一份有效授权生成。项目权限变化后重新进入详情即可看到收窄的范围。词典、清单和讨论仍沿用原业务页面。见[三端验收](M9-mcp-oauth/reviews/P3-people-ui.md)。
+
 ## 四、品牌
 
 | 项 | 状态 | 完成于 |

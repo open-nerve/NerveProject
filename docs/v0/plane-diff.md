@@ -806,3 +806,8 @@ P5/T8附件排序沿M4完整目录与快照读取模式：asset提供完整非�
 | audit [00074](../../server/migrations/sql/00074_audit_delegation_events.sql) | `delegation_events` 仅有事件 ID、账号、可选连接 ID、固定事件名和时间。按时间清理，不保存凭证和完整地址 |
 
 [前端变化](frontend-changes.md#318-授权与已连接应用m9-p2) · [页面清单](web-pages.md#已连接应用m9-p2) · [部署与恢复](../../README.md#外部-agent-委托)
+
+## 十二、受限读取与调用统计（M9 P3）
+
+- 新增 [MCP 接口](M9-mcp-oauth/specs/P3-mcp-reads.md)，沿用项目、工作项和身份用例。REST 保留原编号匹配与评论正序。委托精确读取另核对规范项目键，最新留言使用有界倒序。模糊候选、历史关系和简报在计算前限定项目与本人范围。简报使用 issue 模块的[批量查询](../../server/internal/modules/issue/adapter/postgres/queries/brief.sql)，复用项目模块的状态目录。
+- [00075](../../server/migrations/sql/00075_audit_mcp_calls.sql) 增加 audit 模块的 `mcp_calls`。按人和连接记录版本、工具分支、结果类别、可见资源标识、耗时及时间。调用统计允许丢失，不保存正文、令牌、用户给出的请求 ID 或回调，不用它证明写入已提交。
