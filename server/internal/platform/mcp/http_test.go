@@ -128,3 +128,25 @@ func TestMCPHTTPFields(t *testing.T) {
 		t.Fatal("valid cursor rejected")
 	}
 }
+
+func TestMCPUnsupportedEnvelope(t *testing.T) {
+	h := make(http.Header)
+	h.Set("Mcp-Protocol-Version", Legacy)
+	msg, fail := Decode(h, []byte(`{"jsonrpc":"2.0","id":"example","method":"resources/read","params":{"uri":"file:///example"}}`))
+	if fail == nil || fail.Code != -32601 || string(msg.ID) != `"example"` {
+		t.Error("unknown method mistaken for bad parameters")
+	}
+	msg = Request{Version: Legacy, ID: json.RawMessage(`"valid"`), Method: "tools/call"}
+	response := Encode(msg, "test", map[string]any{"content": func() {}}, nil)
+	if response.Status != 500 || !bytes.Contains(response.Body, []byte(`"id":"valid"`)) {
+		t.Error("encoding failure lost request ID")
+	}
+	for _, s := range []string{
+		`{"jsonrpc":"2.0","id":0,"method":"tools/list","params":{"name":"get_context"}}`,
+		`{"jsonrpc":"2.0","id":0,"method":"tools/call","params":{"name":"get_context","cursor":"foo"}}`,
+	} {
+		if _, f := Decode(h, []byte(s)); f == nil || f.Code != -32602 {
+			t.Error("accepted another method's parameters")
+		}
+	}
+}

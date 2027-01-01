@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"uuid"
@@ -85,14 +86,18 @@ func (p *Protocol) Serve(w http.ResponseWriter, r *http.Request, a Session) Repo
 			}
 		}
 	case "tools/call", "tools/list":
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithCancel(ctx)
-		defer cancel()
-		k := key(a.GrantID, msg.Version, msg.ID)
-		if _, busy := p.active.LoadOrStore(k, &pending{cancel: cancel}); busy {
-			return p.failure(w, msg, rpt, &wire.Failure{Status: 400, Code: -32600, Message: "Duplicate in-flight request"})
+		// Only the legacy edition has cross-request cancellation. A
+		// stateless modern client can reuse IDs on independent HTTP calls.
+		if msg.Version == wire.Legacy {
+			var cancel context.CancelFunc
+			ctx, cancel = context.WithCancel(ctx)
+			defer cancel()
+			k := key(a.GrantID, msg.Version, msg.ID)
+			if _, busy := p.active.LoadOrStore(k, &pending{cancel: cancel}); busy {
+				return p.failure(w, msg, rpt, &wire.Failure{Status: 400, Code: -32600, Message: "Duplicate in-flight request"})
+			}
+			defer p.active.Delete(k)
 		}
-		defer p.active.Delete(k)
 		request := ToolRequest{List: msg.Method == "tools/list", Name: msg.Name, Cursor: msg.Cursor, Arguments: msg.Arguments}
 		reply, err := a.Invoke(ctx, request)
 		if ctx.Err() != nil {
@@ -201,7 +206,7 @@ func (p *Protocol) failure(w http.ResponseWriter, msg wire.Request, rpt Report, 
 	if f.Status >= 500 {
 		rpt.Outcome = "internal_error"
 	}
-	rpt.Code = http.StatusText(f.Status)
+	rpt.Code = strconv.Itoa(f.Code)
 	return send(w, rpt, wire.Encode(msg, p.Version, nil, f))
 }
 

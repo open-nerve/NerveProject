@@ -95,7 +95,7 @@ func Decode(h http.Header, body []byte) (Request, *Failure) {
 	}
 	req = Request{ID: json.RawMessage(e.ID), Method: e.Method, Params: json.RawMessage(e.Params)}
 	var p parameters
-	if e.Params != nil && (e.Params.Kind() != '{' || jsonv2.Unmarshal(e.Params, &p, jsonv2.RejectUnknownMembers(true)) != nil) {
+	if e.Params != nil && (e.Params.Kind() != '{' || jsonv2.Unmarshal(e.Params, &p) != nil) {
 		return req, invalidParams()
 	}
 	var meta metadata
@@ -105,8 +105,40 @@ func Decode(h http.Header, body []byte) (Request, *Failure) {
 	if f := req.checkEdition(h, p, meta); f != nil {
 		return req, f
 	}
+	if e.Params != nil {
+		var fields map[string]jsontext.Value
+		if jsonv2.Unmarshal(e.Params, &fields) != nil {
+			return req, invalidParams()
+		}
+		for field := range fields {
+			if !acceptsField(req.Method, field) {
+				return req, invalidParams()
+			}
+		}
+	}
 	failure := req.checkMethod(h, p)
 	return req, failure
+}
+
+// Unknown methods reach method-not-found without interpreting their
+// private schemas. Known methods accept only their own parameters.
+func acceptsField(method, name string) bool {
+	if name == "_meta" {
+		return true
+	}
+	switch method {
+	case "initialize":
+		return name == "protocolVersion" || name == "capabilities" || name == "clientInfo"
+	case "notifications/cancelled":
+		return name == "requestId" || name == "reason"
+	case "tools/call":
+		return name == "name" || name == "arguments"
+	case "tools/list":
+		return name == "cursor"
+	case "notifications/initialized", "server/discover", "ping":
+		return false
+	}
+	return true
 }
 
 func clientInfo(raw jsontext.Value) bool {

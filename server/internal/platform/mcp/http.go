@@ -113,6 +113,9 @@ func Encode(r Request, version string, result map[string]any, f *Failure) Respon
 	body, err := json.Marshal(out)
 	if err != nil {
 		// Never send the marshal error, which can include arbitrary data.
+		if f == nil {
+			return Encode(r, version, nil, Internal())
+		}
 		return Response{Status: 500, Body: []byte(`{"jsonrpc":"2.0","error":{"code":-32603,"message":"Internal error"}}`)}
 	}
 	return Response{Status: status, Body: body}
