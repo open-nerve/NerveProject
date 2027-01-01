@@ -4,8 +4,9 @@ package bootstrap
 
 import (
 	"context"
-	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
 	"net/http"
+
+	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
 )
 
 func fixtureRight(string) bool { return false }

@@ -2,8 +2,9 @@ package bootstrap
 
 import (
 	"context"
-	"github.com/open-nerve/NerveProject/server/internal/modules/mcp"
 	"maps"
+
+	"github.com/open-nerve/NerveProject/server/internal/modules/mcp"
 )
 
 type issueFinder struct {

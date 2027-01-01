@@ -57,11 +57,11 @@ func Brief(ctx context.Context, q Query, p BriefReader) (Answer, error) {
 	}
 	projects := map[uuid.UUID]Project{}
 	for _, proj := range q.Allowed(q.Right) {
-		zone, err := time.LoadLocation(proj.Timezone)
-		if err != nil || proj.Timezone == "" {
+		date, valid := localDate(q.Now, proj.Timezone)
+		if !valid {
 			return Invalid("unknown_timezone", "无法核对项目当地日期，统计未完成。"), nil
 		}
-		in.Dates[proj.ID] = q.Now.In(zone).Format(time.DateOnly)
+		in.Dates[proj.ID] = date
 		projects[proj.ID] = proj
 	}
 	groups, err := p.ReadBrief(q.Scoped(ctx, q.Right), in)
@@ -108,4 +108,15 @@ func Brief(ctx context.Context, q Query, p BriefReader) (Answer, error) {
 		result.Summary = fmt.Sprintf("%s，共 %d 项。仅展示部分项目，请指定项目查分项。", note, total)
 	}
 	return result, nil
+}
+
+func localDate(now time.Time, timezone string) (string, bool) {
+	if timezone == "" {
+		return "", false
+	}
+	loc, err := time.LoadLocation(timezone)
+	if err != nil {
+		return "", false
+	}
+	return now.In(loc).Format(time.DateOnly), true
 }
