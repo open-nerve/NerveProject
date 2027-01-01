@@ -99,6 +99,9 @@ func Detail(ctx context.Context, q Query, p DetailPort) (Answer, error) {
 	if slices.Contains(opts.sections, "versions") && !project.Keys["R.versions"] {
 		return Missing(), nil
 	}
+	if opts.resume.After != "" && !project.allowsSectionCursor(opts.resume.Section) {
+		return Missing(), nil
+	}
 	ref := q.Ref("issue", item.ProjectID, item.ID)
 	data := map[string]any{"key": key, "ref": ref, "name": item.Name, "revision": item.UpdatedAt.UTC().Format(time.RFC3339Nano), "archived": item.Archived}
 	if q.Tool == "get_context" {
@@ -116,7 +119,11 @@ func Detail(ctx context.Context, q Query, p DetailPort) (Answer, error) {
 	a := Success(key+" 工作项详情", data)
 	a.References = []uuid.UUID{item.ID}
 	if len(item.Assignees) > 0 {
-		data["assignees"] = item.Assignees[:min(len(item.Assignees), 10)]
+		names := make([]string, min(len(item.Assignees), 10))
+		for i := range names {
+			names[i] = detailName(item.Assignees[i])
+		}
+		data["assignees"] = names
 		a.Truncated = len(item.Assignees) > 10
 	}
 	for index, section := range opts.sections {
@@ -158,7 +165,7 @@ func Detail(ctx context.Context, q Query, p DetailPort) (Answer, error) {
 		}
 		pos := sectionPosition{Project: item.ProjectID, Issue: item.ID, Section: section, Limit: size}
 		if section != "description" && section != "parent" {
-			ok, err := q.appendSection(&a, pos, rows, more)
+			ok, err := q.appendSection(&a, pos, rows, more, project.allowsSectionCursor(section))
 			if err != nil {
 				return detailFailure(err)
 			}
@@ -182,6 +189,20 @@ func Detail(ctx context.Context, q Query, p DetailPort) (Answer, error) {
 	return a, nil
 }
 
+// A continuation sends only issue and section_cursor. Its transport branch
+// is R.issue even when the original expansion needed R.versions.
+func (p Project) allowsSectionCursor(section string) bool {
+	return p.Keys["R.issue:section_cursor"] && (section != "versions" || p.Keys["R.versions:section_cursor"])
+}
+
+func detailName(raw string) string {
+	name := personName(PersonProfile{Display: raw, Full: ""})
+	if name == "" {
+		return "未命名成员"
+	}
+	return shortName(name)
+}
+
 func detailText(text string, cut *bool) string {
 	n := 0
 	for i := range text {
@@ -200,7 +221,7 @@ func detailFits(a Answer) bool {
 	return err == nil && len(raw) <= 15*1024
 }
 
-func (q Query) appendSection(a *Answer, pos sectionPosition, rows []DetailRow, more bool) (bool, error) {
+func (q Query) appendSection(a *Answer, pos sectionPosition, rows []DetailRow, more, canContinue bool) (bool, error) {
 	items := make([]map[string]any, len(rows))
 	cut := a.Truncated
 	for i, row := range rows {
@@ -219,13 +240,14 @@ func (q Query) appendSection(a *Answer, pos sectionPosition, rows []DetailRow, m
 	cursors, _ := a.Data["section_cursors"].(map[string]string)
 	for n := len(items); n > 0; n-- {
 		a.Data[pos.Section] = items[:n]
-		if more || n < len(items) {
+		remaining := more || n < len(items)
+		a.Truncated = a.Truncated || remaining
+		if remaining && canContinue {
 			pos.After = rows[n-1].Position
 			cursor := q.Cursor("issue-section", pos)
 			if cursor == "" || pos.After == "" {
 				return false, ErrAnswerBudget
 			}
-			a.Truncated = true
 			if cursors == nil {
 				cursors = map[string]string{}
 			}
@@ -272,7 +294,7 @@ func (q Query) detailRow(pos sectionPosition, r DetailRow, cut *bool) (map[strin
 	}
 	d := map[string]any{"ref": q.Ref(kind, r.ProjectID, r.ID), "at": r.At.UTC().Format(time.RFC3339Nano)}
 	if r.Author != "" {
-		d["author"] = r.Author
+		d["author"] = detailName(r.Author)
 	}
 	switch pos.Section {
 	case "comments", "versions":
