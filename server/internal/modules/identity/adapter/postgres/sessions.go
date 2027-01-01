@@ -26,10 +26,14 @@ func (s *Store) CreateSession(ctx context.Context, n app.NewSession) error {
 	if err != nil {
 		return fmt.Errorf("create session: %w", err)
 	}
-	// The browser generation advances in the login transaction. A
-	// missing or expired browser must not block a normal sign-in.
+	// A management GET may have issued a locator without writing a row.
+	// Claim even that browser in the login transaction. A late request from
+	// the previous session must never be its first successful binding.
 	if locator := app.Browser(ctx); len(locator) > 0 {
-		if _, err := s.BindBrowser(ctx, locator, n.UserID, n.ID, n.Now, true); err != nil && !errors.Is(err, app.ErrNotFound) {
+		if _, err := s.RegisterBrowser(ctx, locator, n.Now); err != nil {
+			return err
+		}
+		if _, err := s.BindBrowser(ctx, locator, n.UserID, n.ID, n.Now, true); err != nil {
 			return err
 		}
 	}

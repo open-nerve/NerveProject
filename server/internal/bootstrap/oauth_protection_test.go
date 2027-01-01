@@ -416,3 +416,36 @@ func TestOAuthLogoutLeavesPersistentConsent(t *testing.T) {
 	}
 	e.access(t, renewed.Access, false)
 }
+
+func TestOAuthFreshManagementCookieCannotRebindAfterLogin(t *testing.T) {
+	t.Parallel()
+	e := newExchangeRig(t)
+	w := e.world
+	live := e.issue(t, "public", true)
+	raw := readExchange(t, e.post("token", live.form(), ""), 200, "").Access
+	a, err := e.service.Access(t.Context(), raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A connection detail can issue a fresh cookie, but a GET never
+	// materializes its server-side binding. A later login must still claim it.
+	cookie := &http.Cookie{Name: identityapp.BrowserCookie, Value: identityapp.NewLocator()}
+	ctx := identityapp.WithBrowser(t.Context(), cookie.Value)
+	actor := shared.Actor{UserID: w.ids["alice"]}
+	if err := w.pool.QueryRow(ctx, "SELECT id FROM auth_sessions WHERE user_id=$1", actor.UserID).Scan(&actor.SessionID); err != nil {
+		t.Fatal(err)
+	}
+	ctx = shared.WithActor(ctx, actor)
+	row, csrf, err := e.service.Connection(ctx, a.Grant.ConnectionID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	login := heldWrite{"POST", "/api/v0/auth/login", "", `{"email":"bob@example.com","password":"Tr0ub4dor&3"}`}
+	if status, _ := browserCall(t, w.contract, w.base, login, cookie, testPublicURL); status != 200 {
+		t.Fatal("second login", status)
+	}
+	if err := e.service.Disconnect(ctx, row.ID, row.Version, csrf); err == nil {
+		t.Fatal("old user claimed an unbound browser")
+	}
+	e.access(t, raw, true)
+}

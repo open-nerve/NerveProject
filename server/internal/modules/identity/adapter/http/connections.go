@@ -49,7 +49,7 @@ func (h handler) browser(next http.Handler) http.Handler {
 		if cookies := r.CookiesNamed(app.BrowserCookie); len(cookies) == 1 && app.ValidLocator(cookies[0].Value) {
 			raw = cookies[0].Value
 		}
-		if raw == "" && management && r.Method == http.MethodGet {
+		if raw == "" && strings.HasPrefix(path, "/api/v0/me/connections/") && r.Method == http.MethodGet {
 			raw = app.NewLocator()
 			http.SetCookie(w, &http.Cookie{Name: app.BrowserCookie, Value: raw, Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode, MaxAge: int((30 * 24 * time.Hour).Seconds())})
 		}
