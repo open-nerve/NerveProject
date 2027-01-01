@@ -4,7 +4,9 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
+	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver"
 	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver/apitest"
@@ -67,6 +69,17 @@ func TestEveryAuthenticatedWriteHasOneCallLogRow(t *testing.T) {
 		contract.CheckResponse(t, req, res)
 		if body != nil && res.StatusCode != http.StatusBadRequest {
 			t.Errorf("%s with %s = %d %s; want the structure check's 400", op.Pattern(), body, res.StatusCode, out)
+		}
+		// Consent and connection routes use a server-generated ID so the
+		// caller cannot inject arbitrary strings into a persistent audit row.
+		actual := res.Header.Get(httpserver.HeaderRequestID)
+		if strings.HasPrefix(op.Target(), "/api/v0/me/consents") || strings.HasPrefix(op.Target(), "/api/v0/me/connections") {
+			if _, err := uuid.Parse(actual); err != nil || actual == id {
+				t.Fatal("missing independent request ID", op.ID)
+			}
+			id = actual
+		} else if id != actual {
+			t.Fatal("request ID changed", op.ID)
 		}
 		answered[op.Pattern()] = sent{id, res.StatusCode}
 	}
