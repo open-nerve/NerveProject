@@ -70,10 +70,11 @@ func TestEveryAuthenticatedWriteHasOneCallLogRow(t *testing.T) {
 		if body != nil && res.StatusCode != http.StatusBadRequest {
 			t.Errorf("%s with %s = %d %s; want the structure check's 400", op.Pattern(), body, res.StatusCode, out)
 		}
-		// Consent and connection routes use a server-generated ID so the
+		// Consent, approval and connection routes use a server-generated ID so the
 		// caller cannot inject arbitrary strings into a persistent audit row.
 		actual := res.Header.Get(httpserver.HeaderRequestID)
-		if strings.HasPrefix(op.Target(), "/api/v0/me/consents") || strings.HasPrefix(op.Target(), "/api/v0/me/connections") {
+		if strings.HasPrefix(op.Target(), "/api/v0/me/consents") || strings.HasPrefix(op.Target(), "/api/v0/me/connections") ||
+			strings.HasPrefix(op.Target(), "/api/v0/me/approvals") {
 			if _, err := uuid.Parse(actual); err != nil || actual == id {
 				t.Fatal("missing independent request ID", op.ID)
 			}

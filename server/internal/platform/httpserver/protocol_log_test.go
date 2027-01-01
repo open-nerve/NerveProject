@@ -11,7 +11,7 @@ import (
 
 func TestMCPUsesServerRequestIDs(t *testing.T) {
 	const marker = "not-for-logs"
-	for _, path := range []string{"/api/mcp", "/api/oauth/token", "/api/v0/me/connections/" + marker, "/api/v0/me/consents/decision", "/api/mcp/" + marker, "/api/oauth/" + marker} {
+	for _, path := range []string{"/api/mcp", "/api/oauth/token", "/api/v0/me/connections/" + marker, "/api/v0/me/approvals/" + marker + "/decision", "/api/v0/me/consents/decision", "/api/mcp/" + marker, "/api/oauth/" + marker} {
 		var logs bytes.Buffer
 		h := middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if id := RequestID(r.Context()); id == "" || id == marker || w.Header().Get(HeaderRequestID) != id {

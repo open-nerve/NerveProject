@@ -1,6 +1,8 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 import type {
   ApiClient,
+  DecideApprovalRequest,
+  VerifyApprovalRequest,
   DecideConsentRequest,
   VerifyConsentRequest,
   DisconnectConnectionRequest,
@@ -20,6 +22,30 @@ export class ConnectionService {
   }
   async decide(body: DecideConsentRequest) {
     return unwrap(await this.api.POST("/api/v0/me/consents/decision", { ...privateRequest, body }));
+  }
+  async approvals() {
+    return unwrap(await this.api.GET("/api/v0/me/approvals", privateRequest));
+  }
+  async presentApproval(approval_id: string) {
+    return unwrap(await this.api.POST("/api/v0/me/approvals", { ...privateRequest, body: { approval_id } }));
+  }
+  async verifyApproval(approval_id: string, body: VerifyApprovalRequest) {
+    return unwrap(
+      await this.api.POST("/api/v0/me/approvals/{approval_id}/verify", {
+        ...privateRequest,
+        params: { path: { approval_id } },
+        body,
+      })
+    );
+  }
+  async decideApproval(approval_id: string, body: DecideApprovalRequest) {
+    unwrap(
+      await this.api.POST("/api/v0/me/approvals/{approval_id}/decision", {
+        ...privateRequest,
+        params: { path: { approval_id } },
+        body,
+      })
+    );
   }
   async list() {
     return unwrap(await this.api.GET("/api/v0/me/connections", privateRequest));

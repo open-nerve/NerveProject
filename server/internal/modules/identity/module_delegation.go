@@ -17,6 +17,9 @@ type (
 	ConsentRight     = app.ConsentRight
 	ConnectionTool   = app.ConnectionTool
 	DelegationAudit  = app.DelegationAudit
+	ApprovalPort     = app.ApprovalPort
+	ApprovalRecord   = app.ApprovalRecord
+	ApprovalSubject  = app.ApprovalSubject
 )
 
 type DelegationConfig struct {
@@ -25,6 +28,7 @@ type DelegationConfig struct {
 	Clients *Clients
 	Targets ConsentTargets
 	Audit   DelegationAudit
+	Reviews ApprovalPort
 }
 
 func (m *Module) Delegations() *Delegations { return m.delegations }

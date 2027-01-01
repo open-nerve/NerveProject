@@ -13,6 +13,10 @@ import (
 )
 
 type ConnectionManager interface {
+	Approvals(context.Context) ([]app.ApprovalRecord, error)
+	PresentApproval(context.Context, uuid.UUID) (app.ApprovalRecord, string, error)
+	VerifyApproval(context.Context, uuid.UUID, string, string) (string, error)
+	DecideApproval(context.Context, uuid.UUID, string, bool, string) error
 	Present(ctx context.Context, handle string) (app.ConsentView, error)
 	VerifyChoice(ctx context.Context, handle, csrf, password string, c app.ConsentChoice) (string, error)
 	Decide(ctx context.Context, handle, csrf string, approve bool, c *app.ConsentChoice, proof string) (string, error)
@@ -28,7 +32,7 @@ type invalidOrigin struct{}
 func (h handler) browser(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		path := r.URL.Path
-		management := strings.HasPrefix(path, "/api/v0/me/connections") || strings.HasPrefix(path, "/api/v0/me/consents")
+		management := strings.HasPrefix(path, "/api/v0/me/connections") || strings.HasPrefix(path, "/api/v0/me/consents") || strings.HasPrefix(path, "/api/v0/me/approvals")
 		login := path == "/api/v0/auth/login" || path == "/api/v0/auth/register"
 		if !management && !login {
 			next.ServeHTTP(w, r)
@@ -49,7 +53,9 @@ func (h handler) browser(next http.Handler) http.Handler {
 		if cookies := r.CookiesNamed(app.BrowserCookie); len(cookies) == 1 && app.ValidLocator(cookies[0].Value) {
 			raw = cookies[0].Value
 		}
-		if raw == "" && strings.HasPrefix(path, "/api/v0/me/connections/") && r.Method == http.MethodGet {
+		connectionReview := strings.HasPrefix(path, "/api/v0/me/connections/") && r.Method == http.MethodGet
+		approvalReview := path == "/api/v0/me/approvals" && r.Method == http.MethodPost && r.Context().Value(invalidOrigin{}) == nil
+		if raw == "" && (connectionReview || approvalReview) {
 			raw = app.NewLocator()
 			http.SetCookie(w, &http.Cookie{Name: app.BrowserCookie, Value: raw, Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode, MaxAge: int((30 * 24 * time.Hour).Seconds())})
 		}

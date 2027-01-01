@@ -268,8 +268,12 @@ func (c composition) identityModule(workspaces *workspace.Module) (*identity.Mod
 	if err != nil {
 		return nil, err
 	}
+	reviews, err := c.operationReviews()
+	if err != nil {
+		return nil, err
+	}
 	return identity.New(identity.Deps{
-		Delegation:      identity.DelegationConfig{Issuer: c.cfg.MCP.PublicURL, Enabled: c.cfg.MCP.Enabled, Clients: clients, Targets: consentTargets{c}, Audit: c.audit},
+		Delegation:      identity.DelegationConfig{Issuer: c.cfg.MCP.PublicURL, Enabled: c.cfg.MCP.Enabled, Clients: clients, Targets: consentTargets{c}, Audit: c.audit, Reviews: reviews},
 		Ports:           c.identity,
 		Tx:              c.tx.requests,
 		ReadTx:          c.tx.snapshots,

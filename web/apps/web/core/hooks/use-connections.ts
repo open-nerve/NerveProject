@@ -9,3 +9,8 @@ export function useConnections() {
   const service = useConnectionService();
   return useSessionSWR(["CONNECTIONS"], () => service.list(), { dedupingInterval: 0 });
 }
+
+export function useApprovals() {
+  const service = useConnectionService();
+  return useSessionSWR(["APPROVALS"], () => service.approvals(), { dedupingInterval: 0 });
+}

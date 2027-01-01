@@ -52,6 +52,11 @@ func TestEveryWriteThatMayBeBusyRunsInARequestsTransaction(t *testing.T) {
 			others[op] = req
 		}
 	}
+	for op, req := range approvalRequests(others["updateMe"].token) {
+		if req.method == http.MethodPost {
+			others[op] = req
+		}
+	}
 	shared.hold(t)
 	for _, op := range contract.Operations() {
 		if op.Method == http.MethodGet || !slices.Contains(op.Problems, "server_busy") {
@@ -78,7 +83,7 @@ func TestEveryWriteThatMayBeBusyRunsInARequestsTransaction(t *testing.T) {
 			sent := time.Now()
 			var status int
 			var answer string
-			if strings.HasPrefix(w.path, "/api/v0/me/con") {
+			if strings.HasPrefix(w.path, "/api/v0/me/con") || strings.HasPrefix(w.path, "/api/v0/me/approvals") {
 				status, answer = browserCall(t, contract, app.base, w, cookie, testPublicURL)
 			} else {
 				status, answer = call(t, contract, w.method, app.base+w.path, w.token, w.body)

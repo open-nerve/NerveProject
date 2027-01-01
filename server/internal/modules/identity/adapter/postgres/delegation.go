@@ -28,6 +28,10 @@ func (s *Store) BindBrowser(ctx context.Context, key []byte, user, session uuid.
 	v, err := s.queries(ctx).BindBrowser(ctx, gen.BindBrowserParams{Locator: key, Account: user, Session: session, Now: now, Login: login})
 	return app.DelegatedBrowser(v), notFound(err)
 }
+func (s *Store) ApprovalBrowser(ctx context.Context, key []byte) (app.DelegatedBrowser, error) {
+	v, err := s.queries(ctx).ApprovalBrowser(ctx, key)
+	return app.DelegatedBrowser(v), notFound(err)
+}
 func (s *Store) ShareBrowser(ctx context.Context, key []byte) (app.DelegatedBrowser, error) {
 	v, err := s.queries(ctx).ShareBrowser(ctx, key)
 	return app.DelegatedBrowser(v), notFound(err)

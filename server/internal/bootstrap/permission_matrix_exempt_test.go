@@ -41,6 +41,10 @@ var matrixExempt = matrixExemptions{
 		"listConnections":      "TestOAuthManagementRequiresSession",
 		"getConnection":        "TestOAuthManagementRequiresSession",
 		"disconnectConnection": "TestOAuthManagementRequiresSession",
+		"listApprovals":        "TestMCPApprovalRequiresSession",
+		"presentApproval":      "TestMCPApprovalRequiresSession",
+		"verifyApproval":       "TestMCPApprovalRequiresSession",
+		"decideApproval":       "TestMCPApprovalRequiresSession",
 	},
 }
 

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, StrictMode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
-import type { ConnectionSummary, ConsentView } from "@nerve/api-client";
+import type { Approval, ApprovalView, ConnectionSummary, ConsentView } from "@nerve/api-client";
 import { draw, host, click, type } from "@/lib/fake-dom";
 import { signedIn } from "@/lib/auth/fake-tab";
 import { heldChange } from "@/lib/auth/fake-tab";
@@ -14,12 +14,18 @@ const api = vi.hoisted(() => ({
   decide: vi.fn(),
   verify: vi.fn(),
   review: vi.fn(),
+  presentApproval: vi.fn(),
+  decideApproval: vi.fn(),
+  verifyApproval: vi.fn(),
+  reload: vi.fn(),
+  recent: [] as Approval[],
   disconnect: vi.fn(),
   mutate: vi.fn(),
   items: [] as ConnectionSummary[],
 }));
 vi.mock("@/hooks/use-connections", () => ({
   useConnectionService: () => api,
+  useApprovals: () => ({ data: { items: api.recent }, mutate: api.reload }),
   useConnections: () => ({ data: { items: api.items }, mutate: api.mutate }),
 }));
 vi.mock("@/hooks/store/user", () => ({ useUser: () => ({ data: { email: "me@example.org" } }) }));
@@ -91,6 +97,7 @@ async function consent(overrides: Partial<ConsentView> = {}) {
 beforeEach(() => {
   vi.resetAllMocks();
   api.items = [];
+  api.recent = [];
   api.decide.mockResolvedValue({ redirect: "https://agent.example.org/done?state=fake" });
   api.verify.mockResolvedValue({ proof: "verified" });
   window.history.replaceState(null, "", "/settings/connections/authorize#request=" + handle);
@@ -435,4 +442,140 @@ it("discards disconnect details when the browser freezes and restores the page",
     window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
   });
   expect(action("disconnect")).toBeNull();
+});
+
+const approvalID = "0199a2b4-0000-7000-8000-000000000005";
+function change(highRisk = false): ApprovalView {
+  return {
+    decision_token: "private-challenge",
+    approval: {
+      id: approvalID,
+      application: "Studio",
+      connection: "Ops",
+      workspace: "Platform",
+      connection_id: old.id,
+      tool: "batch_update_issues",
+      steps: 2,
+      completed: 0,
+      changes: ["WEB-1 high", "WEB-2 <img src=x> high"],
+      created_at: new Date().toISOString(),
+      expires_at: new Date(Date.now() + 120_000).toISOString(),
+      status: "approval_required",
+      high_risk: highRisk,
+    },
+  };
+}
+function directApproval() {
+  window.history.replaceState(null, "", "/settings/connections#approval=" + approvalID);
+  captureRequest();
+}
+async function approvals(reviewed: ApprovalView) {
+  api.items = [old];
+  api.recent = [{ ...reviewed.approval, changes: [] }];
+  api.presentApproval.mockResolvedValue(reviewed);
+  directApproval();
+  await draw(
+    <StrictMode>
+      <ConnectionsPage />
+    </StrictMode>
+  );
+}
+it("reviews only frozen changes and approves without an execute command", async () => {
+  await approvals(change());
+  expect(window.location.hash).toBe("");
+  expect(api.presentApproval).toHaveBeenCalledExactlyOnceWith(approvalID);
+  expect(host.textContent).toContain("WEB-1 high");
+  expect(host.textContent).toContain("WEB-2 <img src=x> high");
+  expect(host.querySelector("img")).toBeNull();
+  expect(host.textContent).not.toContain("private-challenge");
+  expect(document.activeElement).toBe(action("back-to-list"));
+  expect(api.decideApproval).not.toHaveBeenCalled();
+  await click(action("approve"));
+  expect(api.verifyApproval).not.toHaveBeenCalled();
+  expect(api.decideApproval).toHaveBeenCalledExactlyOnceWith(approvalID, {
+    decision_token: "private-challenge",
+    allow: true,
+  });
+  expect(action("approve")).toBeNull();
+  expect(api.reload).toHaveBeenCalledOnce();
+  expect(host.textContent).toContain("account_settings.approvals.approved");
+});
+it("requires current password for elevated approval, clears it after failure and always allows refusal", async () => {
+  await approvals(change(true));
+  expect(action("approve").disabled).toBe(true);
+  api.verifyApproval.mockRejectedValue(new Error());
+  await type(field("approval-password"), "test-only");
+  await click(action("approve"));
+  expect(api.verifyApproval).toHaveBeenCalledWith(approvalID, {
+    decision_token: "private-challenge",
+    password: "test-only",
+  });
+  expect(api.decideApproval).not.toHaveBeenCalled();
+  expect(field("approval-password").value).toBe("");
+  await click(action("refuse"));
+  expect(api.decideApproval).toHaveBeenCalledExactlyOnceWith(approvalID, {
+    decision_token: "private-challenge",
+    allow: false,
+  });
+  expect(host.textContent).toContain("account_settings.approvals.refused");
+});
+it("reloads a selected approval without persisting a password or proof, then records a verified decision", async () => {
+  await approvals(change(true));
+  await type(field("approval-password"), "test-only");
+  await draw(null);
+  await draw(<ConnectionsPage />);
+  expect(api.presentApproval).toHaveBeenCalledTimes(2);
+  expect(field("approval-password").value).toBe("");
+  await click(action("back-to-list"));
+  expect(action("approve")).toBeNull();
+  await click(action("open-approval"));
+  await type(field("approval-password"), "test-only");
+  api.verifyApproval.mockResolvedValue({ proof: "short" });
+  await click(action("approve"));
+  expect(api.decideApproval).toHaveBeenCalledWith(approvalID, {
+    decision_token: "private-challenge",
+    allow: true,
+    proof: "short",
+  });
+});
+it("hides expired approval details", async () => {
+  const reviewed = change();
+  reviewed.approval.expires_at = "2000-01-01";
+  await approvals(reviewed);
+  expect(action("approve")).toBeNull();
+  expect(host.textContent).not.toContain("WEB-1 high");
+  expect(host.textContent).toContain("account_settings.approvals.unavailable");
+});
+it("never approves when the password answer arrives in another login", async () => {
+  const gate = heldChange<{ proof: string }>();
+  api.verifyApproval.mockReturnValue(gate.sent);
+  await approvals(change(true));
+  await type(field("approval-password"), "test-only");
+  await click(action("approve"));
+  api.items = [];
+  api.recent = [];
+  await act(async () => {
+    signedIn("another");
+    gate.answer({ proof: "short" });
+  });
+  expect(host.textContent).not.toContain("WEB-1 high");
+  expect(api.decideApproval).not.toHaveBeenCalled();
+});
+it("discards a late review and requires fresh inspection after a lost result", async () => {
+  const gate = heldChange<ApprovalView>();
+  api.presentApproval.mockReturnValue(gate.sent);
+  api.items = [old];
+  directApproval();
+  await draw(<ConnectionsPage />);
+  await act(async () => {
+    signedIn("another");
+    gate.answer(change());
+  });
+  expect(host.textContent).not.toContain("WEB-1 high");
+  await draw(null);
+  await approvals(change());
+  api.decideApproval.mockRejectedValue(new Error());
+  await click(action("approve"));
+  expect(action("approve")).toBeNull();
+  expect(host.textContent).toContain("account_settings.approvals.unknown");
 });

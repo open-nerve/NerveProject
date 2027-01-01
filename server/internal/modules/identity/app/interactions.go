@@ -19,6 +19,7 @@ type Delegations struct {
 	Clients  ClientRegistry
 	Store    DelegationStore
 	Audit    DelegationAudit
+	Reviews  ApprovalPort
 	Targets  ConsentTargets
 	Accounts PasswordAccountReader
 	Hasher   PasswordHasher

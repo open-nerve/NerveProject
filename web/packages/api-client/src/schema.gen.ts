@@ -283,6 +283,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v0/me/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List recent approvals and operation progress
+         * @description Requires the owner's live browser session. Personal and delegated tokens are refused. Do not cache this response.
+         */
+        get: operations["listApprovals"];
+        put?: never;
+        /**
+         * Open a frozen operation for review
+         * @description Requires the owner's live browser session. Personal and delegated tokens are refused. Do not cache this response.
+         */
+        post: operations["presentApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v0/me/approvals/{approval_id}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Request locator only. The server selects the operation and verifies the original account and connection. */
+                approval_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify the current password for one pending operation
+         * @description Requires the owner's live browser session. Personal and delegated tokens are refused. Do not cache this response.
+         */
+        post: operations["verifyApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v0/me/approvals/{approval_id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Request locator only. The server selects the operation and verifies the original account and connection. */
+                approval_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve or refuse the reviewed changes without executing them
+         * @description Requires the owner's live browser session. Personal and delegated tokens are refused. Do not cache this response.
+         */
+        post: operations["decideApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v0/me/connections": {
         parameters: {
             query?: never;
@@ -5068,6 +5138,46 @@ export interface components {
         ConsentOutcome: {
             redirect: string;
         };
+        Approval: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            connection_id: string;
+            application: string;
+            connection: string;
+            workspace: string;
+            tool: string;
+            high_risk: boolean;
+            status: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            expires_at: string;
+            steps: number;
+            completed: number;
+            /** @description Human-readable frozen effects in execution order, supplied only while reviewing a pending request. */
+            changes: string[];
+        };
+        Approvals: {
+            items: components["schemas"]["Approval"][];
+        };
+        PresentApprovalRequest: {
+            /** Format: uuid */
+            approval_id: string;
+        };
+        ApprovalView: {
+            approval: components["schemas"]["Approval"];
+            decision_token?: string;
+        };
+        VerifyApprovalRequest: {
+            decision_token: string;
+            password: string;
+        };
+        DecideApprovalRequest: {
+            decision_token: string;
+            allow: boolean;
+            proof?: string;
+        };
         Connections: {
             items: components["schemas"]["ConnectionSummary"][];
         };
@@ -8303,6 +8413,12 @@ export type VerifyConsentRequest = components['schemas']['VerifyConsentRequest']
 export type ConsentProof = components['schemas']['ConsentProof'];
 export type DecideConsentRequest = components['schemas']['DecideConsentRequest'];
 export type ConsentOutcome = components['schemas']['ConsentOutcome'];
+export type Approval = components['schemas']['Approval'];
+export type Approvals = components['schemas']['Approvals'];
+export type PresentApprovalRequest = components['schemas']['PresentApprovalRequest'];
+export type ApprovalView = components['schemas']['ApprovalView'];
+export type VerifyApprovalRequest = components['schemas']['VerifyApprovalRequest'];
+export type DecideApprovalRequest = components['schemas']['DecideApprovalRequest'];
 export type Connections = components['schemas']['Connections'];
 export type ConnectionView = components['schemas']['ConnectionView'];
 export type DisconnectConnectionRequest = components['schemas']['DisconnectConnectionRequest'];
@@ -8892,6 +9008,106 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ConsentOutcome"];
                 };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listApprovals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Session-bound response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Approvals"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    presentApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PresentApprovalRequest"];
+            };
+        };
+        responses: {
+            /** @description Session-bound response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalView"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    verifyApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Request locator only. The server selects the operation and verifies the original account and connection. */
+                approval_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifyApprovalRequest"];
+            };
+        };
+        responses: {
+            /** @description Session-bound response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentProof"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    decideApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Request locator only. The server selects the operation and verifies the original account and connection. */
+                approval_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideApprovalRequest"];
+            };
+        };
+        responses: {
+            /** @description Decision recorded. No business step has run. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Problem"];
         };

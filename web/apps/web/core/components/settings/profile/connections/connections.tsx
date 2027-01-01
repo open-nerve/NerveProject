@@ -6,6 +6,7 @@ import { useUser } from "@/hooks/store/user";
 import { useConnectionService, useConnections } from "@/hooks/use-connections";
 import { useSession } from "@/lib/auth/use-session";
 import { sessionGuard } from "@/lib/in-session";
+import { Approvals } from "./approvals";
 import { ConnectionDetails, Failure, button, panel, PrivateView } from "./connection-details";
 
 function ConnectionRow({ item, disconnected }: { item: ConnectionSummary; disconnected: () => void }) {
@@ -114,7 +115,7 @@ function ConnectionRow({ item, disconnected }: { item: ConnectionSummary; discon
   );
 }
 
-function Connections() {
+function Connections({ login }: { login: string }) {
   const { t } = useTranslation();
   const { data: user } = useUser();
   const { data, error, mutate } = useConnections();
@@ -127,6 +128,7 @@ function Connections() {
         <bdi>{user?.email}</bdi>
       </p>
       <p className="text-secondary">{t("account_settings.connections.description")}</p>
+      <Approvals login={login} removed={removed} />
       {removed.length > 0 && <p role="status">{t("account_settings.connections.disconnected")}</p>}
       {error ? (
         <>
@@ -160,9 +162,9 @@ function Connections() {
 
 export function ConnectionsPage() {
   const session = useSession();
-  return session.status === "signed-in" ? (
+  return session.status === "signed-in" && session.loginId ? (
     <PrivateView>
-      <Connections key={session.loginId} />
+      <Connections key={session.loginId} login={session.loginId} />
     </PrivateView>
   ) : null;
 }

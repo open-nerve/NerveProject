@@ -1,19 +1,26 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
 
-// A tab-private five-minute locator. Neither the sign-in return path nor the application's
-// session cache contains it. A browser refusing per-tab storage must start a new request.
-const key = "nerve.connection.request";
+// Tab-private request locators. Neither the sign-in return path nor the application's
+// session cache contains them. A browser refusing per-tab storage must start a new request.
+const approvalID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 type Pending = { handle: string; until: number; login?: string };
 const valid = /^[A-Za-z0-9_-]{43}$/;
 
-function stored(change: (pending: Pending | undefined) => Pending | undefined, fresh = false): string | undefined {
+function stored(
+  change: (pending: Pending | undefined) => Pending | undefined,
+  fresh = false,
+  approval = false
+): string | undefined {
   try {
     const storage = sessionStorage;
+    const key = approval ? "nerve.connection.approval" : "nerve.connection.request";
     if (fresh) storage.removeItem(key);
     const raw = storage.getItem(key);
     const previous: Pending | undefined = raw ? JSON.parse(raw) : undefined;
     const pending = change(
-      previous && valid.test(previous.handle) && previous.until > Date.now() ? previous : undefined
+      previous && (approval ? approvalID : valid).test(previous.handle) && previous.until > Date.now()
+        ? previous
+        : undefined
     );
     if (pending && pending !== previous) storage.setItem(key, JSON.stringify(pending));
     else if (!pending && raw) storage.removeItem(key);
@@ -25,6 +32,12 @@ function stored(change: (pending: Pending | undefined) => Pending | undefined, f
 
 export function captureRequest() {
   const { location, history } = window;
+  if (location.pathname === "/settings/connections" && location.hash) {
+    const id = location.hash.startsWith("#approval=") ? location.hash.slice(10) : "";
+    history.replaceState(history.state, "", location.pathname);
+    stored(() => (approvalID.test(id) ? { handle: id, until: Date.now() + 600_000 } : undefined), true, true);
+    return;
+  }
   if (location.pathname !== "/settings/connections/authorize" || !location.hash) return;
   const handle = /^#request=([A-Za-z0-9_-]{43})$/.exec(location.hash)?.[1];
   history.replaceState(history.state, "", location.pathname);
@@ -44,7 +57,25 @@ export function completeRequest(handle: string) {
 // An unbound locator must survive the sign-in or sign-up page. Once bound,
 // even a logout in another tab must remove it before any fresh login.
 export function retainRequest(login: string | undefined) {
-  stored((pending) => (pending?.login && pending.login !== login ? undefined : pending));
+  const retain = (pending: Pending | undefined) => (pending?.login && pending.login !== login ? undefined : pending);
+  stored(retain);
+  stored(retain, false, true);
+}
+
+// Only the locator survives a page reload. Decisions and passwords are
+// ephemeral. The server binds a pending operation to the first review.
+export function bindApproval(login: string, id?: string) {
+  return stored(
+    (pending) => {
+      if (id && approvalID.test(id)) return { handle: id, login, until: Date.now() + 600_000 };
+      return pending && (!pending.login || pending.login === login) ? { ...pending, login } : undefined;
+    },
+    !!id,
+    true
+  );
+}
+export function closeApproval(id: string) {
+  stored((pending) => (pending?.handle === id ? undefined : pending), false, true);
 }
 
 // Only follow a server decision. Reject fragments, userinfo, relative and non-web schemes.

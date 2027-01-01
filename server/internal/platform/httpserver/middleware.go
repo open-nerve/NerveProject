@@ -68,7 +68,7 @@ func RequestID(ctx context.Context) string {
 // The protocol endpoints can receive secrets that look like safe request
 // IDs. Use a server-generated UUID and never log user-controlled suffixes.
 func protectedPath(path string) string {
-	for _, root := range []string{"/api/mcp", "/api/oauth", "/api/v0/me/consents", "/api/v0/me/connections"} {
+	for _, root := range []string{"/api/mcp", "/api/oauth", "/api/v0/me/consents", "/api/v0/me/connections", "/api/v0/me/approvals"} {
 		if path == root || strings.HasPrefix(path, root+"/") {
 			return root
 		}

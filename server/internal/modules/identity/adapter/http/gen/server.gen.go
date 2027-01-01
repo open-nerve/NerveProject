@@ -184,6 +184,36 @@ type APITokenPage struct {
 	NextCursor nullable.Nullable[externalRef0.NextCursor] `json:"next_cursor"`
 }
 
+// Approval defines model for Approval.
+type Approval struct {
+	Application string `json:"application"`
+
+	// Changes Human-readable frozen effects in execution order, supplied only while reviewing a pending request.
+	Changes      []string  `json:"changes"`
+	Completed    int       `json:"completed"`
+	Connection   string    `json:"connection"`
+	ConnectionID uuid.UUID `json:"connection_id"`
+	CreatedAt    time.Time `json:"created_at"`
+	ExpiresAt    time.Time `json:"expires_at"`
+	HighRisk     bool      `json:"high_risk"`
+	ID           uuid.UUID `json:"id"`
+	Status       string    `json:"status"`
+	Steps        int       `json:"steps"`
+	Tool         string    `json:"tool"`
+	Workspace    string    `json:"workspace"`
+}
+
+// ApprovalView defines model for ApprovalView.
+type ApprovalView struct {
+	Approval      Approval `json:"approval"`
+	DecisionToken *string  `json:"decision_token,omitempty"`
+}
+
+// Approvals defines model for Approvals.
+type Approvals struct {
+	Items []Approval `json:"items"`
+}
+
 // AuthTokens A session's tokens. Send access_token as "Authorization: Bearer"; when it expires, exchange refresh_token for the next pair at POST /api/v0/auth/refresh.
 type AuthTokens struct {
 	AccessToken string `json:"access_token"`
@@ -321,6 +351,13 @@ type ConsentWorkspace struct {
 	Slug     string           `json:"slug"`
 }
 
+// DecideApprovalRequest defines model for DecideApprovalRequest.
+type DecideApprovalRequest struct {
+	Allow         bool    `json:"allow"`
+	DecisionToken string  `json:"decision_token"`
+	Proof         *string `json:"proof,omitempty"`
+}
+
 // DecideConsentRequest defines model for DecideConsentRequest.
 type DecideConsentRequest struct {
 	Allow         bool           `json:"allow"`
@@ -366,6 +403,11 @@ type OnboardingStepsUpdate struct {
 	WorkspaceCreate *bool `json:"workspace_create,omitempty"`
 	WorkspaceInvite *bool `json:"workspace_invite,omitempty"`
 	WorkspaceJoin   *bool `json:"workspace_join,omitempty"`
+}
+
+// PresentApprovalRequest defines model for PresentApprovalRequest.
+type PresentApprovalRequest struct {
+	ApprovalID uuid.UUID `json:"approval_id"`
 }
 
 // PresentConsentRequest defines model for PresentConsentRequest.
@@ -487,6 +529,12 @@ type UserUpdate struct {
 	UserTimezone *string `json:"user_timezone,omitempty"`
 }
 
+// VerifyApprovalRequest defines model for VerifyApprovalRequest.
+type VerifyApprovalRequest struct {
+	DecisionToken string `json:"decision_token"`
+	Password      string `json:"password"`
+}
+
 // VerifyConsentRequest defines model for VerifyConsentRequest.
 type VerifyConsentRequest struct {
 	Choice        ConsentChoice `json:"choice"`
@@ -524,6 +572,15 @@ type UpdateMeJSONRequestBody = UserUpdate
 
 // CreateAPITokenJSONRequestBody defines body for CreateAPIToken for application/json ContentType.
 type CreateAPITokenJSONRequestBody = APITokenCreate
+
+// PresentApprovalJSONRequestBody defines body for PresentApproval for application/json ContentType.
+type PresentApprovalJSONRequestBody = PresentApprovalRequest
+
+// DecideApprovalJSONRequestBody defines body for DecideApproval for application/json ContentType.
+type DecideApprovalJSONRequestBody = DecideApprovalRequest
+
+// VerifyApprovalJSONRequestBody defines body for VerifyApproval for application/json ContentType.
+type VerifyApprovalJSONRequestBody = VerifyApprovalRequest
 
 // ChangePasswordJSONRequestBody defines body for ChangePassword for application/json ContentType.
 type ChangePasswordJSONRequestBody = ChangePasswordRequest
@@ -572,6 +629,18 @@ type ServerInterface interface {
 	// CreateAPIToken Create a personal access token
 	// (POST /api/v0/me/api-tokens)
 	CreateAPIToken(w http.ResponseWriter, r *http.Request)
+	// ListApprovals List recent approvals and operation progress
+	// (GET /api/v0/me/approvals)
+	ListApprovals(w http.ResponseWriter, r *http.Request)
+	// PresentApproval Open a frozen operation for review
+	// (POST /api/v0/me/approvals)
+	PresentApproval(w http.ResponseWriter, r *http.Request)
+	// DecideApproval Approve or refuse the reviewed changes without executing them
+	// (POST /api/v0/me/approvals/{approval_id}/decision)
+	DecideApproval(w http.ResponseWriter, r *http.Request, approvalID uuid.UUID)
+	// VerifyApproval Verify the current password for one pending operation
+	// (POST /api/v0/me/approvals/{approval_id}/verify)
+	VerifyApproval(w http.ResponseWriter, r *http.Request, approvalID uuid.UUID)
 	// ChangePassword Change the caller's password
 	// (POST /api/v0/me/change-password)
 	ChangePassword(w http.ResponseWriter, r *http.Request)
@@ -774,6 +843,86 @@ func (siw *ServerInterfaceWrapper) CreateAPIToken(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateAPIToken(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListApprovals operation middleware
+func (siw *ServerInterfaceWrapper) ListApprovals(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListApprovals(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PresentApproval operation middleware
+func (siw *ServerInterfaceWrapper) PresentApproval(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PresentApproval(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DecideApproval operation middleware
+func (siw *ServerInterfaceWrapper) DecideApproval(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "approval_id" -------------
+	var approvalID uuid.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "approval_id", r.PathValue("approval_id"), &approvalID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "approval_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DecideApproval(w, r, approvalID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// VerifyApproval operation middleware
+func (siw *ServerInterfaceWrapper) VerifyApproval(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "approval_id" -------------
+	var approvalID uuid.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "approval_id", r.PathValue("approval_id"), &approvalID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "approval_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.VerifyApproval(w, r, approvalID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1083,6 +1232,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v0/me/consents", wrapper.PresentConsent)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v0/me/consents/verify", wrapper.VerifyConsent)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v0/me/consents/decision", wrapper.DecideConsent)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v0/me/approvals", wrapper.ListApprovals)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v0/me/approvals", wrapper.PresentApproval)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v0/me/approvals/{approval_id}/verify", wrapper.VerifyApproval)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v0/me/approvals/{approval_id}/decision", wrapper.DecideApproval)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v0/me/connections", wrapper.ListConnections)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v0/me/connections/{connection_id}", wrapper.GetConnection)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v0/me/connections/{connection_id}/disconnect", wrapper.DisconnectConnection)
@@ -1484,6 +1637,185 @@ type CreateAPITokendefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response CreateAPITokendefaultApplicationProblemPlusJSONResponse) VisitCreateAPITokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListApprovalsRequestObject struct {
+}
+
+type ListApprovalsResponseObject interface {
+	VisitListApprovalsResponse(w http.ResponseWriter) error
+}
+
+type ListApprovals200JSONResponse Approvals
+
+func (response ListApprovals200JSONResponse) VisitListApprovalsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListApprovalsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       externalRef0.Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListApprovalsdefaultApplicationProblemPlusJSONResponse) VisitListApprovalsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PresentApprovalRequestObject struct {
+	Body *PresentApprovalJSONRequestBody
+}
+
+type PresentApprovalResponseObject interface {
+	VisitPresentApprovalResponse(w http.ResponseWriter) error
+}
+
+type PresentApproval200JSONResponse ApprovalView
+
+func (response PresentApproval200JSONResponse) VisitPresentApprovalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PresentApprovaldefaultApplicationProblemPlusJSONResponse struct {
+	Body       externalRef0.Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response PresentApprovaldefaultApplicationProblemPlusJSONResponse) VisitPresentApprovalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideApprovalRequestObject struct {
+	ApprovalID uuid.UUID `json:"approval_id"`
+	Body       *DecideApprovalJSONRequestBody
+}
+
+type DecideApprovalResponseObject interface {
+	VisitDecideApprovalResponse(w http.ResponseWriter) error
+}
+
+type DecideApproval204Response struct {
+}
+
+func (response DecideApproval204Response) VisitDecideApprovalResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DecideApprovaldefaultApplicationProblemPlusJSONResponse struct {
+	Body       externalRef0.Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response DecideApprovaldefaultApplicationProblemPlusJSONResponse) VisitDecideApprovalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyApprovalRequestObject struct {
+	ApprovalID uuid.UUID `json:"approval_id"`
+	Body       *VerifyApprovalJSONRequestBody
+}
+
+type VerifyApprovalResponseObject interface {
+	VisitVerifyApprovalResponse(w http.ResponseWriter) error
+}
+
+type VerifyApproval200JSONResponse ConsentProof
+
+func (response VerifyApproval200JSONResponse) VisitVerifyApprovalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyApprovaldefaultApplicationProblemPlusJSONResponse struct {
+	Body       externalRef0.Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response VerifyApprovaldefaultApplicationProblemPlusJSONResponse) VisitVerifyApprovalResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -1970,6 +2302,18 @@ type StrictServerInterface interface {
 	// CreateAPIToken Create a personal access token
 	// (POST /api/v0/me/api-tokens)
 	CreateAPIToken(ctx context.Context, request CreateAPITokenRequestObject) (CreateAPITokenResponseObject, error)
+	// ListApprovals List recent approvals and operation progress
+	// (GET /api/v0/me/approvals)
+	ListApprovals(ctx context.Context, request ListApprovalsRequestObject) (ListApprovalsResponseObject, error)
+	// PresentApproval Open a frozen operation for review
+	// (POST /api/v0/me/approvals)
+	PresentApproval(ctx context.Context, request PresentApprovalRequestObject) (PresentApprovalResponseObject, error)
+	// DecideApproval Approve or refuse the reviewed changes without executing them
+	// (POST /api/v0/me/approvals/{approval_id}/decision)
+	DecideApproval(ctx context.Context, request DecideApprovalRequestObject) (DecideApprovalResponseObject, error)
+	// VerifyApproval Verify the current password for one pending operation
+	// (POST /api/v0/me/approvals/{approval_id}/verify)
+	VerifyApproval(ctx context.Context, request VerifyApprovalRequestObject) (VerifyApprovalResponseObject, error)
 	// ChangePassword Change the caller's password
 	// (POST /api/v0/me/change-password)
 	ChangePassword(ctx context.Context, request ChangePasswordRequestObject) (ChangePasswordResponseObject, error)
@@ -2296,6 +2640,127 @@ func (sh *strictHandler) CreateAPIToken(w http.ResponseWriter, r *http.Request) 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CreateAPITokenResponseObject); ok {
 		if err := validResponse.VisitCreateAPITokenResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListApprovals operation middleware
+func (sh *strictHandler) ListApprovals(w http.ResponseWriter, r *http.Request) {
+	var request ListApprovalsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListApprovals(ctx, request.(ListApprovalsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListApprovals")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListApprovalsResponseObject); ok {
+		if err := validResponse.VisitListApprovalsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PresentApproval operation middleware
+func (sh *strictHandler) PresentApproval(w http.ResponseWriter, r *http.Request) {
+	var request PresentApprovalRequestObject
+
+	var body PresentApprovalJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PresentApproval(ctx, request.(PresentApprovalRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PresentApproval")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PresentApprovalResponseObject); ok {
+		if err := validResponse.VisitPresentApprovalResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DecideApproval operation middleware
+func (sh *strictHandler) DecideApproval(w http.ResponseWriter, r *http.Request, approvalID uuid.UUID) {
+	var request DecideApprovalRequestObject
+
+	request.ApprovalID = approvalID
+
+	var body DecideApprovalJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DecideApproval(ctx, request.(DecideApprovalRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DecideApproval")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DecideApprovalResponseObject); ok {
+		if err := validResponse.VisitDecideApprovalResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// VerifyApproval operation middleware
+func (sh *strictHandler) VerifyApproval(w http.ResponseWriter, r *http.Request, approvalID uuid.UUID) {
+	var request VerifyApprovalRequestObject
+
+	request.ApprovalID = approvalID
+
+	var body VerifyApprovalJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.VerifyApproval(ctx, request.(VerifyApprovalRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "VerifyApproval")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(VerifyApprovalResponseObject); ok {
+		if err := validResponse.VisitVerifyApprovalResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

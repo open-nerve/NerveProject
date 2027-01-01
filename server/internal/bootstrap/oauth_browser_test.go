@@ -85,7 +85,7 @@ func browserCall(t *testing.T, contract *apitest.Contract, base string, w heldWr
 	contract.CheckRequest(t, req)
 	res, out := send(t, req)
 	contract.CheckResponse(t, req, res)
-	if strings.HasPrefix(w.path, "/api/v0/me/con") && res.Header.Get("Cache-Control") != "no-store" {
+	if (strings.HasPrefix(w.path, "/api/v0/me/con") || strings.HasPrefix(w.path, "/api/v0/me/approvals")) && res.Header.Get("Cache-Control") != "no-store" {
 		t.Errorf("unsafe cache policy for %s", w.path)
 	}
 	return res.StatusCode, string(out)

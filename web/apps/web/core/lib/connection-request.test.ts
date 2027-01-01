@@ -1,6 +1,14 @@
 // @vitest-environment jsdom
 import { beforeEach, expect, it, vi } from "vitest";
-import { bindRequest, captureRequest, completeRequest, redirectTarget, retainRequest } from "./connection-request";
+import {
+  bindApproval,
+  closeApproval,
+  bindRequest,
+  captureRequest,
+  completeRequest,
+  redirectTarget,
+  retainRequest,
+} from "./connection-request";
 const { location, history } = window;
 
 const handle = "A".repeat(43);
@@ -78,4 +86,30 @@ it.each([
   "http://192.0.2.1",
 ])("rejects a malformed callback %s", (url) => {
   expect(redirectTarget(url)).toBeUndefined();
+});
+
+it("isolates approval and consent locators through login, reload and account changes", () => {
+  const id = "0199a2b4-0000-7000-8000-000000000005";
+  captureRequest();
+  history.replaceState(null, "", "/settings/connections#approval=" + id);
+  captureRequest();
+  expect(location.hash).toBe("");
+  retainRequest(undefined);
+  expect(bindApproval("one")).toBe(id);
+  expect(bindRequest("one")).toBe(handle);
+  expect(bindApproval("two")).toBeUndefined();
+  expect(bindApproval("one")).toBeUndefined();
+  bindApproval("two", id);
+  retainRequest(undefined);
+  expect(bindApproval("two")).toBeUndefined();
+  bindApproval("two", id);
+  closeApproval(id);
+  expect(bindApproval("two")).toBeUndefined();
+  bindApproval("two", id);
+  history.replaceState(null, "", "/settings/connections#approval=" + id + "&approval=" + id);
+  captureRequest();
+  expect(bindApproval("two")).toBeUndefined();
+  bindApproval("two", id);
+  vi.spyOn(Date, "now").mockReturnValueOnce(Date.now() + 600_001);
+  expect(bindApproval("two")).toBeUndefined();
 });

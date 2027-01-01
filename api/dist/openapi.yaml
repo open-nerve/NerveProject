@@ -612,6 +612,118 @@ paths:
                 $ref: '#/components/schemas/ConsentOutcome'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v0/me/approvals:
+    get:
+      operationId: listApprovals
+      tags:
+        - identity
+      summary: List recent approvals and operation progress
+      description: Requires the owner's live browser session. Personal and delegated tokens are refused. Do not cache this response.
+      security:
+        - bearer: []
+      x-problem-codes:
+        - forbidden
+      responses:
+        '200':
+          description: Session-bound response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Approvals'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: presentApproval
+      tags:
+        - identity
+      summary: Open a frozen operation for review
+      description: Requires the owner's live browser session. Personal and delegated tokens are refused. Do not cache this response.
+      security:
+        - bearer: []
+      x-problem-codes:
+        - forbidden
+        - server_busy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PresentApprovalRequest'
+      responses:
+        '200':
+          description: Session-bound response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApprovalView'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v0/me/approvals/{approval_id}/verify:
+    parameters:
+      - name: approval_id
+        description: Request locator only. The server selects the operation and verifies the original account and connection.
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: verifyApproval
+      tags:
+        - identity
+      summary: Verify the current password for one pending operation
+      description: Requires the owner's live browser session. Personal and delegated tokens are refused. Do not cache this response.
+      security:
+        - bearer: []
+      x-problem-codes:
+        - forbidden
+        - server_busy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyApprovalRequest'
+      responses:
+        '200':
+          description: Session-bound response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsentProof'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v0/me/approvals/{approval_id}/decision:
+    parameters:
+      - name: approval_id
+        description: Request locator only. The server selects the operation and verifies the original account and connection.
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: decideApproval
+      tags:
+        - identity
+      summary: Approve or refuse the reviewed changes without executing them
+      description: Requires the owner's live browser session. Personal and delegated tokens are refused. Do not cache this response.
+      security:
+        - bearer: []
+      x-problem-codes:
+        - forbidden
+        - server_busy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DecideApprovalRequest'
+      responses:
+        '204':
+          description: Decision recorded. No business step has run.
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v0/me/connections:
     get:
       operationId: listConnections
@@ -7063,6 +7175,110 @@ components:
         - redirect
       properties:
         redirect:
+          type: string
+    Approval:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - connection_id
+        - application
+        - connection
+        - workspace
+        - tool
+        - high_risk
+        - status
+        - created_at
+        - expires_at
+        - steps
+        - completed
+        - changes
+      properties:
+        id:
+          type: string
+          format: uuid
+        connection_id:
+          type: string
+          format: uuid
+        application:
+          type: string
+        connection:
+          type: string
+        workspace:
+          type: string
+        tool:
+          type: string
+        high_risk:
+          type: boolean
+        status:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+        steps:
+          type: integer
+        completed:
+          type: integer
+        changes:
+          description: Human-readable frozen effects in execution order, supplied only while reviewing a pending request.
+          type: array
+          items:
+            type: string
+    Approvals:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Approval'
+    PresentApprovalRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - approval_id
+      properties:
+        approval_id:
+          type: string
+          format: uuid
+    ApprovalView:
+      type: object
+      additionalProperties: false
+      required:
+        - approval
+      properties:
+        approval:
+          $ref: '#/components/schemas/Approval'
+        decision_token:
+          type: string
+    VerifyApprovalRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - decision_token
+        - password
+      properties:
+        decision_token:
+          type: string
+        password:
+          type: string
+    DecideApprovalRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - decision_token
+        - allow
+      properties:
+        decision_token:
+          type: string
+        allow:
+          type: boolean
+        proof:
           type: string
     Connections:
       type: object

@@ -11,6 +11,9 @@ WHERE locator = sqlc.arg(locator) AND (sqlc.arg(login)::boolean OR user_id IS NU
       (user_id = sqlc.arg(account)::uuid AND session_id = sqlc.arg(session)::uuid))
 RETURNING *;
 
+-- name: ApprovalBrowser :one
+SELECT * FROM oauth_browsers WHERE locator = $1;
+
 -- name: ShareBrowser :one
 SELECT * FROM oauth_browsers WHERE locator = $1 FOR SHARE;
 

@@ -76,6 +76,7 @@ type DelegatedProof struct {
 type DelegationStore interface {
 	RegisterBrowser(context.Context, []byte, time.Time) (DelegatedBrowser, error)
 	BindBrowser(context.Context, []byte, uuid.UUID, uuid.UUID, time.Time, bool) (DelegatedBrowser, error)
+	ApprovalBrowser(context.Context, []byte) (DelegatedBrowser, error)
 	ShareBrowser(context.Context, []byte) (DelegatedBrowser, error)
 	ShareDelegationSession(context.Context, uuid.UUID, uuid.UUID, time.Time) error
 	CreateInteraction(context.Context, DelegatedInteraction) error

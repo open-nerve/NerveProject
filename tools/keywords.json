@@ -2682,7 +2682,7 @@
       "path": "web/apps/web/core/lib/connection-request.ts",
       "match": "sessionStorage",
       "count": 1,
-      "reason": "M9 P2 同意页经过登录与刷新时按标签保留五分钟请求定位值，不能跨标签串用。读写异常均安全停止，不保存授权码或令牌",
+      "reason": "M9 P2 同意页经过登录与刷新时按标签保留五分钟请求定位值、P4 十分钟审批定位值和 loginId，不能跨标签串用。读写异常均安全停止，不保存授权码或令牌",
       "until": "M9/closeout"
     },
     {

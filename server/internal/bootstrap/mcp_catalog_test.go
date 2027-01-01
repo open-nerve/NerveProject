@@ -78,7 +78,8 @@ func checkMCPCoverage(c mcp.Catalog) error {
 		}
 	}
 	// Browser-only additions must exist, and may never count as native tool coverage.
-	for _, id := range []string{"presentConsent", "verifyConsent", "decideConsent", "listConnections", "getConnection", "disconnectConnection"} {
+	for _, id := range []string{"presentConsent", "verifyConsent", "decideConsent", "listConnections", "getConnection", "disconnectConnection",
+		"listApprovals", "presentApproval", "verifyApproval", "decideApproval"} {
 		if !ops[id] {
 			return fmt.Errorf("missing management operation %s", id)
 		}

@@ -1,5 +1,33 @@
 {
   "account_settings": {
+    "approvals": {
+      "title": "Approvals and recent activity",
+      "review": "Review the proposed changes",
+      "check": "Check every target and change. Approval lets the app continue this plan. Nothing changes until the app continues.",
+      "risk": "High-risk change. Enter your current password. Verification lasts up to five minutes.",
+      "password_failed": "Verification failed. Check your password and whether the request is still active.",
+      "back": "Back to activity",
+      "refuse": "Refuse this plan",
+      "approve": "Approve these changes",
+      "waiting": "Needs approval",
+      "expired": "Expired",
+      "prepared": "Ready to continue",
+      "pending": "In progress",
+      "rejected": "Refused",
+      "failed": "Failed",
+      "partial": "Partially complete",
+      "done": "Complete",
+      "unchanged": "No changes",
+      "uncertain": "Check the outcome",
+      "open": "Review changes",
+      "approved": "Approved. Ask the app to check the operation and continue it once.",
+      "refused": "Refused. This plan can no longer run.",
+      "unavailable": "This request is unavailable or expired. Check your account and the original browser session.",
+      "unknown": "The response was lost. Check the activity list before making another decision.",
+      "load_failed": "Could not load recent activity. Try refreshing the list.",
+      "empty": "No recent activity.",
+      "refresh": "Refresh activity"
+    },
     "connections": {
       "effective": "Current access",
       "tools": "Available tools",

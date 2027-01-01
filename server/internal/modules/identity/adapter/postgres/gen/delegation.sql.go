@@ -39,6 +39,23 @@ func (q *Queries) AddProjectLimits(ctx context.Context, arg AddProjectLimitsPara
 	return result.RowsAffected(), nil
 }
 
+const approvalBrowser = `-- name: ApprovalBrowser :one
+SELECT locator, generation, user_id, session_id, touched_at FROM oauth_browsers WHERE locator = $1
+`
+
+func (q *Queries) ApprovalBrowser(ctx context.Context, locator []byte) (OauthBrowser, error) {
+	row := q.db.QueryRow(ctx, approvalBrowser, locator)
+	var i OauthBrowser
+	err := row.Scan(
+		&i.Locator,
+		&i.Generation,
+		&i.UserID,
+		&i.SessionID,
+		&i.TouchedAt,
+	)
+	return i, err
+}
+
 const bindBrowser = `-- name: BindBrowser :one
 UPDATE oauth_browsers
 SET user_id = $1::uuid, session_id = $2::uuid, touched_at = $3,

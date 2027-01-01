@@ -1,5 +1,33 @@
 {
   "account_settings": {
+    "approvals": {
+      "title": "审批和近期操作",
+      "review": "核对本次变更",
+      "check": "请逐项核对目标和变化。批准后应用才能继续执行这份计划。仅批准不会修改业务数据。",
+      "risk": "此操作风险较高。请填写当前密码，本次验证最多有效 5 分钟。",
+      "password_failed": "验证失败。请核对密码，并确认请求仍然有效。",
+      "back": "返回操作列表",
+      "refuse": "拒绝本次计划",
+      "approve": "批准以上变更",
+      "waiting": "等待批准",
+      "expired": "已过期",
+      "prepared": "等待应用继续",
+      "pending": "正在执行",
+      "rejected": "已拒绝",
+      "failed": "已失败",
+      "partial": "部分完成",
+      "done": "已完成",
+      "unchanged": "无变化",
+      "uncertain": "结果待核实",
+      "open": "核对变更",
+      "approved": "已批准。请让应用查询本次操作，再继续执行一次。",
+      "refused": "已拒绝，此计划不能再执行。",
+      "unavailable": "请求不可用或已过期，请核对当前账号和原浏览器会话。",
+      "unknown": "未能确认审批结果，请先刷新操作列表，核实状态后再决定。",
+      "load_failed": "无法加载近期操作，请刷新列表重试。",
+      "empty": "暂无近期操作。",
+      "refresh": "刷新操作列表"
+    },
     "connections": {
       "effective": "当前可访问的范围",
       "tools": "当前可用工具",
