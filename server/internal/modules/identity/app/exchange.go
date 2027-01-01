@@ -353,6 +353,19 @@ func (s *Delegations) restrict(ctx context.Context, g DelegatedGrant, initial De
 	}
 	ps = slices.DeleteFunc(ps, func(p DelegatedProjectLimit) bool { return len(p.Rights) == 0 })
 	initial.Projects, initial.WorkspaceRights = ps, intersect(initial.WorkspaceRights, ws)
+	initial.Active.Rights = initial.WorkspaceRights
+	byID := make(map[uuid.UUID]DelegatedProjectLimit, len(ps))
+	for _, p := range ps {
+		byID[p.ProjectID] = p
+	}
+	active := initial.Active.Projects[:0]
+	for _, p := range initial.Active.Projects {
+		if target, ok := byID[p.ID]; ok {
+			p.Rights, p.OwnOnly = target.Rights, target.OwnOnly
+			active = append(active, p)
+		}
+	}
+	initial.Active.Projects = active
 	if len(ps) == 0 && len(initial.WorkspaceRights) == 0 {
 		return DelegatedAccess{}, ErrInvalidGrant
 	}

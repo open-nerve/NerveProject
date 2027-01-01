@@ -7,6 +7,7 @@ import (
 	"strings"
 	"uuid"
 
+	"github.com/open-nerve/NerveProject/server/internal/modules/access"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
 	"github.com/open-nerve/NerveProject/server/internal/modules/mcp"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
@@ -38,9 +39,13 @@ func (t consentTargets) ListConsentTargets(ctx context.Context, user uuid.UUID, 
 	out := make([]identity.ConsentWorkspace, 0, len(rows))
 	for _, row := range rows {
 		w := identity.ConsentWorkspace{ID: row.WorkspaceID, Name: row.Name, Slug: row.Slug, Epoch: row.Epoch, Rights: []string{}, Projects: []identity.ConsentProject{}}
-		for _, r := range actions {
-			if strings.HasPrefix(r.Key, "C.") {
-				w.Rights = append(w.Rights, r.Key)
+		if fixtureRight("C.context") {
+			w.Rights = []string{"C.context"}
+		} else {
+			for _, k := range eligibleKeys(actions, access.Eligibility{Workspace: row.Role, Public: true}, false) {
+				if strings.HasPrefix(k, "C.") {
+					w.Rights = append(w.Rights, k)
+				}
 			}
 		}
 		active, err := t.c.project.OAuthProjects(ctx, w.ID, user)
@@ -48,8 +53,13 @@ func (t consentTargets) ListConsentTargets(ctx context.Context, user uuid.UUID, 
 			return nil, nil, err
 		}
 		for _, member := range active {
-			p := identity.ConsentProject{ID: member.ProjectID, Name: member.Name, Identifier: member.Identifier, Epoch: member.Epoch,
+			p := identity.ConsentProject{ID: member.ProjectID, Name: member.Name, Identifier: member.Identifier, Timezone: member.Timezone, Epoch: member.Epoch,
 				CreatedAt: member.CreatedAt, OwnOnly: member.Role == shared.RoleGuest && !member.GuestViewAll, Rights: []string{}}
+			if !fixtureRight("C.context") {
+				p.Rights = eligibleKeys(actions, access.Eligibility{Workspace: row.Role, Project: member.Role, GuestViewAll: member.GuestViewAll}, member.Archived)
+				w.Projects = append(w.Projects, p)
+				continue
+			}
 			for _, r := range actions {
 				if r.Write && (member.Role == shared.RoleGuest || member.Archived) {
 					continue
@@ -57,6 +67,19 @@ func (t consentTargets) ListConsentTargets(ctx context.Context, user uuid.UUID, 
 				p.Rights = append(p.Rights, r.Key)
 			}
 			w.Projects = append(w.Projects, p)
+		}
+		if !fixtureRight("C.context") {
+			visible, err := t.c.project.OAuthVisibleProjects(ctx, w.ID, user, row.Role)
+			if err != nil {
+				return nil, nil, err
+			}
+			for _, p := range visible {
+				rights := eligibleKeys(actions, access.Eligibility{Workspace: row.Role, Public: true}, p.Archived)
+				if len(rights) > 0 {
+					w.Projects = append(w.Projects, identity.ConsentProject{ID: p.ProjectID, Identifier: p.Identifier, Name: p.Name, Timezone: p.Timezone,
+						Epoch: p.MembershipEpoch, CreatedAt: p.CreatedAt, Rights: rights})
+				}
+			}
 		}
 		out = append(out, w)
 	}
@@ -67,7 +90,11 @@ func consentActions(scope string) []identity.ConsentRight {
 	var out []identity.ConsentRight
 	scopes := strings.Fields(scope)
 	all := slices.Contains(scopes, "nerve.delegate")
-	for _, t := range (mcp.Contracts{}).Inventory() {
+	live := (mcp.Contracts{}).Released()
+	if fixtureRight("C.context") {
+		live = (mcp.Contracts{}).Inventory()
+	}
+	for _, t := range live {
 		for _, b := range t.Branches {
 			if !b.Released && !fixtureRight(b.Right) {
 				continue
@@ -79,23 +106,21 @@ func consentActions(scope string) []identity.ConsentRight {
 			if !all && !write && !strings.Contains("CR", b.Right[:1]) {
 				continue
 			}
-			out = append(out, identity.ConsentRight{Key: b.Right, Tool: t.Name, Label: t.Hint, Description: t.English, Write: write, Elevated: b.Confirmation > 1})
+			out = append(out, identity.ConsentRight{Key: b.Right, Daily: b.Daily, Tool: t.Name, Label: strings.Split(t.Hint, "。")[0], Description: t.English, Write: write, Elevated: b.Confirmation > 1})
 		}
 	}
 	return out
 }
 
 func (c composition) resource(s *identity.Delegations) http.Handler {
+	next := c.authorizedResource(s)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, raw, _ := strings.Cut(r.Header.Get("Authorization"), " ")
 		acc, err := s.Access(r.Context(), raw)
-		if err == nil {
-			acc, err = s.RevalidateRead(r.Context(), acc)
-		}
 		if err != nil {
 			identity.Challenge(w, c.cfg.MCP.PublicURL)
 			return
 		}
-		serveAuthorized(w, r, acc)
+		next(w, r, acc)
 	})
 }

@@ -82,13 +82,16 @@ func (b Branch) ValidInput(in map[string]any) bool {
 func (a Argument) valid(value any) bool {
 	switch v := value.(type) {
 	case string:
-		return a.Kind == "string" && strings.TrimSpace(v) != "" || a.Kind == "enum" && slices.Contains(a.Options, v)
+		if a.Kind == "values" && len(a.Options) > 0 {
+			return slices.Contains(a.Options, v)
+		}
+		return (a.Kind == "string" || a.Kind == "values") && strings.TrimSpace(v) != "" || a.Kind == "enum" && slices.Contains(a.Options, v)
 	case bool:
 		return a.Kind == "boolean"
 	case float64:
 		return a.Kind == "integer" && math.Trunc(v) == v
 	case []any:
-		if a.Kind != "array" || len(v) == 0 {
+		if a.Kind != "array" && a.Kind != "values" || len(v) == 0 {
 			return false
 		}
 		seen := map[string]bool{}
@@ -100,9 +103,9 @@ func (a Argument) valid(value any) bool {
 				}
 				continue
 			}
-			ref, ok := item.(string)
-			ref = strings.TrimSpace(ref)
-			if !ok || ref == "" || seen[ref] {
+			original, ok := item.(string)
+			ref := strings.TrimSpace(original)
+			if !ok || ref == "" || seen[ref] || len(a.Options) > 0 && !slices.Contains(a.Options, original) {
 				return false
 			}
 			seen[ref] = true

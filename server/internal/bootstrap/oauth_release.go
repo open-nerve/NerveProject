@@ -3,14 +3,13 @@
 package bootstrap
 
 import (
-	"net/http"
-
+	"context"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
+	"net/http"
 )
 
 func fixtureRight(string) bool { return false }
 
-// No tool has passed its independent acceptance gate in P2.
-func serveAuthorized(w http.ResponseWriter, _ *http.Request, _ identity.DelegatedAccess) {
-	w.WriteHeader(http.StatusNotImplemented)
+func (c composition) authorizedResource(s *identity.Delegations) func(http.ResponseWriter, *http.Request, identity.DelegatedAccess) {
+	return c.protocolHandler(c.mcpTools, func(ctx context.Context, a identity.DelegatedAccess) error { return c.mcpRecheck(ctx, s, a) })
 }

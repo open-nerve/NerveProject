@@ -18,3 +18,9 @@ type (
 	Limit      = domain.Limit
 	Choices    = domain.Choices
 )
+
+type Tool = domain.Tool
+type Branch = domain.Branch
+type Argument = domain.Argument
+
+func (Contracts) Released() Catalog { return domain.Released() }

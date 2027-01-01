@@ -18,6 +18,8 @@ import (
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
+	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
+	"github.com/open-nerve/NerveProject/server/internal/modules/project"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
 	"github.com/open-nerve/NerveProject/server/internal/platform/clock/clocktest"
 	"github.com/open-nerve/NerveProject/server/internal/platform/config"
@@ -54,7 +56,7 @@ func newExchangeRig(t *testing.T) *exchangeRig {
 	e.cfg.MCP = config.MCPConfig{Enabled: true, PublicURL: testPublicURL, ClientsFile: filepath.Join(t.TempDir(), "registered.json")}
 	e.secret = rand.Text()
 	registrations := fmt.Sprintf(`[
-    {"client_id":"public","client_name":"Agent","redirect_uris":["%s"],"token_endpoint_auth_method":"none"},
+    {"client_id":"public","client_name":"Agent","multiple":true,"redirect_uris":["%s"],"token_endpoint_auth_method":"none"},
     {"client_id":"unbound","client_name":"Pending","redirect_uris":["%s"],"token_endpoint_auth_method":"none"},
     {"client_id":"private","client_name":"Agent","redirect_uris":["%s"],"token_endpoint_auth_method":"client_secret_basic","secret_sha256":"%x"}
     ]`, exchangeCallback, exchangeCallback, exchangeCallback, sha256.Sum256([]byte(e.secret)))
@@ -78,6 +80,9 @@ func (e *exchangeRig) restart(t *testing.T) {
 func (e *exchangeRig) prepare(t *testing.T) *identity.Module {
 	t.Helper()
 	c := composedOn(e.world.pool, e.cfg)
+	c.live.issue = issue.New(c.issueDeps())
+	c.live.project = project.New(c.projectDeps())
+	c.live.workspace = workspace.New(c.workspaceDeps())
 	c.businessClock.Base = e.clock
 	c.limiter = ratelimit.New(time.Now)
 	var err error

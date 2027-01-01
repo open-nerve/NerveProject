@@ -35,3 +35,14 @@ func serveAuthorized(w http.ResponseWriter, _ *http.Request, a identity.Delegate
 	w.Header().Set("Cache-Control", "no-store")
 	_ = json.NewEncoder(w).Encode(map[string]any{"projects": ids, "ownOnly": ownOnly, "writable": writable})
 }
+
+func (c composition) authorizedResource(s *identity.Delegations) func(http.ResponseWriter, *http.Request, identity.DelegatedAccess) {
+	return func(w http.ResponseWriter, r *http.Request, a identity.DelegatedAccess) {
+		current, err := s.RevalidateRead(r.Context(), a)
+		if err != nil {
+			identity.Challenge(w, c.cfg.MCP.PublicURL)
+			return
+		}
+		serveAuthorized(w, r, current)
+	}
+}

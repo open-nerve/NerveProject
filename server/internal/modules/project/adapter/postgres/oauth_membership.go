@@ -19,7 +19,7 @@ func (s *Store) OAuthProjects(ctx context.Context, workspaceID, userID uuid.UUID
 	for i, r := range rows {
 		out[i] = app.ActiveMembership{
 			ProjectID: r.ProjectID, Role: shared.Role(r.Role), Epoch: r.MembershipEpoch,
-			Name: r.Name, Identifier: r.Identifier, CreatedAt: r.CreatedAt, Archived: r.Archived,
+			Name: r.Name, Identifier: r.Identifier, Timezone: r.Timezone, CreatedAt: r.CreatedAt, Archived: r.Archived,
 			GuestViewAll: r.GuestViewAllFeatures, CycleView: r.CycleView, ModuleView: r.ModuleView, IssueViewsView: r.IssueViewsView, IntakeView: r.IntakeView,
 		}
 	}

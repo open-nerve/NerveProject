@@ -13,7 +13,7 @@ import (
 )
 
 const oAuthProjects = `-- name: OAuthProjects :many
-SELECT p.id AS project_id, p.name, p.identifier, p.created_at, (p.archived_at IS NOT NULL)::boolean AS archived,
+SELECT p.id AS project_id, p.name, p.identifier, p.timezone, p.created_at, (p.archived_at IS NOT NULL)::boolean AS archived,
        p.guest_view_all_features, p.cycle_view, p.module_view, p.issue_views_view, p.intake_view,
        m.role, m.membership_epoch
 FROM projects p JOIN project_members m ON m.project_id = p.id AND m.workspace_id = p.workspace_id
@@ -30,6 +30,7 @@ type OAuthProjectsRow struct {
 	ProjectID            uuid.UUID
 	Name                 string
 	Identifier           string
+	Timezone             string
 	CreatedAt            time.Time
 	Archived             bool
 	GuestViewAllFeatures bool
@@ -54,6 +55,7 @@ func (q *Queries) OAuthProjects(ctx context.Context, arg OAuthProjectsParams) ([
 			&i.ProjectID,
 			&i.Name,
 			&i.Identifier,
+			&i.Timezone,
 			&i.CreatedAt,
 			&i.Archived,
 			&i.GuestViewAllFeatures,
@@ -75,37 +77,40 @@ func (q *Queries) OAuthProjects(ctx context.Context, arg OAuthProjectsParams) ([
 }
 
 const oAuthVisibleProjects = `-- name: OAuthVisibleProjects :many
-SELECT p.id AS project_id, p.name, p.identifier, p.created_at, (p.archived_at IS NOT NULL)::boolean AS archived
-FROM projects p WHERE p.workspace_id = $1 AND p.deleted_at IS NULL
-  AND ($2::boolean OR ($3::boolean AND p.network = 2))
+SELECT p.id AS project_id, p.name, p.identifier, p.timezone, p.created_at, (p.archived_at IS NOT NULL)::boolean AS archived
+       , coalesce((SELECT max(pm.membership_epoch) FROM project_members pm WHERE pm.project_id=p.id AND pm.member_id=$1), 1)::bigint AS membership_epoch
+FROM projects p WHERE p.workspace_id = $2 AND p.deleted_at IS NULL
+  AND ($3::boolean OR ($4::boolean AND p.network = 2))
   AND NOT EXISTS (SELECT 1 FROM project_members m WHERE m.project_id = p.id
-                  AND m.member_id = $4 AND m.is_active AND m.deleted_at IS NULL)
+                  AND m.member_id = $1 AND m.is_active AND m.deleted_at IS NULL)
 ORDER BY p.id
 `
 
 type OAuthVisibleProjectsParams struct {
+	UserID      uuid.UUID
 	WorkspaceID uuid.UUID
 	SeesAll     bool
 	SeesPublic  bool
-	UserID      uuid.UUID
 }
 
 type OAuthVisibleProjectsRow struct {
-	ProjectID  uuid.UUID
-	Name       string
-	Identifier string
-	CreatedAt  time.Time
-	Archived   bool
+	ProjectID       uuid.UUID
+	Name            string
+	Identifier      string
+	Timezone        string
+	CreatedAt       time.Time
+	Archived        bool
+	MembershipEpoch int64
 }
 
 // Metadata only. Even a workspace administrator without a membership
 // does not acquire a project role or a work item grant here.
 func (q *Queries) OAuthVisibleProjects(ctx context.Context, arg OAuthVisibleProjectsParams) ([]OAuthVisibleProjectsRow, error) {
 	rows, err := q.db.Query(ctx, oAuthVisibleProjects,
+		arg.UserID,
 		arg.WorkspaceID,
 		arg.SeesAll,
 		arg.SeesPublic,
-		arg.UserID,
 	)
 	if err != nil {
 		return nil, err
@@ -118,8 +123,10 @@ func (q *Queries) OAuthVisibleProjects(ctx context.Context, arg OAuthVisibleProj
 			&i.ProjectID,
 			&i.Name,
 			&i.Identifier,
+			&i.Timezone,
 			&i.CreatedAt,
 			&i.Archived,
+			&i.MembershipEpoch,
 		); err != nil {
 			return nil, err
 		}

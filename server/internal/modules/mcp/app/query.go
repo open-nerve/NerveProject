@@ -19,6 +19,7 @@ type Query struct {
 	Slug, Name, Alias, Timezone, Tool, Right string
 	Args                                     map[string]any
 	Projects                                 []Project
+	unfiltered                               []Project
 	Box                                      ReferenceBox
 	Catalog                                  domain.Catalog
 }
@@ -77,6 +78,9 @@ func (q Query) associated(kind string, continuation bool) []byte {
 	var scope []Project
 	if continuation {
 		scope = q.Projects
+		if q.unfiltered != nil {
+			scope = q.unfiltered
+		}
 	}
 	aad, _ := json.Marshal([]any{"mcp/v1", q.Binding, q.Epoch, kind, continuation, scope})
 	return aad
@@ -153,13 +157,14 @@ type Next struct {
 	Arguments map[string]any `json:"arguments"`
 }
 type Answer struct {
-	Status    string         `json:"status"`
-	Summary   string         `json:"summary"`
-	Code      string         `json:"code,omitempty"`
-	Data      map[string]any `json:"data,omitempty"`
-	Next      *Next          `json:"next,omitempty"`
-	Truncated bool           `json:"truncated"`
-	Written   bool           `json:"written"`
+	References []uuid.UUID    `json:"-"`
+	Status     string         `json:"status"`
+	Summary    string         `json:"summary"`
+	Code       string         `json:"code,omitempty"`
+	Data       map[string]any `json:"data,omitempty"`
+	Next       *Next          `json:"next,omitempty"`
+	Truncated  bool           `json:"truncated"`
+	Written    bool           `json:"written"`
 }
 
 func Success(summary string, data map[string]any) Answer {

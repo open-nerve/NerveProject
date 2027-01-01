@@ -75,6 +75,7 @@ type ports struct {
 
 // common is what more than one module takes, built from their ports.
 type common struct {
+	live          modules
 	authorizer    shared.Authorizer
 	readable      *access.ReadableProjects
 	imageBindings asset.ImageBindings
@@ -126,6 +127,7 @@ func share(b base, p ports) (common, error) {
 		return common{}, err
 	}
 	return common{
+		modules{},
 		access.New(access.Deps{
 			WorkspaceRoles: p.workspace.WorkspaceRoles,
 			ProjectAccess:  accessProjects{projects: p.project.ProjectAccess},
