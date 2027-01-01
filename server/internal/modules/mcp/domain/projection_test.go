@@ -101,3 +101,13 @@ func TestOldGrantCannotAcquireNewEffects(t *testing.T) {
 		t.Fatal("nested field bypass")
 	}
 }
+
+func TestHistoryRequiresSeparateGrant(t *testing.T) {
+	c := available()
+	k := c.Choices()
+	delete(k, "R.versions")
+	branch := lookup(t, c.Project(k, false), "get_issue", "detail")
+	if branch.ValidInput(map[string]any{"issue": "WEB-42", "include": "versions"}) {
+		t.Fatal("history bypass")
+	}
+}

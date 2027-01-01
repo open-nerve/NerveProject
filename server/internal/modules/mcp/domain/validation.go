@@ -47,8 +47,34 @@ func (b Branch) ValidInput(in map[string]any) bool {
 			return false
 		}
 	case "W.batch":
-		n := len(in["issues"].([]any))
-		return n >= 2 && n <= 20
+		issues, ok := in["issues"].([]any)
+		return ok && len(issues) >= 2 && len(issues) <= 20
+	case "W.children", "W.attach_children", "W.relate":
+		for _, key := range []string{"new_children", "existing_children", "targets"} {
+			if items, ok := in[key].([]any); ok {
+				return len(items) <= 20
+			}
+		}
+		return false
+	case "W.update":
+		changes, _ := in["changes"].(map[string]any)
+		for key := range changes {
+			if strings.HasSuffix(key, "_replace") && in["revision"] == nil {
+				return false
+			}
+		}
+	case "J.create":
+		// The project itself is the first business write.
+		writes := 1
+		setup, _ := in["setup"].(map[string]any)
+		for _, entry := range setup {
+			if rows, ok := entry.([]any); ok {
+				writes += len(rows)
+			} else {
+				writes++
+			}
+		}
+		return writes <= 20
 	}
 	return true
 }
@@ -65,30 +91,50 @@ func (a Argument) valid(value any) bool {
 		if a.Kind != "array" || len(v) == 0 {
 			return false
 		}
+		seen := map[string]bool{}
 		for _, item := range v {
-			if item == nil {
+			if len(a.Fields) > 0 {
+				row, ok := item.(map[string]any)
+				if !ok || !a.validFields(row) {
+					return false
+				}
+				continue
+			}
+			ref, ok := item.(string)
+			ref = strings.TrimSpace(ref)
+			if !ok || ref == "" || seen[ref] {
 				return false
 			}
-			if s, ok := item.(string); ok && strings.TrimSpace(s) == "" {
-				return false
-			}
+			seen[ref] = true
 		}
 		return true
 	case map[string]any:
-		if a.Kind != "object" || len(v) == 0 || len(a.Fields) == 0 {
-			return false
-		}
-		for sub, item := range v {
-			if !a.Fields[sub].valid(item) {
-				return false
-			}
-		}
-		return compatible(v, a.Fields)
+		return a.Kind == "object" && a.validFields(v)
 	}
 	return false
 }
 
+func (a Argument) validFields(v map[string]any) bool {
+	if len(v) == 0 {
+		return false
+	}
+	for name, f := range a.Fields {
+		if f.Required && v[name] == nil {
+			return false
+		}
+	}
+	for name, item := range v {
+		if !a.Fields[name].valid(item) {
+			return false
+		}
+	}
+	return compatible(v, a.Fields)
+}
+
 func compatible(v map[string]any, fields map[string]Argument) bool {
+	if v["description_append"] != nil && v["description_replace"] != nil || v["assignees"] != nil && v["unassigned"] != nil {
+		return false
+	}
 	if v["due_shift_days"] != nil && v["due"] != nil {
 		return false
 	}

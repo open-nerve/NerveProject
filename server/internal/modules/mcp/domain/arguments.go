@@ -40,6 +40,7 @@ func fields(spec string) map[string]Argument {
 	return out
 }
 
+const createFields = "title description? state? priority? assignees? unassigned? labels? start? due? cycle? modules?"
 const patchFields = "state priority start due due_shift_days assignees_add assignees_remove labels_add labels_remove cycle modules_add modules_remove clear"
 const issueFields = patchFields + " title parent sort_order description_append description_replace assignees_replace labels_replace modules_replace"
 const filterFields = "assignee open state state_group priority assignees labels cycle modules created_by start due completed archived"
@@ -55,7 +56,7 @@ func subfields(tool, key string) string {
 	case "after_accept":
 		return issueFields
 	case "setup":
-		return "states labels issues"
+		return "timezone states labels issues"
 	case "filters":
 		return filterFields
 	case "changes":
@@ -85,12 +86,48 @@ func subfields(tool, key string) string {
 	return ""
 }
 
+// Each embedded command carries its own exact field grants. In particular
+// setup.issues cannot supply another project, and new_children cannot
+// supply a different parent or override the actor of a child command.
+func embedded(spec, source string) map[string]Argument {
+	out := fields(spec)
+	for key, a := range out {
+		a.Requires = []string{source + ":" + key}
+		out[key] = a
+	}
+	return out
+}
+
+func setupField(key string, a Argument) Argument {
+	switch key {
+	case "timezone":
+		a.Requires = []string{"J.update", "J.update:action", "J.update:project", "J.update:changes", "J.update:changes.timezone"}
+	case "states", "labels":
+		a.Requires = []string{"J.create_workflow", "J.create_workflow:action", "J.create_workflow:project", "J.create_workflow:kind"}
+		spec := "name color?"
+		if key == "states" {
+			spec += " group description?"
+		}
+		a.Fields = embedded(spec, "J.create_workflow")
+	case "issues":
+		a.Requires = []string{"W.create", "W.create:project"}
+		a.Fields = embedded(createFields, "W.create")
+	}
+	return a
+}
+
 func (b *Branch) describe(tool string) {
 	for k, a := range b.Input {
 		if spec := subfields(tool, k); spec != "" {
 			a.Fields = fields(spec)
 			for sub, value := range a.Fields {
 				value.Required = false
+				if k == "setup" {
+					value = setupField(sub, value)
+				}
+				if b.Right == "W.batch" || k == "after_accept" {
+					value.Requires = []string{"W.update:changes." + sub}
+				}
 				if sub == "display_properties" {
 					value.Kind = "object"
 					value.Fields = fields("assignee start_date due_date labels key priority state sub_issue_count link attachment_count created_on updated_on cycle modules")
@@ -100,9 +137,14 @@ func (b *Branch) describe(tool string) {
 				}
 				if sub == "filters" {
 					value.Fields = fields(filterFields)
+					for name, f := range value.Fields {
+						f.Required = false
+						value.Fields[name] = f
+					}
 				}
 				if strings.HasSuffix(sub, "_replace") {
 					value.Needs = "X." + sub
+					value.Requires = append(value.Requires, "W.update:revision")
 					value.Expanded = true
 				}
 				if sub == "parent" || sub == "sort_order" {
@@ -110,6 +152,14 @@ func (b *Branch) describe(tool string) {
 				}
 				a.Fields[sub] = value
 			}
+		}
+		switch k {
+		case "new_children":
+			a.Fields = embedded(createFields, "W.create")
+		case "after_accept":
+			a.Requires = []string{"W.update:issue", "W.update:changes"}
+		case "comment":
+			a.Requires = []string{"D.add:action", "D.add:issue", "D.add:text"}
 		}
 		if k == "attachment_refs" {
 			a.Expanded = true
@@ -128,6 +178,13 @@ func (b *Branch) describe(tool string) {
 			}
 			a.Kind = "enum"
 			a.Options = []string{kind}
+		}
+		if k == "include" && tool == "get_issue" {
+			a.Kind = "enum"
+			a.Options = []string{"versions"}
+			if b.Right == "R.issue" {
+				a.Options = []string{"summary", "description", "comments", "parent", "children", "relations", "links", "activities", "reactions"}
+			}
 		}
 		b.Input[k] = a
 	}

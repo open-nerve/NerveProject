@@ -41,15 +41,24 @@ type Branch struct {
 	Name, Right     string
 	Confirmation    Confirmation
 	Native, Effects []string
-	Input           map[string]Argument
-	Daily, Released bool
+	// Requires are rights of independently callable commands used by every
+	// execution. Selecting this branch cannot grant them.
+	Requires []string
+	// RestoreWithRoleChange is set only on the projected add-member branch.
+	// A first addition or restoring the same role never needs set_role.
+	RestoreWithRoleChange bool
+	Input                 map[string]Argument
+	Daily, Released       bool
 }
 
 type Argument struct {
 	Kind     string
 	Required bool
 	Needs    string
+	Requires []string
 	Options  []string
+	// Arrays contain distinct string references unless Fields describes the
+	// exact shape of each object, including its mandatory fields.
 	Fields   map[string]Argument
 	Expanded bool
 }
@@ -87,7 +96,7 @@ func (c Catalog) Choices() Choices {
 		for _, b := range t.Branches {
 			m[b.Right] = true
 			for _, e := range b.Effects {
-				if strings.Contains(e, ".") {
+				if scopedEffect(e) {
 					m[b.Right+"@"+e] = true
 				}
 			}
@@ -99,23 +108,49 @@ func (c Catalog) Choices() Choices {
 	return m
 }
 
+// A host-specific file permission is separate from standalone file access.
+// A child command (create an issue or change a role) needs its actual grant.
+func scopedEffect(e string) bool {
+	return strings.Contains(e, ".") && e != "W.create" && e != "M.set_role"
+}
+
+func (m Choices) permits(keys ...string) bool {
+	for _, key := range keys {
+		if !m[key] {
+			return false
+		}
+	}
+	return true
+}
+
 // Project operates on a single target. Callers pass the intersection of the
 // requested, originally consented and currently eligible keys. A new input
 // has no key in an older grant. Never modify a cached definition in place.
 func (c Catalog) Project(allowed Choices, daily bool) Catalog {
+	allowed = maps.Clone(allowed)
+	for _, tool := range c {
+		for _, b := range tool.Branches {
+			if !b.Released || daily && !b.Daily {
+				delete(allowed, b.Right)
+			}
+		}
+	}
 	var out Catalog
 	var writes bool
 	for _, d := range c {
 		t := d
 		t.Branches = nil
 		for _, b := range d.Branches {
-			if !b.Released || !allowed[b.Right] || daily && !b.Daily {
+			if !allowed[b.Right] || !allowed.permits(b.Requires...) {
 				continue
+			}
+			if b.Right == "M.add" {
+				b.RestoreWithRoleChange = allowed.permits("M.set_role", "M.set_role:action", "M.set_role:target", "M.set_role:person", "M.set_role:role")
 			}
 			b.Input = maps.Clone(b.Input)
 			missing := false
 			for _, e := range b.Effects {
-				if strings.Contains(e, ".") && !allowed[b.Right+"@"+e] {
+				if scopedEffect(e) && !allowed[b.Right+"@"+e] {
 					missing = true
 				}
 			}
@@ -212,7 +247,7 @@ func (m Choices) put(key string, a Argument) {
 }
 
 func (m Choices) argument(key string, a Argument, daily bool) (Argument, bool) {
-	if !m[key] || daily && a.Expanded || a.Needs != "" && !m[a.Needs] {
+	if !m[key] || daily && a.Expanded || a.Needs != "" && !m[a.Needs] || !m.permits(a.Requires...) {
 		return Argument{}, false
 	}
 	if len(a.Fields) > 0 {
@@ -221,6 +256,8 @@ func (m Choices) argument(key string, a Argument, daily bool) (Argument, bool) {
 			item, ok := m.argument(key+"."+sub, f, daily)
 			if ok {
 				p[sub] = item
+			} else if f.Required {
+				return Argument{}, false
 			}
 		}
 		a.Fields = p
