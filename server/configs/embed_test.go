@@ -104,7 +104,7 @@ func TestBuiltInProfiles(t *testing.T) {
 					},
 				},
 				RateLimit: tt.limits,
-				MCP:       config.MCPConfig{RecoveryInterval: time.Minute, DCRRedirectURIs: []string{}, TrustedOrigins: []string{}},
+				MCP:       config.MCPConfig{RecoveryInterval: map[string]time.Duration{"test": 2 * time.Second, "dev": time.Minute, "prod": time.Minute}[tt.env], DCRRedirectURIs: []string{}, TrustedOrigins: []string{}},
 				Outbound:  config.OutboundConfig{AllowCIDRs: tt.allowCIDRs},
 				Webhook:   config.WebhookConfig{AllowCIDRs: tt.webhook, DeliveryEnabled: true, RetryDelays: tt.delays, DisableAfter: tt.disable, RelinkInterval: tt.relink, LogRetention: 720 * time.Hour, MaxPerWorkspace: tt.hooks},
 				Audit:     config.AuditConfig{Retention: 720 * time.Hour},

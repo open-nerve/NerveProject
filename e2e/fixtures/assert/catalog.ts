@@ -62,6 +62,44 @@ async function tablesUnder(db: Database, parent: string, column: string): Promis
     expect(audit).toEqual([{ type: "uuid", required: true, linked: false }]);
     expect(withColumn).toContainEqual({ name: "mcp_calls" });
     historical.add("mcp_calls");
+
+    // A receipt outlives a workspace for duplicate suppression. Its sole
+    // parent is the key, and its steps are the only cascading children.
+    const operation = await db.query(
+      `SELECT format_type(atttypid, atttypmod) AS type, attnotnull AS required
+       FROM pg_attribute WHERE attrelid='mcp_operations'::regclass AND attname='workspace_id'
+         AND attnum>0 AND NOT attisdropped`
+    );
+    expect(operation).toEqual([{ type: "uuid", required: true }]);
+    const edges = await db.query(
+      `SELECT c.conrelid::regclass::text AS source, a.attname AS child, c.confrelid::regclass::text AS parent,
+              b.attname AS target, c.confdeltype AS action, cardinality(c.conkey) AS arity, c.convalidated AS valid
+       FROM pg_constraint c
+       JOIN pg_attribute a ON a.attrelid=c.conrelid AND a.attnum=c.conkey[1]
+       JOIN pg_attribute b ON b.attrelid=c.confrelid AND b.attnum=c.confkey[1]
+       WHERE c.contype='f' AND 'mcp_operations'::regclass IN (c.conrelid,c.confrelid)`
+    );
+    expect(edges).toHaveLength(2);
+    expect(edges).toContainEqual({
+      source: "mcp_operations",
+      child: "fingerprint",
+      parent: "mcp_operation_keys",
+      target: "fingerprint",
+      action: "a",
+      arity: 1,
+      valid: true,
+    });
+    expect(edges).toContainEqual({
+      source: "mcp_operation_steps",
+      child: "operation_id",
+      parent: "mcp_operations",
+      target: "id",
+      action: "c",
+      arity: 1,
+      valid: true,
+    });
+    expect(withColumn).toContainEqual({ name: "mcp_operations" });
+    historical.add("mcp_operations");
   }
   expect(tables, `the owners under ${parent} with ${column}`).toEqual(
     withColumn.filter(({ name }) => !historical.has(name))
