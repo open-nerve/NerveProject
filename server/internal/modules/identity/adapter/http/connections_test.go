@@ -40,6 +40,10 @@ func (busyManager) DecideApproval(context.Context, uuid.UUID, string, bool, stri
 	return shared.ServerBusy(time.Second)
 }
 
+func (busyManager) HandoffApproval(context.Context, uuid.UUID, string, app.HandoffInput) (app.HandoffResult, error) {
+	return app.HandoffResult{}, shared.ServerBusy(time.Second)
+}
+
 func TestOAuthBrowserBoundary(t *testing.T) {
 	const origin = "https://nerve.test"
 	l := ratelimit.New(time.Now)
@@ -47,6 +51,7 @@ func TestOAuthBrowserBoundary(t *testing.T) {
 	for path, body := range map[string]string{
 		"approvals": `{"approval_id":"0199a2b4-0000-7000-8000-000000000003"}`,
 		"approvals/0199a2b4-0000-7000-8000-000000000003/verify":   `{"decision_token":"test","password":"test-only"}`,
+		"approvals/0199a2b4-0000-7000-8000-000000000003/handoff":  `{"decision_token":"test"}`,
 		"approvals/0199a2b4-0000-7000-8000-000000000003/decision": `{"decision_token":"test","allow":false}`,
 		"consents":          `{"handle":"test"}`,
 		"consents/decision": `{"handle":"test","decision_token":"token","allow":false}`,

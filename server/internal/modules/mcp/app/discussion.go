@@ -21,6 +21,14 @@ func (b *issueBuilder) discuss(ctx context.Context) {
 	case "D.edit", "D.delete", "W.delete_link":
 		b.plan.HighRisk = true
 	case "D.add":
+		for _, raw := range names(a["attachment_refs"]) {
+			project, id, ok := b.q.Resolve("file", raw)
+			if !ok || project != t.project.ID || id == uuid.Nil() || !t.project.Keys["F.bind"] {
+				b.reject(Missing())
+				return
+			}
+			s.Attachments = append(s.Attachments, id)
+		}
 		s.Mentions = b.resolveList(ctx, t.project, "mention", names(a["mentions"]))
 	case "W.edit_link", "W.link", "D.subscribe", "D.unsubscribe", "D.react", "D.unreact":
 	default:

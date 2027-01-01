@@ -16,6 +16,8 @@ const api = vi.hoisted(() => ({
   review: vi.fn(),
   presentApproval: vi.fn(),
   decideApproval: vi.fn(),
+  handoffApproval: vi.fn(),
+  putAsset: vi.fn(),
   verifyApproval: vi.fn(),
   reload: vi.fn(),
   recent: [] as Approval[],
@@ -23,6 +25,7 @@ const api = vi.hoisted(() => ({
   mutate: vi.fn(),
   items: [] as ConnectionSummary[],
 }));
+vi.mock("@/lib/asset-upload", () => ({ putAsset: api.putAsset }));
 vi.mock("@/hooks/use-connections", () => ({
   useConnectionService: () => api,
   useApprovals: () => ({ data: { items: api.recent }, mutate: api.reload }),
@@ -683,4 +686,156 @@ it("discards a late review and requires fresh inspection after a lost result", a
   await click(action("approve"));
   expect(action("approve")).toBeNull();
   expect(host.textContent).toContain("account_settings.approvals.unknown");
+});
+
+function personalReview(kind: string, ready = false) {
+  const v = change();
+  Object.assign(v.approval, {
+    handoff: kind,
+    status: ready ? "prepared" : "approval_required",
+    steps: 1,
+    changes: ["Frozen"],
+  });
+  return v;
+}
+it("requires an explicit personal submission after approval and shows only committed notification facts", async () => {
+  await approvals(personalReview("notifications"));
+  await click(action("approve"));
+  expect(api.handoffApproval).not.toHaveBeenCalled();
+  expect(action("approve")).toBeNull();
+  api.handoffApproval.mockResolvedValue({
+    status: "partial",
+    notifications: [{ kind: "all", marked: 1000, batches: 1, finished: false, remaining: 0 }],
+  });
+  await click(action("handoff-notifications"));
+  expect(api.handoffApproval).toHaveBeenCalledExactlyOnceWith(approvalID, { decision_token: "private-challenge" });
+  expect(host.textContent).toContain("1000");
+  expect(action("handoff-notifications")).toBeNull();
+  await click(action("finish-handoff"));
+  expect(api.reload).toHaveBeenCalled();
+});
+it("opens a reviewed transfer only in this login and discards signed links on closing", async () => {
+  await approvals(personalReview("open", true));
+  expect(action("approve")).toBeNull();
+  const url = "https://storage.example.org/preview?download=short";
+  api.handoffApproval.mockResolvedValue({
+    status: "opened",
+    url,
+    expires_at: new Date(Date.now() + 60000).toISOString(),
+  });
+  await click(action("handoff-open"));
+  const pop = vi.spyOn(window, "open").mockReturnValue(null);
+  try {
+    expect(host.querySelector("a[data-testid='handoff-link']")).toBeNull();
+    expect(host.innerHTML.includes(url)).toBe(false);
+    await click(host.querySelector<HTMLButtonElement>("button[data-testid='handoff-link']")!);
+    expect(pop).toHaveBeenCalledExactlyOnceWith(url, "_blank", "noopener,noreferrer");
+  } finally {
+    pop.mockRestore();
+  }
+  await click(action("finish-handoff"));
+  expect(host.querySelector("a[data-testid='handoff-link']")).toBeNull();
+});
+it("rejects invalid download destinations and never repeats an unknown result", async () => {
+  await approvals(personalReview("open", true));
+  api.handoffApproval.mockResolvedValue({
+    status: "opened",
+    url: "javascript:alert(0)",
+    expires_at: new Date(Date.now() + 60000).toISOString(),
+  });
+  await click(action("handoff-open"));
+  expect(host.querySelector("a[data-testid='handoff-link']")).toBeNull();
+  expect(action("handoff-open")).toBeNull();
+  expect(host.textContent).toContain("account_settings.approvals.unknown");
+});
+async function chooseUpload() {
+  await approvals(personalReview("upload", true));
+  expect(action("handoff-upload").disabled).toBe(true);
+  const file = new File(["abc"], "a.txt", { type: "text/plain" });
+  const input = field("handoff-file");
+  Object.defineProperty(input, "files", { value: [file] });
+  await act(async () => {
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  const upload = {
+    method: "PUT",
+    headers: [{ name: "Content-Type", value: file.type }],
+    url: "/upload?transfer=private",
+    expires_at: new Date(Date.now() + 60000).toISOString(),
+  };
+  api.handoffApproval
+    .mockResolvedValueOnce({ status: "waiting_upload", upload })
+    .mockResolvedValueOnce({ status: "bound" });
+  return { file, upload };
+}
+it("uploads the exact selected file outside the API and completes with no client-provided ID", async () => {
+  const { file, upload } = await chooseUpload();
+  await click(action("handoff-upload"));
+  expect(api.putAsset).toHaveBeenCalledExactlyOnceWith(file, upload, expect.any(AbortSignal));
+  expect(api.handoffApproval.mock.calls).toEqual([
+    [approvalID, { decision_token: "private-challenge", file: { name: "a.txt", content_type: "text/plain", size: 3 } }],
+    [approvalID, { decision_token: "private-challenge", complete: true }],
+  ]);
+  expect(host.textContent).toContain("account_settings.handoff.bound");
+  expect(host.textContent).not.toContain(upload.url);
+});
+it("aborts the transfer and never completes a previous login's file", async () => {
+  await chooseUpload();
+  const gate = heldChange<void>();
+  api.putAsset.mockReturnValue(gate.sent);
+  await click(action("handoff-upload"));
+  expect(api.putAsset).toHaveBeenCalledTimes(1);
+  await act(async () => {
+    signedIn("another");
+    gate.answer();
+  });
+  expect(api.putAsset.mock.calls[0]?.[2].aborted).toBe(true);
+  expect(api.handoffApproval).toHaveBeenCalledTimes(1);
+});
+
+it("warns that a failed file transfer was not confirmed and sends no completion", async () => {
+  await chooseUpload();
+  api.putAsset.mockRejectedValue(new Error("private server diagnostic"));
+  await click(action("handoff-upload"));
+  expect(api.handoffApproval).toHaveBeenCalledTimes(1);
+  expect(host.textContent).toContain("account_settings.handoff.transfer_failed");
+  expect(host.textContent).not.toContain("private server diagnostic");
+  expect(field("handoff-file")).toBeNull();
+});
+it("does not tell the user to upload again when the final response was lost", async () => {
+  await chooseUpload();
+  api.handoffApproval.mockReset();
+  api.handoffApproval
+    .mockResolvedValueOnce({ status: "waiting_upload", upload: {} })
+    .mockRejectedValueOnce(new Error("private"));
+  await click(action("handoff-upload"));
+  expect(api.handoffApproval).toHaveBeenCalledTimes(2);
+  expect(host.textContent).toContain("account_settings.handoff.confirm_unknown");
+  expect(action("handoff-upload")).toBeNull();
+});
+
+it("offers whole-tab actions only for full coverage and avoids visit trimming in an own-only project", async () => {
+  const sample = view();
+  const personalRights = ["N.record", "N.folder", "N.rename", "N.mark_all", "N.remove", "N.move"];
+  const project = sample.targets[0]!.projects[0]!;
+  project.rights = [...project.rights, ...personalRights];
+  sample.rights.push(
+    ...personalRights.map((key) => ({
+      key,
+      daily: false,
+      write: true,
+      elevated: false,
+      tool: "personal",
+      label: key,
+      description: key,
+    }))
+  );
+  await consent(sample);
+  await click(field("project"));
+  for (const k of ["N.record", "N.folder", "N.rename", "N.mark_all"]) expect(field(k)).toBeNull();
+  expect(field("N.remove")).not.toBeNull();
+  await click(field("all_projects"));
+  expect(field("N.mark_all")).not.toBeNull();
+  expect(field("N.folder")).not.toBeNull();
+  expect(field("N.record")).toBeNull();
 });

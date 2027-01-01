@@ -8,9 +8,13 @@ import (
 )
 
 func approval(row app.ApprovalRecord) gen.Approval {
-	return gen.Approval{ID: row.ID, ConnectionID: row.ConnectionID, Application: row.Application, Connection: row.Connection, Workspace: row.Workspace,
+	item := gen.Approval{ID: row.ID, ConnectionID: row.ConnectionID, Application: row.Application, Connection: row.Connection, Workspace: row.Workspace,
 		Tool: row.Tool, HighRisk: row.HighRisk, Status: row.Status, CreatedAt: row.CreatedAt, ExpiresAt: row.ExpiresAt,
-		Steps: row.Steps, Completed: row.Completed, Changes: append([]string{}, row.Changes...)}
+		Steps: row.Steps, Completed: row.Completed, Changes: append([]string{}, row.Changes...), Notifications: handoffProgress(row.Notifications)}
+	if row.Handoff != "" {
+		item.Handoff = &row.Handoff
+	}
+	return item
 }
 func (h handler) ListApprovals(ctx context.Context, _ gen.ListApprovalsRequestObject) (gen.ListApprovalsResponseObject, error) {
 	if err := h.session(ctx); err != nil {

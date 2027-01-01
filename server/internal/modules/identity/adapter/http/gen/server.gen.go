@@ -56,6 +56,21 @@ func (e ConnectionSummaryUnavailableReason) Valid() bool {
 	}
 }
 
+// Defines values for HandoffUploadMethod.
+const (
+	HandoffUploadMethodPUT HandoffUploadMethod = "PUT"
+)
+
+// Valid indicates whether the value is a known member of the HandoffUploadMethod enum.
+func (e HandoffUploadMethod) Valid() bool {
+	switch e {
+	case HandoffUploadMethodPUT:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Language.
 const (
 	LanguageEn   Language = "en"
@@ -189,18 +204,20 @@ type Approval struct {
 	Application string `json:"application"`
 
 	// Changes Human-readable frozen effects in execution order, supplied only while reviewing a pending request.
-	Changes      []string  `json:"changes"`
-	Completed    int       `json:"completed"`
-	Connection   string    `json:"connection"`
-	ConnectionID uuid.UUID `json:"connection_id"`
-	CreatedAt    time.Time `json:"created_at"`
-	ExpiresAt    time.Time `json:"expires_at"`
-	HighRisk     bool      `json:"high_risk"`
-	ID           uuid.UUID `json:"id"`
-	Status       string    `json:"status"`
-	Steps        int       `json:"steps"`
-	Tool         string    `json:"tool"`
-	Workspace    string    `json:"workspace"`
+	Changes       []string           `json:"changes"`
+	Completed     int                `json:"completed"`
+	Connection    string             `json:"connection"`
+	ConnectionID  uuid.UUID          `json:"connection_id"`
+	CreatedAt     time.Time          `json:"created_at"`
+	ExpiresAt     time.Time          `json:"expires_at"`
+	Handoff       *string            `json:"handoff,omitempty"`
+	HighRisk      bool               `json:"high_risk"`
+	ID            uuid.UUID          `json:"id"`
+	Notifications *[]HandoffProgress `json:"notifications,omitempty"`
+	Status        string             `json:"status"`
+	Steps         int                `json:"steps"`
+	Tool          string             `json:"tool"`
+	Workspace     string             `json:"workspace"`
 }
 
 // ApprovalView defines model for ApprovalView.
@@ -372,6 +389,55 @@ type DisconnectConnectionRequest struct {
 	DecisionToken string `json:"decision_token"`
 	Version       int64  `json:"version"`
 }
+
+// HandoffApprovalRequest defines model for HandoffApprovalRequest.
+type HandoffApprovalRequest struct {
+	Complete      *bool        `json:"complete,omitempty"`
+	DecisionToken string       `json:"decision_token"`
+	File          *HandoffFile `json:"file,omitempty"`
+}
+
+// HandoffFile defines model for HandoffFile.
+type HandoffFile struct {
+	ContentType string `json:"content_type"`
+	Name        string `json:"name"`
+	Size        int64  `json:"size"`
+}
+
+// HandoffHeader defines model for HandoffHeader.
+type HandoffHeader struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
+}
+
+// HandoffProgress defines model for HandoffProgress.
+type HandoffProgress struct {
+	Batches   int    `json:"batches"`
+	Finished  bool   `json:"finished"`
+	Kind      string `json:"kind"`
+	Marked    int    `json:"marked"`
+	Remaining *int   `json:"remaining,omitempty"`
+}
+
+// HandoffResult defines model for HandoffResult.
+type HandoffResult struct {
+	ExpiresAt     *time.Time         `json:"expires_at,omitempty"`
+	Notifications *[]HandoffProgress `json:"notifications,omitempty"`
+	Status        string             `json:"status"`
+	Upload        *HandoffUpload     `json:"upload,omitempty"`
+	URL           *string            `json:"url,omitempty"`
+}
+
+// HandoffUpload defines model for HandoffUpload.
+type HandoffUpload struct {
+	ExpiresAt time.Time           `json:"expires_at"`
+	Headers   []HandoffHeader     `json:"headers"`
+	Method    HandoffUploadMethod `json:"method"`
+	URL       string              `json:"url"`
+}
+
+// HandoffUploadMethod defines model for HandoffUpload.Method.
+type HandoffUploadMethod string
 
 // Language The language of the web UI.
 type Language string
@@ -579,6 +645,9 @@ type PresentApprovalJSONRequestBody = PresentApprovalRequest
 // DecideApprovalJSONRequestBody defines body for DecideApproval for application/json ContentType.
 type DecideApprovalJSONRequestBody = DecideApprovalRequest
 
+// HandoffApprovalJSONRequestBody defines body for HandoffApproval for application/json ContentType.
+type HandoffApprovalJSONRequestBody = HandoffApprovalRequest
+
 // VerifyApprovalJSONRequestBody defines body for VerifyApproval for application/json ContentType.
 type VerifyApprovalJSONRequestBody = VerifyApprovalRequest
 
@@ -638,6 +707,9 @@ type ServerInterface interface {
 	// DecideApproval Approve or refuse the reviewed changes without executing them
 	// (POST /api/v0/me/approvals/{approval_id}/decision)
 	DecideApproval(w http.ResponseWriter, r *http.Request, approvalID uuid.UUID)
+	// HandoffApproval Carry out a previously approved personal action
+	// (POST /api/v0/me/approvals/{approval_id}/handoff)
+	HandoffApproval(w http.ResponseWriter, r *http.Request, approvalID uuid.UUID)
 	// VerifyApproval Verify the current password for one pending operation
 	// (POST /api/v0/me/approvals/{approval_id}/verify)
 	VerifyApproval(w http.ResponseWriter, r *http.Request, approvalID uuid.UUID)
@@ -897,6 +969,32 @@ func (siw *ServerInterfaceWrapper) DecideApproval(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DecideApproval(w, r, approvalID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// HandoffApproval operation middleware
+func (siw *ServerInterfaceWrapper) HandoffApproval(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "approval_id" -------------
+	var approvalID uuid.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "approval_id", r.PathValue("approval_id"), &approvalID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "approval_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.HandoffApproval(w, r, approvalID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1236,6 +1334,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v0/me/approvals", wrapper.PresentApproval)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v0/me/approvals/{approval_id}/verify", wrapper.VerifyApproval)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v0/me/approvals/{approval_id}/decision", wrapper.DecideApproval)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v0/me/approvals/{approval_id}/handoff", wrapper.HandoffApproval)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v0/me/connections", wrapper.ListConnections)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v0/me/connections/{connection_id}", wrapper.GetConnection)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v0/me/connections/{connection_id}/disconnect", wrapper.DisconnectConnection)
@@ -1786,6 +1885,53 @@ func (response DecideApprovaldefaultApplicationProblemPlusJSONResponse) VisitDec
 	return err
 }
 
+type HandoffApprovalRequestObject struct {
+	ApprovalID uuid.UUID `json:"approval_id"`
+	Body       *HandoffApprovalJSONRequestBody
+}
+
+type HandoffApprovalResponseObject interface {
+	VisitHandoffApprovalResponse(w http.ResponseWriter) error
+}
+
+type HandoffApproval200JSONResponse HandoffResult
+
+func (response HandoffApproval200JSONResponse) VisitHandoffApprovalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type HandoffApprovaldefaultApplicationProblemPlusJSONResponse struct {
+	Body       externalRef0.Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response HandoffApprovaldefaultApplicationProblemPlusJSONResponse) VisitHandoffApprovalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type VerifyApprovalRequestObject struct {
 	ApprovalID uuid.UUID `json:"approval_id"`
 	Body       *VerifyApprovalJSONRequestBody
@@ -2311,6 +2457,9 @@ type StrictServerInterface interface {
 	// DecideApproval Approve or refuse the reviewed changes without executing them
 	// (POST /api/v0/me/approvals/{approval_id}/decision)
 	DecideApproval(ctx context.Context, request DecideApprovalRequestObject) (DecideApprovalResponseObject, error)
+	// HandoffApproval Carry out a previously approved personal action
+	// (POST /api/v0/me/approvals/{approval_id}/handoff)
+	HandoffApproval(ctx context.Context, request HandoffApprovalRequestObject) (HandoffApprovalResponseObject, error)
 	// VerifyApproval Verify the current password for one pending operation
 	// (POST /api/v0/me/approvals/{approval_id}/verify)
 	VerifyApproval(ctx context.Context, request VerifyApprovalRequestObject) (VerifyApprovalResponseObject, error)
@@ -2728,6 +2877,39 @@ func (sh *strictHandler) DecideApproval(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(DecideApprovalResponseObject); ok {
 		if err := validResponse.VisitDecideApprovalResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// HandoffApproval operation middleware
+func (sh *strictHandler) HandoffApproval(w http.ResponseWriter, r *http.Request, approvalID uuid.UUID) {
+	var request HandoffApprovalRequestObject
+
+	request.ApprovalID = approvalID
+
+	var body HandoffApprovalJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.HandoffApproval(ctx, request.(HandoffApprovalRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "HandoffApproval")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(HandoffApprovalResponseObject); ok {
+		if err := validResponse.VisitHandoffApprovalResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

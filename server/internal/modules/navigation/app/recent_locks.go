@@ -106,6 +106,9 @@ func (l RecentVisitLocks) run(ctx context.Context, actor shared.Actor, w recentW
 		if err := l.locker.LockRecentVisits(ctx, actor.UserID, w.place.workspaceID); err != nil {
 			return err
 		}
+		if err := shared.ProtectDelegatedChange(ctx); err != nil {
+			return err
+		}
 		return fn(ctx)
 	})
 }

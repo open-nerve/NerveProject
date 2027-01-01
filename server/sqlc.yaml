@@ -142,6 +142,7 @@ sql:
     schema:
       - migrations/sql/00049_notification_notifications.sql
       - migrations/sql/00067_notification_inbox_read_indexes.sql
+      - migrations/sql/00077_notification_mark_batches.sql
     queries: internal/modules/notification/adapter/postgres/queries
     gen:
       go:
@@ -191,6 +192,7 @@ sql:
   - engine: postgresql
     schema:
       - migrations/sql/00076_mcp_operations.sql
+      - migrations/sql/00078_mcp_files.sql
     queries: internal/modules/mcp/adapter/postgres/queries
     gen:
       go:

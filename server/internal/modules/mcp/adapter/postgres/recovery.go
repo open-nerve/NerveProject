@@ -41,6 +41,24 @@ func (s *Store) Recover(ctx context.Context, now time.Time, batch int) (int, err
 				return err
 			}
 			status, code, end := app.RecoveryDecision(ops[0], now, row.RetainUntil)
+			if ops[0].External && (ops[0].Tool == "manage_file" || ops[0].Tool == "attach_file") {
+				reservation, err := s.ReservedFile(ctx, ops[0].ID)
+				if err != nil && !errors.Is(err, app.ErrOperationNotFound) {
+					return err
+				}
+				verified := false
+				check := s.Checks.Copy
+				if ops[0].Tool == "attach_file" {
+					check = s.Checks.Upload
+				}
+				if err == nil && check != nil {
+					verified, err = check(ctx, reservation.TargetID, reservation.CandidateID)
+					if err != nil {
+						return err
+					}
+				}
+				status, code, end = app.PublicationDecision(ops[0], reservation, verified)
+			}
 			return saveSettlement(ctx, q, ops[0], status, code, now, end)
 		})
 		if err != nil || !found {

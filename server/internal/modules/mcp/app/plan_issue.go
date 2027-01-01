@@ -20,12 +20,21 @@ type OperationPlan struct {
 	Steps                                  []PlannedStep
 	Approval, HighRisk, Continue, External bool
 }
+
+// Complete is read from the current grant, independently of the frozen
+// set. A new, unselected project can invalidate coverage without changing IDs.
+type OperationScope struct {
+	Complete bool
+	Limits   map[uuid.UUID]domain.Limit
+}
+
 type PlannedStep struct {
-	Command        NativeStep
-	TargetProjects map[uuid.UUID]uuid.UUID
-	Impact         NativeImpact
-	Limits         []domain.Limit
-	Key, Summary   string
+	RequiresComplete bool
+	Command          NativeStep
+	TargetProjects   map[uuid.UUID]uuid.UUID
+	Impact           NativeImpact
+	Limits           []domain.Limit
+	Key, Summary     string
 	// Additional modules can provide their own validated native payload.
 }
 
@@ -110,12 +119,12 @@ func OperationSummary(r OperationRecord, box ReferenceBox) ([]string, error) {
 	return out, nil
 }
 
-func (s PlannedStep) permitted(active map[uuid.UUID]domain.Limit) bool {
-	if len(s.Limits) == 0 {
+func (s PlannedStep) permitted(active OperationScope) bool {
+	if len(s.Limits) == 0 || s.RequiresComplete && (!active.Complete || len(active.Limits) != len(s.Limits)) {
 		return false
 	}
 	for _, limit := range s.Limits {
-		l, ok := active[limit.Project]
+		l, ok := active.Limits[limit.Project]
 		if !ok || l.Project != limit.Project || limit.Epoch != l.Epoch || !limit.OwnOnly && l.OwnOnly || len(limit.Keys) == 0 {
 			return false
 		}
@@ -127,7 +136,7 @@ func (s PlannedStep) permitted(active map[uuid.UUID]domain.Limit) bool {
 	}
 	return true
 }
-func CanReview(r OperationRecord, box ReferenceBox, active map[uuid.UUID]domain.Limit) bool {
+func CanReview(r OperationRecord, box ReferenceBox, active OperationScope) bool {
 	p, err := openPlan(r, box)
 	if err != nil {
 		return false

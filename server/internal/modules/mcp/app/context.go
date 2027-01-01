@@ -41,6 +41,9 @@ func (q Query) Description(tool domain.Tool) string {
 	case "get_issue":
 		return "凭准确编号、本站链接或工作项引用读取一项。找不到时请核对原编号。"
 	}
+	if tool.Phase == 5 {
+		return q.personalDescription(tool)
+	}
 	if tool.Phase == 4 {
 		if tool.Name == "get_operation" || tool.Name == "continue_operation" {
 			return tool.Hint
@@ -60,6 +63,16 @@ func (q Query) Description(tool domain.Tool) string {
 			"manage_web_links":        "维护工作项上的网址。parent 传工作项编号。",
 			"discuss_issue":           "在一个工作项上维护评论。只允许编辑自己的评论。",
 		}[tool.Name]
+		if tool.Name == "manage_web_links" {
+			var kinds []string
+			if slices.ContainsFunc(tool.Branches, func(b domain.Branch) bool { return strings.HasPrefix(b.Right, "W.") }) {
+				kinds = append(kinds, "工作项编号")
+			}
+			if slices.ContainsFunc(tool.Branches, func(b domain.Branch) bool { return strings.HasPrefix(b.Right, "P.") }) {
+				kinds = append(kinds, "模块引用")
+			}
+			hint = "维护网址。parent 传" + strings.Join(kinds, "或") + "，action 取对应名称下划线后的动词。"
+		}
 		if tool.Name == "update_issue" && tool.Branches[0].Input["comment"].Kind != "" {
 			hint += "可顺带留言。"
 		}
@@ -83,6 +96,9 @@ func (q Query) Description(tool domain.Tool) string {
 }
 
 func cardTitle(tool domain.Tool) string {
+	if name := personalTitles[tool.Name]; name != "" {
+		return name
+	}
 	switch tool.Name {
 	case "get_context":
 		return "核对当前连接"

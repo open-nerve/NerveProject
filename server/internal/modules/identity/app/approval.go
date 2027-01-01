@@ -26,6 +26,8 @@ type ApprovalRecord struct {
 	CreatedAt, ExpiresAt                             time.Time
 	Steps, Completed                                 int
 	Bound                                            *ApprovalSubject
+	Handoff                                          string
+	Notifications                                    []HandoffProgress
 	Changes                                          []string
 }
 
@@ -112,6 +114,12 @@ func (s *Delegations) Approvals(ctx context.Context) ([]ApprovalRecord, error) {
 	for _, row := range rows {
 		g, ok := byID[row.Grant]
 		if !ok || !s.approvalGrant(row, g, actor.UserID) {
+			// A revoked connection may leave committed notification batches.
+			// Keep only the caller's own counts, with no connection or target.
+			if row.User == actor.UserID && row.Tool == "update_notifications" && len(row.Notifications) > 0 {
+				result = append(result, ApprovalRecord{ID: row.ID, Status: row.Status, Tool: row.Tool, CreatedAt: row.CreatedAt,
+					ExpiresAt: row.ExpiresAt, Steps: row.Steps, Completed: row.Completed, Notifications: row.Notifications})
+			}
 			continue
 		}
 		var x Selection
@@ -149,12 +157,16 @@ type reviewSession struct {
 	browser DelegatedBrowser
 	account LockedAccount
 	token   string
+	access  DelegatedAccess
 }
 
 // Check the registry outside the transaction. Locate is only a hint for
 // lock ordering. The operation and the entire displayed diff are checked
 // again under the grant and operation locks, before any decision is taken.
 func (s *Delegations) withApproval(ctx context.Context, id uuid.UUID, present bool, run func(context.Context, reviewSession) error) error {
+	return s.reviewInteraction(ctx, id, present, false, run)
+}
+func (s *Delegations) reviewInteraction(ctx context.Context, id uuid.UUID, present, handoff bool, run func(context.Context, reviewSession) error) error {
 	a, err := sessionActor(ctx)
 	if err != nil || s.Reviews == nil || !s.Enabled {
 		return shared.Forbidden()
@@ -172,7 +184,8 @@ func (s *Delegations) withApproval(ctx context.Context, id uuid.UUID, present bo
 		}
 	}
 	return s.withSession(ctx, row.WorkspaceID, present, func(ctx context.Context, a shared.Actor, b DelegatedBrowser, account LockedAccount) error {
-		if lookup != nil || id != row.ID || row.Status != "approval_required" {
+		prepared := row.Handoff != "" && row.Status == "prepared"
+		if lookup != nil || id != row.ID || handoff && !prepared || !handoff && row.Status != "approval_required" && (!present || !prepared) {
 			return shared.Forbidden()
 		}
 		g, err := s.Store.ShareGrant(ctx, row.Grant)
@@ -187,7 +200,8 @@ func (s *Delegations) withApproval(ctx context.Context, id uuid.UUID, present bo
 			return err
 		}
 		var current ConsentWorkspace
-		if _, _, _, err = s.current(ctx, g, x.Scope, false, &current); err != nil {
+		_, projects, workspace, err := s.current(ctx, g, x.Scope, false, &current)
+		if err != nil {
 			return shared.Forbidden()
 		}
 		subject := ApprovalSubject{a.UserID, a.SessionID, hex.EncodeToString(b.Locator), b.Generation}
@@ -202,7 +216,8 @@ func (s *Delegations) withApproval(ctx context.Context, id uuid.UUID, present bo
 			return err
 		}
 		row.Workspace, row.Connection, row.Application = current.Name, x.Name, x.Application
-		return run(ctx, reviewSession{row, subject, b, account, approvalToken(b, row)})
+		access := DelegatedAccess{Active: current, Grant: g, Projects: projects, WorkspaceRights: workspace, Scope: x.Scope, ExpiresAt: g.ExpiresAt}
+		return run(ctx, reviewSession{item: row, subject: subject, browser: b, account: account, token: approvalToken(b, row), access: access})
 	})
 }
 

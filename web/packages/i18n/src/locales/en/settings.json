@@ -1,5 +1,33 @@
 {
   "account_settings": {
+    "handoff": {
+      "prepare_failed": "Upload could not start. Check the approved file name, type, size and expiry before reviewing the activity.",
+      "transfer_failed": "File transfer interrupted. Completion was never requested. Check activity before asking for a new upload.",
+      "confirm_unknown": "The file was sent. Check activity and the attachment list for confirmation before uploading again.",
+      "check": "Review the targets and scope. After approval, only you can finish this action in this browser.",
+      "resume": "Continue in this browser",
+      "choose": "Select a local file matching the name, size and type above. Check its contents before sending it to this instance’s storage service.",
+      "private": "Only this page receives the temporary file link. Keep it private.",
+      "mark": "Mark notifications in the approved scope in batches. Committed changes are permanent. Check activity before trying again.",
+      "file": "Local file",
+      "send": "Confirm and upload",
+      "open": "Get temporary link",
+      "read": "Confirm mark as read",
+      "opened": "Your file is ready. Request a new link after expiry.",
+      "link": "Open file in a new tab",
+      "bound": "File uploaded and attached.",
+      "uploaded": "File uploaded. Attachment pending.",
+      "waiting_comment": "File uploaded. Continue the original action to post your comment.",
+      "mentions": "Mentions",
+      "other": "Other notifications",
+      "committed": "Marked by this operation",
+      "batches": "Committed batches",
+      "finished": "Reached the end",
+      "unfinished": "Scan incomplete",
+      "unverified": "Remaining count unavailable",
+      "remaining": "Remaining on recheck",
+      "skipped": "Locked or late notifications may remain unread. Refresh your inbox and start a new action to handle them."
+    },
     "approvals": {
       "title": "Approvals and recent activity",
       "review": "Review the proposed changes",

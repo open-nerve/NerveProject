@@ -18,7 +18,9 @@ func (p *nativePlan) comment(ctx context.Context) error {
 		for _, id := range s.Mentions {
 			body += `<mention-component entity_name="user_mention" entity_identifier="` + id.String() + `"></mention-component>`
 		}
-		in := domain.NewComment{HTML: body}
+		in := domain.NewComment{HTML: body, AttachmentIDs: s.Attachments}
+		p.files.Attachments = s.Attachments
+		p.bindings = len(s.Attachments)
 		if err := domain.CheckNewComment(in); err != nil {
 			return err
 		}

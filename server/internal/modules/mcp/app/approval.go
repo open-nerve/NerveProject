@@ -10,10 +10,10 @@ import (
 
 // ReviewApproval is called under the grant and operation locks, both for
 // presentation and for a decision. Only the immutable server plan supplies
-// display text and required fields. External handoffs have no P4 consumer.
-func ReviewApproval(r OperationRecord, box ReferenceBox, active map[uuid.UUID]domain.Limit, subject OperationApproval, now time.Time) ([]string, error) {
+// display text and required fields. Only registered external steps may proceed.
+func ReviewApproval(r OperationRecord, box ReferenceBox, active OperationScope, subject OperationApproval, now time.Time) ([]string, error) {
 	state := domain.OperationState{Status: r.Status, NeedsApproval: r.ApprovalRequired, Expires: r.ExpiresAt}
-	if !state.CanApprove(now) || r.External || r.CreatedAt.After(now) || r.ExpiresAt.After(r.CreatedAt.Add(10*time.Minute)) ||
+	if !state.CanApprove(now) || r.External && externalAction(r, box) == "" || r.CreatedAt.After(now) || r.ExpiresAt.After(r.CreatedAt.Add(10*time.Minute)) ||
 		subject.UserID != r.Binding.User || subject.SessionID == uuid.Nil() || len(subject.BrowserKey) != 64 || subject.BrowserEpoch < 1 ||
 		len(r.Receipts) != 0 || !CanReview(r, box, active) {
 		return nil, ErrOperationState

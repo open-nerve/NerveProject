@@ -8,7 +8,9 @@ import { bindApproval, captureRequest, closeApproval } from "@/lib/connection-re
 import { sessionGuard } from "@/lib/in-session";
 import { Failure, button, panel, field } from "./connection-details";
 
-type Result = "approved" | "refused" | "unknown" | "unavailable";
+import { PersonalHandoff, NotificationFacts } from "./handoff";
+
+type Result = "approved" | "refused" | "unknown" | "unavailable" | "finished";
 type ReviewProps = { login: string; id: string; removed: string[]; close: (result?: Result) => void };
 
 function ApprovalReview({ login, id, removed, close }: ReviewProps) {
@@ -42,7 +44,8 @@ function ApprovalReview({ login, id, removed, close }: ReviewProps) {
         const remaining = Date.parse(row.expires_at) - Date.now();
         if (
           row.id !== id ||
-          row.status !== "approval_required" ||
+          (row.status !== "approval_required" && !(row.status === "prepared" && row.handoff)) ||
+          (row.handoff && (!["open", "upload", "notifications"].includes(row.handoff) || row.steps !== 1)) ||
           !view.decision_token ||
           row.steps < 1 ||
           row.changes.length !== row.steps ||
@@ -95,7 +98,17 @@ function ApprovalReview({ login, id, removed, close }: ReviewProps) {
       }
       verify = false;
       await service.decideApproval(id, { decision_token, allow, ...(result && { proof: result.proof }) });
-      if (active()) close(allow ? "approved" : "refused");
+      if (!active()) return;
+      if (allow && item.handoff && review) {
+        if (!valid()) {
+          close("unavailable");
+          return;
+        }
+        setReview({ ...review, approval: { ...item, status: "prepared" } });
+        setBusy(false);
+        return;
+      }
+      close(allow ? "approved" : "refused");
     } catch {
       if (!active()) return;
       if (!verify) {
@@ -117,7 +130,9 @@ function ApprovalReview({ login, id, removed, close }: ReviewProps) {
         <code>{item.tool}</code> · {t("account_settings.connections.deadline")}{" "}
         {renderMoment(item.expires_at, language)}
       </p>
-      <p className="text-secondary">{t("account_settings.approvals.check")}</p>
+      <p className="text-secondary">
+        {item.handoff ? t("account_settings.handoff.check") : t("account_settings.approvals.check")}
+      </p>
       <ol className="list-decimal space-y-2 ps-5">
         {item.changes
           .map((text, position) => ({ text, step: position + 1 }))
@@ -127,56 +142,70 @@ function ApprovalReview({ login, id, removed, close }: ReviewProps) {
             </li>
           ))}
       </ol>
-      {item.high_risk && (
-        <label className="block space-y-2">
-          <span>{t("account_settings.approvals.risk")}</span>
-          <input
-            type="password"
-            name="approval-password"
-            ref={password}
-            autoComplete="current-password"
-            className={field}
-            maxLength={1024}
-            disabled={busy}
-            onChange={(e) => setFilled(e.target.value.length > 0)}
-          />
-        </label>
+      {item.handoff && item.status === "prepared" && review ? (
+        <PersonalHandoff view={review} login={login} close={() => close("finished")} />
+      ) : (
+        <>
+          {item.high_risk && (
+            <label className="block space-y-2">
+              <span>{t("account_settings.approvals.risk")}</span>
+              <input
+                type="password"
+                name="approval-password"
+                ref={password}
+                autoComplete="current-password"
+                className={field}
+                maxLength={1024}
+                disabled={busy}
+                onChange={(e) => setFilled(e.target.value.length > 0)}
+              />
+            </label>
+          )}
+          {failed && <Failure>{t("account_settings.approvals.password_failed")}</Failure>}
+          <div className="flex flex-wrap gap-3">
+            <button
+              ref={back}
+              type="button"
+              className={button}
+              value="back-to-list"
+              aria-disabled={busy}
+              onClick={() => {
+                if (!busy) close();
+              }}
+            >
+              {t("account_settings.approvals.back")}
+            </button>
+            <button
+              type="button"
+              className={button}
+              value="refuse"
+              aria-disabled={busy}
+              onClick={() => void decide(false)}
+            >
+              {t("account_settings.approvals.refuse")}
+            </button>
+            <button
+              type="button"
+              className={button}
+              value="approve"
+              aria-disabled={busy}
+              disabled={!busy && item.high_risk && !filled}
+              onClick={() => void decide(true)}
+            >
+              {t("account_settings.approvals.approve")}
+            </button>
+          </div>
+        </>
       )}
-      {failed && <Failure>{t("account_settings.approvals.password_failed")}</Failure>}
-      <div className="flex flex-wrap gap-3">
-        <button
-          ref={back}
-          type="button"
-          className={button}
-          value="back-to-list"
-          aria-disabled={busy}
-          onClick={() => {
-            if (!busy) close();
-          }}
-        >
-          {t("account_settings.approvals.back")}
-        </button>
-        <button type="button" className={button} value="refuse" aria-disabled={busy} onClick={() => void decide(false)}>
-          {t("account_settings.approvals.refuse")}
-        </button>
-        <button
-          type="button"
-          className={button}
-          value="approve"
-          aria-disabled={busy}
-          disabled={!busy && item.high_risk && !filled}
-          onClick={() => void decide(true)}
-        >
-          {t("account_settings.approvals.approve")}
-        </button>
-      </div>
     </div>
   );
 }
 
 function OperationRow({ item, open }: { item: Approval; open: () => void }) {
   const { t, language } = useTranslation();
-  const pending = item.status === "approval_required" && Date.parse(item.expires_at) > Date.now();
+  const pending =
+    (item.status === "approval_required" || (item.status === "prepared" && item.handoff)) &&
+    Date.parse(item.expires_at) > Date.now();
   const status: Record<string, string> = {
     approval_required: pending ? t("account_settings.approvals.waiting") : t("account_settings.approvals.expired"),
     prepared: t("account_settings.approvals.prepared"),
@@ -193,8 +222,12 @@ function OperationRow({ item, open }: { item: Approval; open: () => void }) {
       <div className="min-w-0">
         <p>
           <bdi>{item.connection}</bdi> · <code>{item.tool}</code> ·{" "}
-          {status[item.status] ?? t("account_settings.approvals.uncertain")} ({item.completed}/{item.steps})
+          {item.handoff && item.status === "prepared"
+            ? t("account_settings.handoff.resume")
+            : (status[item.status] ?? t("account_settings.approvals.uncertain"))}{" "}
+          ({item.completed}/{item.steps})
         </p>
+        <NotificationFacts rows={item.notifications} />
         <p className="text-13 text-secondary">
           {renderMoment(item.created_at, language)}
           {pending && (
@@ -207,7 +240,7 @@ function OperationRow({ item, open }: { item: Approval; open: () => void }) {
       </div>
       {pending && (
         <button className={button} type="button" value="open-approval" onClick={open}>
-          {t("account_settings.approvals.open")}
+          {item.status === "prepared" ? t("account_settings.handoff.resume") : t("account_settings.approvals.open")}
         </button>
       )}
     </li>

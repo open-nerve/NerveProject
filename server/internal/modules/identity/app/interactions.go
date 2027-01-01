@@ -20,6 +20,7 @@ type Delegations struct {
 	Store    DelegationStore
 	Audit    DelegationAudit
 	Reviews  ApprovalPort
+	Handoffs HandoffPort
 	Targets  ConsentTargets
 	Accounts PasswordAccountReader
 	Hasher   PasswordHasher

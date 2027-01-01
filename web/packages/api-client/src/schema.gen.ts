@@ -353,6 +353,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v0/me/approvals/{approval_id}/handoff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Locator for a previously approved action in this account and browser. */
+                approval_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Carry out a previously approved personal action
+         * @description Requires the original signed-in browser, an approved intent and its decision token. The server selects the action and destination. A file upload takes file metadata on the first request and complete on the final request. Other actions take neither. Personal and delegated tokens are refused. Do not cache this response.
+         */
+        post: operations["handoffApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v0/me/connections": {
         parameters: {
             query?: never;
@@ -5138,6 +5161,13 @@ export interface components {
         ConsentOutcome: {
             redirect: string;
         };
+        HandoffProgress: {
+            kind: string;
+            batches: number;
+            marked: number;
+            finished: boolean;
+            remaining?: number;
+        };
         Approval: {
             /** Format: uuid */
             id: string;
@@ -5155,6 +5185,8 @@ export interface components {
             expires_at: string;
             steps: number;
             completed: number;
+            handoff?: string;
+            notifications?: components["schemas"]["HandoffProgress"][];
             /** @description Human-readable frozen effects in execution order, supplied only while reviewing a pending request. */
             changes: string[];
         };
@@ -5177,6 +5209,37 @@ export interface components {
             decision_token: string;
             allow: boolean;
             proof?: string;
+        };
+        HandoffFile: {
+            name: string;
+            /** Format: int64 */
+            size: number;
+            content_type: string;
+        };
+        HandoffApprovalRequest: {
+            decision_token: string;
+            file?: components["schemas"]["HandoffFile"];
+            complete?: boolean;
+        };
+        HandoffHeader: {
+            name: string;
+            value: string;
+        };
+        HandoffUpload: {
+            /** @enum {string} */
+            method: "PUT";
+            url: string;
+            /** Format: date-time */
+            expires_at: string;
+            headers: components["schemas"]["HandoffHeader"][];
+        };
+        HandoffResult: {
+            status: string;
+            url?: string;
+            /** Format: date-time */
+            expires_at?: string;
+            upload?: components["schemas"]["HandoffUpload"];
+            notifications?: components["schemas"]["HandoffProgress"][];
         };
         Connections: {
             items: components["schemas"]["ConnectionSummary"][];
@@ -8413,12 +8476,18 @@ export type VerifyConsentRequest = components['schemas']['VerifyConsentRequest']
 export type ConsentProof = components['schemas']['ConsentProof'];
 export type DecideConsentRequest = components['schemas']['DecideConsentRequest'];
 export type ConsentOutcome = components['schemas']['ConsentOutcome'];
+export type HandoffProgress = components['schemas']['HandoffProgress'];
 export type Approval = components['schemas']['Approval'];
 export type Approvals = components['schemas']['Approvals'];
 export type PresentApprovalRequest = components['schemas']['PresentApprovalRequest'];
 export type ApprovalView = components['schemas']['ApprovalView'];
 export type VerifyApprovalRequest = components['schemas']['VerifyApprovalRequest'];
 export type DecideApprovalRequest = components['schemas']['DecideApprovalRequest'];
+export type HandoffFile = components['schemas']['HandoffFile'];
+export type HandoffApprovalRequest = components['schemas']['HandoffApprovalRequest'];
+export type HandoffHeader = components['schemas']['HandoffHeader'];
+export type HandoffUpload = components['schemas']['HandoffUpload'];
+export type HandoffResult = components['schemas']['HandoffResult'];
 export type Connections = components['schemas']['Connections'];
 export type ConnectionView = components['schemas']['ConnectionView'];
 export type DisconnectConnectionRequest = components['schemas']['DisconnectConnectionRequest'];
@@ -9108,6 +9177,34 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    handoffApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Locator for a previously approved action in this account and browser. */
+                approval_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HandoffApprovalRequest"];
+            };
+        };
+        responses: {
+            /** @description Private outcome for the current browser only. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandoffResult"];
+                };
             };
             default: components["responses"]["Problem"];
         };

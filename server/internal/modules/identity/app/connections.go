@@ -46,7 +46,9 @@ func (s *Delegations) summary(ctx context.Context, g DelegatedGrant, byScope map
 			for _, row := range rows {
 				saved[row.ProjectID] = row
 			}
+			current := len(target.Projects)
 			_, target.Projects = restrictedLimits(target, saved, x.AllProjects)
+			target.Complete = x.AllProjects && len(target.Projects) == current
 			target.Rights = intersect(x.WorkspaceRights, target.Rights)
 			if len(target.Rights)+len(target.Projects) > 0 {
 				effective = &target

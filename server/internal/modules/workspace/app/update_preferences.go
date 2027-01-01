@@ -36,8 +36,19 @@ func (u *UpdateWorkspacePreferences) Execute(ctx context.Context, slug string, p
 	}
 	var stored domain.Preferences
 	err = u.tx.WithinTx(ctx, func(ctx context.Context) error {
-		id, _, err := lockAndDecide(ctx, u.preferences.ShareWorkspaceBySlug, u.auth, actor, slug, domain.ActionPreferencesUpdate)
+		acquire := u.preferences.ShareWorkspaceBySlug
+		if shared.DelegatedChange(ctx) {
+			l, ok := u.preferences.(WorkspaceLocker)
+			if !ok {
+				return shared.ErrNotVisible
+			}
+			acquire = l.LockWorkspaceBySlug
+		}
+		id, _, err := lockAndDecide(ctx, acquire, u.auth, actor, slug, domain.ActionPreferencesUpdate)
 		if err != nil {
+			return err
+		}
+		if err := shared.ProtectDelegatedChange(ctx); err != nil {
 			return err
 		}
 		stored, err = u.preferences.UpsertPreferences(ctx, PreferencesRow{

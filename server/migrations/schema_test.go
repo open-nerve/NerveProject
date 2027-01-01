@@ -185,7 +185,10 @@ func TestConstraintAndIndexNames(t *testing.T) {
 		"workspaces_slug_key iuw",
 		"workspaces_updated_by_id_fkey f n",
 	}, projectNames, issueNames, assetNames, profileImageNames, planningNames, notificationNames, navigationNames, webhookNames, webhookLogNames, webhookDeliveryNames,
-		auditNames, delegationNames, mcpCallNames, mcpOperationNames)
+		auditNames, delegationNames, mcpCallNames, mcpOperationNames, []string{
+			"mcp_file_reservations_pkey iu", "mcp_file_reservations_pkey p", "mcp_file_reservations_target_id_key iu", "mcp_file_reservations_target_id_key u", "mcp_file_reservations_operation_id_fkey f c",
+			"notification_mark_batches_pkey iu", "notification_mark_batches_pkey p", "notification_mark_batches_check c", "notification_mark_batches_expiry_idx i",
+		})
 	slices.Sort(want)
 	if !slices.Equal(got, want) {
 		t.Errorf("constraints and indexes =\n%q\nwant\n%q", got, want)

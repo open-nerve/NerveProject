@@ -16,7 +16,7 @@ import (
 // fresh statements after the remaining operation and step locks.
 type OperationGuard interface {
 	ProtectOperation(context.Context, OperationRecord, []uuid.UUID) error
-	ReadCurrentLimits(context.Context, OperationRecord) (map[uuid.UUID]domain.Limit, error)
+	ReadCurrentLimits(context.Context, OperationRecord) (OperationScope, error)
 }
 type OperationEngine struct {
 	Store         OperationStore
@@ -27,6 +27,7 @@ type OperationEngine struct {
 	CheckApproval func(context.Context, OperationApproval) error
 	Native        NativePort
 	Details       DetailPort
+	Progress      func(context.Context, Query, OperationRecord, *Answer) error
 	BuildPlan     func(context.Context, Query) (OperationPlan, Answer, error)
 }
 
@@ -99,7 +100,42 @@ func hasReceipt(r OperationRecord, n int) bool {
 	return slices.ContainsFunc(r.Receipts, func(rc StepReceipt) bool { return rc.Step == n })
 }
 
-func (e OperationEngine) protect(ctx context.Context, r OperationRecord, s PlannedStep, n int, facts NativeImpact) error {
+// SaveStep persists only a typed receipt in the same transaction that
+// invoked ProtectStep. It never opens its own transaction.
+func (e OperationEngine) SaveStep(ctx context.Context, r OperationRecord, s PlannedStep, n int, result NativeReceipt) error {
+	rc := StepReceipt{Step: n, Code: s.Command.Right, Status: "unchanged", At: e.Now(), Sequence: result.Sequence, Revision: result.Revision, Fields: result.Fields,
+		Events: result.Events, Bindings: result.Bindings, Versions: result.Versions, Subscriptions: result.Subscriptions, Count: s.Impact.Count}
+	if result.Changed {
+		rc.Status = "ok"
+	}
+	for _, id := range []uuid.UUID{result.Project, result.Issue, result.Resource} {
+		if id != uuid.Nil() {
+			rc.Resources = append(rc.Resources, id)
+		}
+	}
+	if rc.Code == "W.relate" || rc.Code == "W.attach_children" {
+		rc.Targets, rc.Unchanged, rc.Relations = result.Targets, result.Unchanged, result.Relations
+		// Resolve each returned ID independently. The native command is free
+		// to reorder its targets. Store project parents in receipt target order.
+		for _, group := range [][]uuid.UUID{rc.Targets, rc.Unchanged} {
+			for _, id := range group {
+				rc.Resources = append(rc.Resources, s.TargetProjects[id])
+			}
+		}
+	}
+
+	if s.Command.Area != "" {
+		if result.Count != 0 || s.Command.Right == "P.transfer" || s.Command.Right == "N.mark_all" {
+			rc.Count = result.Count
+		}
+		if result.Project == uuid.Nil() && result.Resource != uuid.Nil() {
+			rc.Resources = append([]uuid.UUID{r.Binding.Workspace}, rc.Resources...)
+		}
+	}
+	return e.Store.Receipt(ctx, r.ID, r.LeaseEpoch, rc)
+}
+
+func (e OperationEngine) ProtectStep(ctx context.Context, r OperationRecord, s PlannedStep, n int, facts NativeImpact) error {
 	if s.Command.Expected == "" || s.Command.Expected != facts.Stamp {
 		return ErrOperationState
 	}
@@ -134,45 +170,30 @@ func (e OperationEngine) protect(ctx context.Context, r OperationRecord, s Plann
 
 func (e OperationEngine) apply(ctx context.Context, q Query, r OperationRecord, s PlannedStep, n int) (bool, error) {
 	protected, saved, changed := false, false, false
-	hooks := NativeHooks{Protect: func(ctx context.Context, impact NativeImpact) error {
-		if protected {
-			return ErrOperationState
-		}
-		err := e.protect(ctx, r, s, n, impact)
-		protected = err == nil
-		return err
-	}, Receipt: func(ctx context.Context, result NativeReceipt) error {
-		if !protected || saved {
-			return ErrOperationState
-		}
-		rc := StepReceipt{Step: n, Code: s.Command.Right, Status: "unchanged", At: e.Now(), Sequence: result.Sequence, Revision: result.Revision, Fields: result.Fields,
-			Events: result.Events, Bindings: result.Bindings, Versions: result.Versions, Subscriptions: result.Subscriptions, Count: s.Impact.Count}
-		if result.Changed {
-			rc.Status = "ok"
-		}
-		for _, id := range []uuid.UUID{result.Project, result.Issue, result.Resource} {
-			if id != uuid.Nil() {
-				rc.Resources = append(rc.Resources, id)
+	hooks := NativeHooks{OperationID: r.ID, Reserve: func(ctx context.Context, impact NativeImpact) error { return e.ProtectStep(ctx, r, s, n, impact) },
+		Protect: func(ctx context.Context, impact NativeImpact) error {
+			if protected {
+				return ErrOperationState
 			}
-		}
-		if rc.Code == "W.relate" || rc.Code == "W.attach_children" {
-			rc.Targets, rc.Unchanged, rc.Relations = result.Targets, result.Unchanged, result.Relations
-			// Resolve each returned ID independently. The native command is free
-			// to reorder its targets. Store project parents in receipt target order.
-			for _, group := range [][]uuid.UUID{rc.Targets, rc.Unchanged} {
-				for _, id := range group {
-					rc.Resources = append(rc.Resources, s.TargetProjects[id])
-				}
+			err := e.ProtectStep(ctx, r, s, n, impact)
+			protected = err == nil
+			return err
+		}, Receipt: func(ctx context.Context, result NativeReceipt) error {
+			if !protected || saved {
+				return ErrOperationState
 			}
-		}
-		err := e.Store.Receipt(ctx, r.ID, r.LeaseEpoch, rc)
-		saved, changed = err == nil, result.Changed
-		return err
-	}}
+			err := e.SaveStep(ctx, r, s, n, result)
+			saved, changed = err == nil, result.Changed
+			return err
+		}}
 	if q.unfiltered != nil {
 		q.Projects = q.unfiltered
 	}
-	_, err := e.Native.Apply(q.Scoped(ctx, "R.issue"), s.Command, hooks)
+	scoped := q.Scoped(ctx, "R.issue")
+	if s.Command.Area != "" {
+		scoped = q.PersonalScope(ctx)
+	}
+	_, err := e.Native.Apply(scoped, s.Command, hooks)
 	if err == nil && (!saved || !protected) {
 		err = ErrOperationState
 	}
@@ -187,6 +208,9 @@ func (e OperationEngine) execute(ctx context.Context, q Query, r OperationRecord
 	plan, err := openPlan(r, e.Vault)
 	if err != nil {
 		return e.storeFailure(err)
+	}
+	if HandoffKind(r, e.Vault) != "" {
+		return e.report(ctx, q, r, true, false)
 	}
 	if !CanReview(r, e.Vault, q.currentLimits()) {
 		return Missing()
@@ -205,6 +229,23 @@ func (e OperationEngine) execute(ctx context.Context, q Query, r OperationRecord
 		}
 		if ctx.Err() != nil {
 			return e.uncertain(q, r.ID)
+		}
+		if s.Command.Area == "intake" && s.Command.Right == "W.update" && n > 0 && plan.Steps[n-1].Command.Right == "T.accept" {
+			prior, cause := e.Store.Get(ctx, q.Binding, claim.ID, e.Now())
+			if cause != nil {
+				return e.uncertain(q, r.ID)
+			}
+			var revision string
+			for _, rc := range prior.Receipts {
+				if rc.Step == n-1 {
+					revision = rc.Revision
+				}
+			}
+			if revision == "" {
+				failed, stop = true, true
+				break
+			}
+			s.Command.Revision = revision
 		}
 		changed, cause := e.apply(ctx, q, claim, s, n)
 		wrote = wrote || changed
@@ -254,10 +295,10 @@ func (e OperationEngine) execute(ctx context.Context, q Query, r OperationRecord
 	return e.reload(ctx, q, r.ID, wrote)
 }
 
-func (q Query) currentLimits() map[uuid.UUID]domain.Limit {
+func (q Query) currentLimits() OperationScope {
 	active := map[uuid.UUID]domain.Limit{}
 	for _, p := range q.Current.Projects {
 		active[p.Project] = p
 	}
-	return active
+	return OperationScope{Complete: q.AllProjects, Limits: active}
 }

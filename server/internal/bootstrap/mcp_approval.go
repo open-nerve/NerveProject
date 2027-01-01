@@ -8,17 +8,19 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
 	"github.com/open-nerve/NerveProject/server/internal/modules/mcp"
+	"github.com/open-nerve/NerveProject/server/internal/modules/notification"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
 type operationReviews struct {
-	store mcp.OperationStore
-	box   mcp.ReferenceBox
+	store        mcp.OperationStore
+	box          mcp.ReferenceBox
+	notification notification.Provided
 }
 
 func (c composition) operationReviews() (operationReviews, error) {
 	box, err := c.keys.Sealer("mcp-operation")
-	return operationReviews{mcp.NewOperationStore(c.pool, c.tx.requests), box}, err
+	return operationReviews{store: mcp.NewOperationStore(c.pool, c.tx.requests), box: box, notification: c.notification}, err
 }
 
 func approvalRecord(r mcp.OperationRecord) identity.ApprovalRecord {
@@ -45,12 +47,19 @@ func (o operationReviews) Recent(ctx context.Context, user uuid.UUID, now time.T
 	}
 	seen := map[uuid.UUID]bool{}
 	items := []identity.ApprovalRecord{}
+	var marks []uuid.UUID
 	for _, r := range append(pending, recent...) {
-		if seen[r.ID] || r.External || r.Binding.User != user {
+		if seen[r.ID] || r.Binding.User != user {
 			continue
 		}
 		seen[r.ID] = true
 		item := approvalRecord(r)
+		if r.Tool == "update_notifications" && r.External && r.Status != "prepared" && r.Status != "approval_required" {
+			marks = append(marks, r.ID)
+		}
+		if r.Status == "prepared" || r.Status == "approval_required" {
+			item.Handoff = (mcp.Contracts{}).HandoffKind(r, o.box)
+		}
 		if p := r.Approval; p != nil {
 			item.Bound = &identity.ApprovalSubject{UserID: p.UserID, SessionID: p.SessionID, BrowserKey: p.BrowserKey, BrowserEpoch: p.BrowserEpoch}
 			if !p.ApprovedAt.IsZero() && p.ExpiresAt.Before(item.ExpiresAt) {
@@ -65,12 +74,21 @@ func (o operationReviews) Recent(ctx context.Context, user uuid.UUID, now time.T
 		}
 		items = append(items, item)
 	}
+	if len(marks) > 0 {
+		if err := o.appendMarkProgress(ctx, user, marks, items, now); err != nil {
+			return nil, err
+		}
+	}
 	return items, nil
 }
 
 func (o operationReviews) Locate(ctx context.Context, user, id uuid.UUID) (identity.ApprovalRecord, error) {
 	r, err := o.store.Owned(ctx, user, id, false)
-	return approvalRecord(r), approvalError(err)
+	item := approvalRecord(r)
+	if err == nil {
+		item.Handoff = (mcp.Contracts{}).HandoffKind(r, o.box)
+	}
+	return item, approvalError(err)
 }
 
 func browserSubject(s identity.ApprovalSubject) mcp.OperationApproval {
@@ -83,17 +101,22 @@ func (o operationReviews) Review(ctx context.Context, before identity.ApprovalRe
 		return nil, approvalError(err)
 	}
 	b := r.Binding
-	if r.ID != before.ID || before.User != s.UserID || w.ID != b.Workspace || before.WorkspaceID != b.Workspace ||
+	if before.Status != r.Status || before.Handoff != (mcp.Contracts{}).HandoffKind(r, o.box) ||
+		r.ID != before.ID || before.User != s.UserID || w.ID != b.Workspace || before.WorkspaceID != b.Workspace ||
 		before.Client != b.Client || before.ConnectionID != b.Connection || before.Grant != b.Grant || before.Version != b.Version ||
 		before.Resource != b.Resource || before.Issuer != b.Issuer || before.Digest != r.PlanDigest || before.Tool != r.Tool ||
 		before.HighRisk != r.HighRisk || !before.ExpiresAt.Equal(r.ExpiresAt) || (!bind && r.Approval == nil) {
 		return nil, shared.Forbidden()
 	}
-	active := map[uuid.UUID]mcp.Limit{}
+	active := mcp.OperationScope{Complete: w.Complete, Limits: map[uuid.UUID]mcp.Limit{}}
 	for _, p := range w.Projects {
-		active[p.ID] = mcp.Limit{Project: p.ID, Epoch: p.Epoch, OwnOnly: p.OwnOnly, Keys: capabilityKeys(p.Rights)}
+		active.Limits[p.ID] = mcp.Limit{Project: p.ID, Epoch: p.Epoch, OwnOnly: p.OwnOnly, Keys: capabilityKeys(p.Rights)}
 	}
 	subject := browserSubject(s)
+	if r.Status == "prepared" && before.Handoff != "" {
+		changes, err := (mcp.Contracts{}).HandoffReview(r, o.box, active, subject, now)
+		return changes, approvalError(err)
+	}
 	changes, err := (mcp.Contracts{}).ReviewApproval(r, o.box, active, subject, now)
 	if err != nil {
 		return nil, approvalError(err)

@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	"context"
 	"crypto/rand"
 	"strings"
 	"testing"
@@ -45,6 +46,12 @@ func (d delegatedIssues) row(t *testing.T, issue, section string) map[string]any
 
 func (d delegatedIssues) approved(t *testing.T, name string, args map[string]any) map[string]any {
 	t.Helper()
+	op, _, _, _ := d.approveAs(t, name, args)
+	return op
+}
+
+func (d delegatedIssues) approveAs(t *testing.T, name string, args map[string]any, expected ...string) (map[string]any, context.Context, uuid.UUID, string) {
+	t.Helper()
 	data := d.tool(t, name, args, "approval_required")
 	raw, _ := data["approval_url"].(string)
 	id, err := uuid.Parse(strings.TrimPrefix(raw, testPublicURL+"/settings/connections#approval="))
@@ -61,6 +68,11 @@ func (d delegatedIssues) approved(t *testing.T, name string, args map[string]any
 	if err != nil || row.Tool != name || len(row.Changes) == 0 {
 		t.Fatal("approval", err)
 	}
+	for _, part := range expected {
+		if !strings.Contains(strings.Join(row.Changes, " "), part) {
+			t.Fatalf("missing approval detail %q", part)
+		}
+	}
 	proof := ""
 	if row.HighRisk {
 		proof, err = d.service.VerifyApproval(ctx, id, token, "Tr0ub4dor&3")
@@ -71,7 +83,7 @@ func (d delegatedIssues) approved(t *testing.T, name string, args map[string]any
 	if err := d.service.DecideApproval(ctx, id, token, true, proof); err != nil {
 		t.Fatal("decision", err)
 	}
-	return map[string]any{"operation_ref": data["operation_ref"]}
+	return map[string]any{"operation_ref": data["operation_ref"]}, ctx, id, token
 }
 
 func TestMCPDiscussionOriginAndFiles(t *testing.T) {

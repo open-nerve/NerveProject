@@ -233,6 +233,7 @@ func (s *Delegations) current(ctx context.Context, g DelegatedGrant, scope strin
 		}
 	}
 	out, projects := restrictedLimits(w, saved, x.AllProjects)
+	w.Complete = x.AllProjects && len(w.Projects) == len(out)
 	workspace := intersect(x.WorkspaceRights, w.Rights)
 	if active != nil {
 		*active = w
@@ -337,6 +338,7 @@ func (s *Delegations) restrict(ctx context.Context, g DelegatedGrant, initial De
 		!s.Clock.Now().Before(initial.ExpiresAt) || !s.Clock.Now().Before(g.ExpiresAt) {
 		return DelegatedAccess{}, ErrInvalidGrant
 	}
+	complete := initial.Active.Complete
 	_, ps, ws, err := s.current(ctx, g, initial.Scope, false, &initial.Active)
 	if err != nil {
 		return DelegatedAccess{}, err
@@ -365,6 +367,7 @@ func (s *Delegations) restrict(ctx context.Context, g DelegatedGrant, initial De
 			active = append(active, p)
 		}
 	}
+	initial.Active.Complete = complete && initial.Active.Complete && len(active) == len(initial.Active.Projects)
 	initial.Active.Projects = active
 	if len(ps) == 0 && len(initial.WorkspaceRights) == 0 {
 		return DelegatedAccess{}, ErrInvalidGrant

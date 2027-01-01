@@ -35,6 +35,8 @@ func (b Branch) ValidInput(in map[string]any) bool {
 		}
 	}
 	switch b.Right {
+	case "R.files":
+		return (in["parent"] != nil) != (in["file"] != nil) && (in["cursor"] == nil || in["parent"] != nil)
 	case "N.mark_all":
 		return in["explicit_all"] == true
 	case "J.create_workflow", "J.update_workflow", "J.default", "J.delete_workflow":
@@ -46,6 +48,9 @@ func (b Branch) ValidInput(in map[string]any) bool {
 		default:
 			return false
 		}
+	case "P.update_module":
+		changes, _ := in["changes"].(map[string]any)
+		return changes["members"] == nil || in["revision"] != nil
 	case "W.batch":
 		issues, ok := in["issues"].([]any)
 		return ok && len(issues) >= 2 && len(issues) <= 20
@@ -57,12 +62,9 @@ func (b Branch) ValidInput(in map[string]any) bool {
 		}
 		return false
 	case "W.update":
-		changes, _ := in["changes"].(map[string]any)
-		for key := range changes {
-			if strings.HasSuffix(key, "_replace") && in["revision"] == nil {
-				return false
-			}
-		}
+		return validPatchRevision(in["changes"], in["revision"])
+	case "T.accept":
+		return validPatchRevision(in["after_accept"], in["revision"])
 	case "J.create":
 		// The project itself is the first business write.
 		writes := 1
@@ -79,6 +81,26 @@ func (b Branch) ValidInput(in map[string]any) bool {
 	return true
 }
 
+func validPatchRevision(patch, revision any) bool {
+	if revision != nil {
+		return patch != nil
+	}
+	changes, _ := patch.(map[string]any)
+	for key := range changes {
+		if strings.HasSuffix(key, "_replace") {
+			return false
+		}
+	}
+	clear, _ := changes["clear"].([]any)
+	for _, item := range clear {
+		name, _ := item.(string)
+		if clearField(name) != name {
+			return false
+		}
+	}
+	return true
+}
+
 func (a Argument) valid(value any) bool {
 	switch v := value.(type) {
 	case string:
@@ -91,7 +113,7 @@ func (a Argument) valid(value any) bool {
 	case float64:
 		return a.Kind == "integer" && math.Trunc(v) == v
 	case []any:
-		if a.Kind != "array" && a.Kind != "values" || len(v) == 0 {
+		if a.Kind != "array" && a.Kind != "values" || len(v) == 0 && !a.AllowEmpty {
 			return false
 		}
 		seen := map[string]bool{}
@@ -145,7 +167,11 @@ func compatible(v map[string]any, fields map[string]Argument) bool {
 	seenClear := map[string]bool{}
 	for _, k := range clear {
 		name, ok := k.(string)
-		if !ok || seenClear[name] || !slices.Contains([]string{"due", "start", "cycle", "parent"}, name) || fields[name].Kind == "" || v[name] != nil || name == "due" && v["due_shift_days"] != nil {
+		field := clearField(name)
+		if !ok || seenClear[name] || field == "" || fields[field].Kind == "" || v[field] != nil || name == "due" && v["due_shift_days"] != nil {
+			return false
+		}
+		if field != name && (v[name+"_add"] != nil || v[name+"_remove"] != nil) {
 			return false
 		}
 		seenClear[name] = true

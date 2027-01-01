@@ -50,25 +50,25 @@ func (g operationGuard) ProtectOperation(ctx context.Context, op mcp.OperationRe
 			return shared.ErrNotVisible
 		}
 	}
-	if _, err := g.s.Recheck(ctx, g.initial); err != nil {
+	if now, err := g.s.Recheck(ctx, g.initial); err != nil || g.initial.Active.Complete && !now.Active.Complete {
 		return shared.ErrNotVisible
 	}
 	return nil
 }
 
-func (g operationGuard) ReadCurrentLimits(ctx context.Context, op mcp.OperationRecord) (map[uuid.UUID]mcp.Limit, error) {
+func (g operationGuard) ReadCurrentLimits(ctx context.Context, op mcp.OperationRecord) (mcp.OperationScope, error) {
 	if op.ApprovalRequired && (op.Approval == nil || g.check(ctx, *op.Approval) != nil) {
-		return nil, shared.ErrNotVisible
+		return mcp.OperationScope{}, shared.ErrNotVisible
 	}
 	now, err := g.s.RevalidateRead(ctx, g.initial)
 	if err != nil {
-		return nil, shared.ErrNotVisible
+		return mcp.OperationScope{}, shared.ErrNotVisible
 	}
 	limits := map[uuid.UUID]mcp.Limit{}
 	for _, p := range now.Active.Projects {
 		limits[p.ID] = mcp.Limit{Project: p.ID, Epoch: p.Epoch, OwnOnly: p.OwnOnly, Keys: capabilityKeys(p.Rights)}
 	}
-	return limits, nil
+	return mcp.OperationScope{Complete: now.Active.Complete, Limits: limits}, nil
 }
 
 func (c composition) runOperation(ctx context.Context, s *identity.Delegations, acc identity.DelegatedAccess, q mcp.Query) (mcp.Answer, error) {
@@ -89,13 +89,17 @@ func (c composition) operationEngine(ctx context.Context, s *identity.Delegation
 	native := c.mcpNative()
 	run := mcp.OperationEngine{
 		Store: mcp.NewOperationStore(c.pool, c.tx.requests), Vault: box, Guard: guard, Native: native, Details: details,
-		Now: s.Clock.Now, RequestID: httpserver.RequestID(ctx), CheckApproval: guard.check,
+		Progress: c.personalProgress, Now: s.Clock.Now, RequestID: httpserver.RequestID(ctx), CheckApproval: guard.check,
 		BuildPlan: func(ctx context.Context, q mcp.Query) (mcp.OperationPlan, mcp.Answer, error) {
 			var plan mcp.OperationPlan
 			var problem mcp.Answer
 			err := c.tx.snapshots.WithinTx(ctx, func(ctx context.Context) error {
 				var cause error
-				plan, problem, cause = (mcp.Contracts{}).PlanIssue(ctx, q, mcpDirectory{c}, details, native)
+				if personalArea(q) != "" {
+					plan, problem, cause = c.preparePersonal(ctx, q)
+				} else {
+					plan, problem, cause = (mcp.Contracts{}).PlanIssue(ctx, q, mcpDirectory{c}, details, native)
+				}
 				return cause
 			})
 			return plan, problem, err

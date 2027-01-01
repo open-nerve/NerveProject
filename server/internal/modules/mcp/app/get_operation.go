@@ -135,6 +135,19 @@ func (e OperationEngine) report(ctx context.Context, q Query, r OperationRecord,
 		a.Summary += "本次仅查询，未重复执行。"
 	}
 	if resume {
+		if kind := HandoffKind(r, e.Vault); kind != "" {
+			resume = false
+			a.Status = "pending"
+			a.Summary = "请本人打开同源页面继续，客户端只能查询，不能代为操作。"
+			data["handoff"] = kind
+			data["approval_url"] = q.Issuer + "/settings/connections#approval=" + r.ID.String()
+			data["expires_at"] = operationState(r).ApprovalUntil.UTC().Format(time.RFC3339)
+			if kind == "upload" {
+				data["stage"] = "waiting_upload"
+			}
+		}
+	}
+	if resume {
 		a.Next = &Next{Tool: "continue_operation", Arguments: args}
 	}
 	if a.Status == "approval_required" || a.Status == "pending" || a.Status == "unknown" {
@@ -186,6 +199,11 @@ func (e OperationEngine) report(ctx context.Context, q Query, r OperationRecord,
 		effects = append(effects, row)
 	}
 	data["effects"] = effects
+	if e.Progress != nil {
+		if err := e.Progress(ctx, q, r, &a); err != nil {
+			return e.uncertain(q, r.ID)
+		}
+	}
 	budget := 4096
 	if q.Tool == "get_operation" {
 		budget = 16384

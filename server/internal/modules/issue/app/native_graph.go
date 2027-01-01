@@ -120,7 +120,7 @@ func (p *nativePlan) removeRelation(ctx context.Context) error {
 
 func (p *nativePlan) lifecycle(ctx context.Context) error {
 	s, i := p.step, p.h.issue
-	if s.Right != "W.delete" {
+	if s.Right != "W.delete" && s.Right != "W.delete_intake" {
 		on := s.Right == "W.archive"
 		p.Changed = (i.ArchivedAt == nil) == on
 		if p.Changed && on {

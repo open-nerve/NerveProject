@@ -26,9 +26,19 @@ func inspectProject(ctx context.Context, q Query, port PeoplePort, p Project) (A
 	if _, given := q.Args["include"]; !given {
 		include = "settings"
 	}
-	right := map[string]string{"settings": "R.project", "features": "R.features", "states": "R.states", "labels": "R.labels"}[include]
+	right := map[string]string{"settings": "R.project", "features": "R.features", "states": "R.states", "labels": "R.labels", "cycles": "R.cycle_names", "modules": "R.module_names"}[include]
 	if right == "" || right != q.Right {
 		return Missing(), nil
+	}
+	if include == "cycles" || include == "modules" {
+		settings, err := port.Settings(ctx, p.ID)
+		if err != nil {
+			return Answer{}, err
+		}
+		if !settings.Member || settings.Archived || include == "cycles" && !settings.Cycles || include == "modules" && !settings.Modules {
+			return Missing(), nil
+		}
+		return projectDictionary(ctx, q, port, p, include)
 	}
 	if include == "states" || include == "labels" {
 		return projectDictionary(ctx, q, port, p, include)
@@ -87,10 +97,7 @@ type termPosition struct {
 }
 
 func projectDictionary(ctx context.Context, q Query, port PeoplePort, p Project, include string) (Answer, error) {
-	kind := "state"
-	if include == "labels" {
-		kind = "label"
-	}
+	kind := strings.TrimSuffix(include, "s")
 	pos := termPosition{Project: p.ID}
 	bad := Invalid("invalid_cursor", "词典或权限已变更，请按原项目和分区重新读取。")
 	if raw, given := q.Args["cursor"]; given {
@@ -99,7 +106,7 @@ func projectDictionary(ctx context.Context, q Query, port PeoplePort, p Project,
 			return bad, nil
 		}
 	}
-	terms, err := port.Dictionary(ctx, p.ID, include)
+	terms, err := port.Dictionary(ctx, p.ID, map[string]string{"states": "states", "labels": "labels", "cycles": "active_cycles", "modules": "active_modules"}[include])
 	if err != nil {
 		return Answer{}, err
 	}

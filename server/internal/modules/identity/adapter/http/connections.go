@@ -13,6 +13,7 @@ import (
 )
 
 type ConnectionManager interface {
+	HandoffApproval(context.Context, uuid.UUID, string, app.HandoffInput) (app.HandoffResult, error)
 	Approvals(context.Context) ([]app.ApprovalRecord, error)
 	PresentApproval(context.Context, uuid.UUID) (app.ApprovalRecord, string, error)
 	VerifyApproval(context.Context, uuid.UUID, string, string) (string, error)

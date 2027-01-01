@@ -15,7 +15,7 @@ func TestApprovalFrozenBinding(t *testing.T) {
 	q.Tool = "batch_update_issues"
 	id := q.Projects[0].ID
 	limit := domain.Limit{Project: id, Epoch: 1, Keys: domain.Choices{"W.update": true}}
-	active := map[uuid.UUID]domain.Limit{id: limit}
+	active := OperationScope{Limits: map[uuid.UUID]domain.Limit{id: limit}}
 	plan := OperationPlan{Approval: true, Steps: []PlannedStep{{Summary: "WEB-1 high", Limits: []domain.Limit{limit}}, {Summary: "WEB-2 high", Limits: []domain.Limit{limit}}}}
 	record, err := q.freeze(plan, q.Box, "test")
 	if err != nil {
@@ -41,7 +41,7 @@ func TestApprovalFrozenBinding(t *testing.T) {
 		}
 	}
 	for _, altered := range []domain.Limit{{Project: id, Epoch: 2, Keys: limit.Keys}, {Project: id, Epoch: 1, OwnOnly: true, Keys: limit.Keys}, {Project: id, Epoch: 1, Keys: domain.Choices{"R.issue": true}}} {
-		if _, err := ReviewApproval(record, q.Box, map[uuid.UUID]domain.Limit{id: altered}, subject, q.Now); err == nil {
+		if _, err := ReviewApproval(record, q.Box, OperationScope{Limits: map[uuid.UUID]domain.Limit{id: altered}}, subject, q.Now); err == nil {
 			t.Fatal("lowered rights accepted")
 		}
 	}

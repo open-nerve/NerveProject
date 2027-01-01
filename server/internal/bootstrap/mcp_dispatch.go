@@ -18,7 +18,7 @@ func (c composition) mcpRecheck(ctx context.Context, s *identity.Delegations, a 
 	if err != nil {
 		return err
 	}
-	if len(a.Projects) != len(current.Projects) || !slices.Equal(a.WorkspaceRights, current.WorkspaceRights) {
+	if a.Active.Complete != current.Active.Complete || len(a.Projects) != len(current.Projects) || !slices.Equal(a.WorkspaceRights, current.WorkspaceRights) {
 		return mcp.ErrAccessChanged
 	}
 	for _, p := range a.Projects {
@@ -53,7 +53,7 @@ func (c composition) toolQuery(a identity.DelegatedAccess) (mcp.Query, error) {
 	binding := mcp.Binding{User: g.UserID, Workspace: g.WorkspaceID, Client: g.ClientID, Grant: g.ID, Connection: g.ConnectionID, Version: g.Version, Issuer: g.Issuer, Resource: g.Resource}
 	ceiling := mcp.Delegation{Binding: binding, Epoch: g.MembershipEpoch, Expires: a.ExpiresAt, ClientKeys: capabilityKeys(a.WorkspaceRights)}
 	active := a.Active
-	q := mcp.Query{Now: c.businessClock.Now(), Box: box, Slug: active.Slug, Name: active.Name, Catalog: directoryFor(active)}
+	q := mcp.Query{AllProjects: active.Complete, Now: c.businessClock.Now(), Box: box, Slug: active.Slug, Name: active.Name, Catalog: directoryFor(active)}
 	for _, p := range active.Projects {
 		keys := capabilityKeys(p.Rights)
 		for k := range keys {
@@ -141,11 +141,12 @@ func (c composition) readTool(ctx context.Context, q mcp.Query) (mcp.Answer, err
 	case "get_project", "find_people":
 		return c.mcpPeople(ctx, q)
 	case "get_brief":
-		return (mcp.Contracts{}).Brief(ctx, q, briefReader{c.live.issue})
+		return c.personalBrief(ctx, q)
 	case "find_issues":
 		return (mcp.Contracts{}).Find(ctx, q, issueFinder{c, q})
 	case "get_issue":
 		return c.mcpDetail(ctx, q)
 	}
-	return mcp.Answer{}, mcp.ErrUnknownTool
+	_, answer, err := c.preparePersonal(ctx, q)
+	return answer, err
 }

@@ -277,6 +277,8 @@ paths:
     $ref: 'modules/identity.yaml#/paths/~1api~1v0~1me~1approvals~1{approval_id}~1verify'
   /api/v0/me/approvals/{approval_id}/decision:
     $ref: 'modules/identity.yaml#/paths/~1api~1v0~1me~1approvals~1{approval_id}~1decision'
+  /api/v0/me/approvals/{approval_id}/handoff:
+    $ref: 'modules/identity.yaml#/paths/~1api~1v0~1me~1approvals~1{approval_id}~1handoff'
   /api/v0/me/connections:
     $ref: 'modules/identity.yaml#/paths/~1api~1v0~1me~1connections'
   /api/v0/me/connections/{connection_id}:

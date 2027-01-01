@@ -44,8 +44,11 @@ func (u *UpdateProjectPreferences) Execute(ctx context.Context, projectID uuid.U
 	}
 	var stored domain.Preferences
 	err = u.d.Tx.WithinTx(ctx, func(ctx context.Context) error {
-		h, err := u.d.Locks.lockAndDecide(ctx, actor, write{project: projectID, action: domain.ActionPreferencesUpdate, share: true})
+		h, err := u.d.Locks.lockAndDecide(ctx, actor, write{project: projectID, action: domain.ActionPreferencesUpdate, share: !shared.DelegatedChange(ctx)})
 		if err != nil {
+			return err
+		}
+		if err := shared.ProtectDelegatedChange(ctx); err != nil {
 			return err
 		}
 		stored, err = u.d.Preferences.UpsertPreferences(ctx, PreferencesChange{

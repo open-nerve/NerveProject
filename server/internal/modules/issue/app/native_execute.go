@@ -58,13 +58,18 @@ func nativeLocked(ctx context.Context, write func(context.Context) error) error 
 			return err
 		}
 	}
-	if p.step.Right == "W.delete" {
+	if p.step.Right == "W.delete" || p.step.Right == "W.delete_intake" {
 		if _, err := p.u.Rows.LockIssueRelationRows(ctx, IssueDeletion{ProjectID: p.step.Project, IssueIDs: p.rows}); err != nil {
 			return err
 		}
 	}
 	if p.hasFiles() {
 		if _, err := p.fileEffects(ctx, true); err != nil {
+			return err
+		}
+	}
+	if p.extraLock != nil {
+		if err := p.extraLock(ctx); err != nil {
 			return err
 		}
 	}
@@ -86,7 +91,8 @@ func nativeLocked(ctx context.Context, write func(context.Context) error) error 
 	if err := write(context.WithValue(ctx, receiptKey{}, &r)); err != nil {
 		return err
 	}
-	r.Changed = r.Events+r.Subscriptions+r.Bindings+r.Versions > 0
+	r.Bindings += current.bindings
+	r.Changed = r.Changed || r.Events+r.Subscriptions+r.Bindings+r.Versions > 0
 	if s.Right == "D.subscribe" || s.Right == "D.unsubscribe" {
 		// No exclusive project lock here. The SQL row count settles the race.
 		r.Changed = r.Subscriptions != 0
@@ -115,11 +121,23 @@ func (p *nativePlan) recheck(ctx context.Context) (*nativePlan, error) {
 }
 
 func (p *nativePlan) readRevision(ctx context.Context, r *NativeReceipt) error {
+	switch p.step.Right {
+	case "B.create", "B.update":
+		if r.Resource == uuid.Nil() || r.Revision == "" {
+			return shared.ErrNotVisible
+		}
+		return nil
+	case "B.delete":
+		r.Revision = ""
+		return nil
+	case "B.publish":
+		r.Resource = uuid.Nil()
+	}
 	if r.Issue == uuid.Nil() {
 		return shared.ErrNotVisible
 	}
 	switch p.step.Right {
-	case "W.delete", "D.delete", "W.delete_link":
+	case "W.delete", "W.delete_intake", "D.delete", "W.delete_link":
 		r.Revision = ""
 		return nil
 	case "D.add", "D.edit":

@@ -6,24 +6,48 @@ import (
 	"uuid"
 )
 
-// Cascading deletion can remove edges into another project. Its visibility
-// depends solely on the grant class, never on any particular edge or file.
-// Only a caller entitled to the complete workspace directory is offered
-// this action at consent. Verify every saved project again at consumption.
+// Coverage is computed from the active project intersection. A future
+// read-only project is not authority for workspace-wide side effects.
 func restrictedLimits(w ConsentWorkspace, saved map[uuid.UUID]DelegatedProjectLimit, all bool) ([]DelegatedProjectLimit, []ConsentProject) {
 	limits, view := effectiveLimits(w, saved)
-	full := all && len(w.Projects) == len(limits)
+	complete := all && len(limits) > 0 && len(w.Projects) == len(limits)
+	unrestricted := complete
+	common := map[string]int{}
 	for _, p := range limits {
-		full = full && !p.OwnOnly && slices.Contains(p.Rights, "R.issue") && slices.Contains(p.Rights, "R.issue:issue")
-	}
-	for i, p := range limits {
-		if full && !p.OwnOnly {
-			continue
+		unrestricted = unrestricted && !p.OwnOnly
+		for _, k := range p.Rights {
+			if k == "R.issue" || k == "R.issue:issue" || strings.HasPrefix(k, "N.") {
+				common[k]++
+			}
 		}
+	}
+	covers := func(k string) bool { return complete && common[k] == len(limits) }
+	// Cascading issue deletion can remove edges into another project.
+	cascade := unrestricted && covers("R.issue") && covers("R.issue:issue")
+	for i, p := range limits {
 		rights := slices.DeleteFunc(slices.Clone(p.Rights), func(k string) bool {
 			key, _, _ := strings.Cut(k, ":")
 			key, _, _ = strings.Cut(key, "@")
-			return key == "W.delete" || p.OwnOnly && key == "D.delete"
+			switch key {
+			case "W.delete", "W.delete_intake":
+				return !cascade
+			case "D.delete":
+				return p.OwnOnly
+			case "N.record":
+				// The native trim can reach old visits invisible to an own-only reader.
+				return !unrestricted || !covers(key) || !covers(k)
+			case "N.mark_all", "N.folder", "N.rename":
+				// Native mark-all checks ownership per row. Only filters authorized
+				// on every project can be used in a whole-tab request.
+				return !covers(key) || !covers(k)
+			case "N.set_preferences":
+				return strings.HasPrefix(k, key+":changes.navigation_") && (!covers(key) || !covers(k))
+			case "N.favorite_add", "N.move":
+				return k == key+":folder" && (!covers(key) || !covers(k))
+			}
+			// A project favorite is removable independently. Workspace folders
+			// have a separate cascade guard in the actual target resolver.
+			return false
 		})
 		limits[i].Rights, view[i].Rights = rights, rights
 	}

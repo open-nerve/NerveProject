@@ -213,6 +213,9 @@ func (l FavoriteLocks) run(ctx context.Context, actor shared.Actor, w favoriteWr
 				return w.notFound
 			}
 		}
+		if err := shared.ProtectDelegatedChange(ctx); err != nil {
+			return err
+		}
 		return fn(ctx, h)
 	})
 }

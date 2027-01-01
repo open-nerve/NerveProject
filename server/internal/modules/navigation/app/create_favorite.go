@@ -89,6 +89,9 @@ func (u *CreateFavorite) Execute(ctx context.Context, slug string, n domain.NewF
 		}
 		f := domain.Favorite{ID: uuid.NewV7(), WorkspaceID: w.workspaceID, ProjectID: a.projectID, UserID: actor.UserID, Kind: n.Kind, EntityID: n.EntityID,
 			ParentID: n.ParentID, Sequence: domain.SequenceAfter(greatest), CreatedAt: now, UpdatedAt: now}
+		if n.Sequence != nil {
+			f.Sequence = *n.Sequence
+		}
 		if n.Name != nil {
 			f.Name = *n.Name
 		}

@@ -10,6 +10,13 @@ import (
 	"uuid"
 )
 
+type McpFileReservation struct {
+	OperationID uuid.UUID
+	TargetID    uuid.UUID
+	CandidateID uuid.UUID
+	LeaseUntil  time.Time
+}
+
 type McpOperation struct {
 	ID                uuid.UUID
 	Fingerprint       string

@@ -11,6 +11,13 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
+type FileReservation = app.FileReservation
+type FileStore = app.FileStore
+
+func NewFileStore(pool *pgxpool.Pool, manager shared.TxManager) FileStore {
+	return repository.New(pool, manager)
+}
+
 type OperationRecord = app.OperationRecord
 type OperationApproval = app.OperationApproval
 type StepReceipt = app.StepReceipt
@@ -33,6 +40,12 @@ type OperationRecovery interface {
 	Cleanup(context.Context, time.Time, int) (int, error)
 }
 
-func NewOperationRecovery(pool *pgxpool.Pool, manager shared.TxManager) OperationRecovery {
-	return repository.New(pool, manager)
+type PublicationChecks = app.PublicationChecks
+
+func NewOperationRecovery(pool *pgxpool.Pool, manager shared.TxManager, evidence ...PublicationChecks) OperationRecovery {
+	store := repository.New(pool, manager)
+	if len(evidence) == 1 {
+		store.Checks = evidence[0]
+	}
+	return store
 }

@@ -31,3 +31,19 @@ type Notification struct {
 	UpdatedAt        time.Time
 	DeletedAt        *time.Time
 }
+
+type NotificationMarkBatch struct {
+	OperationID   uuid.UUID
+	ReceiverID    uuid.UUID
+	Tab           string
+	RequestedKind string
+	Archived      bool
+	Snoozed       bool
+	Ordinal       int32
+	Cutoff        time.Time
+	ScopeDigest   string
+	Marked        int32
+	LastID        uuid.UUID
+	Terminal      bool
+	ExpiresAt     time.Time
+}

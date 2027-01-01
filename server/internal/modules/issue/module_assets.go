@@ -61,3 +61,7 @@ func AssetHostNotFound(err error) bool {
 	return errors.Is(err, domain.ErrIssueNotFound) || errors.Is(err, domain.ErrCommentNotFound) || errors.Is(err, domain.ErrDraftNotFound) || errors.Is(err, domain.ErrWorkspaceNotFound)
 }
 func AssetHostChanged(err error) bool { return errors.Is(err, app.ErrAssetScopeChanged) }
+
+func (m *Module) FileUsesIntake(ctx context.Context, id uuid.UUID) (bool, error) {
+	return m.assets.FileUsesIntake(ctx, id)
+}

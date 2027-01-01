@@ -111,6 +111,9 @@ describe("RootStore", () => {
     const y = new RootStore(apiFor(Y), x);
     expect(y.connections).not.toBe(x.connections);
     await expect(x.connections.list()).rejects.toBeInstanceOf(SessionChangedError);
+    await expect(x.connections.handoffApproval("id", { decision_token: "test" })).rejects.toBeInstanceOf(
+      SessionChangedError
+    );
     await expect(x.connections.approvals()).rejects.toBeInstanceOf(SessionChangedError);
     await expect(x.connections.presentApproval("id")).rejects.toBeInstanceOf(SessionChangedError);
     await expect(

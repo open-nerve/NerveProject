@@ -25,6 +25,17 @@ func (p nativePort) Apply(ctx context.Context, s mcp.NativeStep, hooks mcp.Nativ
 	if _, inTx := postgres.Tx(ctx); inTx || hooks.Protect == nil || hooks.Receipt == nil {
 		return mcp.NativeReceipt{}, shared.ErrNotVisible
 	}
+	switch s.Area {
+	case "notifications":
+		return p.c.applyNotifications(ctx, s, hooks)
+	case "files":
+		return p.c.applyFile(ctx, s, hooks)
+	case "planning":
+		return p.c.applyPlanning(ctx, s, hooks)
+	case "", "intake":
+	default:
+		return mcp.NativeReceipt{}, shared.ErrNotVisible
+	}
 	native := issue.NativeHooks{
 		Protect: func(ctx context.Context, impact issue.NativeImpact) error {
 			return hooks.Protect(ctx, mcp.NativeImpact(impact))

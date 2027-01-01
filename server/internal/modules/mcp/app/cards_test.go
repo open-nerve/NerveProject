@@ -201,3 +201,24 @@ func TestEveryOperationCardOffersAValidExample(t *testing.T) {
 		}
 	}
 }
+
+func TestAcceptSchemaBindsRevisionToPatch(t *testing.T) {
+	n := 0
+	c := domain.PersonalCatalog()
+	for _, tool := range c.Project(c.Choices(), false) {
+		for _, b := range tool.Branches {
+			if b.Right != "T.accept" && b.Right != "W.update" {
+				continue
+			}
+			tool.Branches = []domain.Branch{b}
+			s := inputSchema(tool)
+			if s["dependentRequired"] == nil || s["if"] == nil || s["then"] == nil {
+				t.Fatal("no revision conditions")
+			}
+			n++
+		}
+	}
+	if n != 2 {
+		t.Fatal("missing patch schema")
+	}
+}

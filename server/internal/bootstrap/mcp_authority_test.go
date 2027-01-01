@@ -109,9 +109,9 @@ func TestMCPDirectoryByConnection(t *testing.T) {
 			}
 			data := a["data"].(map[string]any)
 			names := data["tools"].([]any)
-			expected := 7
+			expected := 11
 			if compact {
-				expected = 6
+				expected = 7
 			}
 			if len(names) != expected || data["project_count"] != float64(1) {
 				t.Fatal("directory count", len(names))

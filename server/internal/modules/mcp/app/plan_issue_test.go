@@ -20,7 +20,7 @@ func TestFrozenIntentWrongPrincipalOrFields(t *testing.T) {
 	if err != nil || bytes.Contains(r.Plan, []byte("private-body")) || bytes.Contains(r.Plan, []byte("weekly")) {
 		t.Fatal("unsealed")
 	}
-	current := map[uuid.UUID]domain.Limit{p: {Project: p, Epoch: 1, Keys: keys}}
+	current := OperationScope{Limits: map[uuid.UUID]domain.Limit{p: {Project: p, Epoch: 1, Keys: keys}}}
 	if !CanReview(r, q.Box, current) {
 		t.Fatal("unreadable snapshot")
 	}

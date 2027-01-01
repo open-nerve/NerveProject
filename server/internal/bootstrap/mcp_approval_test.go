@@ -14,6 +14,7 @@ func approvalRequests(token string) map[string]heldWrite {
 		"listApprovals":   {"GET", base, token, ""},
 		"presentApproval": {"POST", base, token, `{"approval_id":"` + id + `"}`},
 		"verifyApproval":  {"POST", one + "/verify", token, `{"decision_token":"example","password":"Tr0ub4dor&3"}`},
+		"handoffApproval": {"POST", one + "/handoff", token, `{"decision_token":"example"}`},
 		"decideApproval":  {"POST", one + "/decision", token, `{"decision_token":"example","allow":false}`},
 	}
 }
@@ -42,11 +43,11 @@ func TestMCPApprovalRequiresSession(t *testing.T) {
 			t.Fatalf("absent operation decision HTTP %d", status)
 		}
 	}
-	req := newRequest(t, "POST", w.base+request.path[:len(request.path)-len("decision")]+"handoff", session.AccessToken, []byte("{}"))
+	req := newRequest(t, "POST", w.base+request.path[:len(request.path)-len("decision")]+"handoff", session.AccessToken, []byte(`{"decision_token":"example"}`))
 	req.AddCookie(cookie)
 	req.Header.Set("Origin", testPublicURL)
 	res, _ := send(t, req)
-	if res.StatusCode != 404 {
-		t.Fatalf("unreleased handoff HTTP %d", res.StatusCode)
+	if res.StatusCode != 403 {
+		t.Fatalf("missing handoff accepted HTTP %d", res.StatusCode)
 	}
 }

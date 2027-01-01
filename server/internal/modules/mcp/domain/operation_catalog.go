@@ -121,21 +121,40 @@ func issueFieldRights(fields map[string]Argument, patch bool) {
 }
 
 func narrowClear(b *Branch) {
-	if !b.Released || b.Right != "W.update" && b.Right != "W.batch" {
+	if !b.Released {
 		return
 	}
-	fields := b.Input["changes"].Fields
+	switch b.Right {
+	case "W.update", "W.batch":
+		projectClear(b.Input["changes"].Fields)
+	case "T.accept":
+		fields := b.Input["after_accept"].Fields
+		projectClear(fields)
+		if len(fields) == 0 {
+			delete(b.Input, "after_accept")
+			delete(b.Input, "revision")
+		}
+	}
+}
+
+func clearField(name string) string {
+	switch name {
+	case "labels", "modules", "assignees":
+		return name + "_replace"
+	case "start", "due", "cycle", "parent":
+		return name
+	}
+	return ""
+}
+
+func projectClear(fields map[string]Argument) {
 	clear, ok := fields["clear"]
 	if !ok {
 		return
 	}
 	clear.Options = nil
 	for _, key := range []string{"start", "due", "cycle", "parent", "labels", "modules", "assignees"} {
-		name := key
-		if key == "labels" || key == "modules" || key == "assignees" {
-			name += "_replace"
-		}
-		if fields[name].Kind != "" {
+		if fields[clearField(key)].Kind != "" {
 			clear.Options = append(clear.Options, key)
 		}
 	}

@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 	"uuid"
 
@@ -12,6 +13,9 @@ import (
 // A nil replacement preserves a set. Expected is the stamp of the approved
 // impact. It is only required for Apply.
 type NativeStep struct {
+	Area                                                                              string
+	Payload                                                                           json.RawMessage
+	Attachments                                                                       []uuid.UUID
 	Right                                                                             string
 	Workspace, Project, Issue, Resource, State, Parent, Cycle                         uuid.UUID
 	Title, Description, Priority, Start, Due                                          string
@@ -45,6 +49,7 @@ type NativeImpact struct {
 // NativeReceipt records effects of a single native command inside its own
 // transaction. No content, addresses or access credentials are recorded.
 type NativeReceipt struct {
+	Count                                     int
 	Project, Issue, Resource                  uuid.UUID
 	Sequence                                  int
 	Revision                                  string
@@ -62,6 +67,15 @@ type NativeHooks struct {
 
 // NativeCommands reuses the instances registered with the HTTP adapter.
 type NativeCommands struct {
+	ListDrafts            *ListDrafts
+	DeleteDraft           *DeleteDraft
+	UpdateDraft           *UpdateDraft
+	CreateDraft           *CreateDraft
+	PublishDraft          *PublishDraft
+	TriageIntakeIssue     *TriageIntakeIssue
+	DeleteIntakeIssue     *DeleteIntakeIssue
+	UpdateIntakeIssue     *UpdateIntakeIssue
+	SubmitIntakeIssue     *SubmitIntakeIssue
 	ReadTx                shared.TxManager
 	Rows                  NativeRows
 	CreateIssue           *CreateIssue
@@ -109,13 +123,14 @@ type NativeNode struct {
 type NativeEdge struct{ ID, IssueID, RelatedIssueID, ProjectID, RelatedProjectID uuid.UUID }
 
 type NativeResources interface {
+	DraftEffects(context.Context, DraftAssetRequest, bool, bool, time.Time) ([]DraftFileEffect, error)
 	Project(context.Context, uuid.UUID) (LockedProject, error)
 	Files(context.Context, NativeFileQuery) ([]NativeFile, error)
 }
 
 type NativeFileQuery struct {
 	Workspace, Project, Actor, Issue, Comment uuid.UUID
-	Issues, Images                            []uuid.UUID
+	Issues, Images, Attachments               []uuid.UUID
 	Lock                                      bool
 	At                                        time.Time
 }

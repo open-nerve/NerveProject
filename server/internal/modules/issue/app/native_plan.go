@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"slices"
+	"strings"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
@@ -15,6 +16,8 @@ import (
 // A plan is built by reads only. The digest covers the resolved command,
 // resource identities, revisions, effective defaults and all dependent rows.
 type nativePlan struct {
+	extraLock func(context.Context) error
+	bindings  int
 	NativeImpact
 	u         *NativeCommands
 	resources NativeResources
@@ -46,16 +49,20 @@ func (u *NativeCommands) Inspect(ctx context.Context, s NativeStep, resources Na
 }
 
 func (u *NativeCommands) prepare(ctx context.Context, s NativeStep, resources NativeResources) (*nativePlan, error) {
+	draft := s.Area == "intake" && strings.HasPrefix(s.Right, "B.")
 	actor, err := shared.RequireActor(ctx)
-	if err != nil || actor.GrantID == uuid.Nil() || !shared.ProjectScoped(ctx) || s.Project == uuid.Nil() {
+	if err != nil || actor.GrantID == uuid.Nil() || !shared.ProjectScoped(ctx) || s.Project == uuid.Nil() && !draft {
 		return nil, shared.ErrNotVisible
 	}
 	if _, ok := shared.ProjectBoundary(ctx, actor.UserID, s.Workspace, s.Project); !ok {
 		return nil, shared.ErrNotVisible
 	}
-	project, err := resources.Project(ctx, s.Project)
-	if err != nil {
-		return nil, err
+	project := LockedProject{WorkspaceID: s.Workspace}
+	if s.Project != uuid.Nil() {
+		project, err = resources.Project(ctx, s.Project)
+		if err != nil {
+			return nil, err
+		}
 	}
 	if project.WorkspaceID != s.Workspace {
 		return nil, shared.ErrNotVisible
@@ -67,7 +74,15 @@ func (u *NativeCommands) prepare(ctx context.Context, s NativeStep, resources Na
 	p.Count = 1
 	p.facts = []any{actor.UserID, project.Identifier}
 	p.files = NativeFileQuery{Workspace: s.Workspace, Project: s.Project, Actor: actor.UserID, Issue: s.Issue}
-	if s.Right == "W.create" {
+	if draft {
+		if err := p.draft(ctx); err != nil {
+			return nil, err
+		}
+	} else if s.Area == "intake" {
+		if err := p.intake(ctx); err != nil {
+			return nil, err
+		}
+	} else if s.Right == "W.create" {
 		if s.Issue != uuid.Nil() {
 			return nil, shared.ErrNotVisible
 		}
@@ -89,7 +104,7 @@ func (u *NativeCommands) prepare(ctx context.Context, s NativeStep, resources Na
 		}
 		p.facts = append(p.facts, files)
 		// An append can depend on bound images without deleting them.
-		if s.Right == "W.delete" || s.Right == "D.delete" {
+		if s.Right == "W.delete" || s.Right == "W.delete_intake" || s.Right == "D.delete" {
 			for _, file := range files {
 				p.Files = append(p.Files, file.ID)
 			}
@@ -99,6 +114,9 @@ func (u *NativeCommands) prepare(ctx context.Context, s NativeStep, resources Na
 	p.Projects = ascending(p.Projects)
 	p.rows = ascending(p.rows)
 	s.Expected = ""
+	if s.Area == "intake" && s.Right == "W.update" {
+		s.Revision = ""
+	}
 	encoded, err := json.Marshal([]any{s, p.NativeImpact, p.facts})
 	if err != nil {
 		return nil, err
@@ -109,7 +127,7 @@ func (u *NativeCommands) prepare(ctx context.Context, s NativeStep, resources Na
 }
 
 func (p *nativePlan) hasFiles() bool {
-	return len(p.files.Images) > 0 || len(p.files.Issues) > 0 || p.files.Comment != uuid.Nil()
+	return len(p.files.Attachments) > 0 || len(p.files.Images) > 0 || len(p.files.Issues) > 0 || p.files.Comment != uuid.Nil()
 }
 func (p *nativePlan) fileEffects(ctx context.Context, lock bool) ([]NativeFile, error) {
 	q := p.files

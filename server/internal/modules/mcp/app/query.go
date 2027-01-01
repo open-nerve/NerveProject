@@ -14,6 +14,7 @@ import (
 // Query contains the ceiling for a single authenticated request. The adapter
 // only supplies Args, Tool and the cursor. No client sets the binding.
 type Query struct {
+	AllProjects bool
 	Authorization
 	Now                                      time.Time
 	Slug, Name, Alias, Timezone, Tool, Right string

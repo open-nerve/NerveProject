@@ -504,6 +504,39 @@ paths:
           description: Decision recorded. No business step has run.
         default:
           $ref: '#/components/responses/Problem'
+  /api/v0/me/approvals/{approval_id}/handoff:
+    parameters:
+      - name: approval_id
+        description: Locator for a previously approved action in this account and browser.
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    post:
+      operationId: handoffApproval
+      tags: [identity]
+      summary: Carry out a previously approved personal action
+      description: >-
+        Requires the original signed-in browser, an approved intent and its decision token.
+        The server selects the action and destination. A file upload takes file metadata on
+        the first request and complete on the final request. Other actions take neither.
+        Personal and delegated tokens are refused. Do not cache this response.
+      security: [{bearer: []}]
+      x-problem-codes: [forbidden, server_busy]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HandoffApprovalRequest'
+      responses:
+        '200':
+          description: Private outcome for the current browser only.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HandoffResult'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v0/me/connections:
     get:
       operationId: listConnections
@@ -769,6 +802,8 @@ components:
         expires_at: {type: string, format: date-time}
         steps: {type: integer}
         completed: {type: integer}
+        handoff: {type: string}
+        notifications: {type: array, items: {$ref: '#/components/schemas/HandoffProgress'}}
         changes:
           description: Human-readable frozen effects in execution order, supplied only while reviewing a pending request.
           type: array
@@ -807,6 +842,58 @@ components:
         decision_token: {type: string}
         allow: {type: boolean}
         proof: {type: string}
+    HandoffApprovalRequest:
+      type: object
+      additionalProperties: false
+      required: [decision_token]
+      properties:
+        decision_token: {type: string}
+        file: {$ref: '#/components/schemas/HandoffFile'}
+        complete: {type: boolean}
+    HandoffFile:
+      type: object
+      additionalProperties: false
+      required: [name, size, content_type]
+      properties:
+        name: {type: string}
+        size: {type: integer, format: int64}
+        content_type: {type: string}
+    HandoffResult:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status: {type: string}
+        url: {type: string}
+        expires_at: {type: string, format: date-time}
+        upload: {$ref: '#/components/schemas/HandoffUpload'}
+        notifications: {type: array, items: {$ref: '#/components/schemas/HandoffProgress'}}
+    HandoffUpload:
+      type: object
+      additionalProperties: false
+      required: [method, url, headers, expires_at]
+      properties:
+        method: {type: string, enum: [PUT]}
+        url: {type: string}
+        expires_at: {type: string, format: date-time}
+        headers: {type: array, items: {$ref: '#/components/schemas/HandoffHeader'}}
+    HandoffHeader:
+      type: object
+      additionalProperties: false
+      required: [name, value]
+      properties:
+        name: {type: string}
+        value: {type: string}
+    HandoffProgress:
+      type: object
+      additionalProperties: false
+      required: [kind, batches, marked, finished]
+      properties:
+        kind: {type: string}
+        batches: {type: integer}
+        marked: {type: integer}
+        finished: {type: boolean}
+        remaining: {type: integer}
     ConnectionView:
       type: object
       additionalProperties: false

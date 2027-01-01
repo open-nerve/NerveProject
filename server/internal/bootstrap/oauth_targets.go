@@ -104,7 +104,7 @@ func consentActions(scope string) []identity.ConsentRight {
 			if !all && write && (!slices.Contains(scopes, "nerve.collaborate") || b.Confirmation > 1 || b.Right != "C.resume" && !strings.Contains("WDPN", b.Right[:1])) {
 				continue
 			}
-			if !all && !write && !strings.Contains("CR", b.Right[:1]) {
+			if !all && !write && !strings.Contains("CR", b.Right[:1]) && (!slices.Contains(scopes, "nerve.collaborate") || !strings.HasPrefix(b.Right, "N.")) {
 				continue
 			}
 			label, explanation := strings.Split(t.Hint, "。")[0], t.English

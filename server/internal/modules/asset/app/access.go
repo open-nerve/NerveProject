@@ -74,7 +74,11 @@ func (a *Access) Within(ctx context.Context, actor shared.Actor, requests []Host
 	}
 	defer leave()
 	return a.d.Tx.WithinTx(ctx, func(ctx context.Context) error {
-		if err := a.d.Caller.LockCaller(ctx, actor, a.d.CredentialClock.Now()); err != nil {
+		if actor.GrantID != uuid.Nil() {
+			if _, ok := guardFor(ctx); !ok {
+				return shared.Unauthenticated()
+			}
+		} else if err := a.d.Caller.LockCaller(ctx, actor, a.d.CredentialClock.Now()); err != nil {
 			return err
 		}
 		missing := false
@@ -115,6 +119,11 @@ func (a *Access) Within(ctx context.Context, actor shared.Actor, requests []Host
 		}
 		if err := ctx.Err(); err != nil {
 			return err
+		}
+		if actor.GrantID != uuid.Nil() {
+			if err := h.protectFiles(ctx); err != nil {
+				return err
+			}
 		}
 		h.At = a.d.Clock.Now()
 		return fn(ctx, h)

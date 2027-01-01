@@ -12,7 +12,15 @@ function eligible(view: ConsentView, choice: ConsentChoice) {
     ...(choice.all_projects ? (target?.rights ?? []) : []),
     ...projects.flatMap((p) => p.rights),
   ]);
-  return view.rights.filter((right) => allowed.has(right.key));
+  return view.rights.filter((right) => {
+    if (!allowed.has(right.key)) return false;
+    if (!["N.mark_all", "N.record", "N.folder", "N.rename"].includes(right.key)) return true;
+    return (
+      choice.all_projects &&
+      projects.length > 0 &&
+      projects.every((project) => project.rights.includes(right.key) && (right.key !== "N.record" || !project.own_only))
+    );
+  });
 }
 
 // A preset can only offer writes already available together on at least

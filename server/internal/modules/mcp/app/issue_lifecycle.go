@@ -250,7 +250,7 @@ func (b *issueBuilder) bindingLabels(ctx context.Context, p Project, step Planne
 func sourceDependency(key string) bool {
 	switch key {
 	case "W.title", "W.state", "W.priority", "W.labels", "W.parent", "W.description", "W.schedule", "W.assign", "W.default",
-		"R.assign", "R.mention", "D.mention", "F.delete":
+		"R.assign", "R.mention", "D.mention", "F.delete", "F.bind", "F.upload":
 		return true
 	}
 	return false

@@ -51,16 +51,23 @@ func NewTransferCycleIssues(d TransferCycleIssuesDeps) *TransferCycleIssues {
 // at that moment (IssueTransfer). The answer is how many moved: none
 // writes nothing more than the freeze.
 func (u *TransferCycleIssues) Execute(ctx context.Context, id, target uuid.UUID) (int, error) {
+	n, _, err := u.Transfer(ctx, id, target)
+	return n, err
+}
+
+// Transfer also reports whether this command created a new snapshot.
+func (u *TransferCycleIssues) Transfer(ctx context.Context, id, target uuid.UUID) (int, bool, error) {
 	actor, err := shared.RequireActor(ctx)
 	if err != nil {
-		return 0, err
+		return 0, false, err
 	}
 	moved := 0
+	changed := false
 	err = u.d.Locks.run(ctx, actor, write{named: named{cycle: &id}, action: domain.ActionCycleWrite}, func(ctx context.Context, h held) error {
 		if h.cycle.ArchivedAt != nil {
 			return domain.ErrArchived
 		}
-		to, err := u.target(ctx, h, target)
+		to, err := transferTarget(ctx, u.d.Cycles, h, target)
 		if err != nil {
 			return err
 		}
@@ -79,7 +86,8 @@ func (u *TransferCycleIssues) Execute(ctx context.Context, id, target uuid.UUID)
 			return err
 		}
 		at := freezing{project: h.projectID, timezone: h.project.Timezone, groups: groups, now: now, today: today}
-		if err := u.freeze(ctx, at, h.cycle); err != nil {
+		changed, err = u.freeze(ctx, at, h.cycle)
+		if err != nil {
 			return err
 		}
 		moved, err = u.d.Issues.TransferCycleIssues(ctx, Transfer{ProjectID: h.projectID, WorkspaceID: h.project.WorkspaceID,
@@ -87,7 +95,7 @@ func (u *TransferCycleIssues) Execute(ctx context.Context, id, target uuid.UUID)
 			StateIDs: domain.PendingStates(groups), By: actor.UserID, At: now})
 		return err
 	})
-	return moved, err
+	return moved, changed, err
 }
 
 // target reads, under the lock h holds, the cycle id a transfer from h's
@@ -95,8 +103,8 @@ func (u *TransferCycleIssues) Execute(ctx context.Context, id, target uuid.UUID)
 // or h's cycle itself is refused at target_cycle_id, as no 404, which would
 // tell of a cycle the caller may not see; an archived one is
 // planning.archived.
-func (u *TransferCycleIssues) target(ctx context.Context, h held, id uuid.UUID) (domain.Cycle, error) {
-	c, found, err := u.d.Cycles.GetCycle(ctx, id)
+func transferTarget(ctx context.Context, store TransferStore, h held, id uuid.UUID) (domain.Cycle, error) {
+	c, found, err := store.GetCycle(ctx, id)
 	switch {
 	case err != nil:
 		return domain.Cycle{}, err
@@ -111,11 +119,10 @@ func (u *TransferCycleIssues) target(ctx context.Context, h held, id uuid.UUID) 
 // freeze freezes the cycle c, at's, unless it is frozen already, by the job
 // or a transfer before: then its work items are not read again for a freeze
 // the store would not write (spec R5).
-func (u *TransferCycleIssues) freeze(ctx context.Context, at freezing, c domain.Cycle) error {
+func (u *TransferCycleIssues) freeze(ctx context.Context, at freezing, c domain.Cycle) (bool, error) {
 	frozen, err := u.d.Cycles.CycleSnapshotCounts(ctx, []uuid.UUID{c.ID})
 	if err != nil || len(frozen) > 0 {
-		return err
+		return false, err
 	}
-	_, err = at.freeze(ctx, u.d.Items, u.d.Cycles, c)
-	return err
+	return at.freeze(ctx, u.d.Items, u.d.Cycles, c)
 }

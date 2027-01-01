@@ -11,14 +11,14 @@ FOR UPDATE;
 SELECT id, workspace_id, project_id, payload, created_by_id, updated_by_id, created_at, updated_at
 FROM draft_issues
 WHERE workspace_id = sqlc.arg(workspace_id) AND created_by_id = sqlc.arg(actor_id) AND deleted_at IS NULL
-    AND (project_id IS NULL OR project_id = ANY(sqlc.arg(project_ids)::uuid[]))
+    AND ((project_id IS NULL AND NOT sqlc.arg(project_only)::boolean) OR project_id = ANY(sqlc.arg(project_ids)::uuid[]))
     AND (NOT sqlc.arg(has_after)::boolean OR (created_at, id) < (sqlc.arg(after_at)::timestamptz, sqlc.arg(after_id)::uuid))
 ORDER BY created_at DESC, id DESC LIMIT sqlc.arg(page_limit);
 
 -- name: CountDraftRows :one
 SELECT count(*) FROM draft_issues
 WHERE workspace_id = sqlc.arg(workspace_id) AND created_by_id = sqlc.arg(actor_id) AND deleted_at IS NULL
-    AND (project_id IS NULL OR project_id = ANY(sqlc.arg(project_ids)::uuid[]));
+    AND ((project_id IS NULL AND NOT sqlc.arg(project_only)::boolean) OR project_id = ANY(sqlc.arg(project_ids)::uuid[]));
 
 -- name: InsertDraft :one
 INSERT INTO draft_issues (id, workspace_id, project_id, payload, created_by_id, updated_by_id, created_at, updated_at)

@@ -52,11 +52,12 @@ type Branch struct {
 }
 
 type Argument struct {
-	Kind     string
-	Required bool
-	Needs    string
-	Requires []string
-	Options  []string
+	AllowEmpty bool
+	Kind       string
+	Required   bool
+	Needs      string
+	Requires   []string
+	Options    []string
 	// Arrays contain distinct string references unless Fields describes the
 	// exact shape of each object, including its mandatory fields.
 	Fields   map[string]Argument
@@ -170,6 +171,9 @@ func (c Catalog) Project(allowed Choices, daily bool) Catalog {
 				}
 			}
 			narrowClear(&b)
+			if !personalDependencies(&b, allowed) {
+				missing = true
+			}
 			if changes, found := b.Input["changes"]; found && changes.Required && len(changes.Fields) == 0 {
 				missing = true
 			}

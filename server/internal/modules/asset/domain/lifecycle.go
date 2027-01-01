@@ -50,6 +50,9 @@ func (a *Asset) PublishCandidate(candidate Candidate, etag string, proof Content
 	}
 	final := a.Metadata.Candidates[index].ObjectRecord
 	final.ETag, final.SHA256 = etag, proof.SHA256
+	if staging := a.Metadata.Staging; staging != nil && staging.HandoffGrant != uuid.Nil() {
+		final.HandoffUploadID = staging.Key.ObjectID()
+	}
 	a.Metadata.Final = &final
 	a.Metadata.Candidates = slices.Delete(a.Metadata.Candidates, index, index+1)
 	a.Uploaded = true

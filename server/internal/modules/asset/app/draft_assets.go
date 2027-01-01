@@ -38,8 +38,8 @@ func (u *DraftAssetMover) MoveDraftAssets(ctx context.Context, q DraftAssetReque
 	images := assetIDSet(q.ImageIDs)
 	moved := make([]domain.Asset, 0, len(rows))
 	for _, row := range rows {
-		bind := row.BoundAt == nil && (images[row.ID] || (q.Publish && row.Purpose == domain.DraftIssueAttachment))
-		if !q.Publish && row.Placement.ProjectID == contentProjectID(q.NewProjectID) && !bind {
+		bind, move := draftMovement(q, row, images[row.ID])
+		if !move {
 			continue
 		}
 		updated, err := u.d.Writer.MoveDraftAsset(ctx, DraftAssetWrite{
@@ -62,13 +62,19 @@ func (u *DraftAssetMover) MoveDraftAssets(ctx context.Context, q DraftAssetReque
 }
 
 func (u *DraftAssetMover) checked(ctx context.Context, q DraftAssetRequest) ([]domain.Asset, error) {
+	return selectDraftAssets(ctx, q, u.d.Reader, func(ctx context.Context, ids []uuid.UUID) ([]domain.Asset, error) {
+		return lockAssetSet(ctx, u.d.Locks, ids)
+	})
+}
+
+func selectDraftAssets(ctx context.Context, q DraftAssetRequest, reader DraftAssetReader, load func(context.Context, []uuid.UUID) ([]domain.Asset, error)) ([]domain.Asset, error) {
 	if !validDraftAssetRequest(q) {
 		return nil, domain.ErrInvalidAsset
 	}
 	ids := append([]uuid.UUID(nil), q.ImageIDs...)
 	after := uuid.Nil()
 	for {
-		page, err := u.d.Reader.DraftAssetIDs(ctx, q.DraftID, after, assetSetBatch)
+		page, err := reader.DraftAssetIDs(ctx, q.DraftID, after, assetSetBatch)
 		if err != nil {
 			return nil, err
 		}
@@ -86,7 +92,7 @@ func (u *DraftAssetMover) checked(ctx context.Context, q DraftAssetRequest) ([]d
 			break
 		}
 	}
-	rows, err := lockAssetSet(ctx, u.d.Locks, ids)
+	rows, err := load(ctx, ids)
 	if err != nil {
 		return nil, err
 	}

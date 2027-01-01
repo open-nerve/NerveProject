@@ -24,8 +24,9 @@ import (
 const receiptWindow = 7 * 24 * time.Hour
 
 type Store struct {
-	pool *pgxpool.Pool
-	tx   shared.TxManager
+	Checks app.PublicationChecks
+	pool   *pgxpool.Pool
+	tx     shared.TxManager
 }
 
 func New(pool *pgxpool.Pool, tx shared.TxManager) *Store  { return &Store{pool: pool, tx: tx} }

@@ -18,8 +18,9 @@ func (mcpRecoveryArgs) Kind() string { return mcpRecoveryKind }
 
 type mcpRecoveryWorker struct {
 	river.WorkerDefaults[mcpRecoveryArgs]
-	store mcp.OperationRecovery
-	clock interface{ Now() time.Time }
+	store         mcp.OperationRecovery
+	expireBatches func(context.Context, time.Time) error
+	clock         interface{ Now() time.Time }
 }
 
 func (w *mcpRecoveryWorker) Work(ctx context.Context, _ *river.Job[mcpRecoveryArgs]) error {
@@ -28,6 +29,6 @@ func (w *mcpRecoveryWorker) Work(ctx context.Context, _ *river.Job[mcpRecoveryAr
 	// the entire scan. Keep the maintenance window bounded under backlog.
 	_, a := w.store.Recover(ctx, now, 100)
 	_, b := w.store.Cleanup(ctx, now, 1000)
-	return errors.Join(a, b)
+	return errors.Join(a, b, w.expireBatches(ctx, now))
 }
 func (*mcpRecoveryWorker) Timeout(*river.Job[mcpRecoveryArgs]) time.Duration { return 30 * time.Second }

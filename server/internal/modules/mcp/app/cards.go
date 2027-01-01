@@ -76,6 +76,9 @@ var optionText = map[string]string{
 }
 
 func fieldHint(tool, key string, f domain.Argument) string {
+	if v := personalFieldHint(tool, key, f); v != "" {
+		return v
+	}
 	switch {
 	case (key == "start" || key == "due") && (tool == "create_issue" || tool == "update_issue" || tool == "split_issue" || tool == "batch_update_issues"):
 		return "项目当地日期 YYYY-MM-DD、today、tomorrow 或 next_friday（下一自然周周五）。"
@@ -120,6 +123,9 @@ func schemaFor(tool string, fields map[string]domain.Argument) object {
 			v = schemaFor(tool, f.Fields)
 			v["minProperties"] = 1
 		case "integer":
+			if k == "size" {
+				v["minimum"] = 1
+			}
 			if k == "limit" || k == "comments_limit" {
 				v["minimum"] = 1
 				v["maximum"] = 25
@@ -136,11 +142,14 @@ func schemaFor(tool string, fields map[string]domain.Argument) object {
 				items = schemaFor(tool, f.Fields)
 			}
 			v = object{"type": "array", "items": items, "minItems": 1, "uniqueItems": true}
+			if f.AllowEmpty {
+				v["minItems"] = 0
+			}
 			switch k {
 			case "issues":
 				v["minItems"] = 2
 				v["maxItems"] = 20
-			case "targets", "existing_children", "new_children":
+			case "targets", "existing_children", "new_children", "refs":
 				v["maxItems"] = 20
 			}
 			if f.Kind == "values" {
@@ -148,6 +157,9 @@ func schemaFor(tool string, fields map[string]domain.Argument) object {
 			}
 		case "string":
 			v["minLength"] = 1
+		}
+		if k == "explicit_all" {
+			v["const"] = true
 		}
 		v["description"] = fieldHint(tool, k, f)
 		props[k] = v
@@ -181,6 +193,13 @@ func (q Query) Match(name string, args object) (domain.Branch, bool) {
 					return b, true
 				}
 				continue
+			}
+			if name == "manage_web_links" {
+				parent, _ := args["parent"].(string)
+				_, _, module := q.Resolve("module", parent)
+				if module != strings.HasPrefix(b.Right, "P.") {
+					continue
+				}
 			}
 			if !b.ValidInput(args) {
 				continue
@@ -227,6 +246,35 @@ func outerFields(all, next map[string]domain.Argument) map[string]domain.Argumen
 	return merged
 }
 
+// Mirror ValidInput on the actual projected fields. Never advertise an
+// ungranted replacement, even in a conditional schema.
+func patchRevision(schema object, fields map[string]domain.Argument, name string) {
+	if fields["revision"].Kind == "" {
+		return
+	}
+	schema["dependentRequired"] = map[string][]string{"revision": {name}}
+	patch := fields[name].Fields
+	var conditions []object
+	for _, key := range slices.Sorted(maps.Keys(patch)) {
+		if strings.HasSuffix(key, "_replace") {
+			conditions = append(conditions, object{"required": []string{key}})
+		}
+	}
+	var collections []string
+	for _, name := range patch["clear"].Options {
+		if _, ok := patch[name+"_replace"]; ok {
+			collections = append(collections, name)
+		}
+	}
+	if len(collections) > 0 {
+		conditions = append(conditions, object{"required": []string{"clear"}, "properties": object{"clear": object{"contains": object{"enum": collections}}}})
+	}
+	if len(conditions) > 0 {
+		schema["if"] = object{"required": []string{name}, "properties": object{name: object{"anyOf": conditions}}}
+		schema["then"] = object{"required": []string{"revision"}}
+	}
+}
+
 func inputSchema(t domain.Tool) object {
 	var cases []object
 	var all map[string]domain.Argument
@@ -238,6 +286,20 @@ func inputSchema(t domain.Tool) object {
 			delete(fields, "cursor")
 		}
 		v := schemaFor(t.Name, fields)
+		switch b.Right {
+		case "R.files":
+			v["dependentRequired"] = map[string][]string{"cursor": {"parent"}}
+			v["oneOf"] = []object{{"required": []string{"parent"}}, {"required": []string{"file"}}}
+		case "T.accept":
+			patchRevision(v, fields, "after_accept")
+		case "W.update":
+			patchRevision(v, fields, "changes")
+		case "P.update_module":
+			if fields["changes"].Fields["members"].Kind != "" {
+				v["if"] = object{"properties": object{"changes": object{"required": []string{"members"}}}}
+				v["then"] = object{"required": []string{"revision"}}
+			}
+		}
 		if b.Right == "R.search" && fields["source"].Kind != "" {
 			v["dependentRequired"] = map[string][]string{"source": {"purpose"}, "purpose": {"source"}}
 		}
@@ -270,8 +332,19 @@ func outputSchema() object {
 
 func example(b domain.Branch) object {
 	a := object{}
+	if b.Right == "R.files" {
+		if b.Input["parent"].Kind != "" {
+			a["parent"] = "WEB-42"
+		} else {
+			a["file"] = "ref_文件"
+		}
+	}
 	for k, v := range b.Input {
 		if !v.Required {
+			continue
+		}
+		if sample, ok := personalExample(k, v, b); ok {
+			a[k] = sample
 			continue
 		}
 		switch k {

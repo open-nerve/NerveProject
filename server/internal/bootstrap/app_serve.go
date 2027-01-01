@@ -85,6 +85,9 @@ func jobsConfig(c config.JobsConfig, logger *slog.Logger) jobs.Config {
 // the call log (M8 P3a spec §2.8), and last the web UI.
 func (a *app) route(c composition, m modules, all []served, webFiles fs.FS) error {
 	c.live = m
+	if d := m.identity.Delegations(); d != nil {
+		d.Handoffs = c
+	}
 	a.router = httpserver.NewRouter(c.logger,
 		httpserver.Check{Name: "database", Run: a.pool.Ping},
 		httpserver.Check{Name: "migrations", Run: a.migrator.CheckUpToDate},

@@ -19,6 +19,9 @@ import (
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue"
+	"github.com/open-nerve/NerveProject/server/internal/modules/navigation"
+	"github.com/open-nerve/NerveProject/server/internal/modules/notification"
+	"github.com/open-nerve/NerveProject/server/internal/modules/planning"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
 	"github.com/open-nerve/NerveProject/server/internal/platform/clock/clocktest"
@@ -52,7 +55,7 @@ type exchangeRig struct {
 func newExchangeRig(t *testing.T) *exchangeRig {
 	t.Helper()
 	e := &exchangeRig{}
-	e.world = newIssueWorldWith(t, func(c *config.Config) { e.cfg = *c })
+	e.world = newIssueWorldWith(t, func(c *config.Config) { c.Auth.JWT.PrivateKeyFile = writeFile(t, newKeyPEM(t)); e.cfg = *c })
 	e.clock = clocktest.At(time.Now())
 	e.cfg.MCP = config.MCPConfig{Enabled: true, PublicURL: testPublicURL, ClientsFile: filepath.Join(t.TempDir(), "registered.json")}
 	e.secret = rand.Text()
@@ -84,6 +87,9 @@ func (e *exchangeRig) prepare(t *testing.T) *identity.Module {
 	c.live.issue = issue.New(c.issueDeps())
 	c.live.project = project.New(c.projectDeps())
 	c.live.workspace = workspace.New(c.workspaceDeps())
+	c.live.planning = planning.New(c.planningDeps(c.live.issue))
+	c.live.navigation = navigation.New(c.navigationDeps())
+	c.live.notification = notification.New(c.notificationDeps())
 	c.businessClock.Base = e.clock
 	c.limiter = ratelimit.New(time.Now)
 	var err error
@@ -93,12 +99,32 @@ func (e *exchangeRig) prepare(t *testing.T) *identity.Module {
 	if c.invitations, err = invitationMAC(c.keys); err != nil {
 		t.Fatal(err)
 	}
+	signing, err := readSigningKey(c.cfg.Auth.JWT.PrivateKeyFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	transferKeys, err := identity.LoadKeys(signing, c.logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.storage, err = newAssets(t.Context(), c.cfg.Files, transferKeys, c.logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.storage.close != nil {
+		t.Cleanup(func() { _ = c.storage.close() })
+	}
+	c.live.asset, err = c.assetModule(c.live.workspace, c.live.project, c.live.issue)
+	if err != nil {
+		t.Fatal(err)
+	}
 	m, err := c.identityModule(workspace.New(c.workspaceDeps()))
 	if err != nil {
 		t.Fatal(err)
 	}
 	e.composition = c
 	e.service = m.Delegations()
+	e.service.Handoffs = c
 	e.service.Targets = exchangeTargets{e.service.Targets}
 	p := m.Protocol()
 	r := httpserver.NewRouter(c.logger)

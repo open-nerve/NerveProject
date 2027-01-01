@@ -3,6 +3,7 @@ import type {
   ApiClient,
   DecideApprovalRequest,
   VerifyApprovalRequest,
+  HandoffApprovalRequest,
   DecideConsentRequest,
   VerifyConsentRequest,
   DisconnectConnectionRequest,
@@ -41,6 +42,15 @@ export class ConnectionService {
   async decideApproval(approval_id: string, body: DecideApprovalRequest) {
     unwrap(
       await this.api.POST("/api/v0/me/approvals/{approval_id}/decision", {
+        ...privateRequest,
+        params: { path: { approval_id } },
+        body,
+      })
+    );
+  }
+  async handoffApproval(approval_id: string, body: HandoffApprovalRequest) {
+    return unwrap(
+      await this.api.POST("/api/v0/me/approvals/{approval_id}/handoff", {
         ...privateRequest,
         params: { path: { approval_id } },
         body,

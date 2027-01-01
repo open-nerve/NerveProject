@@ -44,6 +44,7 @@ var matrixExempt = matrixExemptions{
 		"listApprovals":        "TestMCPApprovalRequiresSession",
 		"presentApproval":      "TestMCPApprovalRequiresSession",
 		"verifyApproval":       "TestMCPApprovalRequiresSession",
+		"handoffApproval":      "TestMCPApprovalRequiresSession",
 		"decideApproval":       "TestMCPApprovalRequiresSession",
 	},
 }

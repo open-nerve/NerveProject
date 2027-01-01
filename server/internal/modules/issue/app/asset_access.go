@@ -208,3 +208,18 @@ func (a *AssetAccess) read(ctx context.Context, actor shared.Actor, q AssetReque
 	}
 	return h, i, nil
 }
+
+// FileUsesIntake follows the same authorization switch as an asset write.
+// A transition to a formal issue invalidates a pending intake approval.
+func (a *AssetAccess) FileUsesIntake(ctx context.Context, id uuid.UUID) (bool, error) {
+	actor, err := shared.RequireActor(ctx)
+	if err != nil {
+		return false, err
+	}
+	req := AssetRequest{ID: id, Kind: AssetIssue, Intent: AssetPrepare}
+	_, row, err := a.read(ctx, actor, req)
+	if err != nil {
+		return false, err
+	}
+	return inIntake(req, row), nil
+}

@@ -44,6 +44,7 @@ type ConsentProject struct {
 	CreatedAt        time.Time
 }
 type ConsentWorkspace struct {
+	Complete   bool
 	ID         uuid.UUID
 	Name, Slug string
 	Projects   []ConsentProject

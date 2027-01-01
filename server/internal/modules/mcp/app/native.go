@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"uuid"
 )
 
@@ -9,6 +10,9 @@ import (
 // A nil replacement preserves a set. Expected is the stamp of the approved
 // impact. It is only required for Apply.
 type NativeStep struct {
+	Area                                                                              string
+	Payload                                                                           json.RawMessage
+	Attachments                                                                       []uuid.UUID
 	Right                                                                             string
 	Workspace, Project, Issue, Resource, State, Parent, Cycle                         uuid.UUID
 	Title, Description, Priority, Start, Due                                          string
@@ -42,6 +46,7 @@ type NativeImpact struct {
 // NativeReceipt records effects of a single native command inside its own
 // transaction. No content, addresses or access credentials are recorded.
 type NativeReceipt struct {
+	Count                                     int
 	Project, Issue, Resource                  uuid.UUID
 	Sequence                                  int
 	Revision                                  string
@@ -53,8 +58,10 @@ type NativeReceipt struct {
 }
 
 type NativeHooks struct {
-	Protect func(context.Context, NativeImpact) error
-	Receipt func(context.Context, NativeReceipt) error
+	OperationID uuid.UUID
+	Reserve     func(context.Context, NativeImpact) error
+	Protect     func(context.Context, NativeImpact) error
+	Receipt     func(context.Context, NativeReceipt) error
 }
 
 type NativePort interface {
