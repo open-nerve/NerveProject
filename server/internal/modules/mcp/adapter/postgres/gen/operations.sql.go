@@ -608,7 +608,7 @@ func (q *Queries) LockReceipt(ctx context.Context, arg LockReceiptParams) (uuid.
 }
 
 const operationSteps = `-- name: OperationSteps :many
-SELECT operation_id, step, lease_epoch, status, code, revision, resource_ids, sequence_no, fields, events, subscriptions, bindings, versions, affected, committed_at FROM mcp_operation_steps WHERE operation_id=ANY($1::uuid[]) ORDER BY operation_id,step
+SELECT operation_id, step, lease_epoch, status, code, revision, resource_ids, target_ids, unchanged_ids, relation_targets, relation_ids, sequence_no, fields, events, subscriptions, bindings, versions, affected, committed_at FROM mcp_operation_steps WHERE operation_id=ANY($1::uuid[]) ORDER BY operation_id,step
 `
 
 func (q *Queries) OperationSteps(ctx context.Context, operations []uuid.UUID) ([]McpOperationStep, error) {
@@ -628,6 +628,10 @@ func (q *Queries) OperationSteps(ctx context.Context, operations []uuid.UUID) ([
 			&i.Code,
 			&i.Revision,
 			&i.ResourceIds,
+			&i.TargetIds,
+			&i.UnchangedIds,
+			&i.RelationTargets,
+			&i.RelationIds,
 			&i.SequenceNo,
 			&i.Fields,
 			&i.Events,
@@ -871,31 +875,37 @@ const saveStep = `-- name: SaveStep :execrows
 UPDATE mcp_operation_steps AS s SET status=$1::text,code=$2,revision=$3,
  sequence_no=$4,fields=$5,events=$6,subscriptions=$7,
  bindings=$8,versions=$9,affected=$10,
- resource_ids=$11,committed_at=$12::timestamptz,lease_epoch=$13::bigint
-WHERE s.operation_id=$14 AND s.step=$15 AND s.committed_at IS NULL
+ target_ids=$11,unchanged_ids=$12,
+ relation_targets=$13,relation_ids=$14,
+ resource_ids=$15,committed_at=$16::timestamptz,lease_epoch=$17::bigint
+WHERE s.operation_id=$18 AND s.step=$19 AND s.committed_at IS NULL
  AND EXISTS (
- SELECT FROM mcp_operations AS o WHERE o.id=s.operation_id AND o.status='pending' AND o.lease_epoch=$13::bigint
- AND o.lease_until>$12::timestamptz AND o.expires_at>$12::timestamptz
- AND (NOT o.approval_required OR o.approval_expires_at>$12::timestamptz)
+ SELECT FROM mcp_operations AS o WHERE o.id=s.operation_id AND o.status='pending' AND o.lease_epoch=$17::bigint
+ AND o.lease_until>$16::timestamptz AND o.expires_at>$16::timestamptz
+ AND (NOT o.approval_required OR o.approval_expires_at>$16::timestamptz)
  )
 `
 
 type SaveStepParams struct {
-	Result        string
-	Code          string
-	Revision      string
-	SequenceNo    int32
-	Fields        []string
-	Events        int32
-	Subscriptions int32
-	Bindings      int32
-	Versions      int32
-	Affected      int32
-	ResourceIds   []uuid.UUID
-	Moment        time.Time
-	Epoch         int64
-	OperationID   uuid.UUID
-	Step          int32
+	Result          string
+	Code            string
+	Revision        string
+	SequenceNo      int32
+	Fields          []string
+	Events          int32
+	Subscriptions   int32
+	Bindings        int32
+	Versions        int32
+	Affected        int32
+	TargetIds       []uuid.UUID
+	UnchangedIds    []uuid.UUID
+	RelationTargets []uuid.UUID
+	RelationIds     []uuid.UUID
+	ResourceIds     []uuid.UUID
+	Moment          time.Time
+	Epoch           int64
+	OperationID     uuid.UUID
+	Step            int32
 }
 
 func (q *Queries) SaveStep(ctx context.Context, arg SaveStepParams) (int64, error) {
@@ -910,6 +920,10 @@ func (q *Queries) SaveStep(ctx context.Context, arg SaveStepParams) (int64, erro
 		arg.Bindings,
 		arg.Versions,
 		arg.Affected,
+		arg.TargetIds,
+		arg.UnchangedIds,
+		arg.RelationTargets,
+		arg.RelationIds,
 		arg.ResourceIds,
 		arg.Moment,
 		arg.Epoch,

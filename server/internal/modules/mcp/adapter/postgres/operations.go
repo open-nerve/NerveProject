@@ -112,10 +112,22 @@ func readSteps(ctx context.Context, q *gen.Queries, ops []app.OperationRecord) e
 		if r.CommittedAt == nil {
 			continue
 		}
-		op.Receipts = append(op.Receipts, app.StepReceipt{
+		if len(r.RelationTargets) != len(r.RelationIds) {
+			return app.ErrOperationState
+		}
+		links := make(map[uuid.UUID]uuid.UUID, len(r.RelationTargets))
+		for i, id := range r.RelationTargets {
+			links[id] = r.RelationIds[i]
+		}
+		step := app.StepReceipt{
 			Step: int(r.Step), Status: *r.Status, Code: r.Code, Revision: r.Revision, Resources: r.ResourceIds, At: *r.CommittedAt,
 			Sequence: int(r.SequenceNo), Fields: r.Fields, Events: int(r.Events), Subscriptions: int(r.Subscriptions), Bindings: int(r.Bindings), Versions: int(r.Versions), Count: int(r.Affected),
-		})
+			Targets: r.TargetIds, Unchanged: r.UnchangedIds, Relations: links,
+		}
+		if _, _, err := targetPairs(step); err != nil || len(links) != len(r.RelationTargets) {
+			return app.ErrOperationState
+		}
+		op.Receipts = append(op.Receipts, step)
 	}
 	for _, op := range ops {
 		if count[op.ID] != op.StepCount && op.Status != "unknown" {

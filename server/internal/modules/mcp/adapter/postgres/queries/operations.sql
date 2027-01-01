@@ -84,6 +84,8 @@ SELECT * FROM mcp_operation_steps WHERE operation_id=ANY(sqlc.arg(operations)::u
 UPDATE mcp_operation_steps AS s SET status=sqlc.arg(result)::text,code=sqlc.arg(code),revision=sqlc.arg(revision),
  sequence_no=sqlc.arg(sequence_no),fields=sqlc.arg(fields),events=sqlc.arg(events),subscriptions=sqlc.arg(subscriptions),
  bindings=sqlc.arg(bindings),versions=sqlc.arg(versions),affected=sqlc.arg(affected),
+ target_ids=sqlc.arg(target_ids),unchanged_ids=sqlc.arg(unchanged_ids),
+ relation_targets=sqlc.arg(relation_targets),relation_ids=sqlc.arg(relation_ids),
  resource_ids=sqlc.arg(resource_ids),committed_at=sqlc.arg(moment)::timestamptz,lease_epoch=sqlc.arg(epoch)::bigint
 WHERE s.operation_id=sqlc.arg(operation_id) AND s.step=sqlc.arg(step) AND s.committed_at IS NULL
  AND EXISTS (

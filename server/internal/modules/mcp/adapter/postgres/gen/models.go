@@ -53,19 +53,23 @@ type McpOperationKey struct {
 }
 
 type McpOperationStep struct {
-	OperationID   uuid.UUID
-	Step          int32
-	LeaseEpoch    *int64
-	Status        *string
-	Code          string
-	Revision      string
-	ResourceIds   []uuid.UUID
-	SequenceNo    int32
-	Fields        []string
-	Events        int32
-	Subscriptions int32
-	Bindings      int32
-	Versions      int32
-	Affected      int32
-	CommittedAt   *time.Time
+	OperationID     uuid.UUID
+	Step            int32
+	LeaseEpoch      *int64
+	Status          *string
+	Code            string
+	Revision        string
+	ResourceIds     []uuid.UUID
+	TargetIds       []uuid.UUID
+	UnchangedIds    []uuid.UUID
+	RelationTargets []uuid.UUID
+	RelationIds     []uuid.UUID
+	SequenceNo      int32
+	Fields          []string
+	Events          int32
+	Subscriptions   int32
+	Bindings        int32
+	Versions        int32
+	Affected        int32
+	CommittedAt     *time.Time
 }

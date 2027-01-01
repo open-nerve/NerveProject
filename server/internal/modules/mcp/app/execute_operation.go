@@ -1,0 +1,263 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"time"
+	"uuid"
+
+	"github.com/open-nerve/NerveProject/server/internal/modules/mcp/domain"
+	"github.com/open-nerve/NerveProject/server/internal/shared"
+)
+
+// The adapter owns native business locks. Protect adds the session (when
+// required), qualifications, browser and grant in that order. Current runs
+// fresh statements after the remaining operation and step locks.
+type OperationGuard interface {
+	ProtectOperation(context.Context, OperationRecord, []uuid.UUID) error
+	ReadCurrentLimits(context.Context, OperationRecord) (map[uuid.UUID]domain.Limit, error)
+}
+type OperationEngine struct {
+	Store         OperationStore
+	Vault         ReferenceBox
+	Guard         OperationGuard
+	Now           func() time.Time
+	RequestID     string
+	CheckApproval func(context.Context, OperationApproval) error
+	Native        NativePort
+	Details       DetailPort
+	BuildPlan     func(context.Context, Query) (OperationPlan, Answer, error)
+}
+
+func (e OperationEngine) Run(ctx context.Context, q Query) (Answer, error) {
+	key, _ := q.Args["request_key"].(string)
+	if _, present := q.Args["request_key"]; present && !domain.ValidRequestKey(key) {
+		return Invalid("invalid_request_key", "用 1–64 位字母、数字、点、短横线、下划线、波浪线或冒号作非敏感请求键。"), nil
+	}
+	switch q.Tool {
+	case "get_operation", "continue_operation":
+		return e.lookup(ctx, q, key), nil
+	}
+	preview := q.Args["preview"] == true
+	if key != "" && !preview {
+		prior, err := e.Store.Find(ctx, q.Binding, q.Tool, keyDigest(key), e.Now())
+		if err == nil {
+			return e.replay(ctx, q, prior), nil
+		}
+		if !errors.Is(err, ErrOperationNotFound) {
+			return e.storeFailure(err), nil
+		}
+	}
+	plan, problem, err := e.BuildPlan(ctx, q)
+	if err != nil || problem.Status != "" {
+		return problem, err
+	}
+	if len(plan.Steps) < 1 || len(plan.Steps) > 20 {
+		return Invalid("step_limit", "请把业务步骤控制在 1 至 20 步。"), nil
+	}
+	if preview {
+		return previewAnswer(q, plan), nil
+	}
+	secure := q
+	secure.Now = e.Now()
+	r, err := secure.freeze(plan, e.Vault, key)
+	if err != nil {
+		return e.storeFailure(err), nil
+	}
+	saved, created, err := e.Store.Create(ctx, r)
+	if err != nil {
+		return e.storeFailure(err), nil
+	}
+	if !created {
+		return e.replay(ctx, q, saved), nil
+	}
+	_, execute := domain.BeginOperation(false, r.ApprovalRequired, key)
+	if !execute {
+		return e.report(ctx, q, saved, false, false), nil
+	}
+	return e.execute(ctx, q, saved), nil
+}
+func (e OperationEngine) replay(ctx context.Context, q Query, r OperationRecord) Answer {
+	if r.Binding != q.Binding || r.Tool != q.Tool {
+		return Missing()
+	}
+	if r.ArgsDigest != q.intentDigest() {
+		return e.storeFailure(ErrOperationConflict)
+	}
+	return e.report(ctx, q, r, true, false)
+}
+
+func operationState(r OperationRecord) domain.OperationState {
+	state := domain.OperationState{Status: r.Status, Expires: r.ExpiresAt, NeedsApproval: r.ApprovalRequired}
+	if approval := r.Approval; approval != nil && !approval.ApprovedAt.IsZero() && approval.UserID == r.Binding.User {
+		state.ApprovalUntil = approval.ExpiresAt
+	}
+	return state
+}
+func hasReceipt(r OperationRecord, n int) bool {
+	return slices.ContainsFunc(r.Receipts, func(rc StepReceipt) bool { return rc.Step == n })
+}
+
+func (e OperationEngine) protect(ctx context.Context, r OperationRecord, s PlannedStep, n int, facts NativeImpact) error {
+	if s.Command.Expected == "" || s.Command.Expected != facts.Stamp {
+		return ErrOperationState
+	}
+	if err := e.Guard.ProtectOperation(ctx, r, facts.Users); err != nil {
+		return err
+	}
+	if err := e.Store.ProtectLease(ctx, r.ID); err != nil {
+		return err
+	}
+	if err := e.Store.ProtectReceipt(ctx, r.ID, n); err != nil {
+		return err
+	}
+	now := e.Now()
+	current, err := e.Store.Current(ctx, r.ID)
+	if err != nil {
+		return err
+	}
+	if current.Status != "pending" || current.Binding != r.Binding || current.LeaseEpoch != r.LeaseEpoch || current.PlanDigest != r.PlanDigest ||
+		!now.Before(current.LeaseUntil) || !now.Before(current.ExpiresAt) || hasReceipt(current, n) ||
+		current.ApprovalRequired && !now.Before(operationState(current).ApprovalUntil) {
+		return ErrOperationLease
+	}
+	active, err := e.Guard.ReadCurrentLimits(ctx, current)
+	if err != nil {
+		return err
+	}
+	if !s.permitted(active) {
+		return shared.ErrNotVisible
+	}
+	return nil
+}
+
+func (e OperationEngine) apply(ctx context.Context, q Query, r OperationRecord, s PlannedStep, n int) (bool, error) {
+	protected, saved, changed := false, false, false
+	hooks := NativeHooks{Protect: func(ctx context.Context, impact NativeImpact) error {
+		if protected {
+			return ErrOperationState
+		}
+		err := e.protect(ctx, r, s, n, impact)
+		protected = err == nil
+		return err
+	}, Receipt: func(ctx context.Context, result NativeReceipt) error {
+		if !protected || saved {
+			return ErrOperationState
+		}
+		rc := StepReceipt{Step: n, Code: s.Command.Right, Status: "unchanged", At: e.Now(), Sequence: result.Sequence, Revision: result.Revision, Fields: result.Fields,
+			Events: result.Events, Bindings: result.Bindings, Versions: result.Versions, Subscriptions: result.Subscriptions, Count: s.Impact.Count}
+		if result.Changed {
+			rc.Status = "ok"
+		}
+		for _, id := range []uuid.UUID{result.Project, result.Issue, result.Resource} {
+			if id != uuid.Nil() {
+				rc.Resources = append(rc.Resources, id)
+			}
+		}
+		if rc.Code == "W.relate" || rc.Code == "W.attach_children" {
+			rc.Targets, rc.Unchanged, rc.Relations = result.Targets, result.Unchanged, result.Relations
+			// Resolve each returned ID independently. The native command is free
+			// to reorder its targets. Store project parents in receipt target order.
+			for _, group := range [][]uuid.UUID{rc.Targets, rc.Unchanged} {
+				for _, id := range group {
+					rc.Resources = append(rc.Resources, s.TargetProjects[id])
+				}
+			}
+		}
+		err := e.Store.Receipt(ctx, r.ID, r.LeaseEpoch, rc)
+		saved, changed = err == nil, result.Changed
+		return err
+	}}
+	if q.unfiltered != nil {
+		q.Projects = q.unfiltered
+	}
+	_, err := e.Native.Apply(q.Scoped(ctx, "R.issue"), s.Command, hooks)
+	if err == nil && (!saved || !protected) {
+		err = ErrOperationState
+	}
+	return changed && err == nil, err
+}
+
+func (e OperationEngine) execute(ctx context.Context, q Query, r OperationRecord) Answer {
+	now := e.Now()
+	if !operationState(r).CanClaim(now) || len(r.Plan) == 0 {
+		return e.report(ctx, q, r, true, false)
+	}
+	plan, err := openPlan(r, e.Vault)
+	if err != nil {
+		return e.storeFailure(err)
+	}
+	if !CanReview(r, e.Vault, q.currentLimits()) {
+		return Missing()
+	}
+	claim, err := e.Store.Claim(ctx, q.Binding, r.ID, now, now.Add(30*time.Second))
+	if err != nil {
+		return e.reload(ctx, q, r.ID, false)
+	}
+	if claim.PlanDigest != r.PlanDigest || r.ArgsDigest != claim.ArgsDigest {
+		return e.storeFailure(ErrOperationState)
+	}
+	wrote, stop, failed := false, false, false
+	for n, s := range plan.Steps {
+		if hasReceipt(claim, n) {
+			continue
+		}
+		if ctx.Err() != nil {
+			return e.uncertain(q, r.ID)
+		}
+		changed, cause := e.apply(ctx, q, claim, s, n)
+		wrote = wrote || changed
+		if cause == nil {
+			continue
+		}
+		failed = true
+		var problem *shared.Error
+		ordinary := errors.As(cause, &problem) && problem.Kind == shared.KindInvalid && !slices.ContainsFunc(problem.Fields, func(f shared.FieldError) bool { return f.Field == "revision" })
+		stop = errors.Is(cause, ErrOperationState) || errors.Is(cause, ErrOperationLease) ||
+			problem != nil && problem.Kind != shared.KindUnavailable && problem.Kind != shared.KindRateLimited && !ordinary
+		if !plan.Continue || !ordinary || stop {
+			break
+		}
+	}
+	// Inspect committed receipts, never infer success from an adapter return.
+	// Settlement takes the exclusive lease and validates the receipts again.
+	latest, err := e.Store.Get(ctx, q.Binding, r.ID, e.Now())
+	if err != nil || latest.LeaseEpoch != claim.LeaseEpoch {
+		return e.uncertain(q, r.ID)
+	}
+	status := "unchanged"
+	if len(latest.Receipts) == latest.StepCount {
+		if slices.ContainsFunc(latest.Receipts, func(rc StepReceipt) bool { return rc.Status == "ok" }) {
+			status = "ok"
+		}
+	} else {
+		status = "partial"
+		if len(latest.Receipts) == 0 {
+			status = "prepared"
+			if stop {
+				status = "failed"
+			}
+		}
+		if !failed || plan.External {
+			return e.uncertain(q, r.ID)
+		}
+	}
+	if stop && len(latest.Receipts) < latest.StepCount {
+		err = e.Store.End(ctx, r.ID, claim.LeaseEpoch, status, "target_changed", e.Now())
+	} else {
+		err = e.Store.Finish(ctx, r.ID, claim.LeaseEpoch, status, e.Now())
+	}
+	if err != nil {
+		return e.uncertain(q, r.ID)
+	}
+	return e.reload(ctx, q, r.ID, wrote)
+}
+
+func (q Query) currentLimits() map[uuid.UUID]domain.Limit {
+	active := map[uuid.UUID]domain.Limit{}
+	for _, p := range q.Current.Projects {
+		active[p.Project] = p
+	}
+	return active
+}

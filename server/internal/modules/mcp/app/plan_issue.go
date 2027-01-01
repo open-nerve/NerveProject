@@ -21,10 +21,11 @@ type OperationPlan struct {
 	Approval, HighRisk, Continue, External bool
 }
 type PlannedStep struct {
-	Command      NativeStep
-	Impact       NativeImpact
-	Limits       []domain.Limit
-	Key, Summary string
+	Command        NativeStep
+	TargetProjects map[uuid.UUID]uuid.UUID
+	Impact         NativeImpact
+	Limits         []domain.Limit
+	Key, Summary   string
 	// Additional modules can provide their own validated native payload.
 }
 

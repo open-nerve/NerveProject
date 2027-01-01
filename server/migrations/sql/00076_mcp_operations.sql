@@ -85,6 +85,10 @@ CREATE TABLE mcp_operation_steps (
     code text NOT NULL DEFAULT '',
     revision text NOT NULL DEFAULT '',
     resource_ids uuid[] NOT NULL DEFAULT '{}',
+    target_ids uuid[] NOT NULL DEFAULT '{}',
+    unchanged_ids uuid[] NOT NULL DEFAULT '{}',
+    relation_targets uuid[] NOT NULL DEFAULT '{}',
+    relation_ids uuid[] NOT NULL DEFAULT '{}',
     sequence_no integer NOT NULL DEFAULT 0,
     fields text[] NOT NULL DEFAULT '{}',
     events integer NOT NULL DEFAULT 0,
@@ -97,7 +101,12 @@ CREATE TABLE mcp_operation_steps (
     CONSTRAINT mcp_operation_steps_receipt CHECK (
         step BETWEEN 0 AND 19 AND code ~ '^[a-zA-Z0-9_.-]{0,64}$' AND length(revision)<=256
         AND least(sequence_no,events,subscriptions,bindings,versions,affected)>=0
-        AND ((committed_at IS NULL AND status IS NULL AND lease_epoch IS NULL AND code='' AND revision='' AND cardinality(resource_ids)=0)
+        AND cardinality(target_ids) + cardinality(unchanged_ids) <= 20
+        AND cardinality(relation_targets) = cardinality(relation_ids)
+        AND cardinality(relation_targets) <= cardinality(target_ids)
+        AND relation_targets <@ target_ids AND NOT target_ids && unchanged_ids
+        AND ((committed_at IS NULL AND status IS NULL AND lease_epoch IS NULL AND code='' AND revision='' AND cardinality(resource_ids)=0
+              AND cardinality(target_ids)=0 AND cardinality(unchanged_ids)=0)
              OR (committed_at IS NOT NULL AND status IS NOT NULL AND status IN ('ok','unchanged') AND lease_epoch IS NOT NULL AND lease_epoch>0))
     )
 );

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"math"
+	"slices"
 	"time"
 	"uuid"
 
@@ -82,6 +83,35 @@ func (s *Store) ProtectReceipt(ctx context.Context, id uuid.UUID, step int) erro
 	}
 	return err
 }
+
+// Preserve the approved order. The pair of UUID columns only carries links
+// for changed targets, and never accepts a relation for another issue.
+func targetPairs(r app.StepReceipt) ([]uuid.UUID, []uuid.UUID, error) {
+	if len(r.Targets)+len(r.Unchanged) > 20 || len(r.Relations) > len(r.Targets) {
+		return nil, nil, app.ErrOperationState
+	}
+	seen := map[uuid.UUID]bool{}
+	for _, id := range slices.Concat(r.Targets, r.Unchanged) {
+		if id == uuid.Nil() || seen[id] {
+			return nil, nil, app.ErrOperationState
+		}
+		seen[id] = true
+	}
+	targets, ids := []uuid.UUID{}, []uuid.UUID{}
+	for _, id := range r.Targets {
+		if link, ok := r.Relations[id]; ok {
+			if link == uuid.Nil() || slices.Contains(ids, link) {
+				return nil, nil, app.ErrOperationState
+			}
+			targets = append(targets, id)
+			ids = append(ids, link)
+		}
+	}
+	if len(ids) != len(r.Relations) {
+		return nil, nil, app.ErrOperationState
+	}
+	return targets, ids, nil
+}
 func (s *Store) Receipt(ctx context.Context, id uuid.UUID, epoch int64, r app.StepReceipt) error {
 	q, err := inTx(ctx)
 	if err != nil {
@@ -100,6 +130,10 @@ func (s *Store) Receipt(ctx context.Context, id uuid.UUID, epoch int64, r app.St
 			return app.ErrOperationState
 		}
 	}
+	targets, ids, err := targetPairs(r)
+	if err != nil {
+		return err
+	}
 	if err := s.ProtectLease(ctx, id); err != nil {
 		return err
 	}
@@ -110,6 +144,7 @@ func (s *Store) Receipt(ctx context.Context, id uuid.UUID, epoch int64, r app.St
 		OperationID: id, Epoch: epoch, Step: int32(r.Step), Result: r.Status, Code: r.Code, Revision: r.Revision, Moment: r.At,
 		SequenceNo: int32(r.Sequence), Events: int32(r.Events), Subscriptions: int32(r.Subscriptions), Bindings: int32(r.Bindings),
 		Versions: int32(r.Versions), Affected: int32(r.Count), Fields: append([]string{}, r.Fields...), ResourceIds: append([]uuid.UUID{}, r.Resources...),
+		TargetIds: append([]uuid.UUID{}, r.Targets...), UnchangedIds: append([]uuid.UUID{}, r.Unchanged...), RelationTargets: targets, RelationIds: ids,
 	})
 	return updated(n, err, app.ErrOperationLease)
 }

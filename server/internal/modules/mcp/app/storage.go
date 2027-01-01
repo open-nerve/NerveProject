@@ -48,6 +48,8 @@ type StepReceipt struct {
 	Step                                                       int
 	Status, Code, Revision                                     string
 	Resources                                                  []uuid.UUID
+	Targets, Unchanged                                         []uuid.UUID
+	Relations                                                  map[uuid.UUID]uuid.UUID
 	At                                                         time.Time
 }
 
