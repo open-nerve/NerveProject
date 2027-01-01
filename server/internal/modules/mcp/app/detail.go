@@ -14,6 +14,8 @@ import (
 )
 
 type DetailRow struct {
+	RelationID                                    uuid.UUID
+	Revision                                      string
 	ID, ProjectID                                 uuid.UUID
 	SequenceID                                    int
 	At                                            time.Time
@@ -283,6 +285,9 @@ func (q Query) detailRow(pos sectionPosition, r DetailRow, cut *bool) (map[strin
 	}
 	if pos.Section == "relations" || pos.Section == "children" {
 		v := map[string]any{"ref": q.Ref("issue", r.ProjectID, r.ID), "key": project.Identifier + "-" + strconv.Itoa(r.SequenceID), "name": r.Text}
+		if r.RelationID != uuid.Nil() {
+			v["relation_ref"] = q.Ref("relation", pos.Project, r.RelationID)
+		}
 		if r.Type != "" {
 			v["type"] = r.Type
 		}
@@ -293,6 +298,9 @@ func (q Query) detailRow(pos sectionPosition, r DetailRow, cut *bool) (map[strin
 		kind = "activity"
 	}
 	d := map[string]any{"ref": q.Ref(kind, r.ProjectID, r.ID), "at": r.At.UTC().Format(time.RFC3339Nano)}
+	if r.Revision != "" {
+		d["revision"] = r.Revision
+	}
 	if r.Author != "" {
 		d["author"] = detailName(r.Author)
 	}
@@ -319,7 +327,7 @@ func (q Query) detailRow(pos sectionPosition, r DetailRow, cut *bool) (map[strin
 			d["to"] = r.To
 		}
 	case "links":
-		d["title"], d["host"] = r.Text, r.Type
+		d["title"], d["host"], d["link_ref"] = r.Text, r.Type, d["ref"]
 	case "reactions":
 		d["reaction"] = r.Type
 	}

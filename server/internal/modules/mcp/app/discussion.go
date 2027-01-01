@@ -1,0 +1,41 @@
+package app
+
+import (
+	"context"
+	"uuid"
+)
+
+func (b *issueBuilder) discuss(ctx context.Context) {
+	a := b.q.Args
+	host := "issue"
+	switch b.q.Right {
+	case "W.link", "W.edit_link", "W.delete_link":
+		host = "parent"
+	}
+	t := b.target(ctx, host, false)
+	if b.blocked() {
+		return
+	}
+	s := NativeStep{Right: b.q.Right, Revision: arg(a, "revision"), Text: arg(a, "text"), URL: arg(a, "url"), Reaction: arg(a, "reaction")}
+	switch s.Right {
+	case "D.edit", "D.delete", "W.delete_link":
+		b.plan.HighRisk = true
+	case "D.add":
+		s.Mentions = b.resolveList(ctx, t.project, "mention", names(a["mentions"]))
+	case "W.edit_link", "W.link", "D.subscribe", "D.unsubscribe", "D.react", "D.unreact":
+	default:
+		b.reject(Missing())
+		return
+	}
+	for _, kind := range []string{"comment", "link"} {
+		if raw := arg(a, kind+"_ref"); raw != "" {
+			project, id, ok := b.q.Resolve(kind, raw)
+			if !ok || project != t.project.ID || id == uuid.Nil() {
+				b.reject(Missing())
+				return
+			}
+			s.Resource = id
+		}
+	}
+	b.add(ctx, t, s, s.Right+" · "+describeInput(object{"text": s.Text, "url": s.URL, "reaction": s.Reaction}))
+}
