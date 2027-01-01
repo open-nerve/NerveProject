@@ -164,6 +164,7 @@ type Deps struct {
 
 // Module is the wired workspace module.
 type Module struct {
+	members     *app.ListWorkspaceMembers
 	assets      *app.AssetAccess
 	uc          httpadapter.UseCases
 	signup      *app.SignupInvitations
@@ -183,7 +184,9 @@ type SignupInvitations interface {
 func New(d Deps) *Module {
 	store := d.Ports.store
 	deactivator := NewDeactivator(DeactivatorDeps{Ports: d.Ports, Clock: d.Clock, Projects: d.Projects})
-	return &Module{assets: app.NewAssetAccess(d.Authorizer), signup: app.NewSignupInvitations(store, d.InvitationMAC), deactivator: deactivator, uc: httpadapter.UseCases{
+	members := app.NewListWorkspaceMembers(app.ListMembersDeps{Members: store, Profiles: d.Profiles, Auth: d.Authorizer, Caller: d.CallerCheck,
+		Images: d.MemberAvatars, ReadTx: d.ReadTx, Clock: d.Clock})
+	return &Module{members: members, assets: app.NewAssetAccess(d.Authorizer), signup: app.NewSignupInvitations(store, d.InvitationMAC), deactivator: deactivator, uc: httpadapter.UseCases{
 		ListWorkspaces: app.NewListWorkspaces(app.ListWorkspacesDeps{Workspaces: store, Caller: d.CallerCheck, Images: d.Images, ReadTx: d.ReadTx, Clock: d.Clock}),
 		CreateWorkspace: app.NewCreateWorkspace(app.CreateWorkspaceDeps{
 			Accounts: d.Accounts, Workspaces: store, Tx: d.Tx, Clock: d.Clock, Logger: d.Logger, Enabled: d.CreationEnabled,
@@ -192,8 +195,7 @@ func New(d Deps) *Module {
 		UpdateWorkspace: app.NewUpdateWorkspace(app.UpdateWorkspaceDeps{Workspaces: store, Auth: d.Authorizer, Caller: d.CallerLock, Images: d.Images, Bindings: d.ImageBindings, Tx: d.Tx, Clock: d.Clock}),
 		DeleteWorkspace: app.NewDeleteWorkspace(app.DeleteWorkspaceDeps{Workspaces: store, Projects: d.Projects, Auth: d.Authorizer, Tx: d.Tx, Clock: d.Clock, Events: d.Events, Logger: d.Logger}),
 		Leave:           app.NewLeaveWorkspace(app.LeaveWorkspaceDeps{Workspaces: store, Profiles: d.Profiles, Projects: d.Projects, Auth: d.Authorizer, Tx: d.Tx, Clock: d.Clock}),
-		ListMembers: app.NewListWorkspaceMembers(app.ListMembersDeps{Members: store, Profiles: d.Profiles, Auth: d.Authorizer, Caller: d.CallerCheck,
-			Images: d.MemberAvatars, ReadTx: d.ReadTx, Clock: d.Clock}),
+		ListMembers:     members,
 		UpdateMember: app.NewUpdateWorkspaceMember(app.UpdateMemberDeps{Members: store, Projects: d.Projects, Profiles: d.Profiles, Auth: d.Authorizer,
 			Caller: d.CallerLock, Images: d.MemberAvatars, Tx: d.Tx, Clock: d.Clock}),
 		RemoveMember:      app.NewRemoveWorkspaceMember(app.RemoveMemberDeps{Members: store, Profiles: d.Profiles, Projects: d.Projects, Auth: d.Authorizer, Tx: d.Tx, Clock: d.Clock}),

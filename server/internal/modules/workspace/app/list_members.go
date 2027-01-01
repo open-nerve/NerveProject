@@ -25,6 +25,32 @@ type ListMembersDeps struct {
 // GET /api/v0/workspaces/{slug}/members.
 type ListWorkspaceMembers struct{ d ListMembersDeps }
 
+type PublicName struct {
+	ID                   uuid.UUID
+	Display, First, Last string
+}
+
+// ProjectNames reads only the candidate accounts from the same scoped
+// snapshot. Never populate contact details or ask for avatar signatures.
+func (u *ListWorkspaceMembers) ProjectNames(ctx context.Context, ids []uuid.UUID) ([]PublicName, error) {
+	actor, err := shared.RequireActor(ctx)
+	if err != nil || actor.GrantID == uuid.Nil() || !shared.ProjectScoped(ctx) {
+		return nil, shared.Unauthenticated()
+	}
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	profiles, err := u.d.Profiles.PublicProfiles(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	names := make([]PublicName, len(profiles))
+	for i, p := range profiles {
+		names[i] = PublicName{ID: p.ID, Display: p.DisplayName, First: p.FirstName, Last: p.LastName}
+	}
+	return names, nil
+}
+
 // NewListWorkspaceMembers returns the use case.
 func NewListWorkspaceMembers(d ListMembersDeps) *ListWorkspaceMembers {
 	return &ListWorkspaceMembers{d: d}

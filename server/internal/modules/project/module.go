@@ -180,6 +180,7 @@ type Deps struct {
 
 // Module is the wired project module.
 type Module struct {
+	settings        *app.GetProject
 	assets          *app.AssetAccess
 	uc              httpadapter.UseCases
 	webhookRenderer httpadapter.WebhookRenderer
@@ -191,12 +192,13 @@ func New(d Deps) *Module {
 	store := d.Ports.store
 	locks := app.NewLocks(store, d.Workspaces, d.Members, d.Authorizer)
 	webhookRenderer := httpadapter.NewWebhookRenderer(app.NewWebhookRender(app.WebhookRenderDeps{Rows: store, Projects: store, Auth: d.Authorizer}))
-	return &Module{assets: app.NewAssetAccess(store, d.Authorizer), webhookRenderer: webhookRenderer, uc: httpadapter.UseCases{
+	settings := app.NewGetProject(app.GetProjectDeps{Projects: store, Auth: d.Authorizer, Caller: d.CallerCheck, Images: d.Images, ReadTx: d.ReadTx, Clock: d.Clock})
+	return &Module{settings: settings, assets: app.NewAssetAccess(store, d.Authorizer), webhookRenderer: webhookRenderer, uc: httpadapter.UseCases{
 		CreateProject: app.NewCreateProject(app.CreateProjectDeps{
 			Workspaces: d.Workspaces, Members: d.Members, Projects: store, Auth: d.Authorizer, Tx: d.Tx, Clock: d.Clock, Caller: d.Caller, Bindings: d.ImageBindings, Images: d.Images, Events: d.Events,
 		}),
 		ListProjects:    app.NewListProjects(app.ListProjectsDeps{Workspaces: d.Workspaces, Projects: store, Auth: d.Authorizer, Caller: d.CallerCheck, Images: d.Images, ReadTx: d.ReadTx, Clock: d.Clock}),
-		GetProject:      app.NewGetProject(app.GetProjectDeps{Projects: store, Auth: d.Authorizer, Caller: d.CallerCheck, Images: d.Images, ReadTx: d.ReadTx, Clock: d.Clock}),
+		GetProject:      settings,
 		CheckIdentifier: app.NewCheckProjectIdentifier(d.Workspaces, store, d.Authorizer),
 		UpdateProject: app.NewUpdateProject(app.UpdateProjectDeps{Projects: store, Locks: locks, Tx: d.Tx, Clock: d.Clock, Caller: d.Caller,
 			Gate: d.ImageGate, Bindings: d.ImageBindings, Images: d.Images, Events: d.Events}),
