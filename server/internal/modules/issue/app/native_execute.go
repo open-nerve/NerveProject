@@ -59,7 +59,7 @@ func nativeLocked(ctx context.Context, write func(context.Context) error) error 
 		}
 	}
 	if p.step.Right == "W.delete" {
-		if _, err := p.u.Rows.NativeRelations(ctx, p.rows, true); err != nil {
+		if _, err := p.u.Rows.LockIssueRelationRows(ctx, IssueDeletion{ProjectID: p.step.Project, IssueIDs: p.rows}); err != nil {
 			return err
 		}
 	}
@@ -133,7 +133,7 @@ func (p *nativePlan) readRevision(ctx context.Context, r *NativeReceipt) error {
 		r.Revision = revision(comment.UpdatedAt)
 		return nil
 	default:
-		item, err := readBack(ctx, p.u.UpdateIssue.d.Update.d.Issues, r.Issue)
+		item, _, err := p.u.UpdateIssue.d.Locks.see(ctx, p.actor, r.Issue, domain.ActionRead)
 		if err != nil {
 			return err
 		}

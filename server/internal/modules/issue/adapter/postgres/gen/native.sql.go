@@ -40,23 +40,21 @@ func (q *Queries) LockNativeIssues(ctx context.Context, issueIds []uuid.UUID) ([
 }
 
 const nativeRelations = `-- name: NativeRelations :many
-SELECT r.id, r.issue_id, r.related_issue_id, i.project_id, j.project_id AS related_project_id
+SELECT r.id, r.issue_id, r.related_issue_id
 FROM issue_relations r
-JOIN issues i ON i.id = r.issue_id
-JOIN issues j ON j.id = r.related_issue_id
 WHERE (r.issue_id = ANY($1::uuid[]) OR r.related_issue_id = ANY($1::uuid[]))
   AND r.deleted_at IS NULL
 ORDER BY r.id
 `
 
 type NativeRelationsRow struct {
-	ID               uuid.UUID
-	IssueID          uuid.UUID
-	RelatedIssueID   uuid.UUID
-	ProjectID        uuid.UUID
-	RelatedProjectID uuid.UUID
+	ID             uuid.UUID
+	IssueID        uuid.UUID
+	RelatedIssueID uuid.UUID
 }
 
+// Endpoints only. Resolve locations in one batch and authorize both
+// projects before treating an edge as a visible effect of deletion.
 func (q *Queries) NativeRelations(ctx context.Context, issueIds []uuid.UUID) ([]NativeRelationsRow, error) {
 	rows, err := q.db.Query(ctx, nativeRelations, issueIds)
 	if err != nil {
@@ -66,13 +64,7 @@ func (q *Queries) NativeRelations(ctx context.Context, issueIds []uuid.UUID) ([]
 	var items []NativeRelationsRow
 	for rows.Next() {
 		var i NativeRelationsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.IssueID,
-			&i.RelatedIssueID,
-			&i.ProjectID,
-			&i.RelatedProjectID,
-		); err != nil {
+		if err := rows.Scan(&i.ID, &i.IssueID, &i.RelatedIssueID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -84,11 +76,20 @@ func (q *Queries) NativeRelations(ctx context.Context, issueIds []uuid.UUID) ([]
 }
 
 const nativeTree = `-- name: NativeTree :many
-SELECT id, parent_id, updated_at, archived_at
-FROM issues
-WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL
-ORDER BY id
+SELECT i.id, i.parent_id, i.updated_at, i.archived_at
+FROM issues i
+WHERE i.id = ANY($1::uuid[]) AND i.deleted_at IS NULL
+  AND i.project_id = $2::uuid
+  AND (NOT $3::boolean OR i.created_by_id = $4::uuid)
+ORDER BY i.id
 `
+
+type NativeTreeParams struct {
+	IssueIds  []uuid.UUID
+	ProjectID uuid.UUID
+	OwnOnly   bool
+	ActorID   uuid.UUID
+}
 
 type NativeTreeRow struct {
 	ID         uuid.UUID
@@ -97,8 +98,15 @@ type NativeTreeRow struct {
 	ArchivedAt *time.Time
 }
 
-func (q *Queries) NativeTree(ctx context.Context, issueIds []uuid.UUID) ([]NativeTreeRow, error) {
-	rows, err := q.db.Query(ctx, nativeTree, issueIds)
+// Check the host project as well as the guest rule. The caller compares
+// cardinality with the unfiltered deletion footprint, including archives.
+func (q *Queries) NativeTree(ctx context.Context, arg NativeTreeParams) ([]NativeTreeRow, error) {
+	rows, err := q.db.Query(ctx, nativeTree,
+		arg.IssueIds,
+		arg.ProjectID,
+		arg.OwnOnly,
+		arg.ActorID,
+	)
 	if err != nil {
 		return nil, err
 	}

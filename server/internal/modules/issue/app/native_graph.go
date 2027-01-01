@@ -151,11 +151,11 @@ func (p *nativePlan) lifecycle(ctx context.Context) error {
 	if len(ids) == 0 || !slices.Contains(ids, i.ID) {
 		return shared.ErrNotVisible
 	}
-	nodes, err := p.u.Rows.NativeTree(ctx, ids)
+	nodes, err := p.u.Rows.NativeTree(ctx, NativeTreeQuery{Actor: p.actor.UserID, Project: s.Project, OwnOnly: p.h.grant.OwnOnly, Issues: ids})
 	if err != nil {
 		return err
 	}
-	edges, err := p.u.Rows.NativeRelations(ctx, ids, false)
+	edges, err := p.u.Rows.NativeRelations(ctx, ids)
 	if err != nil {
 		return err
 	}
@@ -163,9 +163,29 @@ func (p *nativePlan) lifecycle(ctx context.Context) error {
 	for _, edge := range edges {
 		projects = append(projects, edge.ProjectID, edge.RelatedProjectID)
 	}
-	deleted, err := p.u.DeleteIssue.d.Locks.projects.DeletedAt(ctx, ascending(projects))
+	projects = ascending(projects)
+	locks := p.u.DeleteIssue.d.Locks
+	deleted, err := locks.projects.DeletedAt(ctx, projects)
 	if err != nil {
 		return err
+	}
+	// Resolving an endpoint's project conveys no permission. Require the
+	// same complete issue.read decision in every affected live project,
+	// even if the user created the particular endpoint themselves.
+	for _, project := range projects {
+		if _, gone := deleted[project]; gone {
+			continue
+		}
+		if own, visible := shared.ProjectBoundary(ctx, p.actor.UserID, s.Workspace, project); !visible || own {
+			return shared.ErrNotVisible
+		}
+		grant, err := locks.seeProject(ctx, p.actor, domain.ActionRead, project)
+		if err != nil {
+			return err
+		}
+		if grant.OwnOnly {
+			return shared.ErrNotVisible
+		}
 	}
 	for _, edge := range edges {
 		if _, gone := deleted[edge.ProjectID]; gone {
@@ -174,12 +194,7 @@ func (p *nativePlan) lifecycle(ctx context.Context) error {
 		if _, gone := deleted[edge.RelatedProjectID]; gone {
 			continue
 		}
-		for _, project := range []uuid.UUID{edge.ProjectID, edge.RelatedProjectID} {
-			if own, visible := shared.ProjectBoundary(ctx, p.actor.UserID, s.Workspace, project); !visible || own {
-				return shared.ErrNotVisible
-			}
-			p.Projects = append(p.Projects, project)
-		}
+		p.Projects = append(p.Projects, edge.ProjectID, edge.RelatedProjectID)
 		p.Relations = append(p.Relations, edge.ID)
 		p.facts = append(p.facts, edge)
 	}

@@ -88,8 +88,15 @@ type NativeCommands struct {
 
 type NativeRows interface {
 	LockNativeIssues(context.Context, []uuid.UUID) error
-	NativeTree(context.Context, []uuid.UUID) ([]NativeNode, error)
-	NativeRelations(context.Context, []uuid.UUID, bool) ([]NativeEdge, error)
+	NativeTree(context.Context, NativeTreeQuery) ([]NativeNode, error)
+	NativeRelations(context.Context, []uuid.UUID) ([]NativeEdge, error)
+	LockIssueRelationRows(context.Context, IssueDeletion) ([]RelationDeletionRow, error)
+}
+
+type NativeTreeQuery struct {
+	Actor, Project uuid.UUID
+	OwnOnly        bool
+	Issues         []uuid.UUID
 }
 
 type NativeNode struct {
