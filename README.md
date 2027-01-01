@@ -521,12 +521,14 @@ rm compose.override.yaml && docker compose up -d --wait
 - 断线后用 `get_operation` 加 `operation_ref` 或原工具名和原键查回执。核对已提交与未确认步骤。仅在 `next.tool` 为 `continue_operation` 且用户仍要执行时按返回参数续办。`pending` 和 `unknown` 都不能换键重做。见[工作项协作](docs/v0/M9-mcp-oauth/specs/P4-issue-operations.md)。
 - 收集箱、本人草稿、迭代与模块、通知、保存视图、收藏、偏好和文件见[规划与个人操作](docs/v0/M9-mcp-oauth/specs/P5-planning-personal.md)。授权不全时，以当前项目可见的动作和字段为准。查看通知不会标读，查看工作项不会替你记录最近访问。
 - 全部标读、上传和打开文件需要本人在“已连接应用”完成交接。请在浏览器选择文件，切勿把内容、本机路径或签名链接交给 Agent。新评论附件显示 `waiting_comment` 时，仍须用有效正文和该附件引用调用 `discuss_issue`。中断后先查原操作。
+- [管理工具](docs/v0/M9-mcp-oauth/specs/P6-admin-audit.md)按连接和实际角色开放。创建工作区须单独同意，只能成功创建一次。进入新工作区请重新授权。建项目指定他人为负责人会同时授予其项目管理员。若初始化中断，先查已建项目和余项，切勿重复建项目。
+- 邀请链接、Webhook 目标地址和一次性密钥由本人在同源页面处理。Agent 只使用短期地址引用和脱敏回执。网络中断后先查结果，已签发的链接和密钥不会从操作回执补发。退出或删除工作区可能使当前连接立即失效，此时由本人到“已连接应用”核对历史。
 
 ### 服务配置
 
 默认关闭。启用前把 `mcp.public_url` 设为浏览器和 Agent 都能访问的同一个 HTTPS 源，例如 `https://nerve.example.com`，不含路径、查询或结尾斜杠。把 `/api/mcp`、`/api/oauth/` 和 `/.well-known/` 原样转发给服务，保留 Host、Authorization、WWW-Authenticate 和 MCP 协议头。代理按部署设置 `server.trusted_proxies`，清除外部伪造的转发头。日志和追踪禁记查询串、表单、请求头、会话、响应体及完整回调。浏览器同源访问无需额外放行，跨源时只向 `mcp.trusted_origins` 加精确的受信源。只在 dev 或 test 显式设置 `mcp.allow_loopback=true` 才允许将规范源设为 HTTP 回环地址。
 
-服务启动时及之后每隔 `mcp.recovery_interval`（默认 1 分钟，最短 1 秒），后台任务核查失联的执行租约，清理过期参数和回执。关闭协议入口后也会清理。恢复只核对已经提交的数据库回执，不代用户批准或重做。回执保留 7 天，之后仅保留防止误重试的联合摘要 30 天。
+服务启动时及之后每隔 `mcp.recovery_interval`（默认 1 分钟，最短 1 秒），后台任务核查失联的执行租约，清理过期参数和回执。关闭协议入口后也会清理。恢复只核对已经提交的数据库回执，不代用户批准或重做。操作回执保留 7 天，之后保留防止误重试的联合摘要 30 天。本人连接历史另按实例的审计保留期清理。调用统计可能缺失，确认写入请以提交回执为准。
 
 配置至少一种可用的客户端准入方式，再设置 `mcp.enabled=true` 并重启。唯一连接地址是规范源加 `/api/mcp`。无凭证 POST 应得 401 和 Bearer 发现挑战，不能跳到登录页。登记客户端后仍须本人同意。各方式可独立启用。
 

@@ -257,7 +257,7 @@ Agent 只收可执行分支。已知编号直接办理，同名集中澄清，�
 | P3 MCP 协议与只读查询 | 已通过 | 9 | P3-A1–A6 | [规格](specs/P3-mcp-reads.md) · [计划](plans/P3-mcp-reads.md) | [P3 评审](reviews/P3-mcp-reads-review.md) · 六项只读工具，允许进入 P4 |
 | P4 工作项、批准与续办 | 已通过 | 9 | P4-A1–A7 | [规格](specs/P4-issue-operations.md) · [计划](plans/P4-issue-operations.md) | [P4 评审](reviews/P4-issue-operations-review.md) · 17 个工具，审批和续办、L9–L14 三端与 892 项全量通过 |
 | P5 规划、协作与个人数据 | 已通过 | 11 | P5-A1–A8 | [规格](specs/P5-planning-personal.md) · [计划](plans/P5-planning-personal.md) | [P5 评审](reviews/P5-planning-personal-review.md) · 35 个工具，三端 L15–L21，918 项端到端及 244 次竞态测试通过 |
-| P6 管理与本人审计 | 未开始 | 8 | P6-A1–A7 | [规格](specs/P6-admin-audit.md) · [计划](plans/P6-admin-audit.md) | 待实施 |
+| P6 管理与本人审计 | 已通过 | 8 | P6-A1–A7 | [规格](specs/P6-admin-audit.md) · [计划](plans/P6-admin-audit.md) | [P6 评审](reviews/P6-admin-audit-review.md) · 43 个工具、L1–L27 已配对，940 项端到端及 344 次竞态测试通过 |
 | P7 自动验收与试用准备 | 未开始 | 9 | P7-A1–A7 | [规格](specs/P7-automated-acceptance.md) · [计划](plans/P7-automated-acceptance.md) | 待实施 |
 | P8 真机试用与专项收尾 | 未开始 | 7 | P8-A1–A7 | [规格](specs/P8-small-model-trial.md) · [计划](plans/P8-small-model-trial.md) | 待实施 |
 

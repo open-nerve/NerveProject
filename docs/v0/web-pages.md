@@ -61,3 +61,9 @@ M9 P3 在连接详情补充当前可用的工具和分支。展开同一账号�
 在 `/settings/connections` 的本人审批里，选择全部标读前核对栏目和筛选。执行后按栏查看本次实际更新条数。跳过、部分完成或状态待核对时，刷新原记录查看进展。
 
 上传前核对宿主、文件名、大小和类型，在原浏览器选择对应文件。准备上传、文件已上传、等待发评论、附件已绑定分别提示。打开附件需要本人点击，临时链接只交给当前浏览器。切换账号、撤销连接或授权范围发生变化后，重新核对当前权限。
+
+## 一次建区、本人领取与连接历史（M9 P6）
+
+- 登录后返回 `/settings/connections/authorize`。[同意页](../../web/apps/web/core/components/settings/profile/connections/choices.tsx)在实例开放建区且客户端请求委托时提供独立的一次性创建选项。本人明确选择后仅能申请建区和查本人结果。无工作区、未完成引导也能到达同意、审批和结果页。
+- `/settings/connections` 的[连接详情](../../web/apps/web/core/components/settings/profile/connections/destination.tsx)可为本人管理的 Webhook 填写新地址。只把短时引用交给 Agent。创建邀请或创建、轮换 Webhook 时，在[原审批页](../../web/apps/web/core/components/settings/profile/connections/handoff.tsx)提交并领取，离开前妥善保存。丢失响应时先查原回执，不重提。
+- [本人历史](../../web/apps/web/core/components/settings/profile/connections/history.tsx)按连接、请求和时间核对授权、调用、批准、执行和清理范围。断开连接后原用户仍可在保留期内核对，其他账号和管理员没有代查入口。只以提交回执判断业务写入，投递排队和实际送达分开核对。

@@ -1,5 +1,7 @@
 # M9 / P6 管理工具和本人审计
 
+**阶段结论**　[验收记录](../reviews/P6-admin-audit-review.md) · 43 个工具、L1–L27 已配对，940 项端到端及 344 次竞态测试通过
+
 [专项设计](../M9-design.md) · [计划](../plans/P6-admin-audit.md) · [目录 E 组](../tool-catalog.md#e-项目和工作区管理) · [委托边界](../protocol-and-access.md)
 
 ## 1. 目标与边界

@@ -859,3 +859,9 @@ ProseMirror 接不上时会选中旁边的整块，再按一下，连里面的�
 
 - [本人操作](../../web/apps/web/core/components/settings/profile/connections/handoff.tsx)沿用审批会话，显示分栏结果、上传和绑定进度。签名仅用于当前浏览器的文件传输，不写入持久化状态。请求中断后回到原操作查看进展。
 - [交接接口](../../api/modules/identity.yaml)通过原审批 ID 识别动作。连接权限选择和服务端目录同时裁剪受限的工作区动作及偏好字段。补齐中英文提示和组件回归。
+
+### 3.22 一次建区、敏感操作与本人历史（M9 P6）
+
+- 沿用设置页和受控登录回跳。引导目标不显示项目复选框，切换目标后重置写入选择。项目限定授权隐藏全区目录和级联，恢复旧成员并调整角色需要单独的角色修改权限。
+- [身份契约](../../api/modules/identity.yaml)新增本人填写 Webhook 目标地址的 `prepareDestination`，扩展 `handoffApproval` 的本人一次性响应。原生邀请、订阅 API 与管理员角色限制保留。新增地址、原始邀请链接和一次性密钥只能由本人经受控页面交接，地址引用可供工具使用。
+- [审计契约](../../api/modules/audit.yaml)新增 `listConnectionHistory`。账号变更时清除旧结果，页面区分撤销、重放、拒绝和待核对。中英文提示、组件与[三端验收](../../e2e/fixtures/assert/mcp-admin.ts)覆盖同一动作的请求和结果。
