@@ -61,7 +61,7 @@ function composeDatabase(): ComposeDatabase {
 }
 
 /** Runs docker with args and input on its standard input; rejects naming the command and its output's end. */
-async function docker(args: string[], input: string | Buffer = ""): Promise<{ stdout: string; stderr: string }> {
+async function docker(args: string[], input?: string | Buffer): Promise<{ stdout: string; stderr: string }> {
   const child = promisify(execFile)("docker", args, {
     timeout: commandTimeoutMs,
     killSignal: "SIGKILL",
@@ -87,6 +87,12 @@ class TrackedContainer extends PostgreSqlContainer {
   protected override async containerCreated(id: string): Promise<void> {
     this.created = id;
   }
+
+  loopback(port: number) {
+    this.withExposedPorts({ container: 5432, host: port });
+    this.hostConfig.PortBindings = { "5432/tcp": [{ HostIp: "127.0.0.1", HostPort: String(port) }] };
+    return this;
+  }
 }
 
 /** Starts the container on host port port; one that fails to start (a refused port among the reasons) is removed. */
@@ -103,7 +109,7 @@ async function startOn(
     .withPassword(password)
     .withEnvironment({ POSTGRES_INITDB_ARGS: compose.initdbArgs })
     .withLabels(runLabel())
-    .withExposedPorts({ container: 5432, host: port });
+    .loopback(port);
   try {
     return await container.start();
   } catch (error) {
@@ -236,8 +242,8 @@ export async function postgresLikeCompose(tag: string): Promise<DrillPostgres> {
     },
     async remove() {
       if (removed) return;
-      const mounts = await docker(["inspect", "-f", "{{range .Mounts}}{{.Name}} {{end}}", name]);
-      await docker(["rm", "-f", "-v", name]);
+      const mounts = await docker(["inspect", "-f", "{{range .Mounts}}{{.Name}} {{end}}", container.getId()]);
+      await docker(["rm", "-f", "-v", container.getId()]);
       removed = true;
       const left = words(await docker(["ps", "-aq", "--filter", `name=^${name}$`]));
       for (const volume of words(mounts)) {

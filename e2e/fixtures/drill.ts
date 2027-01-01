@@ -23,6 +23,7 @@ import { createApi, type Api } from "./api";
 import { password } from "./auth";
 import type { Database } from "./db";
 import { postgresLikeCompose, type DrillPostgres } from "./drill-postgres";
+import { privateProject, privateTest, privateWorker } from "./mcp-privacy";
 import { pickHostPort, withReaperPort } from "./host-port";
 import { readmeSteps } from "./readme";
 import { runNerve, startNerve, type Nerve } from "./server";
@@ -83,7 +84,7 @@ interface Served {
 }
 
 /** A PostgreSQL server of the drill with README's roles and database, and the key and storage root its nerve reads. */
-interface DrillServer {
+export interface DrillServer {
   readonly postgres: DrillPostgres;
   /** The database nerve as the superuser. */
   readonly db: Database;
@@ -118,7 +119,9 @@ interface Drill {
   /** Runs body as a test step, recording in the evidence when it started, how long it took and how it ended. */
   step<T>(title: string, body: () => Promise<T>): Promise<T>;
   /** A new server like compose's: README's roles and database, migrated, granted, with a first account. */
-  install(tag: string): Promise<DrillServer>;
+  install(tag: string, baseline?: boolean): Promise<DrillServer>;
+  /** Replace a stopped installation in place, migrating and granting with the current release. */
+  upgrade(server: DrillServer): Promise<DrillServer>;
   /**
    * Backs server up, once README's single-backup block holds its and restore's commands: the database (its roles, then
    * pg_dump -Fc) and the files (its storage root, then its key), the database first unless order says otherwise, with
@@ -133,7 +136,7 @@ interface Drill {
    * nerve migrate up, migrate status, the grants; the storage root copied with its modification times, each object's
    * stored time put back by agedBy; the backup's key, or a new one.
    */
-  restore(backup: Backup, tag: string, options?: { newKey?: boolean }): Promise<DrillServer>;
+  restore(backup: Backup, tag: string, options?: { newKey?: boolean; baseline?: boolean }): Promise<DrillServer>;
 }
 
 /** A new Ed25519 signing key (PKCS#8 PEM, openssl genpkey's format) at file, mode 0600. */
@@ -156,7 +159,15 @@ async function programOf(file: string): Promise<{ path: string; sha256: string; 
   return { path: file, sha256: createHash("sha256").update(bytes).digest("hex"), version, commit };
 }
 
-export const drillTest = base.extend<{ drill: Drill }>({
+export const drillTest = base.extend<{ drill: Drill; privacy: void }>({
+  privacy: [
+    // oxlint-disable-next-line no-empty-pattern -- Playwright fixture signature
+    async ({}, use, info) => {
+      if (!privateProject(info.project.name)) return use();
+      await privateWorker(() => privateTest(info, use));
+    },
+    { auto: true },
+  ],
   drill: [
     // oxlint-disable-next-line no-empty-pattern -- Playwright reads a fixture's dependencies from this pattern
     async ({}, use, info) => {
@@ -173,12 +184,28 @@ export const drillTest = base.extend<{ drill: Drill }>({
         );
       }
       const program = given || path.join(root, "bin/nerve");
+      const confidential = privateProject(info.project.name);
+      const baselineRoot = process.env.NERVE_M9_BASELINE;
+      const previous = baselineRoot && path.join(baselineRoot, "nerve");
+      const oldGrants = baselineRoot && path.join(baselineRoot, "runtime-grants.sql");
+      const { sha256, version, commit, path: executable } = await programOf(program);
       const evidence: Record<string, unknown> = {
         drill: path.basename(info.file, ".spec.ts"),
         title: info.title,
         started: new Date().toISOString(),
-        program: await programOf(program),
+        program: confidential ? { sha256, version, commit } : { path: executable, sha256, version, commit },
       };
+      if (confidential) {
+        if (!previous || !oldGrants || !given) throw new Error("Missing a release or baseline for M9");
+        const original = await programOf(previous);
+        expect(original.commit).toBe("70221767f7ae091bf29afb1b1065b6b36d909e13");
+        expect(createHash("sha256").update(readFileSync(oldGrants)).digest("hex")).toBe(
+          "605d0e322f395a390f71b9f58f28d07e3338edb5c2c6a1bcfab9ce637a4abede"
+        );
+        expect(commit).toBe(process.env.NERVE_COMMIT);
+        expect(version).toBe(process.env.NERVE_VERSION);
+        evidence.baseline = { sha256: original.sha256, commit: original.commit };
+      }
       const steps: { title: string; started: string; seconds: number; ended: string }[] = [];
       // Before the first container: testcontainers creates the reaper with it, on this port (fixtures/host-port.ts).
       await withReaperPort(process.env, pickHostPort);
@@ -192,11 +219,19 @@ export const drillTest = base.extend<{ drill: Drill }>({
       const started = async (tag: string) => {
         const postgres = await postgresLikeCompose(tag);
         servers.push(postgres);
-        record({ [`server ${tag}`]: { container: postgres.name, image: postgres.compose.image } });
+        if (confidential) record({ databaseImage: postgres.compose.image });
+        else record({ [`server ${tag}`]: { container: postgres.name, image: postgres.compose.image } });
         return postgres;
       };
-      const grant = (postgres: DrillPostgres) => postgres.psql("nerve", readFileSync(grantsFile, "utf8"));
-      const serverOn = (postgres: DrillPostgres, key: string, files: string, email: string): DrillServer => {
+      const grant = (postgres: DrillPostgres, baseline = false) =>
+        postgres.psql("nerve", readFileSync(baseline ? oldGrants! : grantsFile, "utf8"));
+      const serverOn = (
+        postgres: DrillPostgres,
+        key: string,
+        files: string,
+        email: string,
+        baseline = false
+      ): DrillServer => {
         const configuration = {
           NERVE_ENV: "prod",
           NERVE_AUTH__JWT__PRIVATE_KEY_FILE: key,
@@ -205,7 +240,7 @@ export const drillTest = base.extend<{ drill: Drill }>({
           NERVE_WEBHOOK__ALLOW_CIDRS: "127.0.0.1/32",
           NERVE_AUTH__SESSION_CLEANUP_INTERVAL: sessionCleanupInterval,
         };
-        const options = { deployment: true, program };
+        const options = { deployment: true, program: baseline ? previous! : program, silent: confidential };
         return {
           postgres,
           db: postgres.database(),
@@ -215,7 +250,8 @@ export const drillTest = base.extend<{ drill: Drill }>({
           command: (args, { as = "nerve_app", input = "" } = {}) =>
             runNerve(args, postgres.url(as, passwords[as]), input, configuration, options),
           async serve(env = {}, meanwhile = async () => undefined) {
-            const log = info.outputPath(`nerve-${logs.length + 1}-${postgres.name}.log`);
+            const filename = `nerve-${logs.length + 1}-${postgres.name}.log`;
+            const log = confidential ? path.join(dir, filename) : info.outputPath(filename);
             logs.push(log);
             const url = postgres.url("nerve_app", passwords.nerve_app);
             // startNerve has the log open before it first waits, and settles within its own bound: a nerve that became
@@ -250,7 +286,7 @@ export const drillTest = base.extend<{ drill: Drill }>({
             steps.push({ title, started: at.toISOString(), seconds: (Date.now() - at.getTime()) / 1000, ended });
           }
         },
-        async install(tag) {
+        async install(tag, baseline = false) {
           const postgres = await started(tag);
           // README 安装（单个程序）: the roles and the database, as the superuser
           const roles = [
@@ -262,10 +298,22 @@ export const drillTest = base.extend<{ drill: Drill }>({
           await postgres.psql("postgres", roles.join("\n"), { database: "postgres" });
           const key = path.join(dir, `${postgres.name}.pem`);
           newKey(key);
-          const server = serverOn(postgres, key, path.join(dir, `${postgres.name}-files`), `owner-${tag}@example.com`);
+          const server = serverOn(
+            postgres,
+            key,
+            path.join(dir, `${postgres.name}-files`),
+            `owner-${tag}@example.com`,
+            baseline
+          );
+          await server.command(["migrate", "up"], { as: "nerve" });
+          await grant(postgres, baseline);
+          await server.command(["users", "create", "--email", server.email], { input: `${password}\n` });
+          return server;
+        },
+        async upgrade({ postgres, key, files, email }) {
+          const server = serverOn(postgres, key, files, email);
           await server.command(["migrate", "up"], { as: "nerve" });
           await grant(postgres);
-          await server.command(["users", "create", "--email", server.email], { input: `${password}\n` });
           return server;
         },
         async backup(server, { order = "database first", between = async () => undefined } = {}) {
@@ -295,7 +343,7 @@ export const drillTest = base.extend<{ drill: Drill }>({
           await second();
           return backup;
         },
-        async restore(backup, tag, { newKey: another = false } = {}) {
+        async restore(backup, tag, { newKey: another = false, baseline = false } = {}) {
           const postgres = await started(tag);
           // The roles, as the superuser, without ON_ERROR_STOP: pg_dumpall's CREATE ROLE postgres fails on a new
           // server, the one error README lets pass; its ALTER ROLE postgres then gives the superuser the old server's
@@ -319,13 +367,13 @@ export const drillTest = base.extend<{ drill: Drill }>({
           const files = path.join(dir, `${postgres.name}-files`);
           cpSync(backup.files, files, { recursive: true, preserveTimestamps: true });
           ageObjects(files);
-          const server = serverOn(postgres, key, files, backup.email);
+          const server = serverOn(postgres, key, files, backup.email, baseline);
           // nerve migrate up on the restored database does nothing, and migrate status has every migration applied
           const up = await server.command(["migrate", "up"], { as: "nerve" });
           const status = await server.command(["migrate", "status"], { as: "nerve" });
-          await grant(postgres);
+          await grant(postgres, baseline);
           const pending = status.stdout.split("\n").filter((line) => /\spending\s/.test(line));
-          record({ [`restore ${tag}`]: { migrateUp: up.stdout.trim(), pending: pending.length } });
+          if (!confidential) record({ [`restore ${tag}`]: { migrateUp: up.stdout.trim(), pending: pending.length } });
           expect([up.stdout.trim(), pending], "migrate up and migrate status on the restored database").toEqual([
             "no pending migrations",
             [],
@@ -351,14 +399,19 @@ export const drillTest = base.extend<{ drill: Drill }>({
         }
         for (const log of logs) {
           // the report lists the logs in the order they were written.
-          if (existsSync(log)) await info.attach(path.basename(log), { path: log, contentType: "text/plain" });
+          if (!confidential && existsSync(log))
+            await info.attach(path.basename(log), { path: log, contentType: "text/plain" });
         }
         try {
           mkdirSync(evidenceDir, { recursive: true });
           const file = path.join(evidenceDir, `${evidence.drill}.json`);
-          const ended = { ended: new Date().toISOString(), status: info.status, errors: errors.map(String) };
-          writeFileSync(file, `${JSON.stringify({ ...evidence, steps, ...ended }, null, 2)}\n`);
-          await info.attach(path.basename(file), { path: file, contentType: "application/json" });
+          const ended = {
+            ended: new Date().toISOString(),
+            status: info.status,
+            errors: confidential ? errors.length : errors.map(String),
+          };
+          writeFileSync(file, `${JSON.stringify({ ...evidence, steps, ...ended }, null, 2)}\n`, { mode: 0o600 });
+          if (!confidential) await info.attach(path.basename(file), { path: file, contentType: "application/json" });
         } catch (error) {
           kept(error);
         }

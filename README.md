@@ -275,6 +275,8 @@ systemctl start nerve
 
 ### 备份与恢复
 
+**运行过 MCP 的实例请先读[委托恢复步骤](#委托恢复步骤)。** 下方通用命令示例按默认关闭 MCP 的新安装编写。把曾经开放过委托的库恢复到新环境时，在服务首次启动前追加离线撤销步骤。切勿直接沿用备份中开启签发和投递的配置。
+
 三样一起备份、恢复到彼此一致的时点：数据库、文件（本地的根目录，或 S3 的前缀）与签名密钥（“运维”的“本地文件存储”“签名密钥”）。
 
 - **备份**：数据库以 `pg_dump -Fc`（分用两个角色时另以超级用户存 `pg_dumpall --globals-only`：角色不在库的备份里）；文件根目录原样拷贝（`cp -a`），或 S3 前缀下的全部对象；签名密钥（示例 compose 的在 Linux 上属 65532、`600`，拷要 `sudo cp -p nerve-jwt.pem …`，连同 `.env`）。**先库后文件**：对象只由行决定、定稿之后不改写，库之后拷的文件盖住库里引用的全部对象；反过来，两步之间上传的附件有行而没有字节。S3 不能靠桶的版本（启动时拒开过版本控制的桶）。
@@ -540,21 +542,17 @@ rm compose.override.yaml && docker compose up -d --wait
 
 **启用文件交接前**　先关闭 MCP 入口，完成数据库迁移并升级所有 API 和后台任务副本，再开放交接。受控上传在存储元数据中增加交接标识和发布证据，旧版严格解码器无法读取这些文件。产生受控上传后，停用委托时请保留兼容的资产模块。不能直接换回旧二进制或手工删除证据。见[上传与撤回兼容说明](docs/v0/M9-mcp-oauth/reviews/P5-asset-boundaries.md)。
 
-**从备份恢复**　先停止所有副本，保持入口关闭。迁移完成后、服务接流量前，用数据库所有者在恢复库执行下列事务。交互和证明由浏览器绑定级联清理，旧令牌及尚未换取令牌的授权码因授权被撤销而失效。检查末尾两项均为零，再复核当前客户端登记和回调，按需重新启用。用户需要重新同意。恢复时不要把客户端配置、日志或数据库内容交给 Agent。
+### 委托恢复步骤
 
-```sql
-BEGIN;
-DELETE FROM oauth_browsers;
-WITH revoked AS (
-  UPDATE oauth_grants SET revoked_at = now()
-  WHERE revoked_at IS NULL RETURNING user_id, connection_id
-)
-INSERT INTO delegation_events(id, actor_id, connection_id, event, created_at)
-SELECT uuidv7(), user_id, connection_id, 'invalidated', now() FROM revoked;
-SELECT (SELECT count(*) FROM oauth_interactions) AS pending,
-       (SELECT count(*) FROM oauth_grants WHERE revoked_at IS NULL) AS active;
-COMMIT;
-```
+**临时关闭**只需关掉所有副本的 `mcp.enabled`，保留规范源和客户端配置以允许撤销。用户仍可从“已连接应用”断开。切回前一版时先停用并撤销活动委托，成套恢复升级前的程序、库、文件与密钥，保留切换前的审计与回执另行核对。回退到旧快照会丢失其后的写入，切勿让旧程序直接连接新版库。
+
+**恢复备份**时执行下面的步骤。普通升级和临时关闭不执行离线撤销脚本。
+
+1. 停止恢复目标的全部服务、作业和连接池，隔离入口，网络层禁止外发，尤其是 Webhook、链接预览与客户端元数据请求。只允许访问恢复专用的数据库和文件存储。检查数据库名、主机、卷和文件目录均属新副本。将 `NERVE_MCP__ENABLED=false` 和 `NERVE_WEBHOOK__DELIVERY_ENABLED=false` 写入恢复实例配置。
+2. 按[备份与恢复](#备份与恢复)恢复数据库、存储、密钥和角色。单程序部署在新程序 `migrate up` 和 `runtime-grants.sql` 之后、启动之前暂停。示例 compose 在还原数据库与文件后、`up` 整套服务之前只运行 `docker compose run --rm -T migrate`，保持其他服务停止。
+3. 使用对应版本的 [deploy/mcp-restore.sql](deploy/mcp-restore.sql)，确认当前会话是恢复库所有者。单程序部署用 `psql -X -v ON_ERROR_STOP=1 -f mcp-restore.sql` 并在环境中指定恢复库连接。示例 compose 用 `docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U nerve -d nerve -f - < mcp-restore.sql`。脚本会在同一事务中撤销委托、作废授权码与令牌、清理浏览器交互和批准、隔离旧租约并保留回执与审计。报错时保持隔离，排查后可重复执行。
+4. 确认 `active` 和 `leased` 均为零。用 `committed_steps` 与原实例回执核账，逐笔核对 `reconcile` 所计的部分成功和未确认操作，包括复制、上传与一次性领取。备份未记录的步骤仍有可能已在原库提交。禁止直接重发或再次出示旧密钥与链接。
+5. 保持出站隔离，先按关闭配置启动，核实日志中的两个开关为关闭。等待 Webhook 首次补链丢弃历史积压，复查脚本末尾查询中的 `queued_deliveries` 与 `queued_previews`，完成旧目标和客户端登记、回调的复核后方可放行。沿用原规范源时验证旧码、令牌和待办均不可复用，用户重新授权后才能使用。预发和演练的投递保持关闭。
 
 ## 链接抓取与出站安全
 

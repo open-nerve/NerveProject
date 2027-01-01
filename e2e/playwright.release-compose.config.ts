@@ -16,5 +16,13 @@ export default defineConfig({
   testIgnore: [],
   workers: 1,
   timeout: 240_000,
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: process.env.NERVE_M9_BASELINE
+    ? [
+        {
+          name: "mcp-compose",
+          outputDir: "test-results-mcp/compose",
+          use: { ...devices["Desktop Chrome"], trace: "off", screenshot: "off", video: "off" },
+        },
+      ]
+    : [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
 });

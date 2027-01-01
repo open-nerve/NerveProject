@@ -27,6 +27,7 @@ import {
 } from "./compose-project";
 import type { Database } from "./db";
 import { pickHostPort } from "./host-port";
+import { privateProject, privateTest, privateWorker } from "./mcp-privacy";
 import { readmeSteps } from "./readme";
 import { storyContext } from "./story-context";
 
@@ -181,8 +182,20 @@ export async function createAccounts(
   return emails;
 }
 
-export const composeTest = base.extend<{ installed: Installed; restore: (backup: Backup) => Promise<Restored> }>({
+export const composeTest = base.extend<{
+  installed: Installed;
+  restore: (backup: Backup) => Promise<Restored>;
+  privacy: void;
+}>({
   context: storyContext,
+  privacy: [
+    // oxlint-disable-next-line no-empty-pattern -- Playwright fixture signature
+    async ({}, use, info) => {
+      if (!privateProject(info.project.name)) return use();
+      await privateWorker(() => privateTest(info, use));
+    },
+    { auto: true },
+  ],
   installed: [
     // oxlint-disable-next-line no-empty-pattern -- Playwright reads a fixture's dependencies from this pattern
     async ({}, use, info) => {
@@ -195,6 +208,7 @@ export const composeTest = base.extend<{ installed: Installed; restore: (backup:
       const errors: unknown[] = [];
       let up = false;
       try {
+        await expectNothingLeft(project.name);
         // README step 2: compose.yaml (deploy/compose.yaml, byte for byte) and the signing key in one directory
         copyFileSync(composeFile, path.join(project.dir, "compose.yaml"));
         const key = generateKeyPairSync("ed25519").privateKey.export({ type: "pkcs8", format: "pem" }).toString();
@@ -262,6 +276,7 @@ export const composeTest = base.extend<{ installed: Installed; restore: (backup:
           const project = composeProject(projectDir());
           const entry = { project, up: false };
           made.push(entry);
+          await expectNothingLeft(project.name);
           // a new directory with compose.yaml and the backup's four files: the key by sudo cp -p as README's comment
           // says on Linux (65532's, mode 600, kept; review M5), elsewhere written again from its bytes as the install
           // block says
