@@ -1,0 +1,105 @@
+package bootstrap
+
+import (
+	"context"
+	"uuid"
+
+	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
+	"github.com/open-nerve/NerveProject/server/internal/modules/mcp"
+	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
+	"github.com/open-nerve/NerveProject/server/internal/platform/httpserver"
+	"github.com/open-nerve/NerveProject/server/internal/shared"
+)
+
+type operationGuard struct {
+	c       composition
+	s       *identity.Delegations
+	initial identity.DelegatedAccess
+}
+
+func (g operationGuard) check(ctx context.Context, b mcp.OperationApproval) error {
+	return g.s.CheckApprovalBinding(ctx, b.UserID, b.SessionID, b.BrowserKey, b.BrowserEpoch)
+}
+
+// Called only inside the business transaction, after native locks. The
+// membership module orders and deduplicates all participating accounts.
+func (g operationGuard) ProtectOperation(ctx context.Context, op mcp.OperationRecord, users []uuid.UUID) error {
+	if op.Binding.Grant != g.initial.Grant.ID || op.Binding.User != g.initial.Grant.UserID || op.Binding.Workspace != g.initial.Grant.WorkspaceID {
+		return shared.ErrNotVisible
+	}
+	if op.ApprovalRequired {
+		b := op.Approval
+		if b == nil || b.UserID != op.Binding.User || b.ApprovedAt.IsZero() {
+			return shared.ErrNotVisible
+		}
+		if err := g.s.ShareApprovalSession(ctx, b.UserID, b.SessionID); err != nil {
+			return shared.ErrNotVisible
+		}
+	}
+	locks := []workspace.PermissionLock{{WorkspaceID: op.Binding.Workspace, UserID: op.Binding.User}}
+	for _, id := range users {
+		if id != uuid.Nil() {
+			locks = append(locks, workspace.PermissionLock{WorkspaceID: op.Binding.Workspace, UserID: id})
+		}
+	}
+	if err := g.c.workspace.ProtectMemberships(ctx, locks); err != nil {
+		return err
+	}
+	if b := op.Approval; b != nil {
+		if err := g.s.ShareApprovalBrowser(ctx, b.UserID, b.SessionID, b.BrowserKey, b.BrowserEpoch); err != nil {
+			return shared.ErrNotVisible
+		}
+	}
+	if _, err := g.s.Recheck(ctx, g.initial); err != nil {
+		return shared.ErrNotVisible
+	}
+	return nil
+}
+
+func (g operationGuard) ReadCurrentLimits(ctx context.Context, op mcp.OperationRecord) (map[uuid.UUID]mcp.Limit, error) {
+	if op.ApprovalRequired && (op.Approval == nil || g.check(ctx, *op.Approval) != nil) {
+		return nil, shared.ErrNotVisible
+	}
+	now, err := g.s.RevalidateRead(ctx, g.initial)
+	if err != nil {
+		return nil, shared.ErrNotVisible
+	}
+	limits := map[uuid.UUID]mcp.Limit{}
+	for _, p := range now.Active.Projects {
+		limits[p.ID] = mcp.Limit{Project: p.ID, Epoch: p.Epoch, OwnOnly: p.OwnOnly, Keys: capabilityKeys(p.Rights)}
+	}
+	return limits, nil
+}
+
+func (c composition) runOperation(ctx context.Context, s *identity.Delegations, acc identity.DelegatedAccess, q mcp.Query) (mcp.Answer, error) {
+	run, err := c.operationEngine(ctx, s, acc)
+	if err != nil {
+		return mcp.Answer{}, err
+	}
+	return run.Run(ctx, q)
+}
+
+func (c composition) operationEngine(ctx context.Context, s *identity.Delegations, acc identity.DelegatedAccess) (mcp.OperationEngine, error) {
+	box, err := c.keys.Sealer("mcp-operation")
+	if err != nil {
+		return mcp.OperationEngine{}, err
+	}
+	guard := operationGuard{c, s, acc}
+	details := detailPort{c.live.issue}
+	native := c.mcpNative()
+	run := mcp.OperationEngine{
+		Store: mcp.NewOperationStore(c.pool, c.tx.requests), Vault: box, Guard: guard, Native: native, Details: details,
+		Now: s.Clock.Now, RequestID: httpserver.RequestID(ctx), CheckApproval: guard.check,
+		BuildPlan: func(ctx context.Context, q mcp.Query) (mcp.OperationPlan, mcp.Answer, error) {
+			var plan mcp.OperationPlan
+			var problem mcp.Answer
+			err := c.tx.snapshots.WithinTx(ctx, func(ctx context.Context) error {
+				var cause error
+				plan, problem, cause = (mcp.Contracts{}).PlanIssue(ctx, q, mcpDirectory{c}, details, native)
+				return cause
+			})
+			return plan, problem, err
+		},
+	}
+	return run, nil
+}

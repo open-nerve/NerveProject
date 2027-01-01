@@ -40,12 +40,13 @@ const (
 )
 
 type exchangeRig struct {
-	world   issueWorld
-	cfg     config.Config
-	clock   *clocktest.Fixed
-	secret  string
-	router  http.Handler
-	service *identity.Delegations
+	composition composition
+	world       issueWorld
+	cfg         config.Config
+	clock       *clocktest.Fixed
+	secret      string
+	router      http.Handler
+	service     *identity.Delegations
 }
 
 func newExchangeRig(t *testing.T) *exchangeRig {
@@ -96,6 +97,7 @@ func (e *exchangeRig) prepare(t *testing.T) *identity.Module {
 	if err != nil {
 		t.Fatal(err)
 	}
+	e.composition = c
 	e.service = m.Delegations()
 	e.service.Targets = exchangeTargets{e.service.Targets}
 	p := m.Protocol()

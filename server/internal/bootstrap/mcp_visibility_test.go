@@ -78,6 +78,23 @@ func TestMCPVisibilityTwinIdentifiers(t *testing.T) {
 	missing := w.target(t, "MISSING-1", uuid.Nil())
 	check := func(status int) {
 		w.rest(t, "bob", http.MethodGet, "workspaces/acme/issues/I-1", "", status)
+		for _, right := range []string{"W.create", "W.update"} {
+			for _, prefix := range []string{"", w.q.Issuer + "/acme/browse/"} {
+				q := w.q
+				q.Right = right
+				q.Projects[0].Keys = (mcp.Contracts{}).Released().Choices()
+				q.Tool = "create_issue"
+				q.Args = map[string]any{"project": "İ", "title": "test", "parent": prefix + "I-1"}
+				if right == "W.update" {
+					q.Tool = "update_issue"
+					q.Args = map[string]any{"issue": prefix + "I-1", "changes": map[string]any{"priority": "high"}}
+				}
+				plan, answer, err := (mcp.Contracts{}).PlanIssue(w.as(t, "bob"), q, mcpDirectory{w.c}, detailPort{w.c.live.issue}, w.c.mcpNative())
+				if err != nil || len(plan.Steps) > 0 || answer.Code != missing.Code || answer.Next != nil {
+					t.Fatal("write resolved a folded key", right, answer.Code, err)
+				}
+			}
+		}
 		for _, tool := range []string{"get_issue", "get_context"} {
 			w.q.Tool = tool
 			for _, prefix := range []string{"", w.q.Issuer + "/acme/browse/"} {

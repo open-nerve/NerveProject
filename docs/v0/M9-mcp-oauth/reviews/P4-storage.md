@@ -36,3 +36,23 @@ go test -race ./internal/modules/mcp/adapter/postgres/... -count=2
 go test -race ./internal/modules/mcp/adapter/postgres/... ./internal/platform/config ./configs ./migrations -run 'Test(MCP|MigrationsGoUpDownAndUpAgain|ConstraintAndIndexNames|StartupLogNames|LoadApplies)' -count=1
 go test -race ./internal/bootstrap -run '^Test(MCPRecoveryOnRuntimeRole|EachJobRunsAsItsPolicySays|EachJobIsInsertedAsItsPolicySays|PurgeCatalogCoversTablesAndIncomingKeys|TheGrantsFileCoversEveryRelationAndFunction)$|^TestAllPeriodicJobsRun$/mcp' -count=1
 ```
+
+## T4 / T8 真实业务事务交错
+
+存储及恢复首次提交 `7a6713ad1`，步骤目标及映射随 `864fef204` 登记。`TestMCPStepTargets`、`TestMCPStepInvalidTargets` 初跑分别暴露重读丢失映射和非法目标仍成功。步骤表新增四列 UUID 数组。按原顺序记录变动项与未变项，二者合计不超过 20 个、均非零且不重复。关系键、值按变动项顺序一一对应，键必须属于本步的变动项。跨仓储重新读回 19 个映射加 1 个未变目标，顺序和归属相同。越限、错绑、重复、空 ID 均未产生已提交回执。
+
+`bootstrap/mcp_issue_atomic_test.go` 使用独立 PostgreSQL、真实 OAuth 授权、`archive_or_delete_issue` 删除计划、本人查看与重新认证、批准、`continue_operation`、原生删除及同步事件。创建人为 Alice，委托人为 Bob，后者是工作区管理员和项目普通成员。测试只装入在原生回调前后穿插第二请求的包装器和事务内的同步事件观察者，不替代业务命令、权限重查、租约和回执服务。
+
+| 顺序 | 实证 |
+|---|---|
+| 原生预检后、委托复核前经 REST 先降权 | 工作区代次不变。新读权限不含 `W.delete`，原始权限快照仍可识别变化并拦截出站。删除、事件、回执均为零 |
+| 委托末次复核完成后再发 REST 降权 | PostgreSQL 观察到 `LockPermissionGuards` 等待该事务。独立恢复器模拟超时仍跳过持锁行。业务、事件、回执在原事务内各一，其他连接各零。提交后三行 `xmin` 相同，重放不进入原生命令。降权后另一个非本人项不可删 |
+| REST 移除项目成员时，删除已通过预检并排队 | 卡住 `EndMember`，观察到 `LockProjects` 在真实项目行上等待，再放行移除。原业务二次检查拒绝，未进入委托保护，未写入任何删除、事件和回执 |
+| 租约认领后、保护前由恢复任务换代 | 原执行者无法继续，计划回到 `prepared`，旧代未追加回执 |
+| 预检后撤销授权 | OAuth 撤销成功，原事务提交的删除、事件和步骤均为零 |
+| 已发生业务修改，回执 SQL 被约束拒绝或写回执后主动回滚 | 两种失败均无业务删除、事件和回执 |
+| 提交后模拟响应丢失 | 从唯一已提交回执恢复为 `ok`，重复续办不再调用原生命令 |
+
+隔离 `go test -overlay` 分别让原生命令吞掉回执失败、让存储层在步骤落库后提前提交原事务。前者被回滚后仍成功的断言检出，后者被事务内共同可见的断言检出。变异仅存在于临时文件，未写入生产源码。
+
+`identity/app/exchange.go` 的 `restrict` 按值接收授权。`current` 先覆写局部 `Active`，`effectiveLimits` 构造新项目切片，`intersect` 返回新权限切片，最后 `[:0]` 只作用于新切片。实测在两种降权顺序中原快照和新权限互不污染。
