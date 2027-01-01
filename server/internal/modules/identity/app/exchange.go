@@ -101,7 +101,7 @@ func (s *Delegations) Exchange(ctx context.Context, r ExchangeRequest) (TokenPai
 		if !ok {
 			return ErrInvalidScope
 		}
-		x, _, _, err := s.current(ctx, g, cred.Scope, true)
+		x, _, _, err := s.current(ctx, g, cred.Scope, true, nil)
 		if err != nil {
 			return err
 		}
@@ -171,6 +171,7 @@ func (s *Delegations) Revoke(ctx context.Context, client RegisteredClient, raw s
 }
 
 type DelegatedAccess struct {
+	Active          ConsentWorkspace
 	Grant           DelegatedGrant
 	Projects        []DelegatedProjectLimit
 	WorkspaceRights []string
@@ -182,7 +183,7 @@ func (a DelegatedAccess) Actor() shared.Actor {
 	return shared.Actor{UserID: a.Grant.UserID, GrantID: a.Grant.ID}
 }
 
-func (s *Delegations) current(ctx context.Context, g DelegatedGrant, scope string, addFuture bool) (Selection, []DelegatedProjectLimit, []string, error) {
+func (s *Delegations) current(ctx context.Context, g DelegatedGrant, scope string, addFuture bool, active *ConsentWorkspace) (Selection, []DelegatedProjectLimit, []string, error) {
 	var x Selection
 	if err := json.Unmarshal(g.Selection, &x); err != nil {
 		return x, nil, nil, err
@@ -220,7 +221,7 @@ func (s *Delegations) current(ctx context.Context, g DelegatedGrant, scope strin
 			if _, ok := saved[p.ID]; ok || !p.CreatedAt.After(g.CreatedAt) || p.Epoch != 1 {
 				continue
 			}
-			eligible := intersect(p.Rights, intersect(reads, x.Rights))
+			eligible := intersect(consentKeys(p.Rights, intersect(reads, x.Rights)), x.FutureKeys)
 			if len(eligible) == 0 {
 				continue
 			}
@@ -231,8 +232,12 @@ func (s *Delegations) current(ctx context.Context, g DelegatedGrant, scope strin
 			saved[p.ID] = row
 		}
 	}
-	out, _ := effectiveLimits(w, saved)
+	out, projects := effectiveLimits(w, saved)
 	workspace := intersect(x.WorkspaceRights, w.Rights)
+	if active != nil {
+		*active = w
+		active.Projects, active.Rights = projects, workspace
+	}
 	if len(out) == 0 && len(workspace) == 0 {
 		return x, nil, nil, ErrInvalidGrant
 	}
@@ -289,14 +294,15 @@ func (s *Delegations) Access(ctx context.Context, raw string) (DelegatedAccess, 
 		if !s.checkGrant(g, client, now) || !now.Before(at.ExpiresAt) {
 			return ErrInvalidGrant
 		}
-		_, ps, ws, err := s.current(ctx, g, at.Scope, true)
+		var active ConsentWorkspace
+		_, ps, ws, err := s.current(ctx, g, at.Scope, true, &active)
 		if err != nil {
 			return err
 		}
 		if err := s.Store.TouchGrant(ctx, g.ID, now); err != nil {
 			return err
 		}
-		result = DelegatedAccess{Grant: g, Projects: ps, WorkspaceRights: ws, Scope: at.Scope, ExpiresAt: at.ExpiresAt}
+		result = DelegatedAccess{Grant: g, Active: active, Projects: ps, WorkspaceRights: ws, Scope: at.Scope, ExpiresAt: at.ExpiresAt}
 		return nil
 	})
 	if err != nil {
@@ -331,7 +337,7 @@ func (s *Delegations) restrict(ctx context.Context, g DelegatedGrant, initial De
 		!s.Clock.Now().Before(initial.ExpiresAt) || !s.Clock.Now().Before(g.ExpiresAt) {
 		return DelegatedAccess{}, ErrInvalidGrant
 	}
-	_, ps, ws, err := s.current(ctx, g, initial.Scope, false)
+	_, ps, ws, err := s.current(ctx, g, initial.Scope, false, &initial.Active)
 	if err != nil {
 		return DelegatedAccess{}, err
 	}

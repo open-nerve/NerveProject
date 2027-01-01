@@ -6816,6 +6816,7 @@ components:
         - description
         - write
         - elevated
+        - daily
       properties:
         key:
           type: string
@@ -6829,6 +6830,24 @@ components:
           type: boolean
         elevated:
           type: boolean
+        daily:
+          type: boolean
+    ConnectionTool:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - description
+        - actions
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        actions:
+          type: array
+          items:
+            type: string
     ConnectionSummary:
       type: object
       additionalProperties: false
@@ -6846,7 +6865,18 @@ components:
         - persistent
         - created_at
         - expires_at
+        - tools
       properties:
+        tools:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConnectionTool'
+        unavailable_reason:
+          type: string
+          enum:
+            - inactive
+            - insufficient_access
+            - service_disabled
         effective:
           $ref: '#/components/schemas/ConsentWorkspace'
         id:

@@ -15,6 +15,7 @@ type (
 	ConsentWorkspace = app.ConsentWorkspace
 	ConsentProject   = app.ConsentProject
 	ConsentRight     = app.ConsentRight
+	ConnectionTool   = app.ConnectionTool
 	DelegationAudit  = app.DelegationAudit
 )
 

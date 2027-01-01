@@ -4984,8 +4984,17 @@ export interface components {
             description: string;
             write: boolean;
             elevated: boolean;
+            daily: boolean;
+        };
+        ConnectionTool: {
+            name: string;
+            description: string;
+            actions: string[];
         };
         ConnectionSummary: {
+            tools: components["schemas"]["ConnectionTool"][];
+            /** @enum {string} */
+            unavailable_reason?: "inactive" | "insufficient_access" | "service_disabled";
             effective?: components["schemas"]["ConsentWorkspace"];
             /** Format: uuid */
             id: string;
@@ -8286,6 +8295,7 @@ export type PresentConsentRequest = components['schemas']['PresentConsentRequest
 export type ConsentProject = components['schemas']['ConsentProject'];
 export type ConsentWorkspace = components['schemas']['ConsentWorkspace'];
 export type ConsentRight = components['schemas']['ConsentRight'];
+export type ConnectionTool = components['schemas']['ConnectionTool'];
 export type ConnectionSummary = components['schemas']['ConnectionSummary'];
 export type ConsentView = components['schemas']['ConsentView'];
 export type ConsentChoice = components['schemas']['ConsentChoice'];

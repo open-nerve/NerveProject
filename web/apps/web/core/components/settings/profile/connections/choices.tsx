@@ -1,7 +1,8 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+import { useState } from "react";
 import type { ConsentChoice, ConsentView } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
-import { panel, ConnectionDetails, field } from "./connection-details";
+import { panel, button, ConnectionDetails, field } from "./connection-details";
 
 function eligible(view: ConsentView, choice: ConsentChoice) {
   const target = view.targets.find((w) => w.id === choice.workspace_id);
@@ -60,13 +61,16 @@ export function Access({ view, choice, update }: Props) {
   const { t } = useTranslation();
   const target = view.targets.find((w) => w.id === choice.workspace_id);
   const available = eligible(view, choice);
+  const [compact, setCompact] = useState(false);
   // Re-select the read-only defaults on any scope change. A write must never silently extend
   // from a project to the entire workspace, or to a newly selected project.
-  function choose(scope: Partial<ConsentChoice>) {
+  function choose(scope: Partial<ConsentChoice>, daily = compact) {
     const next = { ...choice, ...scope };
     const rights = eligible(view, next)
+      .filter((right) => !daily || right.daily)
       .filter((right) => !right.write && !right.elevated && (right.key.startsWith("C.") || right.key.startsWith("R.")))
       .map((right) => right.key);
+    setCompact(daily);
     update({ ...next, rights });
   }
   if (!target || !view.rights.length) return <p className={panel}>{t("account_settings.connections.unavailable")}</p>;
@@ -143,6 +147,16 @@ export function Access({ view, choice, update }: Props) {
       <fieldset className={panel}>
         <legend className="font-semibold">{t("account_settings.connections.rights")}</legend>
         <p className="text-13 text-secondary">{t("account_settings.connections.minimum")}</p>
+        {available.some((r) => r.daily && r.key.startsWith("R.") && !r.write && !r.elevated) && (
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={button} value="daily" onClick={() => choose({}, true)}>
+              {t("account_settings.connections.daily")}
+            </button>
+            <button type="button" className={button} value="read-only" onClick={() => choose({}, false)}>
+              {t("account_settings.connections.read_only")}
+            </button>
+          </div>
+        )}
         {available.map((r) => (
           <label className="flex gap-2" key={r.key}>
             <input

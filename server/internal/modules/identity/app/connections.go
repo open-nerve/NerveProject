@@ -54,7 +54,18 @@ func (s *Delegations) summary(ctx context.Context, g DelegatedGrant, byScope map
 			break
 		}
 	}
-	return ConnectionSummary{Effective: effective, ID: g.ConnectionID, Version: g.Version, Name: x.Name, Application: x.Application, ClientID: g.ClientID,
+	var tools []ConnectionTool
+	reason := "inactive"
+	if !s.Enabled {
+		reason = "service_disabled"
+	} else if effective != nil {
+		tools = s.Targets.EffectiveTools(*effective)
+		reason = ""
+		if len(tools) == 0 {
+			reason = "insufficient_access"
+		}
+	}
+	return ConnectionSummary{Effective: effective, Tools: tools, UnavailableReason: reason, ID: g.ConnectionID, Version: g.Version, Name: x.Name, Application: x.Application, ClientID: g.ClientID,
 		WorkspaceID: g.WorkspaceID, Rights: x.Rights, Projects: ids, AllProjects: x.AllProjects, FutureRead: x.FutureRead, Persistent: x.Persistent,
 		CreatedAt: g.CreatedAt, ExpiresAt: g.ExpiresAt, LastUsedAt: g.LastUsedAt}, nil
 }

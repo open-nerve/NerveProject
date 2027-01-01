@@ -17,6 +17,7 @@ import (
 // ConsentTargets applies the released catalog and native eligibility per
 // target. No resource or actor supplied by a client constitutes eligibility.
 type ConsentTargets interface {
+	EffectiveTools(ConsentWorkspace) []ConnectionTool
 	ListConsentTargets(context.Context, uuid.UUID, string) ([]ConsentWorkspace, []ConsentRight, error)
 	ProtectConsentTarget(context.Context, uuid.UUID, uuid.UUID) error
 }
@@ -34,6 +35,7 @@ type ConsentChoice struct {
 }
 
 type ConsentProject struct {
+	Timezone         string
 	ID               uuid.UUID
 	Identifier, Name string
 	OwnOnly          bool
@@ -49,6 +51,7 @@ type ConsentWorkspace struct {
 	Epoch      int64
 }
 type ConsentRight struct {
+	Daily            bool
 	Description      string
 	Elevated         bool
 	Key, Label, Tool string
@@ -66,6 +69,8 @@ type ConsentView struct {
 	Verified                    bool
 }
 type ConnectionSummary struct {
+	Tools                 []ConnectionTool
+	UnavailableReason     string
 	Effective             *ConsentWorkspace
 	AllProjects           bool
 	Application, ClientID string
@@ -80,8 +85,13 @@ type ConnectionSummary struct {
 	Version               int64
 	WorkspaceID           uuid.UUID
 }
+type ConnectionTool struct {
+	Name, Description string
+	Actions           []string
+}
 
 type Selection struct {
+	FutureKeys                          []string
 	InteractionDigest                   []byte
 	Name, Application, Scope            string
 	Epoch                               int64
@@ -178,7 +188,7 @@ func (v ConsentView) selectLimits(c ConsentChoice) (Selection, []DelegatedProjec
 	available := map[string]bool{}
 	var ls []DelegatedProjectLimit
 	if c.AllProjects {
-		out.WorkspaceRights = intersect(w.Rights, c.Rights)
+		out.WorkspaceRights = consentKeys(w.Rights, c.Rights)
 		for _, key := range out.WorkspaceRights {
 			available[key] = true
 		}
@@ -187,8 +197,11 @@ func (v ConsentView) selectLimits(c ConsentChoice) (Selection, []DelegatedProjec
 		if !c.AllProjects && !slices.Contains(c.Projects, p.ID) {
 			continue
 		}
-		rights := intersect(p.Rights, c.Rights)
+		rights := consentKeys(p.Rights, c.Rights)
 		for _, key := range rights {
+			if c.FutureRead && !available[key] && strings.HasPrefix(key, "R.") {
+				out.FutureKeys = append(out.FutureKeys, key)
+			}
 			available[key] = true
 		}
 		ls = append(ls, DelegatedProjectLimit{ProjectID: p.ID, MembershipEpoch: p.Epoch, OwnOnly: p.OwnOnly, Rights: rights})
@@ -208,6 +221,20 @@ func (v ConsentView) selectLimits(c ConsentChoice) (Selection, []DelegatedProjec
 		return deny()
 	}
 	return out, ls, nil
+}
+
+// A selected action grants its current input fields on this target only.
+// New fields must not be inferred from an older stored action name.
+func consentKeys(keys, selected []string) []string {
+	var result []string
+	for _, key := range keys {
+		action, _, _ := strings.Cut(key, ":")
+		action, _, _ = strings.Cut(action, "@")
+		if slices.Contains(selected, action) {
+			result = append(result, key)
+		}
+	}
+	return result
 }
 
 type browserLocator struct{}

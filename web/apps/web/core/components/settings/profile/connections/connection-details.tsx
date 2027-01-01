@@ -52,9 +52,7 @@ export function ConnectionDetails({ connection, view }: { connection: Connection
   return (
     <>
       <h3 className="font-medium">{t("account_settings.connections.effective")}</h3>
-      {!active ? (
-        <p>{t("account_settings.connections.inactive")}</p>
-      ) : (
+      {active && (
         <div className="space-y-1 text-13">
           <p>
             <bdi>
@@ -74,6 +72,30 @@ export function ConnectionDetails({ connection, view }: { connection: Connection
             ))}
           </ul>
         </div>
+      )}
+      <h3 className="font-medium">{t("account_settings.connections.tools")}</h3>
+      {connection.tools.length ? (
+        <ul className="space-y-2 text-13">
+          {connection.tools.map((tool) => (
+            <li key={tool.name}>
+              <code className="text-primary">{tool.name}</code>
+              <p>{tool.description}</p>
+              {tool.actions.length > 0 && (
+                <p className="text-secondary">
+                  {t("account_settings.connections.actions")} · <bdi>{tool.actions.join(", ")}</bdi>
+                </p>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p>
+          {connection.unavailable_reason === "service_disabled"
+            ? t("account_settings.connections.service_disabled")
+            : connection.unavailable_reason === "insufficient_access"
+              ? t("account_settings.connections.insufficient_access")
+              : t("account_settings.connections.inactive")}
+        </p>
       )}
       <h3 className="font-medium">{t("account_settings.connections.ceiling")}</h3>
       <dl className="grid gap-1 text-13 text-secondary sm:grid-cols-[minmax(7rem,auto)_1fr] sm:gap-x-4">

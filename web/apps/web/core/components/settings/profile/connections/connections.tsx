@@ -11,7 +11,10 @@ import { ConnectionDetails, Failure, button, panel, PrivateView } from "./connec
 function ConnectionRow({ item, disconnected }: { item: ConnectionSummary; disconnected: () => void }) {
   const { t } = useTranslation();
   const service = useConnectionService();
-  const [review, setReview] = useState<ConnectionView>();
+  // A project role change can shrink a connection without bumping its version.
+  // Drop both the old disclosure and its decision token after a list refresh.
+  const [pending, setReview] = useState<{ item: ConnectionSummary; result: ConnectionView }>();
+  const review = pending?.item === item ? pending.result : undefined;
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -36,7 +39,7 @@ function ConnectionRow({ item, disconnected }: { item: ConnectionSummary; discon
         const checked = await service.review(item.id);
         if (!live.current || !same()) return;
         if (checked.connection.id !== item.id) throw new Error();
-        setReview(checked);
+        setReview({ item, result: checked });
       } else {
         await service.disconnect(item.id, {
           version: review.connection.version,

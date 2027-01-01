@@ -35,6 +35,27 @@ func (e AuthTokensTokenType) Valid() bool {
 	}
 }
 
+// Defines values for ConnectionSummaryUnavailableReason.
+const (
+	ConnectionSummaryUnavailableReasonInactive           ConnectionSummaryUnavailableReason = "inactive"
+	ConnectionSummaryUnavailableReasonInsufficientAccess ConnectionSummaryUnavailableReason = "insufficient_access"
+	ConnectionSummaryUnavailableReasonServiceDisabled    ConnectionSummaryUnavailableReason = "service_disabled"
+)
+
+// Valid indicates whether the value is a known member of the ConnectionSummaryUnavailableReason enum.
+func (e ConnectionSummaryUnavailableReason) Valid() bool {
+	switch e {
+	case ConnectionSummaryUnavailableReasonInactive:
+		return true
+	case ConnectionSummaryUnavailableReasonInsufficientAccess:
+		return true
+	case ConnectionSummaryUnavailableReasonServiceDisabled:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Language.
 const (
 	LanguageEn   Language = "en"
@@ -189,21 +210,33 @@ type ChangePasswordRequest struct {
 
 // ConnectionSummary defines model for ConnectionSummary.
 type ConnectionSummary struct {
-	AllProjects bool              `json:"all_projects"`
-	Application string            `json:"application"`
-	ClientID    string            `json:"client_id"`
-	CreatedAt   time.Time         `json:"created_at"`
-	Effective   *ConsentWorkspace `json:"effective,omitempty"`
-	ExpiresAt   time.Time         `json:"expires_at"`
-	FutureRead  bool              `json:"future_read"`
-	ID          uuid.UUID         `json:"id"`
-	LastUsedAt  *time.Time        `json:"last_used_at,omitempty"`
-	Name        string            `json:"name"`
-	Persistent  bool              `json:"persistent"`
-	Projects    []uuid.UUID       `json:"projects"`
-	Rights      []string          `json:"rights"`
-	Version     int64             `json:"version"`
-	WorkspaceID uuid.UUID         `json:"workspace_id"`
+	AllProjects       bool                                `json:"all_projects"`
+	Application       string                              `json:"application"`
+	ClientID          string                              `json:"client_id"`
+	CreatedAt         time.Time                           `json:"created_at"`
+	Effective         *ConsentWorkspace                   `json:"effective,omitempty"`
+	ExpiresAt         time.Time                           `json:"expires_at"`
+	FutureRead        bool                                `json:"future_read"`
+	ID                uuid.UUID                           `json:"id"`
+	LastUsedAt        *time.Time                          `json:"last_used_at,omitempty"`
+	Name              string                              `json:"name"`
+	Persistent        bool                                `json:"persistent"`
+	Projects          []uuid.UUID                         `json:"projects"`
+	Rights            []string                            `json:"rights"`
+	Tools             []ConnectionTool                    `json:"tools"`
+	UnavailableReason *ConnectionSummaryUnavailableReason `json:"unavailable_reason,omitempty"`
+	Version           int64                               `json:"version"`
+	WorkspaceID       uuid.UUID                           `json:"workspace_id"`
+}
+
+// ConnectionSummaryUnavailableReason defines model for ConnectionSummary.UnavailableReason.
+type ConnectionSummaryUnavailableReason string
+
+// ConnectionTool defines model for ConnectionTool.
+type ConnectionTool struct {
+	Actions     []string `json:"actions"`
+	Description string   `json:"description"`
+	Name        string   `json:"name"`
 }
 
 // ConnectionView defines model for ConnectionView.
@@ -253,6 +286,7 @@ type ConsentProof struct {
 
 // ConsentRight defines model for ConsentRight.
 type ConsentRight struct {
+	Daily       bool   `json:"daily"`
 	Description string `json:"description"`
 	Elevated    bool   `json:"elevated"`
 	Key         string `json:"key"`

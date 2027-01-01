@@ -2,6 +2,12 @@
   "account_settings": {
     "connections": {
       "effective": "当前可访问的范围",
+      "tools": "当前可用工具",
+      "daily": "选择日常只读权限",
+      "read_only": "选择全部常规只读权限",
+      "actions": "允许的操作",
+      "insufficient_access": "当前权限不足以使用任何工具，仍可断开此连接。",
+      "service_disabled": "服务已关闭，仍可断开此连接。",
       "inactive": "当前无可用权限，仍可断开此连接。",
       "ceiling": "原授权上限",
       "limited": "此项目仅支持以下操作",

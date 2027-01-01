@@ -59,3 +59,26 @@ func TestConsentBindsSnapshotAndTarget(t *testing.T) {
 	}
 	targets[0].Projects[1].CreatedAt = time.Now()
 }
+
+func TestConsentFieldsCannotGrowWithTheCatalog(t *testing.T) {
+	w, id := uuid.NewV7(), uuid.NewV7()
+	rights := []string{"C.context", "R.list"}
+	initial := []string{"C.context", "R.list", "R.list:filters", "R.list:filters.open"}
+	view := ConsentView{Rights: []ConsentRight{{Key: "C.context"}, {Key: "R.list"}}, Targets: []ConsentWorkspace{{ID: w, Epoch: 1, Projects: []ConsentProject{{ID: id, Epoch: 1, Rights: initial}}}}}
+	view.Snapshot = view.fingerprint()
+	choice := ConsentChoice{Snapshot: view.Snapshot, Name: "mine", WorkspaceID: w, AllProjects: true, FutureRead: true, Rights: rights}
+	x, limits, err := view.selectLimits(choice)
+	if err != nil || len(limits) != 1 || !slices.Equal(limits[0].Rights, initial) {
+		t.Fatal("field ceiling not persisted")
+	}
+	now := view.Targets[0]
+	now.Projects[0].Rights = append(initial, "R.list:filters.archived", "R.list:other")
+	ps, _ := effectiveLimits(now, map[uuid.UUID]DelegatedProjectLimit{id: limits[0]})
+	if !slices.Equal(ps[0].Rights, initial) || !slices.Contains(x.FutureKeys, "R.list:filters.open") || slices.Contains(x.FutureKeys, "R.list:other") {
+		t.Fatal("catalog release expanded a grant")
+	}
+	choice.Rights = initial
+	if _, _, err := view.selectLimits(choice); err == nil {
+		t.Fatal("claimed a private field key")
+	}
+}

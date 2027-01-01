@@ -2,6 +2,12 @@
   "account_settings": {
     "connections": {
       "effective": "Current access",
+      "tools": "Available tools",
+      "daily": "Select everyday reads",
+      "read_only": "Select all standard reads",
+      "actions": "Allowed actions",
+      "insufficient_access": "Current permissions do not allow any tools. You can still disconnect this app.",
+      "service_disabled": "This service is turned off. You can still disconnect this app.",
       "inactive": "No current access. You can still disconnect this app.",
       "ceiling": "Original authorization limits",
       "limited": "Only these actions are available here",

@@ -35,6 +35,7 @@ const old: ConnectionSummary = {
   future_read: true,
   persistent: false,
   projects: [],
+  tools: [],
   rights: ["C.context", "R.read", "W.write"],
   created_at: "2026-01-01",
   expires_at: "2031-01-01",
@@ -64,6 +65,7 @@ function view(): ConsentView {
     ],
     rights: rights.map((key) => ({
       key,
+      daily: true,
       tool: "example",
       label: key,
       description: "Native permission",
@@ -125,6 +127,26 @@ it("presents once without submitting, selects only read rights and requires an e
   );
   expect(navigate).toHaveBeenCalledTimes(1);
   expect(bindRequest("x")).toBeUndefined();
+});
+
+it("applies the daily preset from this grant only and never carries elevated rights across scopes", async () => {
+  const current = view();
+  current.rights.push({ ...current.rights[1]!, key: "R.project", daily: false });
+  current.targets[0]!.projects[0]!.rights = [...rights, "R.project"];
+  await consent(current);
+  await click(field("project"));
+  expect(field("R.project").checked).toBe(true);
+  await click(field("W.write"));
+  await click(action("daily"));
+  expect(field("R.project").checked).toBe(false);
+  expect(field("W.write").checked).toBe(false);
+  expect(field("R.read").checked).toBe(true);
+  expect(field("C.context").checked).toBe(true);
+  await click(field("all_projects"));
+  expect(field("R.project").checked).toBe(false);
+  await click(action("read-only"));
+  expect(field("R.project").checked).toBe(true);
+  expect(field("W.write").checked).toBe(false);
 });
 
 it("makes the existing grant and the rights that will be removed visible before replacement", async () => {
@@ -332,7 +354,7 @@ it("does not refresh the next login after a late disconnection", async () => {
 it("shows currently allowed actions and own-item limits separately from the original grant", async () => {
   const effective = view().targets[0]!;
   effective.projects[0]!.rights = ["C.context", "R.read"];
-  api.items = [{ ...old, effective }];
+  api.items = [{ ...old, effective, tools: [{ name: "get_context", description: "Current access", actions: [] }] }];
   await draw(<ConnectionsPage />);
   expect(host.textContent).toContain("account_settings.connections.ceiling");
   expect(host.textContent).toContain("Team");
@@ -343,6 +365,43 @@ it("shows currently allowed actions and own-item limits separately from the orig
   await draw(<ConnectionsPage />);
   expect(host.textContent).toContain("account_settings.connections.inactive");
   expect(action("review")).not.toBeNull();
+});
+
+it("renders only the live tool descriptions and actions, even after a disconnect review", async () => {
+  const effective = view().targets[0]!;
+  const item = {
+    ...old,
+    effective,
+    tools: [
+      { name: "get_context", description: "Show the current account", actions: [] },
+      { name: "find_people", description: "Check eligible members", actions: ["assign", "mention"] },
+    ],
+  };
+  api.items = [item];
+  api.review.mockResolvedValue({ connection: item, decision_token: "single" });
+  await draw(<ConnectionsPage />);
+  expect(Array.from(host.querySelectorAll("article code"), (el) => el.textContent)).toEqual([
+    "get_context",
+    "find_people",
+  ]);
+  expect(host.textContent).toContain("Show the current account");
+  expect(host.textContent).toContain("assign, mention");
+  expect(host.textContent).not.toContain("existing_member");
+  await click(action("review"));
+  api.items = [{ ...old, unavailable_reason: "insufficient_access" }];
+  await draw(<ConnectionsPage />);
+  expect(host.textContent).toContain("account_settings.connections.insufficient_access");
+  expect(host.textContent).not.toContain("Check eligible members");
+  expect(host.querySelector('button[value="disconnect"]')).toBeNull();
+  expect(action("review").hidden).toBe(false);
+});
+
+it("distinguishes a disabled service from lost membership and still allows disconnect", async () => {
+  api.items = [{ ...old, unavailable_reason: "service_disabled" }];
+  await draw(<ConnectionsPage />);
+  expect(host.textContent).toContain("account_settings.connections.service_disabled");
+  expect(host.textContent).not.toContain("account_settings.connections.inactive");
+  expect(action("review").hidden).toBe(false);
 });
 
 it("does not serialize a password or let a frozen page restore a permission decision", async () => {

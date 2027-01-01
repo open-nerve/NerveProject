@@ -9907,7 +9907,8 @@
           "label",
           "description",
           "write",
-          "elevated"
+          "elevated",
+          "daily"
         ],
         "properties": {
           "key": {
@@ -9927,6 +9928,31 @@
           },
           "elevated": {
             "type": "boolean"
+          },
+          "daily": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ConnectionTool": {
+        "type": "object",
+        "required": [
+          "name",
+          "description",
+          "actions"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -9945,9 +9971,24 @@
           "future_read",
           "persistent",
           "created_at",
-          "expires_at"
+          "expires_at",
+          "tools"
         ],
         "properties": {
+          "tools": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConnectionTool"
+            }
+          },
+          "unavailable_reason": {
+            "type": "string",
+            "enum": [
+              "inactive",
+              "insufficient_access",
+              "service_disabled"
+            ]
+          },
           "effective": {
             "$ref": "#/components/schemas/ConsentWorkspace"
           },

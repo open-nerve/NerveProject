@@ -71,10 +71,20 @@ func (h handler) session(ctx context.Context) error {
 	return nil
 }
 
+func actions(keys []string) []string {
+	out := []string{}
+	for _, key := range keys {
+		if !strings.ContainsAny(key, ":@") {
+			out = append(out, key)
+		}
+	}
+	return out
+}
+
 func workspace(v app.ConsentWorkspace) gen.ConsentWorkspace {
-	out := gen.ConsentWorkspace{ID: v.ID, Name: v.Name, Slug: v.Slug, Rights: append([]string{}, v.Rights...), Projects: []gen.ConsentProject{}}
+	out := gen.ConsentWorkspace{ID: v.ID, Name: v.Name, Slug: v.Slug, Rights: actions(v.Rights), Projects: []gen.ConsentProject{}}
 	for _, p := range v.Projects {
-		out.Projects = append(out.Projects, gen.ConsentProject{ID: p.ID, Name: p.Name, Identifier: p.Identifier, OwnOnly: p.OwnOnly, Rights: append([]string{}, p.Rights...)})
+		out.Projects = append(out.Projects, gen.ConsentProject{ID: p.ID, Name: p.Name, Identifier: p.Identifier, OwnOnly: p.OwnOnly, Rights: actions(p.Rights)})
 	}
 	return out
 }
@@ -83,6 +93,14 @@ func summary(c app.ConnectionSummary) gen.ConnectionSummary {
 	result := gen.ConnectionSummary{ID: c.ID, Version: c.Version, Name: c.Name, Application: c.Application, ClientID: c.ClientID,
 		CreatedAt: c.CreatedAt, ExpiresAt: c.ExpiresAt, LastUsedAt: c.LastUsedAt, WorkspaceID: c.WorkspaceID,
 		Projects: c.Projects, Rights: c.Rights, AllProjects: c.AllProjects, FutureRead: c.FutureRead, Persistent: c.Persistent}
+	result.Tools = []gen.ConnectionTool{}
+	for _, t := range c.Tools {
+		result.Tools = append(result.Tools, gen.ConnectionTool{Name: t.Name, Description: t.Description, Actions: t.Actions})
+	}
+	if c.UnavailableReason != "" {
+		reason := gen.ConnectionSummaryUnavailableReason(c.UnavailableReason)
+		result.UnavailableReason = &reason
+	}
 	if c.Effective != nil {
 		current := workspace(*c.Effective)
 		result.Effective = &current

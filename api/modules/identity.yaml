@@ -589,7 +589,7 @@ components:
     ConsentRight:
       type: object
       additionalProperties: false
-      required: [key, tool, label, description, write, elevated]
+      required: [key, tool, label, description, write, elevated, daily]
       properties:
         key: {type: string}
         tool: {type: string}
@@ -597,6 +597,7 @@ components:
         description: {type: string}
         write: {type: boolean}
         elevated: {type: boolean}
+        daily: {type: boolean}
     ConsentWorkspace:
       type: object
       additionalProperties: false
@@ -623,11 +624,25 @@ components:
       required: [items]
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/ConnectionSummary'}}
+    ConnectionTool:
+      type: object
+      additionalProperties: false
+      required: [name, description, actions]
+      properties:
+        name: {type: string}
+        description: {type: string}
+        actions: {type: array, items: {type: string}}
     ConnectionSummary:
       type: object
       additionalProperties: false
-      required: [id, version, name, application, client_id, workspace_id, projects, rights, all_projects, future_read, persistent, created_at, expires_at]
+      required: [id, version, name, application, client_id, workspace_id, projects, rights, all_projects, future_read, persistent, created_at, expires_at, tools]
       properties:
+        tools:
+          type: array
+          items: {$ref: '#/components/schemas/ConnectionTool'}
+        unavailable_reason:
+          type: string
+          enum: [inactive, insufficient_access, service_disabled]
         effective:
           $ref: '#/components/schemas/ConsentWorkspace'
         id: {type: string, format: uuid}
