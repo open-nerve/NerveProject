@@ -56,3 +56,5 @@ go test -race ./internal/bootstrap -run '^Test(MCPRecoveryOnRuntimeRole|EachJobR
 隔离 `go test -overlay` 分别让原生命令吞掉回执失败、让存储层在步骤落库后提前提交原事务。前者被回滚后仍成功的断言检出，后者被事务内共同可见的断言检出。变异仅存在于临时文件，未写入生产源码。
 
 `identity/app/exchange.go` 的 `restrict` 按值接收授权。`current` 先覆写局部 `Active`，`effectiveLimits` 构造新项目切片，`intersect` 返回新权限切片，最后 `[:0]` 只作用于新切片。实测在两种降权顺序中原快照和新权限互不污染。
+
+在 `server` 下 `go test -race ./internal/modules/mcp/adapter/postgres ./internal/bootstrap -run '^TestMCP(Step|Recovery|Operations)' -count=1` 通过。删除测试首轮七场景 `go test -race ./internal/bootstrap -run '^TestMCPIssueAtomicDeletion$' -count=2` 通过。新增排队移除、将降权请求提前到末次委托复核后，两处以 `go test ./internal/bootstrap -run '^TestMCPIssueAtomicDeletion$/(removed-while-queued|delete-first)$' -count=1` 复测通过。`go test ./internal/archtest -count=1`、`go test -race -c -o /dev/null ./internal/bootstrap` 与 bootstrap、mcp、migrations 定向 lint 通过。八场景统一竞态回归由阶段验收覆盖。

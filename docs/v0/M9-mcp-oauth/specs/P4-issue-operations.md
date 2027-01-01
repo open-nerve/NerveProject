@@ -1,5 +1,7 @@
 # M9 / P4 工作项协作、批准和续办
 
+**阶段结论**　[验收记录](../reviews/P4-issue-operations-review.md) · 17 个工具，审批和续办、L9–L14 三端与 892 项全量通过
+
 [专项设计](../M9-design.md) · [本阶段计划](../plans/P4-issue-operations.md) · [工具目录 A、B](../tool-catalog.md) · [统一状态](../acceptance.md#操作状态与下一步)
 
 ## 1. 目标与边界

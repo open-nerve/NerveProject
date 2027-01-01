@@ -849,3 +849,8 @@ ProseMirror 接不上时会选中旁边的整块，再按一下，连里面的�
 | 代码标识符、存储键、剪贴板类型、组件名和注释不再带 plane | 已完成 | M1/P5 |
 | `web/` 中来自 Plane 的文件保留原有的版权声明 | 已完成 | M0/P5 |
 | `web/apps`、`web/packages` 里与 Plane 的文件放在一起的 Nerve 文件和图形标注 Nerve 的版权；放不下文件头的资源登记在 `app/assets/brand/SOURCES.md`。`web/packages/api-client` 和 `web/` 以外 Nerve 自己的代码不加文件头，以仓库根目录的 `LICENSE` 为准（[M1/P5 spec](M1-frontend-trim/specs/P5-brand.md) 7.2） | 已完成 | M1/P5 |
+
+### 3.20 本人审批和近期操作（M9 P4）
+
+- [连接页组件](../../web/apps/web/core/components/settings/profile/connections/)复用同源会话和连接服务，增加确认变更、拒绝、近期密码校验、过期提示和刷新入口。不同会话的迟到请求不能更新新账号视图。批准后提示返回原客户端续办。
+- [服务契约](../../api/modules/identity.yaml)补充列表、计划详情、验证与决定四个动作。审批 ID 只作定位，页面不接收 Agent 传入的确认内容。中英文沿用设置页命名空间。隔离测试覆盖审批页失败和取消后的产物检查。

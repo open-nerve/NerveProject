@@ -1,5 +1,5 @@
 ---
-status: open
+status: closed
 from: M9/P1
 to: M9/P4
 created: 2027-01-01
@@ -11,4 +11,4 @@ created: 2027-01-01
 
 复用 [三个窄端口](../../../../server/internal/bootstrap/mcp_issue_ports.go) 和原事务，补批准、租约、回执、影响与末次复核。覆盖 [锁序表](../reviews/P1-locks.md) 两种提交顺序，宿主级联权限与独立文件命令分开。已提交步骤不得再发。
 
-由 P4 评审附实际验证证据后更新状态。
+2027-01-01 已接收并验证。见 [P4 评审](../reviews/P4-issue-operations-review.md)。
