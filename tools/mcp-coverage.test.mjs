@@ -42,3 +42,18 @@ test("rollback across a milestone leaves all 27 M9 stories invalid", () => {
   for (const phase of ["M8/P8", "M8/closeout", "M9/P7"]) assert.equal(late(snapshot, phase).length, 27);
   assert.equal(late(snapshot, "M9/P6").length, 0);
 });
+
+test("branch observation requires an actual positive result, validates extensions and excludes pending", async () => {
+  const { measure } = await import("./mcp-branches.mjs");
+  const cases = [{ right: "W.edit" }, { right: "C.context" }];
+  const lines = [
+    "M9_BRANCH C.context ok false",
+    "M9_BRANCH W.edit pending true",
+    "M9_BRANCH W.edit failed false",
+    "M9_BRANCH W.edit approval_required true",
+  ];
+  assert.deepEqual(measure(cases, lines.join("\n")).get("W.edit"), [1, 2, 2]);
+  assert.equal(measure(cases, lines.slice(0, 3).join("\n")).get("W.edit")[0], 0);
+  assert.throws(() => measure(cases.slice(1), lines.join("\n")), /unclassified/);
+  assert.throws(() => measure(cases, "M9_BRANCH undefined ok true"), /malformed/);
+});

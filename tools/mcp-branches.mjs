@@ -8,13 +8,28 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
+export function measure(cases, stdout) {
+  const counters = new Map(cases.map((c) => [c.right, [0, 0, 0]]));
+  assert.equal(counters.size, cases.length);
+  for (const line of stdout.split("\n")) {
+    if (!line.startsWith("M9_BRANCH ")) continue;
+    const match = /^M9_BRANCH ([A-Z]\.[a-z_]+) ([a-z_]+) (true|false)$/.exec(line);
+    assert.ok(match, "malformed branch record");
+    const count = counters.get(match[1]);
+    assert.ok(count, "unclassified branch");
+    const good = ["ok", "unchanged", "prepared", "previewed", "approval_required"].includes(match[2]);
+    count[good ? 0 : 1]++;
+    if (match[3] === "true") count[2]++;
+  }
+  return counters;
+}
+
 if (import.meta.main) {
   process.chdir(ROOT);
   const file = path.resolve("server/internal/bootstrap/mcp_dispatch.go");
   const cases = JSON.parse(readFileSync("server/internal/modules/mcp/domain/testdata/branches.json", "utf8"));
   cases.push(...JSON.parse(readFileSync("server/internal/modules/mcp/domain/testdata/release-additions.json", "utf8")));
-  const counters = new Map(cases.map((c) => [c.right, [0, 0, 0]]));
-  assert.equal(counters.size, 136);
+  assert.equal(cases.length, 136);
 
   const dir = mkdtempSync(path.join(tmpdir(), "nerve-branches-"));
   try {
@@ -65,17 +80,7 @@ if (import.meta.main) {
       for (const match of result.stdout.matchAll(/^--- FAIL: (TestMCP\w+)/gm)) console.error(match[1]);
       throw new Error("instrumented test run failed");
     }
-    for (const match of result.stdout.matchAll(/^M9_BRANCH ([A-Z]\.[a-z_]+) ([a-z_]+) (true|false)$/gm)) {
-      const count = counters.get(match[1]);
-      if (!count) {
-        console.error("unclassified branch", match[1]);
-        process.exitCode = 1;
-        continue;
-      }
-      const good = ["ok", "unchanged", "prepared", "previewed", "approval_required", "pending"].includes(match[2]);
-      count[good ? 0 : 1]++;
-      if (match[3] === "true") count[2]++;
-    }
+    const counters = measure(cases, result.stdout);
     let missed = 0;
     for (const [name, [positive, other, next]] of counters) {
       console.log(name, positive, other, next);

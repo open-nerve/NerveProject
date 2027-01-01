@@ -6,6 +6,8 @@
     ".": {
       // 由 Makefile 调用（make gen-web、make lint-web 等），package.json 的脚本中看不到
       "ignoreDependencies": ["@redocly/cli", "turbo"],
+      // tools/mcp-branches.mjs 以临时覆盖层运行仓库的 Go 工具链，由 server/go.mod 声明版本。
+      "ignoreBinaries": ["go"],
       // 由 Makefile、工作流或人直接运行，package.json 的脚本中看不到；各由谁调用写在脚本开头。发布闸（tools/release-gate.mjs）
       // 不列：knip 自己从 release.yml 里认得它，列了反而报多余
       "entry": [
