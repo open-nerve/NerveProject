@@ -37,10 +37,13 @@ func (c composition) RunHandoff(ctx context.Context, s *identity.Delegations, ac
 		return empty, shared.Forbidden()
 	}
 	plan, err := rules.OpenPlan(r, engine.Vault)
-	if err != nil || len(plan.Steps) != 1 {
+	if err != nil || len(plan.Steps) != 1 || len(r.Receipts) != 0 {
 		return empty, shared.Forbidden()
 	}
 	step := plan.Steps[0]
+	if err := admitHandoff(engine, r, step); err != nil {
+		return empty, err
+	}
 	q.Tool, q.Right = r.Tool, step.Command.Right
 	if before.Handoff == "webhook" || before.Handoff == "invitations" {
 		return c.handoffSecrets(q.PersonalScope(ctx), engine, q, r, step, before.Handoff)
@@ -56,6 +59,13 @@ func (c composition) RunHandoff(ctx context.Context, s *identity.Delegations, ac
 		return c.toolQuery(active)
 	}
 	return c.handoffNotifications(q.PersonalScope(ctx), engine, q, r, step, current)
+}
+
+func admitHandoff(engine mcp.OperationEngine, r mcp.OperationRecord, step mcp.PlannedStep) error {
+	if wait := engine.Guard.AdmitStep(r.Binding, step.Command); wait > 0 {
+		return shared.RateLimited(wait)
+	}
+	return nil
 }
 
 // The same operation covers both tabs. A lease fences concurrent browser
@@ -76,6 +86,7 @@ func (c composition) handoffNotifications(ctx context.Context, engine mcp.Operat
 	request := notification.MarkRequest{Operation: r.ID, Workspace: q.Workspace, Slug: q.Slug,
 		Scope: sel.Scope, Kind: sel.Kind, Archived: sel.Archived, Snoozed: sel.Snoozed, ExpiresAt: r.CreatedAt.Add(7 * 24 * time.Hour)}
 	err = c.live.notification.MarkPersonal(ctx, request, notification.MarkHooks{
+		BeforeNextBatch: func() error { return admitHandoff(engine, r, step) },
 		Protect: func(ctx context.Context) error {
 			if err := engine.ProtectStep(ctx, claim, step, 0, step.Impact); err != nil {
 				return err

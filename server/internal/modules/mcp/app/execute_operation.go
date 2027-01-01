@@ -15,6 +15,7 @@ import (
 // required), qualifications, browser and grant in that order. Current runs
 // fresh statements after the remaining operation and step locks.
 type OperationGuard interface {
+	AdmitStep(domain.Binding, NativeStep) time.Duration
 	ProtectOperation(context.Context, OperationRecord, []uuid.UUID) error
 	ReadCurrentLimits(context.Context, OperationRecord) (OperationScope, error)
 }
@@ -234,6 +235,7 @@ func (e OperationEngine) execute(ctx context.Context, q Query, r OperationRecord
 		return e.storeFailure(ErrOperationState)
 	}
 	wrote, stop, failed := false, false, false
+	var retry time.Duration
 	for n, s := range plan.Steps {
 		if hasReceipt(claim, n) {
 			continue
@@ -264,6 +266,10 @@ func (e OperationEngine) execute(ctx context.Context, q Query, r OperationRecord
 				return e.uncertain(q, r.ID)
 			}
 			claim.Receipts = fresh.Receipts
+		}
+		if retry = e.Guard.AdmitStep(claim.Binding, s.Command); retry > 0 {
+			failed = true
+			break
 		}
 		changed, cause := e.apply(ctx, q, claim, s, n)
 		wrote = wrote || changed
@@ -298,7 +304,7 @@ func (e OperationEngine) execute(ctx context.Context, q Query, r OperationRecord
 				status = "failed"
 			}
 		}
-		if !failed || plan.External {
+		if !failed || plan.External && retry == 0 {
 			return e.uncertain(q, r.ID)
 		}
 	}
@@ -310,7 +316,18 @@ func (e OperationEngine) execute(ctx context.Context, q Query, r OperationRecord
 	if err != nil {
 		return e.uncertain(q, r.ID)
 	}
-	return e.reload(ctx, q, r.ID, wrote)
+	a := e.reload(ctx, q, r.ID, wrote)
+	if retry > 0 && a.Next != nil && a.Next.Tool == "continue_operation" {
+		a.Code = "rate_limited"
+		a.Data["retry_after_seconds"] = int((retry + time.Second - 1) / time.Second)
+		a.Summary += "写入次数已达限额，等待 retry_after_seconds 秒后再用原引用继续。"
+		if _, _, err := q.Render(a, 4096); err != nil {
+			delete(a.Data, "effects")
+			a.Truncated = true
+			a.Summary += "逐步结果请查原操作。"
+		}
+	}
+	return a
 }
 
 func (q Query) currentLimits() OperationScope {

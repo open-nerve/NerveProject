@@ -28,8 +28,9 @@ type PersonalBatchStore interface {
 	RemainingPersonal(context.Context, ReadBatch) (int, error)
 }
 type MarkHooks struct {
-	Protect func(context.Context) error
-	Receipt func(context.Context, int) error
+	BeforeNextBatch func() error
+	Protect         func(context.Context) error
+	Receipt         func(context.Context, int) error
 }
 
 func (r MarkRequest) tabs() []string {
@@ -73,6 +74,9 @@ func (u *MarkAllRead) start(ctx context.Context, actor shared.Actor, r MarkReque
 // first lock only eligible rows with SKIP LOCKED, then protect authority,
 // re-read under those guards and persist exactly one immutable receipt.
 func (u *MarkAllRead) Personal(ctx context.Context, store PersonalBatchStore, r MarkRequest, h MarkHooks) error {
+	if h.BeforeNextBatch == nil || h.Protect == nil || h.Receipt == nil {
+		return shared.ErrNotVisible
+	}
 	actor, err := shared.RequireActor(ctx)
 	if err != nil {
 		return err
@@ -90,6 +94,12 @@ func (u *MarkAllRead) Personal(ctx context.Context, store PersonalBatchStore, r 
 		}
 		batch := ReadBatch{Inbox: initial, Filter: filter, Limit: markBatch}
 		for seq := 1; ; seq++ {
+			// Admission of the handoff covers exactly the first batch.
+			if i > 0 || seq > 1 {
+				if err := h.BeforeNextBatch(); err != nil {
+					return err
+				}
+			}
 			var selected []uuid.UUID
 			err := u.d.Tx.WithinTx(ctx, func(ctx context.Context) error {
 				ids, err := store.SelectPersonal(ctx, batch)

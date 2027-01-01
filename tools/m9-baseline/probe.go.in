@@ -11,6 +11,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgproto3"
@@ -75,7 +76,10 @@ func (*runProbe) TraceAcquireStart(ctx context.Context, _ *pgxpool.Pool, _ pgxpo
 func (p *runProbe) TraceAcquireEnd(ctx context.Context, _ *pgxpool.Pool, data pgxpool.TraceAcquireEndData) {
 	elapsed := time.Since(ctx.Value(startKey{}).(time.Time))
 	id := httpserver.RequestID(ctx)
-	if data.Err != nil || !strings.HasPrefix(id, "m9-probe-") {
+	// Protected protocol routes replace client IDs with server-generated
+	// UUIDs. Match them only in this isolated overlay's temporary directory.
+	_, parseErr := uuid.Parse(id)
+	if data.Err != nil || !strings.HasPrefix(id, "m9-probe-") && parseErr != nil {
 		return
 	}
 	w, _ := p.writers.Load(data.Conn.PgConn().Frontend())

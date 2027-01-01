@@ -85,6 +85,7 @@ type common struct {
 	// projectWrites is the projects' write gate.
 	projectWrites writeGate
 	deletions     *rowdeletion.Runner
+	stepAllowance mcpStepAllowance
 }
 
 // compose runs the first step.
@@ -144,6 +145,7 @@ func share(b base, p ports) (common, error) {
 		events,
 		newWriteGate(b.cfg.Issue.WriteGate),
 		newDeletions(b.tx, b.logger, b.cfg.Cleanup),
+		newMCPStepAllowance(b.limiter, b.cfg),
 	}, nil
 }
 

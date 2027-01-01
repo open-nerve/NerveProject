@@ -1,4 +1,4 @@
-"""M9 native REST baseline. Run from the repo root on Linux, with a built server."""
+"""M9 REST and delegated measurements. Run on Linux with a built server."""
 import argparse
 import concurrent.futures
 import contextlib
@@ -94,9 +94,15 @@ class Client:
 
 
 @contextlib.contextmanager
-def start(binary, db_port, db_pass):
+def start(binary, db_port, db_pass, enabled=False, legacy=False):
     with tempfile.TemporaryDirectory(prefix="nerve-m9-") as root:
         env = isolated_env(db_port, db_pass, root)
+        if enabled:
+            from protocol import registration, origin
+            clients = Path(root, "clients.json")
+            clients.write_text(json.dumps([registration]))
+            env.update(NERVE_MCP__ENABLED="true", NERVE_MCP__PUBLIC_URL=origin,
+                       NERVE_MCP__CLIENTS_FILE=str(clients))
         subprocess.run(["openssl", "genpkey", "-algorithm", "ed25519",
                         "-out", f"{root}/key.pem"], check=True)
         # Avoid printing secrets even if a subprocess rejects its configuration.
@@ -114,9 +120,13 @@ def start(binary, db_port, db_pass):
                 raise RuntimeError(f"serve exited early ({process.returncode})")
             client = Client(int(path.read_text().rsplit(":", 1)[1]))
             client.request("/readyz")
+            if not legacy:
+                from protocol import verify
+                verify(client, enabled)
             login = client.api("auth/login", {"email": email, "password": password}, "POST")
             client.headers["Authorization"] = "Bearer " + login["access_token"]
-            client.create("workspaces", {"name": "Measured", "slug": "measured", "timezone": "UTC"})
+            client.workspace = client.create("workspaces", {"name": "Measured", "slug": "measured", "timezone": "UTC"})["id"]
+            client.password = password
             yield client, process.pid, Path(root, "acquisitions")
         finally:
             if client is not None:
@@ -265,26 +275,36 @@ def instrument(source, temp):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path)
-    parser.add_argument("mode", choices=["memory", "requests"])
+    parser.add_argument("mode", choices=["memory", "requests", "protocol", "revoke"])
+    switch = parser.add_mutually_exclusive_group()
+    switch.add_argument("--mcp", action="store_true", help="enable and check the isolated test issuer")
+    switch.add_argument("--legacy", action="store_true", help="pre-M9 binary without the reserved protocol routes")
     parser.add_argument("--dist", type=Path, default=Path("server/internal/platform/webui/dist"))
     parser.add_argument("--source", type=Path, help="server source matching the binary, for a separate DB probe")
     args = parser.parse_args()
+    if args.mode in ("protocol", "revoke") and not args.mcp:
+        parser.error("delegated measurements require --mcp")
     exe = args.binary.resolve()
-    report(mode=args.mode, sha256=hashlib.sha256(exe.read_bytes()).hexdigest(),
+    report(mode=args.mode, mcp="absent" if args.legacy else "on" if args.mcp else "off",
+           sha256=hashlib.sha256(exe.read_bytes()).hexdigest(),
            bytes=exe.stat().st_size, arch=platform.machine(), cpus=os.cpu_count(),
            version=subprocess.check_output([exe, "version"], text=True).strip())
-    with database() as db:
-        with start(exe, *db) as (client, pid, _):
-            if args.mode == "memory":
-                memory(client, pid, args.dist)
-            else:
-                workload(client, None)
-    if args.mode == "requests" and args.source:
+    def run(binary, diagnostic=False):
+        with database() as db:
+            with start(binary, *db, args.mcp, args.legacy) as (client, pid, probe):
+                if args.mode == "memory":
+                    memory(client, pid, args.dist)
+                elif args.mode == "requests":
+                    workload(client, probe if diagnostic else None)
+                else:
+                    from protocol import delegated
+                    delegated(client, probe if diagnostic else None, args.mode == "revoke")
+
+    run(exe)
+    if args.mode != "memory" and args.source:
         with tempfile.TemporaryDirectory(prefix="nerve-m9-probe-") as directory:
             binary = instrument(args.source.resolve(), Path(directory))
-            with database() as db:
-                with start(binary, *db) as (client, _, probe):
-                    workload(client, probe)
+            run(binary, True)
 
 
 if __name__ == "__main__":
