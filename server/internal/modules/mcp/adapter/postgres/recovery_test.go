@@ -319,7 +319,7 @@ func TestMCPUnresumablePartial(t *testing.T) {
 			f.recover(t, when, 1)
 		} else {
 			expected = "partial"
-			if err := f.s.End(ctx, op.ID, leased.LeaseEpoch, expected, "target_changed", when); err != nil {
+			if err := f.s.EndExecution(ctx, op.ID, leased.LeaseEpoch, expected, "target_changed", when); err != nil {
 				t.Fatal(err)
 			}
 		}
