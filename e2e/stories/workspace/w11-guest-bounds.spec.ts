@@ -54,9 +54,11 @@ test("W11 (API): a guest of a workspace may read and write only what is his", as
   const tables = async () =>
     Object.fromEntries(
       await Promise.all(
-        ["workspaces", ...(await workspaceTables(db))].map(async (table) => [
+        ["workspaces", "workspace_permission_guards", ...(await workspaceTables(db))].map(async (table) => [
           table,
-          await db.query(`SELECT * FROM ${table} ORDER BY id`),
+          await db.query(
+            `SELECT * FROM ${table} ORDER BY ${table === "workspace_permission_guards" ? "workspace_id, user_id" : "id"}`
+          ),
         ])
       )
     );

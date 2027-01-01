@@ -203,10 +203,10 @@ func (c composition) webhookModule(issues *issue.Module, plans *planning.Module,
 		Sealer:     webhookSealer{sealer: c.webhookSealer},
 		Addresses:  webhookAddresses{client: c.webhookOutbound},
 		Poster:     webhookPoster{client: c.webhookOutbound},
-		// Its deliveries render through these modules' ports (M8 P2c spec `2.10).
+		// Its deliveries render through these modules' ports (M8 P2c spec §2.10).
 		Renderer: webhookRenderer{issues: issues.WebhookRenderer(), plans: plans.WebhookRenderer(), projects: projects.WebhookRenderer()},
 		// A test delivery's chain's drain is inserted in its write's
-		// transaction (M8 P2d spec `2.8).
+		// transaction (M8 P2d spec §2.8).
 		Inserter:       c.inserter,
 		RetryDelays:    c.cfg.Webhook.RetryDelays,
 		DisableAfter:   c.cfg.Webhook.DisableAfter,
@@ -342,7 +342,7 @@ func (c composition) assetModule(workspaces *workspace.Module, projects *project
 
 // auditModule is the call log, which stamps each call with the business
 // clock's moment and writes it on a goroutine of its own, apart from any
-// business transaction (M8 P3a spec `2.7, R5).
+// business transaction (M8 P3a spec §2.7, R5).
 func (c composition) auditModule() *audit.Module {
 	return audit.New(audit.Deps{Ports: c.audit, Clock: c.businessClock, Logger: c.logger})
 }

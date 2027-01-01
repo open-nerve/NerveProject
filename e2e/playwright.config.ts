@@ -17,7 +17,14 @@ export function privateProject(name: string, browserName: "chromium" | "firefox"
     testMatch: /stories\/mcp\/.*\.spec\.ts$/,
     testIgnore: [defaultDeployment, composeStories],
     outputDir: `test-results-mcp/${browserName}`,
-    use: { ...devices[device], browserName, trace: "off", screenshot: "off", video: "off" },
+    use: {
+      ...devices[device],
+      browserName,
+      trace: "off",
+      screenshot: "off",
+      video: "off",
+      ...(name === "mcp-webkit" && { ignoreHTTPSErrors: true }),
+    },
   };
 }
 

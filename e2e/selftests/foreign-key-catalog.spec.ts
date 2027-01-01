@@ -1,6 +1,6 @@
 import { expect, test as base } from "@playwright/test";
 
-import { keysBelow } from "../fixtures/assert/catalog";
+import { keysBelow, workspaceTables, projectTables } from "../fixtures/assert/catalog";
 import { createDatabase, openDatabase, templateDatabase, type Database } from "../fixtures/db";
 import { inOwnWorld, ownDatabaseName } from "../fixtures/own-world";
 
@@ -101,3 +101,26 @@ for (const { name, table, column, parent, other } of [
     await db.query(`ALTER TABLE ${table} ADD FOREIGN KEY (${column}) REFERENCES ${parent} (${other})`);
     await expect(keysBelow(db, "issues")).rejects.toThrow(`the target of ${table}.${column}`);
   });
+
+test("scope catalog retains unknown columns and only accepts the exact lifetime of permission keys and consent records", async ({
+  db,
+}) => {
+  const workspaces = await workspaceTables(db);
+  const projects = await projectTables(db);
+  expect(workspaces).toContain("workspace_members");
+  expect(workspaces).not.toContain("workspace_permission_guards");
+  expect(workspaces).not.toContain("oauth_grants");
+  expect(projects).toContain("project_members");
+  expect(projects).not.toContain("oauth_project_limits");
+
+  await db.query("CREATE TABLE catalog_probe(workspace_id uuid, project_id uuid)");
+  await expect(workspaceTables(db)).rejects.toThrow();
+  await expect(projectTables(db)).rejects.toThrow();
+  await db.query("DROP TABLE catalog_probe");
+  await db.query(
+    "ALTER TABLE workspace_permission_guards DROP CONSTRAINT workspace_permission_guards_workspace_id_fkey, ADD FOREIGN KEY(workspace_id) REFERENCES workspaces(id) ON DELETE RESTRICT"
+  );
+  await expect(workspaceTables(db)).rejects.toThrow();
+  await db.query("ALTER TABLE oauth_project_limits DROP CONSTRAINT oauth_project_limits_grant_id_fkey");
+  await expect(projectTables(db)).rejects.toThrow();
+});

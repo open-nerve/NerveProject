@@ -297,6 +297,9 @@ test("I21 (API): a fresh purge after +61d physically removes old FK chains and P
   const member = await newAccount(world.current.api, info, "purge-member");
   const old = await seed(world.current.api, db, info, admin, member, "old");
   await remove(world.current.api, db, admin, old);
+  const guards = (id: string) =>
+    db.query("SELECT user_id FROM workspace_permission_guards WHERE workspace_id=$1 ORDER BY user_id", [id]);
+  expect((await guards(old.workspace.id)).length).toBeGreaterThan(0);
   const oldRows = await capture(db, old.scopes);
   for (const { table, rows } of oldRows) {
     expect(
@@ -323,6 +326,8 @@ test("I21 (API): a fresh purge after +61d physically removes old FK chains and P
   const recent = await seed(api, db, info, admin, member, "recent");
   await remove(api, db, admin, recent);
   const live = await seed(api, db, info, admin, member, "live");
+  const recentGuards = await guards(recent.workspace.id);
+  expect(recentGuards.length).toBeGreaterThan(0);
   const recentRows = await capture(db, recent.scopes);
   for (const { table, rows } of recentRows) {
     expect(
@@ -387,6 +392,8 @@ test("I21 (API): a fresh purge after +61d physically removes old FK chains and P
       ).toEqual([]);
     })
   );
+  expect(await guards(old.workspace.id)).toEqual([]);
+  expect(await guards(recent.workspace.id)).toEqual(recentGuards);
   await unchanged(db, recentRows);
   await unchanged(db, retained);
   await unchanged(

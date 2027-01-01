@@ -7,8 +7,8 @@ import { imageReferenceOIDs } from "./image-references";
 // design 3.6), so that a table or a key a later phase adds is read too.
 
 /**
- * The tables under parent: each table whose foreign key names parent. Every table with a column named column is one
- * of them, so a table that has the column without the foreign key fails here. Both lists sort their names under "C":
+ * The tables under parent: each table whose foreign key names parent. Consent records retain historical IDs.
+ * Every other table with a column named column must have a physical foreign key. Both lists sort their names under "C":
  * a regclass's text would sort under the database's collation and an information_schema name under "C", two orders
  * that differ (issues, issue_subscribers).
  */
@@ -24,7 +24,33 @@ async function tablesUnder(db: Database, parent: string, column: string): Promis
       WHERE c.table_schema = current_schema() AND c.column_name = $1 ORDER BY 1`,
     [column]
   );
-  expect(tables, `the tables under ${parent}, as their ${column} columns name them`).toEqual(withColumn);
+  // A grant belongs to its user. Its limits belong to the grant. Neither
+  // historical identifier is an ownership edge after a scope disappears.
+  const workspace = parent === "workspaces";
+  const history = workspace ? "oauth_grants" : "oauth_project_limits";
+  const ownership = await db.query(
+    `SELECT a.attname AS child, c.confrelid::regclass::text AS parent, b.attname AS target,
+            c.confdeltype AS action, cardinality(c.conkey) AS arity, c.convalidated AS valid
+     FROM pg_constraint c
+     JOIN pg_attribute a ON a.attrelid=c.conrelid AND a.attnum=c.conkey[1]
+     JOIN pg_attribute b ON b.attrelid=c.confrelid AND b.attnum=c.confkey[1]
+     WHERE c.contype='f' AND c.conrelid=$1::regclass`,
+    [history]
+  );
+  expect(ownership).toEqual([
+    {
+      child: workspace ? "user_id" : "grant_id",
+      parent: workspace ? "users" : "oauth_grants",
+      target: "id",
+      action: "c",
+      arity: 1,
+      valid: true,
+    },
+  ]);
+  expect(withColumn).toContainEqual({ name: history });
+  expect(tables, `the owners under ${parent} with ${column}`).toEqual(
+    withColumn.filter(({ name }) => name !== history)
+  );
   return tables.map(({ name }) => name);
 }
 
@@ -34,8 +60,24 @@ export function projectTables(db: Database): Promise<string[]> {
 }
 
 /** The tables under workspaces, whose rows a workspace's deletion writes: W2, W3 (expectWorkspaceDeleted), W11. */
-export function workspaceTables(db: Database): Promise<string[]> {
-  return tablesUnder(db, "workspaces", "workspace_id");
+export async function workspaceTables(db: Database): Promise<string[]> {
+  const tables = await tablesUnder(db, "workspaces", "workspace_id");
+  // A composite permission key lives until physical purge. It has no
+  // business fields to soft-delete. Verify every column and incoming edge.
+  const guards = await db.query(
+    `SELECT a.attname AS child, c.confrelid::regclass::text AS parent, b.attname AS target,
+            c.confdeltype AS action, cardinality(c.conkey) AS arity, c.convalidated AS valid
+     FROM pg_attribute a
+     LEFT JOIN pg_constraint c ON c.conrelid=a.attrelid AND c.conkey[1]=a.attnum AND c.contype='f'
+     LEFT JOIN pg_attribute b ON b.attrelid=c.confrelid AND b.attnum=c.confkey[1]
+     WHERE a.attrelid='workspace_permission_guards'::regclass AND a.attnum>0 AND NOT a.attisdropped
+     ORDER BY a.attname`
+  );
+  expect(guards).toEqual([
+    { child: "user_id", parent: "users", target: "id", action: "c", arity: 1, valid: true },
+    { child: "workspace_id", parent: "workspaces", target: "id", action: "c", arity: 1, valid: true },
+  ]);
+  return tables.filter((name) => name !== "workspace_permission_guards");
 }
 
 /** A single-column foreign key, including its target column used by the id-based traversal. */

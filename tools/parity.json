@@ -1,5 +1,9 @@
 {
   "pairs": [
+    { "id": "L3", "assert": "connections:expectConnectionVersion" },
+    { "id": "L2", "assert": "connections:expectConsentOutcome" },
+    { "id": "L1", "assert": "connections:expectClientBinding" },
+    { "id": "L4", "assert": "connections:expectTargetEpoch" },
     { "id": "W9", "assert": "workspace:expectMembership" },
     { "id": "G17", "assert": "progress:expectCountedInDatabase" },
     { "id": "H18", "assert": "workspace:expectWorkspaceDeleted" },
@@ -35,30 +39,6 @@
     "K18"
   ],
   "reasons": [
-    {
-      "id": "L1",
-      "lacks": ["API", "page"],
-      "until": "M9/P3",
-      "why": "M9/P2 交付添加应用与发现注册的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
-    {
-      "id": "L2",
-      "lacks": ["API", "page"],
-      "until": "M9/P3",
-      "why": "M9/P2 交付登录、同意与拒绝的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
-    {
-      "id": "L3",
-      "lacks": ["API", "page"],
-      "until": "M9/P3",
-      "why": "M9/P2 交付多连接、轮换与撤销的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
-    {
-      "id": "L4",
-      "lacks": ["API", "page"],
-      "until": "M9/P3",
-      "why": "M9/P2 交付成员生命周期的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
     {
       "id": "L5",
       "lacks": ["API", "page"],

@@ -54,7 +54,7 @@ type base struct {
 	// (M6 P2 spec R12).
 	previews linkPreviews
 	// The webhook module's sealer of its secrets and its own instance of the
-	// outbound client, which the link preview never gets (M8 P2b spec `2.10).
+	// outbound client, which the link preview never gets (M8 P2b spec §2.10).
 	webhookSealer   identity.Sealer
 	webhookOutbound *outbound.Client
 }

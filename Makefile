@@ -319,7 +319,11 @@ build-s3-fixture: ## 构建隔离 S3 端到端测试辅助程序（仅测试使�
 E2E_SHARD ?=
 
 .PHONY: e2e
-e2e: build build-s3-fixture ## 构建 bin/nerve 并运行端到端测试（需要 Node、Go、Docker 和 Playwright 的浏览器，见 README）
+.PHONY: build-mcp-fixture
+build-mcp-fixture: build
+	cd server && $(GO_BUILD) -tags=mcpfixture -o ../bin/mcpfixture ./cmd/nerve
+
+e2e: build-mcp-fixture build-s3-fixture ## 构建 bin/nerve 并运行端到端测试（需要 Node、Go、Docker 和 Playwright 的浏览器，见 README）
 	cd e2e && NERVE_VERSION="$$VERSION" NERVE_COMMIT="$$COMMIT" pnpm exec playwright test $(if $(E2E_SHARD),--shard=$(E2E_SHARD))
 
 # 平常不跑，持续集成也不跑。该跑的时候：改了会展开、弹出或晚到的界面；或持续集成偶尔红一次，样子是“点了没反应”。
