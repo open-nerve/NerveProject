@@ -13,6 +13,9 @@ import (
 )
 
 func (s *Store) RecordOperation(ctx context.Context, request *uuid.UUID, e app.OperationEvent) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	tx, ok := postgres.Tx(ctx)
 	if !ok || e.Grant == uuid.Nil() || e.GrantVersion < 1 ||
 		e.Operation == uuid.Nil() || e.Actor == uuid.Nil() || e.Connection == uuid.Nil() || e.Step < 0 || e.Step > 20 || e.Affected < 0 || e.Affected > math.MaxInt32 {
@@ -22,6 +25,9 @@ func (s *Store) RecordOperation(ctx context.Context, request *uuid.UUID, e app.O
 		ID: uuid.NewV7(), ActorID: e.Actor, ConnectionID: e.Connection, OperationID: e.Operation, RequestID: request,
 		Tool: e.Tool, Action: e.Action, Kind: e.Kind, Event: e.Event, Step: int32(e.Step), Affected: int32(e.Affected), PlanDigest: e.PlanDigest, CreatedAt: e.CreatedAt}
 	if err := gen.New(tx).RecordOperationEvent(ctx, p); err != nil {
+		if cause := ctx.Err(); cause != nil {
+			return cause
+		}
 		return errors.New("recording operation receipt failed")
 	}
 	return nil

@@ -142,14 +142,14 @@ components:
     ConnectionHistoryPage:
       type: object
       additionalProperties: false
-      required: [data, next_cursor, retained_since]
+      required: [data, next_cursor, retention_starts_at]
       properties:
         data:
           type: array
           items: {$ref: '#/components/schemas/ConnectionEvent'}
         next_cursor:
           $ref: '../common.yaml#/components/schemas/NextCursor'
-        retained_since:
+        retention_starts_at:
           description: Older records are no longer available.
           type: string
           format: date-time

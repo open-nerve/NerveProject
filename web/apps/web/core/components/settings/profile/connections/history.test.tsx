@@ -16,7 +16,7 @@ vi.mock("@/hooks/use-connections", () => ({
 vi.mock("@/hooks/store/user", () => ({ useUser: () => ({ data: { email: "me@example.org" } }) }));
 const button = (value: string) => host.querySelector<HTMLButtonElement>('button[value="' + value + '"]')!;
 const page = (id: string, tool: string): ConnectionHistoryPage => ({
-  retained_since: "2026-12-01T00:00:00Z",
+  retention_starts_at: "2026-12-01T00:00:00Z",
   next_cursor: null,
   data: [
     {

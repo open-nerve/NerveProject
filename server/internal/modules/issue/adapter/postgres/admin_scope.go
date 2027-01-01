@@ -13,6 +13,9 @@ import (
 // ScopeRevision is called only for a complete host deletion. A partial
 // directory would silently miss cross-project edges or user-owned rows.
 func (s *Store) ScopeRevision(ctx context.Context, workspace, project uuid.UUID, lock bool, live []uuid.UUID) (string, int, error) {
+	if err := ctx.Err(); err != nil {
+		return "", 0, err
+	}
 	a, err := shared.RequireActor(ctx)
 	if err != nil || a.GrantID == uuid.Nil() || !shared.ProjectScoped(ctx) || workspace == uuid.Nil() {
 		return "", 0, shared.ErrNotVisible

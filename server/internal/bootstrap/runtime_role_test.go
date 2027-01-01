@@ -142,6 +142,7 @@ func TestTheGrantsFileCoversEveryRelationAndFunction(t *testing.T) {
 	oauth := map[string][]string{
 		"oauth_clients":               {"SELECT", "INSERT"},
 		"oauth_project_limits":        {"SELECT", "INSERT"},
+		"oauth_workspace_creations":   {"SELECT", "INSERT"},
 		"workspace_permission_guards": {"SELECT", "INSERT", "UPDATE"},
 		"oauth_browsers":              dml,
 		"oauth_interactions":          dml,

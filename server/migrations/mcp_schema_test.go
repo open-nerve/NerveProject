@@ -24,13 +24,13 @@ func TestMCPLogSchema(t *testing.T) {
 }
 
 var mcpCallNames = []string{
-	"delegation_events_request_idx i",
+	"delegation_events_request_idx iw",
 	"delegation_events_connection_idx i",
 	"mcp_operation_events_actor_idx i",
-	"mcp_operation_events_request_idx i",
+	"mcp_operation_events_request_idx iw",
 	"mcp_operation_events_connection_idx i",
 	"mcp_operation_events_expiry_idx i",
-	"mcp_operation_events_step_idx iu",
+	"mcp_operation_events_step_idx iuw",
 	"mcp_operation_events_pkey iu",
 	"mcp_operation_events_pkey p",
 	"mcp_operation_events_classification c",

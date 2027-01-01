@@ -169,8 +169,8 @@ type ConnectionHistoryPage struct {
 	// NextCursor The cursor of the next page; null on the last page.
 	NextCursor nullable.Nullable[externalRef0.NextCursor] `json:"next_cursor"`
 
-	// RetainedSince Older records are no longer available.
-	RetainedSince time.Time `json:"retained_since"`
+	// RetentionStartsAt Older records are no longer available.
+	RetentionStartsAt time.Time `json:"retention_starts_at"`
 }
 
 // Problem What went wrong, as RFC 9457 has it. Branch on `code`; `title` is the HTTP status in words, and `detail` a sentence for people about this occurrence.

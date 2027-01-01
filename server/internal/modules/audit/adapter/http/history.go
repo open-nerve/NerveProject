@@ -38,7 +38,7 @@ func (h handler) ListConnectionHistory(ctx context.Context, req gen.ListConnecti
 	if err != nil {
 		return nil, err
 	}
-	out := gen.ListConnectionHistory200JSONResponse{Data: make([]gen.ConnectionEvent, len(page.Events)), NextCursor: nullable.NewNullNullable[string](), RetainedSince: page.RetainedSince}
+	out := gen.ListConnectionHistory200JSONResponse{Data: make([]gen.ConnectionEvent, len(page.Events)), NextCursor: nullable.NewNullNullable[string](), RetentionStartsAt: page.RetainedSince}
 	if page.Next != "" {
 		out.NextCursor = nullable.NewNullableWithValue(page.Next)
 	}

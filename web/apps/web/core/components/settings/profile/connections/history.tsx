@@ -167,13 +167,13 @@ function Results({
       </Failure>
     );
   const expired = [query.since, query.until].some(
-    (bound) => bound && Date.parse(bound) < Date.parse(result.retained_since)
+    (bound) => bound && Date.parse(bound) < Date.parse(result.retention_starts_at)
   );
   return (
     <>
       <p className="text-secondary" data-testid={expired ? "history-expired" : "history-retention"}>
         {expired ? t("account_settings.history.expired") : t("account_settings.history.retained")}{" "}
-        {renderMoment(result.retained_since, language)}
+        {renderMoment(result.retention_starts_at, language)}
       </p>
       {!result.data.length && (
         <p role="status" data-testid="history-empty">

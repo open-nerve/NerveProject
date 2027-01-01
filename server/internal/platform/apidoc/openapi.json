@@ -18110,7 +18110,7 @@
         "required": [
           "data",
           "next_cursor",
-          "retained_since"
+          "retention_starts_at"
         ],
         "properties": {
           "data": {
@@ -18122,7 +18122,7 @@
           "next_cursor": {
             "$ref": "#/components/schemas/NextCursor"
           },
-          "retained_since": {
+          "retention_starts_at": {
             "description": "Older records are no longer available.",
             "type": "string",
             "format": "date-time"

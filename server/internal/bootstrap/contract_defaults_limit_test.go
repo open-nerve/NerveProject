@@ -119,10 +119,10 @@ func (w issueWorld) checkLimit(t *testing.T, row limitDefaultCase, path string) 
 			var body map[string]json.RawMessage
 			decodeAnswer(t, raw, &body)
 			var cutoff time.Time
-			if err := json.Unmarshal(body["retained_since"], &cutoff); err != nil || cutoff.IsZero() {
+			if err := json.Unmarshal(body["retention_starts_at"], &cutoff); err != nil || cutoff.IsZero() {
 				t.Fatal("invalid retention boundary")
 			}
-			delete(body, "retained_since")
+			delete(body, "retention_starts_at")
 			b, _ := json.Marshal(body)
 			return string(b), cutoff
 		}
