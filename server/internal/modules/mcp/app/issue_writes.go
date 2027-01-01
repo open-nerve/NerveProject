@@ -3,12 +3,12 @@ package app
 import (
 	"context"
 	"errors"
-	"fmt"
 	"slices"
 	"strings"
 	"time"
 	"uuid"
 
+	"github.com/open-nerve/NerveProject/server/internal/modules/mcp/domain"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
@@ -21,6 +21,9 @@ type issueBuilder struct {
 	problem   Answer
 	err       error
 	terms     map[termKey][]ProjectTerm
+	reads     map[uuid.UUID]domain.Choices
+	issueKeys map[uuid.UUID]string
+	labels    map[termKey]map[uuid.UUID]string
 }
 type termKey struct {
 	project uuid.UUID
@@ -34,7 +37,8 @@ type issueTarget struct {
 }
 
 func PlanIssue(ctx context.Context, q Query, dir PeoplePort, details DetailPort, native NativePort) (OperationPlan, Answer, error) {
-	b := issueBuilder{q: q, read: q, directory: dir, details: details, native: native, terms: map[termKey][]ProjectTerm{}}
+	b := issueBuilder{q: q, read: q, directory: dir, details: details, native: native, terms: map[termKey][]ProjectTerm{},
+		issueKeys: map[uuid.UUID]string{}, labels: map[termKey]map[uuid.UUID]string{}}
 	if q.unfiltered != nil {
 		b.read.Projects = q.unfiltered
 	}
@@ -50,7 +54,7 @@ func PlanIssue(ctx context.Context, q Query, dir PeoplePort, details DetailPort,
 		target := b.target(ctx, "issue", false)
 		b.patch(ctx, target)
 		if text := arg(q.Args, "comment"); text != "" {
-			b.add(ctx, target, NativeStep{Right: "D.add", Text: text}, "留言 "+fmt.Sprintf("%q", text))
+			b.add(ctx, target, NativeStep{Right: "D.add", Text: text}, "留言")
 		}
 	case "W.batch", "W.children", "W.attach_children", "W.relate", "W.unrelate":
 		b.graph(ctx)
@@ -131,6 +135,7 @@ func (b *issueBuilder) resolve(ctx context.Context, raw string, read bool) issue
 		b.reject(Missing())
 		return issueTarget{}
 	}
+	b.issueKeys[i.ID] = key
 	return issueTarget{p, i.ID, key}
 }
 
@@ -141,11 +146,7 @@ func (b *issueBuilder) create(ctx context.Context, p Project, input object, pare
 		return
 	}
 	b.fields(ctx, p, input, &s)
-	label := fmt.Sprintf("新建 %q", s.Title)
-	if parent.key != "" {
-		label += " · 父项 " + parent.key
-	}
-	b.add(ctx, issueTarget{project: p, key: p.Identifier}, s, label)
+	b.add(ctx, issueTarget{project: p, key: p.Identifier}, s, "新建")
 }
 
 func changeRisk(p Project, right string, changes object, revision string) (bool, bool, bool) {
@@ -218,7 +219,7 @@ func (b *issueBuilder) patch(ctx context.Context, t issueTarget) {
 		}
 	}
 	b.fields(ctx, t.project, fields, &s)
-	b.add(ctx, t, s, "修改 "+describeInput(fields))
+	b.add(ctx, t, s, "修改")
 }
 func (b *issueBuilder) fields(ctx context.Context, p Project, input object, s *NativeStep) {
 	s.Priority = arg(input, "priority")

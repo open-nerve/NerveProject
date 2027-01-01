@@ -37,5 +37,9 @@ func (b *issueBuilder) discuss(ctx context.Context) {
 			s.Resource = id
 		}
 	}
-	b.add(ctx, t, s, s.Right+" · "+describeInput(object{"text": s.Text, "url": s.URL, "reaction": s.Reaction}))
+	action := map[string]string{
+		"D.add": "留言", "D.edit": "修改评论", "D.delete": "删除评论", "D.subscribe": "关注", "D.unsubscribe": "取消关注",
+		"D.react": "添加回应", "D.unreact": "移除回应", "W.link": "添加网址", "W.edit_link": "修改网址", "W.delete_link": "删除网址",
+	}
+	b.add(ctx, t, s, action[s.Right])
 }

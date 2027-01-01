@@ -274,6 +274,13 @@ func (p *nativePlan) update(ctx context.Context) error {
 		p.facts = append(p.facts, names.state, names.parent, names.cycle, names.modulesJoined, rel.mentions)
 	}
 	p.Changed = !c.None()
+	p.RemovedAssignees, p.RemovedLabels, p.RemovedModules = ascending(c.Assignees.Removed), ascending(c.Labels.Removed), ascending(c.Modules.Removed)
+	if c.Parent != nil && i.ParentID != nil {
+		p.RemovedParent = *i.ParentID
+	}
+	if c.Cycle != nil && c.Cycle.From != nil {
+		p.RemovedCycle = *c.Cycle.From
+	}
 	p.State = i.StateID
 	if c.StateID != nil {
 		p.State = *c.StateID

@@ -2,7 +2,9 @@ package app
 
 import (
 	"context"
+	"net/url"
 	"slices"
+	"time"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
@@ -44,6 +46,7 @@ func (p *nativePlan) comment(ctx context.Context) error {
 		return err
 	}
 	p.Revision = revision(comment.UpdatedAt)
+	p.ResourceAt = comment.CreatedAt.UTC().Format(time.RFC3339Nano)
 	p.facts = append(p.facts, comment.ActorID, comment.HTML)
 	if s.Right == "D.delete" {
 		p.files.Comment = s.Resource
@@ -103,6 +106,7 @@ func (p *nativePlan) personal(ctx context.Context) error {
 			return err
 		}
 		key.ResourceID = s.Resource
+		p.ResourceAt = comment.CreatedAt.UTC().Format(time.RFC3339Nano)
 		_, found, err = u.AddCommentReaction.d.Reactions.CommentReaction(ctx, key)
 		p.invoke = func(ctx context.Context) error {
 			if add {
@@ -142,6 +146,10 @@ func (p *nativePlan) link(ctx context.Context) error {
 			return err
 		}
 		p.facts = append(p.facts, current.URL, current.UpdatedAt)
+		p.ResourceAt = current.CreatedAt.UTC().Format(time.RFC3339Nano)
+		if u, err := url.Parse(current.URL); err == nil {
+			p.ResourceHost = u.Hostname()
+		}
 		if s.Right == "W.delete_link" {
 			p.invoke = func(ctx context.Context) error { return u.DeleteIssueLink.Execute(ctx, s.Resource) }
 			return nil

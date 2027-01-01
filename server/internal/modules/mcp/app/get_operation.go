@@ -152,10 +152,14 @@ func (e OperationEngine) report(ctx context.Context, q Query, r OperationRecord,
 	}
 	for _, rc := range r.Receipts {
 		row := object{"step": rc.Step + 1, "status": rc.Status, "action": rc.Code, "at": rc.At.UTC().Format(time.RFC3339Nano)}
+		visible := false
 		if len(rc.Resources) >= 2 {
 			p, ok := q.issueProject(rc.Resources[0])
+			visible = ok && p.Keys["W.delete"] && rc.Code == "W.delete" && !p.OwnOnly
 			if ok && e.Details != nil && rc.Code != "W.delete" && rc.Sequence > 0 && e.readable(ctx, q, p, rc.Resources[1], rc.Sequence) {
+				visible = true
 				row["key"] = fmt.Sprintf("%s-%d", p.Identifier, rc.Sequence)
+				row["url"] = fmt.Sprintf("%s/%s/browse/%s-%d", q.Issuer, q.Slug, p.Identifier, rc.Sequence)
 				row["revision"] = rc.Revision
 				row["ref"] = q.Ref("issue", p.ID, rc.Resources[1])
 				a.References = append(a.References, rc.Resources[1])
@@ -167,6 +171,10 @@ func (e OperationEngine) report(ctx context.Context, q Query, r OperationRecord,
 					}
 				}
 			}
+		}
+		if !visible {
+			effects = append(effects, row)
+			continue
 		}
 		if len(rc.Fields) > 0 {
 			row["fields"] = rc.Fields

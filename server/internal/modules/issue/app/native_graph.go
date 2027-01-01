@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"slices"
+	"strconv"
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/issue/domain"
@@ -109,6 +110,7 @@ func (p *nativePlan) removeRelation(ctx context.Context) error {
 	p.rows = append(p.rows, other.ID)
 	p.Projects = append(p.Projects, other.ProjectID)
 	p.Targets = []uuid.UUID{other.ID}
+	p.RelatedKey = project.Identifier + "-" + strconv.Itoa(other.SequenceID)
 	p.Relations = []uuid.UUID{r.ID}
 	p.Fields = []string{string(r.TypeFrom(s.Issue))}
 	p.facts = append(p.facts, r, other.IssueSummary, project.Identifier)

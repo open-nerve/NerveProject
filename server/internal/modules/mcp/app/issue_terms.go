@@ -2,27 +2,12 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"uuid"
 )
-
-// User-authored content remains quoted data in the sealed review. Do not
-// copy opaque references, IDs, or arbitrary credentials into approval text.
-func describeInput(m object) string {
-	cleaned := map[string]any{}
-	for k, v := range m {
-		switch k {
-		case "request_key", "preview", "project", "parent":
-			continue
-		}
-		cleaned[k] = v
-	}
-	raw, _ := json.Marshal(cleaned)
-	return string(raw)
-}
 
 func (b *issueBuilder) resolveList(ctx context.Context, p Project, kind string, values []string) []uuid.UUID {
 	var out []uuid.UUID
@@ -50,14 +35,15 @@ func (b *issueBuilder) resolveList(ctx context.Context, p Project, kind string, 
 }
 
 func (b *issueBuilder) person(ctx context.Context, p Project, kind, raw string) uuid.UUID {
-	if !p.Keys[map[string]string{"assign": "W.assign", "mention": "D.mention"}[kind]] {
+	read := "R." + kind
+	if !p.Keys[map[string]string{"assign": "W.assign", "mention": "D.mention"}[kind]] || !b.projectedReads(p)[read] {
 		b.reject(Missing())
 		return uuid.Nil()
 	}
 	q := b.q
 	q.Tool = "find_people"
 	q.Args = object{"query": raw}
-	a, err := findPeople(ctx, q, b.directory, p, kind)
+	a, err := findPeople(q.Scoped(ctx, read), q, b.directory, p, kind)
 	if err != nil {
 		b.failure(err)
 		return uuid.Nil()
@@ -79,6 +65,11 @@ func (b *issueBuilder) person(ctx context.Context, p Project, kind, raw string) 
 		b.reject(Missing())
 		return uuid.Nil()
 	}
+	k := termKey{p.ID, kind}
+	if b.labels[k] == nil {
+		b.labels[k] = map[uuid.UUID]string{}
+	}
+	b.labels[k][id] = arg(choices[0], "name")
 	return id
 }
 func (b *issueBuilder) dictionary(ctx context.Context, p Project, kind string) []ProjectTerm {
@@ -107,21 +98,27 @@ func (b *issueBuilder) term(ctx context.Context, p Project, kind, raw string) uu
 		}
 		selected = id
 	}
+	show := kind != "state" && kind != "label" || b.projectedReads(p)["R."+kind+"s"]
 	var choices []object
 	var result uuid.UUID
 	count := 0
 	for _, t := range b.dictionary(ctx, p, kind) {
-		if selected != uuid.Nil() && selected != t.ID || selected == uuid.Nil() && !strings.EqualFold(t.Name, raw) && (kind != "state" || !strings.EqualFold(t.Group, raw)) {
+		group := show && kind == "state" && strings.EqualFold(t.Group, raw)
+		if selected != uuid.Nil() && selected != t.ID || selected == uuid.Nil() && !strings.EqualFold(t.Name, raw) && !group {
 			continue
 		}
 		count++
 		result = t.ID
-		if len(choices) < 5 {
+		if show && len(choices) < 5 {
 			choices = append(choices, object{"name": shortName(t.Name), "group": t.Group, "ref": b.q.Ref(kind, p.ID, t.ID)})
 		}
 	}
 	if count == 1 {
 		return result
+	}
+	if !show {
+		b.reject(Invalid("unknown_"+kind, "请用户提供该项目中唯一且准确的名称。选择候选项需相应读取权限。"))
+		return uuid.Nil()
 	}
 	if count == 0 {
 		b.reject(Invalid("unknown_"+kind, "请核对项目中可用的 "+kind+" 名称或使用最新候选引用。"))
@@ -132,4 +129,81 @@ func (b *issueBuilder) term(ctx context.Context, p Project, kind, raw string) uu
 	a.Truncated = count > len(choices)
 	b.reject(a)
 	return uuid.Nil()
+}
+
+// The same text is shown in a preview and on the approval page. Keep the
+// step delimiters distinct from user content, including bidi controls, and
+// never interpret a client-supplied description as a server decision.
+func reviewText(raw string) string {
+	return strings.ReplaceAll(strconv.Quote(raw), "·", "\\u00b7")
+}
+
+// A default or a removed assignee can be absent from the user-supplied
+// fields. Select eligible members first, just as find_people does. Never
+// look up an unrestricted ID in the workspace directory.
+func (b *issueBuilder) reviewPeople(ctx context.Context, p Project, kind string, ids []uuid.UUID) map[uuid.UUID]string {
+	k := termKey{p.ID, kind}
+	if b.labels[k] == nil {
+		b.labels[k] = map[uuid.UUID]string{}
+	}
+	got := b.labels[k]
+	var unknown []uuid.UUID
+	for _, id := range ids {
+		if _, seen := got[id]; !seen {
+			unknown = append(unknown, id)
+			got[id] = ""
+		}
+	}
+	if len(unknown) == 0 {
+		return got
+	}
+	members, err := b.directory.Members(ctx, p.ID, kind)
+	if err != nil {
+		b.failure(err)
+		return nil
+	}
+	var eligible []uuid.UUID
+	for _, m := range members {
+		if (kind != "assign" || m.Assignable) && slices.Contains(unknown, m.Account) {
+			eligible = append(eligible, m.Account)
+		}
+	}
+	if len(eligible) > 0 {
+		profiles, err := b.directory.Names(ctx, eligible)
+		if err != nil {
+			b.failure(err)
+			return nil
+		}
+		for _, id := range eligible {
+			got[id] = shortName(personName(profiles[id]))
+		}
+	}
+	return got
+}
+
+func (b *issueBuilder) reviewTerms(ctx context.Context, p Project, kind string) map[uuid.UUID]string {
+	k := termKey{p.ID, kind}
+	if b.labels[k] == nil {
+		b.labels[k] = map[uuid.UUID]string{}
+		for _, term := range b.dictionary(ctx, p, kind) {
+			b.labels[k][term.ID] = shortName(term.Name)
+		}
+	}
+	return b.labels[k]
+}
+
+// A parent being removed may have become invisible under OwnOnly. Do not
+// resolve it through a wider scope or include even its ID in a summary.
+func (b *issueBuilder) priorParent(ctx context.Context, p Project, id uuid.UUID) string {
+	if key := b.issueKeys[id]; key != "" {
+		return key
+	}
+	_, key, err := b.read.loadDetail(b.read.Scoped(ctx, "R.issue"), b.details, DetailTarget{Project: p.ID, ID: id}, false)
+	if err != nil {
+		if _, failure := detailFailure(err); failure != nil {
+			b.failure(err)
+		}
+		return ""
+	}
+	return key
 }

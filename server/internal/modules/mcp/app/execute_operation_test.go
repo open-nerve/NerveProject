@@ -64,3 +64,30 @@ func TestReceiptFailureDoesNotSucceed(t *testing.T) {
 	}
 	_ = q
 }
+
+func TestReceiptRedactsLostTargets(t *testing.T) {
+	q, d := detailSample(t)
+	q.Tool = "get_operation"
+	q.Right = "C.receipt"
+	r := OperationRecord{Binding: q.Binding, ID: uuid.NewV7(), Tool: "create_issue", Status: "ok", StepCount: 1, UpdatedAt: q.Now, Receipts: []StepReceipt{{
+		Code: "W.create", Status: "ok", At: q.Now, Resources: []uuid.UUID{d.item.ProjectID, d.item.ID}, Sequence: 1, Events: 3, Count: 8, Fields: []string{"assignees"},
+	}}}
+	engine := OperationEngine{Details: d}
+	check := func(visible bool) {
+		a := engine.report(t.Context(), q, r, true, false)
+		row := a.Data["effects"].([]object)[0]
+		if a.Written || a.Status != "ok" || row["status"] != "ok" {
+			t.Fatal("lost confirmation")
+		}
+		for _, field := range []string{"key", "ref", "events", "fields", "affected", "url"} {
+			if (row[field] != nil) != visible {
+				t.Error("receipt visibility", field)
+			}
+		}
+	}
+	check(true)
+	d.item.ID = uuid.NewV7()
+	check(false)
+	q.Projects = nil
+	check(false)
+}

@@ -35,6 +35,11 @@ type NativeImpact struct {
 	Revision, Start, Due                                             string
 	Changed                                                          bool
 	Count                                                            int
+	// The inspected endpoint and removals feed the sealed review only.
+	// No historical URL, comment body or bearer is needed for this.
+	ResourceAt, ResourceHost, RelatedKey            string
+	RemovedParent, RemovedCycle                     uuid.UUID
+	RemovedAssignees, RemovedLabels, RemovedModules []uuid.UUID
 }
 
 // NativeReceipt records effects of a single native command inside its own

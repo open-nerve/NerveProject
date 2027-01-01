@@ -47,29 +47,11 @@ func (b *issueBuilder) add(ctx context.Context, t issueTarget, s NativeStep, lab
 	}
 	s.Expected = impact.Stamp
 	step := PlannedStep{Command: s, Impact: impact, Key: t.key}
-	step.Summary = t.key + " · " + label
-	if len(impact.Fields) > 0 {
-		step.Summary += " · " + strings.Join(impact.Fields, "/")
-	}
-	if impact.Start != "" || impact.Due != "" {
-		step.Summary += fmt.Sprintf(" · %s 至 %s (%s)", impact.Start, impact.Due, p.Timezone)
-	}
-	if impact.DefaultState {
-		step.Summary += " · 使用项目默认状态"
-	}
-	if impact.DefaultAssignee {
-		step.Summary += " · 使用默认负责人并自动订阅"
-	}
-	if s.Right == "W.delete" || s.Right == "D.delete" {
-		step.Summary += fmt.Sprintf(" · 共 %d 项，关联 %d 条，连带移除 %d 份文件", impact.Count, len(impact.Relations), len(impact.Files))
-	}
-	if !impact.Changed {
-		step.Summary += " · 当前无变更"
-	}
 	if !b.limits(&step, p) {
 		b.reject(Missing())
 		return
 	}
+	step.Summary = b.review(ctx, p, step, label)
 	b.plan.Steps = append(b.plan.Steps, step)
 }
 
@@ -81,7 +63,7 @@ func (b *issueBuilder) limits(step *PlannedStep, p Project) bool {
 		name, _, _ := strings.Cut(k, ":")
 		name, _, _ = strings.Cut(name, "@")
 		if on && (name == b.q.Right || name == step.Command.Right || name == "R.issue" || name == "C.resume" || name == "C.receipt" ||
-			strings.HasPrefix(name, "X.") || name == "W.assign" || name == "W.default" || name == "D.mention" || name == "F.delete") {
+			strings.HasPrefix(name, "X.") || sourceDependency(name)) {
 			keys[k] = true
 		}
 	}
@@ -97,4 +79,179 @@ func (b *issueBuilder) limits(step *PlannedStep, p Project) bool {
 		step.Limits = append(step.Limits, domain.Limit{Project: id, OwnOnly: other.OwnOnly, Epoch: other.Epoch, Keys: domain.Choices{"R.issue": true, "R.issue:issue": true}})
 	}
 	return true
+}
+
+// Build from the resolved command and the inspected facts. The encrypted
+// plan and its digest cover these labels, actual IDs and projected limits.
+func (b *issueBuilder) review(ctx context.Context, p Project, step PlannedStep, label string) string {
+	s, impact := step.Command, step.Impact
+	parts := []string{step.Key, label}
+	add := func(k, v string) {
+		if v != "" {
+			parts = append(parts, k+" "+v)
+		}
+	}
+	quoted := func(k, v string) {
+		if v != "" {
+			add(k, reviewText(v))
+		}
+	}
+	quoted("标题", s.Title)
+	quoted("描述", s.Description)
+	if s.Append != nil {
+		add("追加描述", reviewText(*s.Append))
+	}
+	if s.Replace != nil {
+		add("覆盖描述", reviewText(*s.Replace))
+	}
+	quoted("正文", s.Text)
+	quoted("网址", s.URL)
+	quoted("回应", s.Reaction)
+	quoted("优先级", s.Priority)
+	add("关联目标", impact.RelatedKey)
+	if impact.ResourceAt != "" {
+		add("原目标创建于", impact.ResourceAt)
+		if p.Keys["R.issue:include"] {
+			quoted("站点", impact.ResourceHost)
+		}
+	}
+	if s.SortOrder != nil {
+		add("排序", fmt.Sprint(*s.SortOrder))
+	}
+	if len(s.Clear) > 0 {
+		add("清除", strings.Join(s.Clear, "/"))
+	}
+	if impact.RemovedParent != uuid.Nil() {
+		add("移出原父项", b.priorParent(ctx, p, impact.RemovedParent))
+	}
+	add("父项", b.issueKeys[s.Parent])
+	if s.Unassigned {
+		parts = append(parts, "不指派负责人")
+	}
+	parts = append(parts, b.bindingLabels(ctx, p, step)...)
+	if len(impact.Fields) > 0 {
+		add("实际字段", strings.Join(impact.Fields, "/"))
+	}
+	if impact.Start != "" || impact.Due != "" {
+		add("开始日", impact.Start)
+		add("截止日", impact.Due)
+		quoted("时区", p.Timezone)
+	}
+	if s.Right == "W.delete" || s.Right == "D.delete" {
+		parts = append(parts, fmt.Sprintf("共 %d 项，关联 %d 条，连带移除 %d 份文件", impact.Count, len(impact.Relations), len(impact.Files)))
+	}
+	if !impact.Changed {
+		parts = append(parts, "当前无变更")
+	}
+	return strings.Join(parts, " · ")
+}
+
+func (b *issueBuilder) projectedReads(p Project) domain.Choices {
+	if b.reads == nil {
+		b.reads = map[uuid.UUID]domain.Choices{}
+	}
+	if _, ok := b.reads[p.ID]; !ok {
+		b.reads[p.ID] = domain.ReadCatalog().Project(p.Keys, false).Choices()
+	}
+	return b.reads[p.ID]
+}
+
+func (b *issueBuilder) bindingLabels(ctx context.Context, p Project, step PlannedStep) []string {
+	s, v := step.Command, step.Impact
+	var parts []string
+	canRead := func(right string) bool {
+		if !p.Keys[right] {
+			return false
+		}
+		reads := b.projectedReads(p)
+		if !reads[right] {
+			return false
+		}
+		for key := range reads {
+			if key == right || strings.HasPrefix(key, right+":") || strings.HasPrefix(key, right+"@") {
+				step.Limits[0].Keys[key] = true
+			}
+		}
+		return true
+	}
+	names := func(title, kind string, ids []uuid.UUID) {
+		if len(ids) == 0 || b.blocked() {
+			return
+		}
+		right := map[string]string{"state": "R.states", "label": "R.labels", "assign": "R.assign", "mention": "R.mention"}[kind]
+		var values map[uuid.UUID]string
+		// Planning terms already came from the original field-specific write
+		// check. Never make a new planning directory request for old bindings.
+		if right == "" {
+			if len(b.terms[termKey{p.ID, kind}]) > 0 {
+				values = b.reviewTerms(ctx, p, kind)
+			}
+		} else if canRead(right) {
+			scoped := b.q.Scoped(ctx, right)
+			if kind == "assign" || kind == "mention" {
+				values = b.reviewPeople(scoped, p, kind, ids)
+			} else {
+				values = b.reviewTerms(scoped, p, kind)
+			}
+		}
+		var shown []string
+		for _, id := range ids {
+			if name := values[id]; name != "" {
+				shown = append(shown, reviewText(name))
+			}
+		}
+		if n := len(ids) - len(shown); n > 0 {
+			shown = append(shown, fmt.Sprintf("%d 项未显示名称", n))
+		}
+		parts = append(parts, title+" "+strings.Join(shown, "、"))
+	}
+	if v.DefaultState {
+		parts = append(parts, "使用项目默认状态")
+		if v.State != uuid.Nil() {
+			names("状态", "state", []uuid.UUID{v.State})
+		}
+	} else if s.State != uuid.Nil() {
+		names("状态", "state", []uuid.UUID{s.State})
+	}
+	if v.DefaultAssignee {
+		parts = append(parts, "使用默认负责人并自动订阅")
+		names("负责人", "assign", v.Assignees)
+	}
+	if v.RemovedCycle != uuid.Nil() {
+		names("移出迭代", "cycle", []uuid.UUID{v.RemovedCycle})
+	}
+	if s.Cycle != uuid.Nil() {
+		names("加入迭代", "cycle", []uuid.UUID{s.Cycle})
+	}
+	names("提及", "mention", s.Mentions)
+	action := "设置"
+	if s.Right == "W.update" {
+		action = "覆盖"
+	}
+	for _, group := range []struct {
+		title, kind               string
+		set, add, remove, removed []uuid.UUID
+	}{
+		{"负责人", "assign", s.Assignees, s.AssigneesAdd, s.AssigneesRemove, v.RemovedAssignees},
+		{"标签", "label", s.Labels, s.LabelsAdd, s.LabelsRemove, v.RemovedLabels},
+		{"模块", "module", s.Modules, s.ModulesAdd, s.ModulesRemove, v.RemovedModules},
+	} {
+		names(action+group.title, group.kind, group.set)
+		names("增加"+group.title, group.kind, group.add)
+		if len(group.removed) > 0 {
+			names("移除"+group.title, group.kind, group.removed)
+		} else {
+			names("请求移除"+group.title, group.kind, group.remove)
+		}
+	}
+	return parts
+}
+
+func sourceDependency(key string) bool {
+	switch key {
+	case "W.title", "W.state", "W.priority", "W.labels", "W.parent", "W.description", "W.schedule", "W.assign", "W.default",
+		"R.assign", "R.mention", "D.mention", "F.delete":
+		return true
+	}
+	return false
 }
