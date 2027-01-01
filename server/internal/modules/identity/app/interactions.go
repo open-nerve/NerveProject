@@ -126,6 +126,12 @@ func (s *Delegations) withSession(ctx context.Context, workspace uuid.UUID, bind
 		if err != nil {
 			return err
 		}
+		// A logout does not lock the account. Hold this particular native
+		// session until the decision commits, before any qualification or
+		// browser locks. The later check still accounts for elapsed time.
+		if err := s.Store.ShareDelegationSession(ctx, actor.SessionID, actor.UserID, s.Clock.Now()); err != nil {
+			return err
+		}
 		if workspace != uuid.Nil() {
 			if err := s.Targets.ProtectConsentTarget(ctx, workspace, actor.UserID); err != nil {
 				return err

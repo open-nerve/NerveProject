@@ -77,6 +77,7 @@ type DelegationStore interface {
 	RegisterBrowser(context.Context, []byte, time.Time) (DelegatedBrowser, error)
 	BindBrowser(context.Context, []byte, uuid.UUID, uuid.UUID, time.Time, bool) (DelegatedBrowser, error)
 	ShareBrowser(context.Context, []byte) (DelegatedBrowser, error)
+	ShareDelegationSession(context.Context, uuid.UUID, uuid.UUID, time.Time) error
 	CreateInteraction(context.Context, DelegatedInteraction) error
 	GetInteraction(context.Context, []byte, bool) (DelegatedInteraction, error)
 	BindInteraction(context.Context, DelegatedInteraction, time.Time) error

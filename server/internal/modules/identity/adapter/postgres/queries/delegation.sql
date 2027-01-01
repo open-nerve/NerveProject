@@ -14,6 +14,12 @@ RETURNING *;
 -- name: ShareBrowser :one
 SELECT * FROM oauth_browsers WHERE locator = $1 FOR SHARE;
 
+-- name: ShareDelegationSession :one
+-- Serialize with logout and refresh-token reuse, which can revoke this
+-- credential without first taking the account lock.
+SELECT id FROM auth_sessions WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id)
+AND revoked_at IS NULL AND expires_at > sqlc.arg(now) FOR SHARE;
+
 -- name: CreateInteraction :exec
 INSERT INTO oauth_interactions(handle_hash,browser,generation,request,expires_at)
 VALUES ($1,$2,$3,$4,$5);

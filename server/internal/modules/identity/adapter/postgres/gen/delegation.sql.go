@@ -687,6 +687,26 @@ func (q *Queries) ShareBrowser(ctx context.Context, locator []byte) (OauthBrowse
 	return i, err
 }
 
+const shareDelegationSession = `-- name: ShareDelegationSession :one
+SELECT id FROM auth_sessions WHERE id = $1 AND user_id = $2
+AND revoked_at IS NULL AND expires_at > $3 FOR SHARE
+`
+
+type ShareDelegationSessionParams struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+	Now    time.Time
+}
+
+// Serialize with logout and refresh-token reuse, which can revoke this
+// credential without first taking the account lock.
+func (q *Queries) ShareDelegationSession(ctx context.Context, arg ShareDelegationSessionParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, shareDelegationSession, arg.ID, arg.UserID, arg.Now)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const shareGrant = `-- name: ShareGrant :one
 SELECT g.id, g.connection_id, g.version, g.user_id, g.client_id, g.client_digest, g.issuer, g.resource, g.redirect_uri, g.workspace_id, g.membership_epoch, g.selection, g.created_at, g.expires_at, g.revoked_at, g.last_used_at FROM oauth_grants g JOIN users u ON u.id=g.user_id
 WHERE g.id=$1 AND u.is_active FOR SHARE OF g

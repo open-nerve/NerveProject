@@ -32,6 +32,10 @@ func (s *Store) ShareBrowser(ctx context.Context, key []byte) (app.DelegatedBrow
 	v, err := s.queries(ctx).ShareBrowser(ctx, key)
 	return app.DelegatedBrowser(v), notFound(err)
 }
+func (s *Store) ShareDelegationSession(ctx context.Context, session, user uuid.UUID, now time.Time) error {
+	_, err := s.queries(ctx).ShareDelegationSession(ctx, gen.ShareDelegationSessionParams{ID: session, UserID: user, Now: now})
+	return notFound(err)
+}
 func (s *Store) CreateInteraction(ctx context.Context, v app.DelegatedInteraction) error {
 	return s.queries(ctx).CreateInteraction(ctx, gen.CreateInteractionParams{HandleHash: v.HandleHash, Browser: v.Browser, Generation: v.Generation, Request: v.Request, ExpiresAt: v.ExpiresAt})
 }
