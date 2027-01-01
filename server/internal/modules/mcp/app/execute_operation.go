@@ -244,7 +244,7 @@ func (e OperationEngine) execute(ctx context.Context, q Query, r OperationRecord
 		}
 	}
 	if stop && len(latest.Receipts) < latest.StepCount {
-		err = e.Store.End(ctx, r.ID, claim.LeaseEpoch, status, "target_changed", e.Now())
+		err = e.Store.EndExecution(ctx, r.ID, claim.LeaseEpoch, status, "target_changed", e.Now())
 	} else {
 		err = e.Store.Finish(ctx, r.ID, claim.LeaseEpoch, status, e.Now())
 	}

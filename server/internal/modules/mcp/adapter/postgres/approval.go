@@ -21,7 +21,7 @@ func (s *Store) BindApproval(ctx context.Context, user, id uuid.UUID, plan strin
 	return updated(n, err, app.ErrOperationState)
 }
 
-func (s *Store) Decide(ctx context.Context, user, id uuid.UUID, plan string, a *app.OperationApproval, now time.Time) error {
+func (s *Store) RecordDecision(ctx context.Context, user, id uuid.UUID, plan string, a *app.OperationApproval, now time.Time) error {
 	q, err := inTx(ctx)
 	if err != nil {
 		return err

@@ -26,7 +26,7 @@ func (f fixture) bind(t *testing.T, op app.OperationRecord, p app.OperationAppro
 }
 func (f fixture) decide(t *testing.T, op app.OperationRecord, a *app.OperationApproval, now time.Time) error {
 	t.Helper()
-	return f.tx.WithinTx(t.Context(), func(ctx context.Context) error { return f.s.Decide(ctx, op.Binding.User, op.ID, op.PlanDigest, a, now) })
+	return f.tx.WithinTx(t.Context(), func(ctx context.Context) error { return f.s.RecordDecision(ctx, op.Binding.User, op.ID, op.PlanDigest, a, now) })
 }
 func TestMCPOwnerApproval(t *testing.T) {
 	t.Parallel()
@@ -44,7 +44,7 @@ func TestMCPOwnerApproval(t *testing.T) {
 	if err := f.s.BindApproval(ctx, b.User, op.ID, op.PlanDigest, p, at); err == nil {
 		t.Fatal("bound outside transaction")
 	}
-	if err := f.s.Decide(ctx, b.User, op.ID, op.PlanDigest, nil, at); err == nil {
+	if err := f.s.RecordDecision(ctx, b.User, op.ID, op.PlanDigest, nil, at); err == nil {
 		t.Fatal("decided outside transaction")
 	}
 	f.recover(t, at.Add(time.Minute), 0)
@@ -133,7 +133,7 @@ func TestMCPApprovalRollbackAndExpiry(t *testing.T) {
 		}
 		fault := errors.New("decision rollback")
 		err := f.tx.WithinTx(ctx, func(ctx context.Context) error {
-			if err := f.s.Decide(ctx, op.Binding.User, op.ID, op.PlanDigest, nil, at); err != nil {
+			if err := f.s.RecordDecision(ctx, op.Binding.User, op.ID, op.PlanDigest, nil, at); err != nil {
 				return err
 			}
 			return fault

@@ -39,7 +39,7 @@ type ApprovalPort interface {
 	Recent(context.Context, uuid.UUID, time.Time) ([]ApprovalRecord, error)
 	Locate(context.Context, uuid.UUID, uuid.UUID) (ApprovalRecord, error)
 	Review(context.Context, ApprovalRecord, ConsentWorkspace, ApprovalSubject, bool, time.Time) ([]string, error)
-	Decide(context.Context, ApprovalRecord, ApprovalSubject, bool, time.Time, time.Time) error
+	RecordDecision(context.Context, ApprovalRecord, ApprovalSubject, bool, time.Time, time.Time) error
 }
 
 // The consumer calls these two methods on either side of the native

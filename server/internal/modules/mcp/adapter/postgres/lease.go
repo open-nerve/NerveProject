@@ -151,7 +151,7 @@ func (s *Store) Receipt(ctx context.Context, id uuid.UUID, epoch int64, r app.St
 func (s *Store) Finish(ctx context.Context, id uuid.UUID, epoch int64, status string, now time.Time) error {
 	return s.settle(ctx, id, epoch, status, "", now, false)
 }
-func (s *Store) End(ctx context.Context, id uuid.UUID, epoch int64, status, code string, now time.Time) error {
+func (s *Store) EndExecution(ctx context.Context, id uuid.UUID, epoch int64, status, code string, now time.Time) error {
 	return s.settle(ctx, id, epoch, status, code, now, true)
 }
 func (s *Store) settle(ctx context.Context, id uuid.UUID, epoch int64, status, code string, now time.Time, end bool) error {

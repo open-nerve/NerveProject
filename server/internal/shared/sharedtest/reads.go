@@ -15,6 +15,7 @@ import (
 // verb alone. TestEachPortMethodIsAReadOrAWrite holds the ports' methods to this
 // list and its own list of the writes.
 var reads = []string{
+	"Current", "Recent", "Locate", "Owned", "ApprovalBrowser", "NativeTree", "NativeRelations", "DeletionEffects", "Files", "Project",
 	"Dictionary", "EffectiveTools", "LatestComments", "LoadIssue", "LoadSection", "Members", "Names", "Settings",
 	"ActiveClientBindings", "RegisteredOAuthClient", "Resolve", "Revalidate", "PermissionUsersForWorkspace",
 	"Authenticate", "Recheck", "RecheckCurrent", "ProtectBrowser", "ProtectGrant", "ProtectLease",

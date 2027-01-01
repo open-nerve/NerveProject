@@ -64,7 +64,7 @@ type OperationStore interface {
 	ListOwned(context.Context, uuid.UUID, uuid.UUID, int) ([]OperationRecord, error)
 	ListPending(context.Context, uuid.UUID, time.Time, int) ([]OperationRecord, error)
 	BindApproval(context.Context, uuid.UUID, uuid.UUID, string, OperationApproval, time.Time) error
-	Decide(context.Context, uuid.UUID, uuid.UUID, string, *OperationApproval, time.Time) error
+	RecordDecision(context.Context, uuid.UUID, uuid.UUID, string, *OperationApproval, time.Time) error
 	Claim(context.Context, domain.Binding, uuid.UUID, time.Time, time.Time) (OperationRecord, error)
 	Renew(context.Context, uuid.UUID, int64, time.Time, time.Time) error
 	ProtectLease(context.Context, uuid.UUID) error
@@ -72,5 +72,5 @@ type OperationStore interface {
 	Current(context.Context, uuid.UUID) (OperationRecord, error)
 	Receipt(context.Context, uuid.UUID, int64, StepReceipt) error
 	Finish(context.Context, uuid.UUID, int64, string, time.Time) error
-	End(context.Context, uuid.UUID, int64, string, string, time.Time) error
+	EndExecution(context.Context, uuid.UUID, int64, string, string, time.Time) error
 }

@@ -106,12 +106,12 @@ func (o operationReviews) Review(ctx context.Context, before identity.ApprovalRe
 	return changes, nil
 }
 
-func (o operationReviews) Decide(ctx context.Context, r identity.ApprovalRecord, s identity.ApprovalSubject, allow bool, now, until time.Time) error {
+func (o operationReviews) RecordDecision(ctx context.Context, r identity.ApprovalRecord, s identity.ApprovalSubject, allow bool, now, until time.Time) error {
 	var stamp *mcp.OperationApproval
 	if allow {
 		subject := browserSubject(s)
 		subject.ApprovedAt, subject.ExpiresAt = now, until
 		stamp = &subject
 	}
-	return approvalError(o.store.Decide(ctx, s.UserID, r.ID, r.Digest, stamp, now))
+	return approvalError(o.store.RecordDecision(ctx, s.UserID, r.ID, r.Digest, stamp, now))
 }

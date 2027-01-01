@@ -77,6 +77,6 @@ func (s *Delegations) DecideApproval(ctx context.Context, id uuid.UUID, token st
 		if !now.Before(until) {
 			return shared.Forbidden()
 		}
-		return s.Reviews.Decide(ctx, r.item, r.subject, allow, now, until)
+		return s.Reviews.RecordDecision(ctx, r.item, r.subject, allow, now, until)
 	})
 }
