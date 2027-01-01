@@ -149,6 +149,7 @@ export function openDatabase(name: string): Database {
 }
 
 async function dump(serverUrl: string, name: string, file: string): Promise<void> {
+  if (name.startsWith("e2e_mcp_")) throw new Error("Private databases cannot be dumped");
   const user = decodeURIComponent(new URL(serverUrl).username);
   const { stdout } = await promisify(execFile)(
     "docker",

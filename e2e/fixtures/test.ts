@@ -1,3 +1,6 @@
+import { randomBytes } from "node:crypto";
+import { mkdtemp, rm } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 
 import { expect, test as base, type Page } from "@playwright/test";
@@ -7,6 +10,7 @@ import { createClockWorld, type ClockWorld } from "./clock";
 import { signInContext, type AuthTokens } from "./auth";
 import { createDatabase, openDatabase, templateDatabase, type Database } from "./db";
 import { inOwnWorld, ownDatabaseName } from "./own-world";
+import { privateProject, privateTest, privateWorker } from "./mcp-privacy";
 import { nerveFixtureTimeoutMs, startNerve, type Nerve } from "./server";
 import { storyContext } from "./story-context";
 import { startWebhookReceiver, type WebhookReceiver } from "./webhook";
@@ -14,6 +18,8 @@ import { startWebhookReceiver, type WebhookReceiver } from "./webhook";
 export { expect };
 
 interface WorkerFixtures {
+  /** A private worker's transient storage, outside the report tree. */
+  privateRoot: string | undefined;
   /** The worker's own database, a copy of the migrated template, with a pool for the assertions. */
   db: Database;
   /** The worker's own nerve serve, on that database. */
@@ -43,10 +49,26 @@ interface TestFixtures {
 
 /** Stories import test from here: every worker runs its own nerve on its own database. */
 export const test = base.extend<TestFixtures, WorkerFixtures>({
+  privateRoot: [
+    // oxlint-disable-next-line no-empty-pattern -- Playwright reads a fixture's dependencies from this pattern
+    async ({}, use, workerInfo) => {
+      if (!privateProject(workerInfo.project.name)) return use(undefined);
+      await privateWorker(async () => {
+        const root = await mkdtemp(path.join(os.tmpdir(), "nerve-mcp-"));
+        try {
+          await use(root);
+        } finally {
+          await rm(root, { recursive: true, force: true });
+        }
+      });
+    },
+    { scope: "worker", auto: true },
+  ],
   db: [
     // oxlint-disable-next-line no-empty-pattern -- Playwright reads a fixture's dependencies from this pattern
     async ({}, use, workerInfo) => {
-      const name = `e2e_w${workerInfo.workerIndex}`;
+      const prefix = privateProject(workerInfo.project.name) ? "e2e_mcp" : "e2e";
+      const name = `${prefix}_w${workerInfo.workerIndex}_${randomBytes(6).toString("hex")}`;
       await createDatabase(name, templateDatabase);
       const db = openDatabase(name);
       await use(db);
@@ -55,9 +77,9 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     { scope: "worker" },
   ],
   nerve: [
-    async ({ db }, use, workerInfo) => {
-      const logFile = path.join(workerInfo.project.outputDir, `nerve-w${workerInfo.workerIndex}.log`);
-      const nerve = await startNerve(db.url, logFile);
+    async ({ db, privateRoot }, use, workerInfo) => {
+      const logFile = path.join(privateRoot ?? workerInfo.project.outputDir, `nerve-w${workerInfo.workerIndex}.log`);
+      const nerve = await startNerve(db.url, logFile, {}, { silent: !!privateRoot });
       await use(nerve);
       await nerve.stop();
     },
@@ -74,11 +96,13 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
   api: async ({ nerve }, use) => {
     await use(createApi(nerve.baseURL));
   },
-  nerveWith: async ({ db }, use, testInfo) => {
+  nerveWith: async ({ db, privateRoot }, use, testInfo) => {
     const started: Nerve[] = [];
     await use(async (env) => {
       testInfo.setTimeout(testInfo.timeout + nerveFixtureTimeoutMs);
-      const nerve = await startNerve(db.url, testInfo.outputPath(`nerve-${started.length + 1}.log`), env);
+      const name = `nerve-${started.length + 1}.log`;
+      const logFile = privateRoot ? path.join(privateRoot, testInfo.testId, name) : testInfo.outputPath(name);
+      const nerve = await startNerve(db.url, logFile, env, { silent: !!privateRoot });
       started.push(nerve);
       return nerve;
     });
@@ -94,7 +118,7 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     ({ db }, use, info) =>
       inOwnWorld(info, async (own) => {
         own.database(db.name);
-        await use();
+        await privateTest(info, use);
       }),
     { auto: true },
   ],
