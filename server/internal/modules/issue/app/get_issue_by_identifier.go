@@ -100,7 +100,9 @@ func (u *GetIssueByIdentifier) find(ctx context.Context, workspaceID uuid.UUID, 
 	i, ok := domain.MatchIdentifier(asked, identifiers)
 	// Resolve against the full workspace first. A delegated lookup must
 	// also be an exact canonical key, even for a single folded match.
-	if !ok || (u.d.Locks.scope != nil && (identifiers[i] != strings.ToUpper(asked) || projects[i].ID != u.d.Locks.scope.ProjectID)) {
+	scope := u.d.Locks.scope
+	if !ok || (scope != nil || shared.ProjectScoped(ctx)) && identifiers[i] != strings.ToUpper(asked) ||
+		scope != nil && projects[i].ID != scope.ProjectID {
 		return uuid.UUID{}, domain.ErrIssueNotFound
 	}
 	id, found, err := u.d.Issues.IssueByNumber(ctx, projects[i].ID, number)

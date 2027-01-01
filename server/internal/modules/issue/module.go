@@ -220,6 +220,7 @@ type Module struct {
 // registered or injected after it (M4 design 6.6).
 func New(d Deps) *Module {
 	store := d.Ports.store
+	visible := app.ScopedProjects{VisibleProjects: d.Projects}
 	locks := app.NewLocks(d.Projects, store, d.Authorizer, d.WriteGate, d.Tx)
 	answers := app.NewAnswers(store, d.AttachmentCounter, d.Clock)
 	draftLocks := app.NewDraftLocks(locks, d.Workspaces, d.Projects, store)
@@ -265,7 +266,7 @@ func New(d Deps) *Module {
 			ListCommentAttachments: app.NewListCommentAttachments(attachments),
 			ListDraftAttachments:   app.NewListDraftAttachments(attachments),
 			SearchIssues: app.NewSearchIssues(app.SearchIssuesDeps{ReadTx: d.ReadTx, Authorizer: d.Authorizer, Workspaces: d.Workspaces,
-				Projects: d.Projects, Identifiers: d.Projects, Issues: store, Locks: locks, Answers: answers, Rows: store}),
+				Projects: visible, Identifiers: d.Projects, Issues: store, Locks: locks, Answers: answers, Rows: store}),
 			PublishDraft: app.NewPublishDraft(app.PublishDraftDeps{Locks: draftLocks, Decoder: httpadapter.IssueCreatePayloadDecoder{},
 				Creation: creation, Drafts: store, Transfer: d.DraftAssetTransfer}),
 			ListDrafts:      app.NewListDrafts(app.ListDraftsDeps{ReadTx: d.ReadTx, Locks: draftLocks, Workspaces: d.Workspaces, Projects: d.Projects, Drafts: store}),
@@ -278,10 +279,10 @@ func New(d Deps) *Module {
 			CreateIssueLink: app.NewCreateIssueLink(app.CreateIssueLinkDeps{Locks: locks, Links: store, Clock: d.Clock, Events: d.Events}),
 			ListIssueLinks:  app.NewListIssueLinks(app.ListIssueLinksDeps{Locks: locks, Links: store, ReadTx: d.ReadTx}),
 			ListMemberIssues: app.NewListMemberIssues(app.ListMemberIssuesDeps{ReadTx: d.ReadTx, Authorizer: d.Authorizer, Workspaces: d.Workspaces,
-				Members: d.Members, Projects: d.Projects, Listing: listing}),
-			ListWorkspaceIssues:     app.NewListWorkspaceIssues(app.ListWorkspaceIssuesDeps{ReadTx: d.ReadTx, Authorizer: d.Authorizer, Workspaces: d.Workspaces, Projects: d.Projects, Listing: listing}),
+				Members: d.Members, Projects: visible, Listing: listing}),
+			ListWorkspaceIssues:     app.NewListWorkspaceIssues(app.ListWorkspaceIssuesDeps{ReadTx: d.ReadTx, Authorizer: d.Authorizer, Workspaces: d.Workspaces, Projects: visible, Listing: listing}),
 			ListIssues:              app.NewListIssues(app.ListIssuesDeps{ReadTx: d.ReadTx, Locks: locks, Listing: listing}),
-			ListIssueActivities:     app.NewListIssueActivities(app.ListIssueActivitiesDeps{Locks: locks, Activities: store, Projects: d.Projects, ReadTx: d.ReadTx}),
+			ListIssueActivities:     app.NewListIssueActivities(app.ListIssueActivitiesDeps{Locks: locks, Activities: store, Projects: visible, ReadTx: d.ReadTx}),
 			ListDescriptionVersions: app.NewListDescriptionVersions(app.ListDescriptionVersionsDeps{Locks: locks, Versions: store, ReadTx: d.ReadTx}),
 			GetDescriptionVersion:   app.NewGetDescriptionVersion(app.GetDescriptionVersionDeps{Locks: locks, Versions: store}),
 			AddCommentReaction:      app.NewAddCommentReaction(app.AddCommentReactionDeps{Events: d.Events, Locks: locks, Comments: store, Reactions: store, Clock: d.Clock}),
@@ -313,7 +314,7 @@ func New(d Deps) *Module {
 			UnsubscribeIssue:     app.NewUnsubscribeIssue(subscriptions),
 			ListSubIssues:        app.NewListSubIssues(locks, answers, store, d.ReadTx),
 			AddSubIssues:         app.NewAddSubIssues(app.AddSubIssuesDeps{Events: d.Events, Locks: locks, Answers: answers, Issues: store, Clock: d.Clock}),
-			ListIssueRelations:   app.NewListIssueRelations(app.ListIssueRelationsDeps{Locks: locks, Answers: answers, Relations: store, Projects: d.Projects, ReadTx: d.ReadTx}),
+			ListIssueRelations:   app.NewListIssueRelations(app.ListIssueRelationsDeps{Locks: locks, Answers: answers, Relations: store, Projects: visible, ReadTx: d.ReadTx}),
 			CreateIssueRelations: app.NewCreateIssueRelations(app.CreateIssueRelationsDeps{Events: d.BatchEvents,
 				Locks: locks, Answers: answers, Relations: store, Clock: d.Clock,
 			}),
