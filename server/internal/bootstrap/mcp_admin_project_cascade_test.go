@@ -32,7 +32,7 @@ func TestMCPAdminProjectDeletionBindsIssueCascade(t *testing.T) {
 	w.send(t, "bob", http.MethodPatch, "/api/v0/issues/"+task.String(), `{"name":"Edited after review"}`, http.StatusOK)
 	deny(op)
 	op = d.approved(t, "manage_project", action)
-	w.send(t, "alice", http.MethodPost, relationsOf(other), relating("blocking", task), http.StatusCreated)
+	w.send(t, "alice", http.MethodPost, relationsOf(other), relating("blocked_by", task), http.StatusCreated)
 	deny(op)
 	op = d.approved(t, "manage_project", action)
 	// Another project is not part of the cascade merely because a single
@@ -48,7 +48,7 @@ func TestMCPAdminProjectIssueScopeRevision(t *testing.T) {
 	ops := createdProject(t, w.contract, w.base, w.tokens["alice"], "acme", "Other", "OPS")
 	task := w.newWorkItem(t)
 	other := w.newWorkItemIn(t, ops, `{"name":"Other"}`)
-	w.send(t, "alice", http.MethodPost, relationsOf(other), relating("blocking", task), http.StatusCreated)
+	w.send(t, "alice", http.MethodPost, relationsOf(other), relating("blocked_by", task), http.StatusCreated)
 	listSeedSQL(t, w, "UPDATE issues SET archived_at=now() WHERE id=$1", task)
 	d := e.delegateIssues(t, "alice", nil)
 	a, err := d.service.Access(t.Context(), d.token)
@@ -58,7 +58,7 @@ func TestMCPAdminProjectIssueScopeRevision(t *testing.T) {
 	ctx := memberQuery(t, d).PersonalScope(shared.WithActor(t.Context(), a.Actor()))
 	stamp := func(project uuid.UUID, want int) string {
 		t.Helper()
-		v, count, err := e.composition.issue.ScopeRevision(ctx, w.acme, project, w.web, ops)
+		v, count, err := e.composition.issue.ScopeRevision(ctx, w.acme, project, false, w.web, ops)
 		if err != nil || count != want || len(v) != 64 {
 			t.Fatal("unexpected work item footprint", count, err)
 		}
@@ -81,7 +81,7 @@ func TestMCPAdminProjectIssueScopeRevision(t *testing.T) {
 		t.Error("a new row revision with the same timestamp was ignored")
 	}
 	own := shared.WithProjectScope(ctx, d.user, w.acme, []shared.ProjectGrant{{ProjectID: w.web}, {ProjectID: ops, OwnOnly: true}})
-	if v, n, err := e.composition.issue.ScopeRevision(own, w.acme, w.web, w.web, ops); err == nil || n != 0 || v != "" {
+	if v, n, err := e.composition.issue.ScopeRevision(own, w.acme, w.web, false, w.web, ops); err == nil || n != 0 || v != "" {
 		t.Error("narrowed caller could infer effects")
 	}
 }

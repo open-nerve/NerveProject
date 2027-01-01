@@ -109,11 +109,11 @@ func (p adminProjectPort) inspect(ctx context.Context, s mcp.NativeStep, lock bo
 				if err != nil {
 					return check, err
 				}
-				items, count, err := p.issue.ScopeRevision(ctx, s.Workspace, s.Project, live...)
+				items, count, err := p.issue.ScopeRevision(ctx, s.Workspace, s.Project, lock, live...)
 				if err != nil {
 					return check, err
 				}
-				other, err := p.composition.cascadeStamp(ctx, s.Workspace, []uuid.UUID{s.Project}, false)
+				other, err := p.cascadeStamp(ctx, s.Workspace, []uuid.UUID{s.Project}, false)
 				if err != nil {
 					return check, err
 				}

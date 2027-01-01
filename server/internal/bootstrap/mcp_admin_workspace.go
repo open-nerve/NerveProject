@@ -130,6 +130,10 @@ func (c composition) workspaceImpact(ctx context.Context, ws uuid.UUID, cmd work
 				return i, "", shared.ErrNotVisible
 			}
 		}
+		issues, count, err := c.issue.ScopeRevision(ctx, ws, uuid.Nil(), lock, ids...)
+		if err != nil {
+			return i, "", err
+		}
 		files, err := c.asset.ScopeEffects(ctx, ws, uuid.Nil(), lock)
 		if err != nil {
 			return i, "", err
@@ -141,10 +145,6 @@ func (c composition) workspaceImpact(ctx context.Context, ws uuid.UUID, cmd work
 			i.Files = append(i.Files, f.ID)
 		}
 		rest, err := c.cascadeStamp(ctx, ws, ids, true)
-		if err != nil {
-			return i, "", err
-		}
-		issues, count, err := c.issue.ScopeRevision(ctx, ws, uuid.Nil(), ids...)
 		if err != nil {
 			return i, "", err
 		}
