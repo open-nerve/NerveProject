@@ -17,6 +17,9 @@ func (s *Store) ExpireMarkBatches(ctx context.Context, now time.Time) error {
 }
 
 func (s *Store) SelectPersonal(ctx context.Context, b app.ReadBatch) ([]uuid.UUID, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if _, ok := postgres.Tx(ctx); !ok {
 		return nil, fmt.Errorf("notification locks require a transaction")
 	}
@@ -28,6 +31,9 @@ func (s *Store) SelectPersonal(ctx context.Context, b app.ReadBatch) ([]uuid.UUI
 }
 
 func (s *Store) CommitPersonal(ctx context.Context, b app.ReadBatch, ids []uuid.UUID, r app.MarkRequest, tab string, ordinal int) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if _, ok := postgres.Tx(ctx); !ok {
 		return fmt.Errorf("notification receipts require a transaction")
 	}
