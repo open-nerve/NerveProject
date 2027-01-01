@@ -94,7 +94,7 @@ func (p *nativePlan) personal(ctx context.Context) error {
 		}
 		return nil
 	}
-	emoji, err := domain.ParseReaction(s.Reaction)
+	emoji, err := domain.ParsePickerReaction(s.Reaction)
 	if err != nil {
 		return err
 	}

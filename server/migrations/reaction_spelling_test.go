@@ -32,7 +32,7 @@ func TestReactionsAreWrittenInOneSpelling(t *testing.T) {
 		}
 		version = down.Version
 	}
-	file, err := os.ReadFile("../internal/modules/issue/domain/testdata/picker-reactions.txt")
+	file, err := os.ReadFile("../internal/modules/issue/domain/resources/picker-reactions.txt")
 	if err != nil {
 		t.Fatal(err)
 	}
