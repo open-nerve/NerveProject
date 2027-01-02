@@ -34,7 +34,7 @@ func (c composition) protocolHandler(invoke toolInvocation, recheck beforeReleas
 			return
 		}
 		release := a
-		report = p.Serve(w, r, mcp.Session{GrantID: a.Grant.ID,
+		report = p.Serve(w, r, mcp.Session{GrantID: a.Grant.ID, Language: a.Language,
 			Invoke: func(ctx context.Context, req mcp.ToolRequest) (mcp.ToolReply, error) {
 				return invoke(context.WithValue(ctx, receiptScopeKey{}, &release), a, req)
 			},

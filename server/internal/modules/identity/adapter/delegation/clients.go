@@ -20,7 +20,8 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/platform/outbound"
 )
 
-var errClient = errors.New("invalid_client")
+var errClient = app.ErrInvalidClient
+var errClientUnavailable = errors.New("client metadata unavailable")
 
 // ClientCredentials separates transport parsing from registered-method
 // authentication. Never mix a form secret, identifier and Basic credentials.
@@ -102,6 +103,13 @@ func DocumentLoader(fetch documentSource) func(context.Context, string) (app.Cli
 	const budget = 64 << 10
 	return func(ctx context.Context, id string) (app.ClientRegistration, time.Duration, error) {
 		r, err := fetch.GetNoRedirect(ctx, id, outbound.Limits{ConnectTimeout: time.Second, Timeout: 3 * time.Second, MaxBytes: budget})
+		if errors.Is(err, outbound.ErrTimeout) || errors.Is(err, context.DeadlineExceeded) {
+			return app.ClientRegistration{}, 0, context.DeadlineExceeded
+		}
+		if errors.Is(err, outbound.ErrUnreachable) || errors.Is(err, outbound.ErrUnresolvable) ||
+			r.StatusCode >= 500 || r.StatusCode == http.StatusTooManyRequests || r.StatusCode == http.StatusRequestTimeout {
+			return app.ClientRegistration{}, 0, errClientUnavailable
+		}
 		kind, _, parseErr := mime.ParseMediaType(r.ContentType)
 		var doc clientMetadata
 		if err != nil || parseErr != nil || kind != "application/json" || r.StatusCode != 200 || r.FinalURL != id || len(r.Body) > budget || json.Unmarshal(r.Body, &doc) != nil || doc.ID != id {

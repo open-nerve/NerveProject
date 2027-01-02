@@ -41,7 +41,7 @@ func (d *directorySample) Names(_ context.Context, ids []uuid.UUID) (map[uuid.UU
 func sampleDirectory(t *testing.T) (context.Context, Query, *directorySample) {
 	t.Helper()
 	q := querySample(t)
-	for _, right := range []string{"R.assign", "R.mention", "R.member", "R.project", "R.states", "R.labels", "R.features"} {
+	for _, right := range []string{"R.assign", "R.mention", "R.member", "R.member:project", "R.member:purpose", "R.member:query", "R.project", "R.states", "R.labels", "R.features", "R.states:cursor", "R.labels:cursor"} {
 		q.Projects[0].Keys[right] = true
 	}
 	q.Tool, q.Right = "find_people", "R.assign"

@@ -5,6 +5,8 @@ import (
 	"strings"
 )
 
+const issueListFields = "assignee open state state_group priority assignees labels cycle modules created_by start due archived mention subscriber sub_issue"
+
 // Released is deliberately opt-in, even for a new branch of a live tool.
 // Keep the planning inventory immutable for migration and coverage checks.
 func Released() Catalog { return AdminCatalog() }
@@ -48,7 +50,7 @@ func ReadCatalog() Catalog {
 				b.Input = fields("filters project? cursor? limit?")
 				b.Input["limit"] = Argument{Kind: "integer"}
 				f := Argument{Kind: "object", Required: b.Right == "R.list",
-					Fields: fields("assignee open state state_group priority assignees labels cycle modules created_by start due archived mention subscriber sub_issue")}
+					Fields: fields(issueListFields)}
 				if b.Right == "R.profile" {
 					f.Fields = fields("open state_group priority labels start due sub_issue")
 				}

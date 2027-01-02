@@ -41,6 +41,12 @@ type PlanEffect struct {
 	Changed, Freeze        bool
 	Count                  int
 	Users                  []uuid.UUID
+	// These review facts come from the same snapshot as Stamp. They never
+	// change the command or the users a write must protect.
+	OldMembers          []uuid.UUID
+	OldLead             *uuid.UUID
+	OldURL, LinkCreated string
+	LinkCount           int
 }
 
 func (c PlanCommand) CyclePatch() domain.CyclePatch {
@@ -167,6 +173,12 @@ func (u CommandChecks) Inspect(ctx context.Context, c PlanCommand) (PlanEffect, 
 		if h.module.ArchivedAt != nil {
 			return out, domain.ErrArchived
 		}
+		if c.Members != nil {
+			out.OldMembers = slices.Clone(h.module.MemberIDs)
+		}
+		if c.Lead != nil {
+			out.OldLead = h.module.LeadID
+		}
 		out.Users = accountsOf(c.Lead, c.Module().MemberIDs)
 		roles, err := u.Locks.projects.Roles(ctx, c.Project, out.Users)
 		if err != nil {
@@ -202,6 +214,10 @@ func (u CommandChecks) Inspect(ctx context.Context, c PlanCommand) (PlanEffect, 
 		if err := writable(h); err != nil {
 			return out, err
 		}
+		if c.Action != "link" {
+			out.OldURL = h.link.URL
+			out.LinkCreated = h.link.CreatedAt.UTC().Format(time.RFC3339Nano)
+		}
 		if c.Action != "delete_link" {
 			link, err := domain.CheckNewModuleLink(domain.NewModuleLink{URL: c.URL})
 			if err != nil {
@@ -218,6 +234,7 @@ func (u CommandChecks) Inspect(ctx context.Context, c PlanCommand) (PlanEffect, 
 				return out, err
 			}
 			facts = append(facts, links)
+			out.LinkCount = len(links)
 		}
 		items, err := read(ctx, c.Project, c.ID, nil)
 		if err != nil {

@@ -195,6 +195,7 @@ sql:
     schema:
       - migrations/sql/00076_mcp_operations.sql
       - migrations/sql/00078_mcp_files.sql
+      - migrations/sql/00081_mcp_choices.sql
     queries: internal/modules/mcp/adapter/postgres/queries
     gen:
       go:

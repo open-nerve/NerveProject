@@ -13,6 +13,7 @@ func TestMCPAdminProjectLeadCreationVersusUpdate(t *testing.T) {
 	e := newExchangeRig(t)
 	w := e.world
 	d := e.delegateIssues(t, "alice", nil)
+	d.setLanguage(t, "zh-CN")
 	q := memberQuery(t, d)
 	args := map[string]any{"name": "Design", "identifier": "DSN", "visibility": "private", "lead": projectLeadRef(t, d)}
 	change := map[string]any{"action": "update", "project": "WEB", "changes": map[string]any{"lead": q.Ref("assign", w.web, w.ids["bob"])}}
@@ -58,6 +59,7 @@ func TestMCPAdminProjectDeletionWithoutAssets(t *testing.T) {
 	e := newExchangeRig(t)
 	w := e.world
 	d := e.delegateIssues(t, "alice", []string{"F.delete", "X.file"})
+	d.setLanguage(t, "zh-CN")
 	op, _, _, _ := d.approveAs(t, "manage_project", map[string]any{"action": "delete", "project": "WEB"}, "清理 0 份文件")
 	d.tool(t, "continue_operation", op, "ok")
 	if len(queryIDs(t, w.pool, "SELECT id FROM projects WHERE id=$1 AND deleted_at IS NOT NULL", w.web)) != 1 {
@@ -98,6 +100,7 @@ func TestMCPAdminProjectLabelImpact(t *testing.T) {
 	e := newExchangeRig(t)
 	w := e.world
 	d := e.delegateIssues(t, "alice", nil)
+	d.setLanguage(t, "zh-CN")
 	q := memberQuery(t, d)
 	ref := q.Ref("label", w.web, w.bug)
 	args := map[string]any{"project": "WEB", "kind": "label", "action": "create", "parent": ref, "name": "UI"}
@@ -130,6 +133,7 @@ func TestMCPAdminProjectFileCascade(t *testing.T) {
 	w.send(t, "alice", http.MethodPost, "/api/v0/projects/"+w.web.String()+"/issues", `{"name":"A"}`, http.StatusCreated)
 	id := queryIDs(t, w.pool, "SELECT id FROM issues WHERE project_id=$1", w.web)[0]
 	d := e.delegateIssues(t, "alice", nil)
+	d.setLanguage(t, "zh-CN")
 	remove := map[string]any{"action": "delete", "project": "WEB"}
 	op := d.approved(t, "manage_project", remove)
 	prepareAssetHTTP(t, w, "alice", "ISSUE_ATTACHMENT", attachmentScope("issue", id), "pending.txt", "text/plain", 1)

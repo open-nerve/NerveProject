@@ -8,18 +8,34 @@ import (
 	"uuid"
 )
 
-func (e OperationEngine) storeFailure(err error) Answer {
+func (q Query) missingOperation() Answer {
+	return Answer{Status: "failed", Code: "not_found", Summary: q.Text(
+		"当前连接无法核实这条回执。请本人核对原连接记录和实际结果，勿重发或换键重做。",
+		"This connection cannot verify that receipt. Ask the user to check the original connection history and actual result. Do not "+
+			"resubmit or change the request key.",
+	)}
+}
+func (q Query) storeFailure(err error) Answer {
 	switch {
 	case errors.Is(err, ErrOperationExpired):
-		return Answer{Status: "failed", Code: "request_key_expired", Summary: "原记录已过期。请本人核对实际结果，勿换键重做。"}
+		return Answer{Status: "failed", Code: "request_key_expired", Summary: q.Text(
+			"原记录已过期。请本人核对实际结果，勿换键重做。",
+			"The original record expired. Ask the user to verify the outcome. Do not retry with a new key.",
+		)}
 	case errors.Is(err, ErrOperationConflict):
-		return Invalid("request_key_conflict", "此键已用于另一组参数。请查询原操作，只有新的意图才用新键。")
+		return Invalid("request_key_conflict", q.Text(
+			"此键已用于另一组参数。请查询原操作，只有新的意图才用新键。",
+			"This request key was used with different arguments. Check the original operation. Use a new key only for a new intent.",
+		))
 	case errors.Is(err, ErrOperationNotFound):
-		return Missing()
+		return q.missingOperation()
 	case errors.Is(err, ErrOperationState):
-		return Answer{Status: "failed", Code: "operation_unavailable", Summary: "计划不可执行，请核对原操作。"}
+		return Answer{Status: "failed", Code: "operation_unavailable", Summary: q.Text("计划不可执行，请核对原操作。", "The plan cannot run. Check the original operation.")}
 	}
-	return Answer{Status: "unknown", Code: "receipt_unavailable", Summary: "暂时无法证明结果。请本人核对连接记录，勿重复提交。"}
+	return Answer{Status: "unknown", Code: "receipt_unavailable", Summary: q.Text(
+		"暂时无法证明结果。请本人核对连接记录，勿重复提交。",
+		"Cannot verify the outcome right now. Ask the user to check the connection history. Do not resubmit.",
+	)}
 }
 func (e OperationEngine) lookup(ctx context.Context, q Query, key string) Answer {
 	var r OperationRecord
@@ -27,31 +43,38 @@ func (e OperationEngine) lookup(ctx context.Context, q Query, key string) Answer
 	if raw, ok := q.Args["operation_ref"].(string); ok {
 		id, ok := q.operationID(raw)
 		if !ok {
-			return Missing()
+			return q.missingOperation()
 		}
 		r, err = e.Store.Get(ctx, q.Binding, id, e.Now())
 	} else if key != "" && q.Right == "C.key" {
 		name, _ := q.Args["tool"].(string)
 		r, err = e.Store.Find(ctx, q.Binding, name, keyDigest(key), e.Now())
 	} else {
-		return Missing()
+		return q.missingOperation()
 	}
 	if err != nil {
-		return e.storeFailure(err)
+		return q.storeFailure(err)
 	}
 	if r.Binding != q.Binding {
-		return Missing()
+		return q.missingOperation()
 	}
 	if q.Right == "C.resume" && operationState(r).CanClaim(e.Now()) && len(r.Plan) > 0 {
-		if a := r.Approval; a != nil && !e.approvalActive(ctx, a) {
-			return e.report(ctx, q, r, true, false)
+		if a := r.Approval; a != nil {
+			if check := e.approvalCheck(ctx, a); errors.Is(check, ErrOperationCheck) {
+				return e.uncertain(q, r.ID)
+			} else if check != nil {
+				return e.report(ctx, q, r, true, false)
+			}
 		}
 		return e.execute(ctx, q, r)
 	}
 	return e.report(ctx, q, r, true, false)
 }
-func (e OperationEngine) approvalActive(ctx context.Context, a *OperationApproval) bool {
-	return a != nil && (a.ApprovedAt.IsZero() || e.Now().Before(a.ExpiresAt)) && e.CheckApproval != nil && e.CheckApproval(ctx, *a) == nil
+func (e OperationEngine) approvalCheck(ctx context.Context, a *OperationApproval) error {
+	if e.CheckApproval == nil || !a.ApprovedAt.IsZero() && !e.Now().Before(a.ExpiresAt) {
+		return ErrOperationState
+	}
+	return e.CheckApproval(ctx, *a)
 }
 func (e OperationEngine) reload(ctx context.Context, q Query, id uuid.UUID, wrote bool) Answer {
 	current, err := e.Store.Get(ctx, q.Binding, id, e.Now())
@@ -62,20 +85,33 @@ func (e OperationEngine) reload(ctx context.Context, q Query, id uuid.UUID, wrot
 }
 func (e OperationEngine) uncertain(q Query, id uuid.UUID) Answer {
 	ref := q.OperationReference(id)
-	return Answer{Status: "unknown", Code: "check_receipt", Summary: "执行结果待核对。稍后只查一次回执，不能重发。", Data: object{"operation_ref": ref, "request_id": e.RequestID},
+	return Answer{Status: "unknown", Code: "check_receipt", Summary: q.Text(
+		"执行结果待核对。稍后只查一次回执，不能重发。",
+		"Outcome unverified. Check the receipt once later. Do not resubmit.",
+	), Data: object{"operation_ref": ref, "request_id": e.RequestID},
 		Next: &Next{Tool: "get_operation", Arguments: object{"operation_ref": ref}}}
 }
 func previewAnswer(q Query, p OperationPlan) Answer {
 	steps := []string{}
-	a := Answer{Status: "previewed", Summary: fmt.Sprintf("仅预览，共 %d 步，尚未执行。确认意图后请重新提交。", len(p.Steps)),
+	a := Answer{Status: "previewed", Summary: fmt.Sprintf(q.Text(
+		"仅预览，共 %d 步，尚未执行。确认意图后请重新提交。",
+		"Preview only. Steps: %d. Nothing has run. Confirm intent before submitting again.",
+	), len(p.Steps)),
 		Data: object{"approval_required": p.Approval || p.HighRisk, "high_risk": p.HighRisk, "steps": len(p.Steps)}}
+	if !q.choiceDeadline.IsZero() {
+		a.Summary += q.Text("本次仅列动作和目标，已省去正文。", " Only actions and targets are shown. Text is omitted.")
+	}
 	for _, s := range p.Steps {
-		steps = append(steps, s.Summary)
+		change := s.Summary
+		if !q.choiceDeadline.IsZero() {
+			change = s.Command.Right + " · " + s.Key
+		}
+		steps = append(steps, change)
 		a.Data["changes"] = steps
 		if _, _, err := q.Render(a, 4096); err != nil {
 			a.Data["changes"] = steps[:len(steps)-1]
 			a.Truncated = true
-			a.Summary = "预览未完整显示，尚未执行。请缩小范围逐项核对。"
+			a.Summary = q.Text("预览未完整显示，尚未执行。请缩小范围逐项核对。", "The preview is incomplete. Nothing has run. Narrow the scope and review each item.")
 			break
 		}
 	}
@@ -84,7 +120,7 @@ func previewAnswer(q Query, p OperationPlan) Answer {
 
 func (e OperationEngine) report(ctx context.Context, q Query, r OperationRecord, replayed, wrote bool) Answer {
 	if r.Binding != q.Binding {
-		return Missing()
+		return q.missingOperation()
 	}
 	ref := q.OperationReference(r.ID)
 	args := object{"operation_ref": ref}
@@ -94,7 +130,16 @@ func (e OperationEngine) report(ctx context.Context, q Query, r OperationRecord,
 	a := Answer{Status: r.Status, Code: r.FailureCode, Written: wrote, Data: data}
 	resume := false
 	if r.Status == "approval_required" || r.Status == "partial" || r.Status == "prepared" {
-		valid := len(r.Plan) > 0 && e.Now().Before(r.ExpiresAt) && CanReview(r, e.Vault, q.currentLimits()) && (r.Approval == nil || e.approvalActive(ctx, r.Approval))
+		valid := len(r.Plan) > 0 && e.Now().Before(r.ExpiresAt) && CanReview(r, e.Vault, q.currentLimits())
+		if valid && r.Approval != nil {
+			check := e.approvalCheck(ctx, r.Approval)
+			if errors.Is(check, ErrOperationCheck) {
+				pending := e.uncertain(q, r.ID)
+				pending.Written = wrote
+				return pending
+			}
+			valid = check == nil
+		}
 		if !valid {
 			if n == 0 {
 				a.Status = "failed"
@@ -107,49 +152,61 @@ func (e OperationEngine) report(ctx context.Context, q Query, r OperationRecord,
 	}
 	switch a.Status {
 	case "approval_required":
-		a.Summary = "尚未执行。请本人在 Nerve 核对并批准，再查操作状态。"
+		a.Summary = q.Text("尚未执行。请本人在 Nerve 核对并批准，再查操作状态。", "Nothing has run. Ask the user to review and approve in Nerve, then check operation status.")
 		data["approval_url"] = q.Issuer + "/settings/connections#approval=" + r.ID.String()
 		data["high_risk"] = r.HighRisk
 		data["expires_at"] = r.ExpiresAt.UTC().Format(time.RFC3339)
 	case "prepared":
-		a.Summary = "计划已准备，尚未执行。用户明确要求执行时只传操作引用继续。"
+		deadline := r.ExpiresAt
+		if until := operationState(r).ApprovalUntil; !until.IsZero() && until.Before(deadline) {
+			deadline = until
+		}
+		data["expires_at"] = deadline.UTC().Format(time.RFC3339)
+		a.Summary = q.Text("计划已准备，尚未执行。用户明确要求执行时只传操作引用继续。", "The plan is ready. Nothing has run. Continue with only operation_ref if the user explicitly requests execution.")
 	case "partial":
-		a.Summary = fmt.Sprintf("已提交 %d/%d 步。", n, r.StepCount)
+		a.Summary = fmt.Sprintf(q.Text("已提交 %d/%d 步。", "Committed %d/%d steps."), n, r.StepCount)
 		if resume {
-			a.Summary += "仅继续已确认未提交的步骤。"
+			a.Summary += q.Text("仅继续已确认未提交的步骤。", " Continue only steps confirmed uncommitted.")
 		} else {
-			a.Summary += "原计划不能继续，请核对余项。"
+			a.Summary += q.Text("原计划不能继续，请核对余项。", " This plan cannot continue. Check the remaining steps.")
 		}
 	case "pending":
-		a.Summary = "正在执行，稍后查一次回执，不能重发。"
+		a.Summary = q.Text("正在执行，稍后查一次回执，不能重发。", "Execution in progress. Check the receipt once later. Do not resubmit.")
 	case "unknown":
-		a.Summary = "有步骤尚未查清，请本人核对，不要重试写入。"
+		a.Summary = q.Text("有步骤尚未查清，请本人核对，不要重试写入。", "Some steps are unverified. Ask the user to check. Do not retry the write.")
 	case "failed":
-		a.Summary = "操作未执行或计划已失效，请核对权限、目标和审批记录。"
+		a.Summary = q.Text("操作未执行或计划已失效，请核对权限、目标和审批记录。", "The operation did not run or the plan expired. Check permissions, targets and approvals.")
 	case "ok":
-		a.Summary = fmt.Sprintf("已核实完成 %d 步。", n)
+		a.Summary = fmt.Sprintf(q.Text("已核实完成 %d 步。", "Verified completed steps: %d."), n)
 	case "unchanged":
-		a.Summary = "已核对，所有步骤都没有实际变化。"
+		a.Summary = q.Text("已核对，所有步骤都没有实际变化。", "Verified that no step made any changes.")
 	}
 	if replayed {
-		a.Summary += "本次仅查询，未重复执行。"
+		a.Summary += q.Text("本次仅查询，未重复执行。", " Status checked only. No action was repeated.")
 	}
 	if resume {
 		if kind := HandoffKind(r, e.Vault); kind != "" {
 			resume = false
 			a.Status = "pending"
-			a.Summary = "请本人打开同源页面继续，客户端只能查询，不能代为操作。"
+			a.Summary = q.Text("请本人打开同源页面继续，客户端只能查询，不能代为操作。", "Ask the user to continue on the same-origin page. The client can only check status.")
 			data["handoff"] = kind
 			data["approval_url"] = q.Issuer + "/settings/connections#approval=" + r.ID.String()
 			data["expires_at"] = operationState(r).ApprovalUntil.UTC().Format(time.RFC3339)
 			if kind == "webhook" || kind == "invitations" {
 				data["stage"] = "waiting_owner"
-				a.Summary = "请批准人回原浏览器提交并领取一次性内容。代理只需查询结果，请勿向本人索取密钥或邀请链接。"
+				a.Summary = q.Text(
+					"请批准人回原浏览器提交并领取一次性内容。代理只需查询结果，请勿向本人索取密钥或邀请链接。",
+					"Ask the approver to return to the original browser to submit and collect the one-time result. Only check status. Never ask "+
+						"for secrets or invitation links.",
+				)
 			}
 			if kind == "upload" {
 				data["stage"] = "waiting_upload"
 			}
 		}
+	}
+	if (a.Status == "prepared" || a.Status == "approval_required") && !q.Persistent && !q.GrantExpiresAt.IsZero() {
+		a.Summary += q.Text("临时连接到期后不能沿用此计划。", " This plan cannot be reused after the temporary connection expires.")
 	}
 	if resume {
 		a.Next = &Next{Tool: "continue_operation", Arguments: args}
@@ -169,32 +226,12 @@ func (e OperationEngine) report(ctx context.Context, q Query, r OperationRecord,
 	}
 	for _, rc := range r.Receipts {
 		row := object{"step": rc.Step + 1, "status": rc.Status, "action": rc.Code, "at": rc.At.UTC().Format(time.RFC3339Nano)}
-		visible := false
-		if len(rc.Resources) >= 2 {
-			p, ok := q.issueProject(rc.Resources[0])
-			visible = ok && p.Keys["W.delete"] && rc.Code == "W.delete" && !p.OwnOnly
-			if ok && e.Details != nil && rc.Code != "W.delete" && rc.Sequence > 0 && e.readable(ctx, q, p, rc.Resources[1], rc.Sequence) {
-				visible = true
-				row["key"] = fmt.Sprintf("%s-%d", p.Identifier, rc.Sequence)
-				row["url"] = fmt.Sprintf("%s/%s/browse/%s-%d", q.Issuer, q.Slug, p.Identifier, rc.Sequence)
-				row["revision"] = rc.Revision
-				row["ref"] = q.Ref("issue", p.ID, rc.Resources[1])
-				a.References = append(a.References, rc.Resources[1])
-				if len(rc.Targets)+len(rc.Unchanged) > 0 {
-					e.graphEffects(ctx, q, rc, row)
-				} else if len(rc.Resources) >= 3 {
-					if kind := resourceKind(rc.Code); kind != "" {
-						row["resource_ref"] = q.Ref(kind, p.ID, rc.Resources[2])
-					}
-				}
-			}
-		}
-		if !visible {
+		if !e.issueEffect(ctx, q, rc, row) {
 			effects = append(effects, row)
 			continue
 		}
-		if len(rc.Fields) > 0 {
-			row["fields"] = rc.Fields
+		if rc.Code != "W.delete" {
+			a.References = append(a.References, rc.Resources[1])
 		}
 		if rc.Count > 0 {
 			row["affected"] = rc.Count
@@ -217,7 +254,7 @@ func (e OperationEngine) report(ctx context.Context, q Query, r OperationRecord,
 			effects[i] = object{"step": rc.Step + 1, "action": rc.Code, "status": rc.Status, "key": effects[i]["key"]}
 		}
 		a.Truncated = true
-		a.Summary += "每步仅列简要结果。"
+		a.Summary += q.Text("每步仅列简要结果。", " Only a brief result is shown for each step.")
 	}
 	return a
 }
@@ -231,14 +268,6 @@ func resourceKind(right string) string {
 		return "relation"
 	}
 	return ""
-}
-
-func (e OperationEngine) readable(ctx context.Context, q Query, p Project, id uuid.UUID, seq int) bool {
-	if !p.Keys["R.issue:issue"] {
-		return false
-	}
-	i, _, err := q.loadDetail(q.Scoped(ctx, "R.issue"), e.Details, DetailTarget{Project: p.ID, ID: id}, false)
-	return err == nil && i.ID == id && i.SequenceID == seq
 }
 
 func (e OperationEngine) graphEffects(ctx context.Context, q Query, rc StepReceipt, row object) {
@@ -281,11 +310,11 @@ func (e OperationEngine) Committed(ctx context.Context, q Query) (Answer, error)
 	raw, _ := q.Args["operation_ref"].(string)
 	id, ok := q.operationID(raw)
 	if !ok || q.Right != "C.receipt" {
-		return Missing(), nil
+		return q.missingOperation(), nil
 	}
 	r, err := e.Store.Get(ctx, q.Binding, id, e.Now())
 	if err != nil {
-		return e.storeFailure(err), nil
+		return q.storeFailure(err), nil
 	}
 	if len(r.Receipts) == 0 {
 		return e.uncertain(q, id), nil

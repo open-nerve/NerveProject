@@ -150,6 +150,7 @@ func TestTheGrantsFileCoversEveryRelationAndFunction(t *testing.T) {
 		"oauth_grants":                dml,
 		"oauth_credentials":           dml,
 		"delegation_events":           dml,
+		"mcp_choices":                 {"SELECT", "INSERT", "DELETE"},
 		"mcp_file_reservations":       {"SELECT", "INSERT"},
 		"mcp_operation_keys":          dml,
 		"mcp_operations":              dml,

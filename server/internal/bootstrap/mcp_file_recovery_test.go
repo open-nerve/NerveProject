@@ -3,14 +3,28 @@ package bootstrap
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	assetdomain "github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
 	"github.com/open-nerve/NerveProject/server/internal/modules/mcp"
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
+
+func TestMCPUploadReceiptWithoutMetadataGrant(t *testing.T) {
+	t.Parallel()
+	project := uuid.NewV7()
+	q := mcp.Query{Projects: []mcp.Project{{ID: project, Keys: mcp.Choices{"F.upload": true}}}}
+	r := mcp.OperationRecord{Receipts: []mcp.StepReceipt{{Code: "F.upload", Resources: []uuid.UUID{project, uuid.NewV7()}}}}
+	a := mcp.Answer{Status: "ok", Data: planArgs{}}
+	err := (composition{}).fileProgress(t.Context(), q, r, &a)
+	if err != nil || a.Data["stage"] != "unavailable" || !strings.Contains(a.Summary, "无法核对") || a.Data["file_ref"] != nil {
+		t.Fatal("must distinguish a committed step from verified binding", err, a.Summary)
+	}
+}
 
 func TestMCPUploadLostSettlement(t *testing.T) {
 	t.Parallel()

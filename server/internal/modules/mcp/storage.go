@@ -11,6 +11,10 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
+func NewChoiceStore(pool *pgxpool.Pool, manager shared.TxManager) app.ChoiceStore {
+	return repository.New(pool, manager)
+}
+
 type FileReservation = app.FileReservation
 type FileStore = app.FileStore
 
@@ -31,6 +35,7 @@ var (
 	ErrOperationConflict = app.ErrOperationConflict
 	ErrOperationState    = app.ErrOperationState
 	ErrOperationLease    = app.ErrOperationLease
+	ErrOperationCheck    = app.ErrOperationCheck
 )
 
 func auditedStore(pool *pgxpool.Pool, manager shared.TxManager, record RecordOperation) *repository.Store {

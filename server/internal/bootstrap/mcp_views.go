@@ -111,8 +111,12 @@ func (c composition) prepareViews(ctx context.Context, q mcp.Query) (planResult,
 	if cmd.Action == "create" {
 		name = cmd.Create.Name
 	}
-	title := map[string]string{"create": "保存共享视图", "update": "更新共享视图", "delete": "删除共享视图并移除关联收藏"}[cmd.Action]
-	summary := fmt.Sprintf("%s %q。", title, name)
+	title := map[string]string{
+		"create": q.Text("保存共享视图", "Save shared view"),
+		"update": q.Text("更新共享视图", "Update shared view"),
+		"delete": q.Text("删除共享视图并移除关联收藏", "Delete shared view and remove related favorites"),
+	}[cmd.Action]
+	summary := fmt.Sprintf(q.Text("%s %q。", "%s %q."), title, name)
 	s := mcp.NativeStep{Area: "planning", Right: q.Right, Workspace: q.Workspace, Project: project, Resource: id, Payload: data}
 	return q.PlanningStep(s, mcp.NativeImpact{Changed: changed, Count: 1, Stamp: stamp}, summary, false)
 }

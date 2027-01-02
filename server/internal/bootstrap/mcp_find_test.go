@@ -229,6 +229,10 @@ func TestMCPFindArchiveAndInvalidFilters(t *testing.T) {
 	c := findClient{e, e.readToken(t, w.ids["bob"], w.acme, w.web), "2026-07-28"}
 	archived := map[string]any{"filters": map[string]any{"archived": true}, "project": "WEB"}
 	c.page(t, archived, "WEB-1")
+	empty := mcpToolRequest(t, c.rig.router, c.token, c.edition, "find_issues", map[string]any{"filters": map[string]any{}, "limit": 1})
+	if empty.Code != http.StatusBadRequest || !strings.Contains(empty.Body.String(), "filters") || !strings.Contains(empty.Body.String(), "-32602") {
+		t.Error("empty filter error must identify the invalid field without changing protocol status")
+	}
 	for i, bad := range []map[string]any{
 		{"query": "x", "purpose": "relation"}, {"query": "x", "source": "WEB-1"},
 		{"filters": map[string]any{"cycle": "none"}}, {"filters": map[string]any{"archived": true}},

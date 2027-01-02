@@ -9,9 +9,9 @@ import (
 	"uuid"
 )
 
-func (b *issueBuilder) resolveList(ctx context.Context, p Project, kind string, values []string) []uuid.UUID {
+func (b *issueBuilder) resolveList(ctx context.Context, p Project, kind, field string, values []string) []uuid.UUID {
 	var out []uuid.UUID
-	for _, raw := range values {
+	for index, raw := range values {
 		if b.blocked() {
 			return nil
 		}
@@ -22,11 +22,12 @@ func (b *issueBuilder) resolveList(ctx context.Context, p Project, kind string, 
 			id = b.term(ctx, p, kind, raw)
 		}
 		if id == uuid.Nil() {
-			b.reject(Missing())
+			b.reject(b.q.Missing())
+			b.guideChoice(field, index)
 			return nil
 		}
 		if slices.Contains(out, id) {
-			b.reject(Invalid("duplicate_target", "同一对象被指定了多次，请保留一项。"))
+			b.reject(Invalid("duplicate_target", b.q.Text("同一对象被指定了多次，请保留一项。", "The same item was specified more than once. Keep one entry.")))
 			return nil
 		}
 		out = append(out, id)
@@ -37,7 +38,7 @@ func (b *issueBuilder) resolveList(ctx context.Context, p Project, kind string, 
 func (b *issueBuilder) person(ctx context.Context, p Project, kind, raw string) uuid.UUID {
 	read := "R." + kind
 	if !p.Keys[map[string]string{"assign": "W.assign", "mention": "D.mention"}[kind]] || !b.projectedReads(p)[read] {
-		b.reject(Missing())
+		b.reject(b.q.Missing())
 		return uuid.Nil()
 	}
 	q := b.q
@@ -50,19 +51,16 @@ func (b *issueBuilder) person(ctx context.Context, p Project, kind, raw string) 
 	}
 	choices, _ := a.Data["candidates"].([]object)
 	if a.Status != "ok" || len(choices) != 1 {
+		// A write needs a reference at the original field, not a new lookup.
 		for _, c := range choices {
-			if n, ok := c["next"].(Next); ok {
-				if _, valid := q.Match(n.Tool, n.Arguments); !valid {
-					delete(c, "next")
-				}
-			}
+			delete(c, "next")
 		}
 		b.reject(a)
 		return uuid.Nil()
 	}
 	_, id, ok := q.Resolve(kind, arg(choices[0], "ref"))
 	if !ok {
-		b.reject(Missing())
+		b.reject(b.q.Missing())
 		return uuid.Nil()
 	}
 	k := termKey{p.ID, kind}
@@ -93,12 +91,13 @@ func (b *issueBuilder) term(ctx context.Context, p Project, kind, raw string) uu
 	if strings.HasPrefix(raw, "ref_") {
 		parent, id, ok := b.q.Resolve(kind, raw)
 		if !ok || parent != p.ID || id == uuid.Nil() {
-			b.reject(Missing())
+			b.reject(b.q.Missing())
 			return uuid.Nil()
 		}
 		selected = id
 	}
-	show := kind != "state" && kind != "label" || b.projectedReads(p)["R."+kind+"s"]
+	plan := kind == "cycle" || kind == "module"
+	show := !plan && b.projectedReads(p)["R."+kind+"s"]
 	var choices []object
 	var result uuid.UUID
 	count := 0
@@ -116,15 +115,40 @@ func (b *issueBuilder) term(ctx context.Context, p Project, kind, raw string) uu
 	if count == 1 {
 		return result
 	}
+	// Do not guess when the global match is ambiguous but only one row
+	// is readable. Hidden matches never contribute to the count or page.
+	if plan && count > 1 {
+		count = 0
+		for _, item := range b.visiblePlans(ctx, p, kind) {
+			if !strings.EqualFold(item.Name, raw) {
+				continue
+			}
+			count++
+			if len(choices) < 5 {
+				row := object{"name": shortName(item.Name), "ref": b.q.Ref(kind, p.ID, item.ID)}
+				if item.Archived {
+					row["archived"] = true
+				}
+				choices = append(choices, row)
+			}
+		}
+		show = count > 1
+	}
 	if !show {
-		b.reject(Invalid("unknown_"+kind, "请用户提供该项目中唯一且准确的名称。选择候选项需相应读取权限。"))
+		b.reject(Invalid("unknown_"+kind, b.q.Text(
+			"请用户提供该项目中唯一且准确的名称。选择候选项需相应读取权限。",
+			"Ask the user for an exact unique name in this project. Selecting a candidate requires the corresponding read permission.",
+		)))
 		return uuid.Nil()
 	}
 	if count == 0 {
-		b.reject(Invalid("unknown_"+kind, "请核对项目中可用的 "+kind+" 名称或使用最新候选引用。"))
+		b.reject(Invalid("unknown_"+kind, b.q.Text("请核对项目中可用的 ", "Check the project's available ")+kind+b.q.Text(" 名称或使用最新候选引用。", " names or use a fresh candidate reference.")))
 		return uuid.Nil()
 	}
-	a := Invalid("ambiguous_"+kind, fmt.Sprintf("%s 有 %d 个匹配项。请用户选定后用候选 ref 替换原值。", kind, count))
+	a := Invalid("ambiguous_"+kind, fmt.Sprintf(b.q.Text(
+		"%s 有 %d 个匹配项。请用户选定后用候选 ref 替换原值。",
+		"%s has %d matches. Ask the user to choose, then replace the original value with that candidate's ref.",
+	), kind, count))
 	a.Data = object{"project": p.Identifier, "candidates": choices}
 	a.Truncated = count > len(choices)
 	b.reject(a)
@@ -200,7 +224,7 @@ func (b *issueBuilder) priorParent(ctx context.Context, p Project, id uuid.UUID)
 	}
 	_, key, err := b.read.loadDetail(b.read.Scoped(ctx, "R.issue"), b.details, DetailTarget{Project: p.ID, ID: id}, false)
 	if err != nil {
-		if _, failure := detailFailure(err); failure != nil {
+		if _, failure := b.q.detailFailure(err); failure != nil {
 			b.failure(err)
 		}
 		return ""

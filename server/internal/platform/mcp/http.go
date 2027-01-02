@@ -92,6 +92,7 @@ func Encode(r Request, version string, result map[string]any, f *Failure) Respon
 		}
 		info := map[string]string{"name": "Nerve", "version": version}
 		caps := map[string]any{"tools": map[string]any{}}
+		instructions, _ := result["instructions"].(string)
 		switch r.Method {
 		case "server/discover":
 			result = map[string]any{"capabilities": caps, "supportedVersions": []string{Current, Legacy}, "_meta": map[string]any{"io.modelcontextprotocol/serverInfo": info}}
@@ -101,6 +102,9 @@ func Encode(r Request, version string, result map[string]any, f *Failure) Respon
 			result = map[string]any{}
 		default:
 			result = maps.Clone(result)
+		}
+		if instructions != "" && (r.Method == "initialize" || r.Method == "server/discover") {
+			result["instructions"] = instructions
 		}
 		if result == nil {
 			return Encode(r, version, nil, Internal())

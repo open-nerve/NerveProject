@@ -41,15 +41,17 @@ func (d mcpDirectory) Settings(ctx context.Context, id uuid.UUID) (mcp.ProjectSe
 
 func (d mcpDirectory) Dictionary(ctx context.Context, id uuid.UUID, section string) ([]mcp.ProjectTerm, error) {
 	switch section {
-	case "active_cycles", "active_modules":
-		kind := strings.TrimSuffix(strings.TrimPrefix(section, "active_"), "s")
-		rows, err := d.live.planning.Plans(ctx, id, kind, false, uuid.Nil())
+	case "active_cycles", "active_modules", "archived_cycles", "archived_modules":
+		prefix, plural, _ := strings.Cut(section, "_")
+		archived := prefix == "archived"
+		kind := strings.TrimSuffix(plural, "s")
+		rows, err := d.live.planning.Plans(ctx, id, kind, archived, uuid.Nil())
 		if err != nil {
 			return nil, err
 		}
 		var out []mcp.ProjectTerm
 		for _, r := range rows {
-			if !r.Archived {
+			if r.Archived == archived {
 				out = append(out, mcp.ProjectTerm{ID: r.ID, Name: r.Name})
 			}
 		}

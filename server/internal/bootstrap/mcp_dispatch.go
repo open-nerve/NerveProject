@@ -12,12 +12,23 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
+func recheckError(err error) error {
+	switch {
+	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
+		return err
+	case identity.IsInvalidGrant(err):
+		return mcp.ErrAccessEnded
+	default:
+		return mcp.ErrAccessUnavailable
+	}
+}
+
 // Compare with an independent, fresh authorization read. In particular a
 // workspace demotion need not change the project membership generation.
 func (c composition) mcpRecheck(ctx context.Context, s *identity.Delegations, a identity.DelegatedAccess) error {
 	current, err := s.RevalidateRead(ctx, a)
 	if err != nil {
-		return err
+		return recheckError(err)
 	}
 	if a.Active.Complete != current.Active.Complete || len(a.Projects) != len(current.Projects) || !slices.Equal(a.WorkspaceRights, current.WorkspaceRights) {
 		return mcp.ErrAccessChanged
@@ -54,8 +65,8 @@ func (c composition) toolQuery(a identity.DelegatedAccess) (mcp.Query, error) {
 	binding := mcp.Binding{User: g.UserID, Workspace: g.WorkspaceID, Client: g.ClientID, Grant: g.ID, Connection: g.ConnectionID, Version: g.Version, Issuer: g.Issuer, Resource: g.Resource}
 	ceiling := mcp.Delegation{Binding: binding, Epoch: g.MembershipEpoch, Expires: a.ExpiresAt, ClientKeys: capabilityKeys(a.WorkspaceRights)}
 	active := a.Active
-	q := mcp.Query{AllProjects: active.Complete, WorkspaceKeys: capabilityKeys(active.Rights), Excluded: active.Excluded,
-		Now: c.businessClock.Now(), Box: box, Slug: active.Slug, Name: active.Name, Catalog: directoryFor(active)}
+	q := mcp.Query{Language: a.Language, AllProjects: active.Complete, WorkspaceKeys: capabilityKeys(active.Rights), Excluded: active.Excluded,
+		GrantExpiresAt: g.ExpiresAt, Persistent: a.Persistent, Now: c.businessClock.Now(), Box: box, Slug: active.Slug, Name: active.Name, Catalog: directoryFor(active)}
 	for _, p := range active.Projects {
 		keys := capabilityKeys(p.Rights)
 		for k := range keys {
@@ -89,11 +100,26 @@ func (c composition) mcpTools(ctx context.Context, s *identity.Delegations, a id
 	if len(req.Arguments) != 0 && (json.Unmarshal(req.Arguments, &q.Args) != nil || q.Args == nil) {
 		return reply, mcp.ErrInvalidArguments
 	}
+	if _, hasChoice := q.Args["choice_ref"]; hasChoice {
+		ok, cause := q.ResolveChoice(ctx, mcp.NewChoiceStore(c.pool, c.tx.requests))
+		if cause != nil {
+			return reply, cause
+		}
+		if !ok {
+			reply.ArgumentHint = q.Text(
+				"选择无效、已过期或已使用。请核对原回执或让本人确认，勿重复写入。",
+				"Invalid, expired or used selection. Check the original receipt or ask the user to verify. Do not resubmit.",
+			)
+			return reply, mcp.ErrInvalidArguments
+		}
+	}
 	clarify := clarifyAdminFields(&q)
-	q, b, ok := q.Bind()
+	bound, b, ok := q.Bind()
 	if !ok {
+		reply.ArgumentHint = q.ArgumentHint()
 		return reply, mcp.ErrInvalidArguments
 	}
+	q = bound
 	reply.Branch, reply.Right = b.Name, b.Right
 	// Bound each slow native read independently of connection state.
 	ctx = shared.WithActor(ctx, a.Actor())
@@ -102,6 +128,9 @@ func (c composition) mcpTools(ctx context.Context, s *identity.Delegations, a id
 		result = *clarify
 	} else if b.Confirmation != 0 || req.Name == "get_operation" {
 		result, err = c.runOperation(ctx, s, a, q)
+		if err == nil && result.Status == "needs_input" {
+			err = q.OfferChoices(ctx, mcp.NewChoiceStore(c.pool, c.tx.requests), &result)
+		}
 	} else {
 		err = c.tx.snapshots.WithinTx(ctx, func(ctx context.Context) error {
 			var cause error
@@ -114,7 +143,7 @@ func (c composition) mcpTools(ctx context.Context, s *identity.Delegations, a id
 		if !errors.As(err, &problem) {
 			return reply, err
 		}
-		result = mcp.Answer{Status: "failed", Code: "not_found", Summary: "未找到可访问的目标。请核对项目或编号。"}
+		result = mcp.Answer{Status: "failed", Code: "not_found", Summary: q.Text("未找到可访问的目标。请核对项目或编号。", "No accessible target found. Check the project or issue key.")}
 	}
 	if req.Name == "continue_operation" && result.Written {
 		switch result.Data["tool"] {
@@ -125,15 +154,44 @@ func (c composition) mcpTools(ctx context.Context, s *identity.Delegations, a id
 			}
 		}
 	}
+	return renderMCPAnswer(q, b, result)
+}
+
+func renderMCPAnswer(q mcp.Query, b mcp.Branch, result mcp.Answer) (mcp.ToolReply, error) {
+	// A size fallback replaces the client payload, not the audit facts.
+	reply := mcp.ToolReply{Branch: b.Name, Right: b.Right, References: result.References, Replayed: result.Data["replayed"] == true}
+	var err error
 	reply.Structured, reply.Text, err = q.Render(result, b.ResponseLimit())
 	if err != nil {
-		result = mcp.Answer{Status: "failed", Code: "result_too_large", Summary: "结果超出限制，未返回完整内容。请减少请求的条数或展开项。", Truncated: true}
+		receipt, replyWritten := result.Data, result.Written
+		result = mcp.Answer{Status: "failed", Code: "result_too_large", Summary: q.Text(
+			"结果超出限制，未返回完整内容。请减少请求的条数或展开项。",
+			"The result is too large to display in full. Request fewer items or sections.",
+		), Truncated: true}
+		if b.Confirmation != 0 || q.Tool == "get_operation" {
+			result.Status = "unknown"
+			result.Written = replyWritten
+			result.Summary = q.Text(
+				"回执超出显示限制。请本人核对原操作的实际结果，勿重发写入。",
+				"The receipt is too large to display. Ask the user to verify the original outcome. Do not resubmit the write.",
+			)
+			if ref, ok := receipt["operation_ref"].(string); ok && ref != "" {
+				args := map[string]any{"operation_ref": ref}
+				result.Data = args
+				if q.Tool != "get_operation" {
+					result.Next = &mcp.Next{Tool: "get_operation", Arguments: args}
+					result.Summary = q.Text(
+						"回执过长。只查原操作进度，仍无法核实时请本人确认，勿重发写入。",
+						"The receipt is too large. Check only the original operation status. If still uncertain, ask the user to verify. Do not "+
+							"resubmit the write.",
+					)
+				}
+			}
+		}
 		reply.Structured, reply.Text, err = q.Render(result, b.ResponseLimit())
 	}
 	reply.IsError = result.Status == "failed" || result.Status == "needs_input" || result.Status == "partial" || result.Status == "unknown"
-	reply.References = result.References
 	reply.Code = result.Code
-	reply.Replayed = result.Data["replayed"] == true
 	return reply, err
 }
 
@@ -178,7 +236,7 @@ func (c composition) afterAdminCommit(ctx context.Context, s *identity.Delegatio
 	}
 	now, err := s.RevalidateRead(ctx, a)
 	if err != nil {
-		return mcp.Answer{}, mcp.ErrAccessEnded
+		return mcp.Answer{}, recheckError(err)
 	}
 	next, err := c.toolQuery(now)
 	if err != nil {
@@ -243,9 +301,13 @@ func clarifyAdminFields(q *mcp.Query) *mcp.Answer {
 			}
 			q.Args = args
 			data["missing"] = missing
-			summary := "请补齐名称、路径和组织规模。规模可选仅自己（Just myself）、2-10、11-50、51-200、201-500 或 500+ 人。尚未占用请求键。"
+			summary := q.Text(
+				"请补齐名称、路径和组织规模。规模可选仅自己（Just myself）、2-10、11-50、51-200、201-500 或 500+ 人。尚未占用请求键。",
+				"Provide name, slug and organization_size. Choose Just myself, 2-10, 11-50, 51-200, 201-500 or 500+. The request_key has not "+
+					"been used.",
+			)
 			if right == "J.create_workflow" {
-				summary = "新状态需要分组，请从 groups 选择后再提交。"
+				summary = q.Text("新状态需要分组，请从 groups 选择后再提交。", "A new state requires a group. Choose one from groups before submitting.")
 			}
 			return &mcp.Answer{Status: "needs_input", Code: "missing_fields", Data: data, Summary: summary}
 		}

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -13,11 +14,11 @@ import (
 type object = map[string]any
 
 var hints = map[string]string{
-	"request_key":       "同一意图复用同一键（1–64 位非敏感 ASCII）。参数变更用新键。断线先查 get_operation。",
+	"request_key":       "固定 request_key 如 task-47。1–64 位英文字母、数字或 -_:.~，勿含秘密。",
 	"tool":              "最初发起的工具名，与原请求键一起查询。",
-	"preview":           "true 仅看影响，不执行、不留可续办单。",
+	"preview":           "true 只预览，不写入，不能续办。",
 	"operation_ref":     "复制上次返回的 operation_ref。不要传审批 ID 或更改计划。",
-	"revision":          "复制当前对象完整 revision，含秒的小数部分。过期请重读。",
+	"revision":          "原样复制同一对象最新返回的 revision，不要自行生成或省略时间精度。过期先重读。",
 	"comment_ref":       "复制此项评论分区的 comment_ref。",
 	"link_ref":          "复制此项网址分区的 link_ref。",
 	"relation_ref":      "复制源项关系分区的 relation_ref。",
@@ -73,31 +74,58 @@ var optionText = map[string]string{
 	"assign": "可指派成员", "mention": "可提及成员", "existing_member": "现有成员关系", "project_lead": "新项目负责人", "add_to_project": "待添加的项目成员",
 	"settings": "项目设置", "states": "状态及默认值", "labels": "标签和父标签", "features": "功能开关",
 	"access": "当前范围", "time": "当地日期和时区", "projects": "可用项目",
+	"list": "列出", "get": "读取", "detail": "查看详情", "deliveries": "查看投递记录", "run": "运行已保存视图",
+	"create": "创建", "update": "修改", "delete": "删除", "publish": "发布草稿", "copy": "复制",
+	"archive": "归档", "unarchive": "撤销归档", "add": "添加", "remove": "移除", "set_role": "更改角色", "revoke": "撤销邀请",
+	"join": "本人加入", "leave": "本人退出", "set_default": "设为默认状态", "test": "发送测试", "rotate": "轮换密钥",
+	"favorites": "列出收藏", "recent": "查看最近访问", "folder": "新建收藏夹", "move": "移动收藏", "rename": "重命名收藏夹", "record": "记录一次访问",
+	"accept": "受理", "decline": "拒绝", "duplicate": "标为重复", "snooze": "暂缓", "unsnooze": "取消暂缓", "cycle": "迭代", "module": "模块",
 }
 
-func fieldHint(tool, key string, f domain.Argument) string {
+func fieldHint(tool, path string, f domain.Argument) string {
+	if v := readFieldHint(tool, path, f); v != "" {
+		return v
+	}
+	if v := issueFieldHint(tool, path, f); v != "" {
+		return v
+	}
+	key := path[strings.LastIndexByte(path, '.')+1:]
 	if v := adminFieldHint(tool, key, f); v != "" {
 		return v
 	}
 	if v := personalFieldHint(tool, key, f); v != "" {
 		return v
 	}
+	switch tool + "." + path {
+	case "get_operation.request_key":
+		return "原样复制原写入的 request_key，与原工具名配对。不能新建键来查旧操作。"
+	case "attach_file.name":
+		return "仅传文件名和扩展名，与本人将选择的文件一致，不传目录或文件内容。"
+	case "manage_drafts.fields":
+		return "本人草稿的工作项字段。保存草稿不会发布工作项。"
+	case "organize_shortcuts.folder":
+		return "目标收藏夹的收藏 ref，勿填名称或项目引用。"
+	case "organize_shortcuts.position":
+		return "收藏或收藏夹的整数排序值。"
+	case "organize_shortcuts.name":
+		return "本人收藏夹的名称。"
+	case "start_project.setup.states.name":
+		return "新项目内的状态名称，供初始工作项引用。"
+	case "start_project.setup.labels.name":
+		return "新项目内的标签名称，供初始工作项引用。"
+	}
 	switch {
-	case (key == "start" || key == "due") && (tool == "create_issue" || tool == "update_issue" || tool == "split_issue" || tool == "batch_update_issues"):
-		return "项目当地日期 YYYY-MM-DD、today、tomorrow 或 next_friday（下一自然周周五）。"
+	case key == "name":
+		return "对象的显示名称，使用非空文本，不传编号或引用。"
+	case key == "description":
+		return "对象的说明文本，修改时会替换原说明。"
 	case key == "source" && tool == "relate_issues":
 		return "源项完整编号或已选引用。按源项视角确定关系方向。"
-	case key == "include" && tool == "get_issue":
-		return "可指定一个或多个分区，默认取最近两条留言。"
-	case key == "query" && tool == "find_people":
-		return "按公开姓名匹配，自己用 me，也可传所选候选的同用途引用。"
 	case key == "cursor" && tool == "find_issues":
 		return "下一页只传 cursor。切换项目、条件或连接时重新查询。"
 	case key == "cursor" && tool == "get_project":
 		return "续页须保留原 project 和 include，原样复制 next.arguments。"
-	case key == "filters" && f.Fields["assignee"].Kind != "":
-		return hints[key] + "查本人用 assignee=me。"
-	case key == "focus" || key == "purpose" && tool == "find_people" || key == "include" && tool == "get_project" || key == "need":
+	case key == "action" || key == "decision" || key == "kind" && tool == "plan_overview" || key == "purpose" && tool == "find_people" || key == "need":
 		var options []string
 		for _, value := range f.Options {
 			if label := optionText[value]; label != "" {
@@ -114,7 +142,20 @@ func fieldHint(tool, key string, f domain.Argument) string {
 	return strings.ReplaceAll(key, "_", " ")
 }
 
-func schemaFor(tool string, fields map[string]domain.Argument) object {
+// Branch projection can remove an entire subtree. Do not recreate missing
+// fields when attaching descriptions or constraints.
+func schemaAt(root object, path ...string) object {
+	for _, k := range path {
+		child, ok := root[k].(object)
+		if !ok {
+			return nil
+		}
+		root = child
+	}
+	return root
+}
+
+func schemaFor(tool, prefix string, fields map[string]domain.Argument) object {
 	props := object{}
 	var required []string
 	for k, f := range fields {
@@ -123,7 +164,7 @@ func schemaFor(tool string, fields map[string]domain.Argument) object {
 		case "enum":
 			v = object{"type": "string", "enum": f.Options}
 		case "object":
-			v = schemaFor(tool, f.Fields)
+			v = schemaFor(tool, prefix+k+".", f.Fields)
 			v["minProperties"] = 1
 		case "integer":
 			if k == "size" {
@@ -142,7 +183,7 @@ func schemaFor(tool string, fields map[string]domain.Argument) object {
 				items["enum"] = f.Options
 			}
 			if len(f.Fields) > 0 {
-				items = schemaFor(tool, f.Fields)
+				items = schemaFor(tool, prefix+k+".", f.Fields)
 			}
 			v = object{"type": "array", "items": items, "minItems": 1, "uniqueItems": true}
 			if f.AllowEmpty {
@@ -176,7 +217,11 @@ func schemaFor(tool string, fields map[string]domain.Argument) object {
 		if k == "explicit_all" {
 			v["const"] = true
 		}
-		v["description"] = fieldHint(tool, k, f)
+		if k == "request_key" {
+			v["maxLength"] = 64
+			v["pattern"] = "^[A-Za-z0-9_.:~-]+$"
+		}
+		v["description"] = fieldHint(tool, prefix+k, f)
 		props[k] = v
 		if f.Required {
 			required = append(required, k)
@@ -195,6 +240,10 @@ func continued(tool string, b domain.Branch) bool {
 }
 
 func (q Query) Match(name string, args object) (domain.Branch, bool) {
+	if _, present := args["choice_ref"]; present {
+		b, _, _, ok := q.choiceSelector(name, args)
+		return b, ok
+	}
 	if name == "get_context" && args["project"] != nil && args["issue"] != nil {
 		return domain.Branch{}, false
 	}
@@ -292,6 +341,10 @@ func patchRevision(schema object, fields map[string]domain.Argument, name string
 }
 
 func inputSchema(t domain.Tool) object {
+	return cardInputSchema(t, slices.ContainsFunc(t.Branches, offersChoice))
+}
+
+func cardInputSchema(t domain.Tool, choice bool) object {
 	var cases []object
 	var all map[string]domain.Argument
 	var cursor bool
@@ -301,11 +354,8 @@ func inputSchema(t domain.Tool) object {
 			cursor = true
 			delete(fields, "cursor")
 		}
-		v := schemaFor(t.Name, fields)
+		v := schemaFor(t.Name, "", fields)
 		switch b.Right {
-		case "R.files":
-			v["dependentRequired"] = map[string][]string{"cursor": {"parent"}}
-			v["oneOf"] = []object{{"required": []string{"parent"}}, {"required": []string{"file"}}}
 		case "J.create_workflow", "J.update_workflow":
 			workflowConditions(v, b)
 		case "T.accept":
@@ -324,20 +374,38 @@ func inputSchema(t domain.Tool) object {
 		if b.Right == "C.context" && fields["issue"].Kind != "" && fields["project"].Kind != "" {
 			v["not"] = object{"required": []string{"project", "issue"}}
 		}
+		readInputConditions(v, b)
+		issueInputConditions(v, b)
 		cases = append(cases, v)
 		all = outerFields(all, fields)
 	}
 	if cursor {
 		fields := map[string]domain.Argument{"cursor": {Required: true, Kind: "string"}}
-		cases = append(cases, schemaFor(t.Name, fields))
+		cases = append(cases, schemaFor(t.Name, "", fields))
 		all = outerFields(all, fields)
 	}
 	if len(cases) == 1 {
-		return cases[0]
+		return withChoiceInput(choice, cases[0])
 	}
-	schema := schemaFor(t.Name, all)
+	schema := schemaFor(t.Name, "", all)
+	// Each variant is evaluated together with the root. Keep its complete
+	// list of allowed keys (additionalProperties:false) and any narrower
+	// constraints. Repeating identical help and validation costs every host.
+	common, _ := schema["properties"].(object)
+	for _, variant := range cases {
+		properties, _ := variant["properties"].(object)
+		for key, value := range properties {
+			field, _ := value.(object)
+			base, _ := common[key].(object)
+			// Keep dependent keywords together. In particular, an object's
+			// additionalProperties only sees the properties alongside it.
+			if reflect.DeepEqual(field, base) {
+				properties[key] = object{}
+			}
+		}
+	}
 	schema["anyOf"] = cases
-	return schema
+	return withChoiceInput(choice, schema)
 }
 
 func outputSchema() object {
@@ -354,7 +422,9 @@ func example(b domain.Branch) object {
 	}
 	a := object{}
 	if b.Right == "R.files" {
-		if b.Input["parent"].Kind != "" {
+		if slices.Contains(b.Input["parent"].Requires, "B.get") {
+			a["parent"] = "ref_草稿"
+		} else if b.Input["parent"].Kind != "" {
 			a["parent"] = "WEB-42"
 		} else {
 			a["file"] = "ref_文件"
@@ -381,6 +451,9 @@ func example(b domain.Branch) object {
 			a[k] = "ref_从详情复制"
 		case "revision":
 			a[k] = "2026-08-03T08:00:00.123456Z"
+			if b.Right == "N.set_preferences" {
+				a[k] = "从同一页面的 get 结果复制 revision"
+			}
 		case "title":
 			a[k] = "检查移动端登录"
 		case "url":
@@ -388,7 +461,11 @@ func example(b domain.Branch) object {
 		case "reaction":
 			a[k] = "128077"
 		case "changes":
-			a[k] = object{"priority": "high"}
+			if patch, ok := personalChangeExample(v.Fields); ok {
+				a[k] = patch
+			} else {
+				return nil
+			}
 		case "targets", "existing_children":
 			a[k] = []any{"WEB-43"}
 		case "issues":
@@ -450,19 +527,25 @@ func (q Query) Cards(cursor string, size int) ([]object, string, bool) {
 	}
 	end := min(start+size, len(q.Catalog))
 	page := []object{}
+	choices := q.choiceTools(q.Catalog[start:end])
 	for _, t := range q.Catalog[start:end] {
-		schema := inputSchema(t)
+		schema := cardInputSchema(t, choices[t.Name])
 		var examples []object
-		read := true
+		// A continuation can execute an approved link or webhook operation.
+		read, external := true, t.Name == "manage_webhook" || t.Name == "continue_operation"
 		for _, b := range t.Branches {
+			external = external || slices.Contains(b.Effects, "url_preview")
 			read = read && b.Confirmation == domain.Read
 			examples = append(examples, q.cardExamples(t.Name, b)...)
 		}
 		if len(examples) > 0 {
 			schema["examples"] = examples
 		}
-		page = append(page, object{"name": t.Name, "title": cardTitle(t), "description": q.Description(t), "inputSchema": schema, "outputSchema": outputSchema(),
-			"annotations": object{"readOnlyHint": read, "destructiveHint": !read, "idempotentHint": read, "openWorldHint": t.Name == "manage_webhook"}})
+		if q.Language == "en" {
+			q.localizeCard(schema, false)
+		}
+		page = append(page, object{"name": t.Name, "title": q.cardText(cardTitle(t)), "description": q.Description(t), "inputSchema": schema, "outputSchema": outputSchema(),
+			"annotations": object{"readOnlyHint": read, "destructiveHint": !read, "idempotentHint": read, "openWorldHint": external}})
 	}
 	next := ""
 	if end < len(q.Catalog) {

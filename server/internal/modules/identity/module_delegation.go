@@ -35,6 +35,8 @@ type DelegationConfig struct {
 
 func (m *Module) Delegations() *Delegations { return m.delegations }
 
+func IsInvalidGrant(err error) bool { return app.IsInvalidGrant(err) }
+
 type Protocol struct {
 	Clients                  *Clients
 	Authorize, Token, Revoke http.Handler

@@ -52,7 +52,7 @@ export const ConfirmProjectMemberRemove = observer(function ConfirmProjectMember
   if (!projectId) return <></>;
 
   const isCurrentUser = currentUser?.id === data?.id;
-  const currentProjectDetails = getProjectById(projectId);
+  const targetProject = getProjectById(projectId);
 
   // While the removal or the leaving is out the dialog cannot be dismissed (Cancel, Escape, the backdrop): it closes
   // once nerve has made the change, and no dialog opened again offers it while the request is out. One nerve refuses
@@ -80,7 +80,7 @@ export const ConfirmProjectMemberRemove = observer(function ConfirmProjectMember
                 {isCurrentUser ? (
                   <Translated
                     i18nKey="project_dialogs.remove_member.leave_body"
-                    values={{ name: <span className="font-bold">{currentProjectDetails?.name}</span> }}
+                    values={{ name: <span className="font-bold">{targetProject?.name}</span> }}
                   />
                 ) : (
                   <Translated

@@ -49,7 +49,11 @@ export function ConnectionDetails({ connection, view }: { connection: Connection
   const bootstrap = connection.rights.includes("A.create_workspace");
   const target = view?.targets.find((w) => w.id === connection.workspace_id) ?? active;
   const label = (key: string) => view?.rights.find((right) => right.key === key)?.label ?? key;
-  const projectNames = connection.projects.map((id) => target?.projects.find((p) => p.id === id)?.name ?? id);
+  const unavailable = t("account_settings.connections.unavailable_target");
+  const projectNames = connection.projects.map((id) => {
+    const project = target?.projects.find((p) => p.id === id);
+    return project ? project.name + " (" + project.identifier + ")" : unavailable;
+  });
   return (
     <>
       <h3 className="font-medium">{t("account_settings.connections.effective")}</h3>
@@ -100,7 +104,13 @@ export function ConnectionDetails({ connection, view }: { connection: Connection
       <dl className="grid gap-1 text-13 text-secondary sm:grid-cols-[minmax(7rem,auto)_1fr] sm:gap-x-4">
         <dt>{t("account_settings.connections.workspace")}</dt>
         <dd>
-          <bdi>{bootstrap ? t("account_settings.bootstrap.title") : (target?.name ?? connection.workspace_id)}</bdi>
+          <bdi>
+            {bootstrap
+              ? t("account_settings.bootstrap.title")
+              : target
+                ? target.name + " (" + target.slug + ")"
+                : unavailable}
+          </bdi>
         </dd>
         {bootstrap ? (
           <>
@@ -111,7 +121,11 @@ export function ConnectionDetails({ connection, view }: { connection: Connection
           <>
             <dt>{t("account_settings.connections.projects")}</dt>
             <dd>
-              {connection.all_projects ? t("account_settings.connections.all") : projectNames.join(", ")}{" "}
+              {connection.all_projects ? (
+                t("account_settings.connections.original_all")
+              ) : (
+                <bdi>{projectNames.join(", ")}</bdi>
+              )}{" "}
               {connection.future_read && t("account_settings.connections.future")}
             </dd>
           </>

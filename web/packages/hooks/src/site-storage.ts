@@ -16,6 +16,27 @@ function isKept(area: Storage | null): boolean {
 const unkept = new Map<string, string>();
 
 /**
+ * Update one tab's value across reloads. A fresh request discards any
+ * previous value before it tries to save. Callers must stop on false.
+ * No other tab or in-memory fallback may supply a missing value.
+ */
+export function updateTabItem(key: string, change: (current: string | null) => string | null, fresh = false): boolean {
+  try {
+    const storage = window.sessionStorage;
+    if (fresh) storage.removeItem(key);
+    const previous = storage.getItem(key);
+    const next = change(previous);
+    if (next !== previous) {
+      if (next === null) storage.removeItem(key);
+      else storage.setItem(key, next);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * What this site keeps in the browser: localStorage, which a person or a policy may close to it (reading the property
  * itself then throws) and which may be full. What the browser refuses to keep, the page keeps in its own memory, gone
  * as it is reloaded, so that every reader and writer goes on without a rule of its own.

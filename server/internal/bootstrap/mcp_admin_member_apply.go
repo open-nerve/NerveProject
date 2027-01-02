@@ -123,7 +123,11 @@ func (c composition) memberAdminProgress(ctx context.Context, q mcp.Query, r mcp
 		return nil
 	}
 	if r.Tool == "manage_invitations" && r.External && (a.Status == "approval_required" || a.Status == "pending") {
-		a.Summary = "邀请尚未确认。请本人在原会话批准并领取链接，再查操作状态。创建邀请不会发送邮件。"
+		a.Summary = q.Text(
+			"邀请尚未确认。请本人在原会话批准并领取链接，再查操作状态。创建邀请不会发送邮件。",
+			"Invitation pending. Ask the user to approve it in the original session and collect the link, then check the operation status. "+
+				"No email will be sent.",
+		)
 	}
 	if len(r.Receipts) != 1 {
 		return nil
@@ -135,7 +139,10 @@ func (c composition) memberAdminProgress(ctx context.Context, q mcp.Query, r mcp
 		}
 		a.Data["affected"] = rc.Count
 		if rc.Code == "M.invite" {
-			a.Summary = fmt.Sprintf("已创建 %d 份邀请，未发送邮件。链接请本人在工作区设置核对。", rc.Count)
+			a.Summary = fmt.Sprintf(q.Text(
+				"已创建 %d 份邀请，未发送邮件。链接请本人在工作区设置核对。",
+				"Created %d invitations. No email was sent. Ask the user to check the links in workspace settings.",
+			), rc.Count)
 			if q.WorkspaceKeys["M.invites"] {
 				items := []planArgs{}
 				for _, id := range rc.Targets {
@@ -177,6 +184,9 @@ func (c composition) memberAdminProgress(ctx context.Context, q mcp.Query, r mcp
 		}
 	}
 	a.Data["affected"] = rc.Count
-	a.Summary = fmt.Sprintf("已核对提交记录，共变更 %d 条成员或关联记录。权限以当前工作区和项目设置为准。", rc.Count)
+	a.Summary = fmt.Sprintf(q.Text(
+		"已核对提交记录，共变更 %d 条成员或关联记录。权限以当前工作区和项目设置为准。",
+		"Verified %d membership or related changes. Current workspace and project settings determine access.",
+	), rc.Count)
 	return nil
 }

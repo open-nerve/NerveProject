@@ -42,9 +42,12 @@ func memberProblem(q mcp.Query, err error) (mcp.OperationPlan, mcp.Answer, error
 	if errors.As(err, &p) {
 		switch p.Kind {
 		case shared.KindInvalid, shared.KindConflict:
-			reason := "请核对现有角色和目标成员，当前条件不允许这次变更。"
+			reason := q.Text("请核对现有角色和目标成员，当前条件不允许这次变更。", "Check the current role and target member. This change is not allowed in the current state.")
 			if q.Tool == "manage_invitations" {
-				reason = "请核对收件人是否已加入、已有邀请或已拒绝，整批未执行。"
+				reason = q.Text(
+					"请核对收件人是否已加入、已有邀请或已拒绝，整批未执行。",
+					"Check whether recipients have already joined or have pending or declined invitations. No invitations were created.",
+				)
 			}
 			return mcp.OperationPlan{}, mcp.Answer{Status: "needs_input", Code: "invalid_change", Summary: reason}, nil
 		default:
@@ -72,7 +75,10 @@ func (c composition) prepareMemberAdmin(ctx context.Context, q mcp.Query) (mcp.O
 		}
 		a := q.ChoicePage(items, rows)
 		if a.Status == "ok" {
-			a.Summary += "仅列待处理或已拒绝的邀请。请本人在工作区设置核对收件人和邀请链接。"
+			a.Summary += q.Text(
+				"仅列待处理或已拒绝的邀请。请本人在工作区设置核对收件人和邀请链接。",
+				" Only pending and declined invitations are shown. Ask the user to check recipients and links in workspace settings.",
+			)
 		}
 		return plan, a, nil
 	}
@@ -99,19 +105,19 @@ func (c composition) prepareMemberAdmin(ctx context.Context, q mcp.Query) (mcp.O
 			return memberProblem(q, shared.ErrNotVisible)
 		}
 	}
-	summary, private := f.review(s, cmd)
+	summary, private := f.review(q, s, cmd)
 	if s.Right == "M.invite_role" || s.Right == "M.revoke_invite" {
 		recipient, err := c.workspace.InvitationRecipient(ctx, q.Workspace, f.Invitation)
 		if err != nil {
 			return memberProblem(q, err)
 		}
-		private = summary + " 收件人 " + recipient
+		private = summary + q.Text(" 收件人 ", " Recipients ") + recipient
 	}
 	if len([]rune(private)) > 8000 || len([]rune(summary)) > 8000 {
 		return memberProblem(q, shared.ErrNotVisible)
 	}
 	if !impact.Changed {
-		return plan, mcp.Answer{Status: "unchanged", Summary: "角色已经符合要求，无需修改。", Data: planArgs{"affected": 0}}, nil
+		return plan, mcp.Answer{Status: "unchanged", Summary: q.Text("角色已经符合要求，无需修改。", "The role already matches. No change is needed."), Data: planArgs{"affected": 0}}, nil
 	}
 	step, err := (mcp.Contracts{}).AdminStep(q, s, impact, "", summary)
 	if err != nil {
@@ -159,24 +165,33 @@ func (f memberFacts) impact(s mcp.NativeStep, cmd memberCommand) mcp.NativeImpac
 	return i
 }
 
-func (f memberFacts) review(s mcp.NativeStep, cmd memberCommand) (string, string) {
+func (f memberFacts) review(q mcp.Query, s mcp.NativeStep, cmd memberCommand) (string, string) {
 	switch s.Right {
 	case "M.invite":
-		summary := fmt.Sprintf("在 %s 创建 %d 份 %s 邀请。本人领取链接，不发送邮件。", cmd.Slug, len(cmd.Addresses), memberRole(cmd.Role))
-		return summary, summary + " 收件人 " + strings.Join(cmd.Addresses, "、")
+		summary := fmt.Sprintf(q.Text(
+			"在 %s 创建 %d 份 %s 邀请。本人领取链接，不发送邮件。",
+			"In %s, create %d invitations for the %s role. The user collects the links. No emails will be sent.",
+		), cmd.Slug, len(cmd.Addresses), memberRole(cmd.Role))
+		return summary, summary + q.Text(" 收件人 ", " Recipients ") + strings.Join(cmd.Addresses, q.Text("、", ", "))
 	case "M.invite_role":
-		return fmt.Sprintf("更改 %s 的待处理邀请 %s，%s → %s。", cmd.Slug, f.Invitation.Hint, memberRole(f.Invitation.Role), memberRole(cmd.Role)), ""
+		return fmt.Sprintf(q.Text(
+			"更改 %s 的待处理邀请 %s，%s → %s。",
+			"In %s, change pending invitation %s from %s to %s.",
+		), cmd.Slug, f.Invitation.Hint, memberRole(f.Invitation.Role), memberRole(cmd.Role)), ""
 	case "M.revoke_invite":
-		state := "待处理"
+		state := q.Text("待处理", "pending")
 		if f.Invitation.Declined {
-			state = "已拒绝"
+			state = q.Text("已拒绝", "declined")
 		}
-		return fmt.Sprintf("撤回 %s 的%s邀请 %s，角色 %s，原链接失效。", cmd.Slug, state, f.Invitation.Hint, memberRole(f.Invitation.Role)), ""
+		return fmt.Sprintf(q.Text(
+			"撤回 %s 的%s邀请 %s，角色 %s，原链接失效。",
+			"In %s, revoke the %s invitation %s for role %s. Its link will stop working.",
+		), cmd.Slug, state, f.Invitation.Hint, memberRole(f.Invitation.Role)), ""
 	}
-	where := "工作区 " + cmd.Slug
+	where := q.Text("工作区 ", "Workspace ") + cmd.Slug
 	before := memberRole(f.Member.Role)
 	if s.Project != uuid.Nil() {
-		where = "项目 " + f.Project
+		where = q.Text("项目 ", "Project ") + f.Project
 		if len(f.Relations) > 0 {
 			before = memberRole(f.Relations[0].Role)
 		}
@@ -184,33 +199,33 @@ func (f memberFacts) review(s mcp.NativeStep, cmd memberCommand) (string, string
 	var action string
 	switch s.Right {
 	case "M.add":
-		action = "新增成员，角色 " + memberRole(cmd.Role)
+		action = q.Text("新增成员，角色 ", "Add member with role ") + memberRole(cmd.Role)
 		if len(f.Relations) > 0 {
-			action = "恢复已结束的成员关系，" + before + " → " + memberRole(cmd.Role)
+			action = q.Text("恢复已结束的成员关系，", "Restore membership, ") + before + " → " + memberRole(cmd.Role)
 		}
 	case "M.set_role":
-		action = "变更角色，" + before + " → " + memberRole(cmd.Role)
+		action = q.Text("变更角色，", "Change role, ") + before + " → " + memberRole(cmd.Role)
 	case "M.remove":
-		action = "移除成员，原角色 " + before + "。旧授权不能恢复"
+		action = q.Text("移除成员，原角色 ", "Remove member with role ") + before + q.Text("。旧授权不能恢复", ". Old grants cannot be restored")
 	}
-	summary := fmt.Sprintf("%s · %q · %s。", where, f.Name, action)
+	summary := fmt.Sprintf(q.Text("%s · %q · %s。", "%s · %q · %s."), where, f.Name, action)
 	if s.Project == uuid.Nil() && len(f.Relations) > 0 {
 		changes := make([]string, 0, len(f.Relations))
 		for _, m := range f.Relations {
-			activity := "有效"
+			activity := q.Text("有效", "active")
 			if !m.Active {
-				activity = "已结束"
+				activity = q.Text("已结束", "ended")
 			}
 			target := "guest"
 			if s.Right == "M.remove" {
-				target = "已结束"
+				target = q.Text("已结束", "ended")
 			}
-			changes = append(changes, fmt.Sprintf("%s（%s）%s → %s", m.Identifier, activity, memberRole(m.Role), target))
+			changes = append(changes, fmt.Sprintf(q.Text("%s（%s）%s → %s", "%s (%s) %s → %s"), m.Identifier, activity, memberRole(m.Role), target))
 		}
-		summary += " 同步变更 " + strings.Join(changes, "、") + "。"
+		summary += q.Text(" 同步变更 ", " Related changes: ") + strings.Join(changes, q.Text("、", ", ")) + q.Text("。", ".")
 	}
 	if f.Pending != uuid.Nil() {
-		summary += " 一并撤销此成员的待处理邀请。"
+		summary += q.Text(" 一并撤销此成员的待处理邀请。", " Also revoke the member's pending invitation.")
 	}
 	return summary, ""
 }

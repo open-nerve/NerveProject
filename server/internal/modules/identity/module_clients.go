@@ -62,7 +62,8 @@ func configuredClients(cfg config.MCPConfig, pool *pgxpool.Pool, now func() time
 	return app.NewRegisteredClients(p)
 }
 
-func Challenge(w http.ResponseWriter, publicURL string) { delegation.Challenge(w, publicURL) }
+func Challenge(w http.ResponseWriter, publicURL string)    { delegation.Challenge(w, publicURL) }
+func InvalidToken(w http.ResponseWriter, publicURL string) { delegation.InvalidToken(w, publicURL) }
 
 func RegisterClient(clients *Clients) http.Handler { return delegation.RegisterClient(clients) }
 

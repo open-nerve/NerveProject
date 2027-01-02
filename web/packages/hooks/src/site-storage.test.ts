@@ -4,7 +4,7 @@
  */
 
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { keepsSiteData, onSiteStorageChange, siteStorage } from "./site-storage";
+import { keepsSiteData, onSiteStorageChange, siteStorage, updateTabItem } from "./site-storage";
 
 /** A browser's localStorage; full, it takes no new value but gives and removes those it has. */
 class Browser {
@@ -92,3 +92,44 @@ it("hears nothing, and throws nothing, where the browser is closed to the site",
   stop();
   expect(heard).toEqual([]);
 });
+
+it("updates only the current tab and removes the previous value before a fresh write can fail", () => {
+  const first = new Browser();
+  const second = new Browser();
+  Object.assign(page, { sessionStorage: first });
+  expect(updateTabItem("key", () => "one")).toBe(true);
+  Object.assign(page, { sessionStorage: second });
+  const save = vi.fn(() => "two");
+  expect(updateTabItem("key", save)).toBe(true);
+  expect(save).toHaveBeenCalledWith(null);
+  expect(second.getItem("key")).toBe("two");
+  Object.assign(page, { sessionStorage: first });
+  expect(first.getItem("key")).toBe("one");
+  first.full = true;
+  expect(updateTabItem("key", () => "replacement", true)).toBe(false);
+  expect(first.getItem("key")).toBeNull();
+  expect(siteStorage.getItem("key")).toBeNull();
+  Object.assign(page, { sessionStorage: second });
+  expect(updateTabItem("key", () => null)).toBe(true);
+  expect(second.getItem("key")).toBeNull();
+});
+
+it.each(["property", "getItem", "setItem", "removeItem", "parse"])(
+  "stops on a failed tab operation (%s)",
+  (failure) => {
+    const broken = () => {
+      throw new Error(failure + " unavailable");
+    };
+    const tab = new Browser();
+    if (failure === "property") Object.defineProperty(page, "sessionStorage", { get: broken });
+    else {
+      Object.assign(page, { sessionStorage: tab });
+      if (failure !== "parse") Object.assign(tab, { [failure]: broken });
+    }
+    const change = vi.fn(failure === "parse" ? broken : () => "secret");
+    expect(updateTabItem("key", change, true)).toBe(false);
+    expect(change).toHaveBeenCalledTimes(["setItem", "parse"].includes(failure) ? 1 : 0);
+    expect(siteStorage.getItem("key")).toBeNull();
+    expect(tab.values.size).toBe(0);
+  }
+);

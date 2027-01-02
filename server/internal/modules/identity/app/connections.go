@@ -15,7 +15,7 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
-func (s *Delegations) summary(ctx context.Context, g DelegatedGrant, byScope map[string][]ConsentWorkspace) (ConnectionSummary, error) {
+func (s *Delegations) summary(ctx context.Context, g DelegatedGrant, language string, byScope map[string][]ConsentWorkspace) (ConnectionSummary, error) {
 	var x Selection
 	if err := json.Unmarshal(g.Selection, &x); err != nil {
 		return ConnectionSummary{}, err
@@ -62,7 +62,7 @@ func (s *Delegations) summary(ctx context.Context, g DelegatedGrant, byScope map
 	if !s.Enabled {
 		reason = "service_disabled"
 	} else if effective != nil {
-		tools = s.Targets.EffectiveTools(*effective)
+		tools = s.Targets.EffectiveTools(*effective, language)
 		reason = ""
 		if len(tools) == 0 {
 			reason = "insufficient_access"
@@ -80,11 +80,22 @@ func (s *Delegations) summaries(ctx context.Context, user uuid.UUID, client stri
 	}
 	out := []ConnectionSummary{}
 	byScope := map[string][]ConsentWorkspace{}
+	// Read once for this account, independently of the number of grants.
+	language := "en"
+	if len(grants) > 0 && s.Enabled {
+		profile, err := s.Profiles.GetProfile(ctx, user)
+		if err != nil {
+			return nil, err
+		}
+		if profile.Language == "zh-CN" {
+			language = profile.Language
+		}
+	}
 	for _, g := range grants {
 		if client != "" && g.ClientID != client {
 			continue
 		}
-		item, err := s.summary(ctx, g, byScope)
+		item, err := s.summary(ctx, g, language, byScope)
 		if err != nil {
 			return nil, err
 		}

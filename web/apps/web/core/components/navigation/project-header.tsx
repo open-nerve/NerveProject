@@ -37,7 +37,7 @@ export const ProjectHeader = observer(function ProjectHeader(props: TProjectHead
   const { getNavigation } = useProjectPreferences();
 
   // Get current project details
-  const currentProjectDetails = getProjectById(projectId);
+  const selectedProject = getProjectById(projectId);
 
   // Memoize switcher options to prevent recalculation on every render
   const switcherOptions = useMemo<ICustomSearchSelectOption[]>(
@@ -72,14 +72,14 @@ export const ProjectHeader = observer(function ProjectHeader(props: TProjectHead
   };
 
   // Early return if no project details
-  if (!currentProjectDetails) return null;
+  if (!selectedProject) return null;
 
   return (
     <CustomSearchSelect
       options={switcherOptions}
-      value={currentProjectDetails.id}
+      value={selectedProject.id}
       onChange={handleProjectChange}
-      customButton={currentProjectDetails ? <ProjectHeaderButton project={currentProjectDetails} /> : null}
+      customButton={selectedProject ? <ProjectHeaderButton project={selectedProject} /> : null}
       className="h-full rounded"
       customButtonClassName="group flex items-center gap-0.5 rounded-sm hover:bg-surface-2 outline-none cursor-pointer h-full"
       searchPlaceholder={t("search")}

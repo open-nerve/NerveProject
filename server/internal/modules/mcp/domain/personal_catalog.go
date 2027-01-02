@@ -19,7 +19,7 @@ func PersonalCatalog() Catalog {
 					for i, x := range old.Branches {
 						if x.Right == "D.add" {
 							a := b.Input["attachment_refs"]
-							a.Requires = []string{"F.upload", "F.upload:parent", "F.upload:purpose"}
+							a.Requires = []string{"F.upload", "F.upload:parent", "F.upload:purpose", "F.upload:name", "F.upload:size", "F.upload:media_type", "R.files", "R.files:include", "R.files:file"}
 							old.Branches[i].Input["attachment_refs"] = a
 						}
 					}
@@ -84,6 +84,7 @@ func constrain(m map[string]Argument, k string, values ...string) {
 }
 
 func (b *Branch) personalFields() {
+	b.planningFields()
 	switch b.Right {
 	case "W.submit", "W.edit_intake", "W.delete_intake", "T.accept", "T.decline", "T.duplicate", "T.snooze", "T.unsnooze", "B.publish":
 		b.Requires = append(b.Requires, "R.issue", "R.issue:issue")
@@ -139,9 +140,21 @@ func (b *Branch) personalFields() {
 		a := dest["assignees"]
 		a.Needs = "W.assign"
 		dest["assignees"] = a
+	case "N.view_create", "N.view_update":
+		fields := b.Input
+		if b.Right == "N.view_update" {
+			fields = changes.Fields
+		}
+		// The persistent list does not support these transient conditions.
+		delete(fields["filters"].Fields, "completed")
+		delete(fields["filters"].Fields, "archived")
 	case "R.module", "R.cycle":
 		b.Input["cursor"] = Argument{Kind: "string"}
-		constrain(b.Input, "include", "progress", "links", "all")
+		if b.Right == "R.module" {
+			constrain(b.Input, "include", "progress", "links", "all")
+		} else {
+			constrain(b.Input, "include", "progress", "all")
+		}
 	case "R.brief_cycle":
 		b.Requires = append(b.Requires, "R.cycle", "R.cycle:project", "R.cycle:kind", "R.cycle:plan")
 		delete(b.Input, "include")

@@ -17,8 +17,20 @@ type operationGuard struct {
 	initial identity.DelegatedAccess
 }
 
+// A confirmed loss of authority terminates the plan. A lookup failure must
+// prevent the write without erasing uncommitted steps from its receipt.
+func operationCheck(err error) error {
+	if err == nil {
+		return nil
+	}
+	if identity.IsInvalidGrant(err) {
+		return shared.ErrNotVisible
+	}
+	return mcp.ErrOperationCheck
+}
+
 func (g operationGuard) check(ctx context.Context, b mcp.OperationApproval) error {
-	return g.s.CheckApprovalBinding(ctx, b.UserID, b.SessionID, b.BrowserKey, b.BrowserEpoch)
+	return operationCheck(g.s.CheckApprovalBinding(ctx, b.UserID, b.SessionID, b.BrowserKey, b.BrowserEpoch))
 }
 
 // Called only inside the business transaction, after native locks. The
@@ -33,7 +45,7 @@ func (g operationGuard) ProtectOperation(ctx context.Context, op mcp.OperationRe
 			return shared.ErrNotVisible
 		}
 		if err := g.s.ShareApprovalSession(ctx, b.UserID, b.SessionID); err != nil {
-			return shared.ErrNotVisible
+			return operationCheck(err)
 		}
 	}
 	exclusive := op.Tool == "manage_workspace" || op.Tool == "manage_project" || op.Tool == "start_project"
@@ -52,22 +64,31 @@ func (g operationGuard) ProtectOperation(ctx context.Context, op mcp.OperationRe
 	}
 	if b := op.Approval; b != nil {
 		if err := g.s.ShareApprovalBrowser(ctx, b.UserID, b.SessionID, b.BrowserKey, b.BrowserEpoch); err != nil {
-			return shared.ErrNotVisible
+			return operationCheck(err)
 		}
 	}
-	if now, err := g.s.Recheck(ctx, g.initial); err != nil || op.Tool != "start_project" && g.initial.Active.Complete && !now.Active.Complete {
+	now, err := g.s.Recheck(ctx, g.initial)
+	if err != nil {
+		return operationCheck(err)
+	}
+	if op.Tool != "start_project" && g.initial.Active.Complete && !now.Active.Complete {
 		return shared.ErrNotVisible
 	}
 	return nil
 }
 
 func (g operationGuard) ReadCurrentLimits(ctx context.Context, op mcp.OperationRecord) (mcp.OperationScope, error) {
-	if op.ApprovalRequired && (op.Approval == nil || g.check(ctx, *op.Approval) != nil) {
-		return mcp.OperationScope{}, shared.ErrNotVisible
+	if op.ApprovalRequired {
+		if op.Approval == nil {
+			return mcp.OperationScope{}, shared.ErrNotVisible
+		}
+		if err := g.check(ctx, *op.Approval); err != nil {
+			return mcp.OperationScope{}, err
+		}
 	}
 	now, err := g.s.RevalidateRead(ctx, g.initial)
 	if err != nil {
-		return mcp.OperationScope{}, shared.ErrNotVisible
+		return mcp.OperationScope{}, operationCheck(err)
 	}
 	limits := map[uuid.UUID]mcp.Limit{}
 	for _, p := range now.Active.Projects {

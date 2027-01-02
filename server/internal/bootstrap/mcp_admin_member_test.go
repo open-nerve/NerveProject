@@ -129,6 +129,7 @@ func TestMCPAdminMemberCascade(t *testing.T) {
 	id := queryIDs(t, w.pool, "SELECT id FROM project_members WHERE member_id=$1 AND project_id=$2", w.ids["bob"], side)[0]
 	w.send(t, "alice", "DELETE", "/api/v0/project-members/"+id.String(), "", 204)
 	admin := e.delegateIssues(t, "alice", nil)
+	admin.setLanguage(t, "zh-CN")
 	narrow := e.delegateIssues(t, "alice", nil, w.web)
 	refuseMember(t, narrow, memberArgs(t, narrow, "workspace", "bob", "set_role", "guest", "narrow"))
 	args := memberArgs(t, admin, "workspace", "bob", "set_role", "guest", "downgrade")

@@ -387,6 +387,7 @@ func TestMCPRecoveryTriage(t *testing.T) {
 			w := e.world
 			item := w.submitted(t)
 			d := e.delegateIssues(t, "alice", nil)
+			d.setLanguage(t, "zh-CN")
 			req := map[string]any{"issue": "WEB-1", "decision": "accept", "after_accept": map[string]any{"priority": "high"}, "request_key": "triage-once"}
 			ref, _, id, _ := d.approveAs(t, "triage_intake", req)
 			h := recoveryResource(t, e)

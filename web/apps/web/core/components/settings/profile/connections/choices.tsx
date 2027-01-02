@@ -1,8 +1,9 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { ConsentChoice, ConsentView } from "@nerve/api-client";
 import { useTranslation } from "@nerve/i18n";
 import { panel, button, ConnectionDetails, field } from "./connection-details";
+import { Replacement } from "./replacement";
 
 const creationRight = "A.create_workspace";
 const creationKeys = ["C.receipt", "C.key", "C.resume", creationRight];
@@ -49,7 +50,7 @@ function eligible(view: ConsentView, choice: ConsentChoice) {
 
 // A preset can only offer writes already available together on at least
 // one selected project. A write on one project and resume on another do
-// not form a usable permission. Effects on other people stay opt-in.
+// not form a usable permission. Assignments and reparenting stay opt-in.
 function collaborativeWrites(view: ConsentView, choice: ConsentChoice) {
   const target = view.targets.find((w) => w.id === choice.workspace_id);
   const ordinary = view.rights.filter((r) => r.daily && !r.elevated);
@@ -65,15 +66,7 @@ function collaborativeWrites(view: ConsentView, choice: ConsentChoice) {
     granted.add("C.resume");
     for (const action of actions) granted.add(action);
     if (writes.has("W.create") || writes.has("W.update")) {
-      for (const permission of [
-        "W.title",
-        "W.description",
-        "W.state",
-        "W.priority",
-        "W.labels",
-        "W.schedule",
-        "W.parent",
-      ]) {
+      for (const permission of ["W.title", "W.description", "W.state", "W.priority", "W.labels", "W.schedule"]) {
         if (writes.has(permission)) granted.add(permission);
       }
     }
@@ -140,6 +133,34 @@ export function Access({ view, choice, update }: Props) {
   const available = eligible(view, choice);
   const collaboration = collaborativeWrites(view, choice);
   const [compact, setCompact] = useState(false);
+  const [reviewElevated, setReviewElevated] = useState(false);
+  const bulk = useRef<HTMLInputElement>(null);
+  const selected = available.filter((r) => choice.rights.includes(r.key)).length;
+  const sensitive = available.filter((r) => r.elevated && !choice.rights.includes(r.key));
+
+  function selectRights(rights: string[]) {
+    setReviewElevated(false);
+    update({ ...choice, rights });
+  }
+
+  function finishReview(include: boolean) {
+    if (include) selectRights(available.map((r) => r.key));
+    else setReviewElevated(false);
+    bulk.current?.focus();
+  }
+
+  function selectAll(checked: boolean) {
+    setCompact(false);
+    if (!checked) {
+      selectRights([]);
+      return;
+    }
+    // Keep personal choices. A bulk click cannot silently opt into an
+    // elevated action, persistent access, or a larger project scope.
+    selectRights(available.filter((r) => !r.elevated || choice.rights.includes(r.key)).map((r) => r.key));
+    setReviewElevated(sensitive.length > 0);
+  }
+
   // Re-select the read-only defaults on any scope change. A write must never silently extend
   // from a project to the entire workspace, or to a newly selected project.
   function choose(scope: Partial<ConsentChoice>, daily = compact, collaborate = false) {
@@ -153,6 +174,7 @@ export function Access({ view, choice, update }: Props) {
             (collaborate && collaboration.has(right.key)))
       )
       .map((right) => right.key);
+    setReviewElevated(false);
     setCompact(daily);
     update({ ...next, rights });
   }
@@ -280,6 +302,13 @@ export function Access({ view, choice, update }: Props) {
             available.some((r) => r.write && (r.key.startsWith("W.") || r.key.startsWith("D."))) && (
               <p className="text-13 text-secondary">{t("account_settings.connections.write_dependencies")}</p>
             )}
+          {collaboration.size > 0 && (
+            <div className="space-y-1 text-13 text-secondary">
+              <p>{t("account_settings.connections.collaboration_scope")}</p>
+              {collaboration.has("W.schedule") && <p>{t("account_settings.connections.schedule_scope")}</p>}
+              {collaboration.has("W.relate") && <p>{t("account_settings.connections.relation_scope")}</p>}
+            </div>
+          )}
           {available.some((r) => r.daily && r.key.startsWith("R.") && !r.write && !r.elevated) && (
             <div className="flex flex-wrap gap-2">
               <button type="button" className={button} value="daily" onClick={() => choose({}, true)}>
@@ -295,6 +324,58 @@ export function Access({ view, choice, update }: Props) {
               </button>
             </div>
           )}
+          {available.length > 0 && (
+            <div className="space-y-2 border-b border-subtle pb-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="flex items-center gap-2 font-medium">
+                  <input
+                    name="select_all_rights"
+                    type="checkbox"
+                    checked={selected === available.length}
+                    ref={(node) => {
+                      bulk.current = node;
+                      if (node) node.indeterminate = selected > 0 && selected < available.length;
+                    }}
+                    onChange={(e) => selectAll(e.target.checked)}
+                  />
+                  {t("account_settings.connections.select_all_rights")}
+                </label>
+                <span aria-live="polite" className="text-13 text-secondary">
+                  {t("account_settings.connections.selected_actions")} {selected} / {available.length}
+                </span>
+                <button
+                  type="button"
+                  className={button}
+                  value="clear-rights"
+                  aria-disabled={!selected}
+                  onClick={() => {
+                    if (selected) selectRights([]);
+                  }}
+                >
+                  {t("account_settings.connections.clear_rights")}
+                </button>
+              </div>
+              {reviewElevated && sensitive.length > 0 && (
+                <div className="space-y-2 rounded border border-subtle p-3 text-13" role="group">
+                  <p className="font-medium">{t("account_settings.connections.review_sensitive")}</p>
+                  <p className="break-words text-secondary">{sensitive.map((r) => r.label).join(", ")}</p>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" className={button} value="skip-elevated" onClick={() => finishReview(false)}>
+                      {t("account_settings.connections.keep_selection")}
+                    </button>
+                    <button
+                      type="button"
+                      className={button}
+                      value="include-elevated"
+                      onClick={() => finishReview(true)}
+                    >
+                      {t("account_settings.connections.include_sensitive")} ({sensitive.length})
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
           {available.map((r) => (
             <label className="flex gap-2" key={r.key}>
               <input
@@ -302,7 +383,7 @@ export function Access({ view, choice, update }: Props) {
                 className="mt-1 shrink-0 self-start"
                 name={r.key}
                 checked={choice.rights.includes(r.key)}
-                onChange={() => update({ ...choice, rights: toggle(choice.rights, r.key) })}
+                onChange={() => selectRights(toggle(choice.rights, r.key))}
               />
               <span>
                 <strong>{r.label}</strong> ·{" "}
@@ -325,13 +406,10 @@ export function Access({ view, choice, update }: Props) {
 
 export function Destination({ view, choice, update }: Props) {
   const { t } = useTranslation();
+  const durationId = useId();
+  const oneTime = bootstrap(view, choice.workspace_id);
   const conflict = (choice.keep_existing || !!choice.replace_id) && duplicate(view, choice);
   const previous = view.existing.find((old) => old.id === choice.replace_id);
-  const added = choice.rights.filter((key) => !previous?.rights.includes(key));
-  const removed = previous?.rights.filter((key) => !choice.rights.includes(key)) ?? [];
-  const labels = (keys: string[]) =>
-    keys.map((key) => view.rights.find((r) => r.key === key)?.label ?? key).join(", ") ||
-    t("account_settings.connections.none");
   return (
     <section className={panel}>
       {!!view.existing.length && (
@@ -376,16 +454,6 @@ export function Destination({ view, choice, update }: Props) {
               {t("account_settings.connections.keep")}
             </label>
           )}
-          {previous && (
-            <div role="status">
-              <p>
-                {t("account_settings.connections.added")} {labels(added)}
-              </p>
-              <p>
-                {t("account_settings.connections.removed")} {labels(removed)}
-              </p>
-            </div>
-          )}
         </fieldset>
       )}
       <label className="block space-y-2 font-medium">
@@ -401,20 +469,28 @@ export function Destination({ view, choice, update }: Props) {
         />
       </label>
       {conflict && <p role="status">{t("account_settings.connections.distinct")}</p>}
-      <p className="text-13 text-secondary">{t("account_settings.connections.short")}</p>
-      {!bootstrap(view, choice.workspace_id) && (
-        <>
+      <fieldset className="min-w-0 space-y-2">
+        <legend className="font-medium">{t("account_settings.connections.duration")}</legend>
+        {!oneTime && (
           <label className="block">
             <input
               name="persistent"
               type="checkbox"
+              aria-describedby={durationId}
               checked={choice.persistent}
               onChange={(e) => update({ ...choice, persistent: e.target.checked })}
             />{" "}
-            {t("account_settings.connections.persistent")}
+            {t("account_settings.connections.allow_renewal")}
           </label>
-        </>
-      )}
+        )}
+        <p id={durationId} aria-live="polite" className="text-13 text-secondary">
+          {choice.persistent && !oneTime
+            ? t("account_settings.connections.persistent")
+            : t("account_settings.connections.short")}
+        </p>
+        {!oneTime && <p className="text-13 text-secondary">{t("account_settings.connections.reauthorize")}</p>}
+      </fieldset>
+      {previous && <Replacement view={view} previous={previous} choice={choice} />}
     </section>
   );
 }

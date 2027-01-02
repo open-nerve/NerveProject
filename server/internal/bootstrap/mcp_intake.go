@@ -39,9 +39,13 @@ func (c composition) prepareIntake(ctx context.Context, q mcp.Query) (mcp.Operat
 // consumed draft must not acquire a fresh reference on receipt replay.
 func (c composition) intakeProgress(ctx context.Context, q mcp.Query, r mcp.OperationRecord, a *mcp.Answer) error {
 	if r.Tool == "triage_intake" && a.Status == "partial" && r.StepCount == 2 && len(r.Receipts) == 1 && r.Receipts[0].Code == "T.accept" {
-		a.Summary += " 投稿已受理，请勿再次分诊。"
+		a.Summary += q.Text(" 投稿已受理，请勿再次分诊。", " The submission was accepted. Do not triage it again.")
 		if a.Next == nil {
-			a.Summary += " 请先核对操作回执和当前工作项，获重新授权后仅用 update_issue 补办确定未提交的字段，或交由本人处理。"
+			a.Summary += q.Text(
+				" 请先核对操作回执和当前工作项，获重新授权后仅用 update_issue 补办确定未提交的字段，或交由本人处理。",
+				" Check the receipt and current issue first. After reauthorization, use update_issue only for fields confirmed uncommitted, or "+
+					"leave them to the user.",
+			)
 		}
 	}
 	rows, _ := a.Data["effects"].([]map[string]any)
@@ -55,12 +59,7 @@ func (c composition) intakeProgress(ctx context.Context, q mcp.Query, r mcp.Oper
 			if project == q.Workspace {
 				project = uuid.Nil()
 			}
-			allowed := false
-			for _, p := range q.FullProjects() {
-				if (p.ID == project || project == uuid.Nil() && q.AllProjects) && p.Keys["B.get"] && p.Keys[rc.Code] {
-					allowed = true
-				}
-			}
+			allowed := q.CoversTarget(project, rc.Code, "B.get", "B.get:action", "B.get:draft")
 			if allowed && c.live.issue.HasOwnDraft(q.PersonalScope(ctx), q.Workspace, project, id) {
 				row["resource_ref"], row["revision"] = q.Ref("draft", project, id), rc.Revision
 			}

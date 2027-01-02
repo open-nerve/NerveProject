@@ -41,7 +41,7 @@ func draftView(q Query, d OwnDraft) object {
 
 func draftWithin(q Query, project uuid.UUID, right string) (Project, bool) {
 	if project == uuid.Nil() {
-		return Project{Identifier: "无项目"}, q.AllProjects && len(q.Allowed(right)) > 0
+		return Project{Identifier: q.Text("无项目", "No project")}, q.CoversTarget(uuid.Nil(), right)
 	}
 	for _, p := range q.Allowed(right) {
 		if p.ID == project {
@@ -56,44 +56,44 @@ func draftRead(ctx context.Context, q Query, p DraftPort) (Answer, error) {
 	if q.Right == "B.get" {
 		project, id, ok := q.Resolve("draft", arg(q.Args, "draft"))
 		if !ok {
-			return Missing(), nil
+			return q.Missing(), nil
 		}
 		if _, ok := draftWithin(q, project, q.Right); !ok {
-			return Missing(), nil
+			return q.Missing(), nil
 		}
 		d, err := p.ReadOwnDraft(ctx, q.Workspace, project, id)
 		if err != nil {
-			return detailFailure(err)
+			return q.detailFailure(err)
 		}
 		row := draftView(q, d)
-		a := Success("已读取你的草稿摘要、当前修订和准备状态。", object{"draft": row})
+		a := Success(q.Text("已读取你的草稿摘要、当前修订和准备状态。", "Read your draft summary, current revision and readiness."), object{"draft": row})
 		return fitPersonalTitles(q, a, []object{row}), nil
 	}
 	var project uuid.UUID
 	if raw := arg(q.Args, "project"); raw != "" {
 		current, ok := q.Project(raw, q.Right)
 		if !ok {
-			return Missing(), nil
+			return q.Missing(), nil
 		}
 		project = current.ID
 	}
 	kind := "drafts/" + project.String()
 	var cursor string
 	if token := arg(q.Args, "cursor"); token != "" && !q.Resume(kind, token, &cursor) {
-		return Invalid("invalid_cursor", "草稿列表条件已变化，请重新查询。"), nil
+		return Invalid("invalid_cursor", q.Text("草稿列表条件已变化，请重新查询。", "Draft list conditions changed. Start a new query.")), nil
 	}
-	rows, total, next, err := p.OwnDrafts(ctx, q.Slug, project, q.AllProjects, cursor)
+	rows, total, next, err := p.OwnDrafts(ctx, q.Slug, project, q.CoversTarget(uuid.Nil(), q.Right), cursor)
 	if err != nil {
-		return detailFailure(err)
+		return q.detailFailure(err)
 	}
 	items := make([]object, 0, len(rows))
 	for _, row := range rows {
 		if _, ok := draftWithin(q, row.Project, q.Right); !ok {
-			return Missing(), nil
+			return q.Missing(), nil
 		}
 		items = append(items, draftView(q, row))
 	}
-	a := Success(fmt.Sprintf("当前范围有 %d 份个人草稿。", total), object{"items": items, "total": total})
+	a := Success(fmt.Sprintf(q.Text("当前范围有 %d 份个人草稿。", "Personal drafts in scope: %d."), total), object{"items": items, "total": total})
 	if next != "" {
 		args := maps.Clone(q.Args)
 		args["cursor"] = q.Cursor(kind, next)
@@ -105,7 +105,7 @@ func draftRead(ctx context.Context, q Query, p DraftPort) (Answer, error) {
 
 func (b *issueBuilder) draftChanges(ctx context.Context, s *NativeStep, d *draftIntent, p Project, fields object) bool {
 	if len(fields) == 0 {
-		b.reject(Invalid("missing_fields", "请提供要保存的草稿字段。"))
+		b.reject(Invalid("missing_fields", b.q.Text("请提供要保存的草稿字段。", "Provide the draft fields to save.")))
 		return false
 	}
 	mapping := map[string]string{"title": "name", "description": "description_html", "assignees": "assignee_ids", "labels": "label_ids",
@@ -116,11 +116,11 @@ func (b *issueBuilder) draftChanges(ctx context.Context, s *NativeStep, d *draft
 		}
 		column, ok := mapping[key]
 		if !ok {
-			b.reject(Missing())
+			b.reject(b.q.Missing())
 			return false
 		}
 		if p.ID == uuid.Nil() && slices.Contains([]string{"assignees", "labels", "parent", "state", "cycle", "modules"}, key) {
-			b.reject(Invalid("missing_project", "选择项目后才能指定成员、状态、标签或排期对象。"))
+			b.reject(Invalid("missing_project", b.q.Text("选择项目后才能指定成员、状态、标签或排期对象。", "Choose a project before specifying members, states, labels or planning items.")))
 			return false
 		}
 		d.Fields = append(d.Fields, column)
@@ -137,7 +137,12 @@ func (b *issueBuilder) draft(ctx context.Context, p DraftPort) {
 	q := b.q
 	s := NativeStep{Area: "intake", Right: q.Right, Workspace: q.Workspace, Revision: arg(q.Args, "revision")}
 	intent := draftIntent{Slug: q.Slug}
-	action := map[string]string{"B.create": "新建个人草稿", "B.update": "合并草稿修改", "B.delete": "删除个人草稿", "B.publish": "发布为正式工作项并消费原稿"}[q.Right]
+	action := map[string]string{
+		"B.create":  b.q.Text("新建个人草稿", "Create personal draft"),
+		"B.update":  b.q.Text("合并草稿修改", "Merge changes into draft"),
+		"B.delete":  b.q.Text("删除个人草稿", "Delete personal draft"),
+		"B.publish": b.q.Text("发布为正式工作项并消费原稿", "Publish as an issue and remove the original draft"),
+	}[q.Right]
 	fields, _ := q.Args["changes"].(object)
 	var source Project
 	var ok bool
@@ -146,7 +151,7 @@ func (b *issueBuilder) draft(ctx context.Context, p DraftPort) {
 		raw := arg(q.Args, "project")
 		if nested := arg(fields, "project"); nested != "" {
 			if raw != "" && raw != nested {
-				b.reject(Invalid("ambiguous_project", "请只指定一个项目。"))
+				b.reject(Invalid("ambiguous_project", b.q.Text("请只指定一个项目。", "Specify only one project.")))
 				return
 			}
 			raw = nested
@@ -157,19 +162,19 @@ func (b *issueBuilder) draft(ctx context.Context, p DraftPort) {
 			source, ok = draftWithin(q, uuid.Nil(), q.Right)
 		}
 		if !ok {
-			b.reject(Missing())
+			b.reject(b.q.Missing())
 			return
 		}
 		s.Project = source.ID
 	} else {
 		s.Project, s.Resource, ok = q.Resolve("draft", arg(q.Args, "draft"))
 		if !ok {
-			b.reject(Missing())
+			b.reject(b.q.Missing())
 			return
 		}
 		source, ok = draftWithin(q, s.Project, q.Right)
 		if !ok {
-			b.reject(Missing())
+			b.reject(b.q.Missing())
 			return
 		}
 		info, err := p.ReadOwnDraft(ctx, q.Workspace, s.Project, s.Resource)
@@ -178,12 +183,12 @@ func (b *issueBuilder) draft(ctx context.Context, p DraftPort) {
 			return
 		}
 		if info.Revision != s.Revision {
-			b.reject(Invalid("revision_changed", "原修订已失效，请重新读取草稿并核对变更。"))
+			b.reject(Invalid("revision_changed", b.q.Text("原修订已失效，请重新读取草稿并核对变更。", "The revision is stale. Read the draft again and review changes.")))
 			return
 		}
-		action += " " + reviewText(info.Title) + " · 版本 " + info.Revision
+		action += " " + reviewText(info.Title) + b.q.Text(" · 版本 ", " · Revision ") + info.Revision
 		if q.Right == "B.publish" && info.Priority != "" && info.Priority != "none" {
-			action += " · 优先级 " + reviewText(info.Priority)
+			action += b.q.Text(" · 优先级 ", " · Priority ") + reviewText(info.Priority)
 		}
 	}
 	target := source
@@ -191,11 +196,11 @@ func (b *issueBuilder) draft(ctx context.Context, p DraftPort) {
 		if raw := arg(fields, "project"); raw != "" {
 			target, ok = q.Project(raw, q.Right)
 			if !ok {
-				b.reject(Missing())
+				b.reject(b.q.Missing())
 				return
 			}
 			intent.SetProject, intent.Destination = true, target.ID
-			action += " · 移至 " + target.Identifier
+			action += b.q.Text(" · 移至 ", " · Move to ") + target.Identifier
 		}
 	}
 	if q.Right == "B.create" || q.Right == "B.update" {
@@ -211,14 +216,17 @@ func (b *issueBuilder) draft(ctx context.Context, p DraftPort) {
 	}
 	if q.Right == "B.publish" {
 		if !canPublishDraft(source, impact) {
-			b.reject(Invalid("draft_consent", "草稿包含未授权的建单字段、默认指派或提及。请核对草稿和授权。"))
+			b.reject(Invalid("draft_consent", b.q.Text(
+				"草稿包含未授权的建单字段、默认指派或提及。请核对草稿和授权。",
+				"The draft contains unauthorized issue fields, default assignment or mentions. Check the draft and permissions.",
+			)))
 			return
 		}
 		b.plan.Approval = true
 	}
 	if q.Right == "B.delete" {
 		if !draftPermission(q, source, "X.draft") {
-			b.reject(Missing())
+			b.reject(b.q.Missing())
 			return
 		}
 		b.plan.HighRisk = true
@@ -226,17 +234,17 @@ func (b *issueBuilder) draft(ctx context.Context, p DraftPort) {
 	if len(impact.Files) > 0 {
 		if q.Right == "B.delete" {
 			if !draftPermission(q, source, "F.delete") || !draftPermission(q, source, "X.file") {
-				b.reject(Invalid("file_consent", "删除该稿须另行授权删除文件。"))
+				b.reject(Invalid("file_consent", b.q.Text("删除该稿须另行授权删除文件。", "Deleting this draft also requires file deletion permission.")))
 				return
 			}
-			action += fmt.Sprintf(" · 连带删除 %d 个文件", len(impact.Files))
+			action += fmt.Sprintf(b.q.Text(" · 连带删除 %d 个文件", " · Also delete %d files"), len(impact.Files))
 		} else {
 			if !draftPermission(q, source, "F.transfer") || !draftPermission(q, target, "F.transfer") {
-				b.reject(Invalid("file_consent", "移动草稿文件需要同时授权来源和目标。"))
+				b.reject(Invalid("file_consent", b.q.Text("移动草稿文件需要同时授权来源和目标。", "Moving draft files requires access to the source and destination.")))
 				return
 			}
 			b.plan.Approval = true
-			action += fmt.Sprintf(" · 迁移 %d 个文件", len(impact.Files))
+			action += fmt.Sprintf(b.q.Text(" · 迁移 %d 个文件", " · Move %d files"), len(impact.Files))
 		}
 	}
 	step, err := PersonalStep(q, s, impact, source.Identifier, action)
@@ -258,7 +266,7 @@ func draftPermission(q Query, p Project, right string) bool {
 	if p.ID != uuid.Nil() {
 		return p.Keys[right]
 	}
-	return q.AllProjects && len(q.Allowed(right)) > 0
+	return q.CoversTarget(uuid.Nil(), right)
 }
 
 func canPublishDraft(p Project, i NativeImpact) bool {

@@ -11,6 +11,8 @@ import {
   renderFormattedDateWithoutYear,
   renderFormattedPayloadDate,
   renderFormattedTime,
+  renderLocalTime,
+  renderZonedDayTime,
   renderLongDate,
   renderMonth,
   renderMoment,
@@ -23,6 +25,29 @@ const ZONES = ["Asia/Shanghai", "UTC", "America/Los_Angeles"];
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.useRealTimers();
+});
+
+it("uses one zone for the weekday, calendar date and 24-hour clock, defaulting to the browser zone", () => {
+  vi.stubEnv("TZ", "UTC");
+  const moment = new Date("2026-10-14T16:05:00Z");
+  expect(renderZonedDayTime(moment, "en", "Asia/Shanghai")).toEqual({
+    day: "Thursday, Oct 15",
+    time: "00:05",
+    hour: 0,
+  });
+  expect(renderZonedDayTime(moment, "zh-CN", "Asia/Shanghai")).toEqual({
+    day: "10月15日星期四",
+    time: "00:05",
+    hour: 0,
+  });
+  expect(renderZonedDayTime(moment, "en", "")).toEqual({ day: "Wednesday, Oct 14", time: "16:05", hour: 16 });
+});
+
+it("uses the requested locale for the local clock while preserving the fixed 24-hour display", () => {
+  const moment = new Date(2026, 0, 1, 23, 30);
+  expect(renderLocalTime(moment, "en").replace(/\s/g, " ")).toBe("11:30 PM");
+  expect(renderLocalTime(moment, "zh-CN")).toBe("23:30");
+  expect(renderFormattedTime(moment)).toBe("23:30");
 });
 
 it.each(["0001-01-01", "0099-12-31", "0100-01-01", "2024-02-29", "9999-12-31"])(

@@ -40,7 +40,7 @@ func TestMCPRecheckInvalidatesPreparedBytes(t *testing.T) {
 		status    int
 		challenge bool
 	}{
-		{errors.New("private-internal"), 401, true}, {ErrAccessChanged, 200, false}, {context.DeadlineExceeded, 504, false},
+		{errors.New("private-internal"), 503, false}, {ErrAccessEnded, 401, true}, {ErrAccessChanged, 200, false}, {context.DeadlineExceeded, 504, false},
 	} {
 		a := operation()
 		a.Recheck = func(context.Context) error { return test.why }
@@ -51,6 +51,9 @@ func TestMCPRecheckInvalidatesPreparedBytes(t *testing.T) {
 		}
 		if test.why == ErrAccessChanged && (!strings.Contains(w.Body.String(), `"isError":true`) || !strings.Contains(w.Body.String(), "tools/list")) {
 			t.Fatal("no safe rediscovery hint")
+		}
+		if test.challenge && !strings.Contains(w.Header().Get("WWW-Authenticate"), `error="invalid_token"`) {
+			t.Error("an expired credential must be distinguishable from discovery")
 		}
 	}
 }
@@ -154,5 +157,43 @@ func TestMCPInflightBudget(t *testing.T) {
 	p.Serve(again, legacy(t, t.Context(), call), other)
 	if again.Code != 200 {
 		t.Fatal("cancelled call occupied a slot")
+	}
+}
+
+func TestPostWriteFailureNeverRecommendsRetry(t *testing.T) {
+	s := &Protocol{Version: "test", Origin: "https://nerve.example.com"}
+	for _, err := range []error{context.DeadlineExceeded, ErrAccessChanged} {
+		a := operation()
+		a.Recheck = func(context.Context) error { return err }
+		w := httptest.NewRecorder()
+		s.Serve(w, legacy(t, t.Context(), strings.Replace(call, "get_context", "continue_operation", 1)), a)
+		body := w.Body.String()
+		if strings.Contains(body, "private-result") || strings.Contains(body, "narrower") || !strings.Contains(body, "get_operation") {
+			t.Errorf("unsafe write recovery: %s", body)
+		}
+		if err == ErrAccessChanged && (!strings.Contains(body, `"status":"unknown"`) || !strings.Contains(body, `"written":false`) || strings.Contains(body, `"next":"tools/list"`)) {
+			t.Error("access change broke the result contract")
+		}
+	}
+}
+
+func TestDiscoveryExplainsSafeUse(t *testing.T) {
+	for _, method := range []string{"initialize", "server/discover"} {
+		body := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}`
+		if method == "server/discover" {
+			body = `{"jsonrpc":"2.0","id":1,"method":"server/discover","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"},"io.modelcontextprotocol/clientCapabilities":{}}}}`
+		}
+		req := legacy(t, t.Context(), body)
+		if method == "server/discover" {
+			req.Header.Set("MCP-Protocol-Version", "2026-07-28")
+			req.Header.Set("Mcp-Method", method)
+		}
+		w := httptest.NewRecorder()
+		(&Protocol{Version: "test"}).Serve(w, req, operation())
+		for _, value := range []string{"instructions", "request_key", "get_operation"} {
+			if w.Code != 200 || !strings.Contains(w.Body.String(), value) {
+				t.Errorf("%s did not expose safe usage %s (HTTP %d)", method, value, w.Code)
+			}
+		}
 	}
 }

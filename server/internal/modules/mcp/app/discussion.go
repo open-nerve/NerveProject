@@ -24,30 +24,38 @@ func (b *issueBuilder) discuss(ctx context.Context) {
 		for _, raw := range names(a["attachment_refs"]) {
 			project, id, ok := b.q.Resolve("file", raw)
 			if !ok || project != t.project.ID || id == uuid.Nil() || !t.project.Keys["F.bind"] {
-				b.reject(Missing())
+				b.reject(b.q.Missing())
 				return
 			}
 			s.Attachments = append(s.Attachments, id)
 		}
-		s.Mentions = b.resolveList(ctx, t.project, "mention", names(a["mentions"]))
+		s.Mentions = b.resolveList(ctx, t.project, "mention", "mentions", names(a["mentions"]))
 	case "W.edit_link", "W.link", "D.subscribe", "D.unsubscribe", "D.react", "D.unreact":
 	default:
-		b.reject(Missing())
+		b.reject(b.q.Missing())
 		return
 	}
 	for _, kind := range []string{"comment", "link"} {
 		if raw := arg(a, kind+"_ref"); raw != "" {
 			project, id, ok := b.q.Resolve(kind, raw)
 			if !ok || project != t.project.ID || id == uuid.Nil() {
-				b.reject(Missing())
+				b.reject(b.q.Missing())
 				return
 			}
 			s.Resource = id
 		}
 	}
 	action := map[string]string{
-		"D.add": "留言", "D.edit": "修改评论", "D.delete": "删除评论", "D.subscribe": "关注", "D.unsubscribe": "取消关注",
-		"D.react": "添加回应", "D.unreact": "移除回应", "W.link": "添加网址", "W.edit_link": "修改网址", "W.delete_link": "删除网址",
+		"D.add":         b.q.Text("留言", "Add comment"),
+		"D.edit":        b.q.Text("修改评论", "Edit comment"),
+		"D.delete":      b.q.Text("删除评论", "Delete comment"),
+		"D.subscribe":   b.q.Text("关注", "Subscribe"),
+		"D.unsubscribe": b.q.Text("取消关注", "Unsubscribe"),
+		"D.react":       b.q.Text("添加回应", "Add reaction"),
+		"D.unreact":     b.q.Text("移除回应", "Remove reaction"),
+		"W.link":        b.q.Text("添加网址", "Add link"),
+		"W.edit_link":   b.q.Text("修改网址", "Edit link"),
+		"W.delete_link": b.q.Text("删除网址", "Delete link"),
 	}
 	b.add(ctx, t, s, action[s.Right])
 }

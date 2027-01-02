@@ -161,3 +161,42 @@ func TestApprovalNoIndirectDirectory(t *testing.T) {
 		}
 	}
 }
+
+func TestIssueURLPreviewKeepsFullDestinationOnlyForOwner(t *testing.T) {
+	q, host := detailSample(t)
+	q.Tool = "manage_web_links"
+	p := q.Projects[0]
+	for _, tc := range []struct {
+		right, action, raw, normalized string
+	}{
+		{"W.link", "add", "docs.example.test/private?key=secret", "http://docs.example.test/private?key=secret"},
+		{"W.edit_link", "edit", "https://docs.example.test:9443/private#secret", "https://docs.example.test:9443/private#secret"},
+	} {
+		q.Right = tc.right
+		q.Args = object{"action": tc.action, "parent": "WEB-1", "url": tc.raw}
+		impact := NativeImpact{Stamp: "verified", Changed: true}
+		if tc.action == "edit" {
+			q.Args["link_ref"] = q.Ref("link", p.ID, uuid.NewV7())
+			impact.ResourceHost = "prior.example.test"
+			impact.ResourceAt = "2026-01-01T01:00:00Z"
+		}
+		plan, answer, err := PlanIssue(t.Context(), q, nil, host, nativePreview{impact: impact})
+		if err != nil || answer.Status != "" || len(plan.Steps) != 1 {
+			t.Fatal("link unavailable", answer, err)
+		}
+		_, raw, err := q.Render(previewAnswer(q, plan), 4096)
+		if err != nil || !strings.Contains(raw, "docs.example.test") || !strings.Contains(raw, impact.ResourceHost) ||
+			strings.Contains(raw, "private") || strings.Contains(raw, "secret") || strings.Contains(raw, "9443") || !strings.Contains(raw, "隐藏") {
+			t.Error("preview must identify the site without disclosing the full URL", raw)
+		}
+		r, err := q.freeze(plan, q.Box, "link")
+		if err != nil {
+			t.Fatal(err)
+		}
+		owner, err := OperationSummary(r, q.Box)
+		if err != nil || len(owner) != 1 || !strings.Contains(owner[0], tc.normalized) || !strings.Contains(owner[0], impact.ResourceHost) ||
+			plan.Steps[0].Command.URL != tc.raw || strings.Contains(r.Summary, "secret") {
+			t.Error("owner lost the exact target or public storage contains a URL")
+		}
+	}
+}

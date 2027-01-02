@@ -34,26 +34,37 @@ if (import.meta.main) {
   const dir = mkdtempSync(path.join(tmpdir(), "nerve-branches-"));
   try {
     const source = readFileSync(file, "utf8");
-    const marker = 'reply.Replayed = result.Data["replayed"] == true';
+    const marker = "return renderMCPAnswer(q, b, result)";
     assert.equal(source.split(marker).length, 2);
     const updated = source.replace(
       marker,
-      marker +
-        `
+      `
+ reply,err = renderMCPAnswer(q,b,result)
  if err == nil {
     forged:=map[string]any{}
     for k,v := range q.Args { forged[k]=v }
     forged["caller"]="admin"
     if _,matched:=q.Match(q.Tool,forged); matched { panic("forged principal accepted for dispatch") }
     next := false
-    if hint, ok := reply.Structured["next"].(map[string]any); ok {
+    checkNext := func(value any) {
+      if value == nil { return }
+      hint, _ := value.(map[string]any)
       tool, _ := hint["tool"].(string)
       args, _ := hint["arguments"].(map[string]any)
       if _, matched := q.Match(tool, args); !matched { panic("unavailable next in dispatched answer") }
       next = true
     }
-    println("M9_BRANCH",b.Right,result.Status,next)
- }`
+    checkNext(reply.Structured["next"])
+    data,_:=reply.Structured["data"].(map[string]any)
+    choices,_:=data["candidates"].([]any)
+    for _,choice:=range choices{
+      row,_:=choice.(map[string]any)
+      checkNext(row["next"])
+    }
+    status,_:=reply.Structured["status"].(string)
+    println("M9_BRANCH",b.Right,status,next)
+ }
+ return reply, err`
     );
     const target = path.join(dir, "instrumented.go");
     const overlay = path.join(dir, "test.json");

@@ -23,22 +23,22 @@ func (q Query) ShortcutInput() (ShortcutChange, string, Answer) {
 		case string:
 			pos, err := strconv.ParseInt(n, 10, 32)
 			if err != nil {
-				return c, "", Invalid("invalid_position", "请传入整数排序值。")
+				return c, "", Invalid("invalid_position", q.Text("请传入整数排序值。", "Provide an integer sort value."))
 			}
 			v := float64(pos)
 			c.Position = &v
 		default:
-			return c, "", Missing()
+			return c, "", q.Missing()
 		}
 	}
 	if parent := arg(q.Args, "folder"); parent != "" {
 		project, id, ok := q.Resolve("favorite", parent)
 		if !ok || project != uuid.Nil() || !q.CoversPersonal(q.Right) {
-			return c, "", Missing()
+			return c, "", q.Missing()
 		}
 		c.Folder = &id
 	}
-	note := "更新本人收藏"
+	note := q.Text("更新本人收藏", "Update my favorites")
 	switch c.Action {
 	case "record", "add", "move", "rename", "remove":
 		kinds := []string{"favorite"}
@@ -56,32 +56,32 @@ func (q Query) ShortcutInput() (ShortcutChange, string, Answer) {
 			}
 		}
 		if c.Kind == "" {
-			return c, "", Missing()
+			return c, "", q.Missing()
 		}
 	case "folder":
 		c.Kind = "folder"
 	default:
-		return c, "", Missing()
+		return c, "", q.Missing()
 	}
 	for _, p := range q.Allowed(q.Right) {
 		c.Scope = append(c.Scope, p.ID)
 	}
 	whole := c.Action == "record" || c.Project == uuid.Nil()
 	if whole && !q.CoversPersonal(q.Right) {
-		return c, "", Missing()
+		return c, "", q.Missing()
 	}
 	if c.Action == "record" || c.Action == "remove" && c.Project == uuid.Nil() {
 		if c.Action == "record" {
-			note = "仅按此次请求记录访问。工作区只保留最近 20 条记录，超出部分会删除。"
+			note = q.Text("仅按此次请求记录访问。工作区只保留最近 20 条记录，超出部分会删除。", "Record this visit only as requested. The workspace keeps the latest 20 visits and removes older ones.")
 		} else {
-			note = "删除本人收藏。若为文件夹，同时删除其中的全部收藏，保留原业务对象。"
+			note = q.Text("删除本人收藏。若为文件夹，同时删除其中的全部收藏，保留原业务对象。", "Remove my favorite. For a folder, also remove all favorites inside it. The original items remain.")
 		}
 	}
 	if c.Action == "remove" && c.Project != uuid.Nil() {
-		note = "仅删除本人收藏，原业务对象保留。"
+		note = q.Text("仅删除本人收藏，原业务对象保留。", "Remove only my favorite. The original item remains.")
 	}
 	if c.Name != nil {
-		note += " 名称为 " + reviewText(*c.Name)
+		note += q.Text(" 名称为 ", " Name: ") + reviewText(*c.Name)
 	}
 	return c, note, Answer{}
 }

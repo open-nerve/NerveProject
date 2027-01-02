@@ -42,7 +42,7 @@ export const SubWorkItemTitleActions = observer(function SubWorkItemTitleActions
 
   // derived values
   const projectStates = getProjectStates(projectId);
-  const projectMemberIds = getProjectMemberIds(projectId, false);
+  const memberIds = getProjectMemberIds(projectId, false);
   const subIssueFilters = getSubIssueFilters(parentId);
   const layoutDisplayFiltersOptions = ISSUE_DISPLAY_FILTERS_BY_PAGE["sub_work_items"].layoutOptions.list;
 
@@ -91,7 +91,7 @@ export const SubWorkItemTitleActions = observer(function SubWorkItemTitleActions
       <SubIssueFilters
         handleFiltersUpdate={handleFiltersUpdate}
         filters={subIssueFilters?.filters ?? {}}
-        memberIds={projectMemberIds ?? undefined}
+        memberIds={memberIds ?? undefined}
         states={projectStates}
         availableFilters={SUB_WORK_ITEM_AVAILABLE_FILTERS_FOR_WORK_ITEM_PAGE}
       />

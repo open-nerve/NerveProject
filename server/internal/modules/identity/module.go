@@ -102,7 +102,7 @@ func New(d Deps) (*Module, error) {
 	}
 	dc := d.Delegation
 	authority := &app.Delegations{Issuer: dc.Issuer, Enabled: dc.Enabled, Clients: dc.Clients, Targets: dc.Targets, Audit: dc.Audit, Reviews: dc.Reviews,
-		Store: store, Accounts: store, Hasher: hasher, Lock: lock, Tx: d.Tx, Clock: d.Clock}
+		Store: store, Accounts: store, Profiles: store, Hasher: hasher, Lock: lock, Tx: d.Tx, Clock: d.Clock}
 	return &Module{clients: dc.Clients, delegations: authority, clientBindings: store,
 		uc: httpadapter.UseCases{
 			Register: app.NewRegister(app.RegisterDeps{

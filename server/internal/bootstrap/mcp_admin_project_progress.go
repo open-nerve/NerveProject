@@ -33,21 +33,24 @@ func (c composition) projectAdminProgress(ctx context.Context, q mcp.Query, r mc
 			break
 		}
 		if len(r.Receipts) == r.StepCount {
-			a.Summary += " 新项目已创建。后续独立操作需重新授权。"
+			a.Summary += q.Text(" 新项目已创建。后续独立操作需重新授权。", " Project created. New operations require reauthorization.")
 		} else {
-			a.Summary += " 项目已创建，请勿重复建项。"
+			a.Summary += q.Text(" 项目已创建，请勿重复建项。", " Project created. Do not create it again.")
 			if a.Next == nil && a.Status == "partial" {
-				a.Summary += " 请由本人在项目页核对未完成步骤，重新授权后再分别办理。"
+				a.Summary += q.Text(
+					" 请由本人在项目页核对未完成步骤，重新授权后再分别办理。",
+					" Ask the user to check unfinished steps on the project page, then handle them separately after reauthorization.",
+				)
 			}
 		}
 	case "manage_project":
 		switch r.Receipts[0].Code {
 		case "J.join":
-			a.Summary += " 已加入项目，新增操作需重新授权。"
+			a.Summary += q.Text(" 已加入项目，新增操作需重新授权。", " Joined the project. New actions require reauthorization.")
 		case "J.leave":
-			a.Summary += " 已退出，原项目资格已终止。"
+			a.Summary += q.Text(" 已退出，原项目资格已终止。", " Left the project. The previous membership has ended.")
 		case "J.delete":
-			a.Summary += " 项目删除已提交，后台清理尚需单独核对。"
+			a.Summary += q.Text(" 项目删除已提交，后台清理尚需单独核对。", " Project deletion was submitted. Verify background cleanup separately.")
 		}
 	case "manage_workflow":
 		rc := r.Receipts[0]

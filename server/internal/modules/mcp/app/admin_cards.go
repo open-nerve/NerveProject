@@ -110,14 +110,8 @@ func adminExample(b domain.Branch) object {
 }
 
 func (q Query) adminDescription(t domain.Tool) string {
-	var names []string
-	write, preview, keyed := false, false, false
 	notes := ""
 	for _, b := range t.Branches {
-		names = append(names, b.Name)
-		write = write || b.Confirmation != domain.Read
-		preview = preview || b.Input["preview"].Kind != ""
-		keyed = keyed || b.Input["request_key"].Kind != ""
 		switch b.Right {
 		case "J.create":
 			notes += "项目键用大写短标识。"
@@ -125,13 +119,20 @@ func (q Query) adminDescription(t domain.Tool) string {
 				notes += "指定其他负责人会授予管理员。"
 			}
 			if _, ok := b.Input["setup"]; ok {
-				notes += "共至多 20 步，建成后先查回执，切勿重建。"
+				notes += "含创建共至多 20 步，部分成功只按回执续办。"
 			}
+			notes += "项目已创建时勿重建，后续独立操作需重新授权。"
 		case "J.update":
 			notes += "只传要改的字段。"
 			if b.Input["changes"].Fields["lead"].Kind != "" {
 				notes += "已有项目负责人必须是非访客成员。"
 			}
+		case "J.join":
+			notes += "仅本人明确要求才加入，新增权限须重新授权。"
+		case "J.leave":
+			notes += "退出会终止本人项目资格。"
+		case "J.delete":
+			notes += "删除会终止成员资格并清理工作项和文件，提交后仍需核对后台清理。"
 		case "J.create_workflow":
 			if slices.Contains(b.Input["kind"].Options, "state") {
 				notes += "新增状态必须给出 group。"
@@ -148,6 +149,10 @@ func (q Query) adminDescription(t domain.Tool) string {
 			}
 		case "A.create_workspace":
 			notes += "仅创建一次，必填名称、路径和人数范围。规模未知时先询问，创建后连接新工作区须重新同意。"
+		case "A.leave":
+			notes += "退出会终止本人工作区与关联项目资格。"
+		case "A.delete":
+			notes += "删除整个工作区及其项目、工作项、文件和成员资格。"
 		case "M.add":
 			notes += "按 add_to_project 查人，target 填目标项目。"
 			if b.RestoreWithRoleChange {
@@ -161,9 +166,18 @@ func (q Query) adminDescription(t domain.Tool) string {
 			}
 			if q.AllProjects && usableMemberScope(t.Name, b, q.WorkspaceKeys) {
 				notes += b.Name + " 可用 target=workspace 管理工作区成员。"
+				if b.Right == "M.set_role" {
+					notes += "降为工作区访客会同步降低项目角色。"
+				} else {
+					notes += "移除工作区成员会结束项目资格并撤回相关邀请。"
+				}
 			}
 		case "M.invite":
-			notes += "本人创建并领取邀请链接，不能据此认定邮件送达。"
+			notes += "本人创建并领取邀请链接，不发送邮件。勿索取链接。"
+		case "M.invite_role":
+			notes += "仅 pending 可改邀请角色。"
+		case "M.revoke_invite":
+			notes += "可撤回 pending 或 declined，链接随即失效。"
 		case "H.logs":
 			notes += "按投递当时的所有者查结果。"
 		case "H.create":
@@ -182,17 +196,7 @@ func (q Query) adminDescription(t domain.Tool) string {
 			notes += "轮换会接管，密钥仅本人可见一次。"
 		}
 	}
-	if write {
-		if preview {
-			notes += "先用 preview 核对目标和影响。"
-		}
-		notes += "执行需本人批准。"
-		if keyed {
-			notes += "同一意图复用 request_key。"
-		}
-		notes += "断线先查 get_operation。"
-	}
-	return adminTitles[t.Name] + "。当前支持 " + strings.Join(names, "、") + "。" + notes
+	return adminTitles[t.Name] + "。" + notes + actionGuidance(t)
 }
 
 func usableMemberScope(tool string, b domain.Branch, keys domain.Choices) bool {
@@ -210,6 +214,16 @@ func (q Query) cardExamples(tool string, b domain.Branch) []object {
 	a := example(b)
 	if a == nil {
 		return nil
+	}
+	if b.Right == "F.copy" || b.Right == "F.upload" {
+		issue, draft := q.fileDestinations(b)
+		if !issue && (draft || slices.Contains(b.Input["parent"].Requires, "B.get")) {
+			if b.Right == "F.upload" {
+				a["parent"], a["purpose"] = "ref_本人草稿", "draft"
+			} else {
+				a["destination"] = "ref_本人草稿"
+			}
+		}
 	}
 	if b.Right == "C.key" {
 		// A previous request can still have a receipt when the connection
@@ -290,7 +304,27 @@ func adminFieldHint(tool, key string, f domain.Argument) string {
 	if adminTitles[tool] == "" {
 		return ""
 	}
+	if tool == "manage_project" && f.Kind == "boolean" {
+		switch key {
+		case "cycle":
+			return "迭代开关，对应读取结果的 cycles。true 开启，false 关闭。"
+		case "module":
+			return "模块开关，对应读取结果的 modules。true 开启，false 关闭。"
+		case "guest_view_all":
+			return "true 扩大访客可见范围，false 限制访客可见范围。须先确认用户意图。"
+		case "intake":
+			return "收集箱开关，true 开启，false 关闭。"
+		case "views":
+			return "项目视图开关，true 开启，false 关闭。"
+		}
+	}
 	switch key {
+	case "features":
+		return "只传明确要切换的功能，每项使用布尔值。"
+	case "timezone":
+		return "使用 IANA 时区名，例如 Asia/Shanghai。"
+	case "start", "due":
+		return "项目当地单日 YYYY-MM-DD、today、tomorrow 或 next_friday。"
 	case "changes":
 		return "只填明确要改的设置，其余字段保持不变。"
 	case "identifier":
@@ -345,7 +379,7 @@ func adminFieldHint(tool, key string, f domain.Argument) string {
 	case "addresses":
 		return "1 至 20 个收件地址，整批去重并提交。"
 	case "invitation_ref":
-		return "从本连接的待接受邀请列表复制 ref，勿传链接或令牌。"
+		return "从本连接的 list 结果复制 invitation_ref，勿传链接或令牌。"
 	case "hook":
 		return "复制 inspect_webhook 列表中的 ref，切勿填写地址。"
 	case "destination_ref":

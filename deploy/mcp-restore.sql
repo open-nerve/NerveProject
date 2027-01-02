@@ -21,7 +21,7 @@ BEGIN
     END IF;
 END $$;
 LOCK TABLE oauth_browsers, oauth_grants, oauth_credentials, mcp_operations,
-    mcp_operation_steps, mcp_file_reservations IN ACCESS EXCLUSIVE MODE;
+    mcp_operation_steps, mcp_file_reservations, mcp_choices IN ACCESS EXCLUSIVE MODE;
 
 -- Browser removal cascades to consent interactions and recent-verification
 -- proofs. Keep grant history (including one-time workspace creation records).
@@ -69,6 +69,7 @@ UPDATE mcp_operations
 SET plan=NULL, approved_user_id=NULL, approved_session_id=NULL, browser_key=NULL, browser_epoch=NULL,
     approved_at=NULL, approval_expires_at=NULL, expires_at=least(expires_at,now())
 WHERE plan IS NOT NULL OR approved_session_id IS NOT NULL OR expires_at>now();
+DELETE FROM mcp_choices;
 UPDATE mcp_file_reservations SET lease_until=now() WHERE lease_until>now();
 
 DO $$
@@ -78,6 +79,7 @@ BEGIN
        OR EXISTS (SELECT FROM oauth_interactions) OR EXISTS (SELECT FROM oauth_proofs)
        OR EXISTS (SELECT FROM mcp_operations WHERE status IN ('pending','prepared','approval_required')
            OR plan IS NOT NULL OR approved_session_id IS NOT NULL OR lease_until IS NOT NULL)
+       OR EXISTS (SELECT FROM mcp_choices)
        OR EXISTS (SELECT FROM mcp_file_reservations WHERE lease_until>now())
     THEN
         RAISE EXCEPTION 'restored authorizations or operations are still live';

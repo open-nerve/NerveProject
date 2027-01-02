@@ -14,9 +14,13 @@ import (
 // Query contains the ceiling for a single authenticated request. The adapter
 // only supplies Args, Tool and the cursor. No client sets the binding.
 type Query struct {
-	AllProjects   bool
-	WorkspaceKeys domain.Choices
-	Excluded      []uuid.UUID
+	choiceDeadline time.Time
+	Language       string
+	GrantExpiresAt time.Time
+	Persistent     bool
+	AllProjects    bool
+	WorkspaceKeys  domain.Choices
+	Excluded       []uuid.UUID
 	Authorization
 	Now                                      time.Time
 	Slug, Name, Alias, Timezone, Tool, Right string
@@ -25,6 +29,16 @@ type Query struct {
 	unfiltered                               []Project
 	Box                                      ReferenceBox
 	Catalog                                  domain.Catalog
+}
+
+// Text selects a server-authored template before user values are inserted.
+// Authenticated requests carry the account profile language. An unset
+// language preserves the original wording for non-protocol callers.
+func (q Query) Text(zh, en string) string {
+	if q.Language == "en" {
+		return en
+	}
+	return zh
 }
 
 type Project struct {
@@ -170,6 +184,7 @@ type Next struct {
 	Arguments map[string]any `json:"arguments"`
 }
 type Answer struct {
+	choice     *choiceSlot
 	References []uuid.UUID    `json:"-"`
 	Status     string         `json:"status"`
 	Summary    string         `json:"summary"`
@@ -183,8 +198,11 @@ type Answer struct {
 func Success(summary string, data map[string]any) Answer {
 	return Answer{Status: "ok", Summary: summary, Data: data}
 }
-func Missing() Answer {
-	return Answer{Status: "failed", Summary: "未找到可访问的目标。请核对项目、完整编号或重新选择。", Code: "not_found"}
+func (q Query) Missing() Answer {
+	return Answer{Status: "failed", Summary: q.Text(
+		"未找到可访问的目标。请核对项目、完整编号或重新选择。",
+		"No accessible target found. Check the project and full issue key or select again.",
+	), Code: "not_found"}
 }
 func Invalid(code, summary string) Answer {
 	return Answer{Status: "needs_input", Code: code, Summary: summary}

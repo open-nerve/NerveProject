@@ -52,12 +52,21 @@ func TestMCPRecoveryOnRuntimeRole(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Pending input is separate from the operation ledger and is erased
+	// by the same startup worker, even with the public endpoint disabled.
+	pending := mcp.NewChoiceStore(roles.server, tx.requests)
+	if err := pending.SaveChoice(ctx, uuid.NewV7(), []byte("opaque"), now, now.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
 	// No Finish: simulate a lost response and process exit. The next server,
 	// even with the public entry disabled, reconciles via its startup worker.
 	cfg := testConfig(t, roles.serverURL, false)
 	cfg.MCP.RecoveryInterval = atStart
 	startApp(t, cfg, migrations.FS())
 	waitForStartupRuns(t, roles.server, mcpRecoveryKind)
+	if len(queryIDs(t, roles.server, "SELECT id FROM mcp_choices")) != 0 {
+		t.Fatal("retained expired pending input")
+	}
 	reopened := mcp.NewOperationStore(roles.server, tx.requests, record)
 	got, err := reopened.Get(ctx, binding, op.ID, time.Now())
 	if err != nil || got.Status != "ok" || got.LeaseEpoch <= claim.LeaseEpoch || len(got.Receipts) != 1 || len(got.Plan) > 0 {

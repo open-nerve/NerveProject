@@ -3,7 +3,18 @@ package bootstrap
 import (
 	"fmt"
 	"testing"
+
+	"github.com/open-nerve/NerveProject/server/internal/modules/mcp"
 )
+
+func TestMCPModuleLinksRequireAPlan(t *testing.T) {
+	t.Parallel()
+	q := mcp.Query{Tool: "plan_overview", Right: "R.module", Args: planArgs{"project": "WEB", "kind": "module", "include": "links"}}
+	_, answer, err := (composition{}).planOverview(t.Context(), q)
+	if err != nil || answer.Status != "needs_input" || answer.Code != "invalid_filter" {
+		t.Fatalf("link expansion without plan should explain how to select a module: %+v %v", answer, err)
+	}
+}
 
 func planningRows(t *testing.T, d delegatedIssues, kind string, archived bool) []any {
 	t.Helper()
@@ -52,6 +63,12 @@ func TestMCPPlanningLifecycle(t *testing.T) {
 	if !ok || len(links) != 1 || data["snapshot"] != nil {
 		t.Fatal("module links or progress")
 	}
+	if links[0].(planArgs)["ref"] == nil {
+		t.Fatal("module link must expose the reference used by manage_web_links")
+	}
+	remove := planArgs{"action": "delete", "parent": m["ref"], "link_ref": links[0].(planArgs)["ref"], "request_key": "remove-link"}
+	op, _, _, _ := d.approveAs(t, "manage_web_links", remove, "WEB", "Shipping", "https://example.invalid/reference")
+	d.tool(t, "continue_operation", op, "ok")
 }
 
 func TestMCPPlanningOwnOnlyAndClosed(t *testing.T) {
@@ -94,13 +111,15 @@ func TestMCPPlanningMembershipReplace(t *testing.T) {
 	w := e.world
 	w.turnModulesOn(t, w.web)
 	d := e.delegateIssues(t, "alice", nil)
+	d.setLanguage(t, "zh-CN")
 	d.tool(t, "manage_module", planArgs{"action": "create", "project": "WEB", "name": "People", "lead": "me", "members": []any{"me"}, "request_key": "team"}, "ok")
 	m := planningRow(t, d, "module", "People")
 	update := planArgs{"action": "update", "module": m["ref"], "changes": planArgs{"members": []any{}}, "request_key": "replace"}
 	d.rejectPersonal(t, "manage_module", update)
 	update["revision"] = m["revision"]
 	update["request_key"] = "replace-new"
-	d.tool(t, "continue_operation", d.approved(t, "manage_module", update), "ok")
+	op, _, _, _ := d.approveAs(t, "manage_module", update, "WEB", "People", "完整成员", "1 人", "清空")
+	d.tool(t, "continue_operation", op, "ok")
 	info := d.tool(t, "plan_overview", planArgs{"kind": "module", "project": "WEB", "plan": m["ref"]}, "ok")
 	if len(info["members"].([]any)) != 0 || info["lead"] == nil || info["revision"] == m["revision"] {
 		t.Fatal("membership replacement")

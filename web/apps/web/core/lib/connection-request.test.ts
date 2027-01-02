@@ -13,6 +13,9 @@ const { location, history } = window;
 
 const handle = "A".repeat(43);
 const consent = "/settings/connections/authorize";
+const requestKey = "nerve.connection.request";
+const approvalKey = "nerve.connection.approval";
+const approval = "0199a2b4-0000-7000-8000-000000000005";
 beforeEach(() => {
   sessionStorage.clear();
   history.replaceState(null, "", consent + "#request=" + handle);
@@ -63,6 +66,73 @@ it("clears the previous request and fails closed when storage is unavailable", (
   expect(location.hash).toBe("");
   expect(bindRequest("first")).toBeUndefined();
   save.mockRestore();
+});
+
+it("retains only the locator, its initial deadline and the bound login, without extending either deadline", () => {
+  const start = Date.now();
+  const now = vi.spyOn(Date, "now").mockReturnValue(start);
+  captureRequest();
+  history.replaceState(null, "", "/settings/connections#approval=" + approval);
+  captureRequest();
+  now.mockReturnValue(start + 299_999);
+  expect(bindRequest("first")).toBe(handle);
+  expect(bindApproval("first")).toBe(approval);
+  expect(JSON.parse(sessionStorage.getItem(requestKey)!)).toEqual({ handle, login: "first", until: start + 300_000 });
+  expect(JSON.parse(sessionStorage.getItem(approvalKey)!)).toEqual({
+    handle: approval,
+    login: "first",
+    until: start + 600_000,
+  });
+  expect(localStorage.getItem(requestKey)).toBeNull();
+  expect(localStorage.getItem(approvalKey)).toBeNull();
+  now.mockReturnValue(start + 300_000);
+  expect(bindRequest("first")).toBeUndefined();
+  expect(sessionStorage.getItem(requestKey)).toBeNull();
+  expect(bindApproval("first")).toBe(approval);
+  now.mockReturnValue(start + 600_000);
+  expect(bindApproval("first")).toBeUndefined();
+  expect(sessionStorage.getItem(approvalKey)).toBeNull();
+  now.mockRestore();
+});
+
+it("discards unexpected stored fields and rejects malformed login or deadline values", () => {
+  const until = Date.now() + 200_000;
+  sessionStorage.setItem(requestKey, JSON.stringify({ handle, until, extra: "discard" }));
+  expect(bindRequest("first")).toBe(handle);
+  expect(JSON.parse(sessionStorage.getItem(requestKey)!)).toEqual({ handle, until, login: "first" });
+  sessionStorage.setItem(requestKey, JSON.stringify({ handle, until, login: false }));
+  expect(bindRequest("first")).toBeUndefined();
+  sessionStorage.setItem(requestKey, JSON.stringify({ handle, until: String(until) }));
+  expect(bindRequest("first")).toBeUndefined();
+  expect(sessionStorage.getItem(requestKey)).toBeNull();
+});
+
+it("never takes a locator from another tab or the site when the tab blocks storage", () => {
+  captureRequest();
+  expect(bindApproval("first", approval)).toBe(approval);
+  const storage = vi.spyOn(window, "sessionStorage", "get");
+  const second: Storage = {
+    length: 0,
+    getItem: () => null,
+    key: () => null,
+    setItem: vi.fn(),
+    removeItem: vi.fn(),
+    clear: vi.fn(),
+  };
+  storage.mockReturnValue(second);
+  expect(bindRequest("first")).toBeUndefined();
+  expect(bindApproval("first")).toBeUndefined();
+  storage.mockImplementation(() => {
+    throw new DOMException("denied", "SecurityError");
+  });
+  history.replaceState(null, "", consent + "#request=" + "B".repeat(43));
+  captureRequest();
+  expect(location.hash).toBe("");
+  expect(bindRequest("first")).toBeUndefined();
+  expect(bindApproval("first", approval)).toBeUndefined();
+  storage.mockRestore();
+  expect(bindRequest("first")).toBe(handle);
+  expect(bindApproval("first")).toBe(approval);
 });
 
 it.each([

@@ -16,18 +16,13 @@ var personalTitles = map[string]string{
 
 func (q Query) personalDescription(t domain.Tool) string {
 	hint := personalTitles[t.Name] + "。"
-	actions := []string{}
-	write, handoff := false, false
+	if t.Name == "plan_overview" && hasInput(t, "plan") {
+		hint += "省略 plan 列清单，传单个计划引用看详情。"
+	}
+	if t.Name == "update_notifications" && hasInput(t, "refs") {
+		hint += "选中消息传 refs，1 至 20 条，多条须本人批准。"
+	}
 	for _, b := range t.Branches {
-		write = write || b.Confirmation != domain.Read
-		handoff = handoff || b.Confirmation == domain.Handoff
-		name := b.Name
-		if b.Right == "N.mark_all" {
-			name = "read"
-		}
-		if !slices.Contains(actions, name) {
-			actions = append(actions, name)
-		}
 		switch b.Right {
 		case "R.intake":
 			hint += "传 project 查投稿。"
@@ -40,23 +35,37 @@ func (q Query) personalDescription(t domain.Tool) string {
 		case "W.delete_intake":
 			hint += "删除会影响工作项及子树。"
 		case "T.accept":
-			hint += "受理和后续改动分别记账，部分成功时只续办余项。"
+			if b.Input["after_accept"].Kind != "" {
+				hint += "受理和后续改动分别记账，部分成功时只续办余项。"
+			}
+		case "B.update":
+			hint += "迁移附件还须本人批准。"
 		case "B.publish":
 			hint += "发布会建单并消费草稿，掉线先查原结果。"
 		case "R.cycle":
 			hint += "区分实时进度与冻结快照。"
+		case "R.module":
+			if slices.Contains(b.Input["include"].Options, "links") {
+				hint += "查模块网址传 kind=module、plan 和 include=links。"
+			}
 		case "P.create_cycle":
-			hint += "起止日成对传，均省略为草稿。"
+			if b.Input["start"].Kind != "" && b.Input["end"].Kind != "" {
+				hint += "起止日成对传，均省略为草稿。"
+			}
+		case "P.archive_cycle":
+			hint += "仅已结束的迭代可归档。"
+		case "P.archive_module":
+			hint += "仅已完成或已取消的模块可归档。"
 		case "P.update_module":
 			if b.Input["changes"].Fields["members"].Kind != "" {
-				hint += "替换成员须给 revision，空数组清空。"
+				hint += "替换成员须给 revision 并由本人验证批准，空数组清空。"
 			}
 		case "P.transfer":
 			hint += "不支持挑选个别项，零项也可能冻结。"
 		case "N.inbox":
 			hint += "默认同时查询普通消息和提及，不会标读。"
 		case "N.mark_all":
-			hint += "整栏由本人提交，传 action=read、explicit_all=true 和 kind，不传 refs。"
+			hint += "仅整栏标读由本人提交，传 action=read、explicit_all=true 和 kind，不传 refs。整栏提交后只查进度。"
 		case "N.snooze":
 			hint += "暂缓需 until，使用带时区的未来时间。"
 		case "N.view_create":
@@ -109,31 +118,58 @@ func (q Query) personalDescription(t domain.Tool) string {
 			}
 			hint += "文件名按数据处理。"
 		case "F.upload":
-			hint += "只给文件名、类型和字节数。"
+			hint += "提供目标、用途、文件名、类型和字节数。勿传路径或内容。本人选择文件，上传后核对绑定。"
 			if slices.Contains(b.Input["purpose"].Options, "comment") {
-				hint += "waiting_comment 表示还没发评论。"
+				hint += "waiting_comment 表示尚未发评论，确认正文后将 attachment_ref 放入 discuss_issue 的 attachment_refs。"
 			}
 		case "F.open":
 			hint += "只有本人能在浏览器取得内容。"
 		case "F.copy":
-			hint += "传已绑定附件的 file_ref 和目标工作项或本人草稿。复制须本人批准，未知结果不要重建副本。"
+			target := "工作项或本人草稿"
+			issue, draft := q.fileDestinations(b)
+			if issue != draft {
+				target = "工作项"
+				if draft {
+					target = "本人草稿"
+				}
+			}
+			hint += "传已绑定附件的 file_ref 和目标" + target + "。复制获批后按回执续办，未知结果不要重建副本。"
+		case "F.delete":
+			hint += "删除会移除文件及其附件绑定。"
 		}
 	}
-	hint += "当前支持 " + strings.Join(actions, "、") + "。"
-	if write {
-		hint += "先预览影响，执行复用原 request_key。"
-	}
-	if handoff {
-		hint += "本人打开 approval_url 操作，Agent 只按 operation_ref 查进度。"
-	}
-	return hint
+	return hint + actionGuidance(t)
 }
 
 func personalFieldHint(tool, k string, f domain.Argument) string {
 	switch tool + "." + k {
+	case "manage_cycle.start", "manage_cycle.end":
+		return "迭代起止日成对传入，均用项目当地单日 YYYY-MM-DD。"
+	case "manage_cycle.cycle":
+		return "从迭代列表复制目标 ref。多个匹配时请用户选择。"
+	case "manage_cycle.changes":
+		return "只传要改的字段，已结束的迭代不可编辑。"
+	case "manage_module.start", "manage_module.due":
+		return "项目当地单日 YYYY-MM-DD。开始日不得晚于截止日。"
+	case "manage_module.status":
+		return "模块状态独立于日期，新建省略时默认 planned。"
+	case "manage_module.lead":
+		return "使用 find_people 的同项目 assign 引用，自己用 me。"
+	case "manage_module.changes":
+		return "只传要改的模块字段，其他字段保留。"
+	case "manage_module.revision":
+		return "替换成员时原样复制该模块在 plan_overview 中的最新 revision。"
+	case "get_files.include":
+		if slices.Contains(f.Options, "open") && slices.Contains(f.Options, "metadata") {
+			return "metadata 只读元信息，open 由本人在浏览器打开。"
+		}
+		if slices.Contains(f.Options, "open") {
+			return "由本人在浏览器打开文件。"
+		}
+		return "只读文件元信息。"
 	case "attach_file.purpose":
 		var options []string
-		labels := map[string]string{"attachment": "工作项附件", "comment": "待发留言", "draft": "草稿附件", "description": "正文图片"}
+		labels := map[string]string{"attachment": "普通附件", "comment": "待发留言附件（parent 传工作项）", "draft": "草稿附件", "description": "正文图片"}
 		for _, v := range f.Options {
 			if label := labels[v]; label != "" {
 				options = append(options, v+" 为"+label)
@@ -151,10 +187,18 @@ func personalFieldHint(tool, k string, f domain.Argument) string {
 	case "update_notifications.explicit_all":
 		return "整栏标读传 true，需本人批准并提交。"
 	case "update_notifications.action":
-		if slices.Contains(f.Options, "read") {
-			return "标为已读用 read。"
+		var options []string
+		for _, action := range f.Options {
+			label := optionText[action]
+			switch action {
+			case "read":
+				label = "标为已读"
+			case "unread":
+				label = "标为未读"
+			}
+			options = append(options, action+" 表示"+label)
 		}
-		return "只传本次要执行的一个动作。"
+		return strings.Join(options, "，") + "。"
 	case "get_notifications.kind", "update_notifications.kind":
 		return "both 同时处理两栏，mentions 仅提及，other 仅普通消息。all 是普通消息的兼容别名。"
 	case "display_preferences.target":
@@ -162,19 +206,43 @@ func personalFieldHint(tool, k string, f domain.Argument) string {
 	case "organize_shortcuts.target":
 		return "按动作传原对象引用或本人的收藏引用。"
 	case "manage_module.members":
-		return "用成员引用列表，更新时全量替换，空数组移除全部成员。"
-	case "get_files.parent":
-		return "使用已获授权的宿主编号或引用。"
+		if f.AllowEmpty {
+			return "同项目 assign 引用数组，更新时全量替换，[] 移除全部成员。"
+		}
+		return "同项目 assign 引用数组，每人一次。"
 	case "attach_file.parent":
-		return "要绑定的宿主编号或引用。"
+		if slices.Contains(f.Requires, "B.get") {
+			return "只传本人草稿引用。"
+		}
+		if slices.Contains(f.Requires, "R.issue") {
+			return "只传工作项编号或引用。"
+		}
+		return "目标须匹配用途。工作项用编号或引用，草稿用本人草稿引用。"
 	}
 	return map[string]string{
 		"file": "从文件元信息或原操作回执复制 file_ref，不要传 URL。", "size": "正整数字节数。", "media_type": "文件实际 MIME 类型，例如 text/plain。",
 		"attachment_refs": "仅传为本工作项的新评论准备好的 attachment_ref，必须同时给出留言正文。",
 		"refs":            "逐条复制消息引用，最多 20 条。", "until": "明确时区的未来 RFC 3339 时间。", "draft": "本人草稿引用。", "view": "可见的保存视图引用。",
-		"source_cycle": "整个已结束的源迭代引用。", "destination_cycle": "同项目另一个合格的目的迭代引用。", "destination": "目标工作项编号或本人草稿引用。",
+		"source_cycle": "整个已结束的源迭代引用。", "destination_cycle": "同项目另一个合格的目的迭代引用。", "destination": "按当前工具列出的可写目标传编号或引用，不能传评论引用。",
 		"after_accept": "受理提交后才应用的工作项补丁。", "duplicate_of": "被重复的可见工作项编号。", "plan": "迭代或模块引用。", "module": "模块引用。",
 	}[k]
+}
+
+// A project with write access but without the selected file branch is not
+// an available destination. A read-only project can still supply the file.
+func (q Query) fileDestinations(b domain.Branch) (issue, draft bool) {
+	catalog := domain.Catalog{{Branches: []domain.Branch{b}}}
+	for _, p := range q.FullProjects() {
+		if !p.Keys[b.Right] || len(catalog.Project(p.Keys, false)) == 0 {
+			continue
+		}
+		i, d := p.Keys.WritableFileHosts()
+		issue, draft = issue || i, draft || d
+		if issue && draft {
+			break
+		}
+	}
+	return issue, draft
 }
 
 func personalExample(k string, v domain.Argument, b domain.Branch) (any, bool) {

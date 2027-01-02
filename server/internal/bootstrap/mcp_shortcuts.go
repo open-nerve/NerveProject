@@ -65,7 +65,7 @@ func (c composition) prepareShortcuts(ctx context.Context, q mcp.Query) (planRes
 		return planProblem(q, err)
 	}
 	if folder != "" {
-		summary = fmt.Sprintf("删除本人文件夹 %q 及其中 %d 个收藏，保留原业务对象。", folder, impact.Count-1)
+		summary = fmt.Sprintf(q.Text("删除本人文件夹 %q 及其中 %d 个收藏，保留原业务对象。", "Delete my folder %q and its %d favorites. The original items remain."), folder, impact.Count-1)
 	}
 	data, err := json.Marshal(cmd)
 	if err != nil {

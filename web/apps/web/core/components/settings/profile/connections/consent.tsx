@@ -153,7 +153,8 @@ function Review({ view, handle, login, redirect, refresh }: ReviewProps) {
           {t("account_settings.connections.scope")} <code>{view.scope}</code>
         </p>
         <p className="text-13 text-secondary">
-          {t("account_settings.connections.deadline")} {renderMoment(view.expires_at, language)}
+          {t("account_settings.connections.request_deadline")}{" "}
+          <time dateTime={view.expires_at}>{renderMoment(view.expires_at, language)}</time>
         </p>
       </section>
       {failed === "decision" ? (

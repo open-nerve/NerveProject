@@ -49,6 +49,18 @@ func (c composition) preparePlanning(ctx context.Context, q mcp.Query) (planResu
 }
 func (c composition) planOverview(ctx context.Context, q mcp.Query) (planResult, mcp.Answer, error) {
 	kind := argText(q.Args, "kind")
+	if q.Args["include"] == "links" && q.Args["plan"] == nil {
+		return planResult{}, mcp.Answer{Status: "needs_input", Code: "invalid_filter", Summary: q.Text(
+			"查模块网址须传 plan。先省略 include 查列表，再复制所选模块的 ref。",
+			"Module links require plan. Omit include to list modules first, then copy the selected module's ref.",
+		)}, nil
+	}
+	if q.Args["plan"] != nil && q.Args["cursor"] != nil {
+		return planResult{}, mcp.Answer{Status: "needs_input", Code: "invalid_cursor", Summary: q.Text(
+			"查计划详情请省略 cursor。列表续页请原样使用上页的 next.arguments。",
+			"Omit cursor for plan details. For the next list page, reuse the previous next.arguments unchanged.",
+		)}, nil
+	}
 	p, ok := q.Project(argText(q.Args, "project"), q.Right)
 	if !ok || q.Right != "R."+kind {
 		return planProblem(q, shared.ErrNotVisible)
@@ -70,7 +82,10 @@ func (c composition) planOverview(ctx context.Context, q mcp.Query) (planResult,
 			return planResult{}, problem, err
 		}
 	} else if !archived && (kind == "cycle" && !f.Cycles || kind == "module" && !f.Modules) {
-		return planResult{}, mcp.Answer{Status: "failed", Code: "feature_disabled", Summary: "该项目没有开启活动计划列表。可用已知引用查详情或查看归档。"}, nil
+		return planResult{}, mcp.Answer{Status: "failed", Code: "feature_disabled", Summary: q.Text(
+			"该项目没有开启活动计划列表。可用已知引用查详情或查看归档。",
+			"Active plan listing is disabled for this project. Use a known reference for details or view archived plans.",
+		)}, nil
 	}
 	rows, err := c.live.planning.Plans(ctx, p.ID, kind, archived, id)
 	if err != nil {
@@ -95,21 +110,17 @@ func (c composition) planOverview(ctx context.Context, q mcp.Query) (planResult,
 		if id != uuid.Nil() {
 			item["description"] = row.Description
 			if kind == "module" {
-				if p.Keys["R.assign"] {
-					ids := slices.Clone(row.Members)
-					if row.Lead != nil {
-						ids = append(ids, *row.Lead)
-					}
-					names, err := dir.Names(ctx, ids)
-					if err != nil {
-						return planProblem(q, err)
-					}
+				ids := slices.Clone(row.Members)
+				if row.Lead != nil {
+					ids = append(ids, *row.Lead)
+				}
+				names, err := q.ModuleMemberNames(ctx, dir, p, ids)
+				if err != nil {
+					return planProblem(q, err)
+				}
+				if names != nil {
 					person := func(id uuid.UUID) planArgs {
-						name := names[id].Display
-						if name == "" {
-							name = names[id].Full
-						}
-						return planArgs{"ref": q.Ref("assign", p.ID, id), "name": name}
+						return planArgs{"ref": q.Ref("assign", p.ID, id), "name": names[id]}
 					}
 					members := []planArgs{}
 					for _, m := range row.Members {
@@ -118,6 +129,9 @@ func (c composition) planOverview(ctx context.Context, q mcp.Query) (planResult,
 						}
 					}
 					item["members"] = members
+					if len(members) != len(row.Members) {
+						item["members_truncated"] = true
+					}
 					if row.Lead != nil {
 						if _, ok := names[*row.Lead]; ok {
 							item["lead"] = person(*row.Lead)
@@ -132,7 +146,10 @@ func (c composition) planOverview(ctx context.Context, q mcp.Query) (planResult,
 					item["links"] = links
 				}
 			}
-			return planResult{}, planAnswer("已按当前权限核对计划详情。live 为实时统计，snapshot 仅在可见且已冻结时提供。", item), nil
+			return planResult{}, planAnswer(q.Text(
+				"已按当前权限核对计划详情。live 为实时统计，snapshot 仅在可见且已冻结时提供。",
+				"Plan details reflect current permissions. live shows current counts. snapshot appears only when frozen and visible.",
+			), item), nil
 		}
 		items = append(items, item)
 	}
@@ -155,8 +172,19 @@ func (c composition) maintenance(ctx context.Context, q mcp.Query) (planResult, 
 	}
 	s := mcp.NativeStep{Area: "planning", Payload: raw, Workspace: q.Workspace, Project: x.Project, Resource: x.ID, Right: q.Right}
 	impact := planImpact(effect)
-	summary := q.PlanSummary(cmd, effect.Name, effect.OtherName, effect.Count, effect.Freeze)
-	return q.PlanningStep(s, impact, summary, cmd.Action == "update_module" && cmd.Members != nil)
+	summary, private, err := q.PlanSummary(ctx, mcpDirectory{c}, cmd, mcp.PlanReview{
+		Name: effect.Name, To: effect.OtherName, Count: effect.Count, Freeze: effect.Freeze,
+		OldMembers: effect.OldMembers, OldLead: effect.OldLead, OldURL: effect.OldURL,
+		LinkCreated: effect.LinkCreated, LinkCount: effect.LinkCount,
+	})
+	if err != nil {
+		return planProblem(q, err)
+	}
+	plan, problem, err := q.PlanningStep(s, impact, summary, cmd.Action == "update_module" && cmd.Members != nil)
+	if len(plan.Steps) == 1 {
+		plan.Steps[0].PrivateSummary = private
+	}
+	return plan, problem, err
 }
 func planImpact(x planning.PlanEffect) mcp.NativeImpact {
 	return mcp.NativeImpact{Stamp: x.Stamp, Count: x.Count, Changed: x.Changed, Users: x.Users}

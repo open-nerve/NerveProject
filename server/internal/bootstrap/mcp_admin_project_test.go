@@ -120,6 +120,7 @@ func TestMCPAdminProjectSetupExpiryAndNewGrant(t *testing.T) {
 	t.Parallel()
 	e := newExchangeRig(t)
 	d := e.delegateIssues(t, "alice", nil)
+	d.setLanguage(t, "zh-CN")
 	args := newAdminSetup()
 	args["lead"] = projectLeadRef(t, d)
 	op := interruptProjectSetup(t, e, d, args)

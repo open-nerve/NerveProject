@@ -130,6 +130,7 @@ it("presents once without submitting, selects only read rights and requires an e
       choice: expect.objectContaining({
         projects: ["project"],
         all_projects: false,
+        persistent: false,
         rights: rights.slice(0, 2),
         snapshot: "bound",
         keep_existing: false,
@@ -138,6 +139,37 @@ it("presents once without submitting, selects only read rights and requires an e
   );
   expect(navigate).toHaveBeenCalledTimes(1);
   expect(bindRequest("x")).toBeUndefined();
+});
+
+it("keeps renewal opt-in when replacing a renewable connection and distinguishes the request deadline", async () => {
+  const request = view();
+  await consent({ ...request, existing: [{ ...old, persistent: true }] });
+  const deadline = host.querySelector("time");
+  expect(deadline?.dateTime).toBe(request.expires_at);
+  expect(deadline?.parentElement?.textContent).toContain("account_settings.connections.request_deadline");
+  const renewal = field("persistent");
+  const duration = () => document.getElementById(renewal.getAttribute("aria-describedby") ?? "")?.textContent;
+  expect(renewal.checked).toBe(false);
+  expect(duration()).toBe("account_settings.connections.short");
+  expect(host.textContent).toContain("account_settings.connections.reauthorize");
+  await click(field("project"));
+  await click(renewal);
+  expect(duration()).toBe("account_settings.connections.persistent");
+  await click(renewal);
+  expect(duration()).toBe("account_settings.connections.short");
+  await click(renewal);
+  await click(action("allow"));
+  expect(api.decide).toHaveBeenCalledWith(
+    expect.objectContaining({
+      choice: expect.objectContaining({
+        persistent: true,
+        replace_id: old.id,
+        all_projects: false,
+        future_read: false,
+        rights: rights.slice(0, 2),
+      }),
+    })
+  );
 });
 
 it("applies the daily preset from this grant only and never carries elevated rights across scopes", async () => {
@@ -171,6 +203,7 @@ function writingView() {
     "W.create",
     "W.update",
     "W.title",
+    "W.parent",
     "W.default",
     "W.assign",
     "D.add",
@@ -195,6 +228,9 @@ it("offers everyday collaboration explicitly within one selected scope, without 
   expect(action("collaborate")).toBeNull();
   await click(field("project"));
   expect(host.textContent).toContain("account_settings.connections.write_dependencies");
+  expect(host.textContent).toContain("account_settings.connections.collaboration_scope");
+  expect(host.textContent).not.toContain("account_settings.connections.relation_scope");
+  expect(host.textContent).not.toContain("account_settings.connections.schedule_scope");
   expect(field("C.resume").checked).toBe(false);
   expect(field("W.create").checked).toBe(false);
   await click(field("W.write"));
@@ -202,7 +238,7 @@ it("offers everyday collaboration explicitly within one selected scope, without 
   for (const key of ["C.context", "C.resume", "C.receipt", "R.issue", "W.create", "W.update", "W.title", "D.add"]) {
     expect(field(key).checked, key).toBe(true);
   }
-  for (const key of ["R.project", "W.write", "W.batch", "W.assign", "W.default", "D.mention"]) {
+  for (const key of ["R.project", "W.write", "W.batch", "W.parent", "W.assign", "W.default", "D.mention"]) {
     expect(field(key).checked, key).toBe(false);
   }
   await click(field("W.default"));
@@ -212,6 +248,26 @@ it("offers everyday collaboration explicitly within one selected scope, without 
   expect(field("W.update").checked).toBe(false);
   expect(field("C.resume").checked).toBe(false);
   expect(field("R.issue").checked).toBe(true);
+});
+
+it("explains the eligible scheduling and multi-target relationship groups before selecting daily collaboration", async () => {
+  const current = writingView();
+  for (const key of ["W.schedule", "W.relate"]) {
+    current.rights.push({ ...current.rights[1]!, key, write: true });
+    current.targets[0]!.projects[0]!.rights.push(key);
+  }
+  await consent(current);
+  await click(field("project"));
+  expect(host.textContent).toContain("account_settings.connections.schedule_scope");
+  expect(host.textContent).toContain("account_settings.connections.relation_scope");
+  expect(field("W.schedule").checked).toBe(false);
+  expect(field("W.relate").checked).toBe(false);
+  await click(action("collaborate"));
+  expect(field("W.schedule").checked).toBe(true);
+  expect(field("W.relate").checked).toBe(true);
+  expect(field("W.write").checked).toBe(false);
+  expect(field("persistent").checked).toBe(false);
+  expect(api.decide).not.toHaveBeenCalled();
 });
 
 it("submits only the daily collaboration selection and the default assignment chosen by the user", async () => {
@@ -282,6 +338,97 @@ it("makes the existing grant and the rights that will be removed visible before 
       }),
     })
   );
+});
+
+function comparison() {
+  return host.querySelector("section[aria-labelledby]");
+}
+
+function compared(key: string) {
+  const label = Array.from(comparison()!.querySelectorAll("dt")).find(
+    (el) => el.textContent === "account_settings.connections." + key
+  );
+  return label?.nextElementSibling?.textContent;
+}
+
+it("compares the selected connection and workspace even when names and actions are unchanged", async () => {
+  const current = view();
+  const target = current.targets[0]!;
+  const other = {
+    ...target,
+    id: "other",
+    slug: "other-team",
+    projects: [{ ...target.projects[0]!, id: "another", identifier: "ALT" }],
+  };
+  await consent({
+    targets: [target, other],
+    existing: [
+      { ...old, id: "two", name: "Travel" },
+      { ...old, workspace_id: "other", projects: ["another"], persistent: true, rights: rights.slice(0, 2) },
+    ],
+  });
+  expect(comparison()).toBeNull();
+  await click(host.querySelector<HTMLInputElement>('input[name=replace_id][value="one"]')!);
+  expect(comparison()).toBeNull();
+  await click(field("project"));
+  expect(compared("ceiling")).toContain("Team (other-team)");
+  expect(compared("ceiling")).toContain("account_settings.connections.original_all");
+  expect(compared("ceiling")).toContain("account_settings.connections.future");
+  expect(compared("ceiling")).toContain("account_settings.connections.renewable");
+  expect(compared("proposed")).toContain("Team (team)");
+  expect(compared("proposed")).toContain("account_settings.connections.selected_projects");
+  expect(compared("proposed")).toContain("account_settings.connections.no_future");
+  expect(compared("proposed")).toContain("account_settings.connections.temporary");
+  expect(compared("added_projects")).toContain("Project (PROJ)");
+  expect(compared("removed_projects")).toContain("Project (ALT)");
+  expect(compared("added")).toBe("account_settings.connections.none");
+  expect(compared("removed")).toBe("account_settings.connections.none");
+  await click(field("all_projects"));
+  await click(field("future_read"));
+  await click(field("persistent"));
+  expect(compared("proposed")).toContain("account_settings.connections.all");
+  expect(compared("proposed")).toContain("account_settings.connections.future");
+  expect(compared("proposed")).toContain("account_settings.connections.renewable");
+  await click(field("keep_existing"));
+  expect(comparison()).toBeNull();
+  expect(api.decide).not.toHaveBeenCalled();
+});
+
+it("flags newly included projects and changed project limits even on a full-workspace replacement", async () => {
+  const current = view();
+  const target = current.targets[0]!;
+  const project = target.projects[0]!;
+  const effective = { ...target, projects: [{ ...project, own_only: true, rights: ["R.read"] }] };
+  target.projects = [
+    { ...project, own_only: false },
+    { ...project, id: "new", identifier: "NEW" },
+  ];
+  await consent({
+    ...current,
+    existing: [{ ...old, projects: ["project", "hidden-project-id"], effective, rights: rights.slice(0, 2) }],
+  });
+  await click(field("all_projects"));
+  expect(compared("added_projects")).toContain("Project (NEW)");
+  expect(compared("added_projects")).not.toContain("Project (PROJ)");
+  expect(compared("removed_projects")).toContain("account_settings.connections.unavailable_target");
+  expect(compared("changed_limits")).toContain("Project (PROJ)");
+  expect(compared("changed_limits")).toContain("account_settings.connections.own_only");
+  expect(compared("changed_limits")).toContain("account_settings.connections.project_visibility");
+  expect(host.textContent).not.toContain("hidden-project-id");
+});
+
+it("does not disclose stale target IDs or describe one-time creation as workspace access", async () => {
+  await consent({
+    ...initialView(),
+    existing: [{ ...old, workspace_id: "hidden-workspace-id", all_projects: false, projects: ["hidden-project-id"] }],
+  });
+  await click(field("bootstrap"));
+  expect(compared("ceiling")).toContain("account_settings.connections.unavailable_target");
+  expect(compared("proposed")).toContain("account_settings.bootstrap.title");
+  expect(compared("proposed")).not.toContain("account_settings.connections.all");
+  expect(comparison()?.textContent).not.toContain("account_settings.connections.scope_recheck");
+  expect(host.textContent).not.toContain("hidden-workspace-id");
+  expect(host.textContent).not.toContain("hidden-project-id");
 });
 
 it("allows a replacement to keep its name but blocks the name of another connection", async () => {
@@ -954,6 +1101,9 @@ it("requires an explicit, non-persistent bootstrap request for a user without a 
   expect(field("all_projects")).toBeNull();
   expect(field("future_read")).toBeNull();
   expect(field("persistent")).toBeNull();
+  expect(host.textContent).toContain("account_settings.connections.short");
+  expect(host.textContent).not.toContain("account_settings.connections.allow_renewal");
+  expect(host.textContent).not.toContain("account_settings.connections.reauthorize");
   expect(field("bootstrap").checked).toBe(false);
   await click(field("bootstrap"));
   expect(action("allow").disabled).toBe(true);
@@ -1058,4 +1208,51 @@ it("keeps workspace removal available to the owner of an empty workspace", async
   await consent(v);
   await click(field("all_projects"));
   for (const key of keys) expect(field(key) !== null, key).toBe(true);
+});
+
+it("selects eligible rights in bulk only on request, with a separate sensitive choice and scope reset", async () => {
+  const current = writingView();
+  current.rights.push({ ...current.rights[2]!, key: "A.delete" });
+  await consent(current);
+  expect(field("select_all_rights")).toBeNull();
+  await click(field("project"));
+  const all = field("select_all_rights");
+  expect(all).not.toBeNull();
+  expect(all.indeterminate).toBe(true);
+  await click(all);
+  expect(field("W.batch").checked).toBe(true);
+  expect(field("W.write").checked).toBe(false);
+  expect(field("A.delete")).toBeNull();
+  expect(field("persistent").checked).toBe(false);
+  expect(field("all_projects").checked).toBe(false);
+  await click(action("include-elevated"));
+  expect(field("W.write").checked).toBe(true);
+  expect(all.checked).toBe(true);
+  await click(field("W.title"));
+  expect(all.indeterminate).toBe(true);
+  await click(action("clear-rights"));
+  expect(field("C.context").checked).toBe(false);
+  expect(field("W.write").checked).toBe(false);
+  expect(action("allow").disabled).toBe(true);
+  await click(all);
+  await click(field("all_projects"));
+  expect(action("include-elevated")).toBeNull();
+  expect(field("W.batch").checked).toBe(false);
+  expect(api.decide).not.toHaveBeenCalled();
+});
+
+it("selects and clears all non-elevated actions with a single checkbox", async () => {
+  const current = writingView();
+  current.rights = current.rights.filter((r) => !r.elevated);
+  await consent(current);
+  await click(field("project"));
+  const all = field("select_all_rights");
+  expect(all).not.toBeNull();
+  await click(all);
+  expect(all.checked).toBe(true);
+  expect(action("include-elevated")).toBeNull();
+  await click(all);
+  expect(field("C.context").checked).toBe(false);
+  expect(field("R.issue").checked).toBe(false);
+  expect(api.decide).not.toHaveBeenCalled();
 });

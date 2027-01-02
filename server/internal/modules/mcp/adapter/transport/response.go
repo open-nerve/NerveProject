@@ -9,10 +9,11 @@ import (
 )
 
 var (
-	ErrUnknownTool      = errors.New("unknown tool")
-	ErrInvalidArguments = errors.New("invalid tool arguments")
-	ErrAccessEnded      = errors.New("workspace credential no longer valid")
-	ErrAccessChanged    = errors.New("access changed")
+	ErrUnknownTool       = errors.New("unknown tool")
+	ErrInvalidArguments  = errors.New("invalid tool arguments")
+	ErrAccessEnded       = errors.New("workspace credential no longer valid")
+	ErrAccessUnavailable = errors.New("unable to revalidate workspace credential")
+	ErrAccessChanged     = errors.New("access changed")
 )
 
 // ToolRequest has no protocol, actor or client metadata.
@@ -35,6 +36,8 @@ type ToolReply struct {
 	Replayed            bool
 	// Only an OAuth protocol scope mismatch may request more scopes.
 	RequiredScopes []string
+	// Static guidance for invalid input, never a copy of a client value.
+	ArgumentHint string
 }
 
 func toolOutput(request ToolRequest, reply ToolReply) (map[string]any, error) {

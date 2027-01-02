@@ -72,29 +72,47 @@ type RegisteredClients struct {
 	forRevocation func() (*RegisteredClients, error)
 }
 
-var errInvalidClient = errors.New("invalid_client")
+// ErrInvalidClient is a definitive rejection. Storage and availability
+// failures must not cause a client to discard an otherwise valid grant.
+var ErrInvalidClient = errors.New("invalid_client")
 
 // RevocationClients keeps registration and authorization unavailable. Only
 // client authentication at the retained revocation endpoint can trigger load.
 func RevocationClients(load func() (*RegisteredClients, error)) *RegisteredClients {
-	return &RegisteredClients{forRevocation: sync.OnceValues(load)}
+	// A deployment can suspend the protocol while its registration file is
+	// temporarily unmounted. Cache a successful policy, never the outage.
+	var mu sync.Mutex
+	var active *RegisteredClients
+	return &RegisteredClients{forRevocation: func() (*RegisteredClients, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		if active != nil {
+			return active, nil
+		}
+		clients, err := load()
+		if err != nil {
+			return nil, err
+		}
+		active = clients
+		return active, nil
+	}}
 }
 
 func NewRegisteredClients(p ClientPolicy) (*RegisteredClients, error) {
 	c := &RegisteredClients{policy: p, config: map[string]ClientRegistration{}, cache: map[string]cachedClient{}}
 	for _, v := range p.Configured {
 		if _, ok := c.config[v.ID]; ok || !validClient(v, true) || strings.HasPrefix(v.ID, "dcr-") || strings.ContainsAny(v.ID, "/?#:") {
-			return nil, errInvalidClient
+			return nil, ErrInvalidClient
 		}
 		c.config[v.ID] = cloneRegistration(v)
 	}
 	for _, r := range p.DCRRedirectURIs {
 		if !validURI(r, false, false) {
-			return nil, errInvalidClient
+			return nil, ErrInvalidClient
 		}
 	}
 	if len(p.DCRRedirectURIs) > 0 && (p.Store == nil || p.Now == nil) || p.LoadDocument != nil && p.Now == nil {
-		return nil, errInvalidClient
+		return nil, ErrInvalidClient
 	}
 	c.policy.DCRRedirectURIs = slices.Clone(p.DCRRedirectURIs)
 	return c, nil
@@ -225,14 +243,17 @@ func (c *RegisteredClients) Resolve(ctx context.Context, id, redirect string) (R
 }
 func (c *RegisteredClients) Revalidate(ctx context.Context, id, redirect, digest string) (RegisteredClient, error) {
 	if digest == "" {
-		return RegisteredClient{}, errInvalidClient
+		return RegisteredClient{}, ErrInvalidClient
 	}
 	return c.resolve(ctx, id, redirect, digest, true)
 }
 func (c *RegisteredClients) resolve(ctx context.Context, id, redirect, digest string, fresh bool) (RegisteredClient, error) {
-	v, ok := c.lookup(ctx, id, fresh)
-	if !ok || !acceptsCallback(v, redirect) {
-		return RegisteredClient{}, errInvalidClient
+	v, err := c.lookup(ctx, id, fresh)
+	if err != nil {
+		return RegisteredClient{}, err
+	}
+	if !acceptsCallback(v, redirect) {
+		return RegisteredClient{}, ErrInvalidClient
 	}
 	_, verified := c.config[id]
 	client := registered(v, verified)
@@ -240,7 +261,7 @@ func (c *RegisteredClients) resolve(ctx context.Context, id, redirect, digest st
 		c.mu.Lock()
 		delete(c.cache, id)
 		c.mu.Unlock()
-		return RegisteredClient{}, errInvalidClient
+		return RegisteredClient{}, ErrInvalidClient
 	}
 	return client, nil
 }
@@ -248,53 +269,65 @@ func (c *RegisteredClients) Authenticate(ctx context.Context, id, method, secret
 	if c.forRevocation != nil {
 		active, err := c.forRevocation()
 		if err != nil {
-			return RegisteredClient{}, errInvalidClient
+			return RegisteredClient{}, err
 		}
 		return active.Authenticate(ctx, id, method, secret)
 	}
-	v, ok := c.lookup(ctx, id, true)
-	if !ok || method != v.Method {
-		return RegisteredClient{}, errInvalidClient
+	v, err := c.lookup(ctx, id, true)
+	if err != nil {
+		return RegisteredClient{}, err
+	}
+	if method != v.Method {
+		return RegisteredClient{}, ErrInvalidClient
 	}
 	if method == "client_secret_basic" {
 		key, _ := hex.DecodeString(v.SecretSHA256)
 		sum := sha256.Sum256([]byte(secret))
 		if secret == "" || subtle.ConstantTimeCompare(key, sum[:]) != 1 {
-			return RegisteredClient{}, errInvalidClient
+			return RegisteredClient{}, ErrInvalidClient
 		}
 	} else if method != "none" || secret != "" {
-		return RegisteredClient{}, errInvalidClient
+		return RegisteredClient{}, ErrInvalidClient
 	}
 	_, verified := c.config[id]
 	return registered(v, verified), nil
 }
 
-func (c *RegisteredClients) lookup(ctx context.Context, id string, fresh bool) (ClientRegistration, bool) {
-	if ctx.Err() != nil {
-		return ClientRegistration{}, false
+func (c *RegisteredClients) lookup(ctx context.Context, id string, fresh bool) (ClientRegistration, error) {
+	if err := ctx.Err(); err != nil {
+		return ClientRegistration{}, err
 	}
 	if v, ok := c.config[id]; ok {
-		return v, true
+		return v, nil
 	}
 	if strings.HasPrefix(id, "dcr-") && len(c.policy.DCRRedirectURIs) > 0 {
 		v, err := c.policy.Store.RegisteredOAuthClient(ctx, id)
-		return v, err == nil && v.ID == id && c.allowedDynamic(v)
+		if err != nil && !IsInvalidGrant(err) {
+			return ClientRegistration{}, err
+		}
+		if err != nil || v.ID != id || !c.allowedDynamic(v) {
+			return ClientRegistration{}, ErrInvalidClient
+		}
+		return v, nil
 	}
 	if c.policy.LoadDocument == nil || !validURI(id, false, true) {
-		return ClientRegistration{}, false
+		return ClientRegistration{}, ErrInvalidClient
 	}
 	now := c.policy.Now()
 	c.mu.Lock()
 	entry, hit := c.cache[id]
 	if hit && !fresh && now.Before(entry.until) {
 		c.mu.Unlock()
-		return entry.value, true
+		return entry.value, nil
 	}
 	delete(c.cache, id)
 	c.mu.Unlock()
 	v, ttl, err := c.policy.LoadDocument(ctx, id)
-	if err != nil || v.ID != id || !validClient(v, false) {
-		return ClientRegistration{}, false
+	if err != nil {
+		return ClientRegistration{}, err
+	}
+	if v.ID != id || !validClient(v, false) {
+		return ClientRegistration{}, ErrInvalidClient
 	}
 	if !fresh && ttl > 0 {
 		c.mu.Lock()
@@ -304,7 +337,7 @@ func (c *RegisteredClients) lookup(ctx context.Context, id string, fresh bool) (
 		c.cache[id] = cachedClient{cloneRegistration(v), now.Add(min(ttl, 30*time.Second))}
 		c.mu.Unlock()
 	}
-	return v, true
+	return v, nil
 }
 
 func (c *RegisteredClients) allowedDynamic(v ClientRegistration) bool {
@@ -321,17 +354,17 @@ func (c *RegisteredClients) allowedDynamic(v ClientRegistration) bool {
 
 func (c *RegisteredClients) Register(ctx context.Context, v ClientRegistration) (RegisteredClient, error) {
 	if v.ID != "" || len(c.policy.DCRRedirectURIs) == 0 {
-		return RegisteredClient{}, errInvalidClient
+		return RegisteredClient{}, ErrInvalidClient
 	}
 	v.ID = "dcr-" + rand.Text()
 	if len(v.Scopes) == 0 {
 		v.Scopes = []string{"nerve.read"}
 	}
 	if !c.allowedDynamic(v) {
-		return RegisteredClient{}, errInvalidClient
+		return RegisteredClient{}, ErrInvalidClient
 	}
 	if err := c.policy.Store.RegisterOAuthClient(ctx, v, c.policy.Now()); err != nil {
-		return RegisteredClient{}, errInvalidClient
+		return RegisteredClient{}, err
 	}
 	return registered(v, false), nil
 }

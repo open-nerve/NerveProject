@@ -65,7 +65,7 @@ func TestProjectAdminDeleteChecksEveryProject(t *testing.T) {
 		b.problem = Answer{}
 		b.q.unfiltered = []Project{b.q.Projects[0], other}
 		b.existing(t.Context())
-		if b.problem.Code != Missing().Code {
+		if b.problem.Code != b.q.Missing().Code {
 			t.Fatal("project cascade reached native preview for an incomplete grant")
 		}
 	}

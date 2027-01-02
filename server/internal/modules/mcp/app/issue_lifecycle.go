@@ -8,6 +8,7 @@ import (
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/mcp/domain"
+	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
 func (b *issueBuilder) lifecycle(ctx context.Context) {
@@ -15,7 +16,11 @@ func (b *issueBuilder) lifecycle(ctx context.Context) {
 	if b.q.Right == "W.delete" {
 		b.plan.HighRisk = true
 	}
-	b.add(ctx, t, NativeStep{Right: b.q.Right}, map[string]string{"W.delete": "删除工作项及所有后代", "W.archive": "归档", "W.unarchive": "恢复"}[b.q.Right])
+	b.add(ctx, t, NativeStep{Right: b.q.Right}, map[string]string{
+		"W.delete":    b.q.Text("删除工作项及所有后代", "Delete this issue and all descendants"),
+		"W.archive":   b.q.Text("归档", "Archive"),
+		"W.unarchive": b.q.Text("恢复", "Restore"),
+	}[b.q.Right])
 }
 
 func (b *issueBuilder) add(ctx context.Context, t issueTarget, s NativeStep, label string) {
@@ -24,7 +29,7 @@ func (b *issueBuilder) add(ctx context.Context, t issueTarget, s NativeStep, lab
 	}
 	p := t.project
 	if !p.Keys[s.Right] || !p.Keys[b.q.Right] || !p.Keys["R.issue"] {
-		b.reject(Missing())
+		b.reject(b.q.Missing())
 		return
 	}
 	s.Project, s.Issue, s.Workspace = p.ID, t.id, b.q.Workspace
@@ -34,24 +39,35 @@ func (b *issueBuilder) add(ctx context.Context, t issueTarget, s NativeStep, lab
 		return
 	}
 	if impact.DefaultAssignee && (s.Unassigned || !p.Keys["W.default"]) {
-		b.reject(defaultConflict())
+		b.reject(b.q.defaultConflict())
 		return
 	}
 	if len(impact.Files) > 0 && (!p.Keys["F.delete"] || !p.Keys["X.file"]) {
-		b.reject(Invalid("file_consent", "此操作还需连带移除附件和文件删除权限。未执行。"))
+		b.reject(Invalid("file_consent", b.q.Text("此操作还需连带移除附件和文件删除权限。未执行。", "This action also removes attachments and requires file deletion permission. Nothing has run.")))
 		return
 	}
 	if impact.Stamp == "" {
-		b.reject(Missing())
+		b.reject(b.q.Missing())
 		return
 	}
 	s.Expected = impact.Stamp
 	step := PlannedStep{Command: s, Impact: impact, Key: t.key}
 	if !b.limits(&step, p) {
-		b.reject(Missing())
+		b.reject(b.q.Missing())
 		return
 	}
 	step.Summary = b.review(ctx, p, step, label)
+	if s.Right == "W.link" || s.Right == "W.edit_link" {
+		// The native check normalizes an omitted scheme. Only the owner may
+		// see the complete destination in the encrypted plan's review.
+		target, problem := shared.CheckLinkURL(s.URL)
+		if problem != nil {
+			b.reject(Invalid("invalid_url", b.q.Text("请核对网址，使用不含凭据的 HTTP(S) 地址。", "Check the URL. Use an HTTP(S) URL without credentials.")))
+			return
+		}
+		step.PrivateSummary = step.Summary + b.q.Text(" · 新网址 ", " · New URL ") + reviewText(target)
+		step.Summary += b.q.Text(" · 新站点 ", " · New site ") + b.q.planHost(target) + b.q.Text("（已隐藏完整网址）", " (full URL hidden)")
+	}
 	b.plan.Steps = append(b.plan.Steps, step)
 }
 
@@ -96,52 +112,54 @@ func (b *issueBuilder) review(ctx context.Context, p Project, step PlannedStep, 
 			add(k, reviewText(v))
 		}
 	}
-	quoted("标题", s.Title)
-	quoted("描述", s.Description)
+	quoted(b.q.Text("标题", "Title"), s.Title)
+	quoted(b.q.Text("描述", "Description"), s.Description)
 	if s.Append != nil {
-		add("追加描述", reviewText(*s.Append))
+		add(b.q.Text("追加描述", "Append to description"), reviewText(*s.Append))
 	}
 	if s.Replace != nil {
-		add("覆盖描述", reviewText(*s.Replace))
+		add(b.q.Text("覆盖描述", "Replace description"), reviewText(*s.Replace))
 	}
-	quoted("正文", s.Text)
-	quoted("网址", s.URL)
-	quoted("回应", s.Reaction)
-	quoted("优先级", s.Priority)
-	add("关联目标", impact.RelatedKey)
+	quoted(b.q.Text("正文", "Body"), s.Text)
+	quoted(b.q.Text("回应", "Reaction"), s.Reaction)
+	quoted(b.q.Text("优先级", "Priority"), s.Priority)
+	add(b.q.Text("关联目标", "Related target"), impact.RelatedKey)
 	if impact.ResourceAt != "" {
-		add("原目标创建于", impact.ResourceAt)
+		add(b.q.Text("原目标创建于", "Original target created"), impact.ResourceAt)
 		if p.Keys["R.issue:include"] {
-			quoted("站点", impact.ResourceHost)
+			quoted(b.q.Text("站点", "Site"), impact.ResourceHost)
 		}
 	}
 	if s.SortOrder != nil {
-		add("排序", fmt.Sprint(*s.SortOrder))
+		add(b.q.Text("排序", "Order"), fmt.Sprint(*s.SortOrder))
 	}
 	if len(s.Clear) > 0 {
-		add("清除", strings.Join(s.Clear, "/"))
+		add(b.q.Text("清除", "Clear"), strings.Join(s.Clear, "/"))
 	}
 	if impact.RemovedParent != uuid.Nil() {
-		add("移出原父项", b.priorParent(ctx, p, impact.RemovedParent))
+		add(b.q.Text("移出原父项", "Remove from previous parent"), b.priorParent(ctx, p, impact.RemovedParent))
 	}
-	add("父项", b.issueKeys[s.Parent])
+	add(b.q.Text("父项", "Parent"), b.issueKeys[s.Parent])
 	if s.Unassigned {
-		parts = append(parts, "不指派负责人")
+		parts = append(parts, b.q.Text("不指派负责人", "Leave unassigned"))
 	}
 	parts = append(parts, b.bindingLabels(ctx, p, step)...)
 	if len(impact.Fields) > 0 {
-		add("实际字段", strings.Join(impact.Fields, "/"))
+		add(b.q.Text("实际字段", "Affected fields"), strings.Join(impact.Fields, "/"))
 	}
 	if impact.Start != "" || impact.Due != "" {
-		add("开始日", impact.Start)
-		add("截止日", impact.Due)
-		quoted("时区", p.Timezone)
+		add(b.q.Text("开始日", "Start date"), impact.Start)
+		add(b.q.Text("截止日", "Due date"), impact.Due)
+		quoted(b.q.Text("时区", "Time zone"), p.Timezone)
 	}
 	if s.Right == "W.delete" || s.Right == "D.delete" {
-		parts = append(parts, fmt.Sprintf("共 %d 项，关联 %d 条，连带移除 %d 份文件", impact.Count, len(impact.Relations), len(impact.Files)))
+		parts = append(parts, fmt.Sprintf(b.q.Text(
+			"共 %d 项，关联 %d 条，连带移除 %d 份文件",
+			"%d issues, %d relations and %d files to remove",
+		), impact.Count, len(impact.Relations), len(impact.Files)))
 	}
 	if !impact.Changed {
-		parts = append(parts, "当前无变更")
+		parts = append(parts, b.q.Text("当前无变更", "No current change"))
 	}
 	return strings.Join(parts, " · ")
 }
@@ -180,12 +198,9 @@ func (b *issueBuilder) bindingLabels(ctx context.Context, p Project, step Planne
 		}
 		right := map[string]string{"state": "R.states", "label": "R.labels", "assign": "R.assign", "mention": "R.mention"}[kind]
 		var values map[uuid.UUID]string
-		// Planning terms already came from the original field-specific write
-		// check. Never make a new planning directory request for old bindings.
-		if right == "" {
-			if len(b.terms[termKey{p.ID, kind}]) > 0 {
-				values = b.reviewTerms(ctx, p, kind)
-			}
+		planning := kind == "cycle" || kind == "module"
+		if planning {
+			values = b.planLabels(ctx, p, kind, ids, step.Limits[0].Keys)
 		} else if canRead(right) {
 			scoped := b.q.Scoped(ctx, right)
 			if kind == "assign" || kind == "mention" {
@@ -200,48 +215,52 @@ func (b *issueBuilder) bindingLabels(ctx context.Context, p Project, step Planne
 				shown = append(shown, reviewText(name))
 			}
 		}
-		if n := len(ids) - len(shown); n > 0 {
-			shown = append(shown, fmt.Sprintf("%d 项未显示名称", n))
+		if planning && len(shown) == 0 {
+			// Do not reveal how many hidden bindings there are.
+			return
 		}
-		parts = append(parts, title+" "+strings.Join(shown, "、"))
+		if n := len(ids) - len(shown); !planning && n > 0 {
+			shown = append(shown, fmt.Sprintf(b.q.Text("%d 项未显示名称", "%d names not shown"), n))
+		}
+		parts = append(parts, title+" "+strings.Join(shown, b.q.Text("、", ", ")))
 	}
 	if v.DefaultState {
-		parts = append(parts, "使用项目默认状态")
+		parts = append(parts, b.q.Text("使用项目默认状态", "Use the project's default state"))
 		if v.State != uuid.Nil() {
-			names("状态", "state", []uuid.UUID{v.State})
+			names(b.q.Text("状态", "State"), "state", []uuid.UUID{v.State})
 		}
 	} else if s.State != uuid.Nil() {
-		names("状态", "state", []uuid.UUID{s.State})
+		names(b.q.Text("状态", "State"), "state", []uuid.UUID{s.State})
 	}
 	if v.DefaultAssignee {
-		parts = append(parts, "使用默认负责人并自动订阅")
-		names("负责人", "assign", v.Assignees)
+		parts = append(parts, b.q.Text("使用默认负责人并自动订阅", "Use the default assignee and subscribe automatically"))
+		names(b.q.Text("负责人", "Assignee"), "assign", v.Assignees)
 	}
 	if v.RemovedCycle != uuid.Nil() {
-		names("移出迭代", "cycle", []uuid.UUID{v.RemovedCycle})
+		names(b.q.Text("移出迭代", "Remove from cycle"), "cycle", []uuid.UUID{v.RemovedCycle})
 	}
 	if s.Cycle != uuid.Nil() {
-		names("加入迭代", "cycle", []uuid.UUID{s.Cycle})
+		names(b.q.Text("加入迭代", "Add to cycle"), "cycle", []uuid.UUID{s.Cycle})
 	}
-	names("提及", "mention", s.Mentions)
-	action := "设置"
+	names(b.q.Text("提及", "Mention"), "mention", s.Mentions)
+	action := b.q.Text("设置", "Set ")
 	if s.Right == "W.update" {
-		action = "覆盖"
+		action = b.q.Text("覆盖", "Replace ")
 	}
 	for _, group := range []struct {
 		title, kind               string
 		set, add, remove, removed []uuid.UUID
 	}{
-		{"负责人", "assign", s.Assignees, s.AssigneesAdd, s.AssigneesRemove, v.RemovedAssignees},
-		{"标签", "label", s.Labels, s.LabelsAdd, s.LabelsRemove, v.RemovedLabels},
-		{"模块", "module", s.Modules, s.ModulesAdd, s.ModulesRemove, v.RemovedModules},
+		{b.q.Text("负责人", "Assignee"), "assign", s.Assignees, s.AssigneesAdd, s.AssigneesRemove, v.RemovedAssignees},
+		{b.q.Text("标签", "Label"), "label", s.Labels, s.LabelsAdd, s.LabelsRemove, v.RemovedLabels},
+		{b.q.Text("模块", "Module"), "module", s.Modules, s.ModulesAdd, s.ModulesRemove, v.RemovedModules},
 	} {
 		names(action+group.title, group.kind, group.set)
-		names("增加"+group.title, group.kind, group.add)
+		names(b.q.Text("增加", "Add ")+group.title, group.kind, group.add)
 		if len(group.removed) > 0 {
-			names("移除"+group.title, group.kind, group.removed)
+			names(b.q.Text("移除", "Remove ")+group.title, group.kind, group.removed)
 		} else {
-			names("请求移除"+group.title, group.kind, group.remove)
+			names(b.q.Text("请求移除", "Request removal of ")+group.title, group.kind, group.remove)
 		}
 	}
 	return parts

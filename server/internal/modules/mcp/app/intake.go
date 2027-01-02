@@ -2,10 +2,13 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"time"
 	"uuid"
+
+	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
 type IntakeItem struct {
@@ -40,7 +43,7 @@ func PlanIntake(ctx context.Context, q Query, dir PeoplePort, details DetailPort
 	case "W.submit", "W.edit_intake", "W.delete_intake":
 		b.intake(ctx)
 	default:
-		b.reject(Missing())
+		b.reject(q.Missing())
 	}
 	if b.blocked() {
 		return OperationPlan{}, b.problem, b.err
@@ -52,7 +55,7 @@ func intakePage(ctx context.Context, q Query, p IntakePort) (Answer, error) {
 	if q.Right == "R.intake_count" {
 		counts, err := p.CountIntake(ctx, q.Slug)
 		if err != nil {
-			return detailFailure(err)
+			return q.detailFailure(err)
 		}
 		rows := []object{}
 		var total int64
@@ -70,25 +73,36 @@ func intakePage(ctx context.Context, q Query, p IntakePort) (Answer, error) {
 				rows = append(rows, object{"project": project.Identifier, "pending": n})
 			}
 		}
-		a := Success(fmt.Sprintf("授权项目中有 %d 项待处理投稿。", total), object{"counts": rows, "pending": total})
+		a := Success(fmt.Sprintf(q.Text("授权项目中有 %d 项待处理投稿。", "Pending submissions across authorized projects: %d."), total), object{"counts": rows, "pending": total})
 		a.Truncated = pendingProjects > len(rows)
 		return a, nil
 	}
 	project, ok := q.Project(arg(q.Args, "project"), q.Right)
 	if !ok {
-		return Missing(), nil
+		return q.Missing(), nil
 	}
 	cursorKind := "intake/" + project.ID.String() + "/" + arg(q.Args, "status")
 	var cursor string
 	if raw := arg(q.Args, "cursor"); raw != "" && !q.Resume(cursorKind, raw, &cursor) {
-		return Invalid("invalid_cursor", "列表条件或可见范围已变化，请从第一页重新读取。"), nil
+		return Invalid("invalid_cursor", q.Text("列表条件或可见范围已变化，请从第一页重新读取。", "The list or visibility changed. Start again from the first page.")), nil
 	}
 	rows, total, next, err := p.ReadIntake(ctx, project.ID, arg(q.Args, "status"), cursor)
 	if err != nil {
-		return detailFailure(err)
+		var problem *shared.Error
+		if errors.As(err, &problem) && problem.Kind == shared.KindInvalid {
+			for _, field := range problem.Fields {
+				if field.Field == "status" {
+					return Invalid("invalid_filter", q.Text(
+						"status 可选 pending、snoozed、accepted、declined 或 duplicate。多项用英文逗号连接。",
+						"Choose pending, snoozed, accepted, declined or duplicate for status. Separate multiple values with commas.",
+					)), nil
+				}
+			}
+		}
+		return q.detailFailure(err)
 	}
 	items := make([]object, 0, len(rows))
-	a := Success(fmt.Sprintf("%s 收集箱有 %d 条匹配投稿。", project.Identifier, total), object{"total": total})
+	a := Success(fmt.Sprintf(q.Text("%s 收集箱有 %d 条匹配投稿。", "Matching submissions in %s: %d."), project.Identifier, total), object{"total": total})
 	for _, row := range rows {
 		item := object{"key": fmt.Sprintf("%s-%d", project.Identifier, row.Sequence), "ref": q.Ref("issue", project.ID, row.ID), "title": row.Title, "status": row.Status, "revision": row.Revision}
 		if row.SnoozedUntil != nil {
@@ -99,10 +113,12 @@ func intakePage(ctx context.Context, q Query, p IntakePort) (Answer, error) {
 	}
 	a.Data["items"] = items
 	if next != "" {
-		args := maps.Clone(q.Args)
-		args["cursor"] = q.Cursor(cursorKind, next)
-		a.Next = &Next{Tool: q.Tool, Arguments: args}
 		a.Truncated = true
+		if project.Keys[q.Right+":cursor"] {
+			args := maps.Clone(q.Args)
+			args["cursor"] = q.Cursor(cursorKind, next)
+			a.Next = &Next{Tool: q.Tool, Arguments: args}
+		}
 	}
 	return fitPersonalTitles(q, a, items), nil
 }
@@ -139,18 +155,18 @@ func (b *issueBuilder) intake(ctx context.Context) {
 	if q.Right == "W.submit" {
 		project, ok := q.Project(arg(q.Args, "project"), q.Right)
 		if !ok {
-			b.reject(Missing())
+			b.reject(b.q.Missing())
 			return
 		}
 		t = issueTarget{project: project, key: project.Identifier}
 		s.Title, s.Description = arg(q.Args, "title"), arg(q.Args, "description")
 		s.Unassigned = q.Args["unassigned"] == true
 		if s.Unassigned && q.Args["assignees"] != nil || q.Args["unassigned"] == false {
-			b.reject(Invalid("invalid_assignment", "请指定负责人或传 unassigned=true。接受默认值时省略两者。"))
+			b.reject(Invalid("invalid_assignment", b.q.Text("请指定负责人或传 unassigned=true。接受默认值时省略两者。", "Specify assignees or send unassigned=true. Omit both to accept defaults.")))
 			return
 		}
 		b.fields(ctx, project, q.Args, &s)
-		label = "投稿并等待分诊"
+		label = b.q.Text("投稿并等待分诊", "Submit for triage")
 	} else {
 		t = b.target(ctx, "issue", false)
 		if b.blocked() {
@@ -158,11 +174,11 @@ func (b *issueBuilder) intake(ctx context.Context) {
 		}
 		if q.Right == "W.delete_intake" {
 			if !q.AllProjects || t.project.OwnOnly || !t.project.Keys["X.issue"] {
-				b.reject(Missing())
+				b.reject(b.q.Missing())
 				return
 			}
 			b.plan.HighRisk = true
-			label = "删除待处理或暂缓投稿及其工作项子树"
+			label = b.q.Text("删除待处理或暂缓投稿及其工作项子树", "Delete a pending or snoozed submission and its issue subtree")
 		} else {
 			changes, _ := q.Args["changes"].(object)
 			for k := range changes {
@@ -171,12 +187,12 @@ func (b *issueBuilder) intake(ctx context.Context) {
 				case "clear":
 					clear := names(changes[k])
 					if len(clear) != 1 || clear[0] != "due" || changes["due"] != nil || !t.project.Keys["W.edit_intake:changes.due"] {
-						b.reject(Missing())
+						b.reject(b.q.Missing())
 						return
 					}
 					s.Clear = clear
 				default:
-					b.reject(Invalid("invalid_change", "请只修改投稿允许的字段。"))
+					b.reject(Invalid("invalid_change", b.q.Text("请只修改投稿允许的字段。", "Change only fields allowed for submissions.")))
 					return
 				}
 			}
@@ -185,7 +201,7 @@ func (b *issueBuilder) intake(ctx context.Context) {
 				s.Append = &text
 			}
 			b.fields(ctx, t.project, changes, &s)
-			label = "编辑待处理或暂缓投稿"
+			label = b.q.Text("编辑待处理或暂缓投稿", "Edit a pending or snoozed submission")
 		}
 	}
 	b.intakeStep(ctx, t, s, label)
@@ -198,7 +214,7 @@ func (b *issueBuilder) intakeStep(ctx context.Context, t issueTarget, s NativeSt
 	p := t.project
 	s.Project, s.Issue = t.project.ID, t.id
 	if !p.Keys[s.Right] || len(s.Assignees)+len(s.AssigneesAdd)+len(s.AssigneesRemove) > 0 && !p.Keys["W.assign"] {
-		b.reject(Missing())
+		b.reject(b.q.Missing())
 		return
 	}
 	impact, err := b.native.Inspect(ctx, s)
@@ -207,15 +223,15 @@ func (b *issueBuilder) intakeStep(ctx context.Context, t issueTarget, s NativeSt
 		return
 	}
 	if impact.DefaultAssignee && !p.Keys["W.default"] {
-		b.reject(defaultConflict())
+		b.reject(b.q.defaultConflict())
 		return
 	}
 	if s.Right == "W.delete_intake" {
 		if len(impact.Files) > 0 && (!p.Keys["F.delete"] || !p.Keys["X.file"]) {
-			b.reject(Invalid("file_consent", "删除这条投稿还需要授权移除文件。尚未执行。"))
+			b.reject(Invalid("file_consent", b.q.Text("删除这条投稿还需要授权移除文件。尚未执行。", "Deleting this submission also requires permission to remove files. Nothing has run.")))
 			return
 		}
-		label += fmt.Sprintf("，共 %d 项、%d 条关系、%d 份文件", impact.Count, len(impact.Relations), len(impact.Files))
+		label += fmt.Sprintf(b.q.Text("，共 %d 项、%d 条关系、%d 份文件", ", including %d issues, %d relations and %d files"), impact.Count, len(impact.Relations), len(impact.Files))
 	}
 	step, err := PersonalStep(b.q, s, impact, t.key, label)
 	if err != nil {

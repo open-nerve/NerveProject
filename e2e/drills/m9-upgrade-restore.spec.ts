@@ -32,7 +32,8 @@ const ready = async (db: Database) => {
       AND NOT EXISTS (SELECT FROM oauth_browsers) AS clear,
     NOT EXISTS (SELECT FROM mcp_operations WHERE status IN ('pending','approval_required','prepared')
       OR approved_at IS NOT NULL OR approved_session_id IS NOT NULL OR lease_until IS NOT NULL OR plan IS NOT NULL)
-      AND NOT EXISTS (SELECT FROM mcp_file_reservations WHERE lease_until > now()) AS fenced`);
+      AND NOT EXISTS (SELECT FROM mcp_file_reservations WHERE lease_until > now())
+      AND NOT EXISTS (SELECT FROM mcp_choices) AS fenced`);
   return result;
 };
 
@@ -42,10 +43,13 @@ async function schema(db: Database, version: number) {
   if (version === 69) return;
   const [indexes] = await db.query(`SELECT count(*)::int AS n FROM pg_index WHERE indisvalid AND indisready
     AND indexrelid::regclass::text IN ('oauth_credentials_expiry_idx','oauth_grants_user_idx','mcp_operations_recover_idx',
-      'mcp_operation_events_request_idx','mcp_operations_plan_idx')`);
-  expect(indexes?.n).toBe(5);
+      'mcp_operation_events_request_idx','mcp_operations_plan_idx','mcp_choices_expiry_idx')`);
+  expect(indexes?.n).toBe(6);
   const [role] = await db.query(`SELECT has_table_privilege('nerve_app','oauth_workspace_creations','INSERT')
     AND has_table_privilege('nerve_app','mcp_operation_events','INSERT') AND
+    has_table_privilege('nerve_app','mcp_choices','INSERT') AND
+    has_table_privilege('nerve_app','mcp_choices','DELETE') AND
+    NOT has_table_privilege('nerve_app','mcp_choices','UPDATE') AND
     NOT has_table_privilege('nerve_app','mcp_operation_steps','DELETE') AND
     NOT has_table_privilege('nerve_app','mcp_operations','TRUNCATE') AS expected`);
   expect(role?.expected).toBe(true);
@@ -260,7 +264,7 @@ test("delegation recovery (drill): reject pre-restore approvals and credentials"
   try {
     const owner = await drill.step("01 fresh production database with runtime grants", async () => {
       const empty = await drill.install("new");
-      await schema(empty.db, 80);
+      await schema(empty.db, 81);
       const startup = await empty.serve(deliveriesOff);
       await housekeeping(empty.db);
       await startup.nerve.stop();
@@ -304,7 +308,7 @@ test("delegation recovery (drill): reject pre-restore approvals and credentials"
     });
     const upgraded = await drill.step("03 migrate the same database with the entrance closed", async () => {
       const current = await drill.upgrade(owner);
-      await schema(current.db, 80);
+      await schema(current.db, 81);
       const run = await current.serve(deliveriesOff);
       await seed.verify(current, run.api, "low", 1);
       await housekeeping(current.db);
@@ -370,6 +374,9 @@ test("delegation recovery (drill): reject pre-restore approvals and credentials"
             [ops.leased]
           )
         ).toHaveLength(1);
+        // A pending choice must disappear on restore, even before its TTL.
+        await db.query(`INSERT INTO mcp_choices(id,ciphertext,created_at,expires_at)
+          VALUES(uuidv7(),decode('abcd','hex'),now(),now()+interval '5 minutes')`);
         const [facts] = await db.query(`SELECT
           (SELECT count(*) FROM oauth_credentials WHERE kind='code' AND consumed_at IS NULL AND expires_at>now())::int AS code,
           (SELECT count(*) FROM oauth_credentials WHERE kind='access' AND consumed_at IS NULL AND expires_at>now())::int AS tokens,
@@ -408,6 +415,7 @@ test("delegation recovery (drill): reject pre-restore approvals and credentials"
           expect(await pendingDeliveriesOf(target.db, seed.hook.id)).toHaveLength(1);
           expect(target.files !== upgraded.files && target.postgres.name !== upgraded.postgres.name).toBe(true);
           expect(await ready(target.db)).toEqual({ disconnected: false, clear: false, fenced: false });
+          expect(await target.db.query("SELECT 1 FROM mcp_choices")).toHaveLength(1);
           // The former README procedure alone passes its checks, but leaves approvals
           // and leases behind. Roll the mutant back on the same isolated database.
           const { stdout } = await target.postgres.psql(

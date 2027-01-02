@@ -31,8 +31,8 @@ export const ProjectFeatureUpdate = observer(function ProjectFeatureUpdate(props
   const { getProjectById } = useProject();
 
   if (!workspaceSlug || !projectId) return null;
-  const currentProjectDetails = getProjectById(projectId);
-  if (!currentProjectDetails) return null;
+  const createdProject = getProjectById(projectId);
+  if (!createdProject) return null;
 
   return (
     <>
@@ -46,8 +46,8 @@ export const ProjectFeatureUpdate = observer(function ProjectFeatureUpdate(props
             values={{
               name: (
                 <span className="inline-flex items-center gap-1 align-bottom">
-                  <Logo logo={currentProjectDetails.logo_props} />
-                  {currentProjectDetails.name}
+                  <Logo logo={createdProject.logo_props} />
+                  {createdProject.name}
                 </span>
               ),
             }}

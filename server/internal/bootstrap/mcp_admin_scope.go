@@ -113,8 +113,17 @@ func scopedDirectory(w identity.ConsentWorkspace, live mcp.Catalog) mcp.Catalog 
 	cascade := w.Complete && !slices.ContainsFunc(w.Projects, func(p identity.ConsentProject) bool {
 		return p.OwnOnly || !slices.Contains(p.Rights, "R.issue") || !slices.Contains(p.Rights, "R.issue:issue")
 	})
+	var files fileScope
 	add := func(keys []string, whole bool) {
-		for _, t := range live.Project(capabilityKeys(keys), false) {
+		local := capabilityKeys(keys)
+		if whole {
+			// Context is available without a project. Only an actual project
+			// grant can contribute target fields, even during workspace setup.
+			delete(local, "C.context:project")
+			delete(local, "C.context:issue")
+			delete(local, "C.time:project")
+		}
+		for _, t := range live.Project(local, false) {
 			for _, b := range t.Branches {
 				if whole && !workspaceBranch(w, b.Right) || !whole && (mcp.Contracts{}).WorkspaceOnly(b.Right) {
 					continue
@@ -128,6 +137,7 @@ func scopedDirectory(w identity.ConsentWorkspace, live mcp.Catalog) mcp.Catalog 
 				if b.Right == "A.create_workspace" && !w.CreationOnly {
 					continue
 				}
+				files.add(b, local)
 				enabled[b.Right] = true
 				for k := range (mcp.Catalog{{Branches: []mcp.Branch{b}}}).Choices() {
 					allowed[k] = true
@@ -139,6 +149,9 @@ func scopedDirectory(w identity.ConsentWorkspace, live mcp.Catalog) mcp.Catalog 
 	for _, p := range w.Projects {
 		add(p.Rights, false)
 	}
+	if !files.canCopy {
+		delete(allowed, "F.copy")
+	}
 	projectOnly := !w.Complete || slices.ContainsFunc(w.Projects, func(p identity.ConsentProject) bool { return !slices.Contains(p.Rights, "N.view_create") })
 	if projectOnly && !allowed["N.view_create:project"] {
 		delete(allowed, "N.view_create")
@@ -146,6 +159,9 @@ func scopedDirectory(w identity.ConsentWorkspace, live mcp.Catalog) mcp.Catalog 
 	result := live.Project(allowed, false)
 	for i := range result {
 		result[i].Branches = slices.DeleteFunc(result[i].Branches, func(b mcp.Branch) bool { return !enabled[b.Right] })
+		for _, b := range result[i].Branches {
+			files.narrow(b)
+		}
 		if projectOnly && result[i].Name == "save_view" {
 			for _, b := range result[i].Branches {
 				if b.Right == "N.view_create" {

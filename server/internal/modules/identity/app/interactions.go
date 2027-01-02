@@ -24,6 +24,7 @@ type Delegations struct {
 	Destinations DestinationPort
 	Targets      ConsentTargets
 	Accounts     PasswordAccountReader
+	Profiles     ProfileReader
 	Hasher       PasswordHasher
 	Lock         CredentialLock
 	Tx           shared.TxManager
@@ -90,6 +91,15 @@ func (s *Delegations) BeginInteraction(ctx context.Context, req AuthorizationReq
 	return h, err
 }
 
+// Use only for read-only checks before a browser decision. Refusals hide
+// the target, while a failed lookup can be retried without replaying a write.
+func browserLookupError(err error) error {
+	if IsInvalidGrant(err) {
+		return shared.Forbidden()
+	}
+	return shared.ServerBusy(time.Second)
+}
+
 func (s *Delegations) inspect(ctx context.Context, h string) (AuthorizationRequest, RegisteredClient, error) {
 	var req AuthorizationRequest
 	var client RegisteredClient
@@ -97,13 +107,16 @@ func (s *Delegations) inspect(ctx context.Context, h string) (AuthorizationReque
 		return req, client, shared.Forbidden()
 	}
 	v, err := s.Store.GetInteraction(ctx, digest(h), false)
-	if err != nil || !bytes.Equal(v.Browser, Browser(ctx)) || v.DecidedAt != nil || !s.Clock.Now().Before(v.ExpiresAt) || json.Unmarshal(v.Request, &req) != nil || req.Issuer != s.Issuer {
+	if err != nil {
+		return req, client, browserLookupError(err)
+	}
+	if !bytes.Equal(v.Browser, Browser(ctx)) || v.DecidedAt != nil || !s.Clock.Now().Before(v.ExpiresAt) || json.Unmarshal(v.Request, &req) != nil || req.Issuer != s.Issuer {
 		return req, client, shared.Forbidden()
 	}
 	// Metadata fetching belongs outside the transaction and before any callback.
 	client, err = s.Clients.Revalidate(ctx, req.ClientID, req.Redirect, req.ClientDigest)
 	if err != nil {
-		return req, client, shared.Forbidden()
+		return req, client, browserLookupError(err)
 	}
 	return req, client, nil
 }

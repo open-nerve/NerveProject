@@ -80,10 +80,13 @@ func (c composition) notificationProgress(ctx context.Context, q mcp.Query, r mc
 		total += p.Marked
 	}
 	a.Data["notifications"] = items
-	a.Summary = fmt.Sprintf("本次已提交标读 %d 条。剩余按栏另计，可能有锁定或迟到消息。", total)
+	a.Summary = fmt.Sprintf(q.Text(
+		"本次已提交标读 %d 条。剩余按栏另计，可能有锁定或迟到消息。",
+		"Marked %d notifications as read. Remaining counts are per tab and may include locked or late arrivals.",
+	), total)
 	if !done && (r.Status == "unknown" || r.Status == "failed") {
 		a.Status, a.Code, a.Next = "partial", "incomplete_batches", nil
-		a.Summary += "部分批次未完成。请本人重新查看当前范围，不能继续原操作。"
+		a.Summary += q.Text("部分批次未完成。请本人重新查看当前范围，不能继续原操作。", " Some batches did not finish. Ask the user to review the current scope. The original operation cannot continue.")
 	}
 	return nil
 }

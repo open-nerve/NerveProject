@@ -21,6 +21,32 @@ func (q Query) Bind() (Query, domain.Branch, bool) {
 			return Query{}, b, false
 		}
 	}
+	if b.Right == "N.inbox" && args["cursor"] != nil {
+		// Apply the original filter grants before counting or paging. An
+		// invalid cursor still receives the tool's invalid_cursor response.
+		var saved inboxPosition
+		if q.resumeInbox(&saved) {
+			args = saved.Input
+		}
+	}
+	// A section cursor travels on R.issue, but its original expansion
+	// may have required R.versions or other optional fields. Reproject
+	// those as well, before any related project enters the native scope.
+	original := b
+	if raw, has := args["section_cursor"].(string); has && b.Right == "R.issue" {
+		var saved sectionPosition
+		if q.Resume("issue-section", raw, &saved) {
+			if saved.Options == nil {
+				return Query{}, b, false
+			}
+			args = saved.Options
+			args["issue"] = q.Args["issue"]
+			original, ok = q.Match(q.Tool, args)
+			if !ok {
+				return Query{}, b, false
+			}
+		}
+	}
 	q.Right = b.Right
 	q.unfiltered = q.Projects
 	if domain.WorkspaceAction(q.Right, args) {
@@ -33,7 +59,10 @@ func (q Query) Bind() (Query, domain.Branch, bool) {
 	if (b.Right == "M.add" || b.Right == "M.directory") && !q.AllProjects {
 		return Query{}, b, false
 	}
-	if q.WorkspaceKeys[b.Right] && (b.Right == "C.resume" || b.Right == "C.receipt" || b.Right == "C.key" || b.Right == "C.context" || b.Right == "C.time" || b.Right == "C.projects") {
+	// Workspace rights also include fields for initial project setup. A
+	// context lookup on an existing project or issue always binds locally.
+	contextOnly := (b.Right == "C.context" || b.Right == "C.time" || b.Right == "C.projects") && args["project"] == nil && args["issue"] == nil
+	if q.WorkspaceKeys[b.Right] && (b.Right == "C.resume" || b.Right == "C.receipt" || b.Right == "C.key" || contextOnly) {
 		if b.Right == "C.resume" {
 			if q.WorkspaceKeys["C.resume:operation_ref"] && q.WorkspaceKeys["C.receipt"] && q.WorkspaceKeys["C.receipt:operation_ref"] {
 				return q, b, true
@@ -55,12 +84,13 @@ func (q Query) Bind() (Query, domain.Branch, bool) {
 			}
 			continue
 		}
-		projected := domain.Catalog{{Name: q.Tool, Branches: []domain.Branch{b}}}.Project(p.Keys, false)
+		projected := domain.Catalog{{Name: q.Tool, Branches: []domain.Branch{original}}}.Project(p.Keys, false)
 		if len(projected) == 0 {
 			continue
 		}
 		local := projected[0].Branches[0]
-		if !local.ValidInput(args) || q.Args["cursor"] != nil && local.Input["cursor"].Kind == "" {
+		if !local.ValidInput(args) || q.Args["cursor"] != nil && local.Input["cursor"].Kind == "" ||
+			q.Args["section_cursor"] != nil && !p.Keys["R.issue:section_cursor"] {
 			continue
 		}
 		q.Projects = append(q.Projects, p)

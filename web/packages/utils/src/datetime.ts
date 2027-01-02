@@ -117,6 +117,25 @@ export const renderFormattedPayloadDate = (date: Date | string | undefined | nul
 };
 
 // Format Time Helpers
+/** The local clock as the page's language writes it, including its 12- or 24-hour convention. */
+export const renderLocalTime = (moment: Date, language: string): string =>
+  new Intl.DateTimeFormat(language, { hour: "numeric", minute: "2-digit" }).format(moment);
+
+/** The date and 24-hour clock in the account's time zone, or the browser's zone when unset. */
+export function renderZonedDayTime(moment: Date, language: string, zone?: string | null) {
+  const timeZone = zone || undefined;
+  const day = new Intl.DateTimeFormat(language, { timeZone, weekday: "long", month: "short", day: "numeric" }).format(
+    moment
+  );
+  const time = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hourCycle: "h23",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(moment);
+  return { day, time, hour: Number(time.slice(0, 2)) };
+}
+
 /** The time of a moment in the browser's zone, "13:00"; "" of no date. */
 export const renderFormattedTime = (date: string | Date): string => {
   const parsedDate = new Date(date);

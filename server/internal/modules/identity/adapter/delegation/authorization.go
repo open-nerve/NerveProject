@@ -26,6 +26,10 @@ func Authorize(s *app.Delegations) http.Handler {
 		}
 		client, err := s.Clients.Resolve(r.Context(), q.Get("client_id"), q.Get("redirect_uri"))
 		if err != nil {
+			if !errors.Is(err, app.ErrInvalidClient) {
+				protocolError(w, 503, "temporarily_unavailable")
+				return
+			}
 			protocolError(w, 400, "invalid_request")
 			return
 		}
@@ -93,6 +97,10 @@ func clientForm(w http.ResponseWriter, r *http.Request, s *app.Delegations) (app
 		if authErr == nil {
 			q.Set("client_id", id)
 			return c, q
+		}
+		if !errors.Is(authErr, app.ErrInvalidClient) {
+			protocolError(w, 503, "temporarily_unavailable")
+			return app.RegisteredClient{}, nil
 		}
 	}
 	w.Header().Set("WWW-Authenticate", `Basic realm="client"`)

@@ -38,7 +38,7 @@ func (c composition) briefPlanning(ctx context.Context, q mcp.Query, a *mcp.Answ
 	_, *a, err = c.planOverview(ctx, q)
 	if err == nil && a.Status == "ok" {
 		a.Data["project"], a.Data["focus"] = p.Identifier, "cycle"
-		a.Summary = "按当前权限汇总本轮进度，工作项数量为实时可见统计。"
+		a.Summary = q.Text("按当前权限汇总本轮进度，工作项数量为实时可见统计。", "Progress reflects current access. Issue counts are live and limited to visible items.")
 	}
 	return err
 }
@@ -82,7 +82,7 @@ func (c composition) planningProgress(ctx context.Context, q mcp.Query, r mcp.Op
 		if rc.Code == "P.transfer" {
 			frozen := slices.Contains(rc.Fields, "snapshot_changed")
 			a.Data["moved"], a.Data["snapshot_changed"] = rc.Count, frozen
-			a.Summary = fmt.Sprintf("已核对结转，本次移动 %d 项。新建冻结快照为 %t。", rc.Count, frozen)
+			a.Summary = fmt.Sprintf(q.Text("已核对结转，本次移动 %d 项。新建冻结快照为 %t。", "Transfer verified. Moved %d issues. New snapshot frozen: %t."), rc.Count, frozen)
 		}
 	}
 	return nil

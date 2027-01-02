@@ -10,6 +10,13 @@ import (
 	"uuid"
 )
 
+type McpChoice struct {
+	ID         uuid.UUID
+	Ciphertext []byte
+	CreatedAt  time.Time
+	ExpiresAt  time.Time
+}
+
 type McpFileReservation struct {
 	OperationID uuid.UUID
 	TargetID    uuid.UUID

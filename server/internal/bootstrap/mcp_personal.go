@@ -62,7 +62,7 @@ func (c composition) personalProgress(ctx context.Context, q mcp.Query, r mcp.Op
 	case "manage_workspace":
 		if len(r.Receipts) > 0 && r.Receipts[0].Code == "A.create_workspace" {
 			a.Data["reauthorize"] = true
-			a.Summary = "工作区已创建。此连接只能核对结果，请本人重新授权新工作区。"
+			a.Summary = q.Text("工作区已创建。此连接只能核对结果，请本人重新授权新工作区。", "Workspace created. This connection can only check the result. Ask the user to authorize the new workspace.")
 		}
 		return nil
 	case "start_project", "manage_project", "manage_workflow":

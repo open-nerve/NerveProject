@@ -92,7 +92,16 @@ func checkCommandCredential(ctx context.Context, a shared.Actor) error {
 		return shared.Unauthenticated()
 	}
 	if _, err := c.service.RevalidateRead(ctx, c.access); err != nil {
-		return shared.Unauthenticated()
+		if IsInvalidGrant(err) {
+			return shared.Unauthenticated()
+		}
+		// This lookup validates the credential, not the submitted business
+		// change. A dependency failure must not invalidate a resumable plan.
+		var problem *shared.Error
+		if errors.As(err, &problem) && problem.Kind != shared.KindUnavailable && problem.Kind != shared.KindRateLimited {
+			return shared.ServerBusy(time.Second)
+		}
+		return err
 	}
 	return nil
 }

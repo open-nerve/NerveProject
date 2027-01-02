@@ -87,10 +87,10 @@ func (q Query) loadDetail(ctx context.Context, p DetailPort, target DetailTarget
 	return item, project.Identifier + "-" + strconv.Itoa(item.SequenceID), nil
 }
 
-func detailFailure(err error) (Answer, error) {
+func (q Query) detailFailure(err error) (Answer, error) {
 	var problem *shared.Error
 	if errors.As(err, &problem) && (problem.Kind == shared.KindForbidden || problem.Kind == shared.KindNotFound) {
-		return Missing(), nil
+		return q.Missing(), nil
 	}
 	return Answer{}, err
 }
@@ -104,7 +104,7 @@ func LocateIssue(ctx context.Context, q Query, p DetailPort, raw string) (Detail
 	}
 	item, _, err := q.loadDetail(q.Scoped(ctx, "R.issue"), p, target, false)
 	if err != nil {
-		if _, failure := detailFailure(err); failure == nil {
+		if _, failure := q.detailFailure(err); failure == nil {
 			return DetailItem{}, shared.ErrNotVisible
 		}
 	}

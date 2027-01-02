@@ -23,10 +23,10 @@ func directoryFor(w identity.ConsentWorkspace) mcp.Catalog {
 	return scopedDirectory(w, (mcp.Contracts{}).Released())
 }
 
-func (consentTargets) EffectiveTools(w identity.ConsentWorkspace) []identity.ConnectionTool {
+func (consentTargets) EffectiveTools(w identity.ConsentWorkspace, language string) []identity.ConnectionTool {
 	var out []identity.ConnectionTool
 	catalog := directoryFor(w)
-	q := mcp.Query{Catalog: catalog, AllProjects: w.Complete, WorkspaceKeys: capabilityKeys(w.Rights)}
+	q := mcp.Query{Language: language, Catalog: catalog, AllProjects: w.Complete, WorkspaceKeys: capabilityKeys(w.Rights)}
 	for _, p := range w.Projects {
 		q.Projects = append(q.Projects, mcp.Project{ID: p.ID, OwnOnly: p.OwnOnly, Keys: capabilityKeys(p.Rights)})
 	}
@@ -236,7 +236,7 @@ var operationLabels = map[string][2]string{
 	"W.batch":            {"批量修改列明的工作项", "Apply one patch to an explicit list of issues"},
 	"W.children":         {"逐个新建子项", "Create child issues in order"},
 	"W.attach_children":  {"一次挂入已有子项", "Attach existing issues in one transaction"},
-	"W.relate":           {"添加工作项关系", "Create issue relationships"},
+	"W.relate":           {"添加工作项关系，多目标须本人批准", "Create issue relationships. Multiple targets require your approval."},
 	"W.unrelate":         {"移除工作项关系", "Remove an issue relationship after verification"},
 	"W.archive":          {"归档已完成或已取消工作项", "Archive an issue in a terminal state"},
 	"W.unarchive":        {"恢复已归档工作项", "Restore an archived issue"},

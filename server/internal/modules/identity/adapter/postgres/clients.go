@@ -2,7 +2,6 @@ package postgresadapter
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/adapter/postgres/gen"
@@ -15,7 +14,7 @@ func (s *Store) RegisterOAuthClient(ctx context.Context, c app.ClientRegistratio
 		return err
 	}
 	if n != 1 {
-		return errors.New("dynamic registration limit reached")
+		return app.ErrInvalidClient
 	}
 	return nil
 }

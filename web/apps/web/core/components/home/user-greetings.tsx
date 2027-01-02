@@ -7,6 +7,7 @@
 // nerve types
 import { useTranslation } from "@nerve/i18n";
 import type { User } from "@nerve/api-client";
+import { renderZonedDayTime } from "@nerve/utils";
 // hooks
 import { useCurrentTime } from "@/hooks/use-current-time";
 
@@ -22,14 +23,8 @@ export function UserGreetingsView(props: IUserGreetingsView) {
   const { t, language } = useTranslation();
 
   // the greeting, the date, the weekday and the clock in one zone, the account's; the browser's when it has none
-  const inZone = (options: Intl.DateTimeFormatOptions, locale = "en-US") =>
-    new Intl.DateTimeFormat(locale, { ...options, timeZone: user.user_timezone || undefined }).format(currentTime);
-
-  const hour = inZone({ hourCycle: "h23", hour: "numeric" });
-  const day = inZone({ weekday: "long", month: "short", day: "numeric" }, language);
-  const timeString = inZone({ hourCycle: "h23", hour: "2-digit", minute: "2-digit" });
-
-  const greeting = parseInt(hour, 10) < 12 ? "morning" : parseInt(hour, 10) < 18 ? "afternoon" : "evening";
+  const { day, time, hour } = renderZonedDayTime(currentTime, language, user.user_timezone);
+  const greeting = hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening";
 
   return (
     <div className="my-6 flex flex-col items-center">
@@ -37,7 +32,7 @@ export function UserGreetingsView(props: IUserGreetingsView) {
       <h5 className="flex items-center gap-2 font-medium text-placeholder">
         <div>{greeting === "morning" ? "🌤️" : greeting === "afternoon" ? "🌥️" : "🌙️"}</div>
         <div>
-          {day} {timeString}
+          {day} {time}
         </div>
       </h5>
     </div>

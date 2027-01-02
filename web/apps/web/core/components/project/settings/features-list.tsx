@@ -56,7 +56,7 @@ export const ProjectFeaturesList = observer(function ProjectFeaturesList(props: 
   // the feature turns the other way from nerve's last answer, in the change's turn (v0 design 7.7)
   const toggleFeature = useFeatureToggle(workspaceSlug, projectId);
   // derived values
-  const currentProjectDetails = getProjectById(projectId);
+  const project = getProjectById(projectId);
 
   return (
     <div>
@@ -70,7 +70,7 @@ export const ProjectFeaturesList = observer(function ProjectFeaturesList(props: 
               control={
                 <Switch
                   size="sm"
-                  checked={Boolean(currentProjectDetails?.[featureItem.property])}
+                  checked={Boolean(project?.[featureItem.property])}
                   onCheckedChange={() => toggleFeature(featureItem.property)}
                   aria-label={t(featureItem.i18n_label)}
                 />

@@ -25,6 +25,9 @@ func TestSavedViewNarrowing(t *testing.T) {
 	if err != nil || a.Status != "ok" || a.Next == nil || len(f.calls) == 0 {
 		t.Fatal("could not read the saved view", err)
 	}
+	if a.Data["order_by"] != "priority" {
+		t.Errorf("misreported the saved view's sort order: %v", a.Data["order_by"])
+	}
 	for _, r := range f.calls {
 		if r.Raw["sub_issue"][0] != "false" || r.Raw["order_by"][0] != "priority" || r.Raw["priority"][0] != "high" {
 			t.Fatal("lost saved settings")

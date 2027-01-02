@@ -13,9 +13,15 @@ import (
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity/app"
 )
 
-type registrationFixture struct{ saved app.ClientRegistration }
+type registrationFixture struct {
+	saved   app.ClientRegistration
+	failure error
+}
 
 func (f *registrationFixture) RegisterOAuthClient(_ context.Context, c app.ClientRegistration, _ time.Time) error {
+	if f.failure != nil {
+		return f.failure
+	}
 	f.saved = c
 	return nil
 }
@@ -61,6 +67,9 @@ func TestDynamicClientRegistration(t *testing.T) {
 	if store.saved.ID != "" {
 		t.Fatal("invalid metadata reached persistence")
 	}
+	store.failure = context.DeadlineExceeded
+	send(input, 503)
+	store.failure = nil
 	send(input, 201)
 	if !strings.HasPrefix(store.saved.ID, "dcr-") || store.saved.SecretSHA256 != "" || store.saved.Native || store.saved.Multiple {
 		t.Fatal("dynamic client escalated")

@@ -95,7 +95,11 @@ func (q Query) freeze(plan OperationPlan, box ReferenceBox, key string) (Operati
 	}
 	r := OperationRecord{ID: uuid.NewV7(), Binding: q.Binding, Tool: q.Tool, KeyDigest: keyDigest(key), ArgsDigest: q.intentDigest(), PlanDigest: digestBytes(data), StepCount: len(plan.Steps),
 		ApprovalRequired: plan.Approval || plan.HighRisk, HighRisk: plan.HighRisk, External: plan.External, CreatedAt: q.Now, ExpiresAt: q.Now.Add(10 * time.Minute), Status: status,
-		UpdatedAt: q.Now, Summary: fmt.Sprintf("%s · %d 步", q.Tool, len(plan.Steps))}
+		UpdatedAt: q.Now, Summary: fmt.Sprintf(q.Text("%s · %d 步", "%s · %d steps"), q.Tool, len(plan.Steps))}
+	// Rotating the access token preserves the grant. Reauthorization does not.
+	if !q.GrantExpiresAt.IsZero() && q.GrantExpiresAt.Before(r.ExpiresAt) {
+		r.ExpiresAt = q.GrantExpiresAt
+	}
 	r.Plan = box.Seal(data, operationAAD(r))
 	return r, nil
 }

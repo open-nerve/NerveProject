@@ -93,6 +93,7 @@ func TestMCPAdminWorkspaceDelete(t *testing.T) {
 	w := e.world
 	id := w.newWorkItem(t)
 	d := e.delegateIssues(t, "alice", nil)
+	d.setLanguage(t, "zh-CN")
 	remove := planArgs{"action": "delete"}
 	op := d.approved(t, "manage_workspace", remove)
 	prepareAssetHTTP(t, w, "alice", "ISSUE_ATTACHMENT", attachmentScope("issue", id), "before.txt", "text/plain", 1)

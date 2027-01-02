@@ -17,6 +17,7 @@ func TestMCPAdminProjectDeletionBindsIssueCascade(t *testing.T) {
 	ops := createdProject(t, w.contract, w.base, w.tokens["alice"], "acme", "Other", "OPS")
 	other := w.newWorkItemIn(t, ops, `{"name":"Other"}`)
 	d := e.delegateIssues(t, "alice", nil)
+	d.setLanguage(t, "zh-CN")
 	action := map[string]any{"action": "delete", "project": "WEB"}
 	deny := func(op map[string]any) {
 		t.Helper()

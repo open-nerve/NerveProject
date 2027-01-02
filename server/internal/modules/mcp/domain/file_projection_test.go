@@ -2,6 +2,7 @@ package domain
 
 import (
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -27,6 +28,25 @@ func TestPersonalFileAndViewDependencies(t *testing.T) {
 		}
 		if !upload || run != (omit != "R.list" && omit != "R.list:filters") {
 			t.Errorf("wrong branches for %s", omit)
+		}
+	}
+}
+
+func TestSavedViewRequiresCallableIssueList(t *testing.T) {
+	c := PersonalCatalog()
+	keys := c.Choices()
+	for k := range keys {
+		if strings.HasPrefix(k, "R.list:filters.") {
+			delete(keys, k)
+		}
+	}
+	delete(keys, "R.list:project")
+	keys["R.list:filters.cycle"] = true
+	for _, project := range []bool{false, true} {
+		keys["R.list:project"] = project
+		got := c.Project(keys, false).Choices()
+		if got["R.run_view"] != project || !got["R.views"] {
+			t.Errorf("saved view run must have a usable issue list, project=%t", project)
 		}
 	}
 }

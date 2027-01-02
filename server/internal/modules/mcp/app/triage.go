@@ -12,19 +12,25 @@ func (b *issueBuilder) triage(ctx context.Context) {
 		return
 	}
 	s := NativeStep{Area: "intake", Right: q.Right, Workspace: q.Workspace}
-	label := map[string]string{"T.accept": "受理并转到默认状态", "T.snooze": "暂缓至", "T.unsnooze": "取消暂缓", "T.decline": "拒绝投稿", "T.duplicate": "标记为重复投稿"}[q.Right]
+	label := map[string]string{
+		"T.accept":    b.q.Text("受理并转到默认状态", "Accept and move to the default state"),
+		"T.snooze":    b.q.Text("暂缓至", "Snooze until"),
+		"T.unsnooze":  b.q.Text("取消暂缓", "Unsnooze"),
+		"T.decline":   b.q.Text("拒绝投稿", "Decline submission"),
+		"T.duplicate": b.q.Text("标记为重复投稿", "Mark as duplicate submission"),
+	}[q.Right]
 	switch q.Right {
 	case "T.snooze":
 		until, err := time.Parse(time.RFC3339Nano, arg(q.Args, "until"))
 		if err != nil || !until.After(q.Now) {
-			b.reject(Invalid("invalid_until", "请给出未来的时间并包含时区偏移。"))
+			b.reject(Invalid("invalid_until", b.q.Text("请给出未来的时间并包含时区偏移。", "Provide a future time with its time zone offset.")))
 			return
 		}
 		s.Text = until.UTC().Format(time.RFC3339Nano)
 	case "T.duplicate":
 		other := b.target(ctx, "duplicate_of", true)
 		if other.id == target.id || other.project.ID != target.project.ID {
-			b.reject(Missing())
+			b.reject(b.q.Missing())
 			return
 		}
 		s.Resource = other.id
@@ -39,12 +45,12 @@ func (b *issueBuilder) triage(ctx context.Context) {
 		return
 	}
 	if q.Right != "T.accept" || len(follow) == 0 || !target.project.Keys["W.update"] {
-		b.reject(Missing())
+		b.reject(b.q.Missing())
 		return
 	}
 	for f := range follow {
 		if !target.project.Keys["W.update:changes."+f] {
-			b.reject(Missing())
+			b.reject(b.q.Missing())
 			return
 		}
 	}
@@ -61,12 +67,12 @@ func (b *issueBuilder) triage(ctx context.Context) {
 		return
 	}
 	if len(patch.plan.Steps) != 1 {
-		b.reject(Missing())
+		b.reject(b.q.Missing())
 		return
 	}
 	checked := patch.plan.Steps[0]
 	checked.Command.Area = "intake"
-	step, err := PersonalStep(q, checked.Command, checked.Impact, checked.Key, "受理后 "+checked.Summary)
+	step, err := PersonalStep(q, checked.Command, checked.Impact, checked.Key, b.q.Text("受理后 ", "After acceptance, ")+checked.Summary)
 	if err != nil {
 		b.failure(err)
 		return

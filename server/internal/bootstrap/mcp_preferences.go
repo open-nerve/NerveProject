@@ -33,7 +33,7 @@ func (c composition) preparePreferences(ctx context.Context, q mcp.Query) (planR
 		return planProblem(q, err)
 	}
 	if q.Right == "N.preferences" {
-		return planResult{}, p.Answer(), nil
+		return planResult{}, p.Answer(q), nil
 	}
 	next, replace, problem := p.Merge(q)
 	if problem.Status != "" {
@@ -44,12 +44,15 @@ func (c composition) preparePreferences(ctx context.Context, q mcp.Query) (planR
 		return planProblem(q, err)
 	}
 	s := mcp.NativeStep{Area: "planning", Payload: raw, Workspace: q.Workspace, Project: p.Project, Resource: p.ID, Right: q.Right, Revision: p.Revision()}
-	text := "合并指定显示字段"
+	text := q.Text("合并指定显示字段", "merge the specified display fields")
 	if replace {
-		text = "覆盖全部显示选项，省略的列表选项恢复默认值"
+		text = q.Text("覆盖全部显示选项，省略的列表选项恢复默认值", "replace all display options and reset omitted list options to defaults")
 	}
 	changes, _ := json.Marshal(q.Args["changes"])
-	return q.PlanningStep(s, preferenceImpact(p, next), fmt.Sprintf("本人 %s 页%s，仅修改自己的设置。%s", p.Kind, text, changes), replace)
+	return q.PlanningStep(s, preferenceImpact(p, next), fmt.Sprintf(q.Text(
+		"本人 %s 页%s，仅修改自己的设置。%s",
+		"On my %s page, %s. Only my own settings change. %s",
+	), p.Kind, text, changes), replace)
 }
 func preferenceImpact(from, to mcp.DisplayPage) mcp.NativeImpact {
 	return mcp.NativeImpact{Stamp: from.Revision(), Count: 1, Changed: from.Revision() != to.Revision()}

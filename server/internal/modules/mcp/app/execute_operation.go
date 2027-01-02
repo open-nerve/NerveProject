@@ -35,7 +35,7 @@ type OperationEngine struct {
 func (e OperationEngine) Run(ctx context.Context, q Query) (Answer, error) {
 	key, _ := q.Args["request_key"].(string)
 	if _, present := q.Args["request_key"]; present && !domain.ValidRequestKey(key) {
-		return Invalid("invalid_request_key", "用 1–64 位字母、数字、点、短横线、下划线、波浪线或冒号作非敏感请求键。"), nil
+		return Invalid("invalid_request_key", q.cardText(hints["request_key"])), nil
 	}
 	switch q.Tool {
 	case "get_operation", "continue_operation":
@@ -48,7 +48,7 @@ func (e OperationEngine) Run(ctx context.Context, q Query) (Answer, error) {
 			return e.replay(ctx, q, prior), nil
 		}
 		if !errors.Is(err, ErrOperationNotFound) {
-			return e.storeFailure(err), nil
+			return q.storeFailure(err), nil
 		}
 	}
 	plan, problem, err := e.BuildPlan(ctx, q)
@@ -56,7 +56,7 @@ func (e OperationEngine) Run(ctx context.Context, q Query) (Answer, error) {
 		return problem, err
 	}
 	if len(plan.Steps) < 1 || len(plan.Steps) > 20 {
-		return Invalid("step_limit", "请把业务步骤控制在 1 至 20 步。"), nil
+		return Invalid("step_limit", q.Text("请把业务步骤控制在 1 至 20 步。", "Use 1 to 20 steps per operation.")), nil
 	}
 	if preview {
 		return previewAnswer(q, plan), nil
@@ -65,11 +65,11 @@ func (e OperationEngine) Run(ctx context.Context, q Query) (Answer, error) {
 	secure.Now = e.Now()
 	r, err := secure.freeze(plan, e.Vault, key)
 	if err != nil {
-		return e.storeFailure(err), nil
+		return q.storeFailure(err), nil
 	}
 	saved, created, err := e.Store.Create(ctx, r)
 	if err != nil {
-		return e.storeFailure(err), nil
+		return q.storeFailure(err), nil
 	}
 	if !created {
 		return e.replay(ctx, q, saved), nil
@@ -82,10 +82,10 @@ func (e OperationEngine) Run(ctx context.Context, q Query) (Answer, error) {
 }
 func (e OperationEngine) replay(ctx context.Context, q Query, r OperationRecord) Answer {
 	if r.Binding != q.Binding || r.Tool != q.Tool {
-		return Missing()
+		return q.Missing()
 	}
 	if r.ArgsDigest != q.intentDigest() {
-		return e.storeFailure(ErrOperationConflict)
+		return q.storeFailure(ErrOperationConflict)
 	}
 	return e.report(ctx, q, r, true, false)
 }
@@ -108,6 +108,7 @@ func (e OperationEngine) SaveStep(ctx context.Context, r OperationRecord, s Plan
 		Events: result.Events, Bindings: result.Bindings, Versions: result.Versions, Subscriptions: result.Subscriptions, Count: s.Impact.Count}
 	if result.Changed {
 		rc.Status = "ok"
+		rc.Fields = issueReceiptFields(s, result.Fields)
 	}
 	for _, id := range []uuid.UUID{result.Project, result.Issue, result.Resource} {
 		if id != uuid.Nil() {
@@ -219,23 +220,24 @@ func (e OperationEngine) execute(ctx context.Context, q Query, r OperationRecord
 	}
 	plan, err := openPlan(r, e.Vault)
 	if err != nil {
-		return e.storeFailure(err)
+		return q.storeFailure(err)
 	}
 	if HandoffKind(r, e.Vault) != "" {
 		return e.report(ctx, q, r, true, false)
 	}
 	if !CanReview(r, e.Vault, q.currentLimits()) {
-		return Missing()
+		return q.Missing()
 	}
 	claim, err := e.Store.Claim(ctx, q.Binding, r.ID, now, now.Add(30*time.Second))
 	if err != nil {
 		return e.reload(ctx, q, r.ID, false)
 	}
 	if claim.PlanDigest != r.PlanDigest || r.ArgsDigest != claim.ArgsDigest {
-		return e.storeFailure(ErrOperationState)
+		return q.storeFailure(ErrOperationState)
 	}
 	wrote, stop, failed := false, false, false
 	var retry time.Duration
+	var checkUnavailable bool
 	for n, s := range plan.Steps {
 		if hasReceipt(claim, n) {
 			continue
@@ -277,6 +279,7 @@ func (e OperationEngine) execute(ctx context.Context, q Query, r OperationRecord
 			continue
 		}
 		failed = true
+		checkUnavailable = errors.Is(cause, ErrOperationCheck)
 		var problem *shared.Error
 		ordinary := errors.As(cause, &problem) && problem.Kind == shared.KindInvalid && !slices.ContainsFunc(problem.Fields, func(f shared.FieldError) bool { return f.Field == "revision" })
 		stop = errors.Is(cause, ErrOperationState) || errors.Is(cause, ErrOperationLease) ||
@@ -316,15 +319,23 @@ func (e OperationEngine) execute(ctx context.Context, q Query, r OperationRecord
 	if err != nil {
 		return e.uncertain(q, r.ID)
 	}
+	if checkUnavailable && len(latest.Receipts) < latest.StepCount {
+		// Settlement kept the plan. Do not tell the client to execute again
+		// before it has read the original receipt under fresh authority.
+		a := e.uncertain(q, r.ID)
+		a.Written = wrote
+		a.Data["committed_steps"] = len(latest.Receipts)
+		return a
+	}
 	a := e.reload(ctx, q, r.ID, wrote)
 	if retry > 0 && a.Next != nil && a.Next.Tool == "continue_operation" {
 		a.Code = "rate_limited"
 		a.Data["retry_after_seconds"] = int((retry + time.Second - 1) / time.Second)
-		a.Summary += "写入次数已达限额，等待 retry_after_seconds 秒后再用原引用继续。"
+		a.Summary += q.Text("写入次数已达限额，等待 retry_after_seconds 秒后再用原引用继续。", " Write limit reached. Wait retry_after_seconds seconds, then continue with the original reference.")
 		if _, _, err := q.Render(a, 4096); err != nil {
 			delete(a.Data, "effects")
 			a.Truncated = true
-			a.Summary += "逐步结果请查原操作。"
+			a.Summary += q.Text("逐步结果请查原操作。", " Check the original operation for individual step results.")
 		}
 	}
 	return a

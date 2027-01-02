@@ -35,7 +35,7 @@ func (s *Delegations) PrepareDestination(ctx context.Context, id uuid.UUID, vers
 	}
 	grants, err := s.Store.ListGrants(ctx, a.UserID, s.Clock.Now())
 	if err != nil {
-		return DestinationView{}, err
+		return DestinationView{}, browserLookupError(err)
 	}
 	for _, grant := range grants {
 		if grant.ConnectionID != id || grant.Version != version {
@@ -43,7 +43,7 @@ func (s *Delegations) PrepareDestination(ctx context.Context, id uuid.UUID, vers
 		}
 		client, err := s.Clients.Revalidate(ctx, grant.ClientID, grant.RedirectUri, grant.ClientDigest)
 		if err != nil {
-			return DestinationView{}, shared.Forbidden()
+			return DestinationView{}, browserLookupError(err)
 		}
 		var access DelegatedAccess
 		err = s.withSession(ctx, grant.WorkspaceID, true, func(ctx context.Context, a shared.Actor, _ DelegatedBrowser, _ LockedAccount) error {
@@ -61,7 +61,10 @@ func (s *Delegations) PrepareDestination(ctx context.Context, id uuid.UUID, vers
 			}
 			var w ConsentWorkspace
 			_, projects, rights, err := s.current(ctx, g, x.Scope, false, &w)
-			if err != nil || !w.Complete {
+			if err != nil {
+				return browserLookupError(err)
+			}
+			if !w.Complete {
 				return shared.Forbidden()
 			}
 			access = DelegatedAccess{Active: w, Grant: g, Projects: projects, WorkspaceRights: rights, Scope: x.Scope, ExpiresAt: g.ExpiresAt}

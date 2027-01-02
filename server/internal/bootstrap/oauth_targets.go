@@ -139,20 +139,29 @@ func (c composition) resource(s *identity.Delegations) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, raw, _ := strings.Cut(r.Header.Get("Authorization"), " ")
 		acc, err := s.Access(r.Context(), raw)
-		// A cancelled lookup may deliberately hide the storage cause as an
-		// invalid credential. Do not start a reauthorization loop on timeout.
-		switch {
-		case errors.Is(r.Context().Err(), context.Canceled):
-			return
-		case errors.Is(r.Context().Err(), context.DeadlineExceeded):
-			w.WriteHeader(http.StatusGatewayTimeout)
-			return
-		case err != nil:
-			identity.Challenge(w, c.cfg.MCP.PublicURL)
+		if err != nil || r.Context().Err() != nil {
+			c.resourceFailure(w, r.Context(), err)
 			return
 		}
 		next(w, r, acc)
 	})
+}
+
+// Only an actual credential rejection warrants a challenge. A transient
+// lookup error should not prompt a client to refresh or discard its grant.
+func (c composition) resourceFailure(w http.ResponseWriter, ctx context.Context, err error) {
+	switch {
+	case errors.Is(ctx.Err(), context.Canceled):
+		return
+	case errors.Is(ctx.Err(), context.DeadlineExceeded), errors.Is(err, context.DeadlineExceeded):
+		w.Header().Set("Cache-Control", "no-store")
+		w.WriteHeader(http.StatusGatewayTimeout)
+	case identity.IsInvalidGrant(err):
+		identity.InvalidToken(w, c.cfg.MCP.PublicURL)
+	default:
+		w.Header().Set("Cache-Control", "no-store")
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}
 }
 
 func creationConsent() identity.ConsentWorkspace {

@@ -38,6 +38,28 @@ export function late(reasons, phase) {
   );
 }
 
+// P1 had eight M9 deadlines. P2 added one tab
+// storage locator. Preserve every other entry and reject deadline extensions.
+export function checkM9Exceptions(before, current, phase) {
+  assert.match(phase, PHASE_RE);
+  assert.ok(comparePhase(parsePhase(phase), parsePhase("M9/P7")) >= 0);
+  const retained = before.filter((e) => e.until !== "M9/closeout");
+  assert.equal(before.length - retained.length, 8);
+  if (phase === "M9/P7") {
+    const request = "web/apps/web/core/lib/connection-request.ts";
+    assert.deepEqual(
+      current.filter((e) => e.path !== request),
+      before
+    );
+    const added = current.filter((e) => e.path === request);
+    assert.equal(added.length, 1);
+    const [{ rule, match, count, until }] = added;
+    assert.deepEqual([rule, match, count, until], ["site-storage", "sessionStorage", 1, "M9/closeout"]);
+    return;
+  }
+  assert.deepEqual(current, retained);
+}
+
 const total = (group, key) => group.reduce((n, r) => n + r.proof[key], 0);
 const operations = (s) =>
   Object.values(JSON.parse(s).paths).flatMap((p) =>
@@ -97,16 +119,7 @@ if (import.meta.main) {
   const parity = JSON.parse(read("tools/parity.json"));
   const { phase, exceptions } = JSON.parse(read("tools/keywords.json"));
   const oldExceptions = JSON.parse(baseline("tools/keywords.json")).exceptions;
-  const request = "web/apps/web/core/lib/connection-request.ts";
-  assert.deepEqual(
-    exceptions.filter((e) => e.path !== request),
-    oldExceptions
-  );
-  const added = exceptions.filter((e) => e.path === request);
-  assert.equal(added.length, 1);
-  assert.deepEqual([added[0].rule, added[0].count, added[0].until], ["site-storage", 1, "M9/closeout"]);
-  assert.match(phase, PHASE_RE);
-  assert.ok(comparePhase(parsePhase(phase), parsePhase("M9/P7")) >= 0);
+  checkM9Exceptions(oldExceptions, exceptions, phase);
   const old = JSON.parse(baseline("tools/parity.json"));
   assert.deepEqual(parity.before, old.before);
   assert.deepEqual(parity.outside, old.outside);
@@ -137,6 +150,15 @@ if (import.meta.main) {
   assert.equal(new Set(contracts.map((c) => c.tool)).size, 43);
   assert.equal(new Set(contracts.map((c) => c.right)).size, 134);
   assert.equal(contracts.length, 134);
+  const additions = JSON.parse(read("server/internal/modules/mcp/domain/testdata/release-additions.json"));
+  assert.deepEqual(
+    additions.map(({ tool, right }) => [tool, right]),
+    [
+      ["get_project", "R.cycle_names"],
+      ["get_project", "R.module_names"],
+    ]
+  );
+  assert.equal(new Set([...contracts, ...additions].map((c) => c.right)).size, 136);
   const report = JSON.parse(readFileSync(reportPath, "utf8"));
   assert.equal(report.status, "passed");
   const tests = report.tests.filter((r) => r.id !== "ordinary");

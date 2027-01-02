@@ -17,7 +17,7 @@ import (
 // ConsentTargets applies the released catalog and native eligibility per
 // target. No resource or actor supplied by a client constitutes eligibility.
 type ConsentTargets interface {
-	EffectiveTools(ConsentWorkspace) []ConnectionTool
+	EffectiveTools(ConsentWorkspace, string) []ConnectionTool
 	ListConsentTargets(context.Context, uuid.UUID, string) ([]ConsentWorkspace, []ConsentRight, error)
 	ProtectConsentTarget(context.Context, uuid.UUID, uuid.UUID) error
 }

@@ -35,6 +35,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON file_assets TO nerve_runtime;
 GRANT SELECT, INSERT, UPDATE, DELETE ON cycles, modules, module_members, module_links, cycle_user_properties, module_user_properties
     TO nerve_runtime;
 GRANT SELECT, INSERT, UPDATE, DELETE ON notifications TO nerve_runtime;
+GRANT SELECT, INSERT, DELETE ON mcp_choices TO nerve_runtime;
 GRANT SELECT, INSERT ON mcp_file_reservations TO nerve_runtime;
 GRANT SELECT, INSERT, DELETE ON notification_mark_batches TO nerve_runtime;
 GRANT SELECT, INSERT, UPDATE, DELETE ON issue_views, user_favorites, user_recent_visits TO nerve_runtime;

@@ -76,11 +76,18 @@ func (s *Store) Cleanup(ctx context.Context, now time.Time, batch int) (int, err
 		return 0, app.ErrOperationState
 	}
 	q := s.queries(ctx)
-	n, err := q.ErasePlans(ctx, gen.ErasePlansParams{Moment: now, Batch: int32(batch)})
+	// Leave room for expiry of executable plans even under a sustained
+	// backlog of incomplete selections.
+	n, err := q.EraseChoices(ctx, gen.EraseChoicesParams{Moment: now, Batch: int32(max(1, batch/2))})
 	if err != nil || int(n) >= batch {
 		return int(n), err
 	}
-	m, err := q.RetireOperations(ctx, gen.RetireOperationsParams{Moment: now, Batch: int32(batch) - int32(n)})
+	m, err := q.ErasePlans(ctx, gen.ErasePlansParams{Moment: now, Batch: int32(batch) - int32(n)})
+	n += m
+	if err != nil || int(n) >= batch {
+		return int(n), err
+	}
+	m, err = q.RetireOperations(ctx, gen.RetireOperationsParams{Moment: now, Batch: int32(batch) - int32(n)})
 	n += m
 	if err != nil || int(n) >= batch {
 		return int(n), err

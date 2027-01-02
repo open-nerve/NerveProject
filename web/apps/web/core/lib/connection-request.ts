@@ -1,4 +1,5 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+import { updateTabItem } from "@nerve/hooks";
 
 // Tab-private request locators. Neither the sign-in return path nor the application's
 // session cache contains them. A browser refusing per-tab storage must start a new request.
@@ -11,23 +12,29 @@ function stored(
   fresh = false,
   approval = false
 ): string | undefined {
-  try {
-    const storage = sessionStorage;
-    const key = approval ? "nerve.connection.approval" : "nerve.connection.request";
-    if (fresh) storage.removeItem(key);
-    const raw = storage.getItem(key);
-    const previous: Pending | undefined = raw ? JSON.parse(raw) : undefined;
-    const pending = change(
-      previous && (approval ? approvalID : valid).test(previous.handle) && previous.until > Date.now()
-        ? previous
-        : undefined
-    );
-    if (pending && pending !== previous) storage.setItem(key, JSON.stringify(pending));
-    else if (!pending && raw) storage.removeItem(key);
-    return pending?.handle;
-  } catch {
-    return undefined;
-  }
+  const key = approval ? "nerve.connection.approval" : "nerve.connection.request";
+  let handle: string | undefined;
+  const saved = updateTabItem(
+    key,
+    (raw) => {
+      const previous: Pending | undefined = raw ? JSON.parse(raw) : undefined;
+      const pending = change(
+        previous &&
+          typeof previous.handle === "string" &&
+          (approval ? approvalID : valid).test(previous.handle) &&
+          Number.isSafeInteger(previous.until) &&
+          previous.until > Date.now() &&
+          (previous.login === undefined || (typeof previous.login === "string" && previous.login.length > 0))
+          ? previous
+          : undefined
+      );
+      if (!pending) return null;
+      handle = pending.handle;
+      return JSON.stringify({ handle, until: pending.until, login: pending.login });
+    },
+    fresh
+  );
+  return saved ? handle : undefined;
 }
 
 export function captureRequest() {

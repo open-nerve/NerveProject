@@ -21,11 +21,17 @@ func hookItem(q mcp.Query, row webhook.Subscription) planArgs {
 	return item
 }
 
-func hookMissing() (mcp.OperationPlan, mcp.Answer, error) {
-	return planResult{}, mcp.Answer{Status: "failed", Code: "not_found", Summary: "没有可见的订阅，或引用已失效。请用 inspect_webhook 的 list 重新选择。"}, nil
+func hookMissing(q mcp.Query) (mcp.OperationPlan, mcp.Answer, error) {
+	return planResult{}, mcp.Answer{Status: "failed", Code: "not_found", Summary: q.Text(
+		"没有可见的订阅，或引用已失效。请用 inspect_webhook 的 list 重新选择。",
+		"No visible subscription or the reference has expired. Use the list action of inspect_webhook to select again.",
+	)}, nil
 }
-func hookInvalidCursor() (mcp.OperationPlan, mcp.Answer, error) {
-	return planResult{}, mcp.Answer{Status: "needs_input", Code: "invalid_cursor", Summary: "分页已失效。请用同一个动作和目标从第一页重新读取。"}, nil
+func hookInvalidCursor(q mcp.Query) (mcp.OperationPlan, mcp.Answer, error) {
+	return planResult{}, mcp.Answer{Status: "needs_input", Code: "invalid_cursor", Summary: q.Text(
+		"分页已失效。请用同一个动作和目标从第一页重新读取。",
+		"Pagination expired. Start again on the first page with the same action and target.",
+	)}, nil
 }
 
 type hookCursor struct {
@@ -49,7 +55,7 @@ func (c composition) readHook(ctx context.Context, q mcp.Query) (mcp.OperationPl
 	mod := c.live.webhook
 	var page hookCursor
 	if raw, has := q.Args["cursor"].(string); has && (!q.Resume(q.Right, raw, &page) || page.ID == uuid.Nil()) {
-		return hookInvalidCursor()
+		return hookInvalidCursor(q)
 	}
 	if q.Right == "H.list" {
 		rows, err := mod.Subscriptions(ctx, q.Workspace, q.Slug)
@@ -57,7 +63,11 @@ func (c composition) readHook(ctx context.Context, q mcp.Query) (mcp.OperationPl
 			return planProblem(q, err)
 		}
 		items := make([]planArgs, 0, hookPageSize)
-		a := planAnswer("仅显示脱敏域、订阅开关、本人所有权和失败摘要。目标用 ref 指定，不要发送地址。", planArgs{})
+		a := planAnswer(q.Text(
+			"仅显示脱敏域、订阅开关、本人所有权和失败摘要。目标用 ref 指定，不要发送地址。",
+			"Only the masked domain, subscription status, ownership and failure summary are shown. Use ref for the target. Do not send the "+
+				"URL.",
+		), planArgs{})
 		var last hookCursor
 		for _, row := range rows {
 			if page.ID != uuid.Nil() && (row.CreatedAt.After(page.Created) || row.CreatedAt.Equal(page.Created) && row.ID.String() >= page.ID.String()) {
@@ -75,7 +85,7 @@ func (c composition) readHook(ctx context.Context, q mcp.Query) (mcp.OperationPl
 	}
 	id, ok := hookID(q, argText(q.Args, "hook"))
 	if !ok {
-		return hookMissing()
+		return hookMissing(q)
 	}
 	switch q.Right {
 	case "H.detail":
@@ -83,12 +93,12 @@ func (c composition) readHook(ctx context.Context, q mcp.Query) (mcp.OperationPl
 		if err != nil {
 			return planProblem(q, err)
 		}
-		return planResult{}, planAnswer("订阅设置已脱敏，密钥不能通过此接口查看。", hookItem(q, row)), nil
+		return planResult{}, planAnswer(q.Text("订阅设置已脱敏，密钥不能通过此接口查看。", "Subscription settings are redacted. Secrets are unavailable here."), hookItem(q, row)), nil
 	case "H.logs":
 		var after *string
 		if page.ID != uuid.Nil() {
 			if page.ID != id || page.After == "" {
-				return hookInvalidCursor()
+				return hookInvalidCursor(q)
 			}
 			after = &page.After
 		}
@@ -110,7 +120,10 @@ func (c composition) readHook(ctx context.Context, q mcp.Query) (mcp.OperationPl
 			}
 			logs = append(logs, log)
 		}
-		a := planAnswer("只列出投递当时归你所有的尝试。空列表不能证明没有投递。", planArgs{"deliveries": logs})
+		a := planAnswer(q.Text(
+			"只列出投递当时归你所有的尝试。空列表不能证明没有投递。",
+			"Only attempts you owned at delivery time are shown. An empty list does not rule out deliveries.",
+		), planArgs{"deliveries": logs})
 		if next != "" {
 			hookMore(q, &a, hookCursor{ID: id, After: next})
 		}
@@ -133,9 +146,9 @@ func (c composition) hookAdminProgress(ctx context.Context, q mcp.Query, r mcp.O
 	switch rc.Code {
 	case "H.test":
 		a.Data["delivery_state"] = "queued"
-		a.Summary += " 测试已排队，可能与待处理测试合并。尚未核实送达。"
+		a.Summary += q.Text(" 测试已排队，可能与待处理测试合并。尚未核实送达。", " The test is queued and may be combined with a pending test. Delivery is unconfirmed.")
 	case "H.create", "H.rotate":
-		a.Summary += " 密钥仅随本人提交响应显示一次。若未保存，需重新申请轮换。"
+		a.Summary += q.Text(" 密钥仅随本人提交响应显示一次。若未保存，需重新申请轮换。", " The secret is shown only once in the user's submission response. If it was lost, request another rotation.")
 	case "H.delete":
 		return nil
 	}

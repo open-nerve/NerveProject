@@ -34,7 +34,7 @@ func (q Query) PlanTarget(ctx context.Context, dir PeoplePort, kind, raw string,
 		}
 	}
 	if raw == "" || strings.HasPrefix(raw, "ref_") {
-		return p, uuid.Nil(), Missing(), nil
+		return p, uuid.Nil(), q.Missing(), nil
 	}
 	choices := []object{}
 	var found uuid.UUID
@@ -42,14 +42,7 @@ func (q Query) PlanTarget(ctx context.Context, dir PeoplePort, kind, raw string,
 		if selected != uuid.Nil() && selected != pr.ID || !pr.Keys["R."+kind] {
 			continue
 		}
-		settings, err := dir.Settings(ctx, pr.ID)
-		if err != nil {
-			return p, found, Answer{}, err
-		}
-		if settings.Archived || !settings.Member || kind == "cycle" && !settings.Cycles || kind == "module" && !settings.Modules {
-			continue
-		}
-		terms, err := dir.Dictionary(ctx, pr.ID, kind+"s")
+		terms, err := q.visiblePlans(ctx, dir, pr, kind)
 		if err != nil {
 			return p, found, Answer{}, err
 		}
@@ -58,7 +51,11 @@ func (q Query) PlanTarget(ctx context.Context, dir PeoplePort, kind, raw string,
 				continue
 			}
 			p, found = pr, item.ID
-			choices = append(choices, object{"project": p.Identifier, "name": shortName(item.Name), "ref": q.Ref(kind, p.ID, item.ID)})
+			row := object{"project": p.Identifier, "name": shortName(item.Name), "ref": q.Ref(kind, p.ID, item.ID)}
+			if item.Archived {
+				row["archived"] = true
+			}
+			choices = append(choices, row)
 			if len(choices) == 6 {
 				break
 			}
@@ -71,10 +68,13 @@ func (q Query) PlanTarget(ctx context.Context, dir PeoplePort, kind, raw string,
 		return p, found, Answer{}, nil
 	}
 	if len(choices) > 1 {
-		return p, found, Answer{Status: "needs_input", Code: "ambiguous_plan", Summary: "有多个匹配计划。请按项目和名称选择一个引用。",
+		return p, found, Answer{Status: "needs_input", Code: "ambiguous_plan", Summary: q.Text(
+			"有多个匹配计划。请按项目和名称选择一个引用。",
+			"Multiple plans match. Select one reference by project and name.",
+		),
 			Data: object{"candidates": choices[:min(5, len(choices))]}, Truncated: len(choices) > 5}, nil
 	}
-	return p, found, Missing(), nil
+	return p, found, q.Missing(), nil
 }
 func optionalString(m object, k string) *string {
 	v, ok := m[k].(string)
@@ -95,7 +95,7 @@ func (q Query) PlanInput(ctx context.Context, dir PeoplePort) (PlanChange, Answe
 	if strings.HasPrefix(c.Action, "create_") {
 		p, ok = q.Project(arg(q.Args, "project"), q.Right)
 		if !ok {
-			return c, Missing(), nil
+			return c, q.Missing(), nil
 		}
 	} else {
 		key := kind
@@ -113,7 +113,7 @@ func (q Query) PlanInput(ctx context.Context, dir PeoplePort) (PlanChange, Answe
 		}
 	}
 	if p.OwnOnly || !p.Keys["R."+kind] {
-		return c, Missing(), nil
+		return c, q.Missing(), nil
 	}
 	c.Project = p.ID
 	settings, err := dir.Settings(ctx, p.ID)
@@ -121,7 +121,7 @@ func (q Query) PlanInput(ctx context.Context, dir PeoplePort) (PlanChange, Answe
 		return c, Answer{}, err
 	}
 	if !settings.Member || settings.Archived || kind == "cycle" && !settings.Cycles || kind == "module" && !settings.Modules {
-		return c, Missing(), nil
+		return c, q.Missing(), nil
 	}
 	if c.Action == "transfer" {
 		_, id, a, err := q.PlanTarget(ctx, dir, "cycle", arg(q.Args, "destination_cycle"), p.ID)
@@ -131,7 +131,7 @@ func (q Query) PlanInput(ctx context.Context, dir PeoplePort) (PlanChange, Answe
 	if strings.HasSuffix(c.Action, "_link") {
 		parent, id, ok := q.Resolve("module_link", arg(q.Args, "link_ref"))
 		if !ok || parent != p.ID {
-			return c, Missing(), nil
+			return c, q.Missing(), nil
 		}
 		c.Other = id
 	}
@@ -144,7 +144,7 @@ func (q Query) PlanInput(ctx context.Context, dir PeoplePort) (PlanChange, Answe
 		if day, exists := fields[key].(string); exists {
 			date, valid := planningDay(day)
 			if !valid {
-				return c, Invalid("invalid_date", "请按项目当地日期填写 YYYY-MM-DD。"), nil
+				return c, Invalid("invalid_date", q.Text("请按项目当地日期填写 YYYY-MM-DD。", "Use YYYY-MM-DD in the project's time zone.")), nil
 			}
 			if key == "start" {
 				c.Start = &date
@@ -154,13 +154,13 @@ func (q Query) PlanInput(ctx context.Context, dir PeoplePort) (PlanChange, Answe
 		}
 	}
 	if kind == "cycle" && (c.Start == nil) != (c.End == nil) {
-		return c, Invalid("dates_required", "迭代起止日期须同时给出，创建草稿时请同时省略。"), nil
+		return c, Invalid("dates_required", q.Text("迭代起止日期须同时给出，创建草稿时请同时省略。", "Specify both cycle dates or omit both to create a draft.")), nil
 	}
 	if fields["members"] == nil && fields["lead"] == nil {
 		return c, Answer{}, nil
 	}
 	if !p.Keys["R.assign"] {
-		return c, Missing(), nil
+		return c, q.Missing(), nil
 	}
 	person := func(raw string) (uuid.UUID, Answer, error) {
 		lookup := q
@@ -172,11 +172,11 @@ func (q Query) PlanInput(ctx context.Context, dir PeoplePort) (PlanChange, Answe
 		}
 		rows, _ := a.Data["candidates"].([]object)
 		if len(rows) != 1 {
-			return uuid.Nil(), Missing(), nil
+			return uuid.Nil(), q.Missing(), nil
 		}
 		_, id, ok := q.Resolve("assign", arg(rows[0], "ref"))
 		if !ok {
-			return uuid.Nil(), Missing(), nil
+			return uuid.Nil(), q.Missing(), nil
 		}
 		return id, Answer{}, nil
 	}
@@ -189,7 +189,10 @@ func (q Query) PlanInput(ctx context.Context, dir PeoplePort) (PlanChange, Answe
 	}
 	if raw, ok := fields["members"].([]any); ok {
 		if c.Action == "update_module" && (c.Revision == "" || !p.Keys["X.module"]) {
-			return c, Invalid("revision_required", "整体替换成员前请读取模块最新修订并确认覆盖权限。"), nil
+			return c, Invalid("revision_required", q.Text(
+				"整体替换成员前请读取模块最新修订并确认覆盖权限。",
+				"Read the latest module revision and confirm replacement permission before replacing all members.",
+			)), nil
 		}
 		members := []uuid.UUID{}
 		for _, v := range raw {
@@ -199,7 +202,7 @@ func (q Query) PlanInput(ctx context.Context, dir PeoplePort) (PlanChange, Answe
 				return c, a, err
 			}
 			if slices.Contains(members, id) {
-				return c, Invalid("duplicate_member", "同一成员只能列一次。"), nil
+				return c, Invalid("duplicate_member", q.Text("同一成员只能列一次。", "List each member only once.")), nil
 			}
 			members = append(members, id)
 		}
@@ -213,7 +216,7 @@ func (q Query) PlanInput(ctx context.Context, dir PeoplePort) (PlanChange, Answe
 func (q Query) PlanningStep(s NativeStep, i NativeImpact, summary string, overwrite bool, extra ...uuid.UUID) (OperationPlan, Answer, error) {
 	branch, ok := q.Match(q.Tool, q.Args)
 	if !ok {
-		return OperationPlan{}, Missing(), nil
+		return OperationPlan{}, q.Missing(), nil
 	}
 	step, err := PersonalStep(q, s, i, "", summary, extra...)
 	if err != nil {
@@ -224,9 +227,12 @@ func (q Query) PlanningStep(s NativeStep, i NativeImpact, summary string, overwr
 }
 func (q Query) PlanningFailure(code string) Answer {
 	if code == "missing" {
-		return Missing()
+		return q.Missing()
 	}
-	return Invalid(code, fmt.Sprintf("请核对%s的状态、日期、成员或修订后重新预览。", map[bool]string{true: "模块", false: "计划"}[strings.Contains(q.Right, "module")]))
+	return Invalid(code, fmt.Sprintf(q.Text("请核对%s的状态、日期、成员或修订后重新预览。", "Check the %s status, dates, members and revision, then preview again."), map[bool]string{
+		true:  q.Text("模块", "Module"),
+		false: q.Text("计划", "plan"),
+	}[strings.Contains(q.Right, "module")]))
 }
 
 func planningDay(value string) (shared.Date, bool) {

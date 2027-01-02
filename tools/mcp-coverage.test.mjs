@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { compare, evidence, late, management } from "./mcp-coverage.mjs";
+import { checkM9Exceptions, compare, evidence, late, management } from "./mcp-coverage.mjs";
 
 const row = (lane) => ({
   id: "L10",
@@ -56,4 +56,36 @@ test("branch observation requires an actual positive result, validates extension
   assert.equal(measure(cases, lines.slice(0, 3).join("\n")).get("W.edit")[0], 0);
   assert.throws(() => measure(cases.slice(1), lines.join("\n")), /unclassified/);
   assert.throws(() => measure(cases, "M9_BRANCH undefined ok true"), /malformed/);
+});
+
+test("M9 removes exactly the eight P1 deadlines and the tab storage exemption", () => {
+  const permanent = { rule: "storage", path: "old.ts", count: 1, until: "never" };
+  const pending = Array.from({ length: 8 }, (_, i) => ({ path: "project-" + i, until: "M9/closeout" }));
+  const before = [permanent, ...pending];
+  const request = {
+    path: "web/apps/web/core/lib/connection-request.ts",
+    rule: "site-storage",
+    match: "sessionStorage",
+    count: 1,
+    until: "M9/closeout",
+  };
+  const old = [...before, request];
+  checkM9Exceptions(before, old, "M9/P7");
+  checkM9Exceptions(before, [permanent], "M9/P8");
+  checkM9Exceptions(before, [permanent], "M9/closeout");
+  for (const changed of [
+    [],
+    before,
+    old,
+    [permanent, request],
+    [permanent, { ...request, until: "never" }],
+    [permanent, { ...pending[0], until: "never" }],
+    [{ ...permanent, count: 2 }],
+    [permanent, { ...permanent, path: "new.ts" }],
+  ])
+    assert.throws(() => checkM9Exceptions(before, changed, "M9/closeout"));
+  assert.throws(() => checkM9Exceptions(before, [permanent], "M9/P7"));
+  assert.throws(() => checkM9Exceptions(before, old, "M8/closeout"));
+  assert.throws(() => checkM9Exceptions(before, old, "M9/P8"));
+  assert.throws(() => checkM9Exceptions(before.slice(1, 5), [], "M9/closeout"));
 });

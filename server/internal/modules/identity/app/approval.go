@@ -172,15 +172,21 @@ func (s *Delegations) reviewInteraction(ctx context.Context, id uuid.UUID, prese
 		return shared.Forbidden()
 	}
 	row, lookup := s.Reviews.Locate(ctx, a.UserID, id)
+	if lookup != nil && !IsInvalidGrant(lookup) {
+		return browserLookupError(lookup)
+	}
 	var client RegisteredClient
 	if lookup == nil {
 		g, err := s.Store.GetGrant(ctx, row.Grant)
-		if err != nil || !s.approvalGrant(row, g, a.UserID) {
+		if err != nil {
+			return browserLookupError(err)
+		}
+		if !s.approvalGrant(row, g, a.UserID) {
 			return shared.Forbidden()
 		}
 		client, err = s.Clients.Revalidate(ctx, g.ClientID, g.RedirectUri, g.ClientDigest)
 		if err != nil {
-			return shared.Forbidden()
+			return browserLookupError(err)
 		}
 	}
 	return s.withSession(ctx, row.WorkspaceID, present, func(ctx context.Context, a shared.Actor, b DelegatedBrowser, account LockedAccount) error {
@@ -202,7 +208,7 @@ func (s *Delegations) reviewInteraction(ctx context.Context, id uuid.UUID, prese
 		var current ConsentWorkspace
 		_, projects, workspace, err := s.current(ctx, g, x.Scope, false, &current)
 		if err != nil {
-			return shared.Forbidden()
+			return browserLookupError(err)
 		}
 		subject := ApprovalSubject{a.UserID, a.SessionID, hex.EncodeToString(b.Locator), b.Generation}
 		row.Changes, err = s.Reviews.Review(ctx, row, current, subject, present, s.Clock.Now())

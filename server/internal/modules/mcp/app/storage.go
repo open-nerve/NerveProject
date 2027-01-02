@@ -7,6 +7,7 @@ import (
 	"uuid"
 
 	"github.com/open-nerve/NerveProject/server/internal/modules/mcp/domain"
+	"github.com/open-nerve/NerveProject/server/internal/shared"
 )
 
 var (
@@ -15,6 +16,8 @@ var (
 	ErrOperationConflict = errors.New("request key already used for another intent")
 	ErrOperationState    = errors.New("operation not eligible")
 	ErrOperationLease    = errors.New("operation lease unavailable")
+	// An unavailable authorization dependency cannot invalidate a frozen plan.
+	ErrOperationCheck = shared.ServerBusy(time.Second)
 )
 
 // OperationRecord is one frozen server intent. Digests and BrowserKey use

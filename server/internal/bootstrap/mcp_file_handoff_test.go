@@ -3,14 +3,66 @@ package bootstrap
 import (
 	"crypto/rand"
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
+	"github.com/open-nerve/NerveProject/server/internal/modules/asset"
 	assetdomain "github.com/open-nerve/NerveProject/server/internal/modules/asset/domain"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
 	identityapp "github.com/open-nerve/NerveProject/server/internal/modules/identity/app"
+	"github.com/open-nerve/NerveProject/server/internal/modules/mcp"
 )
+
+func TestMCPFileMetadataDoesNotJoinUnrelatedHostGrants(t *testing.T) {
+	t.Parallel()
+	live := (mcp.Contracts{}).Released()
+	for _, only := range []string{"B.get", "R.issue"} {
+		projects := make([]identity.ConsentProject, 2)
+		for key := range live.Choices() {
+			if key != "R.files:parent" {
+				projects[0].Rights = append(projects[0].Rights, key)
+			}
+			if key == "B.get" && only != key || key == "R.issue" && only != key {
+				continue
+			}
+			projects[1].Rights = append(projects[1].Rights, key)
+		}
+		actual := scopedDirectory(identity.ConsentWorkspace{Projects: projects}, live)
+		var required []string
+		for _, tool := range actual {
+			for _, b := range tool.Branches {
+				if b.Right == "R.files" {
+					required = b.Input["parent"].Requires
+				}
+			}
+		}
+		if !slices.Contains(required, only) {
+			t.Errorf("expected only %s as a file listing host, got %v", only, required)
+		}
+	}
+}
+
+func TestMCPFileMetadataRequiresUsableCommentGrant(t *testing.T) {
+	t.Parallel()
+	live := (mcp.Contracts{}).Released()
+	project := uuid.NewV7()
+	file := asset.FileFacts{Uploaded: true, Host: asset.Host{ProjectID: project, Scope: asset.FileScopeRef{Kind: asset.ScopeNewComment}}}
+	for _, omit := range []string{"", "D.add:issue", "D.add:text", "F.bind", "F.upload", "F.upload:parent", "R.files:file"} {
+		local := live.Choices()
+		delete(local, omit)
+		q := mcp.Query{Catalog: live.Project(live.Choices(), false), Projects: []mcp.Project{
+			{ID: uuid.NewV7(), Keys: live.Choices()},
+			{ID: project, Keys: local},
+		}}
+		info := fileInfo(q, file)
+		if info["status"] != "waiting_comment" || (info["attachment_ref"] != nil) != (omit == "") {
+			t.Errorf("incorrect local attachment grant without %q", omit)
+		}
+	}
+}
 
 func fileInput(parent, purpose string) map[string]any {
 	return map[string]any{"parent": parent, "purpose": purpose, "name": "small.txt", "size": float64(5), "media_type": "text/plain", "request_key": "file-" + purpose}

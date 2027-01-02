@@ -178,6 +178,7 @@ func TestMCPPersonalReadOnlyDraft(t *testing.T) {
 	e := newExchangeRig(t)
 	e.world.draftIn(t, `{"name":"Draft"}`)
 	d := e.delegateIssues(t, "alice", []string{"B.update", "B.delete", "B.publish", "B.create"})
+	d.setLanguage(t, "zh-CN")
 	args := draftCommand(t, d, "get")
 	delete(args, "revision")
 	reply, _, failed := mcpToolHTTP(t, d.router, d.token, "2026-07-28", "manage_drafts", args)

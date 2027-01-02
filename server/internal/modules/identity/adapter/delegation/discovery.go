@@ -2,6 +2,7 @@ package delegation
 
 import (
 	"encoding/json/v2"
+	"errors"
 	"io"
 	"mime"
 	"net/http"
@@ -26,6 +27,13 @@ func protocolJSON(w http.ResponseWriter, status int, value any) {
 
 func Challenge(w http.ResponseWriter, publicURL string) {
 	w.Header().Set("WWW-Authenticate", `Bearer resource_metadata="`+publicURL+metadataPath+`", scope="nerve.delegate"`)
+	protocolJSON(w, http.StatusUnauthorized, map[string]string{"error": "invalid_token"})
+}
+
+// Keep an expired or revoked token distinct from the initial unauthenticated
+// discovery probe. Never ask a refreshing client to upgrade its scope.
+func InvalidToken(w http.ResponseWriter, publicURL string) {
+	w.Header().Set("WWW-Authenticate", `Bearer resource_metadata="`+publicURL+metadataPath+`", error="invalid_token"`)
 	protocolJSON(w, http.StatusUnauthorized, map[string]string{"error": "invalid_token"})
 }
 
@@ -75,7 +83,11 @@ func RegisterClient(clients *app.RegisteredClients) http.Handler {
 		}
 		c, err := clients.Register(r.Context(), registration)
 		if err != nil {
-			bad()
+			if errors.Is(err, app.ErrInvalidClient) {
+				bad()
+			} else {
+				protocolError(w, http.StatusServiceUnavailable, "temporarily_unavailable")
+			}
 			return
 		}
 		doc.ID = c.ID

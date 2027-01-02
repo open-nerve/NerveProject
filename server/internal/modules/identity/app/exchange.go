@@ -15,6 +15,23 @@ import (
 var ErrInvalidGrant = errors.New("invalid_grant")
 var ErrInvalidScope = errors.New("invalid_scope")
 
+// IsInvalidGrant distinguishes a definitive rejection from a failed lookup.
+// A client can discard its refresh credentials on an invalid_grant response.
+func IsInvalidGrant(err error) bool {
+	if errors.Is(err, ErrInvalidGrant) || errors.Is(err, ErrInvalidClient) || errors.Is(err, ErrNotFound) {
+		return true
+	}
+	var problem *shared.Error
+	return errors.As(err, &problem) && (problem.Kind == shared.KindForbidden || problem.Kind == shared.KindNotFound || problem.Kind == shared.KindUnauthenticated)
+}
+
+func grantError(err error) error {
+	if IsInvalidGrant(err) {
+		return ErrInvalidGrant
+	}
+	return err
+}
+
 type ExchangeRequest struct {
 	Client                       RegisteredClient
 	Resource, Scope, Value, Kind string
@@ -56,21 +73,23 @@ func (s *Delegations) Exchange(ctx context.Context, r ExchangeRequest) (TokenPai
 		return TokenPair{}, ErrInvalidGrant
 	}
 	pre, err := s.Store.GetCredential(ctx, digest(r.Value))
-	if err != nil || pre.Kind != r.Kind {
+	if err != nil {
+		return TokenPair{}, grantError(err)
+	}
+	if pre.Kind != r.Kind {
 		return TokenPair{}, ErrInvalidGrant
 	}
 	original, err := s.Store.GetGrant(ctx, pre.GrantID)
-	if err != nil || !s.checkGrant(original, r.Client, s.Clock.Now()) {
+	if err != nil {
+		return TokenPair{}, grantError(err)
+	}
+	if !s.checkGrant(original, r.Client, s.Clock.Now()) {
 		return TokenPair{}, ErrInvalidGrant
 	}
 	var out TokenPair
 	var replay bool
 	err = s.Tx.WithinTx(ctx, func(ctx context.Context) error {
 		if err := s.Targets.ProtectConsentTarget(ctx, original.WorkspaceID, original.UserID); err != nil {
-			var denied *shared.Error
-			if errors.As(err, &denied) && denied.Code == shared.CodeForbidden {
-				return ErrInvalidGrant
-			}
 			return err
 		}
 		g, err := s.Store.LockGrant(ctx, pre.GrantID)
@@ -105,6 +124,12 @@ func (s *Delegations) Exchange(ctx context.Context, r ExchangeRequest) (TokenPai
 		if err != nil {
 			return err
 		}
+		// The grant lock serializes exchanges but does not stop the clock.
+		// Use the actual consumption time for both expiry and token lifetimes.
+		now = s.Clock.Now()
+		if !now.Before(cred.ExpiresAt) || !now.Before(g.ExpiresAt) {
+			return ErrInvalidGrant
+		}
 		if err := s.Store.ConsumeCredential(ctx, cred.Digest, now); err != nil {
 			return err
 		}
@@ -129,7 +154,7 @@ func (s *Delegations) Exchange(ctx context.Context, r ExchangeRequest) (TokenPai
 		return s.Audit.RecordDelegation(ctx, g.UserID, g.ConnectionID, event, now)
 	})
 	if err != nil {
-		return TokenPair{}, err
+		return TokenPair{}, grantError(err)
 	}
 	if replay {
 		return TokenPair{}, ErrInvalidGrant
@@ -172,6 +197,8 @@ func (s *Delegations) Revoke(ctx context.Context, client RegisteredClient, raw s
 
 type DelegatedAccess struct {
 	Active          ConsentWorkspace
+	Persistent      bool
+	Language        string
 	Grant           DelegatedGrant
 	Projects        []DelegatedProjectLimit
 	WorkspaceRights []string
@@ -274,16 +301,24 @@ func (s *Delegations) Access(ctx context.Context, raw string) (DelegatedAccess, 
 		return result, ErrInvalidGrant
 	}
 	at, err := s.Store.GetCredential(ctx, digest(raw))
-	if err != nil || at.Kind != "access" || at.ConsumedAt != nil || !s.Clock.Now().Before(at.ExpiresAt) {
+	if err != nil {
+		return result, grantError(err)
+	}
+	if at.Kind != "access" || at.ConsumedAt != nil || !s.Clock.Now().Before(at.ExpiresAt) {
 		return result, ErrInvalidGrant
 	}
 	pre, err := s.Store.GetGrant(ctx, at.GrantID)
 	if err != nil {
+		return result, grantError(err)
+	}
+	// A registry outage must not mask a known revocation. The locked
+	// grant and its exact client binding are still checked below.
+	if pre.RevokedAt != nil || !s.Clock.Now().Before(pre.ExpiresAt) {
 		return result, ErrInvalidGrant
 	}
 	client, err := s.Clients.Revalidate(ctx, pre.ClientID, pre.RedirectUri, pre.ClientDigest)
 	if err != nil {
-		return result, ErrInvalidGrant
+		return result, grantError(err)
 	}
 	err = s.Tx.WithinTx(ctx, func(ctx context.Context) error {
 		if err := s.Targets.ProtectConsentTarget(ctx, pre.WorkspaceID, pre.UserID); err != nil {
@@ -298,18 +333,38 @@ func (s *Delegations) Access(ctx context.Context, raw string) (DelegatedAccess, 
 			return ErrInvalidGrant
 		}
 		var active ConsentWorkspace
-		_, ps, ws, err := s.current(ctx, g, at.Scope, true, &active)
+		selection, ps, ws, err := s.current(ctx, g, at.Scope, true, &active)
 		if err != nil {
 			return err
+		}
+		// Read the account preference once per authenticated request. Language
+		// is presentation only, never an OAuth claim or part of a binding.
+		profile, err := s.Profiles.GetProfile(ctx, g.UserID)
+		if IsInvalidGrant(err) {
+			// An absent profile says nothing about the validity of this grant.
+			return shared.ServerBusy(time.Second)
+		}
+		if err != nil {
+			return err
+		}
+		language := "en"
+		if profile.Language == "zh-CN" {
+			language = profile.Language
 		}
 		if err := s.Store.TouchGrant(ctx, g.ID, now); err != nil {
 			return err
 		}
-		result = DelegatedAccess{Grant: g, Active: active, Projects: ps, WorkspaceRights: ws, Scope: at.Scope, ExpiresAt: at.ExpiresAt}
+		// Membership, profile and last-use reads can straddle token expiry.
+		// Roll back the touch and newly discovered limits in that case.
+		now = s.Clock.Now()
+		if !now.Before(at.ExpiresAt) || !now.Before(g.ExpiresAt) {
+			return ErrInvalidGrant
+		}
+		result = DelegatedAccess{Grant: g, Active: active, Persistent: selection.Persistent, Language: language, Projects: ps, WorkspaceRights: ws, Scope: at.Scope, ExpiresAt: at.ExpiresAt}
 		return nil
 	})
 	if err != nil {
-		return DelegatedAccess{}, err
+		return DelegatedAccess{}, grantError(err)
 	}
 	return result, nil
 }
@@ -331,13 +386,32 @@ func (s *Delegations) RevalidateRead(ctx context.Context, initial DelegatedAcces
 	if err != nil {
 		return DelegatedAccess{}, err
 	}
-	return s.restrict(ctx, g, initial)
+	current, err := s.restrict(ctx, g, initial)
+	if err != nil {
+		return DelegatedAccess{}, err
+	}
+	// Unlike the write path, the initial statement held no grant lock.
+	// A revocation or replacement may have committed during target lookup.
+	g, err = s.Store.GetGrant(ctx, initial.Grant.ID)
+	if err != nil {
+		return DelegatedAccess{}, err
+	}
+	if !s.liveGrant(g, initial) {
+		return DelegatedAccess{}, ErrInvalidGrant
+	}
+	return current, nil
+}
+
+func (s *Delegations) liveGrant(g DelegatedGrant, initial DelegatedAccess) bool {
+	now := s.Clock.Now()
+	return s.Enabled && g.Issuer == s.Issuer && g.Resource == s.Issuer+"/api/mcp" && g.ClientDigest == initial.Grant.ClientDigest &&
+		g.ID == initial.Grant.ID && g.ClientID == initial.Grant.ClientID && g.ConnectionID == initial.Grant.ConnectionID &&
+		g.WorkspaceID == initial.Grant.WorkspaceID && g.RevokedAt == nil && g.Version == initial.Grant.Version && g.UserID == initial.Grant.UserID &&
+		now.Before(initial.ExpiresAt) && now.Before(g.ExpiresAt)
 }
 
 func (s *Delegations) restrict(ctx context.Context, g DelegatedGrant, initial DelegatedAccess) (DelegatedAccess, error) {
-	if !s.Enabled || g.Issuer != s.Issuer || g.Resource != s.Issuer+"/api/mcp" || g.ClientDigest != initial.Grant.ClientDigest ||
-		g.WorkspaceID != initial.Grant.WorkspaceID || g.RevokedAt != nil || g.Version != initial.Grant.Version || g.UserID != initial.Grant.UserID ||
-		!s.Clock.Now().Before(initial.ExpiresAt) || !s.Clock.Now().Before(g.ExpiresAt) {
+	if !s.liveGrant(g, initial) {
 		return DelegatedAccess{}, ErrInvalidGrant
 	}
 	complete := initial.Active.Complete
@@ -371,7 +445,7 @@ func (s *Delegations) restrict(ctx context.Context, g DelegatedGrant, initial De
 	}
 	initial.Active.Complete = complete && initial.Active.Complete && len(active) == len(initial.Active.Projects)
 	initial.Active.Projects = active
-	if len(ps) == 0 && len(initial.WorkspaceRights) == 0 {
+	if len(ps) == 0 && len(initial.WorkspaceRights) == 0 || !s.liveGrant(g, initial) {
 		return DelegatedAccess{}, ErrInvalidGrant
 	}
 	return initial, nil

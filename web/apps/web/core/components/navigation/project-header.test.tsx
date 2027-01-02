@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation, useParams } from "react-route
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ProjectTab } from "@nerve/api-client";
 import { draw, host, takeDown } from "@/lib/fake-dom";
+import { ProjectBreadcrumb } from "@/components/breadcrumbs/project";
 import { SidebarProjectsList } from "@/components/workspace/sidebar/projects-list";
 import { FakeNerve, json } from "@/lib/auth/fake-nerve";
 import { settle } from "@/lib/auth/fake-time";
@@ -37,6 +38,9 @@ function Page() {
       <header>
         <ProjectHeader workspaceSlug={workspaceSlug!} projectId={projectId!} />
       </header>
+      <nav>
+        <ProjectBreadcrumb workspaceSlug={workspaceSlug!} projectId={projectId!} />
+      </nav>
       <SidebarProjectsList />
     </>
   );
@@ -86,6 +90,11 @@ it.each([
 ])("goes from a project that opens on its cycles to %s, as the sidebar does", async (_, project, page) => {
   await switchTo(project.name);
   expect(address).toBe(`/acme/projects/${project.id}/${page}`);
+  // The store's router still points to docs during the first render of the new page.
+  for (const selector of ["header", "nav"]) {
+    expect(host.querySelector(selector)?.textContent).toContain(project.name);
+    expect(host.querySelector(selector)?.textContent).not.toContain(docs.name);
+  }
   const row = host.querySelector(`#sidebar-${project.id}-JOINED a`);
   expect(row?.getAttribute("href")).toBe(address);
 });

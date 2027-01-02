@@ -65,6 +65,7 @@ func TestMCPAdminWebhookHandoffExactlyOnce(t *testing.T) {
 	t.Parallel()
 	e := newExchangeRig(t)
 	d := e.delegateIssues(t, "alice", nil)
+	d.setLanguage(t, "zh-CN")
 	recv := newReceiver(t, func(received, int) (int, []byte) { return 200, []byte("NO-DISCLOSE") })
 	raw := recv.url("/NO-DISCLOSE")
 	ref := d.hookDestination(t, raw, "create", "")
@@ -343,6 +344,7 @@ func TestMCPAdminWebhookPrivateAddressChange(t *testing.T) {
 	recv := newReceiver(t, func(received, int) (int, []byte) { return 200, nil })
 	w.newHook(t, "alice", "acme", hookBody(recv.url("/old-NO-DISCLOSE")))
 	d := e.delegateIssues(t, "wanda", nil)
+	d.setLanguage(t, "zh-CN")
 	ref := d.myHook(t)
 	access, err := d.service.Access(t.Context(), d.token)
 	if err != nil {

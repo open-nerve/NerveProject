@@ -54,15 +54,12 @@ func TestReplayChecksFrozenParametersFirst(t *testing.T) {
 }
 func TestReceiptFailureDoesNotSucceed(t *testing.T) {
 	q := querySample(t)
-	d := &opsDouble{}
-	engine := OperationEngine{Store: d, Now: time.Now}
-	if a := engine.storeFailure(ErrOperationExpired); a.Status != "failed" || a.Next != nil || a.Written {
+	if a := q.storeFailure(ErrOperationExpired); a.Status != "failed" || a.Next != nil || a.Written {
 		t.Fatal("expired key reused")
 	}
-	if a := engine.storeFailure(errors.New("private")); a.Status == "ok" || a.Written {
+	if a := q.storeFailure(errors.New("private")); a.Status == "ok" || a.Written {
 		t.Fatal("unavailable receipt was successful")
 	}
-	_ = q
 }
 
 func TestReceiptRedactsLostTargets(t *testing.T) {
