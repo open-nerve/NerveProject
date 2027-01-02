@@ -1,4 +1,31 @@
-# M9 / P8 普通能力模型真机试用与收尾计划
+# M9 / P8 自动化验收与专项收尾计划
+
+> **本轮适用范围**　2027-01-02 负责人明确取消真机测试，改用自动化替代。原熟悉环节已停止，后续不连接真实宿主、不使用封存题、不为模型打分。下方历史方案仅供追溯。以本节和[逐项证据](../reviews/P8-small-model-trial-review.md#2-以自动化替代-p8-真机验收)为准。
+
+## 本次执行与验收
+
+T1–T7 与 A1–A7 对应的结果、首轮失败及复验见[收尾证据](../reviews/P8-small-model-trial-review.md#5-最终复验)。合并前复查 T1–T7，按[新增回归](../acceptance.md#合并前新增回归)核实授权连续性、项目范围与原生写入，见[第二轮评审](../reviews/P8-small-model-trial-review-r2.md)。
+
+| 任务 | 退出条件 |
+|---|---|
+| T1 · A1 | 对照 P7 基线，确认原试用停止范围。只使用自动化夹具构造用户、授权及数据，禁止读取用户凭证和封存题 |
+| T2 · A1、A2 | 在独立测试库和受控时钟验证发现、拒绝、换码、临时到期、持续刷新、重启、主动撤销及重新授权。异常依赖、重复令牌和取消分别检查 |
+| T3 · A2、A3 | 双协议按实际授权遍历目录。复现 11 → 26 工具差异，检查同权重授、同用户并行连接、旧引用、旧待办和游标全部隔离 |
+| T4 · A3、A5 | 对日常、业务、完整做相同种子的配对调用，字段与分支仅可收窄。完整及受限目录检查双语、示例、权限撤回矩阵及序列化预算 |
+| T5 · A4、A6 | 已知编号读、带键单改、改并留言各 1 次，无键建单含用户确认 2 次。独立查库，缺终态或额外副作用即失败。另验同名先问、候选一次性、审批、部分提交及未知结果 |
+| T6 · A4、A5、A7 | 每项先复现风险，复验正反例和受影响的页面、API、MCP、迁移与清理。保留历史问题边界。任何权限扩大、秘密回显、重复提交或故障冒充成功均阻断 |
+| T7 · A7 | 移除九条临时例外，核对 P1 其他登记与三端映射。检查测试资源、部署说明、总体进度和审查索引，依据当前工作树复验再签收。发布不在范围内 |
+
+### 复验方法
+
+1. T1–T3 在 `server/` 使用非 short 的 Go 集成测试。用 `TestMCPConnectionLifetimeAndRenewal`、`TestOAuthResourceFailureClassifiesUnavailableAccess`、`TestMCPDirectoryAfterConsentReplacement`、`TestMCPRevokedGrantCannotResumeAfterReconnect` 分别隔离时钟、存储故障、替换、撤销。不得从一次“未登录”反推出用户勾选的模式。
+2. T4–T5 核对 `TestMCPConsumerPaths`、`TestCatalogPublicationBudget`、`TestCatalogSingleGrantRemoval`、`TestMCPChoiceReference` 及 `TestMCPChoiceKeepsConfirmationAndApproval`。以在线目录为准，独立复查原生效果。对跨项目、过期、重复和篡改的选择检查原数据未被改变。
+3. T6 重新构建普通与测试程序。按 [P7 执行记录](../reviews/P7-automated-acceptance-review.md)复跑 MCP 专属故事和三浏览器组。每轮单独保留受限报告，分别运行 `tools/mcp-artifacts.mjs` 和 `tools/mcp-coverage.mjs`。三浏览器附加 `--browsers`。复跑 F18、升级恢复、分支正例和前后端测试，失败批次保留说明并重跑。
+4. T7 在九条到期记录全部消除后进入 `M9/closeout`，比对 P1 登记与本轮报告。核对链接、样例、最新迁移、交接及测试资源。按[专项完成标准](../M9-design.md#13-完成标准)回填结论，保留未测试边界。
+
+## 历史真机方案（本次不执行）
+
+以下旧试次、换模条件与勾选框保留原始验收口径，不作为当前待办。
 
 > **给执行者**　按 superpowers:executing-plans 或 superpowers:subagent-driven-development 核对未勾选步骤。只有负责人选定的模型在真实客户端承担被测操作。**未收到换模确认时，保持在 P7 结束位置，禁止开始本计划。**
 

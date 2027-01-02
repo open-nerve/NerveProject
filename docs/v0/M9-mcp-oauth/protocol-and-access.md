@@ -10,7 +10,7 @@
 
 ### 路由与部署
 
-公开基址配置为 `https://nerve.example.com`，同源部署，issuer 取该基址，规范资源 URI 为 `https://nerve.example.com/api/mcp`。不从未校验的 Host 或转发头推导。禁用时协议路径仍有明确的非 HTML 404。首次启用须验证 HTTPS、密钥、域名、代理和重定向配置。
+公开基址配置为 `https://nerve.example.com`，同源部署，issuer 取该基址，规范资源 URI 为 `https://nerve.example.com/api/mcp`。不从未校验的 Host 或转发头推导。停用 MCP 后，保留公开基址配置才继续提供撤销入口，其他协议入口返回非 HTML 404。撤销按需加载客户端策略，只缓存成功结果。文件暂时不可用时拒绝本次操作，恢复后下次撤销可重新加载。首次启用须验证 HTTPS、密钥、域名、代理和重定向配置。
 
 | 路径 | 职责 |
 |---|---|
@@ -58,7 +58,7 @@
 
 按明确的旧初始化、后续旧版头或新版元数据选择编解码器，拒绝互相矛盾的信号。两档共用 OAuth、工具、事务和日志。首版只声明 tools，支持对应基础方法与 `tools/list`、`tools/call`；不依赖 prompts、sampling、elicitation、订阅或私有 SDK。只用单条 JSON-RPC POST，客户端 Accept 包含 JSON 与 SSE；同步 JSON 响应，接受的通知回 202。对非预期 Origin 回 403，无 Origin 的原生客户端仍须认证。固定 Host 白名单，跨域浏览器只对已配置来源开放必要的 OPTIONS、头和可见挑战；请求断开传播取消，已提交结果按回执查。无隐式连接选区或会话授权。
 
-- 无效、已撤销、过期、错受众的凭证一律 401。已认证但 OAuth scope 不足按规范 403 + `insufficient_scope`，一次列全所需 scope。用户主动缩小的授权、角色不足和对象不可见不可诱导自动提权。
+- 无效、已撤销、过期、错受众的凭证一律 401，带凭证时指示 `invalid_token`。临时存储或复核异常返回 503 或超时，不触发登录质询。临时授权不续期。持续授权仍须客户端刷新，换授权要重新列目录。详见[连续性复核](reviews/P8-small-model-trial-review.md#1-oauth-接入连续性)。已认证但 OAuth scope 不足按规范 403 + `insufficient_scope`，一次列全所需 scope。用户主动缩小的授权、角色不足和对象不可见不可诱导自动提权。
 - 进入合法工具后的对象级 404/403/409/422 继承业务语义，使用 [工具执行错误](https://modelcontextprotocol.io/specification/2026-07-28/server/tools) `isError=true` 附纠正建议。协议畸形、未知工具走 JSON-RPC 错误；有效但对该角色完全不可发现的名字与未知名字同口径。先做授权范围校验再读对象，错误不得提示隐藏项目名或“其实存在”。HTTP 429 附 Retry-After，超时区分有无已提交可能。
 
 ## 3. 授权上限和角色
@@ -87,6 +87,8 @@
 | X | 删除或覆盖 | 附加条件，和对应写组同时满足，不能单独使用。只对明确勾选的资源种类生效 |
 
 除引导授权外均需 C 和 R；读写分开，依赖组由同意页明示，拒绝其中一项则不提供依赖功能。默认仅 C、R，日常紧凑档只预选 W、D 中的常规协作分支，规划写 P、个人数据 N 另选。高级选项可细到工具分支和字段，如可改状态、不可指派或增加评论。组合写先展开显式字段、存储值、默认值和隐式变更，再逐个校验。缺一项整件停下。全量选项展开为**当前工具版本的具体动作列表**，新动作、新敏感字段、新数据类别必须重新同意。工具清单由一份版本化登记表派生，记录输入、输出、读集、写集、目标解析、业务动作、确认级别、预算、UI 证据和失败示例；没有登记默认不开放。
+
+同意页的[全选与取消](../../../web/apps/web/core/components/settings/profile/connections/choices.tsx)按当前工作区、已选项目、角色和客户端可申请范围计算。计数单位为可勾选的权限项。一个工具可能对应多个权限项。点击全选保留已有选择，先补入普通权限，单独列出尚未选择的敏感权限。本人可以保留当前选择，或明确加入这些敏感权限并继续原有验证流程。取消全部后无法提交空授权。改变项目或工作区后重置为适用的只读预选。不会连带选择全部项目、未来项目、持久授权，建区专用连接继续单独确认。服务端仍按当前授权快照、目标及字段核对。
 
 **同一个人、三种连接的差别。** 假设林夕在研发工作区为成员，在 WEB 为项目管理员，在 APP 为访客。以下三行分别授权，不能相互借用候选或引用。
 
@@ -140,7 +142,7 @@ UI 对等以用户确实可执行的业务动作和字段为边界。[前端现�
 | [前端权限计算](../../../web/apps/web/core/store/user/permissions.store.ts#L166)、[视图规则](../../../server/internal/modules/access/domain/rules.go#L229) | 项目访客与工作区访客分开判。保存视图只允许所有者改，删除按所有者或相应管理者判。工作区访客仅有四个默认视图，无收藏，最近访问仍单独校验。可读视图不保证可读其中每一项 |
 | [尚无逐条比对的 11 项](../../../web/apps/web/core/store/user/access-rules.test.ts#L396) | 标签删除、项目归档、项目成员修改和移除、状态创建和删除及设默认、项目视图删除、Webhook 写、邀请删除与修改。P1 每项补实际页面入口、拒绝场景、字段与锁内判据。不能凭前端测试通过就登记为对等 |
 
-**人员候选还需要一个窄查询。** [项目成员列表](../../../server/internal/modules/project/app/list_members.go#L22)只给有效成员关系，未开读事务，不能直接解决中文同名。[工作区成员列表](../../../api/modules/workspace.yaml#L141)含失效成员，访客邮箱受限。按 project_member.list、项目范围与用途先取允许的有效账户，再经 [PublicProfiles 端口](../../../server/internal/modules/workspace/app/list_members.go#L82)仅补这批人的界面可见名称，保持同一受限快照并在返回前复核。禁止把全区通讯录、头像签名或邮箱当消歧信息。`assign` 按[实际项目角色](../../../server/internal/modules/issue/domain/issue.go#L214)仅 Admin/Member，工作区管理员若在项目中是访客，`me` 也不能被指派。`mention` 按提及规则，`existing_member` 只查已有有效成员。`add_to_project` 另走独立授权的工作区目录，要求整区与 M，只给有资格且未加入该项目的有效成员。`project_lead` 在新建项目前以工作区为范围，不收 project，需整区目录和 J，选择他人还要明确允许建项授予管理权。候选和最终写入都要按当时资格复核。
+**[人员候选按用途查询](../../../server/internal/bootstrap/mcp_people.go)。** [项目成员列表](../../../server/internal/modules/project/app/list_members.go#L22)只给有效成员关系，未开读事务，不能直接解决中文同名。[工作区成员列表](../../../api/modules/workspace.yaml#L141)含失效成员，访客邮箱受限。按 project_member.list、项目范围与用途先取允许的有效账户，再经 [PublicProfiles 端口](../../../server/internal/modules/workspace/app/list_members.go#L82)仅补这批人的界面可见名称，保持同一受限快照并在返回前复核。禁止把全区通讯录、头像签名或邮箱当消歧信息。`assign` 按[实际项目角色](../../../server/internal/modules/issue/domain/issue.go#L214)仅 Admin/Member，工作区管理员若在项目中是访客，`me` 也不能被指派。`mention` 按提及规则，`existing_member` 只查已有有效成员。`add_to_project` 另走独立授权的工作区目录，要求整区与 M，只给有资格且未加入该项目的有效成员。`project_lead` 在新建项目前以工作区为范围，不收 project，需整区目录和 J，选择他人还要明确允许建项授予管理权。候选和最终写入都要按当时资格复核。
 
 ### 3.5 组合工具必须按实际效果授权
 
@@ -161,9 +163,13 @@ UI 对等以用户确实可执行的业务动作和字段为边界。[前端现�
 
 ## 4. 凭证、数据和运行治理
 
-**状态边界。** [现有 Actor](../../../server/internal/shared/actor.go) 只有 session 和 PAT。[CheckCaller](../../../server/internal/modules/identity/app/credential_lock.go#L25) 把非 PAT 当会话。扩为三者恰一的有类型凭证，OAuth 分支带不可伪造的 token ID 与委托上下文，只能由身份模块查库生成。沿所有凭证分支检查速率桶、锁内复核、审计、文件读和失效处理。不能造临时 PAT、代填 session ID、把 MCP 令牌转发给 REST 或让现有 JWT/PAT 在 MCP 生效。
+**状态边界。** [Actor](../../../server/internal/shared/actor.go) 在 SessionID、APITokenID、GrantID 中恰好设置一个。[CheckCaller](../../../server/internal/modules/identity/app/credential_lock.go) 拒绝将 GrantID 当作会话。委托写入必须携带身份模块生成的 CommandContext 并匹配同一主体，仅有 GrantID 不足以执行命令。沿所有凭证分支检查速率桶、锁内复核、审计、文件读和失效处理。不能造临时 PAT、代填 session ID、把 MCP 令牌转发给 REST 或让现有 JWT/PAT 在 MCP 生效。
 
-| 所有者与拟增记录 | 关键绑定与生命周期 |
+[凭证复核](../../../server/internal/modules/identity/app/exchange.go)在实际消费时核对有效期。无锁读取在重新取得项目权限后再查一次授权，校验主体、客户端、连接、版本、资源与期限。输出前[比对本次权限](../../../server/internal/bootstrap/mcp_dispatch.go)，撤销、替换或权限收窄时丢弃原结果。最后一次复核之后的变更由后续请求处理。
+
+[写入保护](../../../server/internal/bootstrap/mcp_guard.go)把审批会话、浏览器代次与授权的临时查询错误和确实失效分开处理。暂时无法复核时阻止本次写入，保留已提交步骤和待核实的计划。此时只允许查询原回执，不能根据未知结果重新提交。恢复后由原连接用现有权限和审批重新核对，按回执与用户意图决定是否继续。确认失效仍阻止执行。
+
+| 所有者与记录 | 关键绑定与生命周期 |
 |---|---|
 | identity · clients、interactions | 客户端 ID、身份方式、回调、允许预设、元数据摘要、禁用状态；交互摘要、一次性随机数、账号与会话、过期和消费时间 |
 | identity · 浏览器交互 | 仅定位摘要、用户、会话与单调代次，覆盖所绑定的交互和未消费批准有效期。过期或缺行按失效处理，不复用旧值 |

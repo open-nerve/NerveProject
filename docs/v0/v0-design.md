@@ -948,7 +948,7 @@ M0 和 M1 可以同时进行。M2 之后按顺序推进。2027-01-01 追加 [M9 
 | M6 | `M6-cycles-modules` | 迭代（进度、燃尽图、转移工作项）、模块（链接、成员）；**迭代和模块的归档** | 同上 |
 | M7 | `M7-collaboration` | 站内通知（关注、@提及）、需求收集箱、保存的视图和跨项目列表、收藏、最近访问 | 同上 |
 | M8 | `M8-open-release` | Webhook、接口调用日志、对外接口文档页；完整的对等验收；Docker 镜像和单个可执行文件的发布；备份文档；内存实测（目标：Go 进程空闲时低于 50 MB） | 同上，并发布 v0 |
-| M9 | [M9-mcp-oauth](M9-mcp-oauth/M9-design.md) | 追加专项。外部 Agent 通过浏览器委托连接内置 MCP，共用 UI 与 REST 业务能力，逐目标限制角色、数据和动作 | L1–L27 配对、MCP 独立验收、授权与恢复验证、切换模型后客户端实测及收尾全部通过 |
+| M9 | [M9-mcp-oauth](M9-mcp-oauth/M9-design.md) | 追加专项。外部 Agent 通过浏览器委托连接内置 MCP，共用 UI 与 REST 业务能力，逐目标限制角色、数据和动作 | L1–L27 配对、MCP 独立验收、授权与恢复验证、负责人指定的 P8 自动化验收及收尾全部通过 |
 
 ### 9.3 所有 M 通用的完成标准
 - 本 M 的后端测试、前端单元测试和端到端用户故事全部通过；之前所有 M 的端到端测试也都通过。
@@ -972,7 +972,7 @@ M0 和 M1 可以同时进行。M2 之后按顺序推进。2027-01-01 追加 [M9 
 | M6 | 迭代与模块 | 已完成 | [M6-design.md](M6-cycles-modules/M6-design.md)、[收尾记录](M6-cycles-modules/reviews/closeout-integration.md) |
 | M7 | 协作功能 | 已完成 | [M7-design.md](M7-collaboration/M7-design.md)、[收尾记录](M7-collaboration/reviews/closeout-integration.md) |
 | M8 | 开放与发布 | 未开始 | — |
-| M9 | 内置 MCP Server 与 OAuth 2.1 委托授权（追加专项） | 进行中 | [M9-design.md](M9-mcp-oauth/M9-design.md) · [阶段进度](M9-mcp-oauth/M9-design.md#14-进度与裁定) |
+| M9 | 内置 MCP Server 与 OAuth 2.1 委托授权（追加专项） | 已完成 | [M9-design.md](M9-mcp-oauth/M9-design.md) · [阶段进度](M9-mcp-oauth/M9-design.md#14-进度与裁定) · [收尾记录](M9-mcp-oauth/reviews/P8-small-model-trial-review.md) · [合并前复审](M9-mcp-oauth/reviews/P8-small-model-trial-review-r2.md) |
 
 ---
 

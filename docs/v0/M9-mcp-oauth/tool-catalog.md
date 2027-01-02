@@ -23,7 +23,11 @@
 - **通用输入。** `project` 用唯一标识或稳定引用，`issue` 用完整编号、本站链接或 ref，`me` 由当前账户解析。不能传调用者、角色或授权策略。普通写带短 `request_key` 可一步做完，缺键零写并给续办入口。`preview=true` 仅看影响，不能续办。`continue_operation` 只收原可执行引用。见[样例与状态](acceptance.md)。
 - **门槛。** `读` 不改业务，不记最近访问或标已读。`写` 可提交明确请求的常规变更。`批` 先预览，由本人在 Nerve 批准。`交` 由本人在可信页面操作，工具核验结果。删除、完整替换用户内容或集合需 X，批量及这些危险操作至少为批。各行未重复列出基础 C、R 和这些附加限制。额外权限见[授权模型](protocol-and-access.md)。
 
+按账号语言显示当前授权可见的描述、参数提示和示例。工具名、选择值和字段名不翻译。同名成员或项目词典项先澄清。简单更新可直接复用所选行的参数，复杂请求用单个 `choice_ref` 回到原工具。具体分支、时限和退路见[补全与权限继承](reviews/P8-small-model-trial-review.md#3-补全与权限继承)。
+
 ## 2. 工具及操作映射
+
+当前版本的逐项说明、分支数、可见示例和待核实项见[工具引导复核](reviews/M9-tool-guidance-review.md)。上文的日常紧凑档是目录目标。实际同意页按权限组预选，日常协作不再自动选中父子关系变更。多目标关联仍需本人批准，不能把日常预设当作目标数量限制。全选仅作用于当前范围的可授权项，敏感项须另行确认。
 
 L1–L4 验证连接与授权，L27 验证本人审计。它们通过协议、设置页与受限回执交付，不增加同名工具。后续阶段扩展早期工具的字段或来源时回跑主故事，包括 P5 的模块链接与评论附件、P6 的管理员候选。首交只开放当时已有完整证据的分支。
 
@@ -33,7 +37,7 @@ L1–L4 验证连接与授权，L27 验证本人审计。它们通过协议、�
 |---|---|---|---|---|---|
 | `get_context` | [P3 · L5](specs/P3-mcp-reads.md#4-验收标准) | 查连接、当前人、日期或可用权限。已有编号可直接办 | project?、issue?、need=access/time/projects → 当前别名、时区、工作区、项目候选、限制与可用入口。引导模式只给引导能力 | C，目标详情加 R，读 | getMe getProfile getInstance listTimezones listWorkspaces getWorkspace listProjects |
 | `find_people` | [P3 · L6](specs/P3-mcp-reads.md#4-验收标准) | 查候选人。指派自己直接传 me，已有唯一人名可直接改 | project（建项选负责人时省略）、query、purpose=assign/mention/existing_member/add_to_project/project_lead → 仅合格候选的 ref、显示名、项目角色，不默认给邮箱 | R，按用途判目录权限，新增成员另需 M，建项目选负责人另需 J，读 | listWorkspaceMembers listProjectMembers |
-| `get_project` | [P3 · L6](specs/P3-mcp-reads.md#4-验收标准) | 查项目配置和可选词典。进度用 plan_overview | project、include=settings/states/labels/features → 授权词典、默认值、开关。仅概览不带内部数据 | R，读 | getProject listStates listLabels listWorkspaceStates listWorkspaceLabels |
+| `get_project` | [P3 · L6](specs/P3-mcp-reads.md#4-验收标准) | 查项目配置和可选词典。进度用 plan_overview | project、include=settings/states/labels/features/cycles/modules → 授权词典、默认值、开关。迭代与模块为 P5 新增的未归档词典，续页保留原 project 和 include | R，读 | getProject listStates listLabels listWorkspaceStates listWorkspaceLabels |
 | `get_brief` | [P3 · L7](specs/P3-mcp-reads.md#4-验收标准) | 要“今天先处理什么”或风险摘要。完整清单用 find_issues | focus=mine/overdue/blocked/cycle、project?、cycle?、period?、include? → 重点工作、阻塞依据、口径、as_of、缺口和受限明细入口 | R，通知加 N，仅读可见源 | 组合 |
 | `get_operation` | [P4 · L9](specs/P4-issue-operations.md#4-验收标准) | 只查刚才的结果、审批进度或断线回执。永不执行或接管。结果未知时不要重发 | operation_ref 或原 tool + request_key，二选一 → 已完成、未执行、未知、批准状态和可行下一步 | C，仅本人同连接，详情按现权，读 | 新增 |
 | `continue_operation` | [P4 · L9](specs/P4-issue-operations.md#4-验收标准) | 只按回执继续一次已准备、已获批或确定未提交的步骤。查结果用 get_operation | 只收 operation_ref → 由服务端判定剩余步骤，不能传新目标、确认或修改参数 | 重新核对原工具、分支、字段、目标、批准、交互代次与租约，写 | 新增 |
@@ -124,6 +128,16 @@ L1–L4 验证连接与授权，L27 验证本人审计。它们通过协议、�
 - **最新讨论。** [评论列表](../../../api/modules/issue.yaml#L1979)和[查询排序](../../../server/internal/modules/issue/adapter/postgres/queries/comments.sql#L8)最旧在前。`get_issue` 默认摘要加最近 2 条，可指定 comments_limit 1–10，返回时间、作者、ref。模块补按 created_at 和 id 同向倒序的有界读取与独立游标，REST 原排序保持。禁止翻遍历史或拿首屏冒充最新。[活动查询](../../../server/internal/modules/issue/app/activities.go#L45)另取历史可见项目，须对历史、归档、已删目标和 OwnOnly 先求交再分页，不能靠活动还原留言。
 - **简报与视图。** mine 为本人被指派且未完成，优先逾期、今日、随后到期，无日期单列。逾期按项目当地今天前截止且未完成，未指明项目时分区展示。blocked 只认有权读取两端的显式未解阻塞，cycle 需定位唯一迭代。附截点、口径、证据编号和可行的明细入口。通知、收集箱按授权分别计算。缺聚合先补模块内批量读，未扫全只报已核实下界，不能声称“没有”。`use_view` 只能用保存版本，[浏览器临时条件](../../../web/apps/web/core/store/issue/workspace/filter.store.ts#L16)不可见。失效筛选不静默丢弃，过期列表不能直接变成写目标。
 
+**续页仍按首次查询的权限计算。** 目录汇总多个项目可用的能力。服务端[按参数重新筛出合格项目](../../../server/internal/modules/mcp/app/bind.go)，再交给原生查询计数、分页。客户端优先照抄返回的 `next.arguments`。新授权或旧版游标失效后，从原条件的第一页重新读取，不能删掉筛选扩大结果。
+
+| 工具 | 续页时传入 | 服务端复核 |
+|---|---|---|
+| `find_issues` | 只传 `cursor` | 原查询分支、范围、条件和当前字段权限 |
+| `get_notifications` | 只传 `cursor` | 保留原始字段是否出现，包括显式 `false` 和 `kind=both`。先限制范围，再统计和读取 |
+| `get_issue` | 原 `issue` 和 `section_cursor` | 同一个工作项、原 `include`、`comments_limit`、版本权限和分区续页权。失效时去掉游标重新读取所需分区 |
+| `list_intake` | 原 `project`、原来提供的 `status` 和 `cursor` | 不能改项目、改状态或移除原有状态 |
+| `use_view` | 沿用执行视图的参数和 `cursor` | 原视图、修订、原生词典及当前允许的列表筛选字段。条件失效时停止 |
+
 ### 3.2 建单、更新和协作
 
 - **默认负责人是实际效果。** [普通创建](../../../api/modules/issue.yaml#L3213)和[投稿](../../../api/modules/issue.yaml#L2644)省略或空数组都可能启用项目默认负责人，更新时空集合的语义不同。工具建单仅接受非空 assignees 或省略。明确“不指派”用 `unassigned=true`，与 assignees 互斥。有生效默认时告知限制并停下，不能先建再删造成通知。委托区分允许沿用项目默认与允许指定人选，在锁内复算，前者未授权且会触发指派时拒绝。回执说明实际默认状态、负责人和新增订阅。
@@ -138,6 +152,8 @@ L1–L4 验证连接与授权，L27 验证本人审计。它们通过协议、�
 - [通知](../../../api/modules/notification.yaml#L31)的 all 不含 mentions。both 走两路取数，按时间与稳定 ID 归并，分别保存已消费位置。不要先计全区再过滤。提及不传 type，暂缓与归档不能同时选。[全标读](../../../api/modules/notification.yaml#L119)按条件分批，可能留下未读，交本人按栏确认。固定起始范围、筛选和截止时间，每批在原事务重验并记本单回执。复查的剩余数与本单累计数分别报告，跳锁、撤权、失败均不可说全清。不自动补跑，无全量归档或全量暂缓。
 - `organize_shortcuts` 删除[收藏文件夹](../../../api/modules/navigation.yaml#L332)会连带里面的全部收藏，必须完整覆盖并获删除批准。主动[记录访问](../../../api/modules/navigation.yaml#L351)会永久裁掉工作区最近 20 条以外的历史。限定项目的连接不提供该写入，普通查询永不附带记录。
 - [更新草稿](../../../server/internal/modules/issue/app/draft_writes.go#L88)会整份替换 payload。工具只按 revision 在完整存储值上合并增量并传 base_updated_at，不能把紧凑读取结果原样写回。未知字段不能无损保留时停止。[发布](../../../server/internal/modules/issue/app/publish_draft.go#L22)只解码锁内草稿，先查准备中文件，核对实际建单字段、附件和审批摘要。原事务内建单、转附件、消费草稿。断线先查回执。 改项目也要核对两端和实际迁移的 F.transfer。独立删除需 B.delete、草稿类 X 和高风险批准。发布固有消费不再要求独立删稿授权。
+
+**无项目对象。** [草稿与文件](../../../server/internal/modules/mcp/app/project_scope.go)未绑定项目时，要求整区选择、非空项目集合和每个项目都覆盖本次所需的分支与字段。列表在计数前排除不能访问的对象。写入、回执和重复请求按当前授权复核。已绑定项目的对象按该项目判断，可继续操作有权限的部分。
 
 ### 3.4 文件、成员和对外操作
 

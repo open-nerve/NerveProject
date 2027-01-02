@@ -870,3 +870,8 @@ ProseMirror 接不上时会选中旁边的整块，再按一下，连里面的�
 
 - 页面交互与地址沿用 P2 至 P6。既有选择器的反应码表作为 [服务端共享资源](../../server/internal/modules/issue/domain/picker_reaction.go)，工具可直接接收一个完整表情，界面继续提交十进制编码。
 - [覆盖检查](../../tools/mcp-coverage.mjs)按渠道及实际共同断言计数核对同一故事的页面、原生请求和授权客户端。检查专属浏览器项目，隔离受限证据。9 条关键词记录按原命中数交 P8 处理，见 [P7 复核](M9-mcp-oauth/reviews/P7-automated-acceptance-review.md)。
+
+### 3.24 授权勾选、替换核对与标签页隔离（M9 P8）
+
+- [同意页](../../web/apps/web/core/components/settings/profile/connections/choices.tsx)可全选或清空当前可用动作。未勾选的敏感项须另行确认。显示选中数、预设范围和续期条件。替换时比较目标、授权上限及期限，另建连接不显示替换差异。账号语言同时用于工具说明，字段名和用户内容保持原样。
+- [登录与审批定位](../../web/apps/web/core/lib/connection-request.ts)经共享的标签页存储读写。无可用存储、账号不符或过期时停止。问候与通知时间移入日期工具，项目组件沿用原有项目 ID。9 条到期登记均已消除，见[逐项说明](M9-mcp-oauth/reviews/P8-small-model-trial-review.md#4-到期登记处理)。
