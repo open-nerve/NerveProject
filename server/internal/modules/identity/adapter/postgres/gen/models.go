@@ -41,6 +41,90 @@ type AuthSession struct {
 	UpdatedAt       time.Time
 }
 
+type OauthBrowser struct {
+	Locator    []byte
+	Generation int64
+	UserID     *uuid.UUID
+	SessionID  *uuid.UUID
+	TouchedAt  time.Time
+}
+
+type OauthClient struct {
+	ID           string
+	Slot         int32
+	Name         string
+	RedirectUris []string
+	Scopes       []string
+	CreatedAt    time.Time
+	DisabledAt   *time.Time
+}
+
+type OauthCredential struct {
+	Digest     []byte
+	GrantID    uuid.UUID
+	Kind       string
+	FamilyID   uuid.UUID
+	Scope      string
+	Challenge  string
+	SessionID  uuid.UUID
+	ExpiresAt  time.Time
+	ConsumedAt *time.Time
+}
+
+type OauthGrant struct {
+	ID              uuid.UUID
+	ConnectionID    uuid.UUID
+	Version         int64
+	UserID          uuid.UUID
+	ClientID        string
+	ClientDigest    string
+	Issuer          string
+	Resource        string
+	RedirectUri     string
+	WorkspaceID     uuid.UUID
+	MembershipEpoch int64
+	Selection       []byte
+	CreatedAt       time.Time
+	ExpiresAt       time.Time
+	RevokedAt       *time.Time
+	LastUsedAt      *time.Time
+}
+
+type OauthInteraction struct {
+	HandleHash []byte
+	Browser    []byte
+	Generation int64
+	UserID     *uuid.UUID
+	SessionID  *uuid.UUID
+	CsrfHash   []byte
+	Request    []byte
+	ExpiresAt  time.Time
+	DecidedAt  *time.Time
+}
+
+type OauthProjectLimit struct {
+	GrantID         uuid.UUID
+	ProjectID       uuid.UUID
+	MembershipEpoch int64
+	OwnOnly         bool
+	Rights          []string
+}
+
+type OauthProof struct {
+	ProofHash  []byte
+	Browser    []byte
+	Generation int64
+	UserID     uuid.UUID
+	SessionID  uuid.UUID
+	Intent     []byte
+	ExpiresAt  time.Time
+}
+
+type OauthWorkspaceCreation struct {
+	GrantID     uuid.UUID
+	OperationID uuid.UUID
+}
+
 type Profile struct {
 	ID              uuid.UUID
 	UserID          uuid.UUID

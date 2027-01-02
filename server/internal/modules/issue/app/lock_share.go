@@ -45,6 +45,6 @@ func (l Locks) share(ctx context.Context, actor shared.Actor, id uuid.UUID, acti
 		if _, err := l.decide(ctx, actor, action, i.WorkspaceID, i.ProjectID, i.CreatedByID, domain.ErrIssueNotFound); err != nil {
 			return err
 		}
-		return fn(ctx, i)
+		return nativeLocked(ctx, func(ctx context.Context) error { return fn(ctx, i) })
 	})
 }

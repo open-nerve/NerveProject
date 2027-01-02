@@ -12,6 +12,7 @@ import (
 // It has no project: the use case finds it from the target (R8).
 type NewFavorite struct {
 	Kind     FavoriteKind
+	Sequence *float64
 	EntityID *uuid.UUID
 	Name     *string
 	ParentID *uuid.UUID
@@ -32,6 +33,9 @@ func CheckNewFavorite(n NewFavorite) (NewFavorite, []shared.FieldError) {
 			Message: "must be one of project, cycle, module, view, folder"}}
 	}
 	var found []*shared.FieldError
+	if n.Sequence != nil && (math.IsNaN(*n.Sequence) || math.IsInf(*n.Sequence, 0)) {
+		found = append(found, &shared.FieldError{Field: "sequence", Code: shared.FieldInvalidFormat, Message: "must be a finite number"})
+	}
 	folder := n.Kind == FavoriteFolder
 	switch {
 	case !folder && n.EntityID == nil:

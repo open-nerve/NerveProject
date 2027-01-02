@@ -101,7 +101,9 @@ type UseCases struct {
 
 // Settings are what the handler applies around the use cases.
 type Settings struct {
-	Limits Limits
+	Connections ConnectionManager
+	Issuer      string
+	Limits      Limits
 	// RefreshDeadline bounds refresh and logout (auth.refresh_deadline): it
 	// is part of the rotation protocol, shorter than the web client's
 	// timeout (M2 design 3.5).
@@ -131,6 +133,7 @@ func Register(router *httpserver.Router, api *httpserver.API, uc UseCases, s Set
 	for _, m := range api.Middlewares(gen.BodyShapes()) {
 		middlewares = append(middlewares, m)
 	}
+	middlewares = append(middlewares, (handler{uc: uc, s: s}).browser)
 	gen.HandlerWithOptions(strict, gen.StdHTTPServerOptions{
 		BaseRouter:       api.Operations(router, gen.ParamShapes()),
 		Middlewares:      middlewares,

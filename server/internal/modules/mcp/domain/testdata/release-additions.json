@@ -1,0 +1,4 @@
+[
+  {"tool":"get_project","right":"R.cycle_names","input":{"project":"WEB","include":"cycles"}},
+  {"tool":"get_project","right":"R.module_names","input":{"project":"WEB","include":"modules"}}
+]

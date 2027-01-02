@@ -57,7 +57,7 @@ func (u *Prepare) Execute(ctx context.Context, in domain.NewAsset) (PreparedAsse
 			Placement: held.Hosts[0].placement(actor.UserID),
 			CreatedAt: held.At, UpdatedAt: held.At, CreatedByID: &actor.UserID, UpdatedByID: &actor.UserID, UploadExpiresAt: &expires,
 			Metadata: domain.StorageMetadata{SchemaVersion: 1, Origin: domain.OriginUpload, Candidates: []domain.Candidate{}, Staging: &domain.ObjectRecord{
-				Key: key, Phase: domain.ObjectActive, SafeAfter: expires.Add(budget + domain.CandidateSettleGrace), Size: in.Size, ContentType: in.ContentType,
+				HandoffGrant: actor.GrantID, Key: key, Phase: domain.ObjectActive, SafeAfter: expires.Add(budget + domain.CandidateSettleGrace), Size: in.Size, ContentType: in.ContentType,
 			}},
 		}
 		result.Asset, err = u.d.Rows.CreateAsset(ctx, row)
@@ -71,7 +71,7 @@ func (u *Prepare) Execute(ctx context.Context, in domain.NewAsset) (PreparedAsse
 		if !result.Upload.ExpiresAt.Equal(expires) {
 			return domain.ErrInvalidUpload
 		}
-		return nil
+		return reservedFile(ctx, result.Asset, key.ObjectID(), expires, nil)
 	})
 	if err != nil {
 		return PreparedAsset{}, err

@@ -26,3 +26,54 @@ type ApiActivityLog struct {
 	RequestID      string
 	CreatedAt      time.Time
 }
+
+type DelegationEvent struct {
+	ID           uuid.UUID
+	ActorID      uuid.UUID
+	ConnectionID uuid.UUID
+	Event        string
+	CreatedAt    time.Time
+	RequestID    *uuid.UUID
+}
+
+type McpCall struct {
+	RequestID       uuid.UUID
+	ActorID         uuid.UUID
+	ClientDigest    string
+	WorkspaceID     uuid.UUID
+	ConnectionID    uuid.UUID
+	GrantID         uuid.UUID
+	GrantVersion    int64
+	ProtocolVersion string
+	Method          string
+	Tool            string
+	Branch          string
+	ResourceIds     []uuid.UUID
+	RequiredRight   string
+	Outcome         string
+	ErrorCode       string
+	Steps           int32
+	Status          int32
+	DurationMs      int32
+	CreatedAt       time.Time
+	Replayed        bool
+}
+
+type McpOperationEvent struct {
+	ID            uuid.UUID
+	ActorID       uuid.UUID
+	ConnectionID  uuid.UUID
+	OperationID   uuid.UUID
+	GrantID       uuid.UUID
+	GrantVersion  int64
+	ClaimAccepted bool
+	RequestID     *uuid.UUID
+	Tool          string
+	Action        string
+	Kind          string
+	Event         string
+	Step          int32
+	Affected      int32
+	PlanDigest    string
+	CreatedAt     time.Time
+}

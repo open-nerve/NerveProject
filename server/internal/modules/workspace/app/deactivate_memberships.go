@@ -66,5 +66,12 @@ func (d *Deactivator) DeactivateMemberships(ctx context.Context, userID uuid.UUI
 	if err := d.memberships.EndWorkspaceMemberships(ctx, workspaces, userID, userID, now); err != nil {
 		return err
 	}
-	return d.projects.EndMemberships(ctx, workspaces, userID, userID, now)
+	if err := d.projects.EndMemberships(ctx, workspaces, userID, userID, now); err != nil {
+		return err
+	}
+	keys := make([]PermissionLock, len(workspaces))
+	for i, id := range workspaces {
+		keys[i] = PermissionLock{WorkspaceID: id, UserID: userID, Exclusive: true}
+	}
+	return d.memberships.ProtectMemberships(ctx, keys)
 }

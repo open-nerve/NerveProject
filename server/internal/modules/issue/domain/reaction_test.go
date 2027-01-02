@@ -13,7 +13,7 @@ import (
 // The codes of every emoji that the web's picker offers, skin tones and all,
 // each as the picker writes it: emojibase-data's en/data.json, 15.3.2.
 //
-//go:embed testdata/picker-reactions.txt
+//go:embed resources/picker-reactions.txt
 var pickerReactions string
 
 // Each emoji of the picker's is stored as the picker writes it, and so is

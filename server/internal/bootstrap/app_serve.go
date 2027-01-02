@@ -55,7 +55,7 @@ func (c composition) schedule(all []served, check func(ctx context.Context) erro
 	for _, m := range all {
 		definitions = append(definitions, m.jobs...)
 	}
-	definitions = append(definitions, purgeJob(purge, cleanup.PurgeInterval), expireLogsJob(expire, cleanup.ExpireLogsInterval))
+	definitions = append(definitions, purgeJob(purge, cleanup.PurgeInterval), expireLogsJob(expire, cleanup.ExpireLogsInterval), c.mcpRecoveryJob())
 	runs := jobsConfig(c.cfg.Jobs, c.logger)
 	runs.Check = check
 	return jobs.New(c.pool, runs, definitions, c.inserter.client)
@@ -84,6 +84,11 @@ func jobsConfig(c config.JobsConfig, logger *slog.Logger) jobs.Config {
 // behind the API's middlewares, which hand the calls that reach their hook to
 // the call log (M8 P3a spec §2.8), and last the web UI.
 func (a *app) route(c composition, m modules, all []served, webFiles fs.FS) error {
+	c.live = m
+	if d := m.identity.Delegations(); d != nil {
+		d.Handoffs = c
+		d.Destinations = c
+	}
 	a.router = httpserver.NewRouter(c.logger,
 		httpserver.Check{Name: "database", Run: a.pool.Ping},
 		httpserver.Check{Name: "migrations", Run: a.migrator.CheckUpToDate},
@@ -113,6 +118,8 @@ func (a *app) route(c composition, m modules, all []served, webFiles fs.FS) erro
 	for _, s := range all {
 		s.register(a.router, api)
 	}
+	protocol := m.identity.Protocol()
+	mountOAuth(a.router, c, protocol.Clients, protocol.Authorize, protocol.Token, protocol.Revoke, c.resource(m.identity.Delegations()))
 	// The web UI takes every path no other pattern claims. It must be the
 	// method-less "/": "GET /" and the method-less "/api/" would conflict.
 	webHandler, err := webui.Handler(webFiles, webui.Options{StorageOrigin: c.storage.origin})

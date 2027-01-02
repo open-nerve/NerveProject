@@ -17,9 +17,11 @@ import type { SessionKey } from "@/lib/session-key";
 export type SessionFetchName =
   | "API_CALLS"
   | "API_TOKENS"
+  | "APPROVALS"
   | "ARCHIVED_ISSUE_DETAIL"
   | "ARCHIVED_ISSUE_FILTERS"
   | "ARCHIVED_PROJECTS"
+  | "CONNECTIONS"
   | "CURRENT_USER"
   | "CYCLE"
   | "CYCLE_ISSUE_FILTERS"

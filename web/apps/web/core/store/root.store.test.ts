@@ -92,7 +92,7 @@ describe("RootStore", () => {
     const x = new RootStore(nerve.client());
     const y = new RootStore(nerve.client(), x);
     const stores = Object.keys(x) as (keyof typeof x)[];
-    expect(stores).toHaveLength(21);
+    expect(stores).toHaveLength(22);
     for (const name of stores) {
       if (PAGE_STORES.includes(name)) expect(y[name], name).toBe(x[name]);
       else expect(y[name], name).not.toBe(x[name]);
@@ -100,6 +100,53 @@ describe("RootStore", () => {
     // The page's stores hold nothing of the RootStore before; the new stores reach their siblings through y.
     for (const name of PAGE_STORES) expect(Object.values(x[name as keyof typeof x])).not.toContain(x);
     expect(y.issue.rootStore).toBe(y);
+  });
+
+  it("keeps connection listing, consent and disconnection bound to one account", async () => {
+    const { nerve, apiFor, followY } = await setUp();
+    const x = new RootStore(apiFor(X));
+    const path = "/api/v0/me/connections";
+    await answeredAs(nerve, () => x.connections.list(), [path, "at-1"], { items: [] });
+    await followY();
+    const y = new RootStore(apiFor(Y), x);
+    expect(y.connections).not.toBe(x.connections);
+    await expect(x.connections.list()).rejects.toBeInstanceOf(SessionChangedError);
+    await expect(x.connections.handoffApproval("id", { decision_token: "test" })).rejects.toBeInstanceOf(
+      SessionChangedError
+    );
+    await expect(
+      x.connections.prepareDestination("item", {
+        decision_token: "unused",
+        version: 1,
+        action: "create",
+        url: "https://test.invalid/",
+      })
+    ).rejects.toBeInstanceOf(SessionChangedError);
+    await expect(x.connections.history({})).rejects.toBeInstanceOf(SessionChangedError);
+    await expect(x.connections.approvals()).rejects.toBeInstanceOf(SessionChangedError);
+    await expect(x.connections.presentApproval("id")).rejects.toBeInstanceOf(SessionChangedError);
+    await expect(
+      x.connections.verifyApproval("id", { decision_token: "test", password: "test-only" })
+    ).rejects.toBeInstanceOf(SessionChangedError);
+    await expect(x.connections.decideApproval("id", { decision_token: "test", allow: false })).rejects.toBeInstanceOf(
+      SessionChangedError
+    );
+    await expect(
+      x.connections.decide({ handle: "test", decision_token: "unused", allow: false })
+    ).rejects.toBeInstanceOf(SessionChangedError);
+    await expect(x.connections.disconnect("item", { decision_token: "unused", version: 1 })).rejects.toBeInstanceOf(
+      SessionChangedError
+    );
+    expect(nerve.calls).toHaveLength(1);
+    const read = track(y.connections.list());
+    await until(() => nerve.calls.length === 2, "Y's refresh");
+    expect(nerve.calls[1]).toMatchObject({ path: REFRESH, body: { refresh_token: "rt-y" } });
+    nerve.calls[1]?.answer(json(200, nerve.tokens()));
+    await until(() => nerve.calls.length === 3, "Y's connection list");
+    expect(nerve.calls[2]).toMatchObject({ method: "GET", path, authorization: "Bearer at-2" });
+    nerve.calls[2]?.answer(json(200, { items: [] }));
+    await until(() => read.settled, "Y's answer");
+    expect(read.value).toEqual({ items: [] });
   });
 
   it("sends as the session it is built for: X's as X, and the one built for Y as Y", async () => {

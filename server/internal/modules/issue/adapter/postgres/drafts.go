@@ -47,7 +47,7 @@ func (s *Store) LockDraft(ctx context.Context, id uuid.UUID) (domain.Draft, bool
 // of the cursor. The caller's read transaction keeps both queries in one snapshot.
 func (s *Store) ListDrafts(ctx context.Context, r app.DraftListRead) ([]domain.Draft, int64, error) {
 	q := s.queries(ctx)
-	p := gen.ListDraftRowsParams{WorkspaceID: r.WorkspaceID, ActorID: r.ActorID, ProjectIds: r.ProjectIDs, PageLimit: int32(r.Limit)}
+	p := gen.ListDraftRowsParams{WorkspaceID: r.WorkspaceID, ActorID: r.ActorID, ProjectOnly: r.ProjectOnly, ProjectIds: r.ProjectIDs, PageLimit: int32(r.Limit)}
 	if r.After != nil {
 		p.HasAfter, p.AfterAt, p.AfterID = true, r.After.At, r.After.ID
 	}
@@ -55,7 +55,7 @@ func (s *Store) ListDrafts(ctx context.Context, r app.DraftListRead) ([]domain.D
 	if err != nil {
 		return nil, 0, fmt.Errorf("list drafts in workspace %s: %w", r.WorkspaceID, err)
 	}
-	total, err := q.CountDraftRows(ctx, gen.CountDraftRowsParams{WorkspaceID: r.WorkspaceID, ActorID: r.ActorID, ProjectIds: r.ProjectIDs})
+	total, err := q.CountDraftRows(ctx, gen.CountDraftRowsParams{WorkspaceID: r.WorkspaceID, ActorID: r.ActorID, ProjectOnly: r.ProjectOnly, ProjectIds: r.ProjectIDs})
 	if err != nil {
 		return nil, 0, fmt.Errorf("count drafts in workspace %s: %w", r.WorkspaceID, err)
 	}

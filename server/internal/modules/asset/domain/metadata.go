@@ -32,13 +32,17 @@ const (
 
 // ObjectRecord is retained until an external deletion is confirmed.
 type ObjectRecord struct {
-	Key         ObjectKey   `json:"key"`
-	Phase       ObjectPhase `json:"phase"`
-	SafeAfter   time.Time   `json:"safe_after"`
-	Size        int64       `json:"size"`
-	ContentType string      `json:"content_type"`
-	ETag        string      `json:"etag"`
-	SHA256      string      `json:"sha256"`
+	// Only the staging record identifies a delegated upload. On publication
+	// the final record keeps its staging ID so cleanup can remove the upload.
+	HandoffGrant    uuid.UUID   `json:"handoff_grant,omitzero"`
+	HandoffUploadID uuid.UUID   `json:"handoff_upload_id,omitzero"`
+	Key             ObjectKey   `json:"key"`
+	Phase           ObjectPhase `json:"phase"`
+	SafeAfter       time.Time   `json:"safe_after"`
+	Size            int64       `json:"size"`
+	ContentType     string      `json:"content_type"`
+	ETag            string      `json:"etag"`
+	SHA256          string      `json:"sha256"`
 }
 type Candidate struct {
 	ObjectRecord
@@ -55,6 +59,9 @@ type StorageMetadata struct {
 func (m StorageMetadata) Validate(id uuid.UUID) error {
 	if id == uuid.Nil() || m.SchemaVersion != 1 || (m.Origin != OriginUpload && m.Origin != OriginCopy) ||
 		m.Candidates == nil || len(m.Candidates) > MaxCandidates || (m.Origin == OriginCopy && m.Staging != nil) {
+		return ErrInvalidMetadata
+	}
+	if !m.validHandoff() {
 		return ErrInvalidMetadata
 	}
 	seen := make(map[ObjectKey]bool, MaxCandidates+2)
@@ -119,4 +126,30 @@ func DecodeStorageMetadata(id uuid.UUID, raw []byte) (StorageMetadata, error) {
 		return StorageMetadata{}, ErrInvalidMetadata
 	}
 	return out, nil
+}
+
+// validHandoff accepts legacy uploads and copies unchanged. A controlled
+// upload alone can attest the staging object its publication consumed.
+func (m StorageMetadata) validHandoff() bool {
+	for _, c := range m.Candidates {
+		if c.HandoffGrant != uuid.Nil() || c.HandoffUploadID != uuid.Nil() {
+			return false
+		}
+	}
+	if m.Staging != nil && m.Staging.HandoffUploadID != uuid.Nil() {
+		return false
+	}
+	if m.Final == nil {
+		return true
+	}
+	if m.Final.HandoffGrant != uuid.Nil() {
+		return false
+	}
+	if m.Staging == nil {
+		return m.Origin == OriginUpload || m.Final.HandoffUploadID == uuid.Nil()
+	}
+	if m.Staging.HandoffGrant == uuid.Nil() {
+		return m.Final.HandoffUploadID == uuid.Nil()
+	}
+	return m.Final.HandoffUploadID == m.Staging.Key.ObjectID()
 }

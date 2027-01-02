@@ -116,7 +116,10 @@ func (c *ChangePassword) change(ctx context.Context, actor shared.Actor, snapsho
 			return err
 		}
 		_, err = c.d.Sessions.RevokeSessions(ctx, actor.UserID, actor.SessionID, domain.RevokePasswordChanged, now)
-		return err
+		if err != nil {
+			return err
+		}
+		return c.d.Sessions.RevokeDelegations(ctx, actor.UserID, now)
 	})
 	return found, err
 }

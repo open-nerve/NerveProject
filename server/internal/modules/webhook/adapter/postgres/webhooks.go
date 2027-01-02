@@ -157,3 +157,7 @@ func reasonColumn(reason domain.DisabledReason) *string {
 	column := string(reason)
 	return &column
 }
+
+func (s *Store) WebhookGeneration(ctx context.Context, id uuid.UUID) (string, error) {
+	return s.queries(ctx).WebhookGeneration(ctx, id)
+}

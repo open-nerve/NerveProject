@@ -67,6 +67,6 @@ WHERE id = ANY (sqlc.arg(ids)::uuid[]) AND deleted_at IS NULL;
 -- workspaces end, at the moment and by the account given; the rows stay, each with its role, and an ended or deleted one
 -- keeps its columns.
 UPDATE workspace_members
-SET is_active = false, updated_at = sqlc.arg(now)::timestamptz, updated_by_id = sqlc.arg(ended_by)::uuid
+SET is_active = false, membership_epoch = membership_epoch + 1, updated_at = sqlc.arg(now)::timestamptz, updated_by_id = sqlc.arg(ended_by)::uuid
 WHERE workspace_id = ANY (sqlc.arg(workspace_ids)::uuid[]) AND member_id = sqlc.arg(member_id) AND is_active
   AND deleted_at IS NULL;

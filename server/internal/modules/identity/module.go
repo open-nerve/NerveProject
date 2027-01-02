@@ -30,6 +30,7 @@ type SignupInvitation = app.SignupInvitation
 
 // Deps are what bootstrap builds for the module.
 type Deps struct {
+	Delegation    DelegationConfig
 	ImageBindings app.ImageBindings
 	Images        app.ImageReader
 	// Ports are Provide's.
@@ -67,10 +68,13 @@ type (
 
 // Module is the wired identity module.
 type Module struct {
-	uc            httpadapter.UseCases
-	settings      httpadapter.Settings
-	authenticator *authn.Authenticator
-	jobs          []jobs.Job
+	delegations    *Delegations
+	clients        *Clients
+	clientBindings app.ClientBindings
+	uc             httpadapter.UseCases
+	settings       httpadapter.Settings
+	authenticator  *authn.Authenticator
+	jobs           []jobs.Job
 }
 
 // New wires the module.
@@ -96,7 +100,10 @@ func New(d Deps) (*Module, error) {
 		AccessTTL:  d.AccessTokenTTL,
 		SessionTTL: d.SessionTTL,
 	}
-	return &Module{
+	dc := d.Delegation
+	authority := &app.Delegations{Issuer: dc.Issuer, Enabled: dc.Enabled, Clients: dc.Clients, Targets: dc.Targets, Audit: dc.Audit, Reviews: dc.Reviews,
+		Store: store, Accounts: store, Profiles: store, Hasher: hasher, Lock: lock, Tx: d.Tx, Clock: d.Clock}
+	return &Module{clients: dc.Clients, delegations: authority, clientBindings: store,
 		uc: httpadapter.UseCases{
 			Register: app.NewRegister(app.RegisterDeps{
 				Policy: d.SignupPolicy, Rules: rules, Hasher: hasher, Tx: d.Tx,
@@ -128,6 +135,7 @@ func New(d Deps) (*Module, error) {
 			RevokeAPIToken: app.NewRevokeAPIToken(store, d.Tx, d.Clock, d.Logger),
 		},
 		settings: httpadapter.Settings{
+			Connections: authority, Issuer: dc.Issuer,
 			Limits:          d.RateLimits,
 			RefreshDeadline: d.RefreshDeadline,
 			Logger:          d.Logger,

@@ -54,11 +54,15 @@ func (r *ReadableProjects) Readable(ctx context.Context, actor shared.Actor, wor
 	}
 	grants := make([]shared.ProjectGrant, 0, len(projects))
 	for _, p := range projects {
+		own, allowed := shared.ProjectBoundary(ctx, actor.UserID, workspaceID, p.ProjectID)
+		if !allowed {
+			continue
+		}
 		grant, err := domain.Decide(rule, domain.Facts{Workspace: domain.Membership{Active: active, Role: role},
 			Project: &domain.Project{Public: p.Public, Member: domain.Membership{Active: true, Role: p.Role}, GuestViewAll: p.GuestViewAll}})
 		switch {
 		case err == nil:
-			grants = append(grants, shared.ProjectGrant{ProjectID: p.ProjectID, OwnOnly: grant.OwnOnly})
+			grants = append(grants, shared.ProjectGrant{ProjectID: p.ProjectID, OwnOnly: grant.OwnOnly || own})
 		case errors.Is(err, shared.ErrNotVisible) || errors.Is(err, shared.Forbidden()):
 		default:
 			return nil, err

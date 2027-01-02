@@ -1,4 +1,5 @@
-import { defineConfig, devices } from "@playwright/test";
+import path from "node:path";
+import { defineConfig, devices, type PlaywrightTestProject } from "@playwright/test";
 
 // The default deployment demo migrates and runs a production nerve of its own in each browser; it runs through
 // playwright.m5-demo.config.ts, outside the default stories.
@@ -8,10 +9,28 @@ export const defaultDeployment = /files\/f18-default-deployment(?:-api)?\.spec\.
 // one that sets its own names both again (playwright.browsers.config.ts).
 export const composeStories = /release\/(?:k14-)?compose-[\w-]+\.spec\.ts$/;
 const s3Fixture = /s3-lifecycle\.spec\.ts$/;
+export const mcpStories = /stories\/mcp\//;
+export function privateProject(name: string, browserName: "chromium" | "firefox" | "webkit"): PlaywrightTestProject {
+  const device = { chromium: "Desktop Chrome", firefox: "Desktop Firefox", webkit: "Desktop Safari" }[browserName];
+  return {
+    name,
+    testMatch: /stories\/mcp\/.*\.spec\.ts$/,
+    testIgnore: [defaultDeployment, composeStories],
+    outputDir: `test-results-mcp/${browserName}`,
+    use: {
+      ...devices[device],
+      browserName,
+      trace: "off",
+      screenshot: "off",
+      video: "off",
+      ...(name === "mcp-webkit" && { ignoreHTTPSErrors: true }),
+    },
+  };
+}
 
 export default defineConfig({
   testDir: "stories",
-  testIgnore: [defaultDeployment, composeStories],
+  testIgnore: [defaultDeployment, composeStories, mcpStories],
   // Starts PostgreSQL and migrates the template database once per run.
   globalSetup: "./global-setup.ts",
   // A story that keeps this limit takes 26 s at most on CI, so a machine half as fast passes it. One that needs more
@@ -19,7 +38,7 @@ export default defineConfig({
   timeout: 60_000,
   forbidOnly: !!process.env.CI,
   // The html report keeps the traces and screenshots of failed tests; CI uploads it.
-  reporter: [["list"], ["html", { open: "never" }]],
+  reporter: [[path.join(import.meta.dirname, "fixtures/mcp-reporter.ts")], ["list"], ["html", { open: "never" }]],
   use: {
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
@@ -38,6 +57,7 @@ export default defineConfig({
       dependencies: ["s3-fixture"],
     },
     { name: "chromium", use: { ...devices["Desktop Chrome"] }, dependencies: ["s3-fixture"] },
+    { ...privateProject("mcp", "chromium"), dependencies: ["s3-fixture"] },
     // Firefox runs A4 and the static resources' tests. A4 shows that a refresh lock release made as its task settles can
     // reach the next tab before the task's localStorage writes, and that one task later it follows them (M3 closeout,
     // F-A4). The other stories expect Chromium's console messages and clipboard permissions. Static resources also

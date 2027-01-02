@@ -44,8 +44,22 @@ func TestEveryWriteThatMayBeBusyRunsInARequestsTransaction(t *testing.T) {
 	ping := rows["pingWebhook"]
 	ping.prepare = seedMatrixWebhooks
 	rows["pingWebhook"] = ping
-	shared := heldApp(t, d, matrixRow{}, "")
+	shared := heldApp(t, d, matrixRow{config: browserConfig(t)}, "")
 	others := writesOutsideTheMatrix(t, contract, shared)
+	admin := d.tokens[callerAdmin]
+	destination, browser := reviewedDestination(t, shared, contract, admin, d.seeded.in(t).workspace("acme"))
+	handle, cookie := pendingBrowser(t, shared.base, browser)
+	for op, req := range browserRequests(admin, handle) {
+		if req.method == http.MethodPost {
+			others[op] = req
+		}
+	}
+	for op, req := range approvalRequests(admin) {
+		if req.method == http.MethodPost {
+			others[op] = req
+		}
+	}
+	others["prepareDestination"] = destination
 	shared.hold(t)
 	for _, op := range contract.Operations() {
 		if op.Method == http.MethodGet || !slices.Contains(op.Problems, "server_busy") {
@@ -70,9 +84,20 @@ func TestEveryWriteThatMayBeBusyRunsInARequestsTransaction(t *testing.T) {
 				w.method, w.path, w.body = r.request(c, d.seeded.in(t))
 			}
 			sent := time.Now()
-			status, answer := call(t, contract, w.method, app.base+w.path, w.token, w.body)
-			if status != http.StatusServiceUnavailable || problemCode(t, []byte(answer)) != "server_busy" {
-				t.Errorf("%s %s while no table lets it write = %d %s after %s; want 503 server_busy", w.method, w.path, status, strings.TrimSpace(answer), time.Since(sent))
+			var status int
+			var answer string
+			if strings.HasPrefix(w.path, "/api/v0/me/con") || strings.HasPrefix(w.path, "/api/v0/me/approvals") {
+				status, answer = browserCall(t, contract, app.base, w, cookie, testPublicURL)
+			} else {
+				status, answer = call(t, contract, w.method, app.base+w.path, w.token, w.body)
+			}
+			// An unexpected success can contain credentials or a destination reference.
+			var code string
+			if status >= http.StatusBadRequest {
+				code = problemCode(t, []byte(answer))
+			}
+			if status != http.StatusServiceUnavailable || code != "server_busy" {
+				t.Errorf("%s %s while no table lets it write = %d %s after %s; want 503 server_busy", w.method, w.path, status, code, time.Since(sent))
 			}
 		})
 	}
@@ -134,6 +159,66 @@ func (w heldWorld) hold(t *testing.T) {
 
 // heldWrite is a request that is done, but for the tables held.
 type heldWrite struct{ method, path, token, body string }
+
+// The destination challenge is verified before the first lock. Use the
+// browser's actual connection review and check the same request succeeds
+// before the tables are held. Preparing a reference sends no webhook.
+func reviewedDestination(t *testing.T, w heldWorld, contract *apitest.Contract, token string, workspace uuid.UUID) (heldWrite, *http.Cookie) {
+	t.Helper()
+	handle, cookie := pendingBrowserWithScope(t, w.base, nil, "nerve.delegate")
+	request := func(path string, input map[string]any) heldWrite {
+		r := heldWrite{http.MethodGet, "/api/v0/me/" + path, token, ""}
+		if input != nil {
+			raw, err := json.Marshal(input)
+			if err != nil {
+				t.Fatal(err)
+			}
+			r.method, r.body = http.MethodPost, string(raw)
+		}
+		return r
+	}
+	run := func(r heldWrite, output any) {
+		t.Helper()
+		status, body := browserCall(t, contract, w.base, r, cookie, testPublicURL)
+		if status != http.StatusOK || output != nil && json.Unmarshal([]byte(body), output) != nil {
+			t.Fatalf("%s %s: expected successful connection setup, HTTP %d", r.method, r.path, status)
+		}
+	}
+	var consent struct {
+		Decision string `json:"decision_token"`
+		Snapshot string
+	}
+	run(request("consents", map[string]any{"handle": handle}), &consent)
+	input := map[string]any{"handle": handle, "decision_token": consent.Decision, "password": "Tr0ub4dor&3",
+		"choice": map[string]any{"workspace_id": workspace, "snapshot": consent.Snapshot, "name": "Destination review",
+			"all_projects": true, "projects": []string{}, "persistent": false, "future_read": false, "keep_existing": false,
+			"rights": []string{"C.context", "C.receipt", "C.resume", "R.project", "H.create"}}}
+	var verified struct{ Proof string }
+	run(request("consents/verify", input), &verified)
+	delete(input, "password")
+	input["allow"], input["proof"] = true, verified.Proof
+	run(request("consents/decision", input), nil)
+	var list struct{ Items []struct{ ID uuid.UUID } }
+	run(request("connections", nil), &list)
+	if len(list.Items) != 1 {
+		t.Fatalf("expected one reviewed connection, got %d", len(list.Items))
+	}
+	path := "connections/" + list.Items[0].ID.String()
+	var review struct {
+		Decision   string `json:"decision_token"`
+		Connection struct{ Version int64 }
+	}
+	run(request(path, nil), &review)
+	r := request(path+"/destination", map[string]any{"version": review.Connection.Version, "decision_token": review.Decision, "action": "create", "url": w.base + "/events"})
+	var prepared struct {
+		Reference string `json:"destination_ref"`
+	}
+	run(r, &prepared)
+	if prepared.Reference == "" {
+		t.Fatal("destination review did not return a reference")
+	}
+	return r, cookie
+}
 
 // writesOutsideTheMatrix are the requests of the writes no row of the matrix
 // has done: identity's, on the caller's own account, and those of a file whose

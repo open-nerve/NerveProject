@@ -44,6 +44,6 @@ func (u *Delete) Execute(ctx context.Context, id uuid.UUID) error {
 		if err != nil {
 			return err
 		}
-		return publishAttachmentChange(ctx, u.d.Events, deleted, actor.UserID, held.At, false)
+		return finishedFile(ctx, deleted, publishAttachmentChange(ctx, u.d.Events, deleted, actor.UserID, held.At, false))
 	})
 }

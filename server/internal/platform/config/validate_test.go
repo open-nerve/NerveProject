@@ -11,6 +11,7 @@ import (
 func validConfig() Config {
 	return Config{
 		Env: EnvTest,
+		MCP: MCPConfig{RecoveryInterval: time.Minute},
 		Server: ServerConfig{
 			Addr:              ":8080",
 			ReadHeaderTimeout: 5 * time.Second,
@@ -106,6 +107,7 @@ func TestValidateReportsEveryInvalidKey(t *testing.T) {
 		"webhook.relink_interval: must be from 1s to 1h0m0s, got 0s",
 		"webhook.log_retention: must be at least 1h, got 0s",
 		"webhook.max_per_workspace: must be from 1 to 1000, got 0",
+		"mcp.recovery_interval: must be at least 1s, got 0s",
 		"audit.retention: must be at least 1h, got 0s",
 		"auth.access_token_ttl: must be positive, got 0s",
 		"auth.session_ttl: must be positive, got 0s",

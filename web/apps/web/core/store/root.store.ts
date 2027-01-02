@@ -5,6 +5,7 @@
  */
 
 import { enableStaticRendering } from "mobx-react";
+import { ConnectionService } from "@/services/connection.service";
 // nerve imports
 import type { ApiClient } from "@nerve/api-client";
 import { WorkItemFilterStore } from "@nerve/shared-state";
@@ -51,6 +52,7 @@ import type { IWorkspaceRootStore } from "./workspace";
 enableStaticRendering(typeof window === "undefined");
 
 export class RootStore {
+  readonly connections: ConnectionService;
   /** Whether this session is still the tab's, and what its caller's permissions were when: asked here alone. */
   session: SessionStore;
   workspaceRoot: IWorkspaceRootStore;
@@ -84,6 +86,7 @@ export class RootStore {
    * would fetch the instance's information again until the next page load.
    */
   constructor(api: ApiClient, before?: Pick<RootStore, "instance" | "router" | "theme">) {
+    this.connections = new ConnectionService(api);
     // The order counts: as it is made, a store reads some of those made before it. The session reads the user, the
     // workspaces and the projects; the members the user and the workspaces; the planning, the views, the states and the
     // labels the projects; the work items the session, the views and the planning. One made too early would keep an

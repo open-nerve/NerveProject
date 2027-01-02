@@ -21,6 +21,10 @@
 // (api/modules/audit.yaml) lists the caller's own calls a page at a time,
 // those of one of the caller's tokens if asked (listApiCalls). It declares
 // no action: an account reads its own, which no role decides, as identity.
+//
+// Delegation events (00074) are stored separately from optional MCP call
+// statistics (00075). The MCP writer shares the buffering contract only:
+// a separate queue cannot evict REST calls. Neither is a write receipt.
 package audit
 
 import (
@@ -51,9 +55,9 @@ type Provided struct {
 }
 
 // ExpiringLogs deletes the call log's rows past their retention (M8 design
-// 4.3, M8 P3a spec §2.4): in one statement committed on its own, at most
-// batch of the rows created before before, the oldest first, passing over
-// a row another transaction holds; it answers how many.
+// 4.3, M8 P3a spec §2.4). Each table uses a statement committed on its
+// own, oldest first and skipping locked rows. At most batch rows created
+// before the cutoff are removed across all tables.
 type ExpiringLogs interface {
 	ExpireLogs(ctx context.Context, before time.Time, batch int) (int, error)
 }
@@ -72,14 +76,17 @@ type Deps struct {
 	// P3a spec R5, R13).
 	Clock app.Clock
 	// Logger logs the calls dropped and the writer's stop.
-	Logger *slog.Logger
+	Logger    *slog.Logger
+	Retention time.Duration
 }
 
 // Module is the audit module.
 type Module struct {
 	writer   *app.Writer
+	mcp      *app.MCPWriter
 	recorder httpadapter.Recorder
 	list     *app.ListCalls
+	history  *app.History
 }
 
 // New builds the module from d: the writer over the store, its ticks and
@@ -89,8 +96,8 @@ type Module struct {
 func New(d Deps) *Module {
 	store := d.Ports.store
 	writer := app.NewWriter(store, d.Logger, time.Now)
-	return &Module{writer: writer, recorder: httpadapter.NewRecorder(app.NewRecordCall(writer, d.Clock, uuid.NewV7)),
-		list: app.NewListCalls(store)}
+	return &Module{writer: writer, mcp: app.NewMCPWriter(store, d.Logger, time.Now), recorder: httpadapter.NewRecorder(app.NewRecordCall(writer, d.Clock, uuid.NewV7)),
+		list: app.NewListCalls(store), history: app.NewHistory(store, d.Clock, d.Retention)}
 }
 
 // Calls is the call log's end of the platform's hook, the API's
@@ -102,13 +109,14 @@ func (m *Module) Calls() httpserver.CallRecorder {
 // Register mounts the module's API on router behind api's per-route
 // middlewares.
 func (m *Module) Register(router *httpserver.Router, api *httpserver.API) {
-	httpadapter.Register(router, api, m.list)
+	httpadapter.Register(router, api, m.list, m.history)
 }
 
 // Start starts the writer, which writes its buffer every every,
 // FlushInterval but in tests. Start it at most once, before Stop.
 func (m *Module) Start(every time.Duration) {
 	m.writer.Start(every)
+	m.mcp.Start(every)
 }
 
 // Stop writes the calls the buffer holds, within ctx, and ends the writer,
@@ -117,4 +125,9 @@ func (m *Module) Start(every time.Duration) {
 // server has drained and before River and the pool stop (M8 P3a spec R6).
 func (m *Module) Stop(ctx context.Context) {
 	m.writer.Stop(ctx)
+	m.mcp.Stop(ctx)
+}
+
+func (p Provided) RecordDelegation(ctx context.Context, user, connection uuid.UUID, event string, now time.Time) error {
+	return p.store.RecordDelegation(ctx, user, connection, event, now, auditRequest(ctx))
 }

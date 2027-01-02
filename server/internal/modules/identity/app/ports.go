@@ -227,6 +227,9 @@ type SessionRotator interface {
 
 // SessionRevoker revokes an account's sessions (M2 design 3.5).
 type SessionRevoker interface {
+	// Called after the last native write. Take browser and grant locks only
+	// after membership changes and credential changes have completed.
+	RevokeDelegations(ctx context.Context, userID uuid.UUID, now time.Time) error
 	// RevokeSessions revokes at now, with reason, every session of userID
 	// that is neither revoked nor expired, except keep (uuid.Nil keeps
 	// none), and returns how many it revoked.

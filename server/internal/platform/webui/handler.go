@@ -120,8 +120,13 @@ func (h *handler) serveFile(w http.ResponseWriter, r *http.Request, name string)
 	if strings.HasPrefix(name, assetsDir+"/") {
 		cache = cacheImmutable
 	}
+	sensitive := name == indexFile && (path.Clean(r.URL.Path) == "/settings/connections" || strings.HasPrefix(path.Clean(r.URL.Path), "/settings/connections/"))
+	if sensitive {
+		cache = "no-store"
+		w.Header().Set("Referrer-Policy", "no-referrer")
+	}
 	w.Header().Set("Cache-Control", cache)
-	if tag, ok := h.tags[name]; ok {
+	if tag, ok := h.tags[name]; ok && !sensitive {
 		w.Header().Set("ETag", tag)
 	}
 	if path.Ext(name) == ".html" {

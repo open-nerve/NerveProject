@@ -24,3 +24,29 @@ type VisibleProjects interface {
 	// or archival. OwnOnly follows the project role and guest visibility flag.
 	Historical(ctx context.Context, workspaceID, actorID uuid.UUID) ([]VisibleProject, error)
 }
+
+// ScopedProjects limits both directories before search, relation or
+// activity queries. Historical membership alone grants no delegated access.
+type ScopedProjects struct{ VisibleProjects }
+
+func (s ScopedProjects) Visible(ctx context.Context, workspace, user uuid.UUID) ([]VisibleProject, error) {
+	rows, err := s.VisibleProjects.Visible(ctx, workspace, user)
+	return scopedProjects(ctx, workspace, user, rows), err
+}
+
+func (s ScopedProjects) Historical(ctx context.Context, workspace, user uuid.UUID) ([]VisibleProject, error) {
+	rows, err := s.VisibleProjects.Historical(ctx, workspace, user)
+	return scopedProjects(ctx, workspace, user, rows), err
+}
+
+func scopedProjects(ctx context.Context, workspace, user uuid.UUID, rows []VisibleProject) []VisibleProject {
+	var out []VisibleProject
+	for _, p := range rows {
+		own, ok := shared.ProjectBoundary(ctx, user, workspace, p.ID)
+		if ok {
+			p.OwnOnly = p.OwnOnly || own
+			out = append(out, p)
+		}
+	}
+	return out
+}

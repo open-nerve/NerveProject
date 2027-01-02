@@ -22,6 +22,10 @@ export const coreRoutes: RouteConfigEntry[] = [
   // ALL APP ROUTES
   // ========================================================================
   layout("./(all)/layout.tsx", [
+    layout("./(all)/settings/connections/layout.tsx", [
+      route("settings/connections", "./(all)/settings/connections/page.tsx"),
+      route("settings/connections/authorize", "./(all)/settings/connections/authorize.tsx"),
+    ]),
     // ======================================================================
     // WORKSPACE-SCOPED ROUTES
     // ======================================================================

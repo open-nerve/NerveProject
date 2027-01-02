@@ -86,6 +86,9 @@ func (u *ArchiveProject) Execute(ctx context.Context, id uuid.UUID) (domain.Proj
 			return err
 		}
 		stored = images[0]
+		if u.archive != h.project.Archived {
+			return u.d.Locks.members.ProtectChanges(ctx, h.project.WorkspaceID, stored.MemberIDs)
+		}
 		return nil
 	})
 	if err != nil {

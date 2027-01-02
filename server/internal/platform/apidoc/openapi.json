@@ -572,6 +572,557 @@
         }
       }
     },
+    "/api/v0/me/consents": {
+      "post": {
+        "operationId": "presentConsent",
+        "tags": [
+          "identity"
+        ],
+        "summary": "Inspect the application and eligible targets",
+        "description": "A live browser session is required. Personal and delegated tokens cannot perform this operation. Responses must not be cached.\n\n**Problem codes**: 403 `forbidden`; 503 `server_busy`; and those of any request.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-problem-codes": [
+          "forbidden",
+          "server_busy"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PresentConsentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Session-bound response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentView"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v0/me/consents/verify": {
+      "post": {
+        "operationId": "verifyConsent",
+        "tags": [
+          "identity"
+        ],
+        "summary": "Verify the current password for one choice",
+        "description": "A live browser session is required. Personal and delegated tokens cannot perform this operation. Responses must not be cached.\n\n**Problem codes**: 403 `forbidden`; 503 `server_busy`; and those of any request.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-problem-codes": [
+          "forbidden",
+          "server_busy"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyConsentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Session-bound response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentProof"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v0/me/consents/decision": {
+      "post": {
+        "operationId": "decideConsent",
+        "tags": [
+          "identity"
+        ],
+        "summary": "Allow or deny a single authorization request",
+        "description": "A live browser session is required. Personal and delegated tokens cannot perform this operation. Responses must not be cached.\n\n**Problem codes**: 403 `forbidden`; 503 `server_busy`; and those of any request.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-problem-codes": [
+          "forbidden",
+          "server_busy"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideConsentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Session-bound response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentOutcome"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v0/me/approvals": {
+      "get": {
+        "operationId": "listApprovals",
+        "tags": [
+          "identity"
+        ],
+        "summary": "List recent approvals and operation progress",
+        "description": "Requires the owner's live browser session. Personal and delegated tokens are refused. Do not cache this response.\n\n**Problem codes**: 403 `forbidden`; and those of any request.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-problem-codes": [
+          "forbidden"
+        ],
+        "responses": {
+          "200": {
+            "description": "Session-bound response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Approvals"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "post": {
+        "operationId": "presentApproval",
+        "tags": [
+          "identity"
+        ],
+        "summary": "Open a frozen operation for review",
+        "description": "Requires the owner's live browser session. Personal and delegated tokens are refused. Do not cache this response.\n\n**Problem codes**: 403 `forbidden`; 503 `server_busy`; and those of any request.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-problem-codes": [
+          "forbidden",
+          "server_busy"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PresentApprovalRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Session-bound response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalView"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v0/me/approvals/{approval_id}/verify": {
+      "parameters": [
+        {
+          "name": "approval_id",
+          "description": "Request locator only. The server selects the operation and verifies the original account and connection.",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "verifyApproval",
+        "tags": [
+          "identity"
+        ],
+        "summary": "Verify the current password for one pending operation",
+        "description": "Requires the owner's live browser session. Personal and delegated tokens are refused. Do not cache this response.\n\n**Problem codes**: 403 `forbidden`; 503 `server_busy`; and those of any request.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-problem-codes": [
+          "forbidden",
+          "server_busy"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyApprovalRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Session-bound response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentProof"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v0/me/approvals/{approval_id}/decision": {
+      "parameters": [
+        {
+          "name": "approval_id",
+          "description": "Request locator only. The server selects the operation and verifies the original account and connection.",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "decideApproval",
+        "tags": [
+          "identity"
+        ],
+        "summary": "Approve or refuse the reviewed changes without executing them",
+        "description": "Requires the owner's live browser session. Personal and delegated tokens are refused. Do not cache this response.\n\n**Problem codes**: 403 `forbidden`; 503 `server_busy`; and those of any request.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-problem-codes": [
+          "forbidden",
+          "server_busy"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideApprovalRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Decision recorded. No business step has run."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v0/me/approvals/{approval_id}/handoff": {
+      "parameters": [
+        {
+          "name": "approval_id",
+          "description": "Locator for a previously approved action in this account and browser.",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "handoffApproval",
+        "tags": [
+          "identity"
+        ],
+        "summary": "Carry out a previously approved personal action",
+        "description": "Requires the original signed-in browser, an approved intent and its decision token. The server selects the action and destination. A file upload takes file metadata on the first request and complete on the final request. Other actions take neither. Personal and delegated tokens are refused. Do not cache this response.\n\n**Problem codes**: 403 `forbidden`; 503 `server_busy`; and those of any request.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-problem-codes": [
+          "forbidden",
+          "server_busy"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HandoffApprovalRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Private outcome for the current browser only.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandoffResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v0/me/connections": {
+      "get": {
+        "operationId": "listConnections",
+        "tags": [
+          "identity"
+        ],
+        "summary": "List the current account's active connections",
+        "description": "A live browser session is required. Personal and delegated tokens cannot perform this operation. Responses must not be cached.\n\n**Problem codes**: 403 `forbidden`; and those of any request.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-problem-codes": [
+          "forbidden"
+        ],
+        "responses": {
+          "200": {
+            "description": "Session-bound response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Connections"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v0/me/connections/{connection_id}": {
+      "parameters": [
+        {
+          "name": "connection_id",
+          "description": "Stable ID of a connection owned by the signed-in account. This is distinct from the client ID.",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "getConnection",
+        "tags": [
+          "identity"
+        ],
+        "summary": "Review one connection and obtain a single-use disconnect token",
+        "description": "A live browser session is required. Personal and delegated tokens cannot perform this operation. Responses must not be cached.\n\n**Problem codes**: 403 `forbidden`; and those of any request.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-problem-codes": [
+          "forbidden"
+        ],
+        "responses": {
+          "200": {
+            "description": "Session-bound response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionView"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v0/me/connections/{connection_id}/destination": {
+      "parameters": [
+        {
+          "name": "connection_id",
+          "description": "Stable ID of a connection owned by the signed-in account.",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "prepareDestination",
+        "tags": [
+          "identity"
+        ],
+        "summary": "Prepare a private webhook address for a single action on this connection",
+        "description": "Requires a live browser session and the connection review token. Returns only a short-lived reference. No webhook is changed until separately approved. Never cache this response.\n\n**Problem codes**: 403 `forbidden`; 503 `server_busy`; and those of any request.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-problem-codes": [
+          "forbidden",
+          "server_busy"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrepareDestinationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Private destination reference bound to this account, connection version and action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DestinationView"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v0/me/connections/{connection_id}/disconnect": {
+      "parameters": [
+        {
+          "name": "connection_id",
+          "description": "Stable ID of a connection owned by the signed-in account. This is distinct from the client ID.",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "disconnectConnection",
+        "tags": [
+          "identity"
+        ],
+        "summary": "Disconnect a named version of a connection",
+        "description": "A live browser session is required. Personal and delegated tokens cannot perform this operation. Responses must not be cached.\n\n**Problem codes**: 403 `forbidden`; 503 `server_busy`; and those of any request.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-problem-codes": [
+          "forbidden",
+          "server_busy"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DisconnectConnectionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Connection revoked."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/api/v0/me": {
       "get": {
         "operationId": "getMe",
@@ -7940,6 +8491,84 @@
         }
       }
     },
+    "/api/v0/me/connection-history": {
+      "get": {
+        "operationId": "listConnectionHistory",
+        "tags": [
+          "audit"
+        ],
+        "summary": "Reconcile the signed-in account's delegated actions",
+        "description": "A live browser session is required. Personal and delegated tokens cannot perform this operation. Returns only the caller's events, including disconnected applications. Newest first, then descending event ID. A call is a best-effort statistic, never evidence that a write was committed. Only step rows are commit receipts. Missing or expired history does not mean an operation was not executed. Never cache.\n\n**Problem codes**: 403 `forbidden`; 422 `validation_failed`; and those of any request.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-problem-codes": [
+          "forbidden",
+          "validation_failed"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "name": "connection_id",
+            "in": "query",
+            "description": "Only this connection of the caller, even if disconnected.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "request_id",
+            "in": "query",
+            "description": "Only this server-assigned request ID.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "description": "Inclusive lower bound, RFC 3339.",
+            "schema": {
+              "type": "string",
+              "maxLength": 40
+            }
+          },
+          {
+            "name": "until",
+            "in": "query",
+            "description": "Exclusive upper bound, RFC 3339.",
+            "schema": {
+              "type": "string",
+              "maxLength": 40
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of minimal events for the current session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionHistoryPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/api/v0/me/api-calls": {
       "get": {
         "operationId": "listApiCalls",
@@ -9559,6 +10188,846 @@
         "properties": {
           "refresh_token": {
             "description": "The refresh_token of the last AuthTokens of the session.",
+            "type": "string"
+          }
+        }
+      },
+      "PresentConsentRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "handle"
+        ],
+        "properties": {
+          "handle": {
+            "type": "string"
+          }
+        }
+      },
+      "ConsentProject": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "identifier",
+          "own_only",
+          "rights"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "identifier": {
+            "type": "string"
+          },
+          "own_only": {
+            "type": "boolean"
+          },
+          "rights": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ConsentWorkspace": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "slug",
+          "rights",
+          "projects"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "rights": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "projects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConsentProject"
+            }
+          }
+        }
+      },
+      "ConsentRight": {
+        "type": "object",
+        "required": [
+          "key",
+          "tool",
+          "label",
+          "description",
+          "write",
+          "elevated",
+          "daily"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "tool": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "write": {
+            "type": "boolean"
+          },
+          "elevated": {
+            "type": "boolean"
+          },
+          "daily": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ConnectionTool": {
+        "type": "object",
+        "required": [
+          "name",
+          "description",
+          "actions"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ConnectionSummary": {
+        "type": "object",
+        "required": [
+          "id",
+          "version",
+          "name",
+          "application",
+          "client_id",
+          "workspace_id",
+          "projects",
+          "rights",
+          "all_projects",
+          "future_read",
+          "persistent",
+          "created_at",
+          "expires_at",
+          "tools"
+        ],
+        "properties": {
+          "tools": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConnectionTool"
+            }
+          },
+          "unavailable_reason": {
+            "type": "string",
+            "enum": [
+              "inactive",
+              "insufficient_access",
+              "service_disabled"
+            ]
+          },
+          "effective": {
+            "$ref": "#/components/schemas/ConsentWorkspace"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "application": {
+            "type": "string"
+          },
+          "client_id": {
+            "type": "string"
+          },
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "projects": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "rights": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "all_projects": {
+            "type": "boolean"
+          },
+          "future_read": {
+            "type": "boolean"
+          },
+          "persistent": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "last_used_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ConsentView": {
+        "type": "object",
+        "required": [
+          "application",
+          "client_id",
+          "verified",
+          "multiple",
+          "origin",
+          "resource",
+          "scope",
+          "expires_at",
+          "decision_token",
+          "snapshot",
+          "targets",
+          "rights",
+          "existing"
+        ],
+        "properties": {
+          "application": {
+            "type": "string"
+          },
+          "client_id": {
+            "type": "string"
+          },
+          "verified": {
+            "type": "boolean"
+          },
+          "multiple": {
+            "type": "boolean"
+          },
+          "origin": {
+            "type": "string"
+          },
+          "resource": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "decision_token": {
+            "type": "string"
+          },
+          "snapshot": {
+            "type": "string"
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConsentWorkspace"
+            }
+          },
+          "rights": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConsentRight"
+            }
+          },
+          "existing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConnectionSummary"
+            }
+          }
+        }
+      },
+      "ConsentChoice": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "workspace_id",
+          "projects",
+          "rights",
+          "all_projects",
+          "future_read",
+          "persistent",
+          "name",
+          "keep_existing",
+          "snapshot"
+        ],
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "projects": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "rights": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "all_projects": {
+            "type": "boolean"
+          },
+          "future_read": {
+            "type": "boolean"
+          },
+          "persistent": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "replace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "replace_version": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "keep_existing": {
+            "type": "boolean"
+          },
+          "snapshot": {
+            "type": "string"
+          }
+        }
+      },
+      "VerifyConsentRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "handle",
+          "decision_token",
+          "choice",
+          "password"
+        ],
+        "properties": {
+          "handle": {
+            "type": "string"
+          },
+          "decision_token": {
+            "type": "string"
+          },
+          "choice": {
+            "$ref": "#/components/schemas/ConsentChoice"
+          },
+          "password": {
+            "type": "string"
+          }
+        }
+      },
+      "ConsentProof": {
+        "type": "object",
+        "required": [
+          "proof"
+        ],
+        "properties": {
+          "proof": {
+            "type": "string"
+          }
+        }
+      },
+      "DecideConsentRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "handle",
+          "decision_token",
+          "allow"
+        ],
+        "properties": {
+          "handle": {
+            "type": "string"
+          },
+          "decision_token": {
+            "type": "string"
+          },
+          "allow": {
+            "type": "boolean"
+          },
+          "choice": {
+            "$ref": "#/components/schemas/ConsentChoice"
+          },
+          "proof": {
+            "type": "string"
+          }
+        }
+      },
+      "ConsentOutcome": {
+        "type": "object",
+        "required": [
+          "redirect"
+        ],
+        "properties": {
+          "redirect": {
+            "type": "string"
+          }
+        }
+      },
+      "HandoffProgress": {
+        "type": "object",
+        "required": [
+          "kind",
+          "batches",
+          "marked",
+          "finished"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "batches": {
+            "type": "integer"
+          },
+          "marked": {
+            "type": "integer"
+          },
+          "finished": {
+            "type": "boolean"
+          },
+          "remaining": {
+            "type": "integer"
+          }
+        }
+      },
+      "Approval": {
+        "type": "object",
+        "required": [
+          "id",
+          "connection_id",
+          "application",
+          "connection",
+          "workspace",
+          "tool",
+          "high_risk",
+          "status",
+          "created_at",
+          "expires_at",
+          "steps",
+          "completed",
+          "changes"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "connection_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "application": {
+            "type": "string"
+          },
+          "connection": {
+            "type": "string"
+          },
+          "workspace": {
+            "type": "string"
+          },
+          "tool": {
+            "type": "string"
+          },
+          "high_risk": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "steps": {
+            "type": "integer"
+          },
+          "completed": {
+            "type": "integer"
+          },
+          "handoff": {
+            "type": "string"
+          },
+          "notifications": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HandoffProgress"
+            }
+          },
+          "changes": {
+            "description": "Human-readable frozen effects in execution order, supplied only while reviewing a pending request.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "Approvals": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Approval"
+            }
+          }
+        }
+      },
+      "PresentApprovalRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "approval_id"
+        ],
+        "properties": {
+          "approval_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "ApprovalView": {
+        "type": "object",
+        "required": [
+          "approval"
+        ],
+        "properties": {
+          "approval": {
+            "$ref": "#/components/schemas/Approval"
+          },
+          "decision_token": {
+            "type": "string"
+          }
+        }
+      },
+      "VerifyApprovalRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "decision_token",
+          "password"
+        ],
+        "properties": {
+          "decision_token": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          }
+        }
+      },
+      "DecideApprovalRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "decision_token",
+          "allow"
+        ],
+        "properties": {
+          "decision_token": {
+            "type": "string"
+          },
+          "allow": {
+            "type": "boolean"
+          },
+          "proof": {
+            "type": "string"
+          }
+        }
+      },
+      "HandoffFile": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "size",
+          "content_type"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "content_type": {
+            "type": "string"
+          }
+        }
+      },
+      "HandoffApprovalRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "decision_token"
+        ],
+        "properties": {
+          "decision_token": {
+            "type": "string"
+          },
+          "file": {
+            "$ref": "#/components/schemas/HandoffFile"
+          },
+          "complete": {
+            "type": "boolean"
+          }
+        }
+      },
+      "HandoffHeader": {
+        "type": "object",
+        "required": [
+          "name",
+          "value"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        }
+      },
+      "HandoffUpload": {
+        "type": "object",
+        "required": [
+          "method",
+          "url",
+          "headers",
+          "expires_at"
+        ],
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "PUT"
+            ]
+          },
+          "url": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "headers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HandoffHeader"
+            }
+          }
+        }
+      },
+      "HandoffInvitation": {
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "token"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          }
+        }
+      },
+      "HandoffResult": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "upload": {
+            "$ref": "#/components/schemas/HandoffUpload"
+          },
+          "notifications": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HandoffProgress"
+            }
+          },
+          "secret": {
+            "type": "string"
+          },
+          "invitations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HandoffInvitation"
+            }
+          }
+        }
+      },
+      "Connections": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConnectionSummary"
+            }
+          }
+        }
+      },
+      "ConnectionView": {
+        "type": "object",
+        "required": [
+          "connection",
+          "decision_token"
+        ],
+        "properties": {
+          "connection": {
+            "$ref": "#/components/schemas/ConnectionSummary"
+          },
+          "decision_token": {
+            "type": "string"
+          }
+        }
+      },
+      "PrepareDestinationRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "version",
+          "decision_token",
+          "action",
+          "url"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "decision_token": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "hook": {
+            "type": "string"
+          }
+        }
+      },
+      "DestinationView": {
+        "type": "object",
+        "required": [
+          "destination_ref",
+          "domain",
+          "expires_at"
+        ],
+        "properties": {
+          "destination_ref": {
+            "type": "string"
+          },
+          "domain": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "DisconnectConnectionRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "version",
+          "decision_token"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "decision_token": {
             "type": "string"
           }
         }
@@ -16553,6 +18022,110 @@
           },
           "next_cursor": {
             "$ref": "#/components/schemas/NextCursor"
+          }
+        }
+      },
+      "ConnectionEvent": {
+        "type": "object",
+        "required": [
+          "id",
+          "connection_id",
+          "created_at",
+          "kind",
+          "event",
+          "request_id",
+          "operation_id",
+          "tool",
+          "action",
+          "step",
+          "affected"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "connection_id": {
+            "description": "Null for a denial before a connection was created.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "delegation",
+              "call",
+              "approval",
+              "step",
+              "settlement"
+            ]
+          },
+          "event": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "request_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "operation_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "tool": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "action": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "step": {
+            "description": "One-based step number. Zero outside a step receipt.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20
+          },
+          "affected": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "ConnectionHistoryPage": {
+        "type": "object",
+        "required": [
+          "data",
+          "next_cursor",
+          "retention_starts_at"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConnectionEvent"
+            }
+          },
+          "next_cursor": {
+            "$ref": "#/components/schemas/NextCursor"
+          },
+          "retention_starts_at": {
+            "description": "Older records are no longer available.",
+            "type": "string",
+            "format": "date-time"
           }
         }
       },

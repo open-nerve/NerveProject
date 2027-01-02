@@ -12,6 +12,37 @@ import (
 	"uuid"
 )
 
+const adminWorkspaceProjects = `-- name: AdminWorkspaceProjects :many
+SELECT id, updated_at FROM projects
+WHERE workspace_id = $1 AND deleted_at IS NULL ORDER BY id
+`
+
+type AdminWorkspaceProjectsRow struct {
+	ID        uuid.UUID
+	UpdatedAt time.Time
+}
+
+// The native workspace cascade includes even archived and private projects.
+func (q *Queries) AdminWorkspaceProjects(ctx context.Context, workspaceID uuid.UUID) ([]AdminWorkspaceProjectsRow, error) {
+	rows, err := q.db.Query(ctx, adminWorkspaceProjects, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AdminWorkspaceProjectsRow
+	for rows.Next() {
+		var i AdminWorkspaceProjectsRow
+		if err := rows.Scan(&i.ID, &i.UpdatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const deleteLabels = `-- name: DeleteLabels :exec
 UPDATE labels
 SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
@@ -39,7 +70,8 @@ func (q *Queries) DeleteLabels(ctx context.Context, arg DeleteLabelsParams) erro
 
 const deleteProjectMembers = `-- name: DeleteProjectMembers :exec
 UPDATE project_members
-SET deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
+SET membership_epoch = membership_epoch + CASE WHEN is_active THEN 1 ELSE 0 END,
+    deleted_at = $1::timestamptz, updated_at = $1, updated_by_id = $2::uuid
 WHERE workspace_id = $3 AND ($4::uuid IS NULL OR project_id = $4)
   AND deleted_at IS NULL
 `
@@ -169,7 +201,7 @@ func (q *Queries) DemoteMemberships(ctx context.Context, arg DemoteMembershipsPa
 
 const endMemberships = `-- name: EndMemberships :exec
 UPDATE project_members
-SET is_active = false, updated_at = $1::timestamptz, updated_by_id = $2::uuid
+SET is_active = false, membership_epoch = membership_epoch + 1, updated_at = $1::timestamptz, updated_by_id = $2::uuid
 WHERE project_id = ANY ($3::uuid[]) AND member_id = $4 AND is_active AND deleted_at IS NULL
 `
 

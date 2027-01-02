@@ -1,5 +1,32 @@
 {
   "pairs": [
+    { "id": "L22", "assert": "mcp-admin:expectProjectSetup" },
+    { "id": "L23", "assert": "mcp-admin:expectProjectLifecycle" },
+    { "id": "L24", "assert": "mcp-admin:expectWorkspaceLifecycle" },
+    { "id": "L25", "assert": "mcp-admin:expectMembershipAndInvites" },
+    { "id": "L26", "assert": "mcp-admin:expectHookOwnership" },
+    { "id": "L27", "assert": "mcp-admin:expectConnectionHistory" },
+    { "id": "L19", "assert": "mcp-personal:expectInboxState" },
+    { "id": "L21", "assert": "mcp-personal:expectFilePlacement" },
+    { "id": "L17", "assert": "mcp-personal:expectDraftPublication" },
+    { "id": "L16", "assert": "mcp-personal:expectTriageOutcome" },
+    { "id": "L20", "assert": "mcp-personal:expectPersonalNavigation" },
+    { "id": "L18", "assert": "mcp-personal:expectPlanningEffects" },
+    { "id": "L15", "assert": "mcp-personal:expectIntakeState" },
+    { "id": "L11", "assert": "mcp-operations:expectIssueEditAndNote" },
+    { "id": "L10", "assert": "mcp-operations:expectCreatedIssue" },
+    { "id": "L12", "assert": "mcp-operations:expectDiscussionState" },
+    { "id": "L14", "assert": "mcp-operations:expectIssueLifecycle" },
+    { "id": "L13", "assert": "mcp-operations:expectIssueGraph" },
+    { "id": "L9", "assert": "mcp-operations:expectOperationDecision" },
+    { "id": "L8", "assert": "mcp-reads:expectIssueContext" },
+    { "id": "L7", "assert": "mcp-reads:expectVisibleIssueSet" },
+    { "id": "L6", "assert": "mcp-reads:expectEligibleCandidates" },
+    { "id": "L5", "assert": "mcp-reads:expectConnectionScope" },
+    { "id": "L3", "assert": "connections:expectConnectionVersion" },
+    { "id": "L2", "assert": "connections:expectConsentOutcome" },
+    { "id": "L1", "assert": "connections:expectClientBinding" },
+    { "id": "L4", "assert": "connections:expectTargetEpoch" },
     { "id": "W9", "assert": "workspace:expectMembership" },
     { "id": "G17", "assert": "progress:expectCountedInDatabase" },
     { "id": "H18", "assert": "workspace:expectWorkspaceDeleted" },
@@ -35,168 +62,6 @@
     "K18"
   ],
   "reasons": [
-    {
-      "id": "L1",
-      "lacks": ["API", "page"],
-      "until": "M9/P3",
-      "why": "M9/P2 交付添加应用与发现注册的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
-    {
-      "id": "L2",
-      "lacks": ["API", "page"],
-      "until": "M9/P3",
-      "why": "M9/P2 交付登录、同意与拒绝的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
-    {
-      "id": "L3",
-      "lacks": ["API", "page"],
-      "until": "M9/P3",
-      "why": "M9/P2 交付多连接、轮换与撤销的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
-    {
-      "id": "L4",
-      "lacks": ["API", "page"],
-      "until": "M9/P3",
-      "why": "M9/P2 交付成员生命周期的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
-    {
-      "id": "L5",
-      "lacks": ["API", "page"],
-      "until": "M9/P4",
-      "why": "M9/P3 交付发现工具和当前上下文的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
-    {
-      "id": "L6",
-      "lacks": ["API", "page"],
-      "until": "M9/P4",
-      "why": "M9/P3 交付项目词典与人员的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
-    {
-      "id": "L7",
-      "lacks": ["API", "page"],
-      "until": "M9/P4",
-      "why": "M9/P3 交付查找与简报的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
-    {
-      "id": "L8",
-      "lacks": ["API", "page"],
-      "until": "M9/P4",
-      "why": "M9/P3 交付单项详情与历史的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
-    {
-      "id": "L9",
-      "lacks": ["API", "page"],
-      "until": "M9/P5",
-      "why": "M9/P4 交付预览、批准与断线恢复的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
-    {
-      "id": "L10",
-      "lacks": ["API", "page"],
-      "until": "M9/P5",
-      "why": "M9/P4 交付创建任务的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
-    {
-      "id": "L11",
-      "lacks": ["API", "page"],
-      "until": "M9/P5",
-      "why": "M9/P4 交付单项更新和留言的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
-    {
-      "id": "L12",
-      "lacks": ["API", "page"],
-      "until": "M9/P5",
-      "why": "M9/P4 交付评论、关注、反应和网址的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
-    {
-      "id": "L13",
-      "lacks": ["API", "page"],
-      "until": "M9/P5",
-      "why": "M9/P4 交付批量、拆分和关系的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
-    {
-      "id": "L14",
-      "lacks": ["API", "page"],
-      "until": "M9/P5",
-      "why": "M9/P4 交付归档、恢复和删除的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
-    {
-      "id": "L15",
-      "lacks": ["API", "page"],
-      "until": "M9/P6",
-      "why": "M9/P5 交付投稿与维护的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
-    {
-      "id": "L16",
-      "lacks": ["API", "page"],
-      "until": "M9/P6",
-      "why": "M9/P5 交付收集箱分诊的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
-    {
-      "id": "L17",
-      "lacks": ["API", "page"],
-      "until": "M9/P6",
-      "why": "M9/P5 交付私有草稿发布的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
-    {
-      "id": "L18",
-      "lacks": ["API", "page"],
-      "until": "M9/P6",
-      "why": "M9/P5 交付规划与结转的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
-    {
-      "id": "L19",
-      "lacks": ["API", "page"],
-      "until": "M9/P6",
-      "why": "M9/P5 交付本人通知的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
-    {
-      "id": "L20",
-      "lacks": ["API", "page"],
-      "until": "M9/P6",
-      "why": "M9/P5 交付视图和个人组织的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
-    {
-      "id": "L21",
-      "lacks": ["API", "page"],
-      "until": "M9/P6",
-      "why": "M9/P5 交付附件与交接的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
-    {
-      "id": "L22",
-      "lacks": ["API", "page"],
-      "until": "M9/P7",
-      "why": "M9/P6 交付建项目与初始化的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
-    {
-      "id": "L23",
-      "lacks": ["API", "page"],
-      "until": "M9/P7",
-      "why": "M9/P6 交付项目管理与工作流的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
-    {
-      "id": "L24",
-      "lacks": ["API", "page"],
-      "until": "M9/P7",
-      "why": "M9/P6 交付工作区与引导的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
-    {
-      "id": "L25",
-      "lacks": ["API", "page"],
-      "until": "M9/P7",
-      "why": "M9/P6 交付成员与邀请的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
-    {
-      "id": "L26",
-      "lacks": ["API", "page"],
-      "until": "M9/P7",
-      "why": "M9/P6 交付Webhook 管理与投递的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
-    {
-      "id": "L27",
-      "lacks": ["API", "page"],
-      "until": "M9/P7",
-      "why": "M9/P6 交付本人审计与对账的页面和接口两版，登记共享断言并另验 MCP（M9 设计 §2、§9）"
-    },
     {
       "id": "A13",
       "class": "command",

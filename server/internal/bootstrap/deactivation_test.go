@@ -169,6 +169,7 @@ func TestADeactivationEndsEveryMembership(t *testing.T) {
 					want["deleted_at"] = moment
 				} else {
 					want["is_active"] = false
+					want["membership_epoch"] = want["membership_epoch"].(float64) + 1
 				}
 				if after := rowJSON(t, w.pool, tables[i], id); !maps.Equal(after, want) {
 					t.Errorf("%s %s after the deactivation:\n%v\nwant\n%v", tables[i], id, after, want)

@@ -36,14 +36,8 @@ func (u *GetProject) Execute(ctx context.Context, id uuid.UUID) (domain.Project,
 		if err := u.d.Caller.CheckCaller(ctx, actor, u.d.Clock.Now()); err != nil {
 			return err
 		}
-		p, found, err := u.d.Projects.GetProject(ctx, id, actor.UserID)
-		switch {
-		case err != nil:
-			return err
-		case !found:
-			return domain.ErrNotFound
-		}
-		if _, err := decide(ctx, u.d.Auth, actor, domain.ActionRead, p.WorkspaceID, p.ID, domain.ErrNotFound); err != nil {
+		p, err := u.visible(ctx, actor, id)
+		if err != nil {
 			return err
 		}
 		images, err := withProjectImages(ctx, u.d.Images, actor.UserID, []domain.Project{p})
@@ -57,4 +51,28 @@ func (u *GetProject) Execute(ctx context.Context, id uuid.UUID) (domain.Project,
 		return domain.Project{}, err
 	}
 	return out, nil
+}
+
+// ReadScoped uses the delegated caller's already checked snapshot. Only
+// session and token reads above issue cover image signatures.
+func (u *GetProject) ReadScoped(ctx context.Context, id uuid.UUID) (domain.Project, error) {
+	actor, err := shared.RequireActor(ctx)
+	if err != nil || actor.GrantID == uuid.Nil() || !shared.ProjectScoped(ctx) {
+		return domain.Project{}, shared.Unauthenticated()
+	}
+	return u.visible(ctx, actor, id)
+}
+
+func (u *GetProject) visible(ctx context.Context, actor shared.Actor, id uuid.UUID) (domain.Project, error) {
+	p, found, err := u.d.Projects.GetProject(ctx, id, actor.UserID)
+	switch {
+	case err != nil:
+		return domain.Project{}, err
+	case !found:
+		return domain.Project{}, domain.ErrNotFound
+	}
+	if _, err := decide(ctx, u.d.Auth, actor, domain.ActionRead, p.WorkspaceID, p.ID, domain.ErrNotFound); err != nil {
+		return domain.Project{}, err
+	}
+	return p, nil
 }

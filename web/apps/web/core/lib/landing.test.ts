@@ -76,6 +76,8 @@ describe("followedNextPath", () => {
     // the routes tell them from a workspace's page: settings/profile/:profileTabId, not :workspaceSlug/profile/:userId
     for (const path of [
       "/settings/profile/general",
+      "/settings/connections",
+      "/settings/connections/authorize",
       "/create-workspace",
       "/onboarding",
       "/workspace-invitations?invitation_id=i&token=t",

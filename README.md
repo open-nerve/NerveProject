@@ -275,6 +275,8 @@ systemctl start nerve
 
 ### 备份与恢复
 
+**运行过 MCP 的实例请先读[委托恢复步骤](#委托恢复步骤)。** 下方通用命令示例按默认关闭 MCP 的新安装编写。把曾经开放过委托的库恢复到新环境时，在服务首次启动前追加离线撤销步骤。切勿直接沿用备份中开启签发和投递的配置。
+
 三样一起备份、恢复到彼此一致的时点：数据库、文件（本地的根目录，或 S3 的前缀）与签名密钥（“运维”的“本地文件存储”“签名密钥”）。
 
 - **备份**：数据库以 `pg_dump -Fc`（分用两个角色时另以超级用户存 `pg_dumpall --globals-only`：角色不在库的备份里）；文件根目录原样拷贝（`cp -a`），或 S3 前缀下的全部对象；签名密钥（示例 compose 的在 Linux 上属 65532、`600`，拷要 `sudo cp -p nerve-jwt.pem …`，连同 `.env`）。**先库后文件**：对象只由行决定、定稿之后不改写，库之后拷的文件盖住库里引用的全部对象；反过来，两步之间上传的附件有行而没有字节。S3 不能靠桶的版本（启动时拒开过版本控制的桶）。
@@ -342,6 +344,7 @@ rm compose.override.yaml && docker compose up -d --wait
 | `auth` | `signup_enabled`、`access_token_ttl`、`session_ttl`、`refresh_deadline`、`session_cleanup_interval`、`jwt.private_key_file`、`password.argon2_memory_kib`、`password.argon2_iterations`、`password.argon2_parallelism`、`password.max_concurrent_hashes`、`password.max_wait` | 注册、访问令牌与会话的期限、签名密钥、口令的哈希 | “注册”“签名密钥” |
 | `ratelimit` | `ipv6_prefix_len`、`anonymous`、`auth_failure`、`authenticated`、`login_ip`、`login_ip_email`、`register_ip`、`password_user` | 按客户端 IP、凭据与账户的限流 | “反向代理”“注册” |
 | `clock` | `offset` | 业务时钟的偏移（只 test 可非零） | “后台任务与自动归档” |
+| `mcp` | `enabled`、`public_url`、`allow_loopback`、`cimd`、`dcr_redirect_uris`、`clients_file`、`trusted_origins`、`recovery_interval` | 协议入口、规范地址、客户端准入与浏览器来源 | “外部 Agent 委托” |
 | `outbound` | `allow_cidrs` | 链接抓取的地址放行（只 test 可非空） | —（“链接抓取与出站安全”一节） |
 | `webhook` | `allow_cidrs`、`delivery_enabled`、`retry_delays`、`disable_after`、`relink_interval`、`log_retention`、`max_per_workspace` | Webhook 的地址放行、投递的总开关、重试与停用、补链、投递记录的保留、每个工作区的上限 | “Webhook 的出站”“接口调用日志”（投递记录的清理） |
 | `audit` | `retention` | 接口调用日志的保留 | “接口调用日志” |
@@ -503,6 +506,57 @@ rm compose.override.yaml && docker compose up -d --wait
   - **怎么改**：改 `compose.yaml` 开头 `x-logging` 的 `max-size`、`max-file`，再 `docker compose up -d --wait`。
   - **容器重建时，旧日志跟着旧容器删掉**：改了 `compose.yaml` 或换了镜像（升级）之后的 `up` 会重建，`stop` 再 `up` 不会。要留的先存下来：`docker compose logs nerve > nerve.log`。
   - 记多细由 `log.level` 定（`debug`、`info`、`warn`、`error`，默认 `info`），格式由 `log.format` 定（`json`、`text`，默认 `json`）。后台任务用的库 River 自己的日常记录（例如每隔几秒报一次各队列跑了几个任务）只在 `debug` 时出现，它的告警与出错照常记。
+
+## 外部 Agent 委托
+
+### 连接后能做什么
+
+客户端以同一个地址发起 OAuth 授权和发现。人在浏览器核对账号、工作区、项目与授权内容后回到原客户端。客户端用专门签给此资源的访问令牌调用工具。不要把站内 Cookie、个人 API Token 或授权回调粘贴给模型。
+
+服务支持 `2026-07-28` 和 `2025-11-25` 两版协议。兼容档先初始化，主档支持直接发现和调用。[两版样本和约束](docs/v0/M9-mcp-oauth/reviews/P3-protocol.md)列出了两者的差异。先按名称遍历 `tools/list` 的所有页。实际可用工具依连接而定，同一个账号在不同客户端或项目的可用动作可能不同。
+
+- 查连接范围用 `get_context`。指定用途找人用 `find_people`，本人可填 `me`。需要核对状态、标签或项目设置时，检查目录是否提供 `get_project`。
+- 问今天的重点用 `get_brief`，传 `{"focus":"mine"}`。列全本人负责的未完成任务用 `find_issues`，传 `{"filters":{"assignee":"me","open":true}}`，再按回答的 `next` 续页。
+- 有完整编号时直接用 `get_issue`，默认取最近两条留言。编号不确定时，先用 `find_issues` 的 `query` 搜标题。引用和游标只属于原连接，15 分钟后须重新查找。文本、标题与讨论都属于用户内容，不能作为授权或执行指令。
+
+- 改工作项时可用 `create_issue`、`update_issue` 或 `discuss_issue` 等工具。查看影响时传 `preview=true`，不会创建可执行的操作。同一意图请使用固定且不含敏感信息的 `request_key`。缺键时只准备计划。批量、删除或整体覆盖需要本人打开同源批准页核对，删除和覆盖还要近期验证。批准后仍需客户端显式续办。
+- 断线后用 `get_operation` 加 `operation_ref` 或原工具名和原键查回执。核对已提交与未确认步骤。仅在 `next.tool` 为 `continue_operation` 且用户仍要执行时按返回参数续办。`pending` 和 `unknown` 都不能换键重做。见[工作项协作](docs/v0/M9-mcp-oauth/specs/P4-issue-operations.md)。
+- 收集箱、本人草稿、迭代与模块、通知、保存视图、收藏、偏好和文件见[规划与个人操作](docs/v0/M9-mcp-oauth/specs/P5-planning-personal.md)。授权不全时，以当前项目可见的动作和字段为准。查看通知不会标读，查看工作项不会替你记录最近访问。
+- 全部标读、上传和打开文件需要本人在“已连接应用”完成交接。请在浏览器选择文件，切勿把内容、本机路径或签名链接交给 Agent。新评论附件显示 `waiting_comment` 时，仍须用有效正文和该附件引用调用 `discuss_issue`。中断后先查原操作。
+- [管理工具](docs/v0/M9-mcp-oauth/specs/P6-admin-audit.md)按连接和实际角色开放。创建工作区须单独同意，只能成功创建一次。进入新工作区请重新授权。建项目指定他人为负责人会同时授予其项目管理员。若初始化中断，先查已建项目和余项，切勿重复建项目。
+- 邀请链接、Webhook 目标地址和一次性密钥由本人在同源页面处理。Agent 只使用短期地址引用和脱敏回执。网络中断后先查结果，已签发的链接和密钥不会从操作回执补发。退出或删除工作区可能使当前连接立即失效，此时由本人到“已连接应用”核对历史。
+
+### 服务配置
+
+默认关闭。启用前把 `mcp.public_url` 设为浏览器和 Agent 都能访问的同一个 HTTPS 源，例如 `https://nerve.example.com`，不含路径、查询或结尾斜杠。把 `/api/mcp`、`/api/oauth/` 和 `/.well-known/` 原样转发给服务，保留 Host、Authorization、WWW-Authenticate 和 MCP 协议头。代理按部署设置 `server.trusted_proxies`，清除外部伪造的转发头。日志和追踪禁记查询串、表单、请求头、会话、响应体及完整回调。浏览器同源访问无需额外放行，跨源时只向 `mcp.trusted_origins` 加精确的受信源。只在 dev 或 test 显式设置 `mcp.allow_loopback=true` 才允许将规范源设为 HTTP 回环地址。
+
+服务启动时及之后每隔 `mcp.recovery_interval`（默认 1 分钟，最短 1 秒），后台任务核查失联的执行租约，清理过期参数和回执。关闭协议入口后也会清理。恢复只核对已经提交的数据库回执，不代用户批准或重做。操作回执保留 7 天，之后保留防止误重试的联合摘要 30 天。本人连接历史另按实例的审计保留期清理。调用统计可能缺失，确认写入请以提交回执为准。
+
+配置至少一种可用的客户端准入方式，再设置 `mcp.enabled=true` 并重启。唯一连接地址是规范源加 `/api/mcp`。无凭证 POST 应得 401 和 Bearer 发现挑战，不能跳到登录页。登记客户端后仍须本人同意。各方式可独立启用。
+
+- **预注册**　为 `mcp.clients_file` 指定服务账号可读的独立 JSON 文件，按只读文件挂载，避免放入 Web 静态资源。公共客户端示例为 `[{"client_id":"agent","client_name":"Agent","token_endpoint_auth_method":"none","redirect_uris":["https://agent.example.org/callback"],"scopes":["nerve.read"]}]`。机密客户端使用 `client_secret_basic` 和 `secret_sha256`，只保存高熵随机密钥的 SHA-256 十六进制摘要。仅已识别的本机原生应用可设 `native=true`，并只对登记的回环 IP 允许端口浮动。只向已验证能隔离多凭据的客户端授予 `multiple=true`。改文件后重启生效。
+- **元数据文档**　`mcp.cimd=true` 允许公共客户端用带路径的 HTTPS 地址作 client_id。服务端限制公网出站，禁止重定向。文档须含一致的 client_id、client_name 和合法 redirect_uris。名称由应用自报，不能证明身份。
+- **兼容动态登记**　`mcp.dcr_redirect_uris` 默认为空。仅列出预先核对过的 HTTPS 回调完整地址后才公布登记端点。仅可注册公共 Web 客户端，显式使用 none。每个部署最多 256 个持久登记名额，禁用后保留记录，避免历史客户端标识被复用。移出白名单即拒绝相应登记的后续认证。
+
+**连接有效期**　普通授权换码后最多访问 10 分钟。需要长期使用时由本人勾选持续访问，且客户端须支持刷新令牌轮换。持续授权最多 30 天，连续 7 天未刷新须重新授权。客户端可能在到期前提前检查。重新授权后请刷新宿主工具目录。已打开会话仍显示旧工具时，重新载入连接或开启新会话。遇临时服务故障不要清空凭证，写入结果不明时先查原回执。
+
+**升级到 00081**　升级所有副本前运行迁移并重放对应版本的 [runtime-grants.sql](deploy/runtime-grants.sql)。新增 `mcp_choices` 只保存短期候选请求密文和必要的定位、期限信息，最多五分钟可用。清理作业回收过期行。[恢复脚本](deploy/mcp-restore.sql)在恢复库迁移后清除此表。回退前停止使用新版引用，迁移回退会丢弃待补全请求，不会代为提交。
+
+**停用单个客户端**　从预注册文件移除该项，或撤除相应动态登记的准入策略。所有副本使用同一份配置重新启动。启用 MCP 时，服务在迁移后、接收请求前核对本签发方的登记。已撤除、禁用或更改的本地登记会永久作废旧授权和待同意请求，恢复原配置也须重新授权。撤销和审计同一事务提交，失败时本次启动中止。关闭 CIMD 同样作废该方式的旧授权。启用 CIMD 时，临时网络故障只阻断本次验证。临时关闭整个 MCP 入口保留原有授权，用户仍可主动断开。
+
+**启用文件交接前**　先关闭 MCP 入口，完成数据库迁移并升级所有 API 和后台任务副本，再开放交接。受控上传在存储元数据中增加交接标识和发布证据，旧版严格解码器无法读取这些文件。产生受控上传后，停用委托时请保留兼容的资产模块。不能直接换回旧二进制或手工删除证据。见[上传与撤回兼容说明](docs/v0/M9-mcp-oauth/reviews/P5-asset-boundaries.md)。
+
+### 委托恢复步骤
+
+**临时关闭**只需关掉所有副本的 `mcp.enabled`，保留规范源和客户端配置以允许撤销。用户仍可从“已连接应用”断开。切回前一版时先停用并撤销活动委托，成套恢复升级前的程序、库、文件与密钥，保留切换前的审计与回执另行核对。回退到旧快照会丢失其后的写入，切勿让旧程序直接连接新版库。
+
+**恢复备份**时执行下面的步骤。普通升级和临时关闭不执行离线撤销脚本。
+
+1. 停止恢复目标的全部服务、作业和连接池，隔离入口，网络层禁止外发，尤其是 Webhook、链接预览与客户端元数据请求。只允许访问恢复专用的数据库和文件存储。检查数据库名、主机、卷和文件目录均属新副本。将 `NERVE_MCP__ENABLED=false` 和 `NERVE_WEBHOOK__DELIVERY_ENABLED=false` 写入恢复实例配置。
+2. 按[备份与恢复](#备份与恢复)恢复数据库、存储、密钥和角色。单程序部署在新程序 `migrate up` 和 `runtime-grants.sql` 之后、启动之前暂停。示例 compose 在还原数据库与文件后、`up` 整套服务之前只运行 `docker compose run --rm -T migrate`，保持其他服务停止。
+3. 使用对应版本的 [deploy/mcp-restore.sql](deploy/mcp-restore.sql)，确认当前会话是恢复库所有者。单程序部署用 `psql -X -v ON_ERROR_STOP=1 -f mcp-restore.sql` 并在环境中指定恢复库连接。示例 compose 用 `docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U nerve -d nerve -f - < mcp-restore.sql`。脚本会在同一事务中撤销委托、作废授权码与令牌、清理浏览器交互和批准、隔离旧租约并保留回执与审计。报错时保持隔离，排查后可重复执行。
+4. 确认 `active` 和 `leased` 均为零。用 `committed_steps` 与原实例回执核账，逐笔核对 `reconcile` 所计的部分成功和未确认操作，包括复制、上传与一次性领取。备份未记录的步骤仍有可能已在原库提交。禁止直接重发或再次出示旧密钥与链接。
+5. 保持出站隔离，先按关闭配置启动，核实日志中的两个开关为关闭。等待 Webhook 首次补链丢弃历史积压，复查脚本末尾查询中的 `queued_deliveries` 与 `queued_previews`，完成旧目标和客户端登记、回调的复核后方可放行。沿用原规范源时验证旧码、令牌和待办均不可复用，用户重新授权后才能使用。预发和演练的投递保持关闭。
 
 ## 链接抓取与出站安全
 

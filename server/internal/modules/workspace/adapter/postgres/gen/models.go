@@ -25,16 +25,17 @@ type Workspace struct {
 }
 
 type WorkspaceMember struct {
-	ID          uuid.UUID
-	WorkspaceID uuid.UUID
-	MemberID    uuid.UUID
-	Role        int16
-	IsActive    bool
-	CreatedByID *uuid.UUID
-	UpdatedByID *uuid.UUID
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-	DeletedAt   *time.Time
+	ID              uuid.UUID
+	WorkspaceID     uuid.UUID
+	MemberID        uuid.UUID
+	Role            int16
+	IsActive        bool
+	CreatedByID     *uuid.UUID
+	UpdatedByID     *uuid.UUID
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+	DeletedAt       *time.Time
+	MembershipEpoch int64
 }
 
 type WorkspaceMemberInvite struct {
@@ -48,6 +49,11 @@ type WorkspaceMemberInvite struct {
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 	DeletedAt   *time.Time
+}
+
+type WorkspacePermissionGuard struct {
+	WorkspaceID uuid.UUID
+	UserID      uuid.UUID
 }
 
 type WorkspaceUserProperty struct {

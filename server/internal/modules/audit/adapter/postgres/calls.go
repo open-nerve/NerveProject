@@ -95,10 +95,8 @@ func (s *Store) ListCalls(ctx context.Context, actorID uuid.UUID, tokenID *uuid.
 	return out, nil
 }
 
-// ExpireLogs deletes, in one statement committed on its own, at most batch
-// of the calls created before before, the oldest first, passing over a row
-// another transaction holds, and answers how many (calls.sql, M8 P3a spec
-// §2.4): cleanup.expire_logs's batch.
+// ExpireLogs shares the cleanup budget across all audit tables.
+// Each table uses a bounded DELETE and skips rows held elsewhere.
 func (s *Store) ExpireLogs(ctx context.Context, before time.Time, batch int) (int, error) {
 	if batch < 1 || batch > math.MaxInt32 {
 		return 0, fmt.Errorf("expire the api calls: the batch must be from 1 to 2147483647, got %d", batch)
@@ -107,5 +105,19 @@ func (s *Store) ExpireLogs(ctx context.Context, before time.Time, batch int) (in
 	if err != nil {
 		return 0, fmt.Errorf("expire the api calls before %s: %w", before.Format(time.RFC3339Nano), err)
 	}
-	return int(n), nil
+	if n >= int64(batch) {
+		return int(n), nil
+	}
+	events, err := s.q.ExpireDelegationEvents(ctx, gen.ExpireDelegationEventsParams{BeforeTime: before, Batch: int32(batch) - int32(n)})
+	n += events
+	if err != nil || n >= int64(batch) {
+		return int(n), err
+	}
+	calls, err := s.q.ExpireMCPCalls(ctx, gen.ExpireMCPCallsParams{BeforeTime: before, Batch: int32(batch) - int32(n)})
+	n += calls
+	if err != nil || n >= int64(batch) {
+		return int(n), err
+	}
+	receipts, err := s.q.ExpireOperationEvents(ctx, gen.ExpireOperationEventsParams{BeforeTime: before, Batch: int32(batch) - int32(n)})
+	return int(n + receipts), err
 }

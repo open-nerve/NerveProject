@@ -83,3 +83,19 @@ func TestAuthenticatePassesErrorsThrough(t *testing.T) {
 		})
 	}
 }
+
+func TestRESTRejectsDelegatedOrAmbiguousCredentials(t *testing.T) {
+	user, session, pat, grant := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	for _, actor := range []shared.Actor{
+		{UserID: user, GrantID: grant},
+		{UserID: user, GrantID: grant, SessionID: session},
+		{UserID: user, APITokenID: pat, SessionID: session},
+		{UserID: user}, {SessionID: session},
+	} {
+		ctx, key, err := authn.New(fakeUseCase{token: "fixture", actor: actor}).Authenticate(t.Context(), "fixture")
+		var problem *shared.Error
+		if ctx != nil || key != "" || !errors.As(err, &problem) || problem.Code != shared.CodeUnauthorized {
+			t.Error("accepted a credential outside REST")
+		}
+	}
+}

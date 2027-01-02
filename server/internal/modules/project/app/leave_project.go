@@ -50,6 +50,9 @@ func (u *LeaveProject) Execute(ctx context.Context, projectID uuid.UUID) error {
 				return domain.ErrSoleAdmin
 			}
 		}
-		return u.members.EndMember(ctx, projectID, actor.UserID, actor.UserID, u.clock.Now())
+		if err := u.members.EndMember(ctx, projectID, actor.UserID, actor.UserID, u.clock.Now()); err != nil {
+			return err
+		}
+		return u.locks.members.ProtectChanges(ctx, h.project.WorkspaceID, []uuid.UUID{actor.UserID})
 	})
 }

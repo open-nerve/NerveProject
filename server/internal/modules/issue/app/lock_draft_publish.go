@@ -44,6 +44,6 @@ func (l DraftLocks) publish(ctx context.Context, actor shared.Actor, id uuid.UUI
 		if err != nil {
 			return err
 		}
-		return fn(ctx, publishHeld{Draft: d, Issue: h})
+		return nativeLocked(ctx, func(ctx context.Context) error { return fn(ctx, publishHeld{Draft: d, Issue: h}) })
 	})
 }

@@ -194,6 +194,8 @@ type Deps struct {
 
 // Module is the planning module.
 type Module struct {
+	commands        app.CommandChecks
+	rollover        *app.TransferCycleIssues
 	uc              httpadapter.UseCases
 	crawlLink       *app.CrawlLink
 	deleteRows      *rowdeletion.Worker[riveradapter.DeleteRowsArgs]
@@ -210,7 +212,10 @@ func New(d Deps) *Module {
 	links := app.ModuleLinkDeps{Locks: locks, Links: store, Crawls: riveradapter.NewLinkCrawls(d.LinkCrawls), Clock: d.Clock}
 	pageReads := app.GetPreferencesDeps{Reads: reads, Preferences: store}
 	pageWrites := app.UpdatePreferencesDeps{Locks: locks, Settings: d.ListSettings, Clock: d.Clock, Preferences: store}
-	return &Module{
+	rollover := app.NewTransferCycleIssues(app.TransferCycleIssuesDeps{Locks: locks, Cycles: store, Groups: d.Projects,
+		Items: d.IssueStats, Issues: d.IssueTransfer, Clock: d.Clock})
+	return &Module{rollover: rollover,
+		commands: app.CommandChecks{Locks: locks, Store: store, Items: d.IssueStats, Clock: d.Clock},
 		uc: httpadapter.UseCases{
 			ListCycles: app.NewListCycles(app.ListCyclesDeps{Reads: reads, Cycles: store, Groups: d.Projects, Stats: d.IssueStats, Snapshots: store,
 				Clock: d.Clock}),
@@ -232,8 +237,7 @@ func New(d Deps) *Module {
 			DeleteModuleLink: app.NewDeleteModuleLink(links),
 			ListModuleLinks:  app.NewListModuleLinks(app.ListModuleLinksDeps{Reads: reads, Links: store}),
 
-			TransferCycleIssues: app.NewTransferCycleIssues(app.TransferCycleIssuesDeps{Locks: locks, Cycles: store, Groups: d.Projects,
-				Items: d.IssueStats, Issues: d.IssueTransfer, Clock: d.Clock}),
+			TransferCycleIssues: rollover,
 
 			GetCycleProgress: app.NewGetCycleProgress(app.GetCycleProgressDeps{Reads: reads, Groups: d.Projects, Stats: d.IssueStats,
 				Snapshots: store, Clock: d.Clock}),

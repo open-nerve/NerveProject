@@ -56,6 +56,7 @@ func jobPolicies(c *config.Config) []jobPolicy {
 		// Periodic, at least hourly: the next interval's run is the retry.
 		{"asset.cleanup", "periodic", 1, files, "patient", &c.Files.CleanupInterval},
 		{"cleanup.expire_logs", "periodic", 1, c.Cleanup.ExpireLogsBudget + rest, "", &c.Cleanup.ExpireLogsInterval},
+		{"mcp.recover_operations", "periodic", 1, 30 * time.Second, "jobs", &c.MCP.RecoveryInterval},
 		{"identity.cleanup_expired_sessions", "periodic", 1, time.Minute, "", &c.Auth.SessionCleanupInterval},
 		{"planning.freeze_cycles", "periodic", 1, 15*time.Minute + rest, "jobs", &c.Planning.FreezeInterval},
 		{"webhook.relink", "periodic", 1, 30 * time.Second, "patient", &c.Webhook.RelinkInterval},

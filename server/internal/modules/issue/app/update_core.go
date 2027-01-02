@@ -79,7 +79,7 @@ type named struct {
 // it. The answer is the work item as stored, read back, as the caller
 // sees it then (Answers.seenAt); when nothing is written, as read, at the
 // moment of Answers' clock (Answers.seenOne).
-func (u *IssueUpdate) updateLocked(ctx context.Context, actorID uuid.UUID, h held, p domain.IssuePatch, clock Clock, lead []shared.Change) (domain.Issue, error) {
+func (u *IssueUpdate) updateLocked(ctx context.Context, actorID uuid.UUID, h held, p domain.IssuePatch, clock Clock, lead []shared.Change, effect *WorkResult) (domain.Issue, error) {
 	id := h.issue.ID
 	answered, old, err := asAnswered(ctx, u.d.Issues, h, actorID, p)
 	if err != nil {
@@ -93,6 +93,17 @@ func (u *IssueUpdate) updateLocked(ctx context.Context, actorID uuid.UUID, h hel
 			c.Description = &clean
 		}
 		q.ImageIDs = clean.ImageIDs
+	}
+	// For a delegated patch, capture the same decision that controls the
+	// write. A timestamp comparison would miss two changes at one tick.
+	// The caller discards these facts on any error, including commit.
+	if effect != nil {
+		effect.Before = workSummary(h.issue)
+		effect.Before.Subscribed, err = u.d.Answers.issues.IsSubscribed(ctx, id, actorID)
+		if err != nil {
+			return domain.Issue{}, err
+		}
+		effect.Changed = !c.None()
 	}
 	if c.None() {
 		// An unchanged legacy body can still contain an unbound reference.

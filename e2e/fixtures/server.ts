@@ -26,6 +26,8 @@ export const nerveFixtureTimeoutMs = readyTimeoutMs + stopTimeoutMs + 10_000;
 
 /** How the fixture configures a nerve process. */
 export interface NerveOptions {
+  /** Private stories discard stdout/stderr before any log file is created. */
+  silent?: boolean;
   /**
    * As a deployment runs it: the base configuration, with neither NERVE_ENV=test nor the test upload capacity.
    * env then carries every setting the deployment makes, NERVE_ENV among them.
@@ -100,7 +102,7 @@ export async function startNerve(
   const addrFile = logFile.replace(/\.log$/, "") + ".addr";
   const storageRoot = env.NERVE_FILES__LOCAL__ROOT ?? path.resolve(logFile.replace(/\.log$/, "") + ".files");
   rmSync(addrFile, { force: true });
-  const log = openSync(logFile, "w");
+  const log = options.silent ? "ignore" : openSync(logFile, "w");
   const child = spawn(options.program ?? binary, ["serve"], {
     env: {
       ...nerveEnv(databaseUrl, options),
@@ -112,7 +114,7 @@ export async function startNerve(
     },
     stdio: ["ignore", log, log],
   });
-  closeSync(log); // the child has its own copy
+  if (typeof log === "number") closeSync(log); // the child has its own copy
   // A spawn failure (ENOENT/EACCES) emits "error" instead of "exit"; capture it
   // so waitUntilReady can surface it through the same log-path error below.
   let spawnError: Error | undefined;

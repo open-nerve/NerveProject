@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/open-nerve/NerveProject/server/internal/modules/audit"
 	"github.com/open-nerve/NerveProject/server/internal/modules/identity"
 	"github.com/open-nerve/NerveProject/server/internal/modules/project"
 	"github.com/open-nerve/NerveProject/server/internal/modules/workspace"
@@ -35,7 +36,7 @@ func Users(ctx context.Context, cfg config.Config, logOut, out io.Writer, cmd Us
 	defer pool.Close()
 	businessClock := newClock(cfg)
 	admin := identity.NewAdmin(identity.AdminDeps{
-		Ports:    identity.Provide(pool),
+		Ports:    identity.ProvideWithAudit(pool, audit.Provide(pool)),
 		Tx:       newCommandTx(pool, cfg.Database),
 		Clock:    businessClock,
 		Logger:   logger,

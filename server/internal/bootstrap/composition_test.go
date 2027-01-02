@@ -104,7 +104,8 @@ func TestTheAppDoesNotStartWithoutAWorkerForWhatItEnqueues(t *testing.T) {
 // (issueDeps and the like), and changes the ports it replaces or watches: the
 // rest are wired as nerve serve wires them.
 func composedOn(pool *pgxpool.Pool, cfg config.Config) composition {
-	c, err := compose(base{cfg: cfg, logger: slog.New(slog.DiscardHandler), pool: pool, businessClock: newClock(cfg), tx: newTransactions(pool, cfg.Database)})
+	c, err := compose(base{cfg: cfg, logger: slog.New(slog.DiscardHandler), pool: pool, businessClock: newClock(cfg), tx: newTransactions(pool, cfg.Database),
+		limiter: ratelimit.New(time.Now)})
 	if err != nil {
 		panic(err)
 	}

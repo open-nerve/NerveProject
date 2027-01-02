@@ -9,7 +9,7 @@ import (
 func checkContentRows(q ContentBindRequest, rows []domain.Asset) error {
 	images, attachments := assetIDSet(q.ImageIDs), assetIDSet(q.AttachmentIDs)
 	description, attachment := domain.IssueDescription, domain.IssueAttachment
-	if q.Host.CommentID != uuid.Nil() {
+	if q.NewComment || q.Host.CommentID != uuid.Nil() {
 		description, attachment = domain.CommentDescription, domain.CommentAttachment
 	}
 	// Check the entire visibility boundary before disclosing publication state.

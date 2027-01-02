@@ -101,6 +101,9 @@ func (l Locks) run(ctx context.Context, actor shared.Actor, w write, fn func(ctx
 		if err != nil {
 			return err
 		}
+		if err := shared.ProtectDelegatedChange(ctx); err != nil {
+			return err
+		}
 		return fn(ctx, h)
 	})
 }
@@ -122,8 +125,15 @@ func (l Locks) share(ctx context.Context, actor shared.Actor, action shared.Acti
 		if err != nil {
 			return err
 		}
-		h, err := see(ctx, l.objects, l.auth, actor, action, n, pre.projectID, l.projects.Share)
+		acquire := l.projects.Share
+		if shared.DelegatedChange(ctx) {
+			acquire = l.projects.Lock
+		}
+		h, err := see(ctx, l.objects, l.auth, actor, action, n, pre.projectID, acquire)
 		if err != nil {
+			return err
+		}
+		if err := shared.ProtectDelegatedChange(ctx); err != nil {
 			return err
 		}
 		return fn(ctx, h)

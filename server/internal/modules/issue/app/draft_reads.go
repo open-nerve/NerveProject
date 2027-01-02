@@ -24,6 +24,12 @@ type ListDrafts struct{ d ListDraftsDeps }
 
 func NewListDrafts(d ListDraftsDeps) *ListDrafts { return &ListDrafts{d: d} }
 func (u *ListDrafts) Execute(ctx context.Context, slug string, limit *int, cursor *string) (DraftPage, error) {
+	return u.InScope(ctx, slug, limit, cursor, uuid.Nil(), true)
+}
+
+// InScope intersects the visible draft directory before counting and
+// paginating. Projectless rows require an explicit full-workspace scope.
+func (u *ListDrafts) InScope(ctx context.Context, slug string, limit *int, cursor *string, project uuid.UUID, allowUnassigned bool) (DraftPage, error) {
 	actor, err := shared.RequireActor(ctx)
 	if err != nil {
 		return DraftPage{}, err
@@ -52,7 +58,17 @@ func (u *ListDrafts) Execute(ctx context.Context, slug string, limit *int, curso
 		if err != nil {
 			return err
 		}
-		rows, total, err := u.d.Drafts.ListDrafts(ctx, DraftListRead{WorkspaceID: wid, ActorID: actor.UserID, ProjectIDs: ids, After: after, Limit: size + 1})
+		if shared.ProjectScoped(ctx) || project != uuid.Nil() {
+			selected := make([]uuid.UUID, 0, len(ids))
+			for _, id := range ids {
+				if _, ok := shared.ProjectBoundary(ctx, actor.UserID, wid, id); ok && (project == uuid.Nil() || id == project) {
+					selected = append(selected, id)
+				}
+			}
+			ids = selected
+		}
+		rows, total, err := u.d.Drafts.ListDrafts(ctx, DraftListRead{ProjectOnly: !allowUnassigned || project != uuid.Nil(), WorkspaceID: wid, ActorID: actor.UserID,
+			ProjectIDs: ids, After: after, Limit: size + 1})
 		if err != nil {
 			return err
 		}

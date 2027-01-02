@@ -89,7 +89,7 @@ func TestEndMember(t *testing.T) {
 			if got, want := stamp(t, pool, "workspace_members", bobIn.ID), fmt.Sprintf("active at %s by %s", at(t, pool, now), bob); got != want {
 				t.Fatalf("bob's membership of acme before: %s, want %s", got, want)
 			}
-			before := tableRows(t, pool, "workspace_members", []uuid.UUID{bobIn.ID}, "is_active", "updated_at", "updated_by_id")
+			before := tableRows(t, pool, "workspace_members", []uuid.UUID{bobIn.ID}, "is_active", "membership_epoch", "updated_at", "updated_by_id")
 			later := now.Add(time.Hour)
 
 			if err := s.EndMember(context.Background(), acme.ID, bob, alice, later); err != nil {
@@ -99,7 +99,11 @@ func TestEndMember(t *testing.T) {
 			if got, want := stamp(t, pool, "workspace_members", bobIn.ID), fmt.Sprintf("ended at %s by %s", at(t, pool, later), alice); got != want {
 				t.Errorf("bob's membership of acme: %s, want %s", got, want)
 			}
-			if after := tableRows(t, pool, "workspace_members", []uuid.UUID{bobIn.ID}, "is_active", "updated_at", "updated_by_id"); after != before {
+			var epoch int64
+			if err := pool.QueryRow(t.Context(), "SELECT membership_epoch FROM workspace_members WHERE id=$1", bobIn.ID).Scan(&epoch); err != nil || epoch != 2 {
+				t.Fatalf("membership generation after ending = %d, %v", epoch, err)
+			}
+			if after := tableRows(t, pool, "workspace_members", []uuid.UUID{bobIn.ID}, "is_active", "membership_epoch", "updated_at", "updated_by_id"); after != before {
 				t.Errorf("the memberships, bob's in acme without the columns written:\n%s\nwant them as they were:\n%s", after, before)
 			}
 			before = tableRows(t, pool, "workspace_members", nil)

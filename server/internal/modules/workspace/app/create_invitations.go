@@ -63,14 +63,19 @@ func (u *CreateWorkspaceInvitations) Execute(ctx context.Context, slug string, b
 	}
 	var stored []domain.Invitation
 	err = u.d.Tx.WithinTx(ctx, func(ctx context.Context) error {
-		if err := u.d.Caller.LockCaller(ctx, actor, now); err != nil {
-			return err
+		if actor.GrantID == uuid.Nil() {
+			if err := u.d.Caller.LockCaller(ctx, actor, now); err != nil {
+				return err
+			}
 		}
 		id, _, err := lockAndDecide(ctx, u.d.Invitations.ShareWorkspaceBySlug, u.d.Auth, actor, slug, domain.ActionInvitationCreate)
 		if err != nil {
 			return err
 		}
-		if err := u.checkAddresses(ctx, id, batch); err != nil {
+		if err := CheckInvitationAddresses(ctx, u.d.Invitations, u.d.Profiles, id, batch); err != nil {
+			return err
+		}
+		if err := protectMemberAdmin(ctx, actor); err != nil {
 			return err
 		}
 		for i := range rows {
@@ -99,14 +104,14 @@ func (u *CreateWorkspaceInvitations) Execute(ctx context.Context, slug string, b
 	return u.tokens.withTokens(out), nil
 }
 
-// checkAddresses refuses, as one 422, each address of the batch that an
+// CheckInvitationAddresses refuses, as one 422, each address of the batch that an
 // active member of the workspace has (not_allowed: an invitation never
 // changes an active membership) or an undeleted invitation of it has,
 // pending or declined (duplicate) (M3 design 3.8). The members' addresses
 // come through MemberProfiles, without a lock: Accounts is only ever a
 // transaction's first lock (3.6 convention 1).
-func (u *CreateWorkspaceInvitations) checkAddresses(ctx context.Context, workspaceID uuid.UUID, batch []domain.NewInvitation) error {
-	members, err := u.d.Invitations.ListMembers(ctx, workspaceID)
+func CheckInvitationAddresses(ctx context.Context, store InvitationCreator, users MemberProfiles, workspaceID uuid.UUID, batch []domain.NewInvitation) error {
+	members, err := store.ListMembers(ctx, workspaceID)
 	if err != nil {
 		return err
 	}
@@ -116,7 +121,7 @@ func (u *CreateWorkspaceInvitations) checkAddresses(ctx context.Context, workspa
 			active = append(active, m.MemberID)
 		}
 	}
-	profiles, err := u.d.Profiles.PublicProfiles(ctx, active)
+	profiles, err := users.PublicProfiles(ctx, active)
 	if err != nil {
 		return err
 	}
@@ -124,7 +129,7 @@ func (u *CreateWorkspaceInvitations) checkAddresses(ctx context.Context, workspa
 	for _, p := range profiles {
 		memberAddresses[p.Email] = true
 	}
-	invitations, err := u.d.Invitations.ListInvitations(ctx, workspaceID)
+	invitations, err := store.ListInvitations(ctx, workspaceID)
 	if err != nil {
 		return err
 	}

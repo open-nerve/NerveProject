@@ -33,6 +33,9 @@ sql:
       - migrations/sql/00030_identity_purge_indexes.sql
       - migrations/sql/00035_identity_users_avatar_asset.sql
       - migrations/sql/00064_identity_api_tokens_moments.sql
+      - migrations/sql/00070_identity_clients.sql
+      - migrations/sql/00073_identity_delegation.sql
+      - migrations/sql/00079_identity_workspace_creation.sql
     queries: internal/modules/identity/adapter/postgres/queries
     gen:
       go:
@@ -49,6 +52,7 @@ sql:
       - migrations/sql/00031_workspace_purge_indexes.sql
       - migrations/sql/00036_workspace_workspaces_logo_asset.sql
       - migrations/sql/00061_workspace_workspace_member_invites_accepted.sql
+      - migrations/sql/00071_workspace_permission_guards.sql
     queries: internal/modules/workspace/adapter/postgres/queries
     gen:
       go:
@@ -70,6 +74,7 @@ sql:
       - migrations/sql/00045_project_project_user_properties_planning_display.sql
       - migrations/sql/00062_project_projects_logo_props_emoji.sql
       - migrations/sql/00065_project_project_user_properties_sort_order_index.sql
+      - migrations/sql/00072_project_membership_epoch.sql
     queries: internal/modules/project/adapter/postgres/queries
     gen:
       go:
@@ -138,6 +143,7 @@ sql:
     schema:
       - migrations/sql/00049_notification_notifications.sql
       - migrations/sql/00067_notification_inbox_read_indexes.sql
+      - migrations/sql/00077_notification_mark_batches.sql
     queries: internal/modules/notification/adapter/postgres/queries
     gen:
       go:
@@ -175,10 +181,25 @@ sql:
   - engine: postgresql
     schema:
       - migrations/sql/00059_audit_api_activity_logs.sql
+      - migrations/sql/00074_audit_delegation_events.sql
+      - migrations/sql/00075_audit_mcp_calls.sql
+      - migrations/sql/00080_audit_connection_history.sql
     queries: internal/modules/audit/adapter/postgres/queries
     gen:
       go:
         package: gen
         out: internal/modules/audit/adapter/postgres/gen
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true
+  - engine: postgresql
+    schema:
+      - migrations/sql/00076_mcp_operations.sql
+      - migrations/sql/00078_mcp_files.sql
+      - migrations/sql/00081_mcp_choices.sql
+    queries: internal/modules/mcp/adapter/postgres/queries
+    gen:
+      go:
+        package: gen
+        out: internal/modules/mcp/adapter/postgres/gen
         sql_package: pgx/v5
         emit_pointers_for_null_types: true

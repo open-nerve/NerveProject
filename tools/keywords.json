@@ -1,5 +1,5 @@
 {
-  "phase": "M9",
+  "phase": "M9/closeout",
   "files": {
     "web": {
       "why": "网页与它的几个包写的东西：代码（测试也算）、JSON、样式，加上给它们列环境变量与依赖的两份配置",
@@ -2463,7 +2463,7 @@
     {
       "id": "site-storage",
       "phase": "M8/P7",
-      "why": "站内存储只经 @nerve/hooks 的 siteStorage（site-storage.ts）：用户或策略可以不许本站存数据，这时读 localStorage 这个属性本身就抛错，存满了写也抛错；直接用它的地方各自接或不接，漏接的一处就让页面的那一块坏掉（插入标注块原先就是这样）。siteStorage 在浏览器不存时改由页面的内存记着。sessionStorage 同样会抛，没有共用的一层。规则管应用与各包的源码；行首是注释的行、测试与替身不算，site-storage.ts 自己放行。确有理由直接用的写例外",
+      "why": "站内存储只经 @nerve/hooks 的 siteStorage（site-storage.ts）：用户或策略可以不许本站存数据，这时读 localStorage 这个属性本身就抛错，存满了写也抛错；直接用它的地方各自接或不接，漏接的一处就让页面的那一块坏掉（插入标注块原先就是这样）。siteStorage 在浏览器不存时改由页面的内存记着。仅当前标签内的交互定位值走 updateTabItem，sessionStorage 不可用时停止，不允许跨标签或内存回退。规则管应用与各包的源码；行首是注释的行、测试与替身不算，site-storage.ts 自己放行。确有理由直接用的写例外",
       "files": "source",
       "but": ["web/packages/hooks/src/site-storage.ts"],
       "content": {
@@ -2686,22 +2686,6 @@
       "until": "never"
     },
     {
-      "rule": "date-writing",
-      "path": "web/apps/web/core/components/home/user-greetings.tsx",
-      "match": "Intl.DateTimeFormat(",
-      "count": 1,
-      "reason": "首页的问候按账户的时区写此刻的日子与钟点，datetime.ts 只写浏览器的时区；语言由它自己给。M9 收尾复核",
-      "until": "M9/closeout"
-    },
-    {
-      "rule": "date-writing",
-      "path": "web/apps/web/core/components/workspace-notifications/card/snooze-time.ts",
-      "match": "Intl.DateTimeFormat(",
-      "count": 1,
-      "reason": "暂缓到的钟点按语言写成 12 或 24 小时制，datetime.ts 只有 24 小时制；语言由调用处给。M9 收尾复核",
-      "until": "M9/closeout"
-    },
-    {
       "rule": "untranslated-text",
       "path": "web/apps/web/core/components/issues/peek-overview/view.tsx",
       "match": "title: \"Not found\" }) : undefined);",
@@ -2799,14 +2783,6 @@
     },
     {
       "rule": "project-address-route",
-      "path": "web/apps/web/core/components/breadcrumbs/project.tsx",
-      "match": "currentProjectDetails",
-      "count": 6,
-      "reason": "局部变量恰好同名：值是 getProjectById(projectId)，projectId 由页面给，不读 router store。M9 收尾复核",
-      "until": "M9/closeout"
-    },
-    {
-      "rule": "project-address-route",
       "path": "web/apps/web/core/components/dropdowns/project/dropdown.tsx",
       "match": "{ joinedProjectIds, getProjectById } =",
       "count": 1,
@@ -2820,14 +2796,6 @@
       "count": 1,
       "reason": "joinedProjectIds 是项目 store 自己的 getter，按 router store 的工作区列出加入的项目；首页的入门只看有没有加入过项目，不拿它当页面的地址",
       "until": "never"
-    },
-    {
-      "rule": "project-address-route",
-      "path": "web/apps/web/core/components/issues/issue-detail-widgets/sub-issues/title-actions.tsx",
-      "match": "projectMemberIds",
-      "count": 2,
-      "reason": "局部变量恰好同名：值是 getProjectMemberIds(projectId, false)，projectId 由工作项给，不读 router store。M9 收尾复核",
-      "until": "M9/closeout"
     },
     {
       "rule": "project-address-route",
@@ -2847,43 +2815,11 @@
     },
     {
       "rule": "project-address-route",
-      "path": "web/apps/web/core/components/navigation/project-header.tsx",
-      "match": "currentProjectDetails",
-      "count": 5,
-      "reason": "局部变量恰好同名：值是 getProjectById(projectId)，projectId 由页签栏给，不读 router store。M9 收尾复核",
-      "until": "M9/closeout"
-    },
-    {
-      "rule": "project-address-route",
       "path": "web/apps/web/core/components/power-k/ui/pages/open-entity/projects-menu.tsx",
       "match": "{ loader, joinedProjectIds, getProjectById } =",
       "count": 1,
       "reason": "joinedProjectIds 是项目 store 自己的 getter，按 router store 的工作区列出加入的项目；命令面板的“打开项目”列出可以去的项目，不拿它当页面的地址",
       "until": "never"
-    },
-    {
-      "rule": "project-address-route",
-      "path": "web/apps/web/core/components/project/confirm-project-member-remove.tsx",
-      "match": "currentProjectDetails",
-      "count": 2,
-      "reason": "局部变量恰好同名：值是 getProjectById(projectId)，projectId 由路由给，不读 router store。M9 收尾复核",
-      "until": "M9/closeout"
-    },
-    {
-      "rule": "project-address-route",
-      "path": "web/apps/web/core/components/project/project-feature-update.tsx",
-      "match": "currentProjectDetails",
-      "count": 4,
-      "reason": "局部变量恰好同名：值是 getProjectById(projectId)，projectId 由新建项目的弹窗给，是刚建的那个给，不读 router store。M9 收尾复核",
-      "until": "M9/closeout"
-    },
-    {
-      "rule": "project-address-route",
-      "path": "web/apps/web/core/components/project/settings/features-list.tsx",
-      "match": "currentProjectDetails",
-      "count": 2,
-      "reason": "局部变量恰好同名：值是 getProjectById(projectId)，projectId 由画它的一处给，不读 router store。M9 收尾复核",
-      "until": "M9/closeout"
     },
     {
       "rule": "project-address-route",

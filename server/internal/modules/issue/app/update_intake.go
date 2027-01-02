@@ -66,7 +66,7 @@ func (u *UpdateIntakeIssue) Execute(ctx context.Context, id uuid.UUID, edit doma
 		if err := h.issue.Intake.CheckOpen(); err != nil {
 			return err
 		}
-		updated, err = u.d.Update.updateLocked(ctx, actor.UserID, h, p, u.d.Clock, nil)
+		updated, err = u.d.Update.updateLocked(ctx, actor.UserID, h, p, u.d.Clock, nil, nil)
 		return err
 	})
 	if err != nil {

@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { renderLocalTime } from "@nerve/utils";
+
 /** A day of 24 hours, in milliseconds. */
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -60,8 +62,7 @@ export const snoozeSlots = (day: Date | null, now: Date): string[] =>
  * @description a moment's time of day in the browser's zone as the locale says it (Intl): in 12 hours in English, in 24
  * in Chinese; a half hour of the custom snooze's (slotLabel) and the time a card is snoozed till alike (R15)
  */
-export const timeLabel = (moment: Date, locale: string): string =>
-  new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit" }).format(moment);
+export const timeLabel = renderLocalTime;
 
 /** @description a half hour as the locale says it (timeLabel) */
 export function slotLabel(slot: string, locale: string): string {

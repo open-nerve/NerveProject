@@ -10,7 +10,8 @@ import { hydrateRoot } from "react-dom/client";
 import { HydratedRouter } from "react-router/dom";
 
 import polyfills from "@/lib/polyfills";
-import { startTabSession } from "@/lib/auth/api-client";
+import { startTabSession, tokenManager } from "@/lib/auth/api-client";
+import { captureRequest, retainRequest } from "@/lib/connection-request";
 import {
   isRouteFileError,
   isStaleAssetError,
@@ -19,6 +20,11 @@ import {
 } from "@/lib/stale-asset-error";
 
 void polyfills;
+captureRequest();
+tokenManager.subscribe(() => {
+  const { status, loginId } = tokenManager.state;
+  if (status === "signed-in" || status === "signed-out") retainRequest(loginId);
+});
 
 // The session of the tab, before app/layout.tsx is loaded, whose stores are that session's (store-provider.tsx). Neither
 // this file nor root.tsx, which runs before it, may bring the stores' provider in: it makes the first of them at once.

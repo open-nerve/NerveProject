@@ -41,6 +41,10 @@ func (a *Authenticator) Authenticate(ctx context.Context, token string) (context
 	if err != nil {
 		return nil, "", err
 	}
+	// Only one native credential may cross the REST authentication boundary.
+	if actor.UserID == uuid.Nil() || actor.GrantID != uuid.Nil() || (actor.APITokenID == uuid.Nil()) == (actor.SessionID == uuid.Nil()) {
+		return nil, "", shared.Unauthenticated()
+	}
 	key := "session:" + actor.SessionID.String()
 	if actor.APITokenID != uuid.Nil() {
 		key = "pat:" + actor.APITokenID.String()

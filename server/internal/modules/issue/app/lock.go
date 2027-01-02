@@ -32,6 +32,9 @@ import (
 // (lock_share.go). issue.New builds one Locks for every use case: none
 // holds an Authorizer, a write gate or a transaction of its own.
 type Locks struct {
+	// Only a per-call copy can have scope. Keep this local to the
+	// command: event consumers make their own decisions for their actors.
+	scope    *WorkScope
 	projects ProjectGate
 	issues   IssueReader
 	auth     shared.Authorizer
@@ -118,7 +121,7 @@ func (l Locks) run(ctx context.Context, actor shared.Actor, w write, fn func(ctx
 		if err := w.whenArchived().refuse(h); err != nil {
 			return err
 		}
-		return fn(ctx, h)
+		return nativeLocked(ctx, func(ctx context.Context) error { return fn(ctx, h) })
 	})
 }
 
@@ -202,7 +205,13 @@ func (l Locks) seeWorkspace(ctx context.Context, actor shared.Actor, action shar
 // notFound; a role the rule does not allow is the Authorizer's
 // shared.Forbidden. It answers the Authorizer's grant.
 func (l Locks) authorize(ctx context.Context, actor shared.Actor, action shared.Action, target shared.Target, notFound error) (shared.Grant, error) {
+	if l.scope != nil && !l.scope.includes(target) {
+		return shared.Grant{}, notFound
+	}
 	grant, err := l.auth.Authorize(ctx, actor, action, target)
+	if l.scope != nil && l.scope.OwnOnly {
+		grant.OwnOnly = true
+	}
 	if errors.Is(err, shared.ErrNotVisible) {
 		return shared.Grant{}, notFound
 	}

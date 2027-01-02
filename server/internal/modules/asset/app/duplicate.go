@@ -67,7 +67,10 @@ func (u *Duplicate) Execute(ctx context.Context, sourceID uuid.UUID, in domain.D
 			return err
 		}
 		target, err = u.d.Creator.CreateAsset(ctx, target)
-		return err
+		if err != nil {
+			return err
+		}
+		return reservedFile(ctx, target, candidate.Key.ObjectID(), candidate.LeaseUntil, nil)
 	})
 	if err != nil {
 		if target.ID != uuid.Nil() { // the commit may have made it, its answer lost
@@ -125,7 +128,7 @@ func (u *Duplicate) finish(ctx context.Context, actor shared.Actor, source, targ
 			return err
 		}
 		result, err = u.d.Publication.Bind(ctx, result, actor.UserID, held.At)
-		return err
+		return finishedFile(ctx, result, err)
 	})
 	if err != nil {
 		return domain.Asset{}, err
@@ -143,12 +146,21 @@ func (u *Duplicate) finish(ctx context.Context, actor shared.Actor, source, targ
 func (u *Duplicate) withdraw(ctx context.Context, actor shared.Actor, target domain.Asset) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), u.d.OperationTimeout)
 	defer cancel()
+	if actor.GrantID != uuid.Nil() {
+		// The original, two-host authorization can expire or be revoked while
+		// storage runs. Only the pending reservation may be withdrawn then.
+		ctx = WithFileGuard(ctx, withdrawalGuard(actor, target))
+	}
 	request := HostRequest{Scope: target.Placement.Scope, Intent: RemoveAsset}
 	err := u.d.Access.Within(ctx, actor, []HostRequest{request}, nil, func(ctx context.Context, held AccessHeld) error {
 		rows, err := u.d.Locks.LockAssets(ctx, []uuid.UUID{target.ID})
-		if err != nil || len(rows) == 0 || rows[0].Uploaded || !rows[0].MarkDeleted(domain.DeletionStamp{At: held.At, By: &actor.UserID}) {
+		if err != nil || len(rows) == 0 || rows[0].Uploaded || rows[0].DeletedAt != nil {
 			return err
 		}
+		if len(rows) != 1 || !pendingCopy(actor, target, rows[0], held.Hosts[0]) {
+			return domain.ErrAssetScopeChanged
+		}
+		rows[0].MarkDeleted(domain.DeletionStamp{At: held.At, By: &actor.UserID})
 		_, err = u.d.Writer.SaveAsset(ctx, rows[0])
 		return err
 	})
@@ -156,4 +168,29 @@ func (u *Duplicate) withdraw(ctx context.Context, actor shared.Actor, target dom
 		u.d.Logger.WarnContext(ctx, "failed copy of a file not deleted, left to the cleanup",
 			slog.String("asset_id", target.ID.String()), slog.Any("error", err))
 	}
+}
+
+// withdrawalGuard is scoped to the single host supplied to withdraw. It
+// cannot reserve or publish anything. The callback locks the target row
+// and checks the exact candidate before marking the copy deleted.
+func withdrawalGuard(actor shared.Actor, target domain.Asset) FileGuard {
+	return FileGuard{
+		Check: func(_ context.Context, hosts []Host, rows map[uuid.UUID]FileFacts) error {
+			if len(hosts) != 1 || len(rows) != 0 || !pendingCopy(actor, target, target, hosts[0]) {
+				return domain.ErrAssetScopeChanged
+			}
+			return nil
+		},
+		Finish: func(context.Context, FileFacts) error { return domain.ErrAssetScopeChanged },
+	}
+}
+
+func pendingCopy(actor shared.Actor, target, row domain.Asset, host Host) bool {
+	if target.ID == uuid.Nil() || row.ID != target.ID || row.Placement.UserID != actor.UserID || currentPlacement(target, row, host) != nil ||
+		row.Metadata.Origin != domain.OriginCopy || row.Metadata.Final != nil || row.Metadata.Staging != nil ||
+		row.Uploaded || row.BoundAt != nil || row.DeletedAt != nil || len(row.Metadata.Candidates) != 1 || len(target.Metadata.Candidates) != 1 {
+		return false
+	}
+	original, current := target.Metadata.Candidates[0], row.Metadata.Candidates[0]
+	return current.Phase == domain.ObjectActive && current.Key == original.Key && current.Key.AssetID() == row.ID && current.LeaseUntil.Equal(original.LeaseUntil)
 }

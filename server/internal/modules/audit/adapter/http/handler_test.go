@@ -45,6 +45,10 @@ const callsPath = "/api/v0/me/api-calls"
 // newServer serves the module's API over uc, as bootstrap mounts it.
 func newServer(t *testing.T, uc httpadapter.ListCallsUseCase) http.Handler {
 	t.Helper()
+	return serverWithHistory(t, uc, nil)
+}
+func serverWithHistory(t *testing.T, uc httpadapter.ListCallsUseCase, history httpadapter.HistoryUseCase) http.Handler {
+	t.Helper()
 	logger := slog.New(slog.DiscardHandler)
 	router := httpserver.NewRouter(logger)
 	limit := ratelimit.New(time.Now).Bucket("test", ratelimit.Rate{PerMinute: 600, Burst: 100})
@@ -55,7 +59,7 @@ func newServer(t *testing.T, uc httpadapter.ListCallsUseCase) http.Handler {
 	if err != nil {
 		t.Fatal(err)
 	}
-	httpadapter.Register(router, api, uc)
+	httpadapter.Register(router, api, uc, history)
 	return router
 }
 

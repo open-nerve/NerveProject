@@ -1,4 +1,4 @@
-import { type Browser, type BrowserContext, expect, type Page, type TestInfo } from "@playwright/test";
+import { type Browser, type BrowserContext, expect, type Page, test, type TestInfo } from "@playwright/test";
 
 import type { Api } from "./api";
 import {
@@ -79,7 +79,8 @@ interface OwnBrowser {
 
 /** A page of a browser of its own at the nerve of baseURL, signed out, on the clock of timezoneId when given. */
 export async function newBrowser(browser: Browser, baseURL: string, timezoneId?: string): Promise<OwnBrowser> {
-  const context = await browser.newContext({ baseURL, timezoneId });
+  const privateTLS = baseURL.startsWith("https://127.0.0.1:") && test.info().project.name === "mcp-webkit";
+  const context = await browser.newContext({ baseURL, timezoneId, ...(privateTLS && { ignoreHTTPSErrors: true }) });
   holdClicks(context);
   slowCpu(context);
   const faults = await watchForFaults(context);

@@ -8,6 +8,7 @@ import { expect, type TestInfo } from "@playwright/test";
 import type { QueryResultRow } from "pg";
 
 import type { Database } from "./db";
+import { privateProject } from "./mcp-privacy";
 
 // The compose projects of README's example compose that fixtures/compose.ts installs, backs up and restores on (M8 P7b
 // spec §2.6, §2.10, R4, R14). A project is a directory of its own under os.tmpdir() holding a byte copy of
@@ -35,9 +36,11 @@ export async function run(
   args: string[],
   options: { cwd?: string; env?: NodeJS.ProcessEnv; input?: string; timeout?: number } = {}
 ): Promise<string> {
-  const { cwd, env, input = "", timeout = 60_000 } = options;
+  // An empty string still causes a write on Node 24. A fast command like
+  // chmod can already have closed the pipe. Send only EOF without input.
+  const { cwd, env, input, timeout = 60_000 } = options;
   const child = promisify(execFile)(file, args, { cwd, env, timeout, killSignal: "SIGKILL", maxBuffer: 1 << 26 });
-  child.child.stdin?.end(input);
+  child.child.stdin?.end(input || undefined);
   try {
     return (await child).stdout;
   } catch (error) {
@@ -215,7 +218,7 @@ export async function removeProject(
 ): Promise<unknown[]> {
   const errors: unknown[] = [];
   const kept = (error: unknown) => errors.push(error);
-  if (up && failed) {
+  if (up && failed && !privateProject(info.project.name)) {
     await attach(info, `${prefix}.log`, project.compose(["logs", "--no-color"]), "text/plain").catch(kept);
     const dump = project.compose(["exec", "-T", "db", "pg_dump", "-U", "nerve", "nerve"]);
     await attach(info, `${prefix}.sql`, dump, "application/sql").catch(kept);

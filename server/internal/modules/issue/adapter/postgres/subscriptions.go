@@ -33,7 +33,8 @@ func (s *Store) ShareIssue(ctx context.Context, id uuid.UUID) (app.SharedIssue, 
 // RemoveSubscriber soft-deletes the work item's one undeleted row of the
 // subscriber r names, at r's moment and by r's account; none for none.
 func (s *Store) RemoveSubscriber(ctx context.Context, r app.SubscriberRemoval) error {
-	err := s.queries(ctx).RemoveSubscriber(ctx, gen.RemoveSubscriberParams{IssueID: r.IssueID, SubscriberID: r.SubscriberID, By: r.By, At: r.At})
+	count, err := s.queries(ctx).RemoveSubscriber(ctx, gen.RemoveSubscriberParams{IssueID: r.IssueID, SubscriberID: r.SubscriberID, By: r.By, At: r.At})
+	app.ObserveSubscribers(ctx, count)
 	if err != nil {
 		return fmt.Errorf("remove subscriber %s of work item %s: %w", r.SubscriberID, r.IssueID, err)
 	}

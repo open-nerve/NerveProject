@@ -81,7 +81,7 @@ func (h handler) DeleteFavorite(ctx context.Context, req gen.DeleteFavoriteReque
 // as given, each other field nil when it is left out; the use case checks
 // each by the kind.
 func newFavorite(b gen.FavoriteCreate) domain.NewFavorite {
-	return domain.NewFavorite{Kind: domain.FavoriteKind(b.EntityType), EntityID: b.EntityID, Name: b.Name, ParentID: b.ParentID}
+	return domain.NewFavorite{Kind: domain.FavoriteKind(b.EntityType), EntityID: b.EntityID, Name: b.Name, ParentID: b.ParentID, Sequence: nil}
 }
 
 // favoritePatch is b as the use case takes it, unchecked (spec 2.4): a

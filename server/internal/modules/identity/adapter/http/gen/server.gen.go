@@ -35,6 +35,42 @@ func (e AuthTokensTokenType) Valid() bool {
 	}
 }
 
+// Defines values for ConnectionSummaryUnavailableReason.
+const (
+	ConnectionSummaryUnavailableReasonInactive           ConnectionSummaryUnavailableReason = "inactive"
+	ConnectionSummaryUnavailableReasonInsufficientAccess ConnectionSummaryUnavailableReason = "insufficient_access"
+	ConnectionSummaryUnavailableReasonServiceDisabled    ConnectionSummaryUnavailableReason = "service_disabled"
+)
+
+// Valid indicates whether the value is a known member of the ConnectionSummaryUnavailableReason enum.
+func (e ConnectionSummaryUnavailableReason) Valid() bool {
+	switch e {
+	case ConnectionSummaryUnavailableReasonInactive:
+		return true
+	case ConnectionSummaryUnavailableReasonInsufficientAccess:
+		return true
+	case ConnectionSummaryUnavailableReasonServiceDisabled:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HandoffUploadMethod.
+const (
+	HandoffUploadMethodPUT HandoffUploadMethod = "PUT"
+)
+
+// Valid indicates whether the value is a known member of the HandoffUploadMethod enum.
+func (e HandoffUploadMethod) Valid() bool {
+	switch e {
+	case HandoffUploadMethodPUT:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Language.
 const (
 	LanguageEn   Language = "en"
@@ -163,6 +199,38 @@ type APITokenPage struct {
 	NextCursor nullable.Nullable[externalRef0.NextCursor] `json:"next_cursor"`
 }
 
+// Approval defines model for Approval.
+type Approval struct {
+	Application string `json:"application"`
+
+	// Changes Human-readable frozen effects in execution order, supplied only while reviewing a pending request.
+	Changes       []string           `json:"changes"`
+	Completed     int                `json:"completed"`
+	Connection    string             `json:"connection"`
+	ConnectionID  uuid.UUID          `json:"connection_id"`
+	CreatedAt     time.Time          `json:"created_at"`
+	ExpiresAt     time.Time          `json:"expires_at"`
+	Handoff       *string            `json:"handoff,omitempty"`
+	HighRisk      bool               `json:"high_risk"`
+	ID            uuid.UUID          `json:"id"`
+	Notifications *[]HandoffProgress `json:"notifications,omitempty"`
+	Status        string             `json:"status"`
+	Steps         int                `json:"steps"`
+	Tool          string             `json:"tool"`
+	Workspace     string             `json:"workspace"`
+}
+
+// ApprovalView defines model for ApprovalView.
+type ApprovalView struct {
+	Approval      Approval `json:"approval"`
+	DecisionToken *string  `json:"decision_token,omitempty"`
+}
+
+// Approvals defines model for Approvals.
+type Approvals struct {
+	Items []Approval `json:"items"`
+}
+
 // AuthTokens A session's tokens. Send access_token as "Authorization: Bearer"; when it expires, exchange refresh_token for the next pair at POST /api/v0/auth/refresh.
 type AuthTokens struct {
 	AccessToken string `json:"access_token"`
@@ -186,6 +254,206 @@ type ChangePasswordRequest struct {
 	CurrentPassword string `json:"current_password"`
 	NewPassword     string `json:"new_password"`
 }
+
+// ConnectionSummary defines model for ConnectionSummary.
+type ConnectionSummary struct {
+	AllProjects       bool                                `json:"all_projects"`
+	Application       string                              `json:"application"`
+	ClientID          string                              `json:"client_id"`
+	CreatedAt         time.Time                           `json:"created_at"`
+	Effective         *ConsentWorkspace                   `json:"effective,omitempty"`
+	ExpiresAt         time.Time                           `json:"expires_at"`
+	FutureRead        bool                                `json:"future_read"`
+	ID                uuid.UUID                           `json:"id"`
+	LastUsedAt        *time.Time                          `json:"last_used_at,omitempty"`
+	Name              string                              `json:"name"`
+	Persistent        bool                                `json:"persistent"`
+	Projects          []uuid.UUID                         `json:"projects"`
+	Rights            []string                            `json:"rights"`
+	Tools             []ConnectionTool                    `json:"tools"`
+	UnavailableReason *ConnectionSummaryUnavailableReason `json:"unavailable_reason,omitempty"`
+	Version           int64                               `json:"version"`
+	WorkspaceID       uuid.UUID                           `json:"workspace_id"`
+}
+
+// ConnectionSummaryUnavailableReason defines model for ConnectionSummary.UnavailableReason.
+type ConnectionSummaryUnavailableReason string
+
+// ConnectionTool defines model for ConnectionTool.
+type ConnectionTool struct {
+	Actions     []string `json:"actions"`
+	Description string   `json:"description"`
+	Name        string   `json:"name"`
+}
+
+// ConnectionView defines model for ConnectionView.
+type ConnectionView struct {
+	Connection    ConnectionSummary `json:"connection"`
+	DecisionToken string            `json:"decision_token"`
+}
+
+// Connections defines model for Connections.
+type Connections struct {
+	Items []ConnectionSummary `json:"items"`
+}
+
+// ConsentChoice defines model for ConsentChoice.
+type ConsentChoice struct {
+	AllProjects    bool        `json:"all_projects"`
+	FutureRead     bool        `json:"future_read"`
+	KeepExisting   bool        `json:"keep_existing"`
+	Name           string      `json:"name"`
+	Persistent     bool        `json:"persistent"`
+	Projects       []uuid.UUID `json:"projects"`
+	ReplaceID      *uuid.UUID  `json:"replace_id,omitempty"`
+	ReplaceVersion *int64      `json:"replace_version,omitempty"`
+	Rights         []string    `json:"rights"`
+	Snapshot       string      `json:"snapshot"`
+	WorkspaceID    uuid.UUID   `json:"workspace_id"`
+}
+
+// ConsentOutcome defines model for ConsentOutcome.
+type ConsentOutcome struct {
+	Redirect string `json:"redirect"`
+}
+
+// ConsentProject defines model for ConsentProject.
+type ConsentProject struct {
+	ID         uuid.UUID `json:"id"`
+	Identifier string    `json:"identifier"`
+	Name       string    `json:"name"`
+	OwnOnly    bool      `json:"own_only"`
+	Rights     []string  `json:"rights"`
+}
+
+// ConsentProof defines model for ConsentProof.
+type ConsentProof struct {
+	Proof string `json:"proof"`
+}
+
+// ConsentRight defines model for ConsentRight.
+type ConsentRight struct {
+	Daily       bool   `json:"daily"`
+	Description string `json:"description"`
+	Elevated    bool   `json:"elevated"`
+	Key         string `json:"key"`
+	Label       string `json:"label"`
+	Tool        string `json:"tool"`
+	Write       bool   `json:"write"`
+}
+
+// ConsentView defines model for ConsentView.
+type ConsentView struct {
+	Application   string              `json:"application"`
+	ClientID      string              `json:"client_id"`
+	DecisionToken string              `json:"decision_token"`
+	Existing      []ConnectionSummary `json:"existing"`
+	ExpiresAt     time.Time           `json:"expires_at"`
+	Multiple      bool                `json:"multiple"`
+	Origin        string              `json:"origin"`
+	Resource      string              `json:"resource"`
+	Rights        []ConsentRight      `json:"rights"`
+	Scope         string              `json:"scope"`
+	Snapshot      string              `json:"snapshot"`
+	Targets       []ConsentWorkspace  `json:"targets"`
+	Verified      bool                `json:"verified"`
+}
+
+// ConsentWorkspace defines model for ConsentWorkspace.
+type ConsentWorkspace struct {
+	ID       uuid.UUID        `json:"id"`
+	Name     string           `json:"name"`
+	Projects []ConsentProject `json:"projects"`
+	Rights   []string         `json:"rights"`
+	Slug     string           `json:"slug"`
+}
+
+// DecideApprovalRequest defines model for DecideApprovalRequest.
+type DecideApprovalRequest struct {
+	Allow         bool    `json:"allow"`
+	DecisionToken string  `json:"decision_token"`
+	Proof         *string `json:"proof,omitempty"`
+}
+
+// DecideConsentRequest defines model for DecideConsentRequest.
+type DecideConsentRequest struct {
+	Allow         bool           `json:"allow"`
+	Choice        *ConsentChoice `json:"choice,omitempty"`
+	DecisionToken string         `json:"decision_token"`
+	Handle        string         `json:"handle"`
+	Proof         *string        `json:"proof,omitempty"`
+}
+
+// DestinationView defines model for DestinationView.
+type DestinationView struct {
+	DestinationRef string    `json:"destination_ref"`
+	Domain         string    `json:"domain"`
+	ExpiresAt      time.Time `json:"expires_at"`
+}
+
+// DisconnectConnectionRequest defines model for DisconnectConnectionRequest.
+type DisconnectConnectionRequest struct {
+	DecisionToken string `json:"decision_token"`
+	Version       int64  `json:"version"`
+}
+
+// HandoffApprovalRequest defines model for HandoffApprovalRequest.
+type HandoffApprovalRequest struct {
+	Complete      *bool        `json:"complete,omitempty"`
+	DecisionToken string       `json:"decision_token"`
+	File          *HandoffFile `json:"file,omitempty"`
+}
+
+// HandoffFile defines model for HandoffFile.
+type HandoffFile struct {
+	ContentType string `json:"content_type"`
+	Name        string `json:"name"`
+	Size        int64  `json:"size"`
+}
+
+// HandoffHeader defines model for HandoffHeader.
+type HandoffHeader struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
+}
+
+// HandoffInvitation defines model for HandoffInvitation.
+type HandoffInvitation struct {
+	Email string    `json:"email"`
+	ID    uuid.UUID `json:"id"`
+	Token string    `json:"token"`
+}
+
+// HandoffProgress defines model for HandoffProgress.
+type HandoffProgress struct {
+	Batches   int    `json:"batches"`
+	Finished  bool   `json:"finished"`
+	Kind      string `json:"kind"`
+	Marked    int    `json:"marked"`
+	Remaining *int   `json:"remaining,omitempty"`
+}
+
+// HandoffResult defines model for HandoffResult.
+type HandoffResult struct {
+	ExpiresAt     *time.Time           `json:"expires_at,omitempty"`
+	Invitations   *[]HandoffInvitation `json:"invitations,omitempty"`
+	Notifications *[]HandoffProgress   `json:"notifications,omitempty"`
+	Secret        *string              `json:"secret,omitempty"`
+	Status        string               `json:"status"`
+	Upload        *HandoffUpload       `json:"upload,omitempty"`
+	URL           *string              `json:"url,omitempty"`
+}
+
+// HandoffUpload defines model for HandoffUpload.
+type HandoffUpload struct {
+	ExpiresAt time.Time           `json:"expires_at"`
+	Headers   []HandoffHeader     `json:"headers"`
+	Method    HandoffUploadMethod `json:"method"`
+	URL       string              `json:"url"`
+}
+
+// HandoffUploadMethod defines model for HandoffUpload.Method.
+type HandoffUploadMethod string
 
 // Language The language of the web UI.
 type Language string
@@ -217,6 +485,25 @@ type OnboardingStepsUpdate struct {
 	WorkspaceCreate *bool `json:"workspace_create,omitempty"`
 	WorkspaceInvite *bool `json:"workspace_invite,omitempty"`
 	WorkspaceJoin   *bool `json:"workspace_join,omitempty"`
+}
+
+// PrepareDestinationRequest defines model for PrepareDestinationRequest.
+type PrepareDestinationRequest struct {
+	Action        string  `json:"action"`
+	DecisionToken string  `json:"decision_token"`
+	Hook          *string `json:"hook,omitempty"`
+	URL           string  `json:"url"`
+	Version       int64   `json:"version"`
+}
+
+// PresentApprovalRequest defines model for PresentApprovalRequest.
+type PresentApprovalRequest struct {
+	ApprovalID uuid.UUID `json:"approval_id"`
+}
+
+// PresentConsentRequest defines model for PresentConsentRequest.
+type PresentConsentRequest struct {
+	Handle string `json:"handle"`
 }
 
 // Profile defines model for Profile.
@@ -333,6 +620,20 @@ type UserUpdate struct {
 	UserTimezone *string `json:"user_timezone,omitempty"`
 }
 
+// VerifyApprovalRequest defines model for VerifyApprovalRequest.
+type VerifyApprovalRequest struct {
+	DecisionToken string `json:"decision_token"`
+	Password      string `json:"password"`
+}
+
+// VerifyConsentRequest defines model for VerifyConsentRequest.
+type VerifyConsentRequest struct {
+	Choice        ConsentChoice `json:"choice"`
+	DecisionToken string        `json:"decision_token"`
+	Handle        string        `json:"handle"`
+	Password      string        `json:"password"`
+}
+
 // Problem What went wrong, as RFC 9457 has it. Branch on `code`; `title` is the HTTP status in words, and `detail` a sentence for people about this occurrence.
 type Problem = externalRef0.Problem
 
@@ -363,8 +664,35 @@ type UpdateMeJSONRequestBody = UserUpdate
 // CreateAPITokenJSONRequestBody defines body for CreateAPIToken for application/json ContentType.
 type CreateAPITokenJSONRequestBody = APITokenCreate
 
+// PresentApprovalJSONRequestBody defines body for PresentApproval for application/json ContentType.
+type PresentApprovalJSONRequestBody = PresentApprovalRequest
+
+// DecideApprovalJSONRequestBody defines body for DecideApproval for application/json ContentType.
+type DecideApprovalJSONRequestBody = DecideApprovalRequest
+
+// HandoffApprovalJSONRequestBody defines body for HandoffApproval for application/json ContentType.
+type HandoffApprovalJSONRequestBody = HandoffApprovalRequest
+
+// VerifyApprovalJSONRequestBody defines body for VerifyApproval for application/json ContentType.
+type VerifyApprovalJSONRequestBody = VerifyApprovalRequest
+
 // ChangePasswordJSONRequestBody defines body for ChangePassword for application/json ContentType.
 type ChangePasswordJSONRequestBody = ChangePasswordRequest
+
+// PrepareDestinationJSONRequestBody defines body for PrepareDestination for application/json ContentType.
+type PrepareDestinationJSONRequestBody = PrepareDestinationRequest
+
+// DisconnectConnectionJSONRequestBody defines body for DisconnectConnection for application/json ContentType.
+type DisconnectConnectionJSONRequestBody = DisconnectConnectionRequest
+
+// PresentConsentJSONRequestBody defines body for PresentConsent for application/json ContentType.
+type PresentConsentJSONRequestBody = PresentConsentRequest
+
+// DecideConsentJSONRequestBody defines body for DecideConsent for application/json ContentType.
+type DecideConsentJSONRequestBody = DecideConsentRequest
+
+// VerifyConsentJSONRequestBody defines body for VerifyConsent for application/json ContentType.
+type VerifyConsentJSONRequestBody = VerifyConsentRequest
 
 // UpdateProfileJSONRequestBody defines body for UpdateProfile for application/json ContentType.
 type UpdateProfileJSONRequestBody = ProfileUpdate
@@ -398,9 +726,45 @@ type ServerInterface interface {
 	// CreateAPIToken Create a personal access token
 	// (POST /api/v0/me/api-tokens)
 	CreateAPIToken(w http.ResponseWriter, r *http.Request)
+	// ListApprovals List recent approvals and operation progress
+	// (GET /api/v0/me/approvals)
+	ListApprovals(w http.ResponseWriter, r *http.Request)
+	// PresentApproval Open a frozen operation for review
+	// (POST /api/v0/me/approvals)
+	PresentApproval(w http.ResponseWriter, r *http.Request)
+	// DecideApproval Approve or refuse the reviewed changes without executing them
+	// (POST /api/v0/me/approvals/{approval_id}/decision)
+	DecideApproval(w http.ResponseWriter, r *http.Request, approvalID uuid.UUID)
+	// HandoffApproval Carry out a previously approved personal action
+	// (POST /api/v0/me/approvals/{approval_id}/handoff)
+	HandoffApproval(w http.ResponseWriter, r *http.Request, approvalID uuid.UUID)
+	// VerifyApproval Verify the current password for one pending operation
+	// (POST /api/v0/me/approvals/{approval_id}/verify)
+	VerifyApproval(w http.ResponseWriter, r *http.Request, approvalID uuid.UUID)
 	// ChangePassword Change the caller's password
 	// (POST /api/v0/me/change-password)
 	ChangePassword(w http.ResponseWriter, r *http.Request)
+	// ListConnections List the current account's active connections
+	// (GET /api/v0/me/connections)
+	ListConnections(w http.ResponseWriter, r *http.Request)
+	// GetConnection Review one connection and obtain a single-use disconnect token
+	// (GET /api/v0/me/connections/{connection_id})
+	GetConnection(w http.ResponseWriter, r *http.Request, connectionID uuid.UUID)
+	// PrepareDestination Prepare a private webhook address for a single action on this connection
+	// (POST /api/v0/me/connections/{connection_id}/destination)
+	PrepareDestination(w http.ResponseWriter, r *http.Request, connectionID uuid.UUID)
+	// DisconnectConnection Disconnect a named version of a connection
+	// (POST /api/v0/me/connections/{connection_id}/disconnect)
+	DisconnectConnection(w http.ResponseWriter, r *http.Request, connectionID uuid.UUID)
+	// PresentConsent Inspect the application and eligible targets
+	// (POST /api/v0/me/consents)
+	PresentConsent(w http.ResponseWriter, r *http.Request)
+	// DecideConsent Allow or deny a single authorization request
+	// (POST /api/v0/me/consents/decision)
+	DecideConsent(w http.ResponseWriter, r *http.Request)
+	// VerifyConsent Verify the current password for one choice
+	// (POST /api/v0/me/consents/verify)
+	VerifyConsent(w http.ResponseWriter, r *http.Request)
 	// DeactivateMe Deactivate the caller's account
 	// (POST /api/v0/me/deactivate)
 	DeactivateMe(w http.ResponseWriter, r *http.Request)
@@ -591,11 +955,251 @@ func (siw *ServerInterfaceWrapper) CreateAPIToken(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// ListApprovals operation middleware
+func (siw *ServerInterfaceWrapper) ListApprovals(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListApprovals(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PresentApproval operation middleware
+func (siw *ServerInterfaceWrapper) PresentApproval(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PresentApproval(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DecideApproval operation middleware
+func (siw *ServerInterfaceWrapper) DecideApproval(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "approval_id" -------------
+	var approvalID uuid.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "approval_id", r.PathValue("approval_id"), &approvalID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "approval_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DecideApproval(w, r, approvalID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// HandoffApproval operation middleware
+func (siw *ServerInterfaceWrapper) HandoffApproval(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "approval_id" -------------
+	var approvalID uuid.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "approval_id", r.PathValue("approval_id"), &approvalID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "approval_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.HandoffApproval(w, r, approvalID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// VerifyApproval operation middleware
+func (siw *ServerInterfaceWrapper) VerifyApproval(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "approval_id" -------------
+	var approvalID uuid.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "approval_id", r.PathValue("approval_id"), &approvalID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "approval_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.VerifyApproval(w, r, approvalID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ChangePassword operation middleware
 func (siw *ServerInterfaceWrapper) ChangePassword(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ChangePassword(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListConnections operation middleware
+func (siw *ServerInterfaceWrapper) ListConnections(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListConnections(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetConnection operation middleware
+func (siw *ServerInterfaceWrapper) GetConnection(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "connection_id" -------------
+	var connectionID uuid.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "connection_id", r.PathValue("connection_id"), &connectionID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "connection_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetConnection(w, r, connectionID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PrepareDestination operation middleware
+func (siw *ServerInterfaceWrapper) PrepareDestination(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "connection_id" -------------
+	var connectionID uuid.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "connection_id", r.PathValue("connection_id"), &connectionID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "connection_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PrepareDestination(w, r, connectionID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DisconnectConnection operation middleware
+func (siw *ServerInterfaceWrapper) DisconnectConnection(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "connection_id" -------------
+	var connectionID uuid.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "connection_id", r.PathValue("connection_id"), &connectionID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "connection_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DisconnectConnection(w, r, connectionID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PresentConsent operation middleware
+func (siw *ServerInterfaceWrapper) PresentConsent(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PresentConsent(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DecideConsent operation middleware
+func (siw *ServerInterfaceWrapper) DecideConsent(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DecideConsent(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// VerifyConsent operation middleware
+func (siw *ServerInterfaceWrapper) VerifyConsent(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.VerifyConsent(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -780,6 +1384,18 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v0/me/api-tokens", wrapper.ListAPITokens)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v0/me/api-tokens", wrapper.CreateAPIToken)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v0/api-tokens/{token_id}", wrapper.RevokeAPIToken)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v0/me/consents", wrapper.PresentConsent)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v0/me/consents/verify", wrapper.VerifyConsent)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v0/me/consents/decision", wrapper.DecideConsent)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v0/me/approvals", wrapper.ListApprovals)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v0/me/approvals", wrapper.PresentApproval)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v0/me/approvals/{approval_id}/verify", wrapper.VerifyApproval)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v0/me/approvals/{approval_id}/decision", wrapper.DecideApproval)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v0/me/approvals/{approval_id}/handoff", wrapper.HandoffApproval)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v0/me/connections", wrapper.ListConnections)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v0/me/connections/{connection_id}", wrapper.GetConnection)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v0/me/connections/{connection_id}/destination", wrapper.PrepareDestination)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v0/me/connections/{connection_id}/disconnect", wrapper.DisconnectConnection)
 
 	return m
 }
@@ -1195,6 +1811,232 @@ func (response CreateAPITokendefaultApplicationProblemPlusJSONResponse) VisitCre
 	return err
 }
 
+type ListApprovalsRequestObject struct {
+}
+
+type ListApprovalsResponseObject interface {
+	VisitListApprovalsResponse(w http.ResponseWriter) error
+}
+
+type ListApprovals200JSONResponse Approvals
+
+func (response ListApprovals200JSONResponse) VisitListApprovalsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListApprovalsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       externalRef0.Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListApprovalsdefaultApplicationProblemPlusJSONResponse) VisitListApprovalsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PresentApprovalRequestObject struct {
+	Body *PresentApprovalJSONRequestBody
+}
+
+type PresentApprovalResponseObject interface {
+	VisitPresentApprovalResponse(w http.ResponseWriter) error
+}
+
+type PresentApproval200JSONResponse ApprovalView
+
+func (response PresentApproval200JSONResponse) VisitPresentApprovalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PresentApprovaldefaultApplicationProblemPlusJSONResponse struct {
+	Body       externalRef0.Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response PresentApprovaldefaultApplicationProblemPlusJSONResponse) VisitPresentApprovalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideApprovalRequestObject struct {
+	ApprovalID uuid.UUID `json:"approval_id"`
+	Body       *DecideApprovalJSONRequestBody
+}
+
+type DecideApprovalResponseObject interface {
+	VisitDecideApprovalResponse(w http.ResponseWriter) error
+}
+
+type DecideApproval204Response struct {
+}
+
+func (response DecideApproval204Response) VisitDecideApprovalResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DecideApprovaldefaultApplicationProblemPlusJSONResponse struct {
+	Body       externalRef0.Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response DecideApprovaldefaultApplicationProblemPlusJSONResponse) VisitDecideApprovalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type HandoffApprovalRequestObject struct {
+	ApprovalID uuid.UUID `json:"approval_id"`
+	Body       *HandoffApprovalJSONRequestBody
+}
+
+type HandoffApprovalResponseObject interface {
+	VisitHandoffApprovalResponse(w http.ResponseWriter) error
+}
+
+type HandoffApproval200JSONResponse HandoffResult
+
+func (response HandoffApproval200JSONResponse) VisitHandoffApprovalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type HandoffApprovaldefaultApplicationProblemPlusJSONResponse struct {
+	Body       externalRef0.Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response HandoffApprovaldefaultApplicationProblemPlusJSONResponse) VisitHandoffApprovalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyApprovalRequestObject struct {
+	ApprovalID uuid.UUID `json:"approval_id"`
+	Body       *VerifyApprovalJSONRequestBody
+}
+
+type VerifyApprovalResponseObject interface {
+	VisitVerifyApprovalResponse(w http.ResponseWriter) error
+}
+
+type VerifyApproval200JSONResponse ConsentProof
+
+func (response VerifyApproval200JSONResponse) VisitVerifyApprovalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyApprovaldefaultApplicationProblemPlusJSONResponse struct {
+	Body       externalRef0.Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response VerifyApprovaldefaultApplicationProblemPlusJSONResponse) VisitVerifyApprovalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ChangePasswordRequestObject struct {
 	Body *ChangePasswordJSONRequestBody
 }
@@ -1218,6 +2060,323 @@ type ChangePassworddefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ChangePassworddefaultApplicationProblemPlusJSONResponse) VisitChangePasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConnectionsRequestObject struct {
+}
+
+type ListConnectionsResponseObject interface {
+	VisitListConnectionsResponse(w http.ResponseWriter) error
+}
+
+type ListConnections200JSONResponse Connections
+
+func (response ListConnections200JSONResponse) VisitListConnectionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConnectionsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       externalRef0.Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListConnectionsdefaultApplicationProblemPlusJSONResponse) VisitListConnectionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetConnectionRequestObject struct {
+	ConnectionID uuid.UUID `json:"connection_id"`
+}
+
+type GetConnectionResponseObject interface {
+	VisitGetConnectionResponse(w http.ResponseWriter) error
+}
+
+type GetConnection200JSONResponse ConnectionView
+
+func (response GetConnection200JSONResponse) VisitGetConnectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetConnectiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       externalRef0.Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetConnectiondefaultApplicationProblemPlusJSONResponse) VisitGetConnectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PrepareDestinationRequestObject struct {
+	ConnectionID uuid.UUID `json:"connection_id"`
+	Body         *PrepareDestinationJSONRequestBody
+}
+
+type PrepareDestinationResponseObject interface {
+	VisitPrepareDestinationResponse(w http.ResponseWriter) error
+}
+
+type PrepareDestination200JSONResponse DestinationView
+
+func (response PrepareDestination200JSONResponse) VisitPrepareDestinationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PrepareDestinationdefaultApplicationProblemPlusJSONResponse struct {
+	Body       externalRef0.Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response PrepareDestinationdefaultApplicationProblemPlusJSONResponse) VisitPrepareDestinationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisconnectConnectionRequestObject struct {
+	ConnectionID uuid.UUID `json:"connection_id"`
+	Body         *DisconnectConnectionJSONRequestBody
+}
+
+type DisconnectConnectionResponseObject interface {
+	VisitDisconnectConnectionResponse(w http.ResponseWriter) error
+}
+
+type DisconnectConnection204Response struct {
+}
+
+func (response DisconnectConnection204Response) VisitDisconnectConnectionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DisconnectConnectiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       externalRef0.Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response DisconnectConnectiondefaultApplicationProblemPlusJSONResponse) VisitDisconnectConnectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PresentConsentRequestObject struct {
+	Body *PresentConsentJSONRequestBody
+}
+
+type PresentConsentResponseObject interface {
+	VisitPresentConsentResponse(w http.ResponseWriter) error
+}
+
+type PresentConsent200JSONResponse ConsentView
+
+func (response PresentConsent200JSONResponse) VisitPresentConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PresentConsentdefaultApplicationProblemPlusJSONResponse struct {
+	Body       externalRef0.Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response PresentConsentdefaultApplicationProblemPlusJSONResponse) VisitPresentConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideConsentRequestObject struct {
+	Body *DecideConsentJSONRequestBody
+}
+
+type DecideConsentResponseObject interface {
+	VisitDecideConsentResponse(w http.ResponseWriter) error
+}
+
+type DecideConsent200JSONResponse ConsentOutcome
+
+func (response DecideConsent200JSONResponse) VisitDecideConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideConsentdefaultApplicationProblemPlusJSONResponse struct {
+	Body       externalRef0.Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response DecideConsentdefaultApplicationProblemPlusJSONResponse) VisitDecideConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	if response.Headers.WWWAuthenticate != nil {
+		w.Header().Set("WWW-Authenticate", fmt.Sprint(*response.Headers.WWWAuthenticate))
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyConsentRequestObject struct {
+	Body *VerifyConsentJSONRequestBody
+}
+
+type VerifyConsentResponseObject interface {
+	VisitVerifyConsentResponse(w http.ResponseWriter) error
+}
+
+type VerifyConsent200JSONResponse ConsentProof
+
+func (response VerifyConsent200JSONResponse) VisitVerifyConsentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyConsentdefaultApplicationProblemPlusJSONResponse struct {
+	Body       externalRef0.Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response VerifyConsentdefaultApplicationProblemPlusJSONResponse) VisitVerifyConsentResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -1394,9 +2553,45 @@ type StrictServerInterface interface {
 	// CreateAPIToken Create a personal access token
 	// (POST /api/v0/me/api-tokens)
 	CreateAPIToken(ctx context.Context, request CreateAPITokenRequestObject) (CreateAPITokenResponseObject, error)
+	// ListApprovals List recent approvals and operation progress
+	// (GET /api/v0/me/approvals)
+	ListApprovals(ctx context.Context, request ListApprovalsRequestObject) (ListApprovalsResponseObject, error)
+	// PresentApproval Open a frozen operation for review
+	// (POST /api/v0/me/approvals)
+	PresentApproval(ctx context.Context, request PresentApprovalRequestObject) (PresentApprovalResponseObject, error)
+	// DecideApproval Approve or refuse the reviewed changes without executing them
+	// (POST /api/v0/me/approvals/{approval_id}/decision)
+	DecideApproval(ctx context.Context, request DecideApprovalRequestObject) (DecideApprovalResponseObject, error)
+	// HandoffApproval Carry out a previously approved personal action
+	// (POST /api/v0/me/approvals/{approval_id}/handoff)
+	HandoffApproval(ctx context.Context, request HandoffApprovalRequestObject) (HandoffApprovalResponseObject, error)
+	// VerifyApproval Verify the current password for one pending operation
+	// (POST /api/v0/me/approvals/{approval_id}/verify)
+	VerifyApproval(ctx context.Context, request VerifyApprovalRequestObject) (VerifyApprovalResponseObject, error)
 	// ChangePassword Change the caller's password
 	// (POST /api/v0/me/change-password)
 	ChangePassword(ctx context.Context, request ChangePasswordRequestObject) (ChangePasswordResponseObject, error)
+	// ListConnections List the current account's active connections
+	// (GET /api/v0/me/connections)
+	ListConnections(ctx context.Context, request ListConnectionsRequestObject) (ListConnectionsResponseObject, error)
+	// GetConnection Review one connection and obtain a single-use disconnect token
+	// (GET /api/v0/me/connections/{connection_id})
+	GetConnection(ctx context.Context, request GetConnectionRequestObject) (GetConnectionResponseObject, error)
+	// PrepareDestination Prepare a private webhook address for a single action on this connection
+	// (POST /api/v0/me/connections/{connection_id}/destination)
+	PrepareDestination(ctx context.Context, request PrepareDestinationRequestObject) (PrepareDestinationResponseObject, error)
+	// DisconnectConnection Disconnect a named version of a connection
+	// (POST /api/v0/me/connections/{connection_id}/disconnect)
+	DisconnectConnection(ctx context.Context, request DisconnectConnectionRequestObject) (DisconnectConnectionResponseObject, error)
+	// PresentConsent Inspect the application and eligible targets
+	// (POST /api/v0/me/consents)
+	PresentConsent(ctx context.Context, request PresentConsentRequestObject) (PresentConsentResponseObject, error)
+	// DecideConsent Allow or deny a single authorization request
+	// (POST /api/v0/me/consents/decision)
+	DecideConsent(ctx context.Context, request DecideConsentRequestObject) (DecideConsentResponseObject, error)
+	// VerifyConsent Verify the current password for one choice
+	// (POST /api/v0/me/consents/verify)
+	VerifyConsent(ctx context.Context, request VerifyConsentRequestObject) (VerifyConsentResponseObject, error)
 	// DeactivateMe Deactivate the caller's account
 	// (POST /api/v0/me/deactivate)
 	DeactivateMe(ctx context.Context, request DeactivateMeRequestObject) (DeactivateMeResponseObject, error)
@@ -1709,6 +2904,160 @@ func (sh *strictHandler) CreateAPIToken(w http.ResponseWriter, r *http.Request) 
 	}
 }
 
+// ListApprovals operation middleware
+func (sh *strictHandler) ListApprovals(w http.ResponseWriter, r *http.Request) {
+	var request ListApprovalsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListApprovals(ctx, request.(ListApprovalsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListApprovals")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListApprovalsResponseObject); ok {
+		if err := validResponse.VisitListApprovalsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PresentApproval operation middleware
+func (sh *strictHandler) PresentApproval(w http.ResponseWriter, r *http.Request) {
+	var request PresentApprovalRequestObject
+
+	var body PresentApprovalJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PresentApproval(ctx, request.(PresentApprovalRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PresentApproval")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PresentApprovalResponseObject); ok {
+		if err := validResponse.VisitPresentApprovalResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DecideApproval operation middleware
+func (sh *strictHandler) DecideApproval(w http.ResponseWriter, r *http.Request, approvalID uuid.UUID) {
+	var request DecideApprovalRequestObject
+
+	request.ApprovalID = approvalID
+
+	var body DecideApprovalJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DecideApproval(ctx, request.(DecideApprovalRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DecideApproval")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DecideApprovalResponseObject); ok {
+		if err := validResponse.VisitDecideApprovalResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// HandoffApproval operation middleware
+func (sh *strictHandler) HandoffApproval(w http.ResponseWriter, r *http.Request, approvalID uuid.UUID) {
+	var request HandoffApprovalRequestObject
+
+	request.ApprovalID = approvalID
+
+	var body HandoffApprovalJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.HandoffApproval(ctx, request.(HandoffApprovalRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "HandoffApproval")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(HandoffApprovalResponseObject); ok {
+		if err := validResponse.VisitHandoffApprovalResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// VerifyApproval operation middleware
+func (sh *strictHandler) VerifyApproval(w http.ResponseWriter, r *http.Request, approvalID uuid.UUID) {
+	var request VerifyApprovalRequestObject
+
+	request.ApprovalID = approvalID
+
+	var body VerifyApprovalJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.VerifyApproval(ctx, request.(VerifyApprovalRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "VerifyApproval")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(VerifyApprovalResponseObject); ok {
+		if err := validResponse.VisitVerifyApprovalResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ChangePassword operation middleware
 func (sh *strictHandler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 	var request ChangePasswordRequestObject
@@ -1733,6 +3082,215 @@ func (sh *strictHandler) ChangePassword(w http.ResponseWriter, r *http.Request) 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ChangePasswordResponseObject); ok {
 		if err := validResponse.VisitChangePasswordResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListConnections operation middleware
+func (sh *strictHandler) ListConnections(w http.ResponseWriter, r *http.Request) {
+	var request ListConnectionsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListConnections(ctx, request.(ListConnectionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListConnections")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListConnectionsResponseObject); ok {
+		if err := validResponse.VisitListConnectionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetConnection operation middleware
+func (sh *strictHandler) GetConnection(w http.ResponseWriter, r *http.Request, connectionID uuid.UUID) {
+	var request GetConnectionRequestObject
+
+	request.ConnectionID = connectionID
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetConnection(ctx, request.(GetConnectionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetConnection")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetConnectionResponseObject); ok {
+		if err := validResponse.VisitGetConnectionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PrepareDestination operation middleware
+func (sh *strictHandler) PrepareDestination(w http.ResponseWriter, r *http.Request, connectionID uuid.UUID) {
+	var request PrepareDestinationRequestObject
+
+	request.ConnectionID = connectionID
+
+	var body PrepareDestinationJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PrepareDestination(ctx, request.(PrepareDestinationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PrepareDestination")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PrepareDestinationResponseObject); ok {
+		if err := validResponse.VisitPrepareDestinationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DisconnectConnection operation middleware
+func (sh *strictHandler) DisconnectConnection(w http.ResponseWriter, r *http.Request, connectionID uuid.UUID) {
+	var request DisconnectConnectionRequestObject
+
+	request.ConnectionID = connectionID
+
+	var body DisconnectConnectionJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DisconnectConnection(ctx, request.(DisconnectConnectionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DisconnectConnection")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DisconnectConnectionResponseObject); ok {
+		if err := validResponse.VisitDisconnectConnectionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PresentConsent operation middleware
+func (sh *strictHandler) PresentConsent(w http.ResponseWriter, r *http.Request) {
+	var request PresentConsentRequestObject
+
+	var body PresentConsentJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PresentConsent(ctx, request.(PresentConsentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PresentConsent")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PresentConsentResponseObject); ok {
+		if err := validResponse.VisitPresentConsentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DecideConsent operation middleware
+func (sh *strictHandler) DecideConsent(w http.ResponseWriter, r *http.Request) {
+	var request DecideConsentRequestObject
+
+	var body DecideConsentJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DecideConsent(ctx, request.(DecideConsentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DecideConsent")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DecideConsentResponseObject); ok {
+		if err := validResponse.VisitDecideConsentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// VerifyConsent operation middleware
+func (sh *strictHandler) VerifyConsent(w http.ResponseWriter, r *http.Request) {
+	var request VerifyConsentRequestObject
+
+	var body VerifyConsentJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.VerifyConsent(ctx, request.(VerifyConsentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "VerifyConsent")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(VerifyConsentResponseObject); ok {
+		if err := validResponse.VisitVerifyConsentResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -71,7 +71,10 @@ func (u *SetEmail) Execute(ctx context.Context, email, newEmail string) (SetEmai
 			return err
 		}
 		result.Sessions, err = u.d.Sessions.RevokeSessions(ctx, id, uuid.Nil(), domain.RevokeEmailChanged, now)
-		return err
+		if err != nil {
+			return err
+		}
+		return u.d.Sessions.RevokeDelegations(ctx, id, now)
 	})
 	if err != nil {
 		return SetEmailResult{}, err

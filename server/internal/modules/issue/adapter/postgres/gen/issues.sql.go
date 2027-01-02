@@ -398,7 +398,7 @@ func (q *Queries) InsertLabels(ctx context.Context, arg InsertLabelsParams) erro
 	return err
 }
 
-const insertSubscribers = `-- name: InsertSubscribers :exec
+const insertSubscribers = `-- name: InsertSubscribers :execrows
 INSERT INTO issue_subscribers (id, workspace_id, project_id, issue_id, subscriber_id, created_by_id, updated_by_id, created_at,
                                updated_at)
 SELECT unnest($1::uuid[]), $2, $3, $4,
@@ -425,8 +425,8 @@ type InsertSubscribersParams struct {
 // write the row (here, RemoveSubscriber). A project's or workspace's deletion writes them in batches once its work items
 // are deleted (DeleteProjectIssueRows before DeleteProjectSubscriberRows). So no two writes of these rows lock in
 // opposite orders. A new path that writes these rows must lock the work item's row first too.
-func (q *Queries) InsertSubscribers(ctx context.Context, arg InsertSubscribersParams) error {
-	_, err := q.db.Exec(ctx, insertSubscribers,
+func (q *Queries) InsertSubscribers(ctx context.Context, arg InsertSubscribersParams) (int64, error) {
+	result, err := q.db.Exec(ctx, insertSubscribers,
 		arg.Ids,
 		arg.WorkspaceID,
 		arg.ProjectID,
@@ -435,7 +435,10 @@ func (q *Queries) InsertSubscribers(ctx context.Context, arg InsertSubscribersPa
 		arg.By,
 		arg.At,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const issueByNumber = `-- name: IssueByNumber :one

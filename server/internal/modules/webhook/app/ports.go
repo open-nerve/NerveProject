@@ -18,7 +18,13 @@ import (
 // gate and no credential lock (R11). MaxPerWorkspace is
 // webhook.max_per_workspace, the undeleted webhooks a workspace may have
 // (M8 P2c spec R23).
+type Generations interface {
+	WebhookGeneration(context.Context, uuid.UUID) (string, error)
+}
+
 type Deps struct {
+	Generations     Generations
+	DeliveryEnabled bool
 	Workspaces      Workspaces
 	Store           Store
 	HostNames       HostNames

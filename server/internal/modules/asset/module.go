@@ -50,6 +50,7 @@ type Files struct {
 }
 
 type Module struct {
+	files                          DelegatedFiles
 	transfer                       *httpadapter.Transfer
 	limiters                       TransferLimiters
 	useCases                       httpadapter.UseCases
@@ -94,6 +95,9 @@ func New(d Deps) (*Module, error) {
 		Batch: files.CleanupBatch, Budget: files.CleanupBudget, OperationTimeout: files.OperationTimeout, PurgeAfter: d.PurgeAfter})
 	deletion := app.NewDeleteScope(app.DeleteScopeDeps{Rows: d.Ports.store, Locks: d.Ports.store, Writer: d.Ports.store, Tx: d.JobTx, Batch: files.CleanupBatch, Budget: files.CleanupBudget})
 	publication := app.AttachmentPublication{Writer: d.Ports.store, Events: d.Events}
+	get := app.NewGet(app.GetDeps{Rows: d.Ports.store, Hosts: d.Access.Hosts, ReadTx: d.ReadTx})
+	resolve := app.NewResolveContent(app.ResolveContentDeps{Rows: d.Ports.store, Hosts: d.Access.Hosts, Caller: d.CallerCheck, Signer: d.ReadSigner,
+		ReadTx: d.ReadTx, Clock: d.Access.CredentialClock, RuntimeNow: d.RuntimeNow})
 	uc := httpadapter.UseCases{
 		ListDraftPreparations: app.NewListDraftPreparations(app.ListDraftPreparationsDeps{Rows: d.Ports.store, Hosts: d.Access.Hosts, ReadTx: d.ReadTx}),
 		Duplicate: app.NewDuplicate(app.DuplicateDeps{Publication: publication, Rows: d.Ports.store, Creator: d.Ports.store,
@@ -104,11 +108,10 @@ func New(d Deps) (*Module, error) {
 			Storage: d.Sealing, Objects: d.Objects, SizeLimit: files.SizeLimit, OperationTimeout: files.OperationTimeout, RuntimeNow: d.RuntimeNow}),
 		Prepare: app.NewPrepare(app.PrepareDeps{Access: access, Rows: d.Ports.store, Signer: d.UploadSigner, Budget: files, SizeLimit: files.SizeLimit,
 			UploadTTL: files.UploadTTL, RuntimeNow: d.RuntimeNow}),
-		Get: app.NewGet(app.GetDeps{Rows: d.Ports.store, Hosts: d.Access.Hosts, ReadTx: d.ReadTx}),
-		ResolveContent: app.NewResolveContent(app.ResolveContentDeps{Rows: d.Ports.store, Hosts: d.Access.Hosts, Caller: d.CallerCheck, Signer: d.ReadSigner,
-			ReadTx: d.ReadTx, Clock: d.Access.CredentialClock, RuntimeNow: d.RuntimeNow}),
+		Get: get, ResolveContent: resolve,
 	}
-	return &Module{transfer: transfer, limiters: d.Transfers, useCases: uc, cleanup: cleanup, deleteScope: deletion, cleanupInterval: files.CleanupInterval, cleanupBudget: files.CleanupBudget}, nil
+	return &Module{files: DelegatedFiles{read: get, open: resolve, access: access, rows: d.Ports.store, size: files.SizeLimit, uc: uc},
+		transfer: transfer, limiters: d.Transfers, useCases: uc, cleanup: cleanup, deleteScope: deletion, cleanupInterval: files.CleanupInterval, cleanupBudget: files.CleanupBudget}, nil
 }
 
 // TransferLimiters are the raw transfers' buckets by client IP: uploads and

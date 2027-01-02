@@ -30,6 +30,7 @@ type DraftReader interface {
 // ProjectIDs is the complete undeleted set, including archived projects, rather
 // than the actor's project membership directory. Limit includes any lookahead.
 type DraftListRead struct {
+	ProjectOnly          bool
 	WorkspaceID, ActorID uuid.UUID
 	ProjectIDs           []uuid.UUID
 	After                *domain.RowCursor

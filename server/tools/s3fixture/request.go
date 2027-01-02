@@ -34,7 +34,7 @@ func decodeRequest(data []byte) (request, error) {
 	if d.Decode(&r) != nil || d.Decode(new(any)) != io.EOF {
 		return r, errRequest
 	}
-	if !loopbackOrigin(r.Endpoint) || r.Region != "us-east-1" || !ownedBucket.MatchString(r.Bucket) ||
+	if !loopbackOrigin(r.Endpoint, "http") || r.Region != "us-east-1" || !ownedBucket.MatchString(r.Bucket) ||
 		!ownedPrefix.MatchString(r.Prefix) || !secret(r.AccessKeyID, 256) || !secret(r.SecretAccessKey, 4096) {
 		return r, errRequest
 	}
@@ -44,7 +44,7 @@ func decodeRequest(data []byte) (request, error) {
 			return r, errRequest
 		}
 	case "cors":
-		if r.Key != "" || !loopbackOrigin(r.Origin) {
+		if r.Key != "" || (!loopbackOrigin(r.Origin, "http") && !loopbackOrigin(r.Origin, "https")) {
 			return r, errRequest
 		}
 	case "inspect", "delete":
@@ -67,11 +67,11 @@ func secret(s string, limit int) bool {
 
 // No production endpoint can be administered by this helper. The fixture
 // owns a random bucket/prefix and an explicitly loopback-bound service.
-func loopbackOrigin(raw string) bool {
+func loopbackOrigin(raw, scheme string) bool {
 	u, err := url.Parse(raw)
-	if err != nil || u.Scheme != "http" || u.Hostname() != "127.0.0.1" || u.User != nil || u.Path != "" || u.RawPath != "" || u.Opaque != "" || strings.ContainsAny(raw, "?#") {
+	if err != nil || u.Scheme != scheme || u.Hostname() != "127.0.0.1" || u.User != nil || u.Path != "" || u.RawPath != "" || u.Opaque != "" || strings.ContainsAny(raw, "?#") {
 		return false
 	}
 	port, err := strconv.Atoi(u.Port())
-	return err == nil && port > 0 && port <= 65535 && raw == "http://127.0.0.1:"+u.Port()
+	return err == nil && port > 0 && port <= 65535 && raw == scheme+"://127.0.0.1:"+u.Port()
 }

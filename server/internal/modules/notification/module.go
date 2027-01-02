@@ -116,6 +116,9 @@ type Deps struct {
 // Module is the notification module.
 type Module struct {
 	uc         httpadapter.UseCases
+	personal   *app.UpdateNotification
+	batches    *app.MarkAllRead
+	batchStore *postgresadapter.Store
 	fanout     *app.Fanout
 	deleteRows *rowdeletion.Worker[riveradapter.DeleteRowsArgs]
 }
@@ -124,13 +127,15 @@ type Module struct {
 func New(d Deps) *Module {
 	store := d.Ports.store
 	inbox := app.InboxDeps{Workspaces: d.Workspaces, Authorizer: d.Authorizer, Readable: d.Readable, Clock: d.Clock}
+	single := app.NewUpdateNotification(app.UpdateNotificationDeps{Authorizer: d.Authorizer, Readable: d.Readable, GuestRule: d.Issues, Clock: d.Clock, Rows: store, Refs: d.IssueRefs, Tx: d.Tx})
+	batches := app.NewMarkAllRead(app.MarkAllReadDeps{InboxDeps: inbox, ReadTx: d.ReadTx, Tx: d.Tx, Marks: store})
 	return &Module{
+		personal: single, batches: batches, batchStore: store,
 		uc: httpadapter.UseCases{
-			ListNotifications: app.NewListNotifications(app.ListNotificationsDeps{InboxDeps: inbox, ReadTx: d.ReadTx, Lists: store, Refs: d.IssueRefs}),
-			GetUnreadCount:    app.NewGetUnreadCount(app.GetUnreadCountDeps{InboxDeps: inbox, ReadTx: d.ReadTx, Lists: store}),
-			MarkAllRead:       app.NewMarkAllRead(app.MarkAllReadDeps{InboxDeps: inbox, ReadTx: d.ReadTx, Tx: d.Tx, Marks: store}),
-			UpdateNotification: app.NewUpdateNotification(app.UpdateNotificationDeps{Authorizer: d.Authorizer, Readable: d.Readable, GuestRule: d.Issues,
-				Clock: d.Clock, Rows: store, Refs: d.IssueRefs, Tx: d.Tx}),
+			ListNotifications:  app.NewListNotifications(app.ListNotificationsDeps{InboxDeps: inbox, ReadTx: d.ReadTx, Lists: store, Refs: d.IssueRefs}),
+			GetUnreadCount:     app.NewGetUnreadCount(app.GetUnreadCountDeps{InboxDeps: inbox, ReadTx: d.ReadTx, Lists: store}),
+			MarkAllRead:        batches,
+			UpdateNotification: single,
 		},
 		fanout: app.NewFanout(app.FanoutDeps{Lock: d.Issues, Issues: d.Issues, Projects: d.Projects, Readers: d.Readers,
 			GuestRule: d.Issues, Rows: store, Tx: d.JobTx, Logger: d.Logger}),

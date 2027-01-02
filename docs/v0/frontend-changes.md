@@ -826,6 +826,18 @@ ProseMirror 接不上时会选中旁边的整块，再按一下，连里面的�
 - `patches/cmdk@1.1.1.patch`：改 `dist/index.mjs` 与 `dist/index.js` 各一句，一轮排好的事开始做之前先换上空的队列。原来刚打开、搜索去掉了选中的那一行、清空搜索之后，搜索框的 `aria-activedescendant` 都是空的，读屏不知道回车会执行哪一行。升级 cmdk 时先看这一条还在不在。
 - oxlint 的三类规则与 `no-unused-vars` 从警告升成错误，各包都是同一条命令，由 `tools/lint.test.mjs` 看着；`tools/lint-cap.mjs` 与上限去掉。
 
+### 3.18 授权与已连接应用（M9 P2）
+
+- [入口与路由](../../web/apps/web/app/routes/core.ts)独立验证本人会话。授权与连接管理可在创建首个工作区之前进入，普通设置仍按原先的引导条件跳转。入口使用[账户安全页](../../web/apps/web/core/components/settings/profile/content/pages/security.tsx)和同站回跳。
+- [请求恢复](../../web/apps/web/core/lib/connection-request.ts)仅在当前标签保留短期定位值。页面去掉原片段，账号变更清掉旧定位，服务端仍须核对会话、浏览器代次和单次决定。页面刷新不会自动同意。
+- [两个页面及控件](../../web/apps/web/core/components/settings/profile/connections/)通过[生成客户端的封装](../../web/apps/web/core/services/connection.service.ts)与会话绑定的数据读取区分当前权限和初始上限。选区变化回到只读，替换需确认版本，断开前再次展示对象，迟到响应不能还原上一账号的数据。校验密码只在本人交互使用，客户端回调及授权码不进入站内存储。
+- [开发代理](../../web/apps/web/vite.config.ts)与[内嵌页面](../../server/internal/platform/webui/handler.go)均限制同意和管理页面缓存、来源转发及嵌框。中英文覆盖两种结果与错误恢复。见[验收记录](M9-mcp-oauth/reviews/P2-ui.md)。
+
+### 3.19 按连接显示当前工具（M9 P3）
+
+- [已连接应用](../../web/apps/web/core/components/settings/profile/connections/)将原授权和当前工具分开。按工具名称、简述和可用动作解释当前权限，服务端按连接和项目裁剪。选择日常预设时不预选扩展工具。
+- [连接接口](../../api/modules/identity.yaml)中的摘要和实际工具目录由同一份有效授权生成。项目权限变化后重新进入详情即可看到收窄的范围。词典、清单和讨论仍沿用原业务页面。见[三端验收](M9-mcp-oauth/reviews/P3-people-ui.md)。
+
 ## 四、品牌
 
 | 项 | 状态 | 完成于 |
@@ -837,3 +849,29 @@ ProseMirror 接不上时会选中旁边的整块，再按一下，连里面的�
 | 代码标识符、存储键、剪贴板类型、组件名和注释不再带 plane | 已完成 | M1/P5 |
 | `web/` 中来自 Plane 的文件保留原有的版权声明 | 已完成 | M0/P5 |
 | `web/apps`、`web/packages` 里与 Plane 的文件放在一起的 Nerve 文件和图形标注 Nerve 的版权；放不下文件头的资源登记在 `app/assets/brand/SOURCES.md`。`web/packages/api-client` 和 `web/` 以外 Nerve 自己的代码不加文件头，以仓库根目录的 `LICENSE` 为准（[M1/P5 spec](M1-frontend-trim/specs/P5-brand.md) 7.2） | 已完成 | M1/P5 |
+
+### 3.20 本人审批和近期操作（M9 P4）
+
+- [连接页组件](../../web/apps/web/core/components/settings/profile/connections/)复用同源会话和连接服务，增加确认变更、拒绝、近期密码校验、过期提示和刷新入口。不同会话的迟到请求不能更新新账号视图。批准后提示返回原客户端续办。
+- [服务契约](../../api/modules/identity.yaml)补充列表、计划详情、验证与决定四个动作。审批 ID 只作定位，页面不接收 Agent 传入的确认内容。中英文沿用设置页命名空间。隔离测试覆盖审批页失败和取消后的产物检查。
+
+### 3.21 全标读与文件交接（M9 P5）
+
+- [本人操作](../../web/apps/web/core/components/settings/profile/connections/handoff.tsx)沿用审批会话，显示分栏结果、上传和绑定进度。签名仅用于当前浏览器的文件传输，不写入持久化状态。请求中断后回到原操作查看进展。
+- [交接接口](../../api/modules/identity.yaml)通过原审批 ID 识别动作。连接权限选择和服务端目录同时裁剪受限的工作区动作及偏好字段。补齐中英文提示和组件回归。
+
+### 3.22 一次建区、敏感操作与本人历史（M9 P6）
+
+- 沿用设置页和受控登录回跳。引导目标不显示项目复选框，切换目标后重置写入选择。项目限定授权隐藏全区目录和级联，恢复旧成员并调整角色需要单独的角色修改权限。
+- [身份契约](../../api/modules/identity.yaml)新增本人填写 Webhook 目标地址的 `prepareDestination`，扩展 `handoffApproval` 的本人一次性响应。原生邀请、订阅 API 与管理员角色限制保留。新增地址、原始邀请链接和一次性密钥只能由本人经受控页面交接，地址引用可供工具使用。
+- [审计契约](../../api/modules/audit.yaml)新增 `listConnectionHistory`。账号变更时清除旧结果，页面区分撤销、重放、拒绝和待核对。中英文提示、组件与[三端验收](../../e2e/fixtures/assert/mcp-admin.ts)覆盖同一动作的请求和结果。
+
+### 3.23 专属浏览器项目和回应输入（M9 P7）
+
+- 页面交互与地址沿用 P2 至 P6。既有选择器的反应码表作为 [服务端共享资源](../../server/internal/modules/issue/domain/picker_reaction.go)，工具可直接接收一个完整表情，界面继续提交十进制编码。
+- [覆盖检查](../../tools/mcp-coverage.mjs)按渠道及实际共同断言计数核对同一故事的页面、原生请求和授权客户端。检查专属浏览器项目，隔离受限证据。9 条关键词记录按原命中数交 P8 处理，见 [P7 复核](M9-mcp-oauth/reviews/P7-automated-acceptance-review.md)。
+
+### 3.24 授权勾选、替换核对与标签页隔离（M9 P8）
+
+- [同意页](../../web/apps/web/core/components/settings/profile/connections/choices.tsx)可全选或清空当前可用动作。未勾选的敏感项须另行确认。显示选中数、预设范围和续期条件。替换时比较目标、授权上限及期限，另建连接不显示替换差异。账号语言同时用于工具说明，字段名和用户内容保持原样。
+- [登录与审批定位](../../web/apps/web/core/lib/connection-request.ts)经共享的标签页存储读写。无可用存储、账号不符或过期时停止。问候与通知时间移入日期工具，项目组件沿用原有项目 ID。9 条到期登记均已消除，见[逐项说明](M9-mcp-oauth/reviews/P8-small-model-trial-review.md#4-到期登记处理)。

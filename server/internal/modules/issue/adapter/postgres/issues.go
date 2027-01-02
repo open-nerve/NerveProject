@@ -85,9 +85,10 @@ func (s *Store) InsertModules(ctx context.Context, r app.LinkRows) error {
 // account that subscribes to it already or that r names before (M4 design
 // 3.12).
 func (s *Store) InsertSubscribers(ctx context.Context, r app.LinkRows) error {
-	err := s.queries(ctx).InsertSubscribers(ctx, gen.InsertSubscribersParams{
+	count, err := s.queries(ctx).InsertSubscribers(ctx, gen.InsertSubscribersParams{
 		Ids: r.IDs, WorkspaceID: r.WorkspaceID, ProjectID: r.ProjectID, IssueID: r.IssueID, SubscriberIds: r.Targets, By: &r.By, At: r.At,
 	})
+	app.ObserveSubscribers(ctx, count)
 	return linked(err, "subscribers", r.IssueID)
 }
 

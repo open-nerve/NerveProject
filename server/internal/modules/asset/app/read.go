@@ -73,8 +73,7 @@ func (u *ResolveContent) Execute(ctx context.Context, id uuid.UUID) (domain.Sign
 		if !row.Published() {
 			return domain.ErrAssetNotUploaded
 		}
-		signed, err = u.d.Signer.SignRead(ctx, domain.ReadGrant{Key: row.Metadata.Final.Key, Method: "GET", Name: row.Name, ContentType: row.ContentType,
-			Inline: row.Purpose.ImageRequired(), ExpiresAt: contentExpiry(u.d.RuntimeNow(), actor.UserID)})
+		signed, err = u.sign(ctx, actor, row)
 		return err
 	})
 	if err != nil {
@@ -132,4 +131,9 @@ func currentPlacement(before, row domain.Asset, host Host) error {
 		return domain.ErrAssetScopeChanged
 	}
 	return nil
+}
+
+func (u *ResolveContent) sign(ctx context.Context, actor shared.Actor, row domain.Asset) (domain.SignedRequest, error) {
+	return u.d.Signer.SignRead(ctx, domain.ReadGrant{Key: row.Metadata.Final.Key, Method: "GET", Name: row.Name, ContentType: row.ContentType,
+		Inline: row.Purpose.ImageRequired(), ExpiresAt: contentExpiry(u.d.RuntimeNow(), actor.UserID)})
 }

@@ -59,6 +59,9 @@ func (u *UpdateWorkspaceInvitation) Execute(ctx context.Context, id uuid.UUID, r
 		if inv.Responded() {
 			return domain.ErrInvitationResponded
 		}
+		if err := protectMemberAdmin(ctx, actor); err != nil {
+			return err
+		}
 		updated, err = u.d.Invitations.UpdateInvitationRole(ctx, inv.ID, role, actor.UserID, u.d.Clock.Now())
 		return err
 	})

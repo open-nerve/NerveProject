@@ -61,6 +61,9 @@ func (u *RemoveWorkspaceMember) Execute(ctx context.Context, id uuid.UUID) error
 		case m.MemberID == actor.UserID:
 			return domain.ErrOwnMembership
 		}
+		if err := protectMemberAdmin(ctx, actor); err != nil {
+			return err
+		}
 		return u.end.run(ctx, m.WorkspaceID, m.MemberID, actor.UserID, u.d.Clock.Now())
 	})
 }

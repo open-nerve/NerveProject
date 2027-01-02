@@ -105,7 +105,7 @@ func (u *TriageIntakeIssue) Execute(ctx context.Context, id uuid.UUID, t domain.
 		}
 		intake := []shared.Change{activityChange(a)}
 		if accept != nil {
-			triaged, err = u.d.Update.updateLocked(ctx, actor.UserID, h, *accept, moment(now), intake)
+			triaged, err = u.d.Update.updateLocked(ctx, actor.UserID, h, *accept, moment(now), intake, nil)
 			return err
 		}
 		if err := u.d.Events.Publish(ctx, s.event(domain.EventIssueUpdated, intake)); err != nil {

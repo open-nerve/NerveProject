@@ -36,7 +36,7 @@ func (q *Queries) DeleteInvitations(ctx context.Context, arg DeleteInvitationsPa
 
 const endWorkspaceMemberships = `-- name: EndWorkspaceMemberships :exec
 UPDATE workspace_members
-SET is_active = false, updated_at = $1::timestamptz, updated_by_id = $2::uuid
+SET is_active = false, membership_epoch = membership_epoch + 1, updated_at = $1::timestamptz, updated_by_id = $2::uuid
 WHERE workspace_id = ANY ($3::uuid[]) AND member_id = $4 AND is_active
   AND deleted_at IS NULL
 `

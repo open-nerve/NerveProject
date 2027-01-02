@@ -264,7 +264,16 @@ func (c composition) workspaceDeps() workspace.Deps {
 }
 
 func (c composition) identityModule(workspaces *workspace.Module) (*identity.Module, error) {
+	clients, err := identity.NewClients(c.cfg.MCP, c.pool, c.businessClock.Now)
+	if err != nil {
+		return nil, err
+	}
+	reviews, err := c.operationReviews()
+	if err != nil {
+		return nil, err
+	}
 	return identity.New(identity.Deps{
+		Delegation:      identity.DelegationConfig{Issuer: c.cfg.MCP.PublicURL, Enabled: c.cfg.MCP.Enabled, Clients: clients, Targets: consentTargets{c}, Audit: c.audit, Reviews: reviews},
 		Ports:           c.identity,
 		Tx:              c.tx.requests,
 		ReadTx:          c.tx.snapshots,
@@ -339,7 +348,7 @@ func (c composition) assetModule(workspaces *workspace.Module, projects *project
 // clock's moment and writes it on a goroutine of its own, apart from any
 // business transaction (M8 P3a spec §2.7, R5).
 func (c composition) auditModule() *audit.Module {
-	return audit.New(audit.Deps{Ports: c.audit, Clock: c.businessClock, Logger: c.logger})
+	return audit.New(audit.Deps{Retention: c.cfg.Audit.Retention, Ports: c.audit, Clock: c.businessClock, Logger: c.logger})
 }
 
 // instanceModule hands the module the API document that platform/apidoc

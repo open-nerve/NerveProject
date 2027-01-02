@@ -345,11 +345,18 @@ test("the M2 handoff's measurements (drill): what argon2, the failure gate and a
       .filter((one) => one && !one.startsWith("--") && !one.startsWith(name))
       .join("\n")
       .replace(`sqlc.arg(${argument})`, value);
-    expect(sql, `${name} in ${file}, with its argument`).toMatch(
-      /^SELECT[\s\S]*WHERE[\s\S]*'[\da-fx\\-]+'::(?:uuid|bytea);$/
-    );
+    const shape = /^SELECT[\s\S]*WHERE[\s\S]*'[\da-fx\\-]+'::(?:uuid|bytea);$/;
+    expect(shape.test(sql), `${name} in ${file}, with its argument`).toBe(true);
+    const bound = value.match(/[\da-f-]{32,}/i)?.[0];
+    if (!bound) throw new Error("EXPLAIN argument is missing");
     const psql = ["exec", "-T", "db", "psql", "-U", "nerve", "-d", "nerve", "-X", "-v", "ON_ERROR_STOP=1", "-f", "-"];
-    return (await installed.project.compose(psql, `EXPLAIN (ANALYZE, BUFFERS) ${sql}\n`))
+    // EXPLAIN repeats the bound session ID or token digest in its index
+    // conditions. Keep the plan, buffers and timings without either value.
+    const plan = await installed.project.compose(psql, `EXPLAIN (ANALYZE, BUFFERS) ${sql}\n`).catch(() => {
+      throw new Error(`EXPLAIN failed for ${name}`);
+    });
+    return plan
+      .replaceAll(bound, "[bound value]")
       .trim()
       .split("\n")
       .map((one) => one.trimEnd());

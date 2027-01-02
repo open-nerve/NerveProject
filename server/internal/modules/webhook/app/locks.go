@@ -43,9 +43,10 @@ type held struct {
 // are off (M8 P2c spec §2.11).
 type write struct {
 	named
-	creates bool
-	url     *string
-	refusal error
+	createdID *uuid.UUID
+	creates   bool
+	url       *string
+	refusal   error
 }
 
 // run is the one way a write of the webhooks takes its decision, its URL's
@@ -109,7 +110,7 @@ func (d Deps) run(ctx context.Context, actor shared.Actor, w write, fn func(ctx 
 			}
 		}
 		h.url = url
-		return fn(ctx, h)
+		return d.commitAdmin(ctx, actor, w, h, fn)
 	})
 }
 

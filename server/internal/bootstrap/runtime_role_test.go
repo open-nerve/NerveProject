@@ -107,7 +107,8 @@ func TestTheRuntimeRoleRunsTheAdministratorsCommands(t *testing.T) {
 // migrations leave in the schema public has its grant, and no more: a
 // migration that adds one fails here until deploy/runtime-grants.sql grants
 // it. The runtime role reads and writes every table but goose's record,
-// which it only reads; it reads the views; it uses the sequences of the
+// which it only reads. OAuth clients and limits are immutable. Guards
+// survive a role change or a leave. It reads views, uses sequences of the
 // tables it writes; it may reindex River's jobs; it runs the functions,
 // River's river_job_state_in_bitmask among them, which it may through
 // PUBLIC's default EXECUTE. Types are left to PUBLIC's default USAGE.
@@ -138,6 +139,24 @@ func TestTheGrantsFileCoversEveryRelationAndFunction(t *testing.T) {
 	}
 	tablePrivileges := []string{"SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER", "MAINTAIN"}
 	dml := []string{"SELECT", "INSERT", "UPDATE", "DELETE"}
+	oauth := map[string][]string{
+		"oauth_clients":               {"SELECT", "INSERT"},
+		"oauth_project_limits":        {"SELECT", "INSERT"},
+		"oauth_workspace_creations":   {"SELECT", "INSERT"},
+		"workspace_permission_guards": {"SELECT", "INSERT", "UPDATE"},
+		"oauth_browsers":              dml,
+		"oauth_interactions":          dml,
+		"oauth_proofs":                dml,
+		"oauth_grants":                dml,
+		"oauth_credentials":           dml,
+		"delegation_events":           dml,
+		"mcp_choices":                 {"SELECT", "INSERT", "DELETE"},
+		"mcp_file_reservations":       {"SELECT", "INSERT"},
+		"mcp_operation_keys":          dml,
+		"mcp_operations":              dml,
+		"notification_mark_batches":   {"SELECT", "INSERT", "DELETE"},
+		"mcp_operation_steps":         {"SELECT", "INSERT", "UPDATE"},
+	}
 	seen := map[string]int{}
 	for rows.Next() {
 		var name, kind string
@@ -164,6 +183,9 @@ func TestTheGrantsFileCoversEveryRelationAndFunction(t *testing.T) {
 			want = []string{"EXECUTE"}
 		case kind == "v", kind == "m", name == "goose_db_version":
 			want = []string{"SELECT"}
+		case oauth[name] != nil:
+			want = oauth[name]
+			delete(oauth, name)
 		case name == "river_job":
 			want = append(slices.Clone(dml), "MAINTAIN")
 		default:
@@ -175,6 +197,9 @@ func TestTheGrantsFileCoversEveryRelationAndFunction(t *testing.T) {
 	}
 	if err := rows.Err(); err != nil {
 		t.Fatal(err)
+	}
+	for missing := range oauth {
+		t.Errorf("missing OAuth relation %s", missing)
 	}
 	if seen["r"] == 0 || seen["S"] == 0 || seen["f"] == 0 {
 		t.Fatalf("the schema public has %v tables (r), sequences (S) and functions (f), want some of each", seen)

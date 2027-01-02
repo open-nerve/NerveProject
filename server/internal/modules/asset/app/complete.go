@@ -34,6 +34,9 @@ func (u *Complete) Execute(ctx context.Context, id uuid.UUID) (domain.Asset, err
 	if err != nil {
 		return domain.Asset{}, err
 	}
+	if !canConfirmUpload(ctx, actor, before) {
+		return domain.Asset{}, domain.ErrAssetScopeChanged
+	}
 	budget := u.d.OperationTimeout // of all that this confirmation asks of the storage
 	var reserved domain.Asset
 	var candidate domain.Candidate
@@ -83,13 +86,16 @@ func (u *Complete) reserve(ctx context.Context, actor shared.Actor, before domai
 	request := HostRequest{Scope: before.Placement.Scope, Intent: PrepareAsset}
 	err = u.d.Access.Within(ctx, actor, []HostRequest{request}, []AssetAccessRequest{{ID: before.ID, Host: request}}, func(ctx context.Context, held AccessHeld) error {
 		row := held.Assets[before.ID]
+		if !canConfirmUpload(ctx, actor, row) {
+			return domain.ErrAssetScopeChanged
+		}
 		if err := completionPlacement(before, row, held.Hosts[0]); err != nil {
 			return err
 		}
 		if row.Published() {
 			var err error
 			reserved, err = u.d.Publication.Bind(ctx, row, actor.UserID, held.At)
-			return err
+			return finishedFile(ctx, reserved, err)
 		}
 		if row.Metadata.Staging == nil || row.Metadata.Staging.Phase != domain.ObjectActive {
 			return domain.ErrAssetObjectMissing
@@ -142,13 +148,16 @@ func (u *Complete) finish(ctx context.Context, actor shared.Actor, before domain
 	request := HostRequest{Scope: before.Placement.Scope, Intent: PrepareAsset}
 	err := u.d.Access.Within(ctx, actor, []HostRequest{request}, []AssetAccessRequest{{ID: before.ID, Host: request}}, func(ctx context.Context, held AccessHeld) error {
 		row := held.Assets[before.ID]
+		if !canConfirmUpload(ctx, actor, row) {
+			return domain.ErrAssetScopeChanged
+		}
 		if err := completionPlacement(before, row, held.Hosts[0]); err != nil {
 			return err
 		}
 		if row.Published() {
 			var err error
 			result, err = u.d.Publication.Bind(ctx, row, actor.UserID, held.At)
-			return err
+			return finishedFile(ctx, result, err)
 		}
 		if externalErr != nil {
 			return externalErr
@@ -162,10 +171,32 @@ func (u *Complete) finish(ctx context.Context, actor shared.Actor, before domain
 			return err
 		}
 		result, err = u.d.Publication.Bind(ctx, result, actor.UserID, held.At)
-		return err
+		return finishedFile(ctx, result, err)
 	})
 	if err != nil {
 		return domain.Asset{}, err
 	}
 	return result, nil
+}
+
+// An approval reserves a single upload for its original grant. Even the
+// same account using REST cannot publish that reservation. Access.Within
+// additionally checks the exact target, browser session and live lease.
+// A previously completed file can still answer an ordinary idempotent retry.
+func canConfirmUpload(ctx context.Context, actor shared.Actor, row domain.Asset) bool {
+	if row.Published() && (!row.IsOrdinaryAttachment() || row.BoundAt != nil) {
+		return true
+	}
+	var grant uuid.UUID
+	if row.Metadata.Staging != nil {
+		grant = row.Metadata.Staging.HandoffGrant
+	}
+	if grant != actor.GrantID {
+		return false
+	}
+	if grant == uuid.Nil() {
+		return true
+	}
+	guard, ok := guardFor(ctx)
+	return ok && guard.Check != nil && guard.Finish != nil
 }

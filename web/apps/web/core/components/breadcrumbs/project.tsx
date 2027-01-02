@@ -25,9 +25,9 @@ export const ProjectBreadcrumb = observer(function ProjectBreadcrumb(props: TPro
   const navigate = useNavigate();
   // store hooks
   const { joinedProjectIds, getProjectById } = useProject();
-  const currentProjectDetails = getProjectById(projectId);
+  const selectedProject = getProjectById(projectId);
 
-  if (!currentProjectDetails) return null;
+  if (!selectedProject) return null;
 
   // derived values
   const switcherOptions = joinedProjectIds.map((targetProjectId) => {
@@ -50,18 +50,18 @@ export const ProjectBreadcrumb = observer(function ProjectBreadcrumb(props: TPro
     <Breadcrumbs.Item
       component={
         <BreadcrumbNavigationSearchDropdown
-          selectedItem={currentProjectDetails.id}
+          selectedItem={selectedProject.id}
           navigationItems={switcherOptions}
           onChange={(value: string) => {
             navigate(`/${workspaceSlug}/projects/${value}/issues`);
           }}
-          title={currentProjectDetails.name}
+          title={selectedProject.name}
           icon={
             <span className="grid size-4 flex-shrink-0 place-items-center">
-              <Logo logo={currentProjectDetails.logo_props} size={14} />
+              <Logo logo={selectedProject.logo_props} size={14} />
             </span>
           }
-          handleOnClick={() => navigate(`/${workspaceSlug}/projects/${currentProjectDetails.id}/issues`)}
+          handleOnClick={() => navigate(`/${workspaceSlug}/projects/${selectedProject.id}/issues`)}
           shouldTruncate
         />
       }

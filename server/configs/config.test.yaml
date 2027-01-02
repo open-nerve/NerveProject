@@ -38,6 +38,9 @@ issue:
   trim_versions_interval: 2s
   auto_archive_interval: 2s
 
+mcp:
+  recovery_interval: 2s
+
 planning:
   freeze_interval: 2s
 

@@ -18,5 +18,19 @@ export default defineConfig({
   testIgnore: [],
   workers: 1,
   timeout: 300_000,
-  projects: [{ name: "drill" }],
+  projects: [
+    { name: "drill" },
+    // The cross-release check also needs the pre-M9 executable and matching grants.
+    // Explicit selection keeps both artifacts out of M8's single-release jobs.
+    ...(process.env.NERVE_M9_BASELINE
+      ? [
+          {
+            name: "mcp-restore",
+            testMatch: /drills\/m9-upgrade-restore\.spec\.ts$/,
+            outputDir: "test-results-mcp/restore",
+            use: { trace: "off", screenshot: "off", video: "off" } as const,
+          },
+        ]
+      : []),
+  ],
 });

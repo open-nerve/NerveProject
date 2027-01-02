@@ -15,17 +15,23 @@ import (
 const countDraftRows = `-- name: CountDraftRows :one
 SELECT count(*) FROM draft_issues
 WHERE workspace_id = $1 AND created_by_id = $2 AND deleted_at IS NULL
-    AND (project_id IS NULL OR project_id = ANY($3::uuid[]))
+    AND ((project_id IS NULL AND NOT $3::boolean) OR project_id = ANY($4::uuid[]))
 `
 
 type CountDraftRowsParams struct {
 	WorkspaceID uuid.UUID
 	ActorID     uuid.UUID
+	ProjectOnly bool
 	ProjectIds  []uuid.UUID
 }
 
 func (q *Queries) CountDraftRows(ctx context.Context, arg CountDraftRowsParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countDraftRows, arg.WorkspaceID, arg.ActorID, arg.ProjectIds)
+	row := q.db.QueryRow(ctx, countDraftRows,
+		arg.WorkspaceID,
+		arg.ActorID,
+		arg.ProjectOnly,
+		arg.ProjectIds,
+	)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -134,14 +140,15 @@ const listDraftRows = `-- name: ListDraftRows :many
 SELECT id, workspace_id, project_id, payload, created_by_id, updated_by_id, created_at, updated_at
 FROM draft_issues
 WHERE workspace_id = $1 AND created_by_id = $2 AND deleted_at IS NULL
-    AND (project_id IS NULL OR project_id = ANY($3::uuid[]))
-    AND (NOT $4::boolean OR (created_at, id) < ($5::timestamptz, $6::uuid))
-ORDER BY created_at DESC, id DESC LIMIT $7
+    AND ((project_id IS NULL AND NOT $3::boolean) OR project_id = ANY($4::uuid[]))
+    AND (NOT $5::boolean OR (created_at, id) < ($6::timestamptz, $7::uuid))
+ORDER BY created_at DESC, id DESC LIMIT $8
 `
 
 type ListDraftRowsParams struct {
 	WorkspaceID uuid.UUID
 	ActorID     uuid.UUID
+	ProjectOnly bool
 	ProjectIds  []uuid.UUID
 	HasAfter    bool
 	AfterAt     time.Time
@@ -164,6 +171,7 @@ func (q *Queries) ListDraftRows(ctx context.Context, arg ListDraftRowsParams) ([
 	rows, err := q.db.Query(ctx, listDraftRows,
 		arg.WorkspaceID,
 		arg.ActorID,
+		arg.ProjectOnly,
 		arg.ProjectIds,
 		arg.HasAfter,
 		arg.AfterAt,

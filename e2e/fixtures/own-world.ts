@@ -5,6 +5,7 @@ import path from "node:path";
 import type { TestInfo } from "@playwright/test";
 
 import { openDatabase } from "./db";
+import { privateProject } from "./mcp-privacy";
 
 /** The name of a database of one test's own, for a world of kind: no other test, retry or repetition has it. */
 export function ownDatabaseName(info: TestInfo, kind: string): string {
@@ -54,7 +55,7 @@ export async function inOwnWorld(info: TestInfo, play: (own: OwnWorld) => Promis
     })
   );
   for (const release of releases) await attempt(release);
-  if (errors.length > 0 || info.status !== info.expectedStatus) {
+  if (!privateProject(info.project.name) && (errors.length > 0 || info.status !== info.expectedStatus)) {
     const name = database;
     if (name !== undefined)
       await attempt(async () => {

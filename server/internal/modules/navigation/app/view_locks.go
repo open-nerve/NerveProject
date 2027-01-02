@@ -76,6 +76,9 @@ func (l ViewLocks) run(ctx context.Context, actor shared.Actor, w viewWrite, fn 
 		if h.projectID != nil && !h.project.IssueViewsView {
 			return domain.ErrViewsDisabled
 		}
+		if err := shared.ProtectDelegatedChange(ctx); err != nil {
+			return err
+		}
 		return fn(ctx, h)
 	})
 }

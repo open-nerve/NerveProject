@@ -34,6 +34,10 @@ func (a *Authorizer) Authorize(ctx context.Context, actor shared.Actor, action s
 	if !ok {
 		return shared.Grant{}, fmt.Errorf("access: no rule for action %q", action)
 	}
+	own, allowed := shared.ProjectBoundary(ctx, actor.UserID, t.WorkspaceID, t.ProjectID)
+	if !allowed {
+		return shared.Grant{}, shared.ErrNotVisible
+	}
 	role, active, err := a.roles.ActiveRole(ctx, t.WorkspaceID, actor.UserID)
 	if err != nil {
 		return shared.Grant{}, fmt.Errorf("access: read the workspace role: %w", err)
@@ -52,5 +56,7 @@ func (a *Authorizer) Authorize(ctx context.Context, actor shared.Actor, action s
 				GuestViewAll: p.GuestViewAll}
 		}
 	}
-	return domain.Decide(rule, facts)
+	grant, err := domain.Decide(rule, facts)
+	grant.OwnOnly = grant.OwnOnly || own
+	return grant, err
 }

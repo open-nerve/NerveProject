@@ -11,6 +11,13 @@ WHERE issue_id = sqlc.arg(issue_id) AND deleted_at IS NULL
     AND (NOT sqlc.arg(has_after)::boolean OR (created_at, id) > (sqlc.arg(after_at)::timestamptz, sqlc.arg(after_id)::uuid))
 ORDER BY created_at, id LIMIT sqlc.arg(page_limit);
 
+-- name: LatestComments :many
+SELECT id, workspace_id, project_id, issue_id, actor_id, comment_html, comment_stripped, edited_at, created_at, updated_at
+FROM issue_comments
+WHERE issue_id = sqlc.arg(issue_id) AND deleted_at IS NULL
+    AND (NOT sqlc.arg(has_after)::boolean OR (created_at, id) < (sqlc.arg(after_at)::timestamptz, sqlc.arg(after_id)::uuid))
+ORDER BY created_at DESC, id DESC LIMIT sqlc.arg(page_limit);
+
 -- name: GetComment :one
 SELECT id, workspace_id, project_id, issue_id, actor_id, comment_html, comment_stripped, edited_at, created_at, updated_at
 FROM issue_comments WHERE id = sqlc.arg(id) AND deleted_at IS NULL;

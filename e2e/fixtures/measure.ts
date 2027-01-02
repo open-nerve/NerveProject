@@ -1,6 +1,8 @@
 /** Copyright (c) 2026-present OpenNerve. SPDX-License-Identifier: AGPL-3.0-only */
+import { once } from "node:events";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { request, type IncomingMessage } from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -24,8 +26,28 @@ const root = path.resolve(import.meta.dirname, "../..");
 const buildDir = path.join(root, "web/apps/web/build/client");
 /** The emoji picker's data under the path the build writes it at (FILES of web/apps/web/emojibase.ts). */
 const emojiFiles = ["en/data.json", "en/messages.json", "zh/data.json", "zh/messages.json"];
-/** What README's compose.override.yaml adds to nerve's environment while it is measured. */
-const override: Record<string, string> = { GODEBUG: "gctrace=1" };
+/** Synthetic origin of the isolated MCP-enabled measurement. */
+const measureHost = "measure.example.invalid";
+// A real HTTP request to the published loopback port, using the deployment
+// host as a reverse proxy would. No redirects, DNS or real client credentials.
+async function probeEntry(baseURL: string, enabled: boolean) {
+  const url = new URL("/api/mcp", baseURL);
+  if (url.protocol !== "http:" || url.hostname !== "127.0.0.1") throw new Error("expected isolated compose port");
+  const req = request(url, { method: "POST", headers: { Host: measureHost }, agent: false });
+  req.setTimeout(10_000, () => req.destroy(new Error("MCP entry check timed out")));
+  const response = once(req, "response");
+  req.end();
+  const [res] = (await response) as [IncomingMessage];
+  const challenge = res.headers["www-authenticate"] ?? "";
+  res.resume();
+  await once(res, "end");
+  const valid = enabled
+    ? res.statusCode === 401 &&
+      challenge.includes("https://" + measureHost + "/.well-known/oauth-protected-resource/api/mcp")
+    : res.statusCode === 404 && !challenge;
+  if (!valid) throw new Error("unexpected MCP entry state");
+  return res.statusCode;
+}
 /** ⑤'s requests of each class, one at a time (re-123 I5): within the anonymous bucket's burst of 100. */
 const batch = 90;
 const keys = ["VmRSS", "RssAnon", "RssFile", "VmHWM", "memory.current", "usage_usec"] as const;
@@ -52,6 +74,7 @@ type Batch = { requests: number; statuses: Record<string, number>; p50: number; 
 /** What the measurement takes of fixtures/compose.ts's installation. */
 interface Measured {
   readonly installed: {
+    readonly baseURL: string;
     readonly project: Pick<ComposeProject, "compose" | "dir">;
     readonly image: { readonly version: string; readonly commit: string };
   };
@@ -170,6 +193,13 @@ async function fetchAssets(baseURL: string) {
 export const measureFixture: [TestFixture<Measure, Measured>, { timeout: number }] = [
   async ({ installed }, use, info) => {
     const evidenceDir = process.env.NERVE_MEASURE_EVIDENCE;
+    const mode = process.env.NERVE_MEASURE_MCP ?? "off";
+    if (mode !== "off" && mode !== "on") throw new Error("NERVE_MEASURE_MCP must be off or on");
+    const override: Record<string, string> = { GODEBUG: "gctrace=1" };
+    if (mode === "on") {
+      override.NERVE_MCP__ENABLED = "true";
+      override.NERVE_MCP__PUBLIC_URL = "https://" + measureHost;
+    }
     if (!evidenceDir) {
       throw new Error(
         "NERVE_MEASURE_EVIDENCE is not set: the directory the measurement writes its evidence to (M8 P7c spec §2.11)"
@@ -196,6 +226,7 @@ export const measureFixture: [TestFixture<Measure, Measured>, { timeout: number 
             `services:\n  nerve:\n    environment:\n${environment.join("")}`
           );
           await compose(["up", "-d", "--wait", "--wait-timeout", "180", "nerve"], undefined, 200_000);
+          record({ mcp: { mode, entryStatus: await probeEntry(installed.baseURL, mode === "on") } });
           const container = (await compose(["ps", "-q", "nerve"])).trim();
           const db = readFileSync(composeFile, "utf8").match(/^\s*image:\s*(postgres:\S+)\s*$/m)?.[1];
           if (!db) throw new Error(`${composeFile} names no postgres image for the sidecar`);

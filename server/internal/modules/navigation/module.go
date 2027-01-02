@@ -116,8 +116,12 @@ type Deps struct {
 
 // Module is the navigation module.
 type Module struct {
-	uc         httpadapter.UseCases
-	deleteRows *rowdeletion.Worker[riveradapter.DeleteRowsArgs]
+	viewWrites    app.ViewWriteDeps
+	favoriteLocks app.FavoriteLocks
+	recentLocks   app.RecentVisitLocks
+	visitRows     app.RecentVisitReader
+	uc            httpadapter.UseCases
+	deleteRows    *rowdeletion.Worker[riveradapter.DeleteRowsArgs]
 }
 
 // New builds the module from d: the views' use cases, and the favorites',
@@ -136,7 +140,8 @@ func New(d Deps) *Module {
 	favorites := app.FavoriteWriteDeps{Locks: app.NewFavoriteLocks(d.Workspaces, d.Projects, store, store, targets, d.Authorizer, d.Tx),
 		Favorites: store, Clock: d.Clock}
 	recent := app.RecentTargets{Readable: d.Readable, Projects: d.ProjectTargets, Issues: d.Issues}
-	return &Module{
+	recentLocks := app.NewRecentVisitLocks(d.Workspaces, d.Projects, recent, store, d.Authorizer, d.Tx)
+	return &Module{viewWrites: writes, favoriteLocks: favorites.Locks, recentLocks: recentLocks, visitRows: store,
 		uc: httpadapter.UseCases{
 			ListProjectViews: app.NewListProjectViews(reads), ListWorkspaceViews: app.NewListWorkspaceViews(reads), GetView: app.NewGetView(reads),
 			CreateProjectView: app.NewCreateProjectView(writes), CreateWorkspaceView: app.NewCreateWorkspaceView(writes),
@@ -146,7 +151,7 @@ func New(d Deps) *Module {
 			CreateFavorite: app.NewCreateFavorite(favorites), UpdateFavorite: app.NewUpdateFavorite(favorites),
 			DeleteFavorite: app.NewDeleteFavorite(favorites),
 			RecordRecentVisit: app.NewRecordRecentVisit(app.RecordRecentVisitDeps{
-				Locks: app.NewRecentVisitLocks(d.Workspaces, d.Projects, recent, store, d.Authorizer, d.Tx), Visits: store, Clock: d.Clock}),
+				Locks: recentLocks, Visits: store, Clock: d.Clock}),
 			ListRecentVisits: app.NewListRecentVisits(app.ListRecentVisitsDeps{Workspaces: d.Workspaces, Authorizer: d.Authorizer, Visits: store,
 				Targets: recent, Tx: d.ReadTx}),
 		},

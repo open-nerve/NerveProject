@@ -75,6 +75,7 @@ type ports struct {
 
 // common is what more than one module takes, built from their ports.
 type common struct {
+	live          modules
 	authorizer    shared.Authorizer
 	readable      *access.ReadableProjects
 	imageBindings asset.ImageBindings
@@ -84,6 +85,7 @@ type common struct {
 	// projectWrites is the projects' write gate.
 	projectWrites writeGate
 	deletions     *rowdeletion.Runner
+	stepAllowance mcpStepAllowance
 }
 
 // compose runs the first step.
@@ -99,8 +101,9 @@ func compose(b base) (composition, error) {
 // webhooks' subscribers go by deliveries too, how the instance is set to
 // deliver.
 func provide(pool *pgxpool.Pool, deliveries webhook.Scheduling) ports {
+	ledger := audit.Provide(pool)
 	return ports{
-		identity.Provide(pool),
+		identity.ProvideWithAudit(pool, ledger),
 		asset.Provide(pool),
 		workspace.Provide(pool),
 		project.Provide(pool),
@@ -109,7 +112,7 @@ func provide(pool *pgxpool.Pool, deliveries webhook.Scheduling) ports {
 		notification.Provide(pool),
 		navigation.Provide(pool),
 		webhook.Provide(pool, deliveries),
-		audit.Provide(pool),
+		ledger,
 	}
 }
 
@@ -125,6 +128,7 @@ func share(b base, p ports) (common, error) {
 		return common{}, err
 	}
 	return common{
+		modules{},
 		access.New(access.Deps{
 			WorkspaceRoles: p.workspace.WorkspaceRoles,
 			ProjectAccess:  accessProjects{projects: p.project.ProjectAccess},
@@ -141,6 +145,7 @@ func share(b base, p ports) (common, error) {
 		events,
 		newWriteGate(b.cfg.Issue.WriteGate),
 		newDeletions(b.tx, b.logger, b.cfg.Cleanup),
+		newMCPStepAllowance(b.limiter, b.cfg),
 	}, nil
 }
 

@@ -76,3 +76,19 @@ func TestInvalidRequests(t *testing.T) {
 		}
 	}
 }
+
+func TestSecureBrowserOriginIsNotAStorageEndpoint(t *testing.T) {
+	const secure = "https://127.0.0.1:8334"
+	for _, origin := range []string{secure, "https://localhost:8334", "https://127.0.0.1:8334/", "https://127.0.0.1:8334?query", "https://invalid.example:8334", "https://127.0.0.1:0"} {
+		r := testRequest("http://127.0.0.1:8333")
+		r.Action, r.Key, r.Origin = "cors", "", origin
+		data, _ := json.Marshal(r)
+		if _, err := decodeRequest(data); (err == nil) != (origin == secure) {
+			t.Error("unexpected CORS eligibility", origin)
+		}
+	}
+	data, _ := json.Marshal(testRequest(secure))
+	if _, err := decodeRequest(data); err == nil {
+		t.Error("changed endpoint policy")
+	}
+}

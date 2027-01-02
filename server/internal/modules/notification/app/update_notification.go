@@ -51,7 +51,7 @@ func (u *UpdateNotification) Execute(ctx context.Context, id uuid.UUID, p domain
 	if err != nil {
 		return NotificationView{}, err
 	}
-	grants, err := u.reach(ctx, actor, id)
+	grants, _, err := u.reach(ctx, actor, id)
 	if err != nil {
 		return NotificationView{}, err
 	}
@@ -63,6 +63,9 @@ func (u *UpdateNotification) Execute(ctx context.Context, id uuid.UUID, p domain
 		}
 		if !found {
 			return domain.ErrNotificationNotFound
+		}
+		if err := shared.ProtectDelegatedChange(ctx); err != nil {
+			return err
 		}
 		now := u.d.Clock.Now()
 		next, changed, err := p.Apply(locked.State, now)
@@ -93,33 +96,33 @@ func (u *UpdateNotification) Execute(ctx context.Context, id uuid.UUID, p domain
 // lock; the decision of notification.write on its workspace; and the
 // projects he reads there, which its project must be among, its work item
 // not hidden from him by the guest rule, the issue module's one predicate,
-// with his grant there. It answers those projects. A notification that is
+// with his grant there. It answers those projects and the checked row. A notification that is
 // not his or not there, a workspace Authorize does not let him see, a
 // project he does not read and a work item the rule hides are each
 // ErrNotificationNotFound, the same value; another refusal is the
 // Authorizer's.
-func (u *UpdateNotification) reach(ctx context.Context, actor shared.Actor, id uuid.UUID) ([]shared.ProjectGrant, error) {
+func (u *UpdateNotification) reach(ctx context.Context, actor shared.Actor, id uuid.UUID) ([]shared.ProjectGrant, StoredNotification, error) {
 	n, found, err := u.d.Rows.GetNotification(ctx, id, actor.UserID)
 	if err != nil {
-		return nil, err
+		return nil, StoredNotification{}, err
 	}
 	if !found {
-		return nil, domain.ErrNotificationNotFound
+		return nil, StoredNotification{}, domain.ErrNotificationNotFound
 	}
 	_, err = u.d.Authorizer.Authorize(ctx, actor, domain.ActionNotificationWrite, shared.Target{WorkspaceID: n.WorkspaceID})
 	if errors.Is(err, shared.ErrNotVisible) {
-		return nil, domain.ErrNotificationNotFound
+		return nil, StoredNotification{}, domain.ErrNotificationNotFound
 	}
 	if err != nil {
-		return nil, err
+		return nil, StoredNotification{}, err
 	}
 	grants, err := u.d.Readable.Readable(ctx, actor, n.WorkspaceID)
 	if err != nil {
-		return nil, err
+		return nil, StoredNotification{}, err
 	}
 	at := slices.IndexFunc(grants, func(g shared.ProjectGrant) bool { return g.ProjectID == n.ProjectID })
 	if at < 0 || u.d.GuestRule.HiddenFrom(n.IssueCreatedByID, actor.UserID, grants[at].OwnOnly) {
-		return nil, domain.ErrNotificationNotFound
+		return nil, StoredNotification{}, domain.ErrNotificationNotFound
 	}
-	return grants, nil
+	return grants, n, nil
 }

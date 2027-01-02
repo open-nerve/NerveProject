@@ -54,6 +54,9 @@ func (u *CreateDraft) Execute(ctx context.Context, slug string, in domain.NewDra
 			at = u.d.Clock.Now()
 		}
 		out, err = u.d.Drafts.InsertDraft(ctx, DraftWrite{ID: id, WorkspaceID: wid, By: actor.UserID, ProjectID: h.ProjectID, Payload: payload, At: at})
+		if err == nil {
+			observeNativeDraft(ctx, out, true)
+		}
 		if err != nil || len(images) == 0 {
 			return err
 		}
@@ -106,6 +109,7 @@ func (u *UpdateDraft) Execute(ctx context.Context, id uuid.UUID, in domain.Draft
 		if err != nil {
 			return err
 		}
+		observeNativeDraft(ctx, out, !out.UpdatedAt.Equal(h.Draft.UpdatedAt))
 		return u.d.Transfer.MoveDraftAssets(ctx, q, uuid.Nil(), at)
 	})
 	if err != nil {
@@ -159,6 +163,22 @@ func (u *DeleteDraft) Execute(ctx context.Context, id uuid.UUID) error {
 		if err := u.d.Drafts.DeleteDraft(ctx, deletion); err != nil {
 			return err
 		}
-		return u.d.Assets.DeleteDraftAssets(ctx, deletion)
+		if err := u.d.Assets.DeleteDraftAssets(ctx, deletion); err != nil {
+			return err
+		}
+		if r := receiptIn(ctx); r != nil {
+			r.Changed = true
+		}
+		return nil
 	})
+}
+
+func observeNativeDraft(ctx context.Context, out domain.Draft, changed bool) {
+	if r := receiptIn(ctx); r != nil {
+		r.Resource, r.Revision, r.Changed = out.ID, revision(out.UpdatedAt), changed
+		r.Project = uuid.Nil()
+		if out.ProjectID != nil {
+			r.Project = *out.ProjectID
+		}
+	}
 }

@@ -23,6 +23,7 @@ type Config struct {
 	Server    ServerConfig    `koanf:"server"`
 	Database  DatabaseConfig  `koanf:"database"`
 	Auth      AuthConfig      `koanf:"auth"`
+	MCP       MCPConfig       `koanf:"mcp"`
 	RateLimit RateLimitConfig `koanf:"ratelimit"`
 	Clock     ClockConfig     `koanf:"clock"`
 	Outbound  OutboundConfig  `koanf:"outbound"`
@@ -272,6 +273,10 @@ func (c Config) LogValue() slog.Value {
 			slog.Any("password_user", c.RateLimit.PasswordUser),
 		),
 		slog.Group("clock", slog.Duration("offset", c.Clock.Offset)),
+		slog.Group("mcp", slog.Bool("enabled", c.MCP.Enabled), slog.Bool("public_url_set", c.MCP.PublicURL != ""),
+			slog.Bool("allow_loopback", c.MCP.AllowLoopback), slog.Bool("cimd", c.MCP.CIMD),
+			slog.Bool("clients_file_set", c.MCP.ClientsFile != ""), slog.Bool("dcr_redirect_uris_set", len(c.MCP.DCRRedirectURIs) > 0),
+			slog.Bool("trusted_origins_set", len(c.MCP.TrustedOrigins) > 0), slog.Duration("recovery_interval", c.MCP.RecoveryInterval)),
 		slog.Group("outbound", slog.String("allow_cidrs", strings.Join(c.Outbound.AllowCIDRs, ","))),
 		slog.Group("webhook",
 			slog.String("allow_cidrs", strings.Join(c.Webhook.AllowCIDRs, ",")),

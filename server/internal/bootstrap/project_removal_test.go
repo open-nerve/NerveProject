@@ -66,7 +66,10 @@ func (e memberEnding) check(t *testing.T, w memberWorld) {
 		at.Before(before) || at.After(after) {
 		t.Errorf("%s: the target's membership %v; want it ended, not deleted, by %s within %v to %v", e.step, ended, e.by, before, after)
 	}
-	for _, column := range []string{"is_active", "updated_by_id", "updated_at"} {
+	if ended["membership_epoch"] != target["membership_epoch"].(float64)+1 {
+		t.Errorf("%s: membership epoch did not advance exactly once", e.step)
+	}
+	for _, column := range []string{"is_active", "membership_epoch", "updated_by_id", "updated_at"} {
 		delete(ended, column)
 		delete(target, column)
 	}

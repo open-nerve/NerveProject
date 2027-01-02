@@ -59,7 +59,9 @@ func (u *JoinProject) Execute(ctx context.Context, id uuid.UUID) (domain.Project
 		if err != nil {
 			return err
 		}
-		if m, ok := memberships[actor.UserID]; !ok || !m.Active {
+		m, ok := memberships[actor.UserID]
+		changed := !ok || !m.Active
+		if changed {
 			ended := endedOf(memberships, actor.UserID)
 			var was *shared.Role
 			if ended != nil {
@@ -80,7 +82,10 @@ func (u *JoinProject) Execute(ctx context.Context, id uuid.UUID) (domain.Project
 			return err
 		}
 		joined = images[0]
-		return nil
+		if !changed {
+			return nil
+		}
+		return u.d.Locks.members.ProtectChanges(ctx, h.project.WorkspaceID, []uuid.UUID{actor.UserID})
 	})
 	if err != nil {
 		return domain.Project{}, err

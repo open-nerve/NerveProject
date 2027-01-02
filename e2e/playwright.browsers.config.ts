@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-import base, { composeStories, defaultDeployment } from "./playwright.config";
+import base, { composeStories, defaultDeployment, mcpStories, privateProject } from "./playwright.config";
 
 /**
  * The page stories in Chromium, Firefox and WebKit, before a release: every story of the default config but those that
@@ -12,6 +12,7 @@ export default defineConfig({
   testIgnore: [
     defaultDeployment,
     composeStories,
+    mcpStories,
     /stories\/(?:identity\/(?!k18-)|workspace\/|project\/)/,
     /stories\/smoke\/(?!s2-web-app|s5-route-file|s8-narrow-window)/,
   ],
@@ -20,5 +21,8 @@ export default defineConfig({
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
     { name: "firefox", use: { ...devices["Desktop Firefox"] } },
     { name: "webkit", use: { ...devices["Desktop Safari"] } },
+    privateProject("mcp-chromium", "chromium"),
+    privateProject("mcp-firefox", "firefox"),
+    privateProject("mcp-webkit", "webkit"),
   ],
 });

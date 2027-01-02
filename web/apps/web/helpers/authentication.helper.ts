@@ -9,6 +9,7 @@ export enum EPageTypes {
   NON_AUTHENTICATED = "NON_AUTHENTICATED",
   ONBOARDING = "ONBOARDING",
   AUTHENTICATED = "AUTHENTICATED",
+  SESSION = "SESSION",
 }
 
 export enum EAuthModes {

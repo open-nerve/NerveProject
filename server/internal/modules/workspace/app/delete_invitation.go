@@ -44,6 +44,9 @@ func (u *DeleteWorkspaceInvitation) Execute(ctx context.Context, id uuid.UUID) e
 		if _, err := decide(ctx, u.auth, actor, domain.ActionInvitationDelete, inv.WorkspaceID, domain.ErrInvitationNotFound); err != nil {
 			return err
 		}
+		if err := protectMemberAdmin(ctx, actor); err != nil {
+			return err
+		}
 		return u.invitations.DeleteInvitation(ctx, inv.ID, actor.UserID, u.clock.Now())
 	})
 }

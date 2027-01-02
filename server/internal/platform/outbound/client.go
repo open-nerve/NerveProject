@@ -36,10 +36,11 @@ type Limits struct {
 
 // Response contains the final HTTP response, including non-success statuses.
 type Response struct {
-	FinalURL    string
-	StatusCode  int
-	ContentType string
-	Body        []byte
+	FinalURL     string
+	StatusCode   int
+	ContentType  string
+	CacheControl string
+	Body         []byte
 }
 
 type resolver interface {
@@ -92,6 +93,16 @@ func newClient(options Options, deps dependencies) (*Client, error) {
 
 // Get follows at most five redirects with a single deadline and byte budget.
 func (c *Client) Get(parent context.Context, rawURL string, limits Limits) (Response, error) {
+	return c.get(parent, rawURL, limits, true)
+}
+
+// GetNoRedirect uses the same DNS and dial policy but never follows a
+// Location header. Remote metadata must be served by the declared URL.
+func (c *Client) GetNoRedirect(parent context.Context, rawURL string, limits Limits) (Response, error) {
+	return c.get(parent, rawURL, limits, false)
+}
+
+func (c *Client) get(parent context.Context, rawURL string, limits Limits, follow bool) (Response, error) {
 	if limits.ConnectTimeout <= 0 || limits.Timeout <= 0 || limits.MaxBytes <= 0 || limits.MaxBytes == math.MaxInt64 {
 		return Response{}, errors.New("outbound limits must be positive and MaxBytes must allow a sentinel byte")
 	}
@@ -115,6 +126,9 @@ func (c *Client) Get(parent context.Context, rawURL string, limits Limits) (Resp
 		if isRedirect(response.StatusCode) && location != "" {
 			closeTransport()
 			_ = response.Body.Close()
+			if !follow {
+				return Response{}, ErrBlocked
+			}
 			if redirects == 5 {
 				return Response{}, &redirectLimitError{}
 			}
@@ -134,7 +148,8 @@ func (c *Client) Get(parent context.Context, rawURL string, limits Limits) (Resp
 		if int64(len(body)) > limits.MaxBytes {
 			return Response{}, ErrTooLarge
 		}
-		return Response{FinalURL: target.String(), StatusCode: response.StatusCode, ContentType: response.Header.Get("Content-Type"), Body: body}, nil
+		return Response{FinalURL: target.String(), StatusCode: response.StatusCode, ContentType: response.Header.Get("Content-Type"),
+			CacheControl: strings.Join(response.Header.Values("Cache-Control"), ","), Body: body}, nil
 	}
 }
 
